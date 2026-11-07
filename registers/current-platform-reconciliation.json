@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T19:46:00+00:00",
-  "mainShaInspected": "44abeea07717802a634b92c4340ca2b869aa105a",
+  "generatedAtUtc": "2026-11-07T19:46:46+00:00",
+  "mainShaInspected": "f32a23478efec4e945491389b060d7c88af03d18",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -70,17 +70,17 @@
         72,
         74,
         75,
-        76
+        76,
+        77
       ],
       "futureOrder": [
-        "PRs #74-76 merged and CI independently green. M39 and M40 still NOT deployed to real cells; no clinical hospital acceptance or certification.",
-        "M39 NEXT: actually wire authenticated HTTPS/route fence admission and immutable cell registry into real Kong/Envoy proxy/data plane with workload OIDC, proven live mTLS and atomic per-stream placement epoch re-fencing; verify real two-disposable-cell switch/outages/key rotation.",
-        "M40 NEXT: provision immutable offsite backup/retention, independent constrained executor and verifier roles, database WAL continuity against real object storage, KMS unseal and timed restoration drills; disposable PG18.6 physical PITR CI now implemented, NOT a production RPO/RTO acceptance.",
-        "Issue #71: independently examine exact historical artifacts of 14 UNKNOWN modules, preserve unknown status until human reviewer signs proof; never recreate modules from filename searches.",
-        "Claude owns M23 Issue #68 PR #73, currently OPEN 28/30 engineering packets verified two partial as reported; after PR #74 browser/CI correction Claude must rebase latest main and rerun full checks; integration lead must not duplicate M23.",
-        "External handoffs M21 supplier ERP, M22 physical barcode, M25 GPS, M29 remote cell acknowledgements, M37 live SMS/email/push still unverified, even though internal source and flows are merged."
+        "M39 separate Java25 executable HTTPS edge process PR #77 merged, but no real certs/issuer/installed hospital gateway, end-to-end live two-cell mTLS switch, atomic stream fencing or workload-side epoch verification. Never claim production hospital acceptance.",
+        "M40 next: independent offsite immutable backup archive adapter, real KMS/token management, WAL archive continuity and measured multi-cell recovery with verified backend payloads; disposable PG18 PITR PR #76 is merged and must be reused.",
+        "Claude M23 exclusive PR #73 stays open; do not touch M23 or regenerate screens. Review only if new HEAD CI green after rebasing main.",
+        "Issue #71 independent human source review of fourteen UNKNOWN modules before assigning new implementation. Missing dedicated paths do not prove unbuilt.",
+        "M21/M22/M25/M29/M37 external provider integration still outstanding; internal durable handoffs do not constitute live settlement/notifications/devices."
       ],
-      "lastCompleted": "PR #76 M40 actual PostgreSQL 18.6 disposable basebackup + WAL archival + independent new-data-directory point-in-time recovery merged fd5994849a80f7e27a7b3fab6fb0f0cdf13c04ae; SQL verified both replay of post-backup before-target transaction and exclusion of later committed post-target transaction. 3/3 CI green. PR #75 M39 trusted HTTPS control-plane/mTLS source + immutable cell UUID registry merged e00361873a90f5edceea38e9f567cca38263d55a; 3/3 green. PR #74 canonical OPS001 Next16/React19 + real Chrome source/build gates merged 6710db9903af6bd690a9db427fc8720d5003a69b; 4/4 green."
+      "lastCompleted": "PR #77 executable isolated M39 HTTPS edge-mode runtime merged `44abeea07717802a634b92c4340ca2b869aa105a`; 3/3 required GitHub checks passed, real Java25 PG18.6 tests (62 test methods, 0 failures), Java27 compatibility passed. Reused signed routing and trusted mTLS client; JWT-to-hospital-route/cell constraints and independent third pre-dispatch fence, bounded HTTPS proxy, no management routes/db scans in edge mode. No hospital mTLS/IdP workload issuer configured; atomic backend placement-epoch stream fencing remains pending."
     }
   },
   "openPullRequests": [
@@ -559,8 +559,8 @@
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
       "attestedEngineeringEvidence": {
-        "pr": 75,
-        "scope": "Management plane and cryptographic routing from merged PRs #51,#54,#58,#64 plus PR #75 Java25 bounded HTTPS control-plane signed-decision/live-fence client, mutual-TLS transport requiring workload-supplied SSLContext/OAuth2 token, trusted bootstrap UUID→HTTPS registry and 13 deterministic HTTP boundary tests. CI 3/3 passed. No real Kong/Envoy data-plane filter, deployed keys, epoch stream fencing or hospital deployment."
+        "pr": 77,
+        "scope": "M39 management plane #51, signed decisions #54, health #58, live fence #64, authenticated mTLS client and trusted cell registry #75; executable mutually isolated Java25 HTTPS edge runtime/controller, P03 JWT route/cell binding, third live fence, mTLS upsteam, bounded JSON 1MiB/2MiB, no redirect/failover in #77. Three required workflows green incl 62 Java25 tests. No deployed certs, IdP route claim issuer, live mTLS two-cell proof, atomic stream epoch switch, real healthcare authorization release."
       }
     },
     {
