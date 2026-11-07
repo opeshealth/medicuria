@@ -17,7 +17,7 @@ Machine-readable matrix: `registers/mega600/M01.json` (validated by `tests/test_
 **New, M01-owned and additive:**
 * `V023__m01_registration_runtime_scope.sql` - row-level allow-policies and least-privilege grants for one restricted role `synqoria_clinical_runtime`, using the scope contract already in `ScopedDbTransaction` (`app.tenant_id`, `app.facility_id`, `app.actor_id`). It grants only: provisional patient insert (initial state, revision 1, home facility only) and scoped select; demographics, audit and command-claim select/insert; read-only duplicate-candidate lookup; and an insert-only policy on the **shared** `clinical_outbox` limited to the single `patient.registered.provisional` event (no read, update or delete). It deliberately grants nothing on `patient_identifier_tokens` or `patient_consent_records`. It refuses to apply if the role is missing or privileged.
 * `services/clinical-core/pom.xml` (+ `.gitignore`) - a build harness so the existing JDK-only code and new JUnit tests run in Maven on Java 25. It adds no Spring runtime and no application.
-* `RegistrationPgIntegrationTest` (12 tests) - drives the **existing** `RegistrationJdbc` and `ScopedDbTransaction` against real PostgreSQL 18.6 as the restricted role.
+* `src/it/java/.../RegistrationPgIntegrationTest` (12 tests; kept out of `src/test/java` because the repository's javac-based checks compile that directory without JUnit) - drives the **existing** `RegistrationJdbc` and `ScopedDbTransaction` against real PostgreSQL 18.6 as the restricted role.
 * `.github/workflows/m01-registration-ci.yml`, `tests/test_mega600_registers.py`, `registers/mega600/M01.json`.
 
 **Reused unchanged:** all registration Java, DDL V001-V022, contracts, web routes, templates.

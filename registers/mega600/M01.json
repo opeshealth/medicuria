@@ -54,7 +54,7 @@
    "status": "partial",
    "rationale": "PROVISIONAL, VERIFIED and MERGED are enforced by CHECK (tested); no expiry, cancellation or correction state exists",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
     "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql"
    ],
    "remaining": "correction (M01-S04) and cancellation states are not modelled"
@@ -75,7 +75,7 @@
    "status": "verified_new",
    "rationale": "real PostgreSQL 18.6 and a restricted NOBYPASSRLS runtime role: wrong facility, wrong tenant and an unbound session cannot write; another facility or tenant cannot read; an unscoped session sees nothing",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
     "services/clinical-core/db/migration/V023__m01_registration_runtime_scope.sql"
    ]
   },
@@ -86,7 +86,7 @@
    "rationale": "V023 only adds policies and grants; V001-V022 are untouched; V001-V023 apply cleanly on PostgreSQL 18.6 (the earlier DDL had never been executed)",
    "evidence": [
     "services/clinical-core/db/migration/V023__m01_registration_runtime_scope.sql",
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
   {
@@ -95,7 +95,7 @@
    "status": "partial",
    "rationale": "a replayed command id rolls back the whole second attempt; 8 concurrent attempts with one command id commit exactly once; the outbox insert is verified. Inbox consumption and patient revision updates are not exercised",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "inbox semantics; revision updates"
   },
@@ -105,7 +105,7 @@
    "status": "partial",
    "rationale": "registration audit is append-only for the runtime role and names the verified actor (tested); consent table constraints are tested; identity-review maker-checker exists only as unit-tested classes and is not PostgreSQL-verified; no redaction layer",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "review-path DB policies and role; consent enforcement"
   },
@@ -115,7 +115,7 @@
    "status": "verified_new",
    "rationale": "known, estimated-age and fully unknown demographics persist faithfully; unknown name and birth stay NULL; invalid combinations are rejected by the database",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
   {
@@ -124,7 +124,7 @@
    "status": "partial",
    "rationale": "keyed-token uniqueness per tenant and system and token length are enforced by the database (tested as owner); the blind-index issuing service and proof-lineage tables do not exist and the runtime role has no access to the token table",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "identifier issuing service; lineage records"
   },
@@ -135,7 +135,7 @@
    "rationale": "DuplicateReviewGate blocks provisional registration while a duplicate is unresolved and blocks auto-merge (unit-tested with fakes); the candidate lookup table is read-only and scoped for the runtime role (PG-tested); there is no queue API or UI",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "candidate queue API, population service, review DB policies"
   },
@@ -146,7 +146,7 @@
    "rationale": "review decision, event, audit and outbox tables and fence classes exist (V007-V011) with unit tests; the runtime role cannot UPDATE identity_status or merge (PG-tested); the review transaction has never run against PostgreSQL",
    "evidence": [
     "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "PostgreSQL execution of the review transaction under its own role"
   },
@@ -166,7 +166,7 @@
    "status": "verified_new",
    "rationale": "an UNKNOWN birth status requires NULL date and age (database CHECK, tested); name and language stay NULL when not supplied",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
   {
@@ -226,7 +226,7 @@
    "status": "partial",
    "rationale": "default deny across facility and tenant is PG-verified; a consent-based cross-facility disclosure path does not exist",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "consent-gated disclosure path"
   },
@@ -284,7 +284,7 @@
    "status": "verified_new",
    "rationale": "12 PostgreSQL 18.6 integration tests pass locally as a restricted runtime role on Java 25; CI evidence is attached to the PR. The module is plain JDK code, not Spring Boot",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
     "services/clinical-core/pom.xml",
     ".github/workflows/m01-registration-ci.yml"
    ]
@@ -295,7 +295,7 @@
    "status": "partial",
    "rationale": "cross-tenant and cross-facility IDOR, forged scope, duplicate command, non-provisional, merged, forged-actor and foreign-event inserts and mutation attempts are PG-tested; forged identity at an HTTP boundary is not (no endpoint)",
    "evidence": [
-    "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ],
    "remaining": "HTTP-level forged identity tests"
   },

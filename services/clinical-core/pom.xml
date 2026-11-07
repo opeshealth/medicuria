@@ -8,6 +8,9 @@
  <groupId>org.synqoria</groupId><artifactId>clinical-core</artifactId><version>0.1.0-SNAPSHOT</version>
  <name>SYNQORIA clinical core (registration, scheduling, longitudinal slices)</name>
  <properties><java.version>25</java.version></properties>
+ <!-- JUnit/PostgreSQL tests live in src/it/java on purpose: the existing javac-based checks (tools/check_java_security.sh, longitudinal-core.yml)
+      compile every file under src/test/java without a classpath and must not see JUnit. -->
+ <build><testSourceDirectory>src/it/java</testSourceDirectory></build>
  <dependencies>
   <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>test</scope></dependency>
   <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
