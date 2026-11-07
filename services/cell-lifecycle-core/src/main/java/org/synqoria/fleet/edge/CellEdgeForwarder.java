@@ -134,6 +134,10 @@ public final class CellEdgeForwarder {
     throw new Denied("verified_identity_required");
    UUID authCell=userUuid(jwt.getClaimAsString("synqoria_cell"));
    UUID facility=userUuid(jwt.getClaimAsString("synqoria_facility"));
+   // A token valid for another route in the same physical cell is not an
+   // authorization to visit this hospital. P03 must issue the route binding.
+   if(!request.routeKey().equals(jwt.getClaimAsString("synqoria_route_key")))
+    throw new Denied("clinical_cell_scope_denied");
    if(facility.equals(new UUID(0,0)) || authCell.equals(new UUID(0,0)))
     throw new Denied("clinical_cell_scope_denied");
    List<String> grants=jwt.getClaimAsStringList("synqoria_permissions");
@@ -164,7 +168,11 @@ public final class CellEdgeForwarder {
 
    java.util.Map<String,String> forwardHeaders=new java.util.LinkedHashMap<>();
    forwardHeaders.put("Authorization","Bearer "+jwt.getTokenValue());
-   forwardHeaders.put("Accept",request.headers().getOrDefault("accept","application/json"));
+   String accept=request.headers().getOrDefault("accept","application/json");
+   if(accept.isBlank() || accept.length()>256 || accept.indexOf('\n')>=0 ||
+      accept.indexOf('\r')>=0)
+    throw new Denied("invalid_edge_header");
+   forwardHeaders.put("Accept",accept);
    forwardHeaders.put("X-Synqoria-Cell-Id",target.cellId().toString());
    forwardHeaders.put("X-Synqoria-Route-Epoch",Long.toString(target.placementEpoch()));
    forwardHeaders.put("X-Synqoria-Directory-Version",Long.toString(target.directoryVersion()));
