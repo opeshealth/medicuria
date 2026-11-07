@@ -28,7 +28,7 @@ from tools.m40_encrypt_backup_artifact import MAGIC, MAX_HEADER_BYTES, Rejected,
 MAX_SINGLE_UPLOAD = 5 * 1024**3  # AWS S3 PutObject hard limit; multipart is separate gated work
 CHUNK = 1024 * 1024
 SHA = re.compile(r"[0-9a-f]{64}\Z")
-VERSION = re.compile(r"[A-Za-z0-9_.!~*'()-]{1,256}\Z")
+VERSION = re.compile(r"[A-Za-z0-9+/_=.!~*'()-]{1,256}\Z")
 BUCKET = re.compile(r"(?=.{3,63}\Z)[a-z0-9][a-z0-9.-]*[a-z0-9]\Z")
 UTC = dt.timezone.utc
 
@@ -125,18 +125,17 @@ def check_cipher_file(source: Path, expected: dict[str, str]) -> None:
 def check_locked_version(client, bucket: str, key: str, version: str,
                          expected: dict[str, str], min_retention: dt.datetime) -> dt.datetime:
     try:
+        # HeadObject returns Object Lock metadata for an exact version when the
+        # independently provisioned verifier principal has retention-read rights.
+        # This avoids relying on provider-specific GetObjectRetention fallbacks.
         head = client.head_object(Bucket=bucket, Key=key, VersionId=version)
-        details = client.get_object_retention(Bucket=bucket, Key=key, VersionId=version)
     except Exception as exc:
         raise Rejected("object_version_unavailable") from exc
     if version_id(head.get("VersionId")) != version or head.get("ContentLength") != int(expected["size"]) or \
        head.get("Metadata") != expected:
         raise Rejected("object_metadata_mismatch")
-    retention = details.get("Retention", {})
-    until = time_utc(retention.get("RetainUntilDate"))
-    if retention.get("Mode") != "COMPLIANCE" or until < min_retention:
-        raise Rejected("object_retention_insufficient")
-    if head.get("ObjectLockMode") not in (None, "COMPLIANCE"):
+    until = time_utc(head.get("ObjectLockRetainUntilDate"))
+    if head.get("ObjectLockMode") != "COMPLIANCE" or until < min_retention:
         raise Rejected("object_retention_insufficient")
     return until
 
