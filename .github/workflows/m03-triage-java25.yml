@@ -1,0 +1,38 @@
+name: M03 triage Java25 behavior and privacy regression (engineering only)
+on:
+  pull_request:
+    paths:
+      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
+      - 'services/clinical-core/src/test/java/org/synqoria/triage/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/security/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/http/**'
+      - 'tools/check_m03_triage_java25.sh'
+      - '.github/workflows/m03-triage-java25.yml'
+  push:
+    paths:
+      - 'services/clinical-core/src/main/java/org/synqoria/triage/**'
+      - 'services/clinical-core/src/test/java/org/synqoria/triage/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/security/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/http/**'
+      - 'tools/check_m03_triage_java25.sh'
+      - '.github/workflows/m03-triage-java25.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  m03-triage-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Verify Java25 runtime
+        run: java -version && javac -version
+      - name: Run all existing M03 domain, audit and actual loopback HTTP regression cases
+        run: bash tools/check_m03_triage_java25.sh
+      - name: Acceptance boundary
+        if: always()
+        run: echo 'M03 behavioral CI is not equivalent to production OIDC, live PostgreSQL18.6 FORCE RLS, clinical signoff, or hospital release.'
