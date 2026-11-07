@@ -1,0 +1,3265 @@
+{
+  "schemaVersion": 1,
+  "program": "SYNQORIA-CLAUDE-MEGA-600-2026-11-07",
+  "masterIssue": "https://github.com/exerateanalytical/synqoria/issues/79",
+  "createdOn": "2026-11-07",
+  "status": "assigned_not_started",
+  "sourceBaseline": "0ea94307051808994c3d7d06a82b8bbcb7a66ac0",
+  "scope": {
+    "modules": 20,
+    "plannedCheckpoints": 600,
+    "verifiedCheckpoints": 0,
+    "independentlyReviewGatedModules": 14,
+    "sourceKnownModules": 6
+  },
+  "rules": [
+    "Only a passed test or exact independently verified existing source counts; design/unknown/blocked does not.",
+    "No creation of a previously implemented module, screen, API, form or migration.",
+    "No clinical implementation for UNKNOWN source module without independent Issue #71 review and explicit integration lead go-ahead.",
+    "No work on M03,M21-M35,M37-M40,P03,global core; Claude only owns listed 20 modules.",
+    "20 separate PRs, each based on newest main, no self-merge or unreviewed stacked branches.",
+    "Never confuse passed source tests with clinical acceptance or real hospital production readiness."
+  ],
+  "modules": [
+    {
+      "id": "M01",
+      "issue": 80,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/80",
+      "sourceGate": "source_verified_existing_extend_only_proven_gaps",
+      "implementationAuthorized": true,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m01-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M01-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M01-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M02",
+      "issue": 81,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/81",
+      "sourceGate": "source_verified_existing_extend_only_proven_gaps",
+      "implementationAuthorized": true,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m02-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M02-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M02-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M04",
+      "issue": 82,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/82",
+      "sourceGate": "source_verified_existing_extend_only_proven_gaps",
+      "implementationAuthorized": true,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m04-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M04-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M04-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M05",
+      "issue": 83,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/83",
+      "sourceGate": "source_verified_existing_extend_only_proven_gaps",
+      "implementationAuthorized": true,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m05-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M05-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M05-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M06",
+      "issue": 84,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/84",
+      "sourceGate": "source_verified_existing_extend_only_proven_gaps",
+      "implementationAuthorized": true,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m06-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M06-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M06-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M16",
+      "issue": 85,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/85",
+      "sourceGate": "source_verified_existing_extend_only_proven_gaps",
+      "implementationAuthorized": true,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m16-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M16-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M16-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M07",
+      "issue": 86,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/86",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m07-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M07-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M07-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M08",
+      "issue": 87,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/87",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m08-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M08-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M08-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M09",
+      "issue": 88,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/88",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m09-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M09-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M09-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M10",
+      "issue": 89,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/89",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m10-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M10-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M10-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M11",
+      "issue": 90,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/90",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m11-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M11-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M11-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M12",
+      "issue": 91,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/91",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m12-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M12-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M12-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M13",
+      "issue": 92,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/92",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m13-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M13-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M13-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M14",
+      "issue": 93,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/93",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m14-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M14-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M14-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M15",
+      "issue": 94,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/94",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m15-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M15-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M15-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M17",
+      "issue": 95,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/95",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m17-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M17-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M17-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M18",
+      "issue": 96,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/96",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m18-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M18-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M18-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M19",
+      "issue": 97,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/97",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m19-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M19-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M19-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M20",
+      "issue": 98,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/98",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m20-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M20-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M20-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    },
+    {
+      "id": "M36",
+      "issue": 99,
+      "issueUrl": "https://github.com/exerateanalytical/synqoria/issues/99",
+      "sourceGate": "unknown_requires_independent_issue_71_review",
+      "implementationAuthorized": false,
+      "owner": "Claude Code",
+      "branch": "work/claude-mega-m36-2026-11-07",
+      "checkpoints": [
+        {
+          "id": "M36-01",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-02",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-03",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-04",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-05",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-06",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-07",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-08",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-09",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-10",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-11",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-12",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-13",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-14",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-15",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-16",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-17",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-18",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-19",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-20",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-21",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-22",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-23",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-24",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-25",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-26",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-27",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-28",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-29",
+          "status": "not_started",
+          "evidence": []
+        },
+        {
+          "id": "M36-30",
+          "status": "not_started",
+          "evidence": []
+        }
+      ],
+      "mergeStatus": "not_submitted"
+    }
+  ]
+}
