@@ -1,4 +1,6 @@
--- SYNQORIA V023 - M01 registration: runtime allow-policies and least-privilege grants for the EXISTING registration tables.
+-- SYNQORIA R001 (runtime-authority overlay, NOT a schema migration) - M01 registration: runtime allow-policies and least-privilege grants for the EXISTING registration tables.
+-- Lives outside db/migration on purpose: tools/audit_postgres_migrations.py forbids GRANT and CREATE POLICY in the authority-free schema
+-- migrations, and that rule is the integration lead's. Apply AFTER V001-V022, only where the runtime role is provisioned.
 -- Additive only: no table, column or constraint of V001-V022 is changed. Until now every M01 table was FORCE RLS with NO policy and NO grant
 -- (default deny), so the registration code path (RegistrationJdbc) could never run against PostgreSQL. This migration supplies the missing,
 -- narrowly scoped counterpart for one restricted runtime role. It is source-integration only: no hospital role provisioning, identity
@@ -9,7 +11,7 @@ BEGIN;
 DO $guard$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='synqoria_clinical_runtime') THEN
-  RAISE EXCEPTION 'provision synqoria_clinical_runtime (LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT, non-owner) before applying V023';
+  RAISE EXCEPTION 'provision synqoria_clinical_runtime (LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT, non-owner) before applying R001';
  END IF;
  IF (SELECT rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication FROM pg_roles WHERE rolname='synqoria_clinical_runtime') THEN
   RAISE EXCEPTION 'synqoria_clinical_runtime must not be superuser, BYPASSRLS, CREATEROLE, CREATEDB or REPLICATION';

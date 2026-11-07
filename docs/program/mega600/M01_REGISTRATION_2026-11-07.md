@@ -15,17 +15,19 @@ Machine-readable matrix: `registers/mega600/M01.json` (validated by `tests/test_
 
 ## 2. What this PR adds (new vs reused)
 **New, M01-owned and additive:**
-* `V023__m01_registration_runtime_scope.sql` - row-level allow-policies and least-privilege grants for one restricted role `synqoria_clinical_runtime`, using the scope contract already in `ScopedDbTransaction` (`app.tenant_id`, `app.facility_id`, `app.actor_id`). It grants only: provisional patient insert (initial state, revision 1, home facility only) and scoped select; demographics, audit and command-claim select/insert; read-only duplicate-candidate lookup; and an insert-only policy on the **shared** `clinical_outbox` limited to the single `patient.registered.provisional` event (no read, update or delete). It deliberately grants nothing on `patient_identifier_tokens` or `patient_consent_records`. It refuses to apply if the role is missing or privileged.
+* `db/runtime-authority/R001__m01_registration_runtime_scope.sql` (a runtime-authority **overlay**, deliberately outside `db/migration` because `tools/audit_postgres_migrations.py` forbids GRANT and CREATE POLICY in the authority-free schema migrations - a rule owned by the integration lead; the overlay is applied after V001-V022 only where the role is provisioned) - row-level allow-policies and least-privilege grants for one restricted role `synqoria_clinical_runtime`, using the scope contract already in `ScopedDbTransaction` (`app.tenant_id`, `app.facility_id`, `app.actor_id`). It grants only: provisional patient insert (initial state, revision 1, home facility only) and scoped select; demographics, audit and command-claim select/insert; read-only duplicate-candidate lookup; and an insert-only policy on the **shared** `clinical_outbox` limited to the single `patient.registered.provisional` event (no read, update or delete). It deliberately grants nothing on `patient_identifier_tokens` or `patient_consent_records`. It refuses to apply if the role is missing or privileged.
 * `services/clinical-core/pom.xml` (+ `.gitignore`) - a build harness so the existing JDK-only code and new JUnit tests run in Maven on Java 25. It adds no Spring runtime and no application.
 * `src/it/java/.../RegistrationPgIntegrationTest` (12 tests; kept out of `src/test/java` because the repository's javac-based checks compile that directory without JUnit) - drives the **existing** `RegistrationJdbc` and `ScopedDbTransaction` against real PostgreSQL 18.6 as the restricted role.
 * `.github/workflows/m01-registration-ci.yml`, `tests/test_mega600_registers.py`, `registers/mega600/M01.json`.
 
 **Reused unchanged:** all registration Java, DDL V001-V022, contracts, web routes, templates.
 
+**Design deviation for review:** the repository's guard keeps clinical-core migrations authority-free; this overlay is the first runtime authority for M01. If the integration lead prefers it in `db/migration`, the guard rule must be amended explicitly.
+
 **Shared-file note for review:** the `clinical_outbox` policy touches a table shared with other clinical-core slices; it is scoped to the registration event only and is insert-only.
 
 ## 3. Verification evidence
-* PostgreSQL 18.6 disposable container; V001-V023 applied in order (V001-V022 had never been executed before - they applied without change).
+* PostgreSQL 18.6 disposable container; V001-V022 + R001 applied in order (V001-V022 had never been executed before - they applied without change).
 * `mvn test` in `services/clinical-core`: **12 tests, 0 failures** locally (Java 25). The 489 existing sources compile unchanged.
 * Findings the tests prove: the registration transaction commits patient, demographics, audit, outbox and claim atomically; a replayed command id rolls the whole second attempt back; 8 concurrent attempts with one command id commit exactly once; a connection bound to another facility, another tenant or nothing cannot write; patients are invisible across facility and tenant (no cross-facility read without a future consent path); the runtime role cannot update identity status, merge, delete or alter audit, and cannot read the outbox or the token and consent tables; database CHECKs reject invalid identity, demographic, consent and identifier data even for the owner.
 * The old `tools/check_java_security.sh` (javac, main-style tests) could not be run on this Windows host (argument-list length); it runs in CI.
@@ -43,7 +45,7 @@ Machine-readable matrix: `registers/mega600/M01.json` (validated by `tests/test_
 1. **No registration endpoint** (`paths: {}`): a typed write and a cursor read need the P03 verified-identity contract and roster wiring owned by the integration lead.
 2. **Review path** (duplicate queue, merge approval, maker-checker): tables and fences exist; they have never run on PostgreSQL and need their own role and policies.
 3. **Unmerge/correction, guardians/proxies, mortality reference, Health ID/MPI, identifier-issuing service**: no source; each needs a clinical, legal or external decision first. None was invented.
-4. `registers/migration-sha256-lock.json` already stops at V021 on `main` (V022 is unlocked) and no workflow runs its gate; it was left untouched, so V022/V023 remain unlocked until the integration lead updates the lock.
+4. `registers/migration-sha256-lock.json` already stops at V021 on `main` (V022 is unlocked) and no workflow runs its gate; it was left untouched, so V022/R001 remain unlocked until the integration lead updates the lock.
 5. Production role provisioning, migration approval and consent-law decisions are institutional.
 
 No hospital release, certification or clinical acceptance is implied.

@@ -10,7 +10,7 @@ import org.synqoria.security.TrustedAccessContext;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * M01 registration against a REAL disposable PostgreSQL 18.6 as the restricted runtime role (FORCE RLS, V023 policies).
+ * M01 registration against a REAL disposable PostgreSQL 18.6 as the restricted runtime role (FORCE RLS, R001 runtime-authority overlay).
  * Exercises the EXISTING RegistrationJdbc / ScopedDbTransaction / DDL - nothing is reimplemented here. Synthetic data only.
  * The older V120RegistrationTest uses JDBC proxies and, by its own header, does not exercise PostgreSQL grants or RLS.
  */

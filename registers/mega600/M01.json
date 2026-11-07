@@ -76,16 +76,16 @@
    "rationale": "real PostgreSQL 18.6 and a restricted NOBYPASSRLS runtime role: wrong facility, wrong tenant and an unbound session cannot write; another facility or tenant cannot read; an unscoped session sees nothing",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
-    "services/clinical-core/db/migration/V023__m01_registration_runtime_scope.sql"
+    "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql"
    ]
   },
   {
    "id": "M01-08",
    "title": "Add only source-proven additive migrations; preserve schemas",
    "status": "verified_new",
-   "rationale": "V023 only adds policies and grants; V001-V022 are untouched; V001-V023 apply cleanly on PostgreSQL 18.6 (the earlier DDL had never been executed)",
+   "rationale": "R001 only adds policies and grants; V001-V022 are untouched; V001-V022 plus R001 apply cleanly on PostgreSQL 18.6 (the earlier DDL had never been executed)",
    "evidence": [
-    "services/clinical-core/db/migration/V023__m01_registration_runtime_scope.sql",
+    "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
     "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
    ]
   },
