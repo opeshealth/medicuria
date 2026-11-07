@@ -1,7 +1,7 @@
 # M23 preventive maintenance, calibration and servicing calendar - handoff (Issue #68)
 
 **Source-engineering only.** Not hospital acceptance, deployment approval, manufacturer certification or clinical release. Branch `work/claude-m23-preventive-maintenance-2026-11-07`, based on `main` `2f6fb5b205a999efdb6e8dff6026dfe32750ee50`. Not self-merged.
-The package matrix is at the end; **30/30 is not claimed** (see packages 26 and 29).
+The package matrix is at the end; **29 of 30 verified, package 26 partial; 30/30 is not claimed**.
 
 ## 1. What already existed (reused, not rebuilt)
 | Existing | Where | How it is reused |
@@ -55,7 +55,7 @@ The package matrix is at the end; **30/30 is not claimed** (see packages 26 and 
 * `python tests/test_m23_openapi_contract.py` OK (18 operations; negative mutation run fails as intended).
 * `node --test tests/m23_maintenance_frontend.test.mjs tests/operations_screen_catalog.test.mjs` 7 pass.
 * Strict `tsc` on `MaintenancePanel.tsx`: clean except the ambient `*.module.css` declaration that the ad-hoc config lacks (Next provides it).
-* CI runs on the PR head are recorded in the PR (see below); a local pass is not a CI pass.
+* CI on head `473d1cb`: all 11 workflow runs success (see package 29). A local pass is not a CI pass.
 
 ### Test inventory (PostgreSQL integration, one fresh cell/facility per test)
 policy maker-checker / immutability / safe-default bound; plan bounds, one live plan, DB-level maker-checker; command replay and collision; version supersession; deterministic idempotent generation; lease exclusion and stale-fence rejection; 8-thread concurrent planners (no duplicates); planner health UNKNOWN/HEALTHY/DEGRADED/STALE; leveled idempotent escalation with outbox-only emission; link rules and one-active-service-per-asset (incl. direct-insert bypass refused); technician shift/grant enforcement; repair stops when asset no longer offline; independent verifier; inspection queue exclusions and evidence flag; calibration evidence rules and insert-only table; calibration-bearing plan blocks return to service; expired/missing evidence blocks return to service; occurrence completion preconditions; unattested references; cost references without ledger/finance export; bounded calendar and BLOCKED projection; history privacy; audit+outbox atomicity and rollback; cross-cell/facility isolation and unscoped sessions see nothing; asset metadata validation.
@@ -112,10 +112,10 @@ Legend: **V** implemented and verified by the named evidence; **P** partial (wha
 | 26 | Wire only the five existing screens, EN/FR, no glow | **P** | read-only panel on S01/S03/S05, proxy allow-list, web tests; **no write UI, not rendered in a browser** |
 | 27 | Exact OpenAPI contract and parity tooling | V | `test_m23_openapi_contract.py` (routes, permissions, request records, idempotency, `$ref`) |
 | 28 | Java 25 / PostgreSQL 18.6 integration tests (RLS, cross-cell, concurrency, idempotency, maker-checker, asset safety) | V | 28 PG tests; module 86/86 locally |
-| 29 | Java 27 compatibility, canonical Next build, broader regression, exact CI | **P** | broader module regression passed locally on Java 25; Java 27 and the Next build are verified only by the CI run named in the PR (update there) |
+| 29 | Java 27 compatibility, canonical Next build, broader regression, exact CI | V | CI on head `473d1cb` (merged with main `be6656d`): M23 Java25/PG18.6 + OpenAPI parity, five-module coordinated integrations (FORCE RLS 35), Java 27 lane, OPS001 Next build, M27 workflows, consolidated-source and Engineering checks - all success; module 86/86 locally |
 | 30 | Handoff, source maps, residual dependencies, PR with matrix | V | this document and the PR |
 
-**28 verified, 2 partial** (26, 29) at the time of writing; 29 may be re-marked once CI results are attached to the PR.
+**29 verified, 1 partial** (26). 30/30 is not claimed: package 26 has no write controls and the panel was not rendered in a real browser.
 
 ## 7. What the integration lead should do next
 * Review the shared-file edits in section 2 (small, M23-only) and the technician behaviour change.
