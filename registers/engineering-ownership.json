@@ -4,7 +4,7 @@
   "policy": "Ownership is exclusive per path/workstream; every job must query main, open PRs and the reconciliation report before writing. Do not convert code, screens or test counts into module completion or clinical acceptance.",
   "activeWork": {
     "claude": {
-      "status": "MEGA_600_ACTIVE_3_OPEN_SOURCE_PRS",
+      "status": "MEGA_600_ACTIVE_20_OPEN_MODULE_PRS",
       "masterIssue": 79,
       "sourceKnownIssues": [
         80,
@@ -131,26 +131,147 @@
       "openModulePrs": [
         {
           "module": "M01",
-          "issue": 80,
+          "issue": null,
           "pr": 100,
-          "authorReportedCheckpoints": "8/30",
-          "verification": "awaiting_integration_lead_current_head_review"
+          "claimed": 8,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
         },
         {
           "module": "M02",
-          "issue": 81,
+          "issue": null,
           "pr": 102,
-          "authorReportedCheckpoints": "12/30",
-          "verification": "awaiting_integration_lead_current_head_review"
+          "claimed": 12,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
         },
         {
           "module": "M04",
-          "issue": 82,
+          "issue": null,
           "pr": 103,
-          "authorReportedCheckpoints": "6/30",
-          "verification": "awaiting_integration_lead_current_head_review"
+          "claimed": 6,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M05",
+          "issue": null,
+          "pr": 104,
+          "claimed": 11,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M06",
+          "issue": null,
+          "pr": 105,
+          "claimed": 11,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M07",
+          "issue": null,
+          "pr": 108,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M08",
+          "issue": null,
+          "pr": 109,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M09",
+          "issue": null,
+          "pr": 110,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M10",
+          "issue": null,
+          "pr": 111,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M11",
+          "issue": null,
+          "pr": 112,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M12",
+          "issue": null,
+          "pr": 113,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M13",
+          "issue": null,
+          "pr": 114,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M14",
+          "issue": null,
+          "pr": 115,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M15",
+          "issue": null,
+          "pr": 116,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M16",
+          "issue": null,
+          "pr": 106,
+          "claimed": 9,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M17",
+          "issue": null,
+          "pr": 117,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M18",
+          "issue": null,
+          "pr": 118,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M19",
+          "issue": null,
+          "pr": 119,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M20",
+          "issue": null,
+          "pr": 120,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M36",
+          "issue": null,
+          "pr": 121,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
         }
-      ]
+      ],
+      "newProgrammeAuthorReportedCheckpoints": 99,
+      "evidenceReminder": "PR title checkpoints are CLAUDE self-reports only; no unmerged PR checkpoint accepted. 14 UNKNOWN module source dossiers are NOT authorization to implement clinical code before independent Issue #71 reviewer."
     },
     "integrationLead": {
       "exclusiveScope": [
