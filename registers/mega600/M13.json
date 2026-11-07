@@ -1,0 +1,319 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M13",
+ "issue": 92,
+ "baselineSha": "3eb2894",
+ "branch": "work/claude-mega-m13-2026-11-07",
+ "checkpoints": [
+  {
+   "id": "M13-01",
+   "title": "Fetch main, PRs, branch SHA, owners and prior merged/historical source.",
+   "status": "verified_new",
+   "rationale": "main 3eb2894 and open PRs recorded; every branch and closed PR head is in main (PR #65 manifest); owner is Claude for source recovery only",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md",
+    "registers/reconciliation/manifest.json"
+   ]
+  },
+  {
+   "id": "M13-02",
+   "title": "Trace matching shared services, migrations, contracts and test paths; prove presence/absence.",
+   "status": "verified_new",
+   "rationale": "full recovery scan: tracked tree, 3215 paths that ever existed on any ref, the tracked archive and quarantined history; 4 content hits in domain code, all in other modules' contexts (listed in the dossier); no dedicated M13 implementation was found - a recorded finding, not proof that nothing was built elsewhere",
+   "evidence": [
+    "registers/mega600/recovery-scan.json",
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md",
+    "tools/mega600/recovery_scan.py"
+   ]
+  },
+  {
+   "id": "M13-03",
+   "title": "Map exact canonical module workflows and screen IDs/forms/printables without duplication.",
+   "status": "verified_new",
+   "rationale": "7 canonical screens (M13-S01, M13-S02, M13-S03, M13-S04, M13-S05, M13-S06, M13-S07), 9 approved document templates and the specified lifecycle invariant are mapped in the dossier; no screen, form or printable was created",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md",
+    "registers/canonical-screens.json",
+    "registers/hospital-document-template-catalog-v1.json",
+    "registers/canonical-modules.json"
+   ]
+  },
+  {
+   "id": "M13-04",
+   "title": "Create independent evidence dossier for Issue #71 and seek reviewer decision.",
+   "status": "partial",
+   "rationale": "the independent evidence dossier is written and committed; the reviewer decision under Issue #71 has not been given",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md",
+    "registers/mega600/recovery-scan.json"
+   ],
+   "remaining": "reviewer decision under Issue #71"
+  },
+  {
+   "id": "M13-05",
+   "title": "Only after source-gap approval, specify complete signed workflow states.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-06",
+   "title": "Enforce P03/OIDC with live professional grants, shifts and maker-checker.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-07",
+   "title": "Verify real PG18 FORCE RLS, hospital/facility isolation and least privilege.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-08",
+   "title": "Extend schemas with additive, versioned migrations only for proven gaps.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-09",
+   "title": "Guard concurrency, idempotency, outbox/inbox, replay and stale updates.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-10",
+   "title": "Preserve clinical evidence, consent, auditable signatures and safe retention.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-11",
+   "title": "Map valid signed medication orders and source prescriptions.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-12",
+   "title": "Separate pharmacy inventory lot authority from M22 general stores.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-13",
+   "title": "Require independent pharmacist clinical review.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-14",
+   "title": "Enforce controlled substance dispense witness and quantity.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-15",
+   "title": "Use expiry/lot FEFO, reservation locks and transaction safety.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-16",
+   "title": "Record patient counseling and dispense verification.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-17",
+   "title": "Control substitution with prescriber approval.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-18",
+   "title": "Version partial dispensing, return, waste and recall.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-19",
+   "title": "Prevent duplicate dispensing and fabricated billing settlements.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-20",
+   "title": "Separate inpatient dose supply from retail pharmacy sale.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-21",
+   "title": "Expose adverse event and recall evidence to clinicians safely.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-22",
+   "title": "Verify printed medication labels, receipts and stock reports.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-23",
+   "title": "Build verified bounded read-side models only where a gap is approved.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-24",
+   "title": "Build guarded typed command/transition APIs with negative-case validation.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-25",
+   "title": "Verify OpenAPI/FHIR or interface contract parity with actual Java DTOs.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-26",
+   "title": "Wire existing canonical screens without recreating routes or navigation.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-27",
+   "title": "Audit EN/FR UX, responsive forms, accessibility and no glowing/distortion.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-28",
+   "title": "Run Java25/PG18.6 actual RLS/domain integration and concurrency tests.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-29",
+   "title": "Test malformed data, wrong identity, missing signoff and unsafe transitions.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  },
+  {
+   "id": "M13-30",
+   "title": "Run Next16/browser and adjacent CI; push module-scoped PR and 30-item evidence.",
+   "status": "blocked",
+   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "evidence": [
+    "docs/program/mega600/M13_EVIDENCE_DOSSIER_2026-11-07.md"
+   ],
+   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #92)"
+  }
+ ],
+ "summary": {
+  "blocked": 26,
+  "partial": 1,
+  "verified_new": 3
+ },
+ "claim": "3 of 30 checkpoints verified; 30/30 is not claimed"
+}
