@@ -133,11 +133,21 @@ public class EdgeGatewayApp {
   return new GatewayRouteAdmission(key,edgeClock,edgeManagementClient,
    edgeManagementClient,edgeDestinations,suffix);
  }
+ @Bean CellEpochProof.Issuer edgeCellProofIssuer(
+  @Value("${synqoria.edge.cell-proof-key-id}")String keyId,
+  @Value("${synqoria.edge.cell-proof-key-file}")String keyFile,Clock edgeClock){
+  // Independent from the M39 management-plane routing signature secret.
+  byte[] secret=protectedFile(keyFile,128);
+  try{
+   return new CellEpochProof.Issuer(keyId,secret,edgeClock);
+  }finally{Arrays.fill(secret,(byte)0);}
+ }
  @Bean CellEdgeForwarder edgeForwarder(GatewayRouteAdmission edgeAdmission,
   GatewayControlPlaneHttpClient edgeManagementClient,SSLContext edgeTlsContext,
-  Clock edgeClock){
+  Clock edgeClock,CellEpochProof.Issuer edgeCellProofIssuer){
   return new CellEdgeForwarder(edgeAdmission,edgeManagementClient,
-   new CellEdgeForwarder.MutualTlsUpstream(edgeTlsContext),edgeClock);
+   new CellEdgeForwarder.MutualTlsUpstream(edgeTlsContext),edgeClock,
+   edgeCellProofIssuer);
  }
 
  @Configuration(proxyBeanMethods=false)

@@ -91,12 +91,21 @@ public final class CellEdgeForwarder {
  private final GatewayRouteAdmission.Directory directory;
  private final Upstream upstream;
  private final Clock clock;
+ private final CellEpochProof.Issuer proofIssuer;
+
+ /** Explicit legacy-test constructor; production EdgeGatewayApp always passes a proof issuer. */
  public CellEdgeForwarder(GatewayRouteAdmission admission,
    GatewayRouteAdmission.Directory directory,Upstream upstream,Clock clock) {
+  this(admission,directory,upstream,clock,null);
+ }
+ public CellEdgeForwarder(GatewayRouteAdmission admission,
+   GatewayRouteAdmission.Directory directory,Upstream upstream,Clock clock,
+   CellEpochProof.Issuer proofIssuer) {
   this.admission=Objects.requireNonNull(admission);
   this.directory=Objects.requireNonNull(directory);
   this.upstream=Objects.requireNonNull(upstream);
   this.clock=Objects.requireNonNull(clock);
+  this.proofIssuer=proofIssuer;
  }
  static boolean allowedContentType(String raw){
   if(raw==null || raw.length()>120)return false;
@@ -176,6 +185,15 @@ public final class CellEdgeForwarder {
    forwardHeaders.put("X-Synqoria-Cell-Id",target.cellId().toString());
    forwardHeaders.put("X-Synqoria-Route-Epoch",Long.toString(target.placementEpoch()));
    forwardHeaders.put("X-Synqoria-Directory-Version",Long.toString(target.directoryVersion()));
+   if(proofIssuer!=null) {
+    // The signed proof binds the independently verified staff token, exact
+    // hospital/facility/cell, epoch, request path and request body. The cell
+    // refuses replay or stale epoch under a transaction-long fence lease.
+    forwardHeaders.put("X-Synqoria-Cell-Proof",
+      proofIssuer.issue(new CellEpochProof.Binding(request.routeKey(),
+        target.cellId(),facility,target.placementEpoch(),target.directoryVersion()),
+        request.method(),request.path(),request.query(),jwt.getTokenValue(),request.body()));
+   }
    for(String key:List.of("content-type","if-match","idempotency-key")){
     String val=request.headers().get(key);
     if(val!=null){
