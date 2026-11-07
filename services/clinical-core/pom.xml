@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+ <modelVersion>4.0.0</modelVersion>
+ <!-- Build harness for the existing JDK-only clinical-core sources (M01-M06 slices). It adds no Spring runtime and no application:
+      the Spring Boot parent only pins the JUnit and PostgreSQL driver versions used by the PostgreSQL 18.6 integration tests. -->
+ <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.2</version><relativePath/></parent>
+ <groupId>org.synqoria</groupId><artifactId>clinical-core</artifactId><version>0.1.0-SNAPSHOT</version>
+ <name>SYNQORIA clinical core (registration, scheduling, longitudinal slices)</name>
+ <properties><java.version>25</java.version></properties>
+ <dependencies>
+  <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>test</scope></dependency>
+  <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+ </dependencies>
+</project>
