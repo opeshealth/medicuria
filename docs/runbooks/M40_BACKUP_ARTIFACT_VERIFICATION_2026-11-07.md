@@ -41,3 +41,42 @@ The additional script \`tools/m40_disposable_postgres18_pitr.sh\` is not a simul
 \`bash tools/m40_disposable_postgres18_pitr.sh\` is the direct runner command; GitHub Actions \`.github/workflows/m40-disposable-pitr-ci.yml\` executes it for each relevant PR and push to main.
 
 **Acceptance limits:** CI uses an empty synthetic database, a disposable administrator and ephemeral local Docker volumes. It does **not** test hospital-scale RPO/RTO, immutable remote offsite storage, production multi-region replicas, real backup catalogue identity, provider secrets, HSM/KMS recovery keys, clinical payloads, data residency, signed operator approvals, network failure, or actual hospital cutover. The M40 backup/restore module must remain *production-integration unverified* until all relevant provider deployment and independent recovery gates are satisfied.
+
+
+## Authenticated encryption of a staged backup — AES-256-GCM
+
+\`tools/m40_encrypt_backup_artifact.py\` is a **distinct authenticated encryption/restore component**, building on the existing independently verified M40 catalogue and SHA-256 artifact checker rather than recreating either.
+
+The encryption tool streams a regular absolute-path backup file through **AES-256-GCM**, using a cryptographically random 96-bit nonce and a **unique 256-bit data key provisioned by an independent KMS/workload agent** as a protected 32-byte raw-key file. The bounded, deterministic header contains a version, algorithm, random nonce, opaque hospital-cell/facility/backup UUIDs, key reference, original SHA-256 and original byte count. The entire header is AES-GCM additional authenticated data. The ciphertext is released to a restrictive \`0600\` output only via an atomic hard-link promotion after encryption and source-change checks; an existing output is never overwritten. A failed process cleans its temporary staging path.
+
+The decryptor **must receive the exact cell, facility, backup ID, key reference, original SHA-256 and byte count from the independently authenticated M40 catalogue** — never from the backup object's self-declared header. It rejects mismatched metadata, corrupted ciphertext/tag, bad size/digest, wrong key, symlink final components, modified protocol versions and noncanonical headers. It writes plaintext to an exclusive \`0600\` temporary file and promotes it to the trusted destination **only after GCM tag authentication, source size and independent SHA-256 verification**. A rejected backup must not leave any promoted plaintext.
+
+For backups larger than **16 GiB**, create separately scoped parts with independent keys/nonces and catalogue entries; this tool intentionally refuses oversized single-envelope objects rather than relying on one long-lived GCM nonce.
+
+Illustrative local invocation with independently provisioned values and a synthetic backup:
+
+\`\`\`sh
+python tools/m40_encrypt_backup_artifact.py encrypt \
+  --source /restricted/staging/backup.dump \
+  --output /restricted/ciphertext/backup.m40-aead \
+  --key-file /restricted/kms/m40-one-use-data-key \
+  --cell-id '<catalogue cell UUID>' \
+  --facility-id '<catalogue facility UUID>' \
+  --backup-id '<catalogue backup UUID>' \
+  --key-ref 'kms:opaque-key-id'
+
+python tools/m40_encrypt_backup_artifact.py decrypt \
+  --source /restricted/ciphertext/backup.m40-aead \
+  --output /restricted/quarantine/restore.dump \
+  --key-file /restricted/kms/m40-one-use-data-key \
+  --cell-id '<independently authenticated catalogue cell UUID>' \
+  --facility-id '<catalogue facility UUID>' \
+  --backup-id '<catalogue backup UUID>' \
+  --key-ref 'kms:opaque-key-id' \
+  --expected-sha256 '<catalogue plaintext SHA-256>' \
+  --expected-size 123456
+\`\`\`
+
+The tool's JSON output is path/secret-free. It is a local cryptographic executor, **not** an external S3/Azure/GCS sender, catalogue API, KMS client, immutable object-lock configuration, archival scheduler or authorization grant. The raw 32-byte key must not be stored in this repository, a container image, environment variable or the same object storage as the encrypted backup; the KMS agent should issue a new envelope key for each backup or independently keyed part. The metadata header remains **visible** in ciphertext; UUIDs must be opaque, not patient identifiers.
+
+**Gating and limitations:** CI installs the pinned Python Cryptographic Authority \`cryptography==50.0.2\`, runs true encryption/decryption using synthetic fixtures, checks deliberate tampering/wrong keys, then reuses the existing \`m40_verify_backup_artifact.py\` for independent post-decrypt digest checking. No production KMS/HSM, offsite replication, immutable retention, legally authorized restore, hospital RPO/RTO or real patient backups are present. Do not upgrade a backup to VERIFIED merely because this utility emitted \`encrypted:true\`; maintain all **five existing M40 independent backup checks**.
