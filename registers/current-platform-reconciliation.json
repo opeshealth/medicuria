@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T21:29:40+00:00",
-  "mainShaInspected": "61d93ed36d1ce5c85d607b3cd1361b9d5ff82472",
+  "generatedAtUtc": "2026-11-07T21:35:25+00:00",
+  "mainShaInspected": "34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -334,14 +334,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 102,
-      "title": "M02 scheduling (Issue #81): concurrency, isolation and permission PG tests, MEGA-600 register - 12/30 verified",
-      "head": "8349ad7459d112ebe5608203cfae26c696314248",
-      "branch": "work/claude-mega-m02-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 103,
       "title": "M04 encounters (Issue #82): longitudinal store on PostgreSQL 18.6, R002 overlay, 9 DB tests - 6/30 verified",
