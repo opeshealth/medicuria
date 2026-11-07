@@ -89,10 +89,10 @@ class ObjectLockArchiveTests(unittest.TestCase):
         self.assertIn(self.cell, result["objectKey"])
         self.assertIn(self.backup, result["objectKey"])
         self.assertEqual(
-            self.client.get_object_retention(
+            self.client.head_object(
                 Bucket=self.bucket, Key=result["objectKey"],
                 VersionId=self.version,
-            )["Retention"]["Mode"], "COMPLIANCE"
+            )["ObjectLockMode"], "COMPLIANCE"
         )
         verified = self.inspect()
         self.assertTrue(verified["verified"])
