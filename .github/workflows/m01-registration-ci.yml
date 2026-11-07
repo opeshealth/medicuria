@@ -46,7 +46,7 @@ jobs:
             sleep 1
           done
           docker exec synqoria-cc-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
             docker exec -i synqoria-cc-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Registration integration tests against the real database
