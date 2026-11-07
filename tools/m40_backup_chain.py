@@ -106,18 +106,18 @@ def _download_exact_ciphertext(
     """A second independently hashed read of the same retained S3 version."""
     fd, temporary = output_temp(destination)
     try:
-        try:
-            response = client.get_object(Bucket=bucket, Key=key, VersionId=version)
+        with os.fdopen(fd, "wb") as out:
+            try:
+                response = client.get_object(Bucket=bucket, Key=key, VersionId=version)
+            except Exception as exc:
+                raise Rejected("backup_ciphertext_download_unavailable") from exc
             stream = response["Body"]
-        except Exception as exc:
-            raise Rejected("backup_ciphertext_download_unavailable") from exc
-        total = 0
-        sha = hashlib.sha256()
-        try:
-            if response.get("VersionId") != version or \
-               response.get("ContentLength") != expected_size:
-                raise Rejected("backup_ciphertext_version_mismatch")
-            with os.fdopen(fd, "wb") as out:
+            try:
+                if response.get("VersionId") != version or \
+                   response.get("ContentLength") != expected_size:
+                    raise Rejected("backup_ciphertext_version_mismatch")
+                total = 0
+                sha = hashlib.sha256()
                 while chunk := stream.read(CHUNK):
                     total += len(chunk)
                     if total > expected_size:
@@ -128,9 +128,9 @@ def _download_exact_ciphertext(
                     raise Rejected("backup_ciphertext_digest_mismatch")
                 out.flush()
                 os.fsync(out.fileno())
-            promote(temporary, destination)
-        finally:
-            stream.close()
+            finally:
+                stream.close()
+        promote(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
 
