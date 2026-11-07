@@ -1,0 +1,41 @@
+name: SYNQORIA M40 S3 Object Lock immutable offsite archive and separate verification (simulated provider)
+on:
+  pull_request:
+    paths:
+      - 'tools/m40_object_lock_archive.py'
+      - 'tests/test_m40_object_lock_archive.py'
+      - 'tools/m40_encrypt_backup_artifact.py'
+      - 'tools/m40_verify_backup_artifact.py'
+      - '.github/workflows/m40-offsite-object-lock-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/m40_object_lock_archive.py'
+      - 'tests/test_m40_object_lock_archive.py'
+      - '.github/workflows/m40-offsite-object-lock-ci.yml'
+permissions:
+  contents: read
+jobs:
+  s3-versioned-object-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install versioned S3 SDK, S3 emulator and real AES-GCM implementation
+        run: |
+          python -m pip install --disable-pip-version-check             'boto3==1.40.65' 'moto[s3]==5.1.16' 'cryptography==50.0.2'
+          python -m pip check
+      - name: Real AES-GCM source plus S3 Object Lock API tests (provider emulated)
+        run: python -m unittest discover -s tests -p 'test_m40_object_lock_archive.py' -v
+      - name: Preserve independent prior encrypted-artifact integrity tests
+        run: |
+          python -m unittest discover -s tests -p 'test_m40_aead_backup.py' -v
+          python -m unittest discover -s tests -p 'test_m40_backup_artifact.py' -v
+      - name: Declare deployment evidence limits
+        if: always()
+        run: |
+          echo 'S3 APIs exercised with moto emulator and random encrypted test fixtures.'
+          echo 'NOT evidence of actual remote cloud object lock, independent IAM, separate offsite region, provider policy, KMS key recovery or hospital RPO/RTO.'
