@@ -1,0 +1,325 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M04",
+ "issue": 82,
+ "baselineSha": "3eb2894",
+ "branch": "work/claude-mega-m04-2026-11-07",
+ "checkpoints": [
+  {
+   "id": "M04-01",
+   "title": "Record fresh main SHA, owner and open PRs",
+   "status": "verified_new",
+   "rationale": "main 3eb2894 at start; open PRs at the time were the M01 and M02 MEGA-600 PRs (different modules); owner is Claude per Issue #82",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
+    "registers/engineering-ownership.json"
+   ]
+  },
+  {
+   "id": "M04-02",
+   "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
+   "status": "verified_new",
+   "rationale": "longitudinal package (61 files incl. EncounterActions, NoteActions, ObservationActions, HTTP handler, JDBC persistence, envelope crypto), V020-V022, restricted M04-M06 contract with 7 operations, web read route and workspace, 40+ tests and the P07 CI; every branch and closed PR head is in main (PR #65 manifest)",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
+    "registers/reconciliation/manifest.json",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+   ]
+  },
+  {
+   "id": "M04-03",
+   "title": "Map scope to canonical screens, forms, actions, reports, printables",
+   "status": "verified_new",
+   "rationale": "M04-S01..S07 mapped (S01 read subset, S02-S07 adapter missing); 20 encounter actions listed; 9 hospital document templates map to M04 (DOC-M04-01..09 incl. P08)",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
+    "registers/canonical-screens.json",
+    "registers/hospital-document-template-catalog-v1.json"
+   ]
+  },
+  {
+   "id": "M04-04",
+   "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
+   "status": "partial",
+   "rationale": "M04, M05 and M06 share ONE encrypted case aggregate (ClinicalCaseCore) so there is no duplicate service; encounter state, notes and observations are separate action engines over the same snapshot. The patient identity inside the scope is not linked by a foreign key to the M01 master index",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+   ],
+   "remaining": "formal M01 patient-reference interface"
+  },
+  {
+   "id": "M04-05",
+   "title": "Map state transitions including expiry, cancellation, correction and failure",
+   "status": "partial",
+   "rationale": "PLANNED -> ACTIVE -> DISCHARGE_PLANNED -> DISCHARGED with leave/return, admission request/approval, transfer request/accept/cancel are documented and a full lifecycle ran on PostgreSQL including refusal after closure; admission-request cancellation and expiry are not modelled",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "tools/check_longitudinal.sh"
+   ],
+   "remaining": "admission cancellation and expiry"
+  },
+  {
+   "id": "M04-06",
+   "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
+   "status": "partial",
+   "rationale": "case provisioning is gated by TrustedAccessContext plus trusted evidence (identity, privilege, shift, purpose, consent, revocation, fresh scope - an inactive shift is refused, tested); the producer of that evidence (P03 verified session and roster) is the integration lead's and is not wired",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/security/ClinicalAccessPolicy.java"
+   ],
+   "remaining": "wire evidence to the P03 verified session and roster"
+  },
+  {
+   "id": "M04-07",
+   "title": "Test hospital-cell and facility FORCE RLS using an independent runtime role",
+   "status": "verified_new",
+   "rationale": "real PostgreSQL 18.6 and a restricted NOBYPASSRLS role: another patient, encounter, facility or tenant reaches no row; an unscoped session sees nothing; the role cannot update, delete or alter history",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql"
+   ]
+  },
+  {
+   "id": "M04-08",
+   "title": "Add only source-proven additive migrations; preserve schemas",
+   "status": "verified_new",
+   "rationale": "no schema migration; R002 is an additive runtime-authority overlay outside db/migration (the repository audit forbids GRANT/CREATE POLICY there); V001-V022 untouched and applied cleanly",
+   "evidence": [
+    "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql",
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M04-09",
+   "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
+   "status": "partial",
+   "rationale": "replay returns the same result and writes nothing, a changed payload under the same command id is refused, stale revisions are refused, 6 concurrent writers advance one revision exactly once, and every revision has one event, receipt and outbox row. The V022 inbox consumer was not exercised",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ],
+   "remaining": "inbox consumer on PostgreSQL"
+  },
+  {
+   "id": "M04-10",
+   "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
+   "status": "partial",
+   "rationale": "events and receipts are append-only (trigger and grants), the audit chain is hash-linked and verified on every load, the snapshot is AES-GCM ciphertext bound to scope and revision (tampering, wrong key and truncated evidence fail closed - tested); admission approval by a second actor is enforced by the domain; consent and redaction are not implemented here",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ],
+   "remaining": "consent and redaction"
+  },
+  {
+   "id": "M04-11",
+   "title": "Verify correct encounter and patient identity at admission",
+   "status": "partial",
+   "rationale": "the scope (tenant, facility, patient, encounter) is bound into every row, AAD and GUC echo; a different patient or encounter is unreachable (tested); there is no link to the M01 master index",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ],
+   "remaining": "master-index reference check"
+  },
+  {
+   "id": "M04-12",
+   "title": "Implement/verify atomic occupancy and bed reservation locks",
+   "status": "gap_confirmed",
+   "rationale": "bed handling is a per-encounter proposal that never becomes occupancy (bed stays null); a test shows two encounters can propose the same bed because no shared bed or occupancy table exists to arbitrate",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "remaining": "bed and ward occupancy model with row-level locking"
+  },
+  {
+   "id": "M04-13",
+   "title": "Validate inter-unit transfers, release and new bed assignment",
+   "status": "partial",
+   "rationale": "transfer request, accept, cancel and record-accepted-transfer exist with domain tests; release of the old bed and assignment of a new bed depend on the missing occupancy model",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "remaining": "bed release and assignment"
+  },
+  {
+   "id": "M04-14",
+   "title": "Enforce clinician/ward privilege and admission consent",
+   "status": "partial",
+   "rationale": "capability checks (encounter.write, approve, discharge.authorize) and a second-actor approval exist; ward-level privilege and admission consent are not modelled",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "remaining": "ward privilege and consent"
+  },
+  {
+   "id": "M04-15",
+   "title": "Prevent referral/triage statuses being confused with admission",
+   "status": "partial",
+   "rationale": "admission is an explicit request followed by approval by a different actor, independent of any triage or referral state; no M03/M16 integration contract exists to verify the boundary",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "remaining": "contracts with M03 and M16"
+  },
+  {
+   "id": "M04-16",
+   "title": "Preserve discharge, leave-against-advice, death and cancellation distinctions",
+   "status": "partial",
+   "rationale": "discharge (plan then authorization) and temporary leave/return are distinct; against-advice, death and cancellation outcomes are not modelled (death belongs to M27)",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "remaining": "against-advice, cancellation and death outcome model"
+  },
+  {
+   "id": "M04-17",
+   "title": "Audit chronological corrections, late amendments and unit handovers",
+   "status": "partial",
+   "rationale": "ordered, hash-chained events with server-recorded command times are verified; late amendments and unit handovers for the encounter are not modelled (note amendments are M05)",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ],
+   "remaining": "encounter amendment and handover"
+  },
+  {
+   "id": "M04-18",
+   "title": "Link nursing handover only through confirmed existing M10 contracts",
+   "status": "blocked",
+   "rationale": "M10 is unknown and gated by Issue #71; no confirmed contract exists",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md"
+   ],
+   "remaining": "M10 contract after independent review"
+  },
+  {
+   "id": "M04-19",
+   "title": "Preserve order/result/observation identity across ward changes",
+   "status": "gap_confirmed",
+   "rationale": "observations are scoped to the encounter and keep their ids, but orders and results do not exist in this slice",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md"
+   ],
+   "remaining": "orders and results (M08, M11 gated)"
+  },
+  {
+   "id": "M04-20",
+   "title": "Require explicit clinician discharge summary and signed evidence",
+   "status": "partial",
+   "rationale": "a discharge plan and an attested authorization by a second actor with the discharge capability are required and ran on PostgreSQL; a structured discharge summary document and a cryptographic signature are not implemented",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "remaining": "discharge summary and signature"
+  },
+  {
+   "id": "M04-21",
+   "title": "Verify scoped census, throughput and occupancy projections",
+   "status": "gap_confirmed",
+   "rationale": "each encounter is an isolated encrypted aggregate, so there is no cross-encounter read model for census, throughput or occupancy",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md"
+   ],
+   "remaining": "projection read model"
+  },
+  {
+   "id": "M04-22",
+   "title": "Verify bed-board, transfers, discharge reports and printables",
+   "status": "partial",
+   "rationale": "9 approved M04 templates exist (not re-rendered); screens M04-S02..S07 are route-registered with no domain adapter and S04 bed board has no data source",
+   "evidence": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "remaining": "screens and printable rendering"
+  },
+  {
+   "id": "M04-23",
+   "title": "Verify typed cursor-based scoped read endpoint(s)",
+   "status": "partial",
+   "rationale": "summary, audit, observations, note-index, note and lineage GET endpoints are specified for a single encounter (reused, not re-verified here); no cursor-based worklist exists",
+   "evidence": [
+    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+   ],
+   "remaining": "cursor-based encounter worklist"
+  },
+  {
+   "id": "M04-24",
+   "title": "Verify typed write/transition endpoint(s) with strict authorization",
+   "status": "partial",
+   "rationale": "a typed commands endpoint exists in the contract and HTTP handler (reused); the HTTP boundary tests were not re-run in CI by this PR",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java"
+   ],
+   "remaining": "HTTP boundary tests in CI"
+  },
+  {
+   "id": "M04-25",
+   "title": "Align OpenAPI/DTOs with Java controller parity tests",
+   "status": "partial",
+   "rationale": "the contract is generated by tools/write_longitudinal_contract.py; no parity test between the handler routes and the contract was found",
+   "evidence": [
+    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+   ],
+   "remaining": "route and DTO parity test"
+  },
+  {
+   "id": "M04-26",
+   "title": "Wire existing canonical screens/forms/report actions without regeneration",
+   "status": "partial",
+   "rationale": "only M04-S01 has a read workspace; nothing was changed here",
+   "evidence": [
+    "registers/reconciliation/module-evidence.json"
+   ],
+   "remaining": "S02-S07 wiring"
+  },
+  {
+   "id": "M04-27",
+   "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
+   "status": "unverified",
+   "rationale": "no UI change and no browser run in this PR",
+   "evidence": [],
+   "remaining": "browser verification"
+  },
+  {
+   "id": "M04-28",
+   "title": "Run real Java25/Spring Boot4/PostgreSQL18.6 domain/RLS integration suite",
+   "status": "verified_new",
+   "rationale": "9 PostgreSQL 18.6 integration tests pass on Java 25 as the restricted runtime role; CI evidence is attached to the PR. The slice is plain JDK code, not Spring Boot",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/pom.xml",
+    ".github/workflows/m04-longitudinal-ci.yml"
+   ]
+  },
+  {
+   "id": "M04-29",
+   "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
+   "status": "partial",
+   "rationale": "scope forgery across patient, encounter, facility and tenant, duplicate and conflicting commands, concurrent writers, tampered ciphertext, wrong key, deleted outbox evidence, history rewrite attempts, closed-encounter changes and unauthorised provisioning are tested; forged identity at the HTTP boundary is covered only by existing tests not run here",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+   ],
+   "remaining": "HTTP-level forged identity in CI"
+  },
+  {
+   "id": "M04-30",
+   "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
+   "status": "partial",
+   "rationale": "scoped PR opened with this matrix; no web change",
+   "evidence": [
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md"
+   ],
+   "remaining": "standing CI result recorded on the PR"
+  }
+ ],
+ "summary": {
+  "blocked": 1,
+  "gap_confirmed": 3,
+  "partial": 19,
+  "unverified": 1,
+  "verified_new": 6
+ },
+ "claim": "6 of 30 checkpoints verified; 30/30 is not claimed"
+}
