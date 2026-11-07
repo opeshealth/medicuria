@@ -157,6 +157,7 @@ def upload_locked(client, bucket: str, source: Path, cell: str, facility: str, b
             out = client.put_object(
                 Bucket=bucket, Key=key, Body=payload, ContentLength=size,
                 ContentType="application/octet-stream", Metadata=identity,
+                ChecksumAlgorithm="SHA256",
                 ChecksumSHA256=base64.b64encode(bytes.fromhex(digest)).decode("ascii"),
                 ObjectLockMode="COMPLIANCE", ObjectLockRetainUntilDate=until,
                 IfNoneMatch="*",
