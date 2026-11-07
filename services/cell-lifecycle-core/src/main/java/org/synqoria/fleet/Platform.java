@@ -8,6 +8,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -30,8 +32,18 @@ import org.synqoria.fleet.domain.Domain.*;
 
 /** Separate hospital-cell M39 management-plane service. It never writes clinical, identity or allergy authorities. */
 @SpringBootApplication
+@ComponentScan(basePackages="org.synqoria.fleet",
+ excludeFilters=@ComponentScan.Filter(type=FilterType.REGEX,
+  pattern="org\\.synqoria\\.fleet\\.edge\\..*"))
 public class Platform {
- public static void main(String[] args){SpringApplication.run(Platform.class,args);}
+ public static void main(String[] args){
+  String mode=System.getenv().getOrDefault("SYNQORIA_FLEET_PROCESS_MODE","management");
+  switch(mode){
+   case "management" -> SpringApplication.run(Platform.class,args);
+   case "edge" -> SpringApplication.run(org.synqoria.fleet.edge.EdgeGatewayApp.class,args);
+   default -> throw new IllegalStateException("unsupported_fleet_process_mode");
+  }
+ }
 
  @Bean Clock clock(){return Clock.systemUTC();}
 
