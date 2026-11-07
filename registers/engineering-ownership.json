@@ -45,15 +45,21 @@
         63,
         64,
         66,
-        67
+        67,
+        72,
+        74,
+        75,
+        76
       ],
       "futureOrder": [
-        "M21/M22/M25/M29/M37 internal source handoff package PR #67 is merged; external supplier finance/ERP, physical barcode devices, GPS providers, actual remote-cell configuration consumers, SMTP/SMS/push delivery and receipts remain explicitly NOT configured or deployed",
-        "Continue M39 Kong/Envoy real data plane and M40 PostgreSQL WAL/PITR with proper workload OIDC, mTLS, backup restore evidence and least privilege",
-        "Review Claude's new M23 Issue #68 after work is pushed, validate exact tests and source, merge only after review; do not duplicate M23",
-        "Use Claude's merged PR #65 forensic inventory as partial historical evidence; 30/30 audit packages not claimed, confirmed module unbuilt/fully-built counts remain unknown"
+        "PRs #74-76 merged and CI independently green. M39 and M40 still NOT deployed to real cells; no clinical hospital acceptance or certification.",
+        "M39 NEXT: actually wire authenticated HTTPS/route fence admission and immutable cell registry into real Kong/Envoy proxy/data plane with workload OIDC, proven live mTLS and atomic per-stream placement epoch re-fencing; verify real two-disposable-cell switch/outages/key rotation.",
+        "M40 NEXT: provision immutable offsite backup/retention, independent constrained executor and verifier roles, database WAL continuity against real object storage, KMS unseal and timed restoration drills; disposable PG18.6 physical PITR CI now implemented, NOT a production RPO/RTO acceptance.",
+        "Issue #71: independently examine exact historical artifacts of 14 UNKNOWN modules, preserve unknown status until human reviewer signs proof; never recreate modules from filename searches.",
+        "Claude owns M23 Issue #68 PR #73, currently OPEN 28/30 engineering packets verified two partial as reported; after PR #74 browser/CI correction Claude must rebase latest main and rerun full checks; integration lead must not duplicate M23.",
+        "External handoffs M21 supplier ERP, M22 physical barcode, M25 GPS, M29 remote cell acknowledgements, M37 live SMS/email/push still unverified, even though internal source and flows are merged."
       ],
-      "lastCompleted": "Single PR #67 five-module durable integration handoffs (M21/M22/M25/M29/M37), merged 1fe44c85805e3bf963129dbce1f973cf43bc0f98, five blocking CI workflows green, V012/25 FORCE RLS"
+      "lastCompleted": "PR #76 M40 actual PostgreSQL 18.6 disposable basebackup + WAL archival + independent new-data-directory point-in-time recovery merged fd5994849a80f7e27a7b3fab6fb0f0cdf13c04ae; SQL verified both replay of post-backup before-target transaction and exclusion of later committed post-target transaction. 3/3 CI green. PR #75 M39 trusted HTTPS control-plane/mTLS source + immutable cell UUID registry merged e00361873a90f5edceea38e9f567cca38263d55a; 3/3 green. PR #74 canonical OPS001 Next16/React19 + real Chrome source/build gates merged 6710db9903af6bd690a9db427fc8720d5003a69b; 4/4 green."
     }
   },
   "verifiedClaims": {
@@ -62,12 +68,12 @@
       "scope": "Claude offline device-client source merged, signed P03 session route and Next proxy E2E CI passed. Partial 30-package claim; no live hospital issuer/deployment or clinical approval."
     },
     "M39": {
-      "pr": 51,
-      "scope": "M39 management plane PR #51, signed routing gate #54, health observer #58, and authoritative route-target/live directory fence plus gateway admission PR #64 merged; actual Kong/Envoy integration, provisioning executor and hospital deployment NOT completed."
+      "pr": 75,
+      "scope": "Management plane and cryptographic routing from merged PRs #51,#54,#58,#64 plus PR #75 Java25 bounded HTTPS control-plane signed-decision/live-fence client, mutual-TLS transport requiring workload-supplied SSLContext/OAuth2 token, trusted bootstrap UUID→HTTPS registry and 13 deterministic HTTP boundary tests. CI 3/3 passed. No real Kong/Envoy data-plane filter, deployed keys, epoch stream fencing or hospital deployment."
     },
     "M40": {
-      "pr": 52,
-      "scope": "M40 reliability source merged; later artifact integrity PRs #55,#57; actual WAL/PITR outstanding"
+      "pr": 76,
+      "scope": "Existing M40 reliability management source and independently checked backup digest PRs #52,#55,#57 plus PR #76 actual disposable PostgreSQL18.6 physical pg_basebackup/WAL archive/selected-time restore with SQL proof of post-basebackup inclusion and post-target exclusion, all three checks green. Offsite storage, real KMS/client roles, timed production restore and hospital RPO/RTO NOT verified."
     },
     "M21": {
       "pr": 67,
@@ -88,6 +94,10 @@
     "M37": {
       "pr": 67,
       "scope": "Merged due notification read and transactional SKIP LOCKED bounded leasing/retry metadata; credentialed external SMTP/SMS/push workers, delivery receipt verification and clinical alert acceptance pending."
+    },
+    "M03": {
+      "pr": 72,
+      "scope": "M03 Java25 synthetic real Java source compilation and 269 test invocations (263 parameterized cases) now verified in dedicated CI; not real PostgreSQL hospital auth, no certified clinical deployment. Existing triage source was reused unchanged."
     }
   },
   "handoffRule": "Every push/merge must regenerate current-platform-reconciliation.json. A changed module must have evidence, owner, new/modified paths, contract compatibility, CI link, merge SHA, blockers, and next permitted work. Use PRs as work units and merge only independently verified source. Do not claim clinical release.",
