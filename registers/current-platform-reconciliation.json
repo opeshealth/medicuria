@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T19:56:47+00:00",
-  "mainShaInspected": "0912158488878455bec2c7a93877ea05a4e5618d",
+  "generatedAtUtc": "2026-11-07T19:58:15+00:00",
+  "mainShaInspected": "c37a669657e3928337b8bc79ca8d18f8ff072acf",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 13,
-    "modulesWithoutPathSignals": 27,
+    "modulesWithPathSignals": 14,
+    "modulesWithoutPathSignals": 26,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -84,16 +84,7 @@
       "lastCompleted": "PR #78 M40 AES-256-GCM 50.0.2 streaming authenticated encryption + restricted temp file and catalogue-scoped verified atomic restore, synthetic 12 real AEAD tests and 7 existing independent digest tests, 4/4 required workflows green, merged 48758f07941e87d0b09dc1060b272ac0c595591d. PR #77 executable M39 separate HTTPS edge mode merged 44abeea07717802a634b92c4340ca2b869aa105a, 62 Java25/PG18.6 tests and 3/3 CI passed."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 73,
-      "title": "M23 preventive maintenance, calibration tracking and servicing calendar (Issue #68) - 29/30 verified, 1 partial",
-      "head": "ebcee1066e3a952035f1fa71a2bc16fa5798a852",
-      "branch": "work/claude-m23-preventive-maintenance-2026-11-07",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
@@ -335,9 +326,11 @@
     },
     {
       "id": "M23",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
