@@ -3,10 +3,20 @@ on:
   push:
     branches: [work/chatgpt-m16-referrals-2026-11-07]
   pull_request:
-    paths: ['services/referrals-core/**','.github/workflows/m16-referrals-pg18.yml']
+    paths: ['services/referrals-core/**','registers/mega600/**','tests/test_mega600_registers.py','.github/workflows/m16-referrals-pg18.yml']
 permissions:
   contents: read
 jobs:
+  register:
+    name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest tests.test_mega600_registers -v
   java:
     strategy:
       matrix:
@@ -51,7 +61,7 @@ jobs:
           SYNQORIA_M16_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m16_ci
           SYNQORIA_M16_TEST_ADMIN_USER: postgres
           SYNQORIA_M16_TEST_ADMIN_PASSWORD: m16-admin-ci
-        run: mvn -B -ntp -Dtest=ReferralPgIntegrationTest test
+        run: mvn -B -ntp -Dtest=ReferralPgIntegrationTest,ReferralConcurrencyIsolationIntegrationTest test
       - name: Clinical acceptance explicitly withheld
         if: always()
         run: echo 'External test evidence is synthetic. Patient referral/transfer institutional release denied.'

@@ -1,0 +1,328 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M16",
+ "issue": 85,
+ "baselineSha": "3eb2894",
+ "branch": "work/claude-mega-m16-2026-11-07",
+ "checkpoints": [
+  {
+   "id": "M16-01",
+   "title": "Record fresh main SHA, owner and open PRs",
+   "status": "verified_new",
+   "rationale": "main 3eb2894 at start; open PRs were the M01, M02, M04, M05 and M06 MEGA-600 PRs (different modules); owner is Claude per Issue #85",
+   "evidence": [
+    "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
+    "registers/engineering-ownership.json"
+   ]
+  },
+  {
+   "id": "M16-02",
+   "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
+   "status": "verified_new",
+   "rationale": "services/referrals-core (Spring Boot 4.1.2: store, API, OIDC admission), V001-V002 (6 FORCE-RLS tables incl. authority proofs and transition events), M16 contract with OpenAPI and web guard tests, referral workbench and proxy policy, two M16 workflows; every branch and closed PR head is in main (PR #65 manifest)",
+   "evidence": [
+    "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
+    "registers/reconciliation/manifest.json",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql"
+   ]
+  },
+  {
+   "id": "M16-03",
+   "title": "Map scope to canonical screens, forms, actions, reports, printables",
+   "status": "verified_new",
+   "rationale": "M16-S01..S05 (all ci_verified_unaccepted) map to the referral workbench; 7 write actions listed; 6 hospital document templates map to M16 (P09, DOC-M16-02..06)",
+   "evidence": [
+    "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
+    "registers/canonical-screens.json",
+    "registers/hospital-document-template-catalog-v1.json"
+   ]
+  },
+  {
+   "id": "M16-04",
+   "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
+   "status": "partial",
+   "rationale": "referrals-core is the only referral service; it has no references to M02 appointments, M04 encounters or the M01 master index (patient and facility are opaque UUIDs)",
+   "evidence": [
+    "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java"
+   ],
+   "remaining": "bounded-context contracts with M01, M02, M04"
+  },
+  {
+   "id": "M16-05",
+   "title": "Map state transitions including expiry, cancellation, correction and failure",
+   "status": "verified_new",
+   "rationale": "DRAFT, AUTHORIZED, SENT, ACCEPTED, REJECTED, TRANSFERRED, ATTENDED, CLOSED and CANCELLED are mapped; out-of-order, terminal and repeated transitions are refused on PostgreSQL; there is no expiry and no reopen or withdraw (recorded in 12)",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java"
+   ]
+  },
+  {
+   "id": "M16-06",
+   "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
+   "status": "partial",
+   "rationale": "admission validates the OIDC JWT (issuer, audience, 15-minute grant, closed permission vocabulary) and every action needs its own permission (tested); no live workforce grant or shift roster is consulted and P03 wiring is the integration lead's",
+   "evidence": [
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApplication.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "live roster/shift check and P03 verified-session wiring"
+  },
+  {
+   "id": "M16-07",
+   "title": "Test hospital-cell and facility FORCE RLS using an independent runtime role",
+   "status": "verified_new",
+   "rationale": "6 FORCE-RLS tables asserted; no proof-table insert privilege for the runtime role; another facility or cell lists nothing and cannot read history or act (new tests); an unscoped session sees nothing",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M16-08",
+   "title": "Add only source-proven additive migrations; preserve schemas",
+   "status": "verified_reused",
+   "rationale": "no migration was needed or added; V001-V002 apply cleanly on PostgreSQL 18.6 in the existing CI and in local runs",
+   "evidence": [
+    "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
+    ".github/workflows/m16-referrals-pg18.yml"
+   ]
+  },
+  {
+   "id": "M16-09",
+   "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
+   "status": "partial",
+   "rationale": "replay and payload-bound collision, optimistic versions, 6 concurrent creates with one key -> one referral, 8 concurrent decisions -> one winner, and audit equals outbox are PG-tested; there is no dispatcher or inbox",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "outbox dispatcher and inbox"
+  },
+  {
+   "id": "M16-10",
+   "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
+   "status": "partial",
+   "rationale": "authority proofs are external, revocable and checked at each step; authorize, send, transfer and close need a different person than the previous step (tested); transition history is immutable; redaction is not implemented",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "redaction"
+  },
+  {
+   "id": "M16-11",
+   "title": "Verify referral source provider, target provider and facility",
+   "status": "partial",
+   "rationale": "the recipient facility must differ from the sender's and every decision proof must name it (tested); individual source and target providers are not modelled",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "provider directory and authority"
+  },
+  {
+   "id": "M16-12",
+   "title": "Preserve signed accept, decline, cancel, withdraw, reopen states",
+   "status": "partial",
+   "rationale": "accept, reject and cancel exist, each decision bound to an independently issued receiving-decision proof (an external proof, not a cryptographic signature); 'withdraw' and 'reopen' are refused as unknown actions (tested)",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "withdraw and reopen states; signatures"
+  },
+  {
+   "id": "M16-13",
+   "title": "Require receiving staff scope, verified identity and provider authority",
+   "status": "partial",
+   "rationale": "decisions need the receiving-review permission and an external receiving proof bound to the patient and recipient (tested); the referral lives only in the sending facility's scope, so receiving staff have no scope of their own (another facility sees nothing)",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "receiving-facility scope and provider authority"
+  },
+  {
+   "id": "M16-14",
+   "title": "Link transition and consultation result to existing encounter",
+   "status": "gap_confirmed",
+   "rationale": "a referral carries no encounter or appointment reference (schema check in a test); no consultation result exists",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "M04 encounter link and consultation result"
+  },
+  {
+   "id": "M16-15",
+   "title": "Enforce cross-cell disclosure consent and minimization",
+   "status": "partial",
+   "rationale": "a patient-consent proof bound to the recipient is required at creation and re-checked at authorize and send, and revocation fails closed (tested); only a reason code and a summary SHA-256 are stored; no cross-cell transport exists",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "cross-cell transport"
+  },
+  {
+   "id": "M16-16",
+   "title": "Implement durable pending/retry handoff without fake acceptance",
+   "status": "partial",
+   "rationale": "acceptance cannot be recorded without an external receiving proof (tested), so nothing is faked; the outbox is written transactionally but no dispatcher, retry state or delivery acknowledgement exists",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java"
+   ],
+   "remaining": "dispatcher and retry state"
+  },
+  {
+   "id": "M16-17",
+   "title": "Prevent duplicate referrals and concurrent re-acceptance",
+   "status": "partial",
+   "rationale": "concurrent re-acceptance is prevented (one winner of 8); duplicate active referrals for the same patient, recipient and reason are NOT prevented (a test documents it)",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "duplicate-referral rule after clinical review"
+  },
+  {
+   "id": "M16-18",
+   "title": "Audit emergency transfer overrides with explicit authorization",
+   "status": "gap_confirmed",
+   "rationale": "there is no emergency or override path of any kind",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "override workflow after clinical-governance review"
+  },
+  {
+   "id": "M16-19",
+   "title": "Expose only patient-safe status and masked recipient data",
+   "status": "gap_confirmed",
+   "rationale": "the staff list returns raw patient and recipient identifiers; there is no masked or patient-facing view (a test documents it)",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "patient-safe projection (M18 portal, gated)"
+  },
+  {
+   "id": "M16-20",
+   "title": "Bind referral to existing M02 scheduling and M04 encounter",
+   "status": "gap_confirmed",
+   "rationale": "no binding exists in either direction",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "M02 and M04 contracts"
+  },
+  {
+   "id": "M16-21",
+   "title": "Keep declined/reopened reasons and complete historical lineage",
+   "status": "partial",
+   "rationale": "every transition is recorded immutably with actor, version and proof (tested); the history stores no decline, cancel or reopen reason text",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java"
+   ],
+   "remaining": "reason capture"
+  },
+  {
+   "id": "M16-22",
+   "title": "Verify letters, QR, accepted confirmations and printables",
+   "status": "partial",
+   "rationale": "6 approved M16 templates exist (not re-rendered); no QR or confirmation generation was verified",
+   "evidence": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "remaining": "render and QR verification"
+  },
+  {
+   "id": "M16-23",
+   "title": "Verify typed cursor-based scoped read endpoint(s)",
+   "status": "partial",
+   "rationale": "list and history are scoped and bounded (limit 1-100, tested) but not cursor-based",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java"
+   ],
+   "remaining": "cursor pagination"
+  },
+  {
+   "id": "M16-24",
+   "title": "Verify typed write/transition endpoint(s) with strict authorization",
+   "status": "partial",
+   "rationale": "every write action requires its own permission (new store-level matrix) and an Idempotency-Key; controller-level tests with signed JWTs are absent",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "controller-level tests with signed JWTs"
+  },
+  {
+   "id": "M16-25",
+   "title": "Align OpenAPI/DTOs with Java controller parity tests",
+   "status": "verified_reused",
+   "rationale": "tests/m16_referrals_openapi.test.mjs passes (5/5 with the m16 web test) with repository line endings as on CI",
+   "evidence": [
+    "tests/m16_referrals_openapi.test.mjs",
+    "contracts/openapi/synqoria-m16-referrals-v1.yaml"
+   ]
+  },
+  {
+   "id": "M16-26",
+   "title": "Wire existing canonical screens/forms/report actions without regeneration",
+   "status": "verified_reused",
+   "rationale": "the existing referral workbench and proxy policy are covered by tests/m16_referrals_web.test.mjs (passes); nothing was regenerated",
+   "evidence": [
+    "tests/m16_referrals_web.test.mjs",
+    "apps/web/lib/referrals/proxy-policy.ts"
+   ]
+  },
+  {
+   "id": "M16-27",
+   "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
+   "status": "unverified",
+   "rationale": "no UI change and no browser run in this PR",
+   "evidence": [],
+   "remaining": "browser verification"
+  },
+  {
+   "id": "M16-28",
+   "title": "Run real Java25/Spring Boot4/PostgreSQL18.6 domain/RLS integration suite",
+   "status": "verified_new",
+   "rationale": "11 PostgreSQL 18.6 integration tests (3 existing, 8 new) pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java",
+    ".github/workflows/m16-referrals-pg18.yml"
+   ]
+  },
+  {
+   "id": "M16-29",
+   "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
+   "status": "partial",
+   "rationale": "cross-facility and cross-cell access, permission substitution, wrong-patient, wrong-recipient and wrong-kind proofs, missing proofs, invalid inputs, out-of-order and terminal transitions and duplicate/concurrent commands are tested; forged identity at the JWT decoder is not",
+   "evidence": [
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "decoder-level forged-token tests"
+  },
+  {
+   "id": "M16-30",
+   "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
+   "status": "partial",
+   "rationale": "scoped PR opened with this matrix; the web and browser lanes run only through the repository's standing CI",
+   "evidence": [
+    "docs/program/mega600/M16_REFERRALS_2026-11-07.md"
+   ],
+   "remaining": "standing CI result recorded on the PR"
+  }
+ ],
+ "summary": {
+  "gap_confirmed": 4,
+  "partial": 16,
+  "unverified": 1,
+  "verified_new": 6,
+  "verified_reused": 3
+ },
+ "claim": "9 of 30 checkpoints verified; 30/30 is not claimed"
+}
