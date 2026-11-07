@@ -50,16 +50,17 @@
         74,
         75,
         76,
-        77
+        77,
+        78
       ],
       "futureOrder": [
-        "M39 separate Java25 executable HTTPS edge process PR #77 merged, but no real certs/issuer/installed hospital gateway, end-to-end live two-cell mTLS switch, atomic stream fencing or workload-side epoch verification. Never claim production hospital acceptance.",
-        "M40 next: independent offsite immutable backup archive adapter, real KMS/token management, WAL archive continuity and measured multi-cell recovery with verified backend payloads; disposable PG18 PITR PR #76 is merged and must be reused.",
-        "Claude M23 exclusive PR #73 stays open; do not touch M23 or regenerate screens. Review only if new HEAD CI green after rebasing main.",
-        "Issue #71 independent human source review of fourteen UNKNOWN modules before assigning new implementation. Missing dedicated paths do not prove unbuilt.",
-        "M21/M22/M25/M29/M37 external provider integration still outstanding; internal durable handoffs do not constitute live settlement/notifications/devices."
+        "M39 executable data-plane Java25 edge source merged #77; production deployment/mTLS certs/P03 issuer synqoria_route_key claim/backend atomic placement epoch stream fence and two real disposable HTTPS cells remain UNVERIFIED, no hospital acceptance.",
+        "M40 encrypted artifact source #78 and real disposable PG18.6 PITR #76 are merged. Next: independent live KMS/DEK issuance and recovery, versioned offsite immutable Object Lock provider, ciphertext archive/retention, separate verifier/restore actor and WAL gap alerts. Neither source proves offsite backup readiness.",
+        "M23 belongs EXCLUSIVELY to Claude Issue #68 / PR #73. Review only after current main rebase and all CI green; never duplicate or count 2 partial as verified.",
+        "Issue #71 forensic human review 14 UNKNOWN modules only from evidence, no rebuild from path searches.",
+        "M21/M22/M25/M29/M37 external supplier financial ERP, hardware barcode, GPS, remote cell apply ACK and SMS/email/push delivery not yet integrated with actual providers."
       ],
-      "lastCompleted": "PR #77 executable isolated M39 HTTPS edge-mode runtime merged `44abeea07717802a634b92c4340ca2b869aa105a`; 3/3 required GitHub checks passed, real Java25 PG18.6 tests (62 test methods, 0 failures), Java27 compatibility passed. Reused signed routing and trusted mTLS client; JWT-to-hospital-route/cell constraints and independent third pre-dispatch fence, bounded HTTPS proxy, no management routes/db scans in edge mode. No hospital mTLS/IdP workload issuer configured; atomic backend placement-epoch stream fencing remains pending."
+      "lastCompleted": "PR #78 M40 AES-256-GCM 50.0.2 streaming authenticated encryption + restricted temp file and catalogue-scoped verified atomic restore, synthetic 12 real AEAD tests and 7 existing independent digest tests, 4/4 required workflows green, merged 48758f07941e87d0b09dc1060b272ac0c595591d. PR #77 executable M39 separate HTTPS edge mode merged 44abeea07717802a634b92c4340ca2b869aa105a, 62 Java25/PG18.6 tests and 3/3 CI passed."
     }
   },
   "verifiedClaims": {
@@ -72,8 +73,8 @@
       "scope": "M39 management plane #51, signed decisions #54, health #58, live fence #64, authenticated mTLS client and trusted cell registry #75; executable mutually isolated Java25 HTTPS edge runtime/controller, P03 JWT route/cell binding, third live fence, mTLS upsteam, bounded JSON 1MiB/2MiB, no redirect/failover in #77. Three required workflows green incl 62 Java25 tests. No deployed certs, IdP route claim issuer, live mTLS two-cell proof, atomic stream epoch switch, real healthcare authorization release."
     },
     "M40": {
-      "pr": 76,
-      "scope": "Existing M40 reliability management source and independently checked backup digest PRs #52,#55,#57 plus PR #76 actual disposable PostgreSQL18.6 physical pg_basebackup/WAL archive/selected-time restore with SQL proof of post-basebackup inclusion and post-target exclusion, all three checks green. Offsite storage, real KMS/client roles, timed production restore and hospital RPO/RTO NOT verified."
+      "pr": 78,
+      "scope": "M40 reliability/core and catalogue #52, original local SHA-256 artifact integrity #55/#57, real disposable PostgreSQL18.6 physical basebackup/WAL archive/PITR SQL proof #76, streaming AES256-GCM encrypted backup and authenticated catalogue-bound atomic restore #78 (12 crypto + 7 digest tests, 4/4 CI green). No live KMS/HSM, offsite immutable bucket, backup agent identity or real hospital RPO/RTO/clinical approval."
     },
     "M21": {
       "pr": 67,
