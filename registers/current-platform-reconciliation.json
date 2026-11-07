@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T20:40:31+00:00",
-  "mainShaInspected": "79f73cee84fda33d65e5c876165210d0451e307c",
+  "generatedAtUtc": "2026-11-07T20:53:03+00:00",
+  "mainShaInspected": "d5b9abc6542f3cd143fff0d27de8c38d7f495fe3",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 7
   },
   "activeWork": {
     "claude": {
@@ -232,6 +232,38 @@
       "title": "M04 encounters (Issue #82): longitudinal store on PostgreSQL 18.6, R002 overlay, 9 DB tests - 6/30 verified",
       "head": "4d2ecb9c0f7cce9736019733d99eb248eb377865",
       "branch": "work/claude-mega-m04-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 104,
+      "title": "M05 documentation (Issue #83): note rules on PostgreSQL 18.6, 6 DB tests - 11/30 verified",
+      "head": "7c5c899fcc733c455e7ffa2df9e5bbcc71f2f9c4",
+      "branch": "work/claude-mega-m05-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 105,
+      "title": "M06 observations (Issue #84): observation rules on PostgreSQL 18.6, 8 DB tests - 11/30 verified",
+      "head": "2307290e1087a336744364c5963e3127d7801fa1",
+      "branch": "work/claude-mega-m06-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 106,
+      "title": "M16 referrals (Issue #85): concurrency, isolation and lifecycle PG tests, MEGA-600 register - 9/30 verified",
+      "head": "ffba97aecbb106579e6e5da8e714c2802208a201",
+      "branch": "work/claude-mega-m16-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 108,
+      "title": "M07 (Issue #86): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
+      "head": "ceeb0b048a1e9b3de05ba261e7b4fa4092ea7b47",
+      "branch": "work/claude-mega-m07-2026-11-07",
       "base": "main",
       "draft": false
     }
@@ -687,7 +719,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 32,
+      "codeSignals": 37,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Fleet.tsx",
         "apps/web/components/fleet/Hub.tsx",
@@ -699,8 +731,8 @@
         "apps/web/lib/fleet/client.ts",
         "apps/web/lib/fleet/i18n.ts",
         "apps/web/lib/fleet/proxy-policy.ts",
-        "services/cell-lifecycle-core/db/migration/V001__m39_fleet.sql",
-        "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/Api.java"
+        "services/cell-lifecycle-core/db/cell-ingress/V001__m39_cell_epoch_fence.sql",
+        "services/cell-lifecycle-core/db/migration/V001__m39_fleet.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
