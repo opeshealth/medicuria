@@ -164,11 +164,13 @@ def upload_locked(client, bucket: str, source: Path, cell: str, facility: str, b
     except Exception as exc:
         raise Rejected("immutable_archive_upload_denied") from exc
     version = version_id(out.get("VersionId"))
-    actual_until = check_locked_version(client, bucket, key, version, identity, until)
-    # This confirms only version retention/metadata, not independent readback.
+    # Producer is intentionally write-only for object versions: no HeadObject
+    # or GetObject permissions. The requested retention date is NOT remote
+    # retention evidence; only the separate read-only verifier can prove it.
     return {"archived": True, "objectKey": key, "versionId": version,
             "ciphertextSha256": digest, "ciphertextSize": size,
-            "retainUntil": actual_until.isoformat(), "status": "ARCHIVED_UNVERIFIED"}
+            "requestedRetainUntil": until.isoformat(),
+            "status": "ARCHIVED_UNVERIFIED"}
 
 
 def verify_locked_version(client, bucket: str, version: str,
