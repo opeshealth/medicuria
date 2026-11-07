@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T20:53:03+00:00",
-  "mainShaInspected": "d5b9abc6542f3cd143fff0d27de8c38d7f495fe3",
+  "generatedAtUtc": "2026-11-07T20:53:47+00:00",
+  "mainShaInspected": "2bda8298ccf3b83893b1d6cdb699c11e9753e004",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 7
+    "openPrs": 12
   },
   "activeWork": {
     "claude": {
@@ -198,16 +198,17 @@
         76,
         77,
         78,
-        101
+        101,
+        107
       ],
       "futureOrder": [
-        "M40 next: deploy actual AWS S3 or controlled S3-compatible Object Lock bucket, two independent short-lived IAM roles, scope policies, cloud KMS/HSM data-key issuance and reconstitution, encrypted offsite WAL archive and remote PITR end-to-end with measured hospital data-residency/RPO/RTO. Source #101 emulated provider only; no live acceptance.",
-        "M39 next: validate cell-side signed placement-epoch fencing and live two-cell mTLS/IdP route claims, enforce coordinated stream drain/switch; executable Java25 data plane #77 is merged but no real hospital ingress accepted.",
-        "Continue independent source audit Issue #71 of unknown 14 modules; missing names do not prove unbuilt.",
-        "Claude exclusive MEGA-600 master #79: M01/M02/M04/M05/M06/M16 immediate source-first, 14 unknown clinical modules only after independent review; no duplicate code or overlapping P03/M39/M40.",
-        "Existing external provider integration M21 finance, M22 barcode hardware, M25 GPS, M29 remote cell apply/ack, M37 SMS/email/push still unverified."
+        "M39 PR #107 signed per-request edge proof and PostgreSQL transaction-held epoch lock merged; NEXT install guard into actual clinical backend authenticated mTLS/P03 chain, provision independent signed epoch update worker and shared cell replay DB, run real disposable two-cell TLS route switch incl in-flight stream draining. Keep source-level ≠ deployed hospital readiness.",
+        "M40 real PG WAL/PITR #76, AES256-GCM #78, versioned S3 COMPLIANCE Object Lock emulated verifier #101 merged; NEXT independently provision live cloud KMS/DEK, separate IAM principals and offsite WAL restoration with real credential rotation and timed RPO/RTO.",
+        "Claude MEGA-600 #79 independently owns M01/M02/M04/M05/M06/M16 source-first and 14 unknown clinical module audits; do not edit its module files without coordination.",
+        "Keep human review Issue #71 for unknown modules; no missing-module claims from path-only signals.",
+        "M21, M22, M25, M29, M37 third-party integrations remain unverified until actual provider tests."
       ],
-      "lastCompleted": "M40 PR #101 offsite S3 Object Lock COMPLIANCE producer and independent verifier merged 6c28d9aeb1444cf9c367ec28a9a4d31b2bab7b87, current-head 4/4 required CI green. Source code verifies remote bucket versioning/lock, producer conditional encrypted PUT with SDK SHA256 checksum, unique S3 version, requested policy, and independent exact-version HEAD COMPLIANCE retention + full remote ciphertext SHA256/size readback. 15 new emulator API tests and 12 AES-GCM plus 7 prior integrity tests passed. Real cloud provider IAM/KMS/object store and hospital recovery unverified."
+      "lastCompleted": "M39 PR #107 merged d5b9abc6542f3cd143fff0d27de8c38d7f495fe3 (3/3 current-HEAD CI green). Source-level independent HMAC256 eight-second edge-to-cell route/tenant/cell/facility/epoch/method/path/query/JWT+payload digest proof, single-use nonce, distinct key, typed backend guard, real PostgreSQL18.6 SELECT FOR SHARE lease and replay insert in same clinical operation transaction. New 12 crypto + 6 real PG tests pass. Not yet installed in every clinical backend nor tested across two real cells/mTLS IdP or signed cutover worker."
     }
   },
   "openPullRequests": [
@@ -264,6 +265,46 @@
       "title": "M07 (Issue #86): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
       "head": "ceeb0b048a1e9b3de05ba261e7b4fa4092ea7b47",
       "branch": "work/claude-mega-m07-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 109,
+      "title": "M08 (Issue #87): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
+      "head": "af3afc73f2b6434ca5bc45618cab238b57258bea",
+      "branch": "work/claude-mega-m08-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 110,
+      "title": "M09 (Issue #88): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
+      "head": "8ab57a8e36ead31f5d6f71cf946a15e4a3fc0255",
+      "branch": "work/claude-mega-m09-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 111,
+      "title": "M10 (Issue #89): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
+      "head": "70e2775987003c02001e465bb6dbc9cce0327089",
+      "branch": "work/claude-mega-m10-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 112,
+      "title": "M11 (Issue #90): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
+      "head": "c3aa4852d77d56ae251d27a391dd0441d52b66c1",
+      "branch": "work/claude-mega-m11-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 113,
+      "title": "M12 (Issue #91): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
+      "head": "6e367334dda7beadaff73b37f4c3212be73b31a8",
+      "branch": "work/claude-mega-m12-2026-11-07",
       "base": "main",
       "draft": false
     }
@@ -739,8 +780,8 @@
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
       "attestedEngineeringEvidence": {
-        "pr": 77,
-        "scope": "M39 management plane #51, signed decisions #54, health #58, live fence #64, authenticated mTLS client and trusted cell registry #75; executable mutually isolated Java25 HTTPS edge runtime/controller, P03 JWT route/cell binding, third live fence, mTLS upsteam, bounded JSON 1MiB/2MiB, no redirect/failover in #77. Three required workflows green incl 62 Java25 tests. No deployed certs, IdP route claim issuer, live mTLS two-cell proof, atomic stream epoch switch, real healthcare authorization release."
+        "pr": 107,
+        "scope": "M39 signed route decision, management plane and health #51/#54/#58/#64, bounded mTLS management client + registry #75, executable Java25 edge #77, per-request HMAC256 8s proof, P03 JWT/body/path/cell/facility/epoch binding, duplicate nonce denial, cell-side transactional JDBC18.6 FOR SHARE lease and replay insert #107; new 12 pure crypto + 6 actual PostgreSQL lock/rollback/replay tests, all 3 workflows green. No live mTLS/IdP/cell backend wiring, signed cross-cell epoch worker, regional cutover or clinical acceptance."
       }
     },
     {
