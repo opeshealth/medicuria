@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T20:39:51+00:00",
-  "mainShaInspected": "f3606ec0d5596dfb5ceb225229e12ec15eaac5a1",
+  "generatedAtUtc": "2026-11-07T20:40:31+00:00",
+  "mainShaInspected": "79f73cee84fda33d65e5c876165210d0451e307c",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -25,7 +25,7 @@
   },
   "activeWork": {
     "claude": {
-      "status": "MEGA_600_ASSIGNED_NOT_STARTED",
+      "status": "MEGA_600_ACTIVE_3_OPEN_SOURCE_PRS",
       "masterIssue": 79,
       "sourceKnownIssues": [
         80,
@@ -148,7 +148,30 @@
           "status": "merged; original post-merge Claude branch has only one old divergent documentation commit, substantively preserved"
         }
       ],
-      "requirements": "Execute #79 and the 20 child issues; one module-scoped PR per module; no self-merge; evidence before implementation, Independent Issue #71 review for 14 unknown modules; no clinical certification claims."
+      "requirements": "Execute #79 and the 20 child issues; one module-scoped PR per module; no self-merge; evidence before implementation, Independent Issue #71 review for 14 unknown modules; no clinical certification claims.",
+      "openModulePrs": [
+        {
+          "module": "M01",
+          "issue": 80,
+          "pr": 100,
+          "authorReportedCheckpoints": "8/30",
+          "verification": "awaiting_integration_lead_current_head_review"
+        },
+        {
+          "module": "M02",
+          "issue": 81,
+          "pr": 102,
+          "authorReportedCheckpoints": "12/30",
+          "verification": "awaiting_integration_lead_current_head_review"
+        },
+        {
+          "module": "M04",
+          "issue": 82,
+          "pr": 103,
+          "authorReportedCheckpoints": "6/30",
+          "verification": "awaiting_integration_lead_current_head_review"
+        }
+      ]
     },
     "integrationLead": {
       "exclusiveScope": [
