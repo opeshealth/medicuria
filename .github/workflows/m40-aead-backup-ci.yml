@@ -1,0 +1,39 @@
+name: SYNQORIA M40 AES256-GCM backup encryption and authenticated restore (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'tools/m40_encrypt_backup_artifact.py'
+      - 'tests/test_m40_aead_backup.py'
+      - 'tools/m40_verify_backup_artifact.py'
+      - 'tests/test_m40_backup_artifact.py'
+      - '.github/workflows/m40-aead-backup-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/m40_encrypt_backup_artifact.py'
+      - 'tests/test_m40_aead_backup.py'
+      - '.github/workflows/m40-aead-backup-ci.yml'
+permissions:
+  contents: read
+jobs:
+  authenticated-backup-envelope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned Python Cryptographic Authority implementation
+        run: |
+          python -m pip install --disable-pip-version-check 'cryptography==50.0.2'
+          python -m pip check
+      - name: Exercise real AES256 GCM streaming encryption, tag verification and atomic decryption
+        run: python -m unittest discover -s tests -p 'test_m40_aead_backup.py' -v
+      - name: Preserve independent original M40 digest-verifier regression
+        run: python -m unittest discover -s tests -p 'test_m40_backup_artifact.py' -v
+      - name: Acceptance boundary
+        if: always()
+        run: |
+          echo 'Only synthetic test artifacts and ephemeral keys; no real KMS/remote object store/clinical backup was touched.'
+          echo 'Encrypted archive creation is NOT evidence of key recovery, remote immutability, successful hospital restore or regulatory acceptance.'
