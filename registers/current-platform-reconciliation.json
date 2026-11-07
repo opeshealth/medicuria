@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T20:14:30+00:00",
-  "mainShaInspected": "2a9ec86f2c92b63c69affdb5f3702fbfbbdce50c",
+  "generatedAtUtc": "2026-11-07T20:14:47+00:00",
+  "mainShaInspected": "dbccbe5fb1699d5408e3365324c106c5884f3002",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -25,13 +25,105 @@
   },
   "activeWork": {
     "claude": {
-      "status": "m23_merged_29_of_30_verified_one_partial",
-      "issue": 68,
-      "mergedPr": 73,
-      "mergeSha": "c37a669657e3928337b8bc79ca8d18f8ff072acf",
-      "exclusiveScope": [
-        "M23 completion package #26: browser rendered actual read-only panel and future write UX controls require separately approved workflow and actual source verification; do not rebuild M23",
-        "M23 29/30 engineering packages CI verified; 30/30 NOT claimed"
+      "status": "MEGA_600_ASSIGNED_NOT_STARTED",
+      "masterIssue": 79,
+      "sourceKnownIssues": [
+        80,
+        81,
+        82,
+        83,
+        84,
+        85
+      ],
+      "independentReviewGatedIssues": [
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99
+      ],
+      "checkpointLedger": "registers/claude-mega-600-assignment-v1.json",
+      "plannedCheckpoints": 600,
+      "verifiedNewProgrammeCheckpoints": 0,
+      "exclusiveModules": [
+        "M01",
+        "M02",
+        "M04",
+        "M05",
+        "M06",
+        "M16",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M36"
+      ],
+      "immediateCodeWork": [
+        "M01",
+        "M02",
+        "M04",
+        "M05",
+        "M06",
+        "M16"
+      ],
+      "reviewGatedOnly": [
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M36"
+      ],
+      "excludedFromClaude": [
+        "M03",
+        "M21",
+        "M22",
+        "M23",
+        "M24",
+        "M25",
+        "M26",
+        "M27",
+        "M28",
+        "M29",
+        "M30",
+        "M31",
+        "M32",
+        "M33",
+        "M34",
+        "M35",
+        "M37",
+        "M38",
+        "M39",
+        "M40",
+        "P03",
+        "shared gateway",
+        "shared web framework"
       ],
       "previousMergedWork": [
         {
@@ -43,9 +135,20 @@
           "pr": 65,
           "scope": "M01-M37 forensic inventory",
           "status": "merged partial"
+        },
+        {
+          "pr": 73,
+          "module": "M23",
+          "mergeSha": "c37a669657e3928337b8bc79ca8d18f8ff072acf",
+          "status": "merged 29/30 verified, 1 partial"
+        },
+        {
+          "pr": 69,
+          "scope": "Forensic supplemental second-signal evidence",
+          "status": "merged; original post-merge Claude branch has only one old divergent documentation commit, substantively preserved"
         }
       ],
-      "mergeGate": "PR #73 merged and source consolidated; only remaining M23 package #26 partial. No live hospital acceptance, biomedical policy certification, real issuer or external M37 consumption."
+      "requirements": "Execute #79 and the 20 child issues; one module-scoped PR per module; no self-merge; evidence before implementation, Independent Issue #71 review for 14 unknown modules; no clinical certification claims."
     },
     "integrationLead": {
       "exclusiveScope": [
