@@ -1,0 +1,321 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M01",
+ "issue": 80,
+ "baselineSha": "3eb2894",
+ "branch": "work/claude-mega-m01-2026-11-07",
+ "checkpoints": [
+  {
+   "id": "M01-01",
+   "title": "Record fresh main SHA, owner and open PRs",
+   "status": "verified_new",
+   "rationale": "main 3eb2894 at start; 0 open PRs; owner is Claude per Issue #80; ownership register read",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
+    "registers/engineering-ownership.json"
+   ]
+  },
+  {
+   "id": "M01-02",
+   "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
+   "status": "verified_new",
+   "rationale": "source map in the handoff: 60 registration Java files, V003 and V005-V011, 17 registration tests, 2 contracts, web routes; all 64 remote branches are merged into main (PR #65 manifest)",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
+    "registers/reconciliation/manifest.json",
+    "services/clinical-core/src/main/java/org/synqoria/registration"
+   ]
+  },
+  {
+   "id": "M01-03",
+   "title": "Map scope to canonical screens, forms, actions, reports, printables",
+   "status": "verified_new",
+   "rationale": "M01-S01..S06 mapped to routes, components and status; 7 hospital document templates map to M01 (P01, DOC-M01-02..07)",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
+    "registers/canonical-screens.json",
+    "registers/hospital-document-template-catalog-v1.json"
+   ]
+  },
+  {
+   "id": "M01-04",
+   "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
+   "status": "partial",
+   "rationale": "registration reuses facility.ScopedDbTransaction, security.TrustedAccessContext and the shared clinical_outbox; no duplicate service was created. Cross-module patient-reference interfaces are not formalised",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
+    "services/clinical-core/src/main/java/org/synqoria/facility/ScopedDbTransaction.java"
+   ],
+   "remaining": "formal patient-reference interface for M02, M04, M16"
+  },
+  {
+   "id": "M01-05",
+   "title": "Map state transitions including expiry, cancellation, correction and failure",
+   "status": "partial",
+   "rationale": "PROVISIONAL, VERIFIED and MERGED are enforced by CHECK (tested); no expiry, cancellation or correction state exists",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql"
+   ],
+   "remaining": "correction (M01-S04) and cancellation states are not modelled"
+  },
+  {
+   "id": "M01-06",
+   "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
+   "status": "partial",
+   "rationale": "RegistrationAuthorization takes a TrustedAccessContext plus shift and grant booleans supplied by the caller; no registration HTTP endpoint calls the verified-session library (P03 is the integration lead's)",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/registration/RegistrationAuthorization.java"
+   ],
+   "remaining": "endpoint wiring to the P03 verified session and the roster"
+  },
+  {
+   "id": "M01-07",
+   "title": "Test hospital-cell and facility FORCE RLS using an independent runtime role",
+   "status": "verified_new",
+   "rationale": "real PostgreSQL 18.6 and a restricted NOBYPASSRLS runtime role: wrong facility, wrong tenant and an unbound session cannot write; another facility or tenant cannot read; an unscoped session sees nothing",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql"
+   ]
+  },
+  {
+   "id": "M01-08",
+   "title": "Add only source-proven additive migrations; preserve schemas",
+   "status": "verified_new",
+   "rationale": "R001 only adds policies and grants; V001-V022 are untouched; V001-V022 plus R001 apply cleanly on PostgreSQL 18.6 (the earlier DDL had never been executed)",
+   "evidence": [
+    "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M01-09",
+   "title": "Verify idempotency, concurrency, versioning and outbox/inbox semantics",
+   "status": "partial",
+   "rationale": "a replayed command id rolls back the whole second attempt; 8 concurrent attempts with one command id commit exactly once; the outbox insert is verified. Inbox consumption and patient revision updates are not exercised",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "inbox semantics; revision updates"
+  },
+  {
+   "id": "M01-10",
+   "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
+   "status": "partial",
+   "rationale": "registration audit is append-only for the runtime role and names the verified actor (tested); consent table constraints are tested; identity-review maker-checker exists only as unit-tested classes and is not PostgreSQL-verified; no redaction layer",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "review-path DB policies and role; consent enforcement"
+  },
+  {
+   "id": "M01-11",
+   "title": "Verify demographic registration and safe emergency unidentified patient records",
+   "status": "verified_new",
+   "rationale": "known, estimated-age and fully unknown demographics persist faithfully; unknown name and birth stay NULL; invalid combinations are rejected by the database",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M01-12",
+   "title": "Prove unique patient identifiers and identity proof lineage",
+   "status": "partial",
+   "rationale": "keyed-token uniqueness per tenant and system and token length are enforced by the database (tested as owner); the blind-index issuing service and proof-lineage tables do not exist and the runtime role has no access to the token table",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "identifier issuing service; lineage records"
+  },
+  {
+   "id": "M01-13",
+   "title": "Independently reviewed duplicate-candidate queues, never automatic merge",
+   "status": "partial",
+   "rationale": "DuplicateReviewGate blocks provisional registration while a duplicate is unresolved and blocks auto-merge (unit-tested with fakes); the candidate lookup table is read-only and scoped for the runtime role (PG-tested); there is no queue API or UI",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "candidate queue API, population service, review DB policies"
+  },
+  {
+   "id": "M01-14",
+   "title": "Guard identity merge with maker-checker and immutable provenance",
+   "status": "partial",
+   "rationale": "review decision, event, audit and outbox tables and fence classes exist (V007-V011) with unit tests; the runtime role cannot UPDATE identity_status or merge (PG-tested); the review transaction has never run against PostgreSQL",
+   "evidence": [
+    "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "PostgreSQL execution of the review transaction under its own role"
+  },
+  {
+   "id": "M01-15",
+   "title": "Verify identity unmerge/correction constraints and downstream references",
+   "status": "gap_confirmed",
+   "rationale": "no unmerge, reversal or correction table or code exists",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md"
+   ],
+   "remaining": "design and implement after clinical and records review"
+  },
+  {
+   "id": "M01-16",
+   "title": "Reconcile unknown demographics without treating absent data as confirmed",
+   "status": "verified_new",
+   "rationale": "an UNKNOWN birth status requires NULL date and age (database CHECK, tested); name and language stay NULL when not supplied",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M01-17",
+   "title": "Health ID/MPI integration without claiming national issuance",
+   "status": "blocked",
+   "rationale": "no national Health ID or MPI contract or sandbox is available; nothing is claimed or simulated",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md"
+   ],
+   "remaining": "external Health ID/MPI specification and sandbox"
+  },
+  {
+   "id": "M01-18",
+   "title": "Restrict guardians and proxies with consent/age boundaries",
+   "status": "gap_confirmed",
+   "rationale": "no guardian or proxy tables or code in M01; M18 portal proxy accounts are a separate gated module",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md"
+   ],
+   "remaining": "guardian and proxy model after the consent-law decision"
+  },
+  {
+   "id": "M01-19",
+   "title": "Maintain mortality references without overriding M27 workflow",
+   "status": "gap_confirmed",
+   "rationale": "M01 holds no mortality reference; M27 mortuary exists in operations-core and was not touched",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
+    "services/operations-core"
+   ],
+   "remaining": "read-only decedent reference contract with M27"
+  },
+  {
+   "id": "M01-20",
+   "title": "Verify downstream encounters and referrals reference stable patient IDs",
+   "status": "partial",
+   "rationale": "patient_master_index (tenant, patient) is the composite key referenced by the registration, lookup, review and consent tables; scheduling, longitudinal and referral references to it were not re-verified here",
+   "evidence": [
+    "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql"
+   ],
+   "remaining": "cross-module FK and contract check (M02, M04, M16)"
+  },
+  {
+   "id": "M01-21",
+   "title": "Verify registration identifiers, QR and approved printable documents",
+   "status": "partial",
+   "rationale": "7 approved M01 printable templates exist in the catalog (not re-rendered here); no QR or identifier-card generation was verified",
+   "evidence": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "remaining": "render and QR verification"
+  },
+  {
+   "id": "M01-22",
+   "title": "Test cross-facility lookup and minimum-necessary disclosure",
+   "status": "partial",
+   "rationale": "default deny across facility and tenant is PG-verified; a consent-based cross-facility disclosure path does not exist",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "consent-gated disclosure path"
+  },
+  {
+   "id": "M01-23",
+   "title": "Verify typed cursor-based scoped read endpoint(s)",
+   "status": "partial",
+   "rationale": "patient-lookup and patients/[patientId] read routes exist (reused, not re-verified here); no cursor-based list exists",
+   "evidence": [
+    "apps/web/app/api/clinical/patient-lookup/route.ts"
+   ],
+   "remaining": "cursor-based patient list and tests"
+  },
+  {
+   "id": "M01-24",
+   "title": "Verify typed write/transition endpoint(s) with strict authorization",
+   "status": "gap_confirmed",
+   "rationale": "no registration write endpoint exists: contracts/openapi/synqoria-registration-draft.yaml declares paths: {} and the http package has no registration handler",
+   "evidence": [
+    "contracts/openapi/synqoria-registration-draft.yaml"
+   ],
+   "remaining": "HTTP gateway handler wired to the P03 verified identity (needs the integration-lead identity contract)"
+  },
+  {
+   "id": "M01-25",
+   "title": "Align OpenAPI/DTOs with Java controller parity tests",
+   "status": "gap_confirmed",
+   "rationale": "there is nothing to align: no controller and no paths; draft schemas only",
+   "evidence": [
+    "contracts/openapi/synqoria-registration-draft.yaml"
+   ],
+   "remaining": "contract paths and a parity test once the endpoint exists"
+  },
+  {
+   "id": "M01-26",
+   "title": "Wire existing canonical screens/forms/report actions without regeneration",
+   "status": "partial",
+   "rationale": "M01-S01..S03 have source references (read workspace, new-patient page); S04-S06 are catalog-only; no screen was changed in this PR",
+   "evidence": [
+    "registers/reconciliation/module-evidence.json"
+   ],
+   "remaining": "S04-S06 and write wiring"
+  },
+  {
+   "id": "M01-27",
+   "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
+   "status": "unverified",
+   "rationale": "no UI change and no browser run in this PR",
+   "evidence": [],
+   "remaining": "browser verification"
+  },
+  {
+   "id": "M01-28",
+   "title": "Run real Java25/PostgreSQL18.6 domain/RLS integration suite",
+   "status": "verified_new",
+   "rationale": "12 PostgreSQL 18.6 integration tests pass locally as a restricted runtime role on Java 25; CI evidence is attached to the PR. The module is plain JDK code, not Spring Boot",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+    "services/clinical-core/pom.xml",
+    ".github/workflows/m01-registration-ci.yml"
+   ]
+  },
+  {
+   "id": "M01-29",
+   "title": "Negative tests for IDOR, forged identity, duplicate events, unsafe states",
+   "status": "partial",
+   "rationale": "cross-tenant and cross-facility IDOR, forged scope, duplicate command, non-provisional, merged, forged-actor and foreign-event inserts and mutation attempts are PG-tested; forged identity at an HTTP boundary is not (no endpoint)",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+   ],
+   "remaining": "HTTP-level forged identity tests"
+  },
+  {
+   "id": "M01-30",
+   "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
+   "status": "partial",
+   "rationale": "scoped PR opened with this matrix; no web change, so the Next and browser lanes are exercised only by the repository's standing CI",
+   "evidence": [
+    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md"
+   ],
+   "remaining": "standing CI result recorded on the PR"
+  }
+ ],
+ "summary": {
+  "blocked": 1,
+  "gap_confirmed": 5,
+  "partial": 15,
+  "unverified": 1,
+  "verified_new": 8
+ },
+ "claim": "8 of 30 checkpoints verified; 30/30 is not claimed"
+}
