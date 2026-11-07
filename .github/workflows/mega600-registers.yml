@@ -1,0 +1,43 @@
+name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
+on:
+  pull_request:
+    paths:
+      - 'registers/mega600/**'
+      - 'tests/test_mega600_registers.py'
+      - 'tools/mega600/**'
+      - '.github/workflows/mega600-registers.yml'
+  push:
+    paths:
+      - 'registers/mega600/**'
+      - 'tests/test_mega600_registers.py'
+      - 'tools/mega600/**'
+      - '.github/workflows/mega600-registers.yml'
+permissions:
+  contents: read
+jobs:
+  register:
+    name: MEGA-600 checkpoint registers (structure, evidence paths, honesty rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest tests.test_mega600_registers -v
+      - name: Recovery scan is reproducible (gated modules only)
+        run: |
+          if [ -f registers/mega600/recovery-scan.json ]; then
+            base=$(python -c "import json;print(json.load(open('registers/mega600/recovery-scan.json'))['baselineSha'])")
+            git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' || true
+            python tools/mega600/recovery_scan.py --baseline "$base" --out /tmp/recovery-scan.json
+            python - <<'PY'
+          import json
+          a=json.load(open('registers/mega600/recovery-scan.json'));b=json.load(open('/tmp/recovery-scan.json'))
+          for m in a['modules']:
+              assert a['modules'][m]['domainCodeHitCount']==b['modules'][m]['domainCodeHitCount'],m
+          print('domain-code hit counts reproduce for',len(a['modules']),'modules')
+          PY
+          fi
