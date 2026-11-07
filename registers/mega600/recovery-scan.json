@@ -1,0 +1,514 @@
+{
+ "baselineSha": "3eb2894c86a49531c1e3fac795bef7e5630acfbb",
+ "method": "whole-token case-insensitive match of capability words in tracked paths, tracked text contents (under 1 MB), history-only paths and archive member names; each content hit is classified by where it lives: domain_code (services src/main and db, contracts), ui_or_catalog_reference, tooling_or_test_reference, spec_or_record, other. Only domain_code hits could be an implementation and each is listed for a human to judge.",
+ "modules": {
+  "M07": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "allergy",
+    "allergies",
+    "intolerance",
+    "adverse reaction"
+   ],
+   "countsByContext": {
+    "domain_code": 22,
+    "spec_or_record": 78,
+    "tooling_or_test_reference": 10,
+    "ui_or_catalog_reference": 30
+   },
+   "domainCodeHitCount": 22,
+   "domainCodeHits": [
+    {
+     "owningContext": "contracts",
+     "path": "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "contracts",
+     "path": "contracts/openapi/synqoria-m26-nutrition-v1.yaml",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/analytics-core",
+     "path": "services/analytics-core/src/main/java/org/synqoria/analytics/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/cell-lifecycle-core",
+     "path": "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/clinical-content-core",
+     "path": "services/clinical-content-core/src/main/java/org/synqoria/content/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/clinical-core",
+     "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAssessmentService.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/clinical-core",
+     "path": "services/clinical-core/src/main/java/org/synqoria/triage/TriageAuthenticatedCommandGateway.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/hr-payroll-core",
+     "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Api.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Db.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/DeliveryService.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/OrderService.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/ProductionService.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/Safety.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/WorklistService.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/java/org/synqoria/nutrition/domain/Domain.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/nutrition-core",
+     "path": "services/nutrition-core/src/main/resources/application.yml",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/offline-sync-core",
+     "path": "services/offline-sync-core/src/main/java/org/synqoria/offline/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/reliability-core",
+     "path": "services/reliability-core/src/main/java/org/synqoria/reliability/Platform.java",
+     "word": "allergy"
+    },
+    {
+     "owningContext": "services/reliability-core",
+     "path": "services/reliability-core/src/main/java/org/synqoria/reliability/domain/Domain.java",
+     "word": "allergy"
+    }
+   ],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M08": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "prescribing",
+    "prescription",
+    "medication order",
+    "medication reconciliation"
+   ],
+   "countsByContext": {
+    "domain_code": 1,
+    "spec_or_record": 20,
+    "tooling_or_test_reference": 4,
+    "ui_or_catalog_reference": 17
+   },
+   "domainCodeHitCount": 1,
+   "domainCodeHits": [
+    {
+     "owningContext": "services/clinical-content-core",
+     "path": "services/clinical-content-core/src/main/java/org/synqoria/content/FormularyService.java",
+     "word": "prescription"
+    }
+   ],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M09": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "medication administration",
+    "dose record",
+    "administered dose",
+    "medication administration record"
+   ],
+   "countsByContext": {
+    "spec_or_record": 15,
+    "ui_or_catalog_reference": 4
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M10": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "care plan",
+    "nursing care",
+    "nursing handover",
+    "inpatient task"
+   ],
+   "countsByContext": {
+    "spec_or_record": 12,
+    "ui_or_catalog_reference": 5
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M11": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "laboratory",
+    "specimen",
+    "analyte",
+    "lab result",
+    "lab order"
+   ],
+   "countsByContext": {
+    "domain_code": 3,
+    "spec_or_record": 75,
+    "tooling_or_test_reference": 28,
+    "ui_or_catalog_reference": 41
+   },
+   "domainCodeHitCount": 3,
+   "domainCodeHits": [
+    {
+     "owningContext": "contracts",
+     "path": "contracts/openapi/synqoria-m35-integrations-v1.yaml",
+     "word": "laboratory"
+    },
+    {
+     "owningContext": "services/integration-management-core",
+     "path": "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
+     "word": "laboratory"
+    },
+    {
+     "owningContext": "services/integration-management-core",
+     "path": "services/integration-management-core/src/main/java/org/synqoria/integrationmanagement/IntegrationStore.java",
+     "word": "laboratory"
+    }
+   ],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M12": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "imaging",
+    "radiology",
+    "pacs",
+    "dicom"
+   ],
+   "countsByContext": {
+    "spec_or_record": 19,
+    "tooling_or_test_reference": 1,
+    "ui_or_catalog_reference": 7
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M13": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "dispensing",
+    "dispense",
+    "pharmacy",
+    "drug inventory",
+    "medication stock"
+   ],
+   "countsByContext": {
+    "domain_code": 4,
+    "spec_or_record": 21,
+    "ui_or_catalog_reference": 10
+   },
+   "domainCodeHitCount": 4,
+   "domainCodeHits": [
+    {
+     "owningContext": "contracts",
+     "path": "contracts/openapi/synqoria-m30-content-v1.yaml",
+     "word": "dispensing"
+    },
+    {
+     "owningContext": "services/clinical-content-core",
+     "path": "services/clinical-content-core/db/migration/V001__m30_clinical_content.sql",
+     "word": "dispensing"
+    },
+    {
+     "owningContext": "services/clinical-content-core",
+     "path": "services/clinical-content-core/src/main/java/org/synqoria/content/FormularyService.java",
+     "word": "dispensing"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/src/main/java/org/synqoria/operations/domain/StockLedger.java",
+     "word": "dispensing"
+    }
+   ],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M14": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "theatre",
+    "surgery",
+    "surgical",
+    "anesthesia",
+    "anaesthesia",
+    "operating room",
+    "recovery room"
+   ],
+   "countsByContext": {
+    "spec_or_record": 20,
+    "tooling_or_test_reference": 3,
+    "ui_or_catalog_reference": 9
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M15": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "blood bank",
+    "transfusion",
+    "crossmatch",
+    "blood unit"
+   ],
+   "countsByContext": {
+    "spec_or_record": 18,
+    "tooling_or_test_reference": 2,
+    "ui_or_catalog_reference": 7
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M17": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "specialty package",
+    "oncology",
+    "dialysis",
+    "specialty clinical"
+   ],
+   "countsByContext": {
+    "spec_or_record": 13,
+    "ui_or_catalog_reference": 1
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M18": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "patient portal",
+    "proxy account",
+    "portal account"
+   ],
+   "countsByContext": {
+    "spec_or_record": 8,
+    "ui_or_catalog_reference": 2
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M19": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "invoice",
+    "cashier",
+    "charge capture",
+    "payment reconciliation",
+    "billing"
+   ],
+   "countsByContext": {
+    "domain_code": 9,
+    "spec_or_record": 23,
+    "tooling_or_test_reference": 4,
+    "ui_or_catalog_reference": 13
+   },
+   "domainCodeHitCount": 9,
+   "domainCodeHits": [
+    {
+     "owningContext": "services/hr-payroll-core",
+     "path": "services/hr-payroll-core/src/main/java/org/synqoria/hr/Api.java",
+     "word": "payment reconciliation"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/db/migration/V002__workforce_and_operational_evidence.sql",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/db/migration/V004__seven_domain_records.sql",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/db/migration/V012__five_module_durable_connectors.sql",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorService.java",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsDomainEffects.java",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationService.java",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsStore.java",
+     "word": "invoice"
+    },
+    {
+     "owningContext": "services/operations-core",
+     "path": "services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java",
+     "word": "invoice"
+    }
+   ],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M20": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "payer",
+    "insurance",
+    "claims processing",
+    "insurance claim",
+    "pre-authorization",
+    "prior authorization"
+   ],
+   "countsByContext": {
+    "domain_code": 3,
+    "spec_or_record": 15,
+    "tooling_or_test_reference": 1,
+    "ui_or_catalog_reference": 9
+   },
+   "domainCodeHitCount": 3,
+   "domainCodeHits": [
+    {
+     "owningContext": "contracts",
+     "path": "contracts/openapi/synqoria-m35-integrations-v1.yaml",
+     "word": "payer"
+    },
+    {
+     "owningContext": "services/integration-management-core",
+     "path": "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
+     "word": "payer"
+    },
+    {
+     "owningContext": "services/integration-management-core",
+     "path": "services/integration-management-core/src/main/java/org/synqoria/integrationmanagement/IntegrationStore.java",
+     "word": "payer"
+    }
+   ],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  },
+  "M36": {
+   "archiveMemberMatches": [],
+   "capabilityWords": [
+    "analyzer",
+    "bedside gateway",
+    "device gateway",
+    "hl7",
+    "astm"
+   ],
+   "countsByContext": {
+    "spec_or_record": 18,
+    "tooling_or_test_reference": 1
+   },
+   "domainCodeHitCount": 0,
+   "domainCodeHits": [],
+   "historyOnlyPathMatches": [],
+   "pathNameMatches": []
+  }
+ },
+ "schemaVersion": "synqoria.mega600.recovery-scan.v1",
+ "scope": {
+  "archives": {
+   "evidence/seed/SYNQORIA_Baseline_v0.1.0.zip": 21
+  },
+  "historyOnlyPaths": [
+   ".github/workflows/m01-registration-ci.yml",
+   ".github/workflows/m04-longitudinal-ci.yml",
+   ".github/workflows/m05-documentation-ci.yml",
+   ".github/workflows/m06-observations-ci.yml",
+   ".github/workflows/m39-fence-contract-sync.yml",
+   "apps/web/app/api/offline/session/route.ts",
+   "apps/web/lib/offline/identity.ts",
+   "services/clinical-core/.gitignore",
+   "services/clinical-core/db/migration/V023__m01_registration_runtime_scope.sql",
+   "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
+   "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql",
+   "services/clinical-core/pom.xml",
+   "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+   "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+   "services/clinical-core/src/test/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
+   "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+   "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+   "tests/m38_identity.test.mjs"
+  ],
+  "pathsEverOnAnyRef": 3215,
+  "refs": 161,
+  "textFilesRead": 3179,
+  "trackedPaths": 3195
+ }
+}
