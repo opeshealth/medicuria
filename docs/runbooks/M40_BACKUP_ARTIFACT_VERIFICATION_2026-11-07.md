@@ -129,3 +129,40 @@ The independent \`verify\` execution reads **exactly the recorded version** unde
 ### Remaining external operational acceptance gates
 
 Actual **AWS/MinIO/cloud tenant deployment**, independent producer and verifier IAM grants, VPC/private endpoint policy, provider lock enforcement against privileged administrators, immutable remote bucket/replication, AWS KMS/HSM data-key unseal and rotation, offsite region/data residency, catalogue signing and WAL continuity, operational alerting, timed recoveries and hospital RPO/RTO have **not** been established by the included CI. The CI exercises actual boto3 S3 API calls against the in-process Moto S3 emulator and real AES-GCM encrypted synthetic backups, not a live provider. An emulator success is production-oriented source evidence only, not institutional certification or proof of remote immutability.
+
+
+## AWS KMS per-backup data-key issuance and independent restore (2026-11-07)
+
+\`tools/m40_kms_data_key.py\` implements the actual AWS KMS **GenerateDataKey** and **Decrypt** API boundaries through the preconfigured botocore/boto3 workload identity. It complements the existing AES-256-GCM streaming backup tool and S3 COMPLIANCE Object Lock archive; it does **not** create a second encryption system or overwrite the M40 catalogue.
+
+For every approved backup UUID it requests **a new AES_256, 32-byte data-encryption key**, bound by the KMS \`EncryptionContext\` to exact opaque hospital cell UUID, facility UUID, backup UUID and the fixed purpose \`M40_BACKUP_DEK_V1\`. The output is a restricted \`0600\` raw key staging file for the existing AES-GCM encryption worker **plus** an independently stored, ciphertext-only KMS receipt. The receipt contains a version, exact KMS key ARN, context and sealed data key. The module never puts raw key bytes, patient data, file paths or credentials in stdout, Git history or the JSON receipt.
+
+For disaster recovery, a **separately authorized restore identity** supplies a *trusted* catalogue receipt plus the independently approved KMS key ARN and exact cell/facility/backup UUIDs. The restore worker rejects mismatched/noncanonical/tampered receipt metadata before making the KMS request, then requests \`Decrypt\` with the full original authenticated encryption context. If KMS refuses, the returned key ID is unexpected, the output already exists or the result is not exactly 32 bytes, restore fails closed with no promoted key. On success, the existing M40 AES-GCM restore code still independently authenticates the GCM tag and validates the original catalogue digest/size before releasing plaintext.
+
+Example (synthetic paths only, IAM credentials supplied by separately provisioned workload roles):
+
+\`\`\`sh
+# Backup producer: separate GenerateDataKey-only, tightly scoped workload role
+python tools/m40_kms_data_key.py generate \
+ --key-arn 'arn:aws:kms:eu-west-1:123456789012:key/00000000-0000-0000-0000-000000000001' \
+ --cell-id '<catalogue cell UUID>' --facility-id '<catalogue facility UUID>' \
+ --backup-id '<catalogue backup UUID>' \
+ --receipt-file /restricted/catalogue-staging/sealed-data-key.json \
+ --key-file /restricted/shortlived/plain-dek.bin
+
+# Then encrypt via tools/m40_encrypt_backup_artifact.py using the generated DEK.
+# Record the sealed receipt in a separately authenticated catalogue, remove
+# transient local plaintext keys, and send encrypted ciphertext via S3 Object Lock.
+
+# Independently authorized restore identity (Decrypt-only) with clinical approval:
+python tools/m40_kms_data_key.py recover \
+ --key-arn 'arn:aws:kms:eu-west-1:123456789012:key/00000000-0000-0000-0000-000000000001' \
+ --cell-id '<approved catalogue cell UUID>' --facility-id '<catalogue facility UUID>' \
+ --backup-id '<catalogue backup UUID>' \
+ --receipt-file /restricted/catalogue-verified/sealed-data-key.json \
+ --key-file /restricted/shortlived/recovered-dek.bin
+\`\`\`
+
+**Operational security requirements:** the producer IAM workload role must have only the intended KMS GenerateDataKey permission for the exact key and allowed encryption context, not Decrypt or key administration. Restore identity must independently receive only approved Decrypt permission with explicit approval and evidence, never GenerateDataKey or broad IAM/KMS administration. Encrypt/restore workers must restrict temporary key mount paths and unlink raw keys promptly; file unlink is not guaranteed forensic secure erasure of underlying storage. Full KMS key creation, scheduled rotation, provider HSM policy, key-disable recovery, offsite region, KMS audit evidence, short-lived workload identity, encrypted catalogue authenticity and emergency/dual control are **not configured by this source**. IAM grants and actual KMS calls must be verified in a deployed environment.
+
+**CI evidence boundary:** GitHub CI exercises real boto3/KMS API requests using the Moto KMS emulator with synthetic encrypted artifacts and the genuine \`cryptography\` AES-GCM primitive. It does **not** use a live AWS account, provider HSM, hospital personal data, production IAM separation or a genuine third-party restore. Successful emulator tests do not justify claiming hospital RPO/RTO or production certification.

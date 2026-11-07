@@ -1,0 +1,41 @@
+name: SYNQORIA M40 per-backup KMS DEK issuance and recovery (emulated KMS, real AES-GCM)
+on:
+  pull_request:
+    paths:
+      - 'tools/m40_kms_data_key.py'
+      - 'tests/test_m40_kms_data_key.py'
+      - '.github/workflows/m40-kms-data-key-ci.yml'
+      - 'docs/runbooks/M40_BACKUP_ARTIFACT_VERIFICATION_2026-11-07.md'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/m40_kms_data_key.py'
+      - 'tests/test_m40_kms_data_key.py'
+      - '.github/workflows/m40-kms-data-key-ci.yml'
+permissions:
+  contents: read
+jobs:
+  kms-dek-envelope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned AWS SDK, KMS emulator and real AES-GCM
+        run: |
+          python -m pip install --disable-pip-version-check \
+            'boto3==1.40.65' 'moto[kms]==5.1.16' 'cryptography==50.0.2'
+          python -m pip check
+      - name: Test KMS GenerateDataKey, scoped sealed receipts and independently recovered AES256 data keys
+        run: python -m unittest discover -s tests -p 'test_m40_kms_data_key.py' -v
+      - name: Preserve prior real AES-256-GCM artifact confidentiality/integrity tests
+        run: |
+          python -m unittest discover -s tests -p 'test_m40_aead_backup.py' -v
+          python -m unittest discover -s tests -p 'test_m40_backup_artifact.py' -v
+      - name: Scope-of-evidence boundary
+        if: always()
+        run: |
+          echo 'Moto KMS emulator and synthetic AES256-GCM artifacts only. No live cloud grants, external KMS issuer, HSM, patient backups or hospital recovery was accessed.'
+          echo 'Clinical restoration, sealed receipt authentication by independent M40 catalogue, key lifecycle and production IAM separation remain operational gates.'
