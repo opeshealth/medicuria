@@ -178,16 +178,17 @@
         77,
         78,
         101,
-        107
+        107,
+        122
       ],
       "futureOrder": [
-        "M39 PR #107 signed per-request edge proof and PostgreSQL transaction-held epoch lock merged; NEXT install guard into actual clinical backend authenticated mTLS/P03 chain, provision independent signed epoch update worker and shared cell replay DB, run real disposable two-cell TLS route switch incl in-flight stream draining. Keep source-level ≠ deployed hospital readiness.",
-        "M40 real PG WAL/PITR #76, AES256-GCM #78, versioned S3 COMPLIANCE Object Lock emulated verifier #101 merged; NEXT independently provision live cloud KMS/DEK, separate IAM principals and offsite WAL restoration with real credential rotation and timed RPO/RTO.",
-        "Claude MEGA-600 #79 independently owns M01/M02/M04/M05/M06/M16 source-first and 14 unknown clinical module audits; do not edit its module files without coordination.",
-        "Keep human review Issue #71 for unknown modules; no missing-module claims from path-only signals.",
-        "M21, M22, M25, M29, M37 third-party integrations remain unverified until actual provider tests."
+        "M39 signed edge-to-cell proof and PostgreSQL transaction-held local epoch fence PR #107 merged; next bind into actual clinical backend security chain after mTLS/OIDC, independent signed fence-update worker and two-real-cell/multi-replica epoch switch and drain verification. No hospital production acceptance.",
+        "M40 PG18 real disposable PITR PR #76 + AES256-GCM PR #78 + S3 Object Lock emulator PR #101 + per-backup KMS data-key issue/recover PR #122 merged. Next production integration: REAL scoped IAM identities, live KMS key/rotation provider, locked offsite S3 bucket/retention, sealed receipt authoritative catalogue and authenticated WAL remote restore with witnessed timed RPO/RTO.",
+        "Claude exclusively owns M01/M02/M04/M05/M06/M16 and source-review-gated 14 clinical unknown modules under master #79, new PRs and verified counts must not be overwritten or duplicate generated.",
+        "Issue #71 independent source review remains required before 14 UNKNOWN clinical module implementations.",
+        "M21/M22/M25/M29/M37 external provider integrations remain unverified."
       ],
-      "lastCompleted": "M39 PR #107 merged d5b9abc6542f3cd143fff0d27de8c38d7f495fe3 (3/3 current-HEAD CI green). Source-level independent HMAC256 eight-second edge-to-cell route/tenant/cell/facility/epoch/method/path/query/JWT+payload digest proof, single-use nonce, distinct key, typed backend guard, real PostgreSQL18.6 SELECT FOR SHARE lease and replay insert in same clinical operation transaction. New 12 crypto + 6 real PG tests pass. Not yet installed in every clinical backend nor tested across two real cells/mTLS IdP or signed cutover worker."
+      "lastCompleted": "M40 PR #122 KMS scoped per-backup DEK GenerateDataKey and independent recovery Decrypt merged 97f4d096948aa8f11a3c2ef9a594d3ed92b9b4de; all 4 current-head CI successful, Moto KMS SDK API + real AES256-GCM synthetic roundtrip (12 new KMS tests + 12 prior AEAD + 7 digest) and existing real disposable PG18 PITR remains green. M39 PR #107 signed edge-to-cell per-request proof and transaction-held PG epoch fence merged d5b9abc6542f3cd143fff0d27de8c38d7f495fe3 (12 pure + 6 PG tests). Actual provider IAM/KMS identities, clinic cell guard install and hospital acceptance remain unverified."
     }
   },
   "verifiedClaims": {
@@ -200,8 +201,8 @@
       "scope": "M39 signed route decision, management plane and health #51/#54/#58/#64, bounded mTLS management client + registry #75, executable Java25 edge #77, per-request HMAC256 8s proof, P03 JWT/body/path/cell/facility/epoch binding, duplicate nonce denial, cell-side transactional JDBC18.6 FOR SHARE lease and replay insert #107; new 12 pure crypto + 6 actual PostgreSQL lock/rollback/replay tests, all 3 workflows green. No live mTLS/IdP/cell backend wiring, signed cross-cell epoch worker, regional cutover or clinical acceptance."
     },
     "M40": {
-      "pr": 101,
-      "scope": "M40 core catalogue, real disposable PG18.6 physical basebackup/WAL/PITR SQL proof PR #76, AES256-GCM encrypted archive and authenticated restore PR #78, S3 COMPLIANCE Object Lock exact versioned encrypted PUT and separate read-only remote retention+SHA256 checker PR #101 (15 new emulated S3 tests + 12 AEAD + 7 digest tests; all 4 CI green). No actual cloud immutable bucket/IAM/KMS, no offsite WAL and no hospital DR/RPO/RTO approval."
+      "pr": 122,
+      "scope": "M40 real disposable PostgreSQL18 physical basebackup/WAL/PITR #76, authenticated AES256-GCM ciphertext and independently scoped restore #78, versioned S3 COMPLIANCE Object Lock uploader/independent verifier (Moto API) #101, per-backup AWS KMS GenerateDataKey and Decrypt sealed receipt (Moto KMS API) #122; 4/4 current-head CI green, 12 new KMS+12 AES-GCM+7 backup integrity tests. No live cloud IAM, KMS/HSM/bucket, offsite WAL restore, authenticated catalogue integration or hospital DR/RPO/RTO certification."
     },
     "M21": {
       "pr": 67,
