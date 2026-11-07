@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T19:58:15+00:00",
-  "mainShaInspected": "c37a669657e3928337b8bc79ca8d18f8ff072acf",
+  "generatedAtUtc": "2026-11-07T19:58:37+00:00",
+  "mainShaInspected": "0ea94307051808994c3d7d06a82b8bbcb7a66ac0",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -25,28 +25,27 @@
   },
   "activeWork": {
     "claude": {
-      "status": "assigned_not_started",
+      "status": "m23_merged_29_of_30_verified_one_partial",
       "issue": 68,
-      "branch": "work/claude-m23-preventive-maintenance-2026-11-07",
+      "mergedPr": 73,
+      "mergeSha": "c37a669657e3928337b8bc79ca8d18f8ff072acf",
       "exclusiveScope": [
-        "M23 existing biomedical assets / maintenance workflows ONLY",
-        "M23 preventive maintenance Java/SQL/API/tests and existing M23 5 screen integration"
+        "M23 completion package #26: browser rendered actual read-only panel and future write UX controls require separately approved workflow and actual source verification; do not rebuild M23",
+        "M23 29/30 engineering packages CI verified; 30/30 NOT claimed"
       ],
       "previousMergedWork": [
         {
           "pr": 56,
           "module": "M38",
-          "mergeSha": "d8ba5f2999d58768a440d374141cb9961c0efab2",
-          "status": "merged with explicit 30-package partial claim"
+          "status": "merged partial"
         },
         {
           "pr": 65,
-          "scope": "M01–M37 forensic inventory",
-          "mergeSha": "73f5e3f3b06fe6faf9247ca8c68f51fe4cac2e25",
-          "status": "merged partial inventory; 30/30 NOT claimed"
+          "scope": "M01-M37 forensic inventory",
+          "status": "merged partial"
         }
       ],
-      "mergeGate": "30 independently evidenced M23 engineering packages, Java25/PG18.6 regression, security/least privilege and existing screen parity, not self-merge"
+      "mergeGate": "PR #73 merged and source consolidated; only remaining M23 package #26 partial. No live hospital acceptance, biomedical policy certification, real issuer or external M37 consumption."
     },
     "integrationLead": {
       "exclusiveScope": [
@@ -77,7 +76,7 @@
       "futureOrder": [
         "M39 executable data-plane Java25 edge source merged #77; production deployment/mTLS certs/P03 issuer synqoria_route_key claim/backend atomic placement epoch stream fence and two real disposable HTTPS cells remain UNVERIFIED, no hospital acceptance.",
         "M40 encrypted artifact source #78 and real disposable PG18.6 PITR #76 are merged. Next: independent live KMS/DEK issuance and recovery, versioned offsite immutable Object Lock provider, ciphertext archive/retention, separate verifier/restore actor and WAL gap alerts. Neither source proves offsite backup readiness.",
-        "M23 belongs EXCLUSIVELY to Claude Issue #68 / PR #73. Review only after current main rebase and all CI green; never duplicate or count 2 partial as verified.",
+        "Claude M23 PR #73 merged c37a669657e3928337b8bc79ca8d18f8ff072acf after 8/8 green. M23 package #26 remains partial; no M23 rebuild, next Claude assignment requires non-overlapping explicit ownership.",
         "Issue #71 forensic human review 14 UNKNOWN modules only from evidence, no rebuild from path searches.",
         "M21/M22/M25/M29/M37 external supplier financial ERP, hardware barcode, GPS, remote cell apply ACK and SMS/email/push delivery not yet integrated with actual providers."
       ],
@@ -331,10 +330,13 @@
         "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql"
       ],
       "sourceEvidence": "located",
-      "implementation": "evidence_review_required",
+      "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
-      "attestedEngineeringEvidence": null
+      "attestedEngineeringEvidence": {
+        "pr": 73,
+        "scope": "Claude M23 preventive-maintenance extension merged c37a669657e3928337b8bc79ca8d18f8ff072acf, 10 new FORCE RLS tables (25->35), Java25 PostgreSQL18.6 safety/workflow 86 tests and 8/8 GitHub workflow passes as reported; 29/30 verified, package 26 partial (read-only panel, no live browser verified write controls). External biomedical issuer, real hospital scheduler, maker-checker clinical signoff and deployment not accepted."
+      }
     },
     {
       "id": "M24",
