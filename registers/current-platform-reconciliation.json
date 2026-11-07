@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T21:44:42+00:00",
-  "mainShaInspected": "51d274f9a797c7beff58f08ee09fb57414cf0454",
+  "generatedAtUtc": "2026-11-07T21:50:04+00:00",
+  "mainShaInspected": "5622d6dfc35430c34e1a87cad60c236aa02d9195",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,11 +21,11 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
-      "status": "MEGA_600_ACTIVE_20_OPEN_MODULE_PRS",
+      "status": "MEGA_600_SOURCE_INTEGRATED_20_MODULE_REGISTERS_0_OPEN_PRS",
       "masterIssue": 79,
       "sourceKnownIssues": [
         80,
@@ -149,150 +149,40 @@
         }
       ],
       "requirements": "Execute #79 and the 20 child issues; one module-scoped PR per module; no self-merge; evidence before implementation, Independent Issue #71 review for 14 unknown modules; no clinical certification claims.",
-      "openModulePrs": [
-        {
-          "module": "M01",
-          "issue": null,
-          "pr": 100,
-          "claimed": 8,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M02",
-          "issue": null,
-          "pr": 102,
-          "claimed": 12,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M04",
-          "issue": null,
-          "pr": 103,
-          "claimed": 6,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M05",
-          "issue": null,
-          "pr": 104,
-          "claimed": 11,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M06",
-          "issue": null,
-          "pr": 105,
-          "claimed": 11,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M07",
-          "issue": null,
-          "pr": 108,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M08",
-          "issue": null,
-          "pr": 109,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M09",
-          "issue": null,
-          "pr": 110,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M10",
-          "issue": null,
-          "pr": 111,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M11",
-          "issue": null,
-          "pr": 112,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M12",
-          "issue": null,
-          "pr": 113,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M13",
-          "issue": null,
-          "pr": 114,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M14",
-          "issue": null,
-          "pr": 115,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M15",
-          "issue": null,
-          "pr": 116,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M16",
-          "issue": null,
-          "pr": 106,
-          "claimed": 9,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M17",
-          "issue": null,
-          "pr": 117,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M18",
-          "issue": null,
-          "pr": 118,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M19",
-          "issue": null,
-          "pr": 119,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M20",
-          "issue": null,
-          "pr": 120,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        },
-        {
-          "module": "M36",
-          "issue": null,
-          "pr": 121,
-          "claimed": 3,
-          "verification": "author_report_only_current_head_ci_and_fence_review_required"
-        }
-      ],
+      "openModulePrs": [],
       "newProgrammeAuthorReportedCheckpoints": 99,
-      "evidenceReminder": "PR title checkpoints are CLAUDE self-reports only; no unmerged PR checkpoint accepted. 14 UNKNOWN module source dossiers are NOT authorization to implement clinical code before independent Issue #71 reviewer."
+      "evidenceReminder": "Claude author reports 99/600 source checkpoints. Consolidated CI is green but no independent clinical or module completion acceptance. Gated 14 modules remain UNKNOWN pending Issue #71 human review.",
+      "lastIntegration": {
+        "directMerged": [
+          100,
+          102
+        ],
+        "consolidatedMerged": 123,
+        "consolidationSha": "51d274f9a797c7beff58f08ee09fb57414cf0454",
+        "sourceIntegratedAndClosed": [
+          103,
+          104,
+          105,
+          106,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121
+        ],
+        "workflowStatus": "10/10_combined_current_head_success",
+        "sharedClinicalRuntimeOverlays": "R001 + R002 additive overlays both applied in four clinical CI lanes",
+        "evidencePath": "docs/program/mega600/SOURCE_CONSOLIDATION_2026-11-07.md"
+      }
     },
     "integrationLead": {
       "exclusiveScope": [
@@ -319,166 +209,23 @@
         76,
         77,
         78,
+        100,
         101,
+        102,
         107,
-        122
+        122,
+        123
       ],
       "futureOrder": [
-        "M39 signed edge-to-cell proof and PostgreSQL transaction-held local epoch fence PR #107 merged; next bind into actual clinical backend security chain after mTLS/OIDC, independent signed fence-update worker and two-real-cell/multi-replica epoch switch and drain verification. No hospital production acceptance.",
-        "M40 PG18 real disposable PITR PR #76 + AES256-GCM PR #78 + S3 Object Lock emulator PR #101 + per-backup KMS data-key issue/recover PR #122 merged. Next production integration: REAL scoped IAM identities, live KMS key/rotation provider, locked offsite S3 bucket/retention, sealed receipt authoritative catalogue and authenticated WAL remote restore with witnessed timed RPO/RTO.",
-        "Claude exclusively owns M01/M02/M04/M05/M06/M16 and source-review-gated 14 clinical unknown modules under master #79, new PRs and verified counts must not be overwritten or duplicate generated.",
-        "Issue #71 independent source review remains required before 14 UNKNOWN clinical module implementations.",
-        "M21/M22/M25/M29/M37 external provider integrations remain unverified."
+        "M39 own exclusive work NEXT: install existing #107 signed edge proof cell-side admission/transaction-long PostgreSQL fence into authenticated clinical service after ownership/contract coordination; run two-cell mTLS signed epoch transition and drain test. Avoid Claude M01/M02/M04/M05/M06/M16 source collisions.",
+        "M40 own next: real provider KMS/HSM and separate IAM producer/restore identities, S3 COMPLIANCE Object Lock offsite WAL timeline, authenticated sealed-key catalogue and independently witnessed timed restore. Current #76/#78/#101/#122 are only synthetic/emulator evidence.",
+        "Claude MEGA-600 submitted source for M01/M02/M04/M05/M06/M16 and 14 review-only dossiers is merged to main via PRs #100/#102/#123. No remaining open PRs. Continue new source-first gaps only with fresh issue/branch after reconciling main.",
+        "UNKNOWN M07-M15,M17-M20,M36 require independent human review Issue #71 before implementation; never infer unbuilt from absent filename or approve clinically unsafe shortcuts."
       ],
-      "lastCompleted": "M40 PR #122 KMS scoped per-backup DEK GenerateDataKey and independent recovery Decrypt merged 97f4d096948aa8f11a3c2ef9a594d3ed92b9b4de; all 4 current-head CI successful, Moto KMS SDK API + real AES256-GCM synthetic roundtrip (12 new KMS tests + 12 prior AEAD + 7 digest) and existing real disposable PG18 PITR remains green. M39 PR #107 signed edge-to-cell per-request proof and transaction-held PG epoch fence merged d5b9abc6542f3cd143fff0d27de8c38d7f495fe3 (12 pure + 6 PG tests). Actual provider IAM/KMS identities, clinic cell guard install and hospital acceptance remain unverified."
+      "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 103,
-      "title": "M04 encounters (Issue #82): longitudinal store on PostgreSQL 18.6, R002 overlay, 9 DB tests - 6/30 verified",
-      "head": "4d2ecb9c0f7cce9736019733d99eb248eb377865",
-      "branch": "work/claude-mega-m04-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 104,
-      "title": "M05 documentation (Issue #83): note rules on PostgreSQL 18.6, 6 DB tests - 11/30 verified",
-      "head": "7c5c899fcc733c455e7ffa2df9e5bbcc71f2f9c4",
-      "branch": "work/claude-mega-m05-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 105,
-      "title": "M06 observations (Issue #84): observation rules on PostgreSQL 18.6, 8 DB tests - 11/30 verified",
-      "head": "2307290e1087a336744364c5963e3127d7801fa1",
-      "branch": "work/claude-mega-m06-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 106,
-      "title": "M16 referrals (Issue #85): concurrency, isolation and lifecycle PG tests, MEGA-600 register - 9/30 verified",
-      "head": "ffba97aecbb106579e6e5da8e714c2802208a201",
-      "branch": "work/claude-mega-m16-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 108,
-      "title": "M07 (Issue #86): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "ceeb0b048a1e9b3de05ba261e7b4fa4092ea7b47",
-      "branch": "work/claude-mega-m07-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 109,
-      "title": "M08 (Issue #87): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "af3afc73f2b6434ca5bc45618cab238b57258bea",
-      "branch": "work/claude-mega-m08-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 110,
-      "title": "M09 (Issue #88): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "8ab57a8e36ead31f5d6f71cf946a15e4a3fc0255",
-      "branch": "work/claude-mega-m09-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 111,
-      "title": "M10 (Issue #89): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "70e2775987003c02001e465bb6dbc9cce0327089",
-      "branch": "work/claude-mega-m10-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 112,
-      "title": "M11 (Issue #90): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "c3aa4852d77d56ae251d27a391dd0441d52b66c1",
-      "branch": "work/claude-mega-m11-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 113,
-      "title": "M12 (Issue #91): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "6e367334dda7beadaff73b37f4c3212be73b31a8",
-      "branch": "work/claude-mega-m12-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 114,
-      "title": "M13 (Issue #92): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "12b317e3ade63e6b62c61c6bb9350e418134f674",
-      "branch": "work/claude-mega-m13-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 115,
-      "title": "M14 (Issue #93): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "7e641d7f29a9cea218341db254f8612abce34f4e",
-      "branch": "work/claude-mega-m14-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 116,
-      "title": "M15 (Issue #94): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "9224eb220540551b8af67dbd6ec5f92a9d54e756",
-      "branch": "work/claude-mega-m15-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 117,
-      "title": "M17 (Issue #95): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "32fd31176c5e2664688e54bde57b026e5b2d253e",
-      "branch": "work/claude-mega-m17-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 118,
-      "title": "M18 (Issue #96): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "329087b143010da3fe6ec7b9ba997d005dd658de",
-      "branch": "work/claude-mega-m18-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 119,
-      "title": "M19 (Issue #97): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "6a4ca9fb6bdf6694b5d82612ce13a8c0227ccd73",
-      "branch": "work/claude-mega-m19-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 120,
-      "title": "M20 (Issue #98): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "f792f111a51c22d96d7f733f9f687f1d2ccabf64",
-      "branch": "work/claude-mega-m20-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 121,
-      "title": "M36 (Issue #99): forensic recovery dossier and register - review-gated, no code, 3/30 verified",
-      "head": "361a6aff4376cb1032495408f7632f0c03847a06",
-      "branch": "work/claude-mega-m36-2026-11-07",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
