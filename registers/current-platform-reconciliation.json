@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T15:31:50+00:00",
-  "mainShaInspected": "ea3420cee6fe7c94b58fb9e649bd501725a35c9d",
+  "generatedAtUtc": "2026-11-07T19:46:00+00:00",
+  "mainShaInspected": "44abeea07717802a634b92c4340ca2b869aa105a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -86,8 +86,8 @@
   "openPullRequests": [
     {
       "number": 73,
-      "title": "M23 preventive maintenance, calibration tracking and servicing calendar (Issue #68) - 28/30 verified, 2 partial",
-      "head": "aa9633d9413dbc831d953c90063d03369a9ecf62",
+      "title": "M23 preventive maintenance, calibration tracking and servicing calendar (Issue #68) - 29/30 verified, 1 partial",
+      "head": "ebcee1066e3a952035f1fa71a2bc16fa5798a852",
       "branch": "work/claude-m23-preventive-maintenance-2026-11-07",
       "base": "main",
       "draft": false
@@ -539,7 +539,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 28,
+      "codeSignals": 32,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Fleet.tsx",
         "apps/web/components/fleet/Hub.tsx",
