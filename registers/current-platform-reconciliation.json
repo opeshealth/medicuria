@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T20:14:47+00:00",
-  "mainShaInspected": "dbccbe5fb1699d5408e3365324c106c5884f3002",
+  "generatedAtUtc": "2026-11-07T20:39:21+00:00",
+  "mainShaInspected": "6c28d9aeb1444cf9c367ec28a9a4d31b2bab7b87",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -186,7 +186,32 @@
       "lastCompleted": "PR #78 M40 AES-256-GCM 50.0.2 streaming authenticated encryption + restricted temp file and catalogue-scoped verified atomic restore, synthetic 12 real AEAD tests and 7 existing independent digest tests, 4/4 required workflows green, merged 48758f07941e87d0b09dc1060b272ac0c595591d. PR #77 executable M39 separate HTTPS edge mode merged 44abeea07717802a634b92c4340ca2b869aa105a, 62 Java25/PG18.6 tests and 3/3 CI passed."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 100,
+      "title": "M01 registration (Issue #80): execute on PostgreSQL 18.6, runtime-authority overlay R001, 12 DB tests - 8/30 verified",
+      "head": "00aa99def170cfdf819a233eff2583192c4a49ff",
+      "branch": "work/claude-mega-m01-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 102,
+      "title": "M02 scheduling (Issue #81): concurrency, isolation and permission PG tests, MEGA-600 register - 12/30 verified",
+      "head": "8349ad7459d112ebe5608203cfae26c696314248",
+      "branch": "work/claude-mega-m02-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 103,
+      "title": "M04 encounters (Issue #82): longitudinal store on PostgreSQL 18.6, R002 overlay, 9 DB tests - 6/30 verified",
+      "head": "4d2ecb9c0f7cce9736019733d99eb248eb377865",
+      "branch": "work/claude-mega-m04-2026-11-07",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
