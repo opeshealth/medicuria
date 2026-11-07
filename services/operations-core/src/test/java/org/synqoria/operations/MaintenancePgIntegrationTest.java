@@ -461,6 +461,52 @@ final class MaintenancePgIntegrationTest {
    assertEquals(0L,raw.queryForObject("SELECT count(*) FROM synqoria_operations."+table,Long.class),table+" must be invisible without a cell/facility scope");
   assertEquals(10L,count("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\\_%' AND c.relrowsecurity AND c.relforcerowsecurity"));
  }
+ // ------------------------------------------------------------------ review findings (Codex, PR #73): paging, starvation, audit coverage, plan calibration interval
+ @Test void everyApprovedPlanIsProcessedEvenBeyondOnePageAndEveryOverdueOccurrenceIsEscalated(){
+  ready();var s=store();var m=service(s);
+  admin().update("INSERT INTO synqoria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "SELECT gen_random_uuid(),?,?,'M23','ASSET','MAINTENANCE',1,?,?,jsonb_build_object('title','Bulk '||g,'serial','SN-BULK-'||g,'safetyClass','HIGH') FROM generate_series(1,230) g",CELL,FAC,MAKER,MAKER);
+  admin().update("WITH a AS(SELECT id FROM synqoria_operations.items WHERE cell_id=? AND record_type='ASSET'), "+
+   "p AS(INSERT INTO synqoria_operations.pm_plans(plan_id,cell_id,facility_id,asset_ref,created_by) SELECT gen_random_uuid(),?,?,id,? FROM a RETURNING plan_id) "+
+   "INSERT INTO synqoria_operations.pm_plan_versions(plan_id,cell_id,facility_id,version,service_type,safety_class,interval_days,timezone,anchor_date,local_time,calendar_rule,grace_hours,escalate_after_hours,content_digest,proposed_by,decision,decided_by,decided_at) "+
+   "SELECT plan_id,?,?,1,'PREVENTIVE','HIGH',30,'UTC',current_date-40,'09:00','EXACT_DAY',1,1,repeat('a',64),?,'APPROVED',?,clock_timestamp() FROM p",CELL,CELL,FAC,MAKER,CELL,FAC,MAKER,ADMIN_APPROVER);
+  var run=m.runPlanner(planner(),UUID.randomUUID(),30);
+  assertEquals(230,((Number)run.get("plans")).intValue(),"all plans, not the first page");
+  assertEquals(230L,count("SELECT count(DISTINCT plan_id) FROM synqoria_operations.pm_occurrences WHERE cell_id=?",CELL),"no asset is starved of occurrences");
+  long overdue=count("SELECT count(*) FROM synqoria_operations.pm_occurrences o JOIN synqoria_operations.pm_plan_versions v ON v.plan_id=o.plan_id AND v.version=o.plan_version WHERE o.cell_id=? AND o.due_at+make_interval(hours=>v.grace_hours)<clock_timestamp()",CELL);
+  assertTrue(overdue>200,"fixture must exceed one escalation page: "+overdue);
+  m.escalateOverdue(planner(),UUID.randomUUID());
+  assertEquals("HEALTHY",m.health(planner(),120).get("status"),"every overdue occurrence was escalated, none starved behind the first page");
+  assertEquals(0L,((Number)m.health(planner(),120).get("overdueUnescalated")).longValue());
+  assertEquals(0,((Number)m.escalateOverdue(planner(),UUID.randomUUID()).get("escalationsRaised")).intValue(),"idempotent after completion");
+ }
+ @Test void policyServiceReferenceAndCostMutationsAreAuditedAtomicallyWithOutbox(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=openWork(s,asset);
+  m.proposePolicy(maker(),new MaintenanceService.PolicyRequest("HIGH",60,120,12,48,UUID.randomUUID()));
+  m.decidePolicy(checker(),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID()));
+  m.addServiceReference(maker(),w.id(),new MaintenanceService.ServiceReferenceRequest("SUPPLIER_REPORT","SR-9","Supplier Ltd",UUID.randomUUID()));
+  m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(1000L,"XAF","CC-1",null,UUID.randomUUID()));
+  for(String action:List.of("PM_POLICY_PROPOSED","PM_POLICY_APPROVED","PM_SERVICE_REFERENCE_RECORDED","PM_COST_REFERENCE_RECORDED")){
+   assertEquals(1L,count("SELECT count(*) FROM synqoria_operations.audit_events WHERE cell_id=? AND action=?",CELL,action),action+" audit");
+   assertEquals(1L,count("SELECT count(*) FROM synqoria_operations.outbox WHERE cell_id=? AND event_type=?",CELL,"M23_"+action),action+" outbox");
+  }
+  // a replay must not audit twice
+  var key=UUID.randomUUID();
+  m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(5L,"XAF","CC-2",null,key));
+  m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(5L,"XAF","CC-2",null,key));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_operations.audit_events WHERE cell_id=? AND action='PM_COST_REFERENCE_RECORDED'",CELL));
+  // the policy ledger anchor cannot be moved through the workflow
+  UUID ledger=admin().queryForObject("SELECT id FROM synqoria_operations.items WHERE cell_id=? AND record_type='MAINTENANCE_POLICY'",UUID.class,CELL);
+  assertThrows(WorkflowViolation.class,()->s.transition(checker(),"M23",ledger,new OperationsApi.TransitionItem("ACTIVATE",1,Map.of(),UUID.randomUUID())));
+ }
+ @Test void calibrationValidityIsBoundedByTheApprovedPlansOwnIntervalNotOnlyTheFacilityCap(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"CRITICAL");
+  approvedPlan(m,asset.id(),"CALIBRATION",30,7,LocalDate.now().plusDays(5));
+  Instant performed=Instant.now().minusSeconds(30);
+  evidence(asset.id(),"RECORD_CALIBRATION",asset.version(),"calibration_safe","CAL-7D");
+  denied("calibration_interval_exceeds_policy",()->m.recordCalibration(maker(),asset.id(),new MaintenanceService.CalibrationRequest(performed.toString(),performed.plus(Duration.ofDays(30)).toString(),"CAL-7D",UUID.randomUUID())));
+  assertNotNull(m.recordCalibration(maker(),asset.id(),new MaintenanceService.CalibrationRequest(performed.toString(),performed.plus(Duration.ofDays(7)).toString(),"CAL-7D",UUID.randomUUID())).get("calibrationId"));
+ }
  @Test void assetMetadataIsValidatedWithoutCollectingUnnecessaryData(){
   ready();var s=store();
   denied("invalid_asset_serial",()->create(s,"ASSET",maker(),data("title","Bad serial","serial","<script>alert(1)</script>")));

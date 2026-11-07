@@ -25,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public final class MaintenanceService {
  private static final int LEASE_SECONDS=120;
+ private static final int PAGE=200,MAX_PLAN_PAGES=50,MAX_ESCALATION_PAGES=50;
  private final OperationsStore store;
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
@@ -101,6 +102,19 @@ public final class MaintenanceService {
    event,a.cell(),a.facility(),asset.id(),"M23_"+action,asset.version(),body);
   return event;
  }
+ /** Facility-level policy changes have no asset; they are audited on one deterministic, non-transitionable ledger item per cell+facility. */
+ private Asset policyLedger(OperationWorkflow.Actor a){
+  UUID id=MaintenanceRules.nameUuid("synqoria-m23-policy-ledger|"+a.cell()+"|"+a.facility());
+  jdbc.update("INSERT INTO synqoria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M23','MAINTENANCE_POLICY','POLICY_LEDGER',1,?,?,'{}'::jsonb) ON CONFLICT(id) DO NOTHING",id,a.cell(),a.facility(),a.actor(),a.actor());
+  return new Asset(id,"POLICY_LEDGER",1,null,null);
+ }
+ private Asset workOrderSubject(OperationWorkflow.Actor a,UUID workOrderId){
+  List<Asset> found=jdbc.query("SELECT id,status,version FROM synqoria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M23' AND record_type='WORK_ORDER'",
+   (rs,i)->new Asset(rs.getObject("id",UUID.class),rs.getString("status"),rs.getLong("version"),null,null),a.cell(),a.facility(),workOrderId);
+  if(found.size()!=1)throw new WorkflowViolation("not_found");
+  return found.getFirst();
+ }
  private MaintenanceRules.Policy effectivePolicy(OperationWorkflow.Actor a,String safetyClass){
   MaintenanceRules.Policy d=MaintenanceRules.defaults(safetyClass);
   List<MaintenanceRules.Policy> approved=jdbc.query("SELECT interval_days,calibration_interval_days,grace_hours,escalate_after_hours FROM synqoria_operations.pm_policy_versions "+
@@ -128,6 +142,7 @@ public final class MaintenanceService {
      Integer.class,a.cell(),a.facility(),cls);
    jdbc.update("INSERT INTO synqoria_operations.pm_policy_versions(cell_id,facility_id,safety_class,version,interval_days,calibration_interval_days,grace_hours,escalate_after_hours,proposed_by) VALUES(?,?,?,?,?,?,?,?,?)",
      a.cell(),a.facility(),cls,version,interval,cal,grace,esc,a.actor());
+   audit(a,policyLedger(a),"PM_POLICY_PROPOSED",r.commandId(),Map.of("safetyClass",cls,"version",version));
    return Map.of("safetyClass",cls,"version",version,"decision","PENDING");
   }));
  }
@@ -144,6 +159,7 @@ public final class MaintenanceService {
    if(d.approve())jdbc.update("UPDATE synqoria_operations.pm_policy_versions SET decision='SUPERSEDED' WHERE cell_id=? AND facility_id=? AND safety_class=? AND decision='APPROVED'",a.cell(),a.facility(),cls);
    jdbc.update("UPDATE synqoria_operations.pm_policy_versions SET decision=?,decided_by=?,decided_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND safety_class=? AND version=?",
      d.approve()?"APPROVED":"REJECTED",a.actor(),a.cell(),a.facility(),cls,version);
+   audit(a,policyLedger(a),d.approve()?"PM_POLICY_APPROVED":"PM_POLICY_REJECTED",d.commandId(),Map.of("safetyClass",cls,"version",version));
    return Map.of("safetyClass",cls,"version",version,"decision",d.approve()?"APPROVED":"REJECTED");
   }));
  }
@@ -286,47 +302,65 @@ public final class MaintenanceService {
   catch(org.springframework.dao.EmptyResultDataAccessException e){throw new WorkflowViolation("planner_lease_lost");}
   if(!a.actor().equals(lease.get("holder_id"))||((Number)lease.get("fence")).longValue()!=fence||!Boolean.TRUE.equals(lease.get("live")))throw new WorkflowViolation("planner_lease_lost");
   Instant now=clock.instant();
-  List<Map<String,Object>> plans=jdbc.queryForList("SELECT p.plan_id,p.asset_ref,v.version,v.service_type,v.interval_days,v.timezone,v.anchor_date,v.local_time,v.calendar_rule "+
-   "FROM synqoria_operations.pm_plans p JOIN synqoria_operations.pm_plan_versions v ON v.plan_id=p.plan_id AND v.decision='APPROVED' "+
-   "JOIN synqoria_operations.items a ON a.cell_id=p.cell_id AND a.facility_id=p.facility_id AND a.id=p.asset_ref AND a.status<>'RETIRED' "+
-   "WHERE p.cell_id=? AND p.facility_id=? AND p.retired_at IS NULL ORDER BY p.plan_id LIMIT 200",a.cell(),a.facility());
-  int created=0;
-  for(Map<String,Object> p:plans){
-   UUID planId=(UUID)p.get("plan_id");int version=((Number)p.get("version")).intValue(),interval=((Number)p.get("interval_days")).intValue();
-   LocalDate anchor=((java.sql.Date)p.get("anchor_date")).toLocalDate();LocalTime time=((java.sql.Time)p.get("local_time")).toLocalTime();
-   String tz=(String)p.get("timezone"),rule=((String)p.get("calendar_rule")).strip();
-   for(int seq:MaintenanceRules.sequencesToGenerate(anchor,time,tz,rule,interval,now,horizonDays,24)){
-    created+=jdbc.update("INSERT INTO synqoria_operations.pm_occurrences(occurrence_id,cell_id,facility_id,plan_id,plan_version,seq,asset_ref,kind,due_at,generated_fence) VALUES(?,?,?,?,?,?,?,?,?,?) "+
-     "ON CONFLICT(occurrence_id) DO NOTHING",MaintenanceRules.occurrenceId(planId,version,seq),a.cell(),a.facility(),planId,version,seq,p.get("asset_ref"),
-     ((String)p.get("service_type")).strip(),Timestamp.from(MaintenanceRules.dueAt(anchor,time,tz,rule,interval,seq)),fence);
+  int created=0,planCount=0;
+  UUID after=new UUID(0L,0L);
+  for(int page=0;;page++){
+   if(page>=MAX_PLAN_PAGES)throw new WorkflowViolation("planner_plan_limit_exceeded");
+   List<Map<String,Object>> plans=jdbc.queryForList("SELECT p.plan_id,p.asset_ref,v.version,v.service_type,v.interval_days,v.timezone,v.anchor_date,v.local_time,v.calendar_rule "+
+    "FROM synqoria_operations.pm_plans p JOIN synqoria_operations.pm_plan_versions v ON v.plan_id=p.plan_id AND v.decision='APPROVED' "+
+    "JOIN synqoria_operations.items a ON a.cell_id=p.cell_id AND a.facility_id=p.facility_id AND a.id=p.asset_ref AND a.status<>'RETIRED' "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND p.retired_at IS NULL AND p.plan_id>? ORDER BY p.plan_id LIMIT ?",a.cell(),a.facility(),after,PAGE);
+   if(plans.isEmpty())break;
+   for(Map<String,Object> p:plans){
+    UUID planId=(UUID)p.get("plan_id");int version=((Number)p.get("version")).intValue(),interval=((Number)p.get("interval_days")).intValue();
+    LocalDate anchor=((java.sql.Date)p.get("anchor_date")).toLocalDate();LocalTime time=((java.sql.Time)p.get("local_time")).toLocalTime();
+    String tz=(String)p.get("timezone"),rule=((String)p.get("calendar_rule")).strip();
+    for(int seq:MaintenanceRules.sequencesToGenerate(anchor,time,tz,rule,interval,now,horizonDays,24)){
+     created+=jdbc.update("INSERT INTO synqoria_operations.pm_occurrences(occurrence_id,cell_id,facility_id,plan_id,plan_version,seq,asset_ref,kind,due_at,generated_fence) VALUES(?,?,?,?,?,?,?,?,?,?) "+
+      "ON CONFLICT(occurrence_id) DO NOTHING",MaintenanceRules.occurrenceId(planId,version,seq),a.cell(),a.facility(),planId,version,seq,p.get("asset_ref"),
+      ((String)p.get("service_type")).strip(),Timestamp.from(MaintenanceRules.dueAt(anchor,time,tz,rule,interval,seq)),fence);
+    }
+    after=planId;planCount++;
    }
+   if(plans.size()<PAGE)break;
   }
   jdbc.update("UPDATE synqoria_operations.pm_planner_state SET last_success_at=clock_timestamp(),last_error_code=NULL,last_generated=? WHERE cell_id=? AND facility_id=?",created,a.cell(),a.facility());
-  return Map.of("generated",created,"plans",plans.size(),"fence",fence);
+  return Map.of("generated",created,"plans",planCount,"fence",fence);
  }
  /** Raise one escalation per (occurrence, level) for overdue open occurrences; emits the M37 notification CONTRACT via outbox only. */
  public Map<String,Object> escalateOverdue(OperationWorkflow.Actor a,UUID commandId){
   a.require("m23:pm_plan_run");
   return store.scoped(a,()->command(a,commandId,"ESCALATE",()->{
    Instant now=clock.instant();
-   List<Map<String,Object>> open=jdbc.queryForList("SELECT o.occurrence_id,o.asset_ref,o.due_at,o.state,v.grace_hours,v.escalate_after_hours,"+
-    "coalesce((SELECT max(level) FROM synqoria_operations.pm_escalations e WHERE e.occurrence_id=o.occurrence_id),0) AS done "+
-    "FROM synqoria_operations.pm_occurrences o JOIN synqoria_operations.pm_plan_versions v ON v.plan_id=o.plan_id AND v.version=o.plan_version "+
-    "WHERE o.cell_id=? AND o.facility_id=? AND o.state IN('PLANNED','WORK_LINKED') AND o.due_at<? ORDER BY o.due_at,o.occurrence_id LIMIT 200 FOR UPDATE OF o",a.cell(),a.facility(),Timestamp.from(now));
-   int raised=0;
-   for(Map<String,Object> o:open){
-    int level=MaintenanceRules.escalationLevel(now,((Timestamp)o.get("due_at")).toInstant(),((Number)o.get("grace_hours")).intValue(),((Number)o.get("escalate_after_hours")).intValue());
-    int done=((Number)o.get("done")).intValue();
-    UUID occurrence=(UUID)o.get("occurrence_id");
-    Asset asset=asset(a,(UUID)o.get("asset_ref"),true);
-    for(int l=done+1;l<=level;l++){
-     UUID event=audit(a,asset,"PM_OVERDUE_ESCALATION",commandId,Map.of("occurrenceId",occurrence.toString(),"assetId",asset.id().toString(),"level",l,"dueAt",((Timestamp)o.get("due_at")).toInstant().toString()));
-     jdbc.update("INSERT INTO synqoria_operations.pm_escalations(escalation_id,cell_id,facility_id,occurrence_id,level,raised_by,event_id) VALUES(?,?,?,?,?,?,?)",
-      UUID.randomUUID(),a.cell(),a.facility(),occurrence,(short)l,a.actor(),event);
-     raised++;
+   int raised=0,examined=0;
+   Timestamp cursorDue=Timestamp.from(Instant.EPOCH);UUID cursorId=new UUID(0L,0L);
+   for(int page=0;;page++){
+    if(page>=MAX_ESCALATION_PAGES)throw new WorkflowViolation("escalation_limit_exceeded");
+    // fully escalated (level 3) occurrences are excluded BEFORE the page limit, so newer overdue work is never starved
+    List<Map<String,Object>> open=jdbc.queryForList("SELECT o.occurrence_id,o.asset_ref,o.due_at,o.state,v.grace_hours,v.escalate_after_hours,"+
+     "coalesce((SELECT max(level) FROM synqoria_operations.pm_escalations e WHERE e.occurrence_id=o.occurrence_id),0) AS done "+
+     "FROM synqoria_operations.pm_occurrences o JOIN synqoria_operations.pm_plan_versions v ON v.plan_id=o.plan_id AND v.version=o.plan_version "+
+     "WHERE o.cell_id=? AND o.facility_id=? AND o.state IN('PLANNED','WORK_LINKED') AND o.due_at<? AND (o.due_at,o.occurrence_id)>(?,?) "+
+     "AND coalesce((SELECT max(level) FROM synqoria_operations.pm_escalations e WHERE e.occurrence_id=o.occurrence_id),0)<3 "+
+     "ORDER BY o.due_at,o.occurrence_id LIMIT ? FOR UPDATE OF o",a.cell(),a.facility(),Timestamp.from(now),cursorDue,cursorId,PAGE);
+    if(open.isEmpty())break;
+    for(Map<String,Object> o:open){
+     examined++;
+     cursorDue=(Timestamp)o.get("due_at");cursorId=(UUID)o.get("occurrence_id");
+     int level=MaintenanceRules.escalationLevel(now,cursorDue.toInstant(),((Number)o.get("grace_hours")).intValue(),((Number)o.get("escalate_after_hours")).intValue());
+     int done=((Number)o.get("done")).intValue();
+     if(level<=done)continue;
+     Asset asset=asset(a,(UUID)o.get("asset_ref"),true);
+     for(int l=done+1;l<=level;l++){
+      UUID event=audit(a,asset,"PM_OVERDUE_ESCALATION",commandId,Map.of("occurrenceId",cursorId.toString(),"assetId",asset.id().toString(),"level",l,"dueAt",cursorDue.toInstant().toString()));
+      jdbc.update("INSERT INTO synqoria_operations.pm_escalations(escalation_id,cell_id,facility_id,occurrence_id,level,raised_by,event_id) VALUES(?,?,?,?,?,?,?)",
+       UUID.randomUUID(),a.cell(),a.facility(),cursorId,(short)l,a.actor(),event);
+      raised++;
+     }
     }
+    if(open.size()<PAGE)break;
    }
-   return Map.of("escalationsRaised",raised,"openOverdueExamined",open.size());
+   return Map.of("escalationsRaised",raised,"openOverdueExamined",examined);
   }));
  }
  /** Unknown or stale is never healthy. */
@@ -422,7 +456,11 @@ public final class MaintenanceService {
     (rs,i)->rs.getObject(1,UUID.class),a.cell(),a.facility(),assetId,asset.version(),ref,a.actor());
    if(evidence.isEmpty())throw new WorkflowViolation("trusted_evidence_required");
    MaintenanceRules.Policy cap=effectivePolicy(a,MaintenanceRules.requireClass(asset.safetyClass()));
-   if(Duration.between(performed,next).toDays()>cap.calibrationIntervalDays())throw new WorkflowViolation("calibration_interval_exceeds_policy");
+   int allowedDays=cap.calibrationIntervalDays();
+   List<Integer> planDays=jdbc.query("SELECT v.calibration_interval_days FROM synqoria_operations.pm_plans p JOIN synqoria_operations.pm_plan_versions v ON v.plan_id=p.plan_id AND v.decision='APPROVED' "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND p.asset_ref=? AND p.retired_at IS NULL AND v.calibration_interval_days IS NOT NULL",(rs,i)->rs.getInt(1),a.cell(),a.facility(),assetId);
+   if(!planDays.isEmpty())allowedDays=Math.min(allowedDays,planDays.getFirst());
+   if(Duration.between(performed,next).toDays()>allowedDays)throw new WorkflowViolation("calibration_interval_exceeds_policy");
    UUID id=UUID.randomUUID();
    try{jdbc.update("INSERT INTO synqoria_operations.pm_calibrations(calibration_id,cell_id,facility_id,asset_ref,performed_at,next_due_at,evidence_id,external_ref,recorded_by) VALUES(?,?,?,?,?,?,?,?,?)",
      id,a.cell(),a.facility(),assetId,Timestamp.from(performed),Timestamp.from(next),evidence.getFirst(),ref,a.actor());}
@@ -444,6 +482,7 @@ public final class MaintenanceService {
    try{jdbc.update("INSERT INTO synqoria_operations.pm_service_references(reference_id,cell_id,facility_id,work_order_ref,kind,external_ref,issuer_name,recorded_by) VALUES(?,?,?,?,?,?,?,?)",
      id,a.cell(),a.facility(),workOrderId,r.kind(),ref,r.issuerName().strip(),a.actor());}
    catch(DataIntegrityViolationException e){throw new WorkflowViolation("reference_already_recorded");}
+   audit(a,workOrderSubject(a,workOrderId),"PM_SERVICE_REFERENCE_RECORDED",r.commandId(),Map.of("referenceId",id.toString(),"kind",r.kind(),"attested",false));
    return Map.of("referenceId",id.toString(),"attested",false);
   }));
  }
@@ -460,6 +499,7 @@ public final class MaintenanceService {
    try{jdbc.update("INSERT INTO synqoria_operations.pm_cost_references(cost_id,cell_id,facility_id,work_order_ref,amount_minor,currency,cost_centre_ref,note_ref,recorded_by) VALUES(?,?,?,?,?,?,?,?,?)",
      id,a.cell(),a.facility(),workOrderId,r.amountMinor(),r.currency(),centre,note,a.actor());}
    catch(DataIntegrityViolationException e){throw new WorkflowViolation("cost_already_recorded");}
+   audit(a,workOrderSubject(a,workOrderId),"PM_COST_REFERENCE_RECORDED",r.commandId(),Map.of("costId",id.toString(),"amountMinor",r.amountMinor(),"currency",r.currency(),"posted",false));
    return Map.of("costId",id.toString(),"posted",false);
   }));
  }

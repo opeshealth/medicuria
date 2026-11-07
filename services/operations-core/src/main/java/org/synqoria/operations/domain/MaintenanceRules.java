@@ -69,11 +69,13 @@ public final class MaintenanceRules {
  }
  /** Name-based UUID (v5-style) of plan/version/seq: the same schedule always yields the same ids, so regeneration cannot double-schedule. */
  public static UUID occurrenceId(UUID planId,int version,int seq){
+  return nameUuid("synqoria-m23-occurrence|"+planId+"|"+version+"|"+seq);
+ }
+ /** Deterministic name-based UUID (v5-style) of an arbitrary name. */
+ public static UUID nameUuid(String name){
   try{
    MessageDigest sha=MessageDigest.getInstance("SHA-256");
-   sha.update("synqoria-m23-occurrence|".getBytes(StandardCharsets.UTF_8));
-   sha.update(planId.toString().getBytes(StandardCharsets.UTF_8));
-   sha.update(("|"+version+"|"+seq).getBytes(StandardCharsets.UTF_8));
+   sha.update(name.getBytes(StandardCharsets.UTF_8));
    byte[] d=sha.digest();
    d[6]=(byte)((d[6]&0x0f)|0x50);d[8]=(byte)((d[8]&0x3f)|0x80);
    ByteBuffer b=ByteBuffer.wrap(d,0,16);

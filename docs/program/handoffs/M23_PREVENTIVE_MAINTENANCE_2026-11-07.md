@@ -50,8 +50,8 @@ The package matrix is at the end; **30/30 is not claimed** (see packages 26 and 
 
 ## 4. Verification evidence (local, this machine)
 * Java 25 (Temurin 25.0.5), Maven 3.9.16, PostgreSQL **18.6** disposable container, restricted non-owner `synqoria_operations_runtime` (NOBYPASSRLS), migrations V001-V013 applied in order; 35 FORCE-RLS tables.
-* Whole `operations-core` module: **83 tests, 0 failures** (`mvn verify` with `SYNQORIA_OPS_PG_TEST=1`) - 75 before the unit tests were added + 8 `MaintenanceRulesTest`.
-  * `MaintenancePgIntegrationTest` **25** (real PostgreSQL), `MaintenanceRulesTest` **8**, existing 50 retained (including the adapted M23 business test).
+* Whole `operations-core` module: **86 tests, 0 failures** (`mvn verify` with `SYNQORIA_OPS_PG_TEST=1`, fresh database, after merging main `be6656d`).
+  * `MaintenancePgIntegrationTest` **28** (real PostgreSQL), `MaintenanceRulesTest` **8**, existing 50 retained (including the adapted M23 business test).
 * `python tests/test_m23_openapi_contract.py` OK (18 operations; negative mutation run fails as intended).
 * `node --test tests/m23_maintenance_frontend.test.mjs tests/operations_screen_catalog.test.mjs` 7 pass.
 * Strict `tsc` on `MaintenancePanel.tsx`: clean except the ambient `*.module.css` declaration that the ad-hoc config lacks (Next provides it).
@@ -59,6 +59,14 @@ The package matrix is at the end; **30/30 is not claimed** (see packages 26 and 
 
 ### Test inventory (PostgreSQL integration, one fresh cell/facility per test)
 policy maker-checker / immutability / safe-default bound; plan bounds, one live plan, DB-level maker-checker; command replay and collision; version supersession; deterministic idempotent generation; lease exclusion and stale-fence rejection; 8-thread concurrent planners (no duplicates); planner health UNKNOWN/HEALTHY/DEGRADED/STALE; leveled idempotent escalation with outbox-only emission; link rules and one-active-service-per-asset (incl. direct-insert bypass refused); technician shift/grant enforcement; repair stops when asset no longer offline; independent verifier; inspection queue exclusions and evidence flag; calibration evidence rules and insert-only table; calibration-bearing plan blocks return to service; expired/missing evidence blocks return to service; occurrence completion preconditions; unattested references; cost references without ledger/finance export; bounded calendar and BLOCKED projection; history privacy; audit+outbox atomicity and rollback; cross-cell/facility isolation and unscoped sessions see nothing; asset metadata validation.
+
+### Review findings addressed (automated Codex review of `aa9633d`)
+| Finding | Fix | Regression test |
+|---|---|---|
+| P1 planner processed only the first 200 plans | keyset paging over all approved plans (200 per page, at most 50 pages; beyond that the run fails with `planner_plan_limit_exceeded` and does **not** record success) | `everyApprovedPlanIsProcessedEvenBeyondOnePageAndEveryOverdueOccurrenceIsEscalated` (230 plans) |
+| P1 escalation re-read the oldest 200 already-escalated rows | fully escalated (level 3) occurrences are excluded before the page limit and the scan pages by `(due_at, occurrence_id)`; `escalation_limit_exceeded` beyond 50 pages | same test (more than 200 overdue occurrences) |
+| P1 policy, service-reference and cost mutations were not audited | each now writes `audit_events` + `outbox` in the same transaction (`M23_PM_POLICY_*`, `M23_PM_SERVICE_REFERENCE_RECORDED`, `M23_PM_COST_REFERENCE_RECORDED`). Policy changes have no asset, so they are audited on one deterministic, non-transitionable `MAINTENANCE_POLICY` ledger item per cell+facility (lazily created; it also appears in the raw M23 item list) | `policyServiceReferenceAndCostMutationsAreAuditedAtomicallyWithOutbox` |
+| P2 calibration validity ignored the plan's own interval | the approved plan's `calibration_interval_days` now caps `nextDueAt` together with the facility cap | `calibrationValidityIsBoundedByTheApprovedPlansOwnInterval...` |
 
 ## 5. Residual hospital / integration dependencies (nothing here removes them)
 1. A trusted **scheduler** must invoke the planner; none is included. Health detects its absence.
@@ -69,7 +77,8 @@ policy maker-checker / immutability / safe-default bound; plan bounds, one live 
 6. **UI**: planning, linking, calibration and approvals have no screen controls; the browser proxy exposes read paths only. The panel was **not rendered in a real browser** and the canonical Next build was not run locally (shared build problems are the integration lead's).
 7. Policy values (safe defaults, intervals, grace, escalation hours) are engineering defaults awaiting the hospital's biomedical engineering sign-off. A plan is not manufacturer certification.
 8. Production migration approval, issuer configuration, per-cell deployment and clinical-engineering acceptance are not done.
-9. The shared `pm_commands` replay stores results indefinitely; a retention rule is not defined.
+9. The `MAINTENANCE_POLICY` ledger item is visible in the raw M23 item list (the workbench filters by record type); a dedicated audit subject type would need a platform decision.
+10. The shared `pm_commands` replay stores results indefinitely; a retention rule is not defined.
 
 ## 6. 30-package matrix
 Legend: **V** implemented and verified by the named evidence; **P** partial (what is missing is stated).
@@ -102,7 +111,7 @@ Legend: **V** implemented and verified by the named evidence; **P** partial (wha
 | 25 | M37 contract via outbox only, no second sender | V | escalation test, contract test bans sender code; **producer side only** (dependency 4) |
 | 26 | Wire only the five existing screens, EN/FR, no glow | **P** | read-only panel on S01/S03/S05, proxy allow-list, web tests; **no write UI, not rendered in a browser** |
 | 27 | Exact OpenAPI contract and parity tooling | V | `test_m23_openapi_contract.py` (routes, permissions, request records, idempotency, `$ref`) |
-| 28 | Java 25 / PostgreSQL 18.6 integration tests (RLS, cross-cell, concurrency, idempotency, maker-checker, asset safety) | V | 25 PG tests; module 83/83 locally |
+| 28 | Java 25 / PostgreSQL 18.6 integration tests (RLS, cross-cell, concurrency, idempotency, maker-checker, asset safety) | V | 28 PG tests; module 86/86 locally |
 | 29 | Java 27 compatibility, canonical Next build, broader regression, exact CI | **P** | broader module regression passed locally on Java 25; Java 27 and the Next build are verified only by the CI run named in the PR (update there) |
 | 30 | Handoff, source maps, residual dependencies, PR with matrix | V | this document and the PR |
 
