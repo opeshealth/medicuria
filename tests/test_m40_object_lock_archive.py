@@ -100,6 +100,22 @@ class ObjectLockArchiveTests(unittest.TestCase):
         self.assertEqual(verified["proof"], "remote_ciphertext_digest_and_version_lock")
         self.assertEqual(verified["ciphertextSha256"], self.digest)
 
+    def test_producer_never_uses_object_read_privileges(self):
+        class RestrictedProducer:
+            def __init__(self, inner):
+                self.inner = inner
+            def __getattr__(self, name):
+                if name in ("head_object", "get_object", "get_object_retention"):
+                    raise AssertionError("producer_must_not_read_back_object")
+                return getattr(self.inner, name)
+
+        published = self.upload(client=RestrictedProducer(self.client))
+        self.assertEqual(published["status"], "ARCHIVED_UNVERIFIED")
+        self.assertIn("requestedRetainUntil", published)
+        self.assertNotIn("retainUntil", published)
+        self.version = published["versionId"]
+        self.assertTrue(self.inspect()["verified"])
+
     def test_same_content_uses_deterministic_key_and_cannot_be_uploaded_again(self):
         self.upload()
         with self.assertRaisesRegex(Rejected, "immutable_archive_upload_denied"):
