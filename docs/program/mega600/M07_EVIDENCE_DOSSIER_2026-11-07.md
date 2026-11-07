@@ -6,7 +6,7 @@ Machine-readable matrix: `registers/mega600/M07.json` (validated by `tests/test_
 ## 1. Specification (authority v2.1, `registers/canonical-modules.json`)
 * Owned records: Allergies, intolerances and reconciliation
 * Owner / deployment: Allergy management / core - wave A
-* Minimum lifecycle invariant: unassessed â†’ assessed; item statuses independently tracked; no unknown-to-negative inference
+* Minimum lifecycle invariant: unassessed → assessed; item statuses independently tracked; no unknown-to-negative inference
 * Non-binding dependency hints for later design: M01 patient identity, M05 encounter documentation, M30 terminology
 
 ## 2. Canonical screens, forms and printables (mapped, not created)
@@ -31,7 +31,7 @@ Searched: 3195 tracked paths (3179 text files read), **3215 distinct paths that 
 Capability words searched: allergy, allergies, intolerance, adverse reaction.
 * Path names matching: 0. History-only paths matching: 0. Archive members matching: 0.
 * Content hits by context: domain_code 22, spec_or_record 78, tooling_or_test_reference 10, ui_or_catalog_reference 30.
-* **Domain-code hits (22)** - the only hits that could be an implementation, each listed for a human to judge. Every one lives in another module's context (a consumer or neighbour that mentions the word), not in a dedicated M07 service:
+* **Domain-code hits (22)** - the only hits that could be an implementation, each listed for a human to judge. None is in a service dedicated to M07; each lives in a neighbouring module's context (a consumer that mentions the word):
 
 | Path | Word | Owning context |
 |---|---|---|
