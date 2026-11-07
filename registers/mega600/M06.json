@@ -1,0 +1,319 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M06",
+ "issue": 84,
+ "baselineSha": "3eb2894",
+ "branch": "work/claude-mega-m06-2026-11-07",
+ "checkpoints": [
+  {
+   "id": "M06-01",
+   "title": "Record fresh main SHA, owner and open PRs",
+   "status": "verified_new",
+   "rationale": "main 3eb2894 at start; open PRs were the M01, M02, M04 and M05 MEGA-600 PRs (different modules); owner is Claude per Issue #84",
+   "evidence": [
+    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md",
+    "registers/engineering-ownership.json"
+   ]
+  },
+  {
+   "id": "M06-02",
+   "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
+   "status": "verified_new",
+   "rationale": "ObservationActions (20 operations incl. timeline and correction lineage), the shared ClinicalCaseCore aggregate, JDBC persistence and envelope crypto, V020-V022, restricted M04-M06 contract (observations and lineage reads), web read route, P07 CI; every branch and closed PR head is in main (PR #65 manifest)",
+   "evidence": [
+    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md",
+    "registers/reconciliation/manifest.json",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+   ]
+  },
+  {
+   "id": "M06-03",
+   "title": "Map scope to canonical screens, forms, actions, reports, printables",
+   "status": "verified_new",
+   "rationale": "M06-S01..S05 mapped (S01-S04 read subset or adapter missing, see register); 18 write operations plus 2 read projections listed; 7 hospital document templates map to M06 (DOC-M06-01..07)",
+   "evidence": [
+    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md",
+    "registers/canonical-screens.json",
+    "registers/hospital-document-template-catalog-v1.json"
+   ]
+  },
+  {
+   "id": "M06-04",
+   "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
+   "status": "partial",
+   "rationale": "observations live in the shared M04-M06 case aggregate, so there is no duplicate service; the patient link to M01 and the device bridge to M36 are not formalised",
+   "evidence": [
+    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java"
+   ],
+   "remaining": "formal M01 patient reference and M36 device contract"
+  },
+  {
+   "id": "M06-05",
+   "title": "Map state transitions including expiry, cancellation, correction and failure",
+   "status": "verified_new",
+   "rationale": "CAPTURED, PENDING, VERIFIED, REJECTED, CORRECTED and INVALIDATED are mapped and every transition, including refusals, ran on PostgreSQL; correction and invalidation are explicit; there is no expiry of unverified measurements",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+   ]
+  },
+  {
+   "id": "M06-06",
+   "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
+   "status": "partial",
+   "rationale": "case provisioning is gated by trusted evidence including the shift flag and observation actions need the observation.write/verify/invalidate/read capabilities (tested); the producer of the evidence (P03 verified session and roster) is the integration lead's and is not wired",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/security/ClinicalAccessPolicy.java"
+   ],
+   "remaining": "wire evidence to the P03 verified session and roster"
+  },
+  {
+   "id": "M06-07",
+   "title": "Test hospital-cell and facility FORCE RLS using an independent runtime role",
+   "status": "verified_new",
+   "rationale": "real PostgreSQL 18.6 and the restricted NOBYPASSRLS role through the R002 overlay; reads under another patient scope are refused; the rest of the isolation matrix is in the M04 PR's test of the same aggregate",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql"
+   ]
+  },
+  {
+   "id": "M06-08",
+   "title": "Add only source-proven additive migrations; preserve schemas",
+   "status": "verified_new",
+   "rationale": "no schema migration; R002 is the same additive runtime-authority overlay as in the M04 PR (identical file), outside db/migration because the repository audit forbids GRANT/CREATE POLICY there",
+   "evidence": [
+    "services/clinical-core/db/runtime-authority/R002__longitudinal_runtime_scope.sql"
+   ]
+  },
+  {
+   "id": "M06-09",
+   "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
+   "status": "partial",
+   "rationale": "every accepted observation command writes one event, receipt and outbox row and refused ones leave none (tested here); replay, stale and concurrency behaviour is proven on the same aggregate in the M04 PR; the inbox consumer was not exercised",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "remaining": "inbox consumer on PostgreSQL"
+  },
+  {
+   "id": "M06-10",
+   "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
+   "status": "partial",
+   "rationale": "values are ciphertext at rest, the audit chain verifies on every load, history is append-only and verification needs a second person (tested); consent and redaction are not implemented",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "remaining": "consent and redaction"
+  },
+  {
+   "id": "M06-11",
+   "title": "Verify observation actor, encounter and patient identity",
+   "status": "verified_new",
+   "rationale": "the recording actor is part of each hash-chained event, the verifier must differ from the author and hold the verify capability, and the case scope (tenant, facility, patient, encounter) binds every row (tested)",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M06-12",
+   "title": "Validate UCUM units, type, category and reference code",
+   "status": "gap_confirmed",
+   "rationale": "numeric values must be finite, but units and codes are free text: a test records that the unit 'banana' is accepted; there is no UCUM or terminology validation",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+   ],
+   "remaining": "UCUM and code-system validation (needs the M30 terminology service)"
+  },
+  {
+   "id": "M06-13",
+   "title": "Track reference range source; never silently diagnose",
+   "status": "partial",
+   "rationale": "no reference range or critical field exists, and an absurd value raises no flag, escalation or diagnosis (tested), so nothing is diagnosed silently; reference-range sources are not tracked",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "remaining": "reference-range model after clinical review"
+  },
+  {
+   "id": "M06-14",
+   "title": "Distinguish measurement time from recording time",
+   "status": "verified_new",
+   "rationale": "measuredAt is stored in the snapshot while the audit event records when the entry was made; the test captures measurements out of time order and proves the two clocks differ and the timeline orders by measurement time",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M06-15",
+   "title": "Reject invalid/stale/untrusted measurements with quarantine",
+   "status": "partial",
+   "rationale": "non-numeric, non-finite, malformed-time, missing-field, extra-field and duplicate-id captures are refused and leave no trace (tested); there is no staleness limit and no quarantine store for suspect values",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "remaining": "staleness policy and quarantine store"
+  },
+  {
+   "id": "M06-16",
+   "title": "Separate device-verified, manual and patient-reported sources",
+   "status": "partial",
+   "rationale": "device and evidence-source can be attached to a pending measurement as free strings; there is no typed source taxonomy and device attestation is not verified",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+   ],
+   "remaining": "typed source model"
+  },
+  {
+   "id": "M06-17",
+   "title": "Verify trend ordering and longitudinal query safety",
+   "status": "verified_new",
+   "rationale": "the timeline is ordered by measurement time, bounded to 1-500 rows, needs the read capability and refuses another patient's scope (tested)",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+   ]
+  },
+  {
+   "id": "M06-18",
+   "title": "Retain immutable void/correction history and duplicates",
+   "status": "verified_new",
+   "rationale": "a correction creates a new observation and marks the prior CORRECTED while keeping its value; invalidation and rejection keep the record and the reason; the correction lineage is reconstructable from a successor or a predecessor; a duplicate observation id is refused (tested)",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M06-19",
+   "title": "Validate pediatric, weight, temperature and pressure units",
+   "status": "gap_confirmed",
+   "rationale": "no unit or range validation of any kind exists, pediatric or otherwise",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+   ],
+   "remaining": "clinical unit and plausibility rules after clinical review"
+  },
+  {
+   "id": "M06-20",
+   "title": "Escalate critical results only through authorized clinician review",
+   "status": "gap_confirmed",
+   "rationale": "no critical-result concept exists; independent verification is the only review step",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "remaining": "critical-result escalation workflow (with M37)"
+  },
+  {
+   "id": "M06-21",
+   "title": "Define M03 triage and future M36 device bridge contracts",
+   "status": "blocked",
+   "rationale": "M03 is excluded from this assignment and M36 is gated by Issue #71; no contract may be defined without them",
+   "evidence": [
+    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md"
+   ],
+   "remaining": "M03 and M36 contracts after authorization"
+  },
+  {
+   "id": "M06-22",
+   "title": "Verify vitals charts, printables and screen responsiveness",
+   "status": "partial",
+   "rationale": "7 approved M06 templates exist (not re-rendered); no chart component was found; screens were not exercised",
+   "evidence": [
+    "registers/hospital-document-template-catalog-v1.json"
+   ],
+   "remaining": "charts, printable rendering and screens"
+  },
+  {
+   "id": "M06-23",
+   "title": "Verify typed cursor-based scoped read endpoint(s)",
+   "status": "partial",
+   "rationale": "observations and lineage GETs are specified for one encounter (reused, not re-verified here); the in-memory timeline is bounded but there is no cursor",
+   "evidence": [
+    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+   ],
+   "remaining": "cursor-based observation list"
+  },
+  {
+   "id": "M06-24",
+   "title": "Verify typed write/transition endpoint(s) with strict authorization",
+   "status": "partial",
+   "rationale": "the shared commands endpoint exists in the contract and handler (reused); HTTP boundary tests were not re-run in CI by this PR",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java"
+   ],
+   "remaining": "HTTP boundary tests in CI"
+  },
+  {
+   "id": "M06-25",
+   "title": "Align OpenAPI/DTOs with Java controller parity tests",
+   "status": "partial",
+   "rationale": "contract is generated by tools/write_longitudinal_contract.py; no handler-to-contract parity test was found",
+   "evidence": [
+    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+   ],
+   "remaining": "route and DTO parity test"
+  },
+  {
+   "id": "M06-26",
+   "title": "Wire existing canonical screens/forms/report actions without regeneration",
+   "status": "partial",
+   "rationale": "nothing changed",
+   "evidence": [
+    "registers/reconciliation/module-evidence.json"
+   ],
+   "remaining": "S-screen write wiring"
+  },
+  {
+   "id": "M06-27",
+   "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
+   "status": "unverified",
+   "rationale": "no UI change and no browser run in this PR",
+   "evidence": [],
+   "remaining": "browser verification"
+  },
+  {
+   "id": "M06-28",
+   "title": "Run real Java25/Spring Boot4/PostgreSQL18.6 domain/RLS integration suite",
+   "status": "verified_new",
+   "rationale": "8 PostgreSQL 18.6 integration tests pass on Java 25 as the restricted runtime role; CI evidence is attached to the PR. The slice is plain JDK code, not Spring Boot",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/pom.xml",
+    ".github/workflows/m06-observations-ci.yml"
+   ]
+  },
+  {
+   "id": "M06-29",
+   "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
+   "status": "partial",
+   "rationale": "self-verification, missing capabilities, premature verification, edits while pending, invalid values, wrong-code corrections, missing priors, closed sets, pre-activation and post-closure captures and cross-patient reads are refused on PostgreSQL; forged identity at the HTTP boundary is not covered here",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+   ],
+   "remaining": "HTTP-level forged identity in CI"
+  },
+  {
+   "id": "M06-30",
+   "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
+   "status": "partial",
+   "rationale": "scoped PR opened with this matrix; no web change",
+   "evidence": [
+    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md"
+   ],
+   "remaining": "standing CI result recorded on the PR"
+  }
+ ],
+ "summary": {
+  "blocked": 1,
+  "gap_confirmed": 3,
+  "partial": 14,
+  "unverified": 1,
+  "verified_new": 11
+ },
+ "claim": "11 of 30 checkpoints verified; 30/30 is not claimed"
+}
