@@ -1,0 +1,321 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M02",
+ "issue": 81,
+ "baselineSha": "3eb2894",
+ "branch": "work/claude-mega-m02-2026-11-07",
+ "checkpoints": [
+  {
+   "id": "M02-01",
+   "title": "Record fresh main SHA, owner and open PRs",
+   "status": "verified_new",
+   "rationale": "main 3eb2894 at start; one open PR (M01 #100, different module); owner is Claude per Issue #81",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
+    "registers/engineering-ownership.json"
+   ]
+  },
+  {
+   "id": "M02-02",
+   "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
+   "status": "verified_new",
+   "rationale": "scheduling-core (Spring Boot 4.1.2, 3 migrations, 8 FORCE-RLS tables, 5 PG tests), earlier quarantined clinical-core V012-V014 slice, M02 contract, web workbench, two M02 workflows; every branch and closed PR head is in main (PR #65 manifest)",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
+    "registers/reconciliation/manifest.json",
+    "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql"
+   ]
+  },
+  {
+   "id": "M02-03",
+   "title": "Map scope to canonical screens, forms, actions, reports, printables",
+   "status": "verified_new",
+   "rationale": "M02-S01..S05 (all ci_verified_unaccepted) map to the scheduling workbench routes; 7 hospital document templates map to M02 (P02, DOC-M02-02..07)",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
+    "registers/canonical-screens.json",
+    "registers/hospital-document-template-catalog-v1.json"
+   ]
+  },
+  {
+   "id": "M02-04",
+   "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
+   "status": "partial",
+   "rationale": "scheduling-core is the live service. The earlier quarantined appointment slice in clinical-core (V012-V014 and org.synqoria.scheduling, 81 files) overlaps it and was left untouched; consolidating or retiring it needs an integration-lead decision. No new service was created",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
+    "services/clinical-core/db/migration/V012__appointment_reservation_quarantine.sql"
+   ],
+   "remaining": "decide the fate of the overlapping quarantined slice"
+  },
+  {
+   "id": "M02-05",
+   "title": "Map state transitions including expiry, cancellation, correction and failure",
+   "status": "verified_new",
+   "rationale": "REQUESTED, CONFIRMED, ARRIVED, FULFILLED, CANCELLED, NO_SHOW and waitlist WAITING, OFFERED, BOOKED, CANCELLED are documented and PG-tested including illegal transitions, terminal finality, stale versions and revoked patient proof; reschedule is the correction path. Automatic expiry of unconfirmed requests is not modelled (recorded in 14)",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M02-06",
+   "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
+   "status": "partial",
+   "rationale": "admission validates the OIDC JWT (issuer, audience, 15-minute grant, closed permission vocabulary) but does not consult a live workforce grant or shift roster, unlike operations-core WorkforceAdmission; wiring to the P03 verified session is the integration lead's",
+   "evidence": [
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApplication.java"
+   ],
+   "remaining": "live roster/shift check and P03 verified-session wiring"
+  },
+  {
+   "id": "M02-07",
+   "title": "Test hospital-cell and facility FORCE RLS using an independent runtime role",
+   "status": "verified_new",
+   "rationale": "8 FORCE-RLS tables asserted; runtime role has no proof-table insert privilege; another cell or facility sees no rows and cannot read, book or transition (new tests); an unscoped session sees nothing",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M02-08",
+   "title": "Add only source-proven additive migrations; preserve schemas",
+   "status": "verified_reused",
+   "rationale": "no migration was needed or added; V001-V003 apply cleanly on PostgreSQL 18.6 in the existing CI and in local runs",
+   "evidence": [
+    "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql",
+    ".github/workflows/m02-scheduling-pg18.yml"
+   ]
+  },
+  {
+   "id": "M02-09",
+   "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
+   "status": "partial",
+   "rationale": "idempotent replay and payload-bound collision, optimistic versions and audit-equals-outbox are PG-tested, now also under 12-way concurrency; there is no inbox consumer",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "inbox semantics (not applicable until a consumer exists)"
+  },
+  {
+   "id": "M02-10",
+   "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
+   "status": "partial",
+   "rationale": "audit rows cannot be altered or truncated; patient proof is external, revocable and must be approved by someone other than the booking actor (tested); no redaction layer and list reads return patient references to any m02:read holder",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
+   ],
+   "remaining": "minimum-necessary list projection; redaction"
+  },
+  {
+   "id": "M02-11",
+   "title": "Verify clinician, ward, room and service booking capacity",
+   "status": "partial",
+   "rationale": "a database exclusion constraint forbids overlapping slots on one resource (tested); multi-resource combinations (clinician plus room plus ward) are not modelled",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
+   ],
+   "remaining": "multi-resource booking model"
+  },
+  {
+   "id": "M02-12",
+   "title": "Prove PostgreSQL concurrency controls against double bookings",
+   "status": "verified_new",
+   "rationale": "12 concurrent bookings of one slot yield exactly one active appointment and no server error; 6 concurrent reschedules into one free slot admit exactly one; losers leave no audit or outbox rows",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M02-13",
+   "title": "Verify patient/proxy privacy and consent before appointment disclosure",
+   "status": "partial",
+   "rationale": "booking requires a valid external patient proof and a proof of another patient or facility is refused (tested); proxy accounts and consent-gated disclosure of appointment data are not implemented",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "proxy and consent model (M18 gated)"
+  },
+  {
+   "id": "M02-14",
+   "title": "Implement reschedule, cancel, no-show, arrived and waitlisted states",
+   "status": "verified_new",
+   "rationale": "all of them exist and are PG-tested; cancel and no-show free the slot, terminal states are final; automatic expiry of unconfirmed requests is not implemented",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M02-15",
+   "title": "Model recurrence and timezone handling with UTC persistence",
+   "status": "partial",
+   "rationale": "slots are timestamptz UTC instants (tested via the API); no recurrence rules or facility time-zone model exist",
+   "evidence": [
+    "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql"
+   ],
+   "remaining": "recurrence and facility time zone"
+  },
+  {
+   "id": "M02-16",
+   "title": "Prevent booking unqualified or unavailable staff shifts",
+   "status": "gap_confirmed",
+   "rationale": "resources have a PROVIDER type but no link to workforce shifts or qualifications; nothing prevents booking against an unrostered provider",
+   "evidence": [
+    "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql"
+   ],
+   "remaining": "shift and qualification linkage (needs the roster feed)"
+  },
+  {
+   "id": "M02-17",
+   "title": "Verify resource availability and clinic roster projections",
+   "status": "partial",
+   "rationale": "open-slot listing per scope is bounded and tested; no availability or roster projection beyond raw lists",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
+   ],
+   "remaining": "availability projection"
+  },
+  {
+   "id": "M02-18",
+   "title": "Connect referral intake to appointment and encounter lifecycles",
+   "status": "gap_confirmed",
+   "rationale": "no link between M16 referrals-core and scheduling-core exists",
+   "evidence": [
+    "services/referrals-core"
+   ],
+   "remaining": "referral-to-appointment contract with M16"
+  },
+  {
+   "id": "M02-19",
+   "title": "Enforce only authoritative encounter creation after check-in",
+   "status": "gap_confirmed",
+   "rationale": "ARRIVED is recorded but no encounter is created or referenced; M04 integration does not exist",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md"
+   ],
+   "remaining": "encounter creation contract with M04"
+  },
+  {
+   "id": "M02-20",
+   "title": "Log appointment overrides, clinical reason and reviewer authorization",
+   "status": "gap_confirmed",
+   "rationale": "there is no override action, reason code or reviewer step",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md"
+   ],
+   "remaining": "override workflow after clinical-governance review"
+  },
+  {
+   "id": "M02-21",
+   "title": "Check cross-cell bookings and replay-safe idempotency",
+   "status": "verified_new",
+   "rationale": "a slot or proof from another cell is unusable, another cell cannot transition or reschedule, and the same idempotency key in two cells is independent (new tests)",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M02-22",
+   "title": "Verify calendar, booking, reminder and printable appointment screens",
+   "status": "partial",
+   "rationale": "the scheduling workbench and its web guard tests exist and pass; reminders and printable appointment documents were not verified",
+   "evidence": [
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+    "tests/m02_scheduling_web.test.mjs"
+   ],
+   "remaining": "reminder delivery (M37) and printable rendering"
+  },
+  {
+   "id": "M02-23",
+   "title": "Verify typed cursor-based scoped read endpoint(s)",
+   "status": "partial",
+   "rationale": "GET /api/v1/scheduling/{collection} is scoped and bounded (limit 1-100, closed collection set, tested) but is not cursor-based",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java"
+   ],
+   "remaining": "cursor pagination"
+  },
+  {
+   "id": "M02-24",
+   "title": "Verify typed write/transition endpoint(s) with strict authorization",
+   "status": "partial",
+   "rationale": "every write action requires its own permission and no broader grant substitutes (new store-level matrix); HTTP-level tests with real JWTs are absent",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "controller-level tests with signed JWTs"
+  },
+  {
+   "id": "M02-25",
+   "title": "Align OpenAPI/DTOs with Java controller parity tests",
+   "status": "verified_reused",
+   "rationale": "tests/m02_scheduling_openapi.test.mjs passes (route and response parity) with repository line endings as on CI",
+   "evidence": [
+    "tests/m02_scheduling_openapi.test.mjs",
+    "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+   ]
+  },
+  {
+   "id": "M02-26",
+   "title": "Wire existing canonical screens/forms/report actions without regeneration",
+   "status": "verified_reused",
+   "rationale": "the existing workbench and proxy policy are covered by tests/m02_scheduling_web.test.mjs (passes); nothing was regenerated",
+   "evidence": [
+    "tests/m02_scheduling_web.test.mjs",
+    "apps/web/components/scheduling/SchedulingWorkbench.tsx"
+   ]
+  },
+  {
+   "id": "M02-27",
+   "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
+   "status": "unverified",
+   "rationale": "no UI change and no browser run in this PR",
+   "evidence": [],
+   "remaining": "browser verification"
+  },
+  {
+   "id": "M02-28",
+   "title": "Run real Java25/Spring Boot4/PostgreSQL18.6 domain/RLS integration suite",
+   "status": "verified_new",
+   "rationale": "12 PostgreSQL 18.6 integration tests (5 existing, 7 new) pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
+    ".github/workflows/m02-scheduling-pg18.yml"
+   ]
+  },
+  {
+   "id": "M02-29",
+   "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
+   "status": "partial",
+   "rationale": "cross-cell IDOR, permission substitution, duplicate and concurrent commands, wrong-patient and foreign proofs, illegal transitions and bounded-read abuse are tested; forged identity at the JWT decoder is not",
+   "evidence": [
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+   ],
+   "remaining": "decoder-level forged-token tests"
+  },
+  {
+   "id": "M02-30",
+   "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
+   "status": "partial",
+   "rationale": "scoped PR opened with this matrix; the web and browser lanes run only through the repository's standing CI",
+   "evidence": [
+    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md"
+   ],
+   "remaining": "standing CI result recorded on the PR"
+  }
+ ],
+ "summary": {
+  "gap_confirmed": 4,
+  "partial": 13,
+  "unverified": 1,
+  "verified_new": 9,
+  "verified_reused": 3
+ },
+ "claim": "12 of 30 checkpoints verified; 30/30 is not claimed"
+}
