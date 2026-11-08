@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:55:29+00:00",
-  "mainShaInspected": "8b4a02ce496c2fedc52d145dbbd417558aca5e6a",
+  "generatedAtUtc": "2026-11-08T10:55:58+00:00",
+  "mainShaInspected": "d7b007df6eab81a217099c6714b6abe8d9abb23a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 20
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -339,14 +339,6 @@
       "draft": false
     },
     {
-      "number": 314,
-      "title": "feat(a11y): root route titles and EN/FR switch on ops, mortuary, clinical directory (follow-up to #312)",
-      "head": "e95e4c765cdbe04301e163ea3fae7e18d229aadb",
-      "branch": "w11/a11y-followup",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 316,
       "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
       "head": "16426efc75e522092f450b7cebb56924d77648ab",
@@ -375,14 +367,6 @@
       "title": "integration: preserve PR #301 strict UTF-8 and bounded BFF body security on current main",
       "head": "97afe2fae30be14ef88248d636fb01be1c03ad9b",
       "branch": "integration/pr301-security-safe-reconciliation-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 325,
-      "title": "integration: preserve #314 bilingual accessibility follow-up and existing module evidence",
-      "head": "be46f64c48810c23f479dec90c4ff414cd2efbf9",
-      "branch": "integration/pr314-accessibility-followup-2026-11-08",
       "base": "main",
       "draft": false
     }
