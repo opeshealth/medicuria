@@ -25,6 +25,11 @@ public class ReferralApi{
      @RequestParam(defaultValue="25")int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(a(jwt),limit));
  }
+ @GetMapping("/page")
+ public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,
+     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.page(a(jwt),limit,after));
+ }
  @GetMapping("/{id}/history")
  public ResponseEntity<List<Map<String,Object>>> history(@AuthenticationPrincipal Jwt jwt,
      @PathVariable UUID id,@RequestParam(defaultValue="25")int limit){

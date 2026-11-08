@@ -123,6 +123,38 @@ public class ReferralStore{
    "WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",
    a.cell(),a.facility(),limit));
  }
+ /** Keyset (cursor) page over the scoped referrals; ordered like list(): newest first, id ascending as the tie-break. */
+ public Map<String,Object> page(Actor a,int limit,String cursor){
+  a.require("m16:read");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  final java.sql.Timestamp after;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){after=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw new Problem("invalid_cursor");
+   try{
+    String[] parts=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(parts.length!=3||!parts[0].equals("referrals"))throw new Problem("invalid_cursor");
+    after=java.sql.Timestamp.from(java.time.Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
+   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Problem("invalid_cursor");}
+  }
+  final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at";
+  return scoped(a,()->{
+   List<Map<String,Object>> rows=after==null
+    ?jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),limit+1)
+    :jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
+      a.cell(),a.facility(),after,after,afterId,limit+1);
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",items);
+   if(more){
+    var last=items.get(items.size()-1);
+    String raw="referrals|"+((java.sql.Timestamp)last.get("created_at")).toInstant()+"|"+last.get("id");
+    out.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   }
+   return out;
+  });
+ }
  public List<Map<String,Object>> transitions(Actor a,UUID referral,int limit){
   a.require("m16:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");

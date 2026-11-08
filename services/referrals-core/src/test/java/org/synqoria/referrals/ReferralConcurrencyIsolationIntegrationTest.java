@@ -144,6 +144,29 @@ class ReferralConcurrencyIsolationIntegrationTest{
   assertEquals(3L,count("SELECT count(*) FROM synqoria_referral.transition_events WHERE referral_id=?",id),"refused decisions left no history");
  }
 
+ @Test void cursorPagesWalkEveryReferralOnceInStableOrderAndRefuseForgedCursors()throws Exception{
+  List<String> made=new ArrayList<>();for(int i=0;i<7;i++)made.add(id(create(null)).toString());
+  List<String> seen=new ArrayList<>();String cursor=null;int pages=0;
+  do{
+   var page=store.page(actor(CREATOR,"m16:read"),3,cursor);
+   @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)page.get("items");
+   assertTrue(items.size()<=3);items.forEach(r->seen.add(String.valueOf(r.get("id"))));
+   cursor=(String)page.get("nextCursor");pages++;
+  }while(cursor!=null&&pages<10);
+  assertEquals(3,pages);assertEquals(7,seen.size());assertEquals(7,new HashSet<>(seen).size(),"no referral twice");
+  assertEquals(new HashSet<>(made),new HashSet<>(seen));
+  assertEquals(seen,store.list(actor(CREATOR,"m16:read"),100).stream().map(r->String.valueOf(r.get("id"))).toList(),"same order as the plain list");
+  String foreign=(String)store.page(actor(CREATOR,"m16:read"),3,null).get("nextCursor");
+  var strangerCell=new Actor(CREATOR,UUID.randomUUID(),FAC,Set.of("m16:read"));
+  @SuppressWarnings("unchecked") var none=(List<Map<String,Object>>)store.page(strangerCell,3,foreign).get("items");
+  assertTrue(none.isEmpty(),"a cursor is only a position and exposes nothing across cells");
+  problem("invalid_cursor",()->store.page(actor(CREATOR,"m16:read"),3,"%%%not-base64%%%"));
+  problem("invalid_cursor",()->store.page(actor(CREATOR,"m16:read"),3,"AAAAAAAAAAAAAAAAAAAAAAAA"));
+  problem("permission_denied",()->store.page(actor(CREATOR,"m16:create"),3,null));
+  problem("invalid_limit",()->store.page(actor(CREATOR,"m16:read"),0,null));
+  problem("invalid_limit",()->store.page(actor(CREATOR,"m16:read"),101,null));
+ }
+
  @Test void invalidReferralsAreRefusedAtTheBoundary()throws Exception{
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,FAC,"SPECIALIST_REVIEW","b".repeat(64),consent)));
