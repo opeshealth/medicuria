@@ -96,6 +96,7 @@ public final class ModuleCatalog {
    List.of(check("DRAFT","REVIEW","REVIEWED","m29:review"),
     checkedProof("REVIEWED","PUBLISH","PUBLISHED","m29:publish","impact_approved"),
     s("PUBLISHED","SUPERSEDE","SUPERSEDED","m29:supersede"),
+    checkedProof("SUPERSEDED","ROLLBACK","PUBLISHED","m29:rollback","impact_approved"),
     check("SERVICE_DRAFT","REVIEW_SERVICE","SERVICE_REVIEWED","m29:review"),
     checkedProof("SERVICE_REVIEWED","PUBLISH_SERVICE","SERVICE_PUBLISHED","m29:publish","impact_approved"),
     s("SERVICE_PUBLISHED","DEPRECATE_SERVICE","SERVICE_RETIRED","m29:supersede"))));

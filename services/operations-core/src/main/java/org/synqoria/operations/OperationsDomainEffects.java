@@ -163,16 +163,43 @@ final class OperationsDomainEffects {
   }
  }
  private static void configuration(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
-  if(Set.of("PUBLISH","PUBLISH_SERVICE").contains(action)){
+  if(Set.of("PUBLISH","PUBLISH_SERVICE","ROLLBACK").contains(action)){
    String key=item.recordType().equals("SERVICE")?str(item,"serviceCode"):
     item.fields().containsKey("serviceCode")?str(item,"serviceCode"):str(item,"locationRef");
    String version=item.recordType().equals("SERVICE")?
     String.valueOf(item.version()):str(item,"schemaVersion");
+   String impact=str(item,"changeImpact");
+   if(impact.length()>1000)throw new WorkflowViolation("change_impact_too_long");
+   Instant effective=Instant.now();
+   if(item.fields().containsKey("effectiveAt")&&!action.equals("ROLLBACK")){
+    try{effective=Instant.parse(str(item,"effectiveAt"));}
+    catch(RuntimeException e){throw new WorkflowViolation("invalid_effective_at");}
+   }
+   var holder=jdbc.queryForList("SELECT item_id FROM synqoria_operations.facility_publications "+
+    "WHERE cell_id=? AND facility_id=? AND config_key=? AND superseded_at IS NULL FOR UPDATE",
+    item.cell(),item.facility(),key);
+   if(!holder.isEmpty())throw new WorkflowViolation("configuration_key_currently_published");
+   UUID rollbackOf=null;
+   if(action.equals("ROLLBACK")){
+    var prior=jdbc.queryForList("SELECT publication_id FROM synqoria_operations.facility_publications "+
+     "WHERE cell_id=? AND facility_id=? AND item_id=? AND config_key=? AND superseded_at IS NOT NULL "+
+     "ORDER BY item_version DESC LIMIT 1",item.cell(),item.facility(),item.id(),key);
+    if(prior.isEmpty())throw new WorkflowViolation("rollback_target_not_found");
+    rollbackOf=(UUID)prior.getFirst().get("publication_id");
+   }else{
+    java.sql.Timestamp latest=jdbc.queryForObject(
+     "SELECT max(effective_at) FROM synqoria_operations.facility_publications "+
+     "WHERE cell_id=? AND facility_id=? AND config_key=?",
+     java.sql.Timestamp.class,item.cell(),item.facility(),key);
+    if(latest!=null&&effective.isBefore(latest.toInstant()))
+     throw new WorkflowViolation("effective_date_precedes_prior_publication");
+   }
    update(jdbc,"INSERT INTO synqoria_operations.facility_publications "+
-    "(publication_id,cell_id,facility_id,item_id,config_key,schema_version,item_version,content_digest,published_by) "+
-    "VALUES(?,?,?,?,?,?,?,?,?)",
+    "(publication_id,cell_id,facility_id,item_id,config_key,schema_version,item_version,content_digest,"+
+    "published_by,effective_at,change_impact,rollback_of,publication_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
     UUID.randomUUID(),item.cell(),item.facility(),item.id(),key,version,
-    item.version(),contentDigest(item),item.lastActor());
+    item.version(),contentDigest(item),item.lastActor(),java.sql.Timestamp.from(effective),impact,
+    rollbackOf,action.equals("ROLLBACK")?"ROLLBACK":"PUBLISH");
   }
   if(Set.of("SUPERSEDE","DEPRECATE_SERVICE").contains(action)){
    update(jdbc,"UPDATE synqoria_operations.facility_publications "+
