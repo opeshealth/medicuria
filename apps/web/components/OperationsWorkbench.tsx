@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
+import {OpsLangSwitch,Tx,useOpsLang} from "./OpsLang";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 // ===== import slot M21 begin =====
@@ -12,7 +13,7 @@ import {StoresControlPanel} from "./StoresControlPanel";
 import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
-import {M23DetailScreens} from "./maintenance/AssetDetailScreens";
+import {M23DetailScreens,m23PanelActions} from "./maintenance/AssetDetailScreens";
 // ===== import slot M23 end =====
 // ===== import slot M25 begin =====
 // ===== import slot M25 end =====
@@ -136,6 +137,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
  const canCreate=new Set(["M21-S01","M21-S02","M21-S06","M22-S01","M22-S02","M22-S03",
   "M23-S01","M23-S03","M25-S01","M25-S02","M29-S02","M31-S02","M31-S04",
   "M37-S01","M37-S03"]).has(screenId);
+ const {lang,change:changeLang}=useOpsLang();
  const [moduleSpec,setSpec]=useState<Module|null>(null);
  const [items,setItems]=useState<Item[]>([]);
  const [selected,setSelected]=useState<Item|null>(null);
@@ -216,10 +218,10 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     <span>{field.label}{prefix==="create"&&recordType==="STOCK_ITEM"?" *":""}</span>
     <select id={id} name={field.key} value={value} required={prefix==="create"&&recordType==="STOCK_ITEM"}
      aria-describedby={id+"-hint"} onChange={e=>handler(field.key,e.target.value)}>
-     <option value="">Select a class / Choisir une classe</option>
+     <option value="">{lang==="fr"?<>Choisir une classe</>:"Select a class / Choisir une classe"}</option>
      {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{c.en} / {c.fr}</option>)}
     </select>
-    <small id={id+"-hint"} className={styles.caption}>Non-medication stores only. / Magasins non médicaux uniquement.</small>
+    <small id={id+"-hint"} className={styles.caption}>{lang==="fr"?<span lang="fr">Magasins non médicaux uniquement.</span>:"Non-medication stores only. / Magasins non médicaux uniquement."}</small>
    </label>;
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
@@ -233,12 +235,18 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     placeholder={field.kind==="text"?"Enter "+field.label.toLowerCase():undefined}/>
   </label>;
  };
- return <section className={styles.opsWorkbench} aria-labelledby="workbench-heading">
+ return <main className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang="en">
   <div className={styles.opsHeader}>
    <div>
     <p className={styles.eyebrow}>{moduleId} · {screenId}</p>
-    <h1 id="workbench-heading">{name}</h1>
-    <p lang="fr" className={styles.fr}>{nameFr}</p>
+    <OpsLangSwitch lang={lang} change={changeLang}/>
+    {lang==="fr"?<>
+     <h1 id="workbench-heading" lang="fr">{nameFr}</h1>
+     <p className={styles.fr}>{name}</p>
+    </>:<>
+     <h1 id="workbench-heading">{name}</h1>
+     <p lang="fr" className={styles.fr}>{nameFr}</p>
+    </>}
     <p className={styles.caption}>Canonical action: {action}. Required information: {inputGroups}.</p>
     <p className={styles.caption}>Workflow gate: {flow.safety.replaceAll("_"," ")}. Server-side role and independent evidence controls apply.</p>
    </div>
@@ -271,7 +279,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   {state==="authorized"&&<>
    <div className={canCreate?styles.opsColumns:styles.opsSingle}>
     <section className={styles.opsPanel} aria-label="Records">
-     <h3>Records · Dossiers</h3>
+     <h3>{lang==="fr"?<span lang="fr">Dossiers</span>:<><Tx lang={lang} k="wb.records"/> · <span lang="fr">Dossiers</span></>}</h3>
      <p className={styles.caption}>{viewItems.length} scoped records of the screen-specific record types (up to 50 shown)</p>
      {viewItems.length===0?<p>No authorized records are available for this workstation.</p>:
       <ul className={styles.opsRecords}>{viewItems.map(item=><li key={item.id}>
@@ -341,10 +349,15 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      {fields.filter(f=>(f.key!=="title"||selected.status.endsWith("DRAFT"))&&f.key!=="stockClass")
       .map(f=>printField(f,changeValues[f.key]||"",(k,v)=>setField(k,v,true),"change"))}
     </div>
+    {/* M23: transitions rendered by the dedicated panel are hidden here so each is reachable exactly once */}
+    {(()=>{const hidden=moduleId==="M23"?m23PanelActions(screenId,selected.recordType):[];
+     const shown=actions.filter(a=>!hidden.includes(a.action));
+     if(hidden.length>0&&shown.length===0)return null;
+     return <>
     <h4>Available lifecycle transitions</h4>
-    {actions.length===0?<p>No further transition is defined for this record state.</p>:
+    {shown.length===0?<p>No further transition is defined for this record state.</p>:
      <div className={styles.opsActions}>
-      {actions.map(step=><div className={styles.opsAction} key={step.action}>
+      {shown.map(step=><div className={styles.opsAction} key={step.action}>
        <button type="button" disabled={busy} onClick={()=>execute(async()=>{
         const fields=readForm(changeValues,fieldsForScreen);
         const updated=await call<Item>(moduleRoute+"/"+selected.id+"/transitions",{
@@ -356,6 +369,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
         {step.evidence?" · verified "+step.evidence:""}</small>
       </div>)}
      </div>}
+     </>;})()}
     {moduleId==="M22"&&selected.recordType==="STOCK_ITEM"&&allowedMovements.length>0&&
      <section className={styles.opsStock} aria-label="Inventory movements">
       <h4>Lot/bin stock ledger</h4>
@@ -400,5 +414,5 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   <nav className={styles.opsBack} aria-label="Operations navigation">
    <Link href="/workforce/operations">All seven modules / Tous les modules</Link>
   </nav>
- </section>;
+ </main>;
 }

@@ -1,0 +1,106 @@
+name: Certification evidence (traceability, SBOM, dependency audit)
+# Engineering evidence machinery only. Passing this workflow is NOT certification, clinical safety or acceptance.
+# Gating is controlled by registers/certification/gating.json (traceability check gates; reports start non-gating).
+on:
+  pull_request:
+    paths:
+      - 'registers/**'
+      - 'tools/certification/**'
+      - 'tests/certification/**'
+      - 'docs/certification/**'
+      - 'contracts/openapi/**'
+      - 'package-lock.json'
+      - 'services/**/pom.xml'
+      - '.github/workflows/certification-evidence.yml'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    name: certification evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read gating configuration
+        id: gate
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          g = json.load(open('registers/certification/gating.json'))
+          for k, v in g['gates'].items():
+              print(f"{k}={'true' if v else 'false'}")
+          print(f"audit_fail_on={g.get('dependency_audit_fail_on', 'high')}")
+          PY
+      - name: Tool tests (incl. negative honesty tests)
+        run: python -m unittest tests.certification.test_certification_tools -v
+      - name: Traceability check (offline, deterministic)
+        id: trace
+        continue-on-error: ${{ steps.gate.outputs.traceability_check != 'true' }}
+        run: python tools/certification/traceability.py --check
+      - name: Generate traceability matrix
+        if: always()
+        run: |
+          mkdir -p out/traceability
+          python tools/certification/traceability.py --write || true
+          cp docs/certification/TRACEABILITY_MATRIX.* out/traceability/ 2>/dev/null || true
+      - name: Committed matrix is fresh
+        continue-on-error: ${{ steps.gate.outputs.traceability_matrix_fresh != 'true' }}
+        run: |
+          git checkout -- docs/certification 2>/dev/null || true
+          python tools/certification/traceability.py --check-fresh
+      - name: Resolve Maven dependencies (network, best effort)
+        continue-on-error: true
+        run: |
+          mkdir -p out/maven-resolved
+          for pom in services/*/pom.xml; do
+            svc=$(basename "$(dirname "$pom")")
+            mvn -B -q -f "$pom" dependency:list -DoutputFile="$PWD/out/maven-resolved/$svc.txt" || echo "resolve failed for $svc"
+          done
+      - name: SBOM (CycloneDX)
+        id: sbom
+        continue-on-error: ${{ steps.gate.outputs.sbom != 'true' }}
+        run: |
+          if ls out/maven-resolved/*.txt >/dev/null 2>&1; then
+            python tools/certification/sbom.py --out out/sbom --maven-resolved out/maven-resolved
+          else
+            python tools/certification/sbom.py --out out/sbom
+          fi
+      - name: npm audit (network, best effort)
+        continue-on-error: true
+        run: npm audit --package-lock-only --json > out/npm-audit.json || true
+      - name: Dependency audit
+        id: audit
+        continue-on-error: ${{ steps.gate.outputs.dependency_audit != 'true' }}
+        run: |
+          args=""
+          if [ -s out/npm-audit.json ] && python -c "import json;json.load(open('out/npm-audit.json'))" 2>/dev/null; then args="--npm-audit-json out/npm-audit.json"; fi
+          python tools/certification/audit_deps.py --out out/audit $args --fail-on "${{ steps.gate.outputs.audit_fail_on }}"
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "### Certification evidence (engineering only, not certification)"
+            echo "- traceability check: ${{ steps.trace.outcome }} (gating=${{ steps.gate.outputs.traceability_check }})"
+            echo "- SBOM: ${{ steps.sbom.outcome }} (gating=${{ steps.gate.outputs.sbom }})"
+            echo "- dependency audit: ${{ steps.audit.outcome }} (gating=${{ steps.gate.outputs.dependency_audit }})"
+            [ -f out/audit/dependency-audit.md ] && head -40 out/audit/dependency-audit.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: certification-evidence
+          path: out/
+          if-no-files-found: warn
