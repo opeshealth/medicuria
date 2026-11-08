@@ -12,6 +12,7 @@ import {StoresControlPanel} from "./StoresControlPanel";
 import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
+import {M23DetailScreens} from "./maintenance/AssetDetailScreens";
 // ===== import slot M23 end =====
 // ===== import slot M25 begin =====
 // ===== import slot M25 end =====
@@ -332,6 +333,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<RequisitionExtPanel call={call} itemId={selected.id}
      status={selected.status} screenId={screenId}/>}
     {moduleId==="M21"&&selected.recordType==="SUPPLIER"&&<SupplierDocumentsPanel call={call} supplierId={selected.id} screenId={screenId}/>}
+    {moduleId==="M23"&&<M23DetailScreens screenId={screenId} item={selected} steps={actions}
+     call={call} onChanged={()=>{refresh().catch(()=>undefined);}}/>}
     <h4>Update details for the next authorized action</h4>
     <p className={styles.caption}>Provide additional evidence references or values; unchanged fields are preserved.</p>
     <div className={styles.opsFields}>
