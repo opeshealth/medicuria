@@ -3,7 +3,7 @@
  "module": "M06",
  "issue": 84,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m06-2026-11-07",
+ "branch": "work/claude-m06-prod-2026-11-08",
  "checkpoints": [
   {
    "id": "M06-01",
@@ -161,12 +161,12 @@
   {
    "id": "M06-16",
    "title": "Separate device-verified, manual and patient-reported sources",
-   "status": "partial",
-   "rationale": "device and evidence-source can be attached to a pending measurement as free strings; there is no typed source taxonomy and device attestation is not verified",
+   "status": "verified_new",
+   "rationale": "observation provenance is typed: DEVICE_VERIFIED, MANUAL_ENTRY or PATIENT_REPORTED (optionally with detail) is recorded through the existing attach_source operation; a DEVICE_VERIFIED source needs an attached device (also required to request verification), manual and patient-reported values cannot also claim a device, provenance is set once and cannot be forged through free metadata, a correction carries its own provenance, and verification does not change it; untyped legacy sources keep working. PostgreSQL-tested on the encrypted case aggregate (4 tests) and the existing 60-operation batch test still passes. Values are never auto-classified",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
-   ],
-   "remaining": "typed source model"
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java",
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationSourceTypingPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M06-17",
@@ -311,9 +311,9 @@
  "summary": {
   "blocked": 1,
   "gap_confirmed": 3,
-  "partial": 14,
+  "partial": 13,
   "unverified": 1,
-  "verified_new": 11
+  "verified_new": 12
  },
- "claim": "11 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "12 of 30 checkpoints verified; 30/30 is not claimed"
 }
