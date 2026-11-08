@@ -97,4 +97,18 @@ public final class MaintenanceApi {
  public Map<String,Object> cost(@PathVariable UUID workOrderId,@RequestBody MaintenanceService.CostRequest r,@AuthenticationPrincipal Jwt jwt){
   return service.addCostReference(admission.requireAuthoritativeGrant(jwt),workOrderId,r);
  }
+ @PostMapping("/work-orders/{workOrderId}/parts") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> part(@PathVariable UUID workOrderId,@RequestBody MaintenanceService.PartUsageRequest r,@AuthenticationPrincipal Jwt jwt){
+  return service.addPartUsage(admission.requireAuthoritativeGrant(jwt),workOrderId,r);
+ }
+ @GetMapping("/work-orders/{workOrderId}/parts")
+ public List<Map<String,Object>> parts(@PathVariable UUID workOrderId,@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.partsUsed(admission.requireAuthoritativeGrant(jwt),workOrderId,limit);
+ }
+ @GetMapping("/reports/availability")
+ public List<Map<String,Object>> availability(@RequestParam String from,@RequestParam String to,@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.availability(admission.requireAuthoritativeGrant(jwt),instant(from),instant(to),limit);
+ }
+ @GetMapping("/reports/lifecycle")
+ public List<Map<String,Object>> lifecycle(@AuthenticationPrincipal Jwt jwt){return service.lifecycleSummary(admission.requireAuthoritativeGrant(jwt));}
 }
