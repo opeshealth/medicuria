@@ -11,6 +11,11 @@ on:
       - '.github/workflows/m03-triage-pg18.yml'
       - 'contracts/openapi/synqoria-m03-acuity-policy-v1.yaml'
       - 'tests/test_m03_acuity_policy_contract.py'
+      - 'contracts/openapi/synqoria-m03-emergency-intake-v1.yaml'
+      - 'tests/test_m03_emergency_intake_contract.py'
+      - 'tests/m03_emergency_intake_web.test.mjs'
+      - 'apps/web/lib/triage-emergency-intake.mjs'
+      - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
   push:
     branches: [main]
     paths:
@@ -23,6 +28,11 @@ on:
       - '.github/workflows/m03-triage-pg18.yml'
       - 'contracts/openapi/synqoria-m03-acuity-policy-v1.yaml'
       - 'tests/test_m03_acuity_policy_contract.py'
+      - 'contracts/openapi/synqoria-m03-emergency-intake-v1.yaml'
+      - 'tests/test_m03_emergency_intake_contract.py'
+      - 'tests/m03_emergency_intake_web.test.mjs'
+      - 'apps/web/lib/triage-emergency-intake.mjs'
+      - 'apps/web/components/triage/EmergencyIntakeWorkbench.tsx'
 permissions:
   contents: read
 jobs:
@@ -36,7 +46,12 @@ jobs:
         with:
           python-version: '3.13'
       - name: M03 acuity policy contract parity (static)
-        run: pip install pyyaml && python -m unittest tests.test_m03_acuity_policy_contract -v
+        run: pip install pyyaml && python -m unittest tests.test_m03_acuity_policy_contract tests.test_m03_emergency_intake_contract -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: M03-S02 emergency intake BFF and screen wiring (static, fail-closed)
+        run: node --test tests/m03_emergency_intake_web.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -67,7 +82,7 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           SYNQORIA_CC_TEST_ADMIN_USER: postgres
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-        run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest
+        run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
