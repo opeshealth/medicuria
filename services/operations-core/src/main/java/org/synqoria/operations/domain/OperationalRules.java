@@ -37,8 +37,9 @@ public final class OperationalRules {
    case "M31:TEMPLATE:APPROVE","M31:TEMPLATE:PUBLISH" ->
       new String[]{"schemaVersion","contentDigest","storageRef"};
    case "M31:DOCUMENT:SIGN","M31:DOCUMENT:RESIGN" ->
-      new String[]{"templateRef","contentDigest","signatureRef","storageRef"};
-   case "M31:DOCUMENT:AMEND" -> new String[]{"amendmentReason","previousRef"};
+      new String[]{"templateRef","contentDigest","signatureRef","storageRef","retentionCode","language"};
+   case "M31:DOCUMENT:AMEND" -> new String[]{"amendmentReason","previousRef","contentDigest","storageRef"};
+   case "M31:DOCUMENT:PRINT" -> new String[]{"printPurpose","language"};
    case "M37:MESSAGE:DELIVER" -> new String[]{"recipientRef","templateRef","channel","deliveryRef"};
    case "M37:MESSAGE:ACKNOWLEDGE" -> new String[]{"recipientRef"};
    case "M37:ROUTE:REVIEW_ROUTE","M37:ROUTE:ACTIVATE_ROUTE" ->
@@ -50,7 +51,9 @@ public final class OperationalRules {
    if(value==null||(value instanceof String s && s.isBlank()))
     throw new WorkflowViolation("required_business_field_missing");
   }
-  if(module.equals("M31")&&Set.of("SIGN","RESIGN","APPROVE","PUBLISH").contains(action)){
+  if(module.equals("M31")&&values.get("language") instanceof String lang&&!lang.matches("en|fr"))
+   throw new WorkflowViolation("unsupported_document_language");
+  if(module.equals("M31")&&Set.of("SIGN","RESIGN","AMEND","APPROVE","PUBLISH").contains(action)){
    Object digest=values.get("contentDigest");
    if(!(digest instanceof String s)&&digest!=null)
     throw new WorkflowViolation("invalid_document_digest");
