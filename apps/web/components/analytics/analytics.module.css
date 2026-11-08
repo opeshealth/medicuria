@@ -1,4 +1,4 @@
-/* M26 — Warm Clinical tokens from SYNQORIA UI/UX Master v1.1 §5. No glow, no transform scaling,
+/* M28 — Warm Clinical tokens from SYNQORIA UI/UX Master v1.1 §5. No glow, no transform scaling,
    no fixed-height text clipping; grids use minmax(0,1fr); forms collapse to one column before labels collide. */
 .root{--navy:#073656;--primary:#1664d4;--primary-hover:#1253b1;--primary-pressed:#0e438f;--link:#0b4aa2;
  --canvas:#f7f5f0;--surface:#fff;--subtle:#f0eee7;--text:#172b4d;--muted:#475569;--border:#64748b;--decor:#dedcd5;
@@ -14,10 +14,13 @@
 .eyebrow{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0}
 .title{font-size:clamp(22px,3vw,30px);line-height:1.25;margin:4px 0 8px;color:var(--navy)}
 .intro{max-width:78ch;color:var(--muted);margin:0}
-.langBox{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.langBox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
+.langBox label{white-space:nowrap}
+.langBox .input{width:auto;max-width:100%}
 .nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
 .nav a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;
  background:var(--surface);color:var(--link);text-decoration:underline;font-weight:600}
+.nav a .mono{white-space:nowrap;flex:none}
 .nav a:hover{background:var(--hover)}
 .nav a[aria-current="page"]{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-fg);text-decoration:none}
 .nav a:focus-visible,.btn:focus-visible,.input:focus-visible,.link:focus-visible,.row:focus-visible,.tab:focus-visible{outline:3px solid var(--primary);outline-offset:2px}

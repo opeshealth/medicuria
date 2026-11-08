@@ -46,8 +46,9 @@ public final class Domain {
  private static final Pattern FIELD=Pattern.compile("[a-z][a-z0-9_]{0,39}");
  public static boolean validKey(String k){return k!=null&&KEY.matcher(k).matches();}
  public static boolean validField(String f){return f!=null&&FIELD.matcher(f).matches();}
- public static String sha256(String s){
-  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));}
+ public static String sha256(String s){return sha256(s.getBytes(StandardCharsets.UTF_8));}
+ public static String sha256(byte[] bytes){
+  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
  public static <E extends Enum<E>> E parse(Class<E> t,String v,String field){
@@ -58,7 +59,7 @@ public final class Domain {
  /** Problems with one event against its source contract. Empty => may be applied. */
  public static List<String> validateEvent(Collection<String> requiredFields,Map<String,Object> payload,Instant occurredAt,Instant now,long maxLatenessMinutes){
   TreeSet<String> p=new TreeSet<>();
-  if(payload==null||payload.isEmpty())return List.of("EMPTY_PAYLOAD");
+  if(payload==null||payload.isEmpty())return occurredAt==null?List.of("EMPTY_PAYLOAD","MISSING_OCCURRED_AT"):List.of("EMPTY_PAYLOAD");
   for(String f:requiredFields)if(payload.get(f)==null)p.add("MISSING_FIELD:"+f);
   for(var e:payload.entrySet()){
    if(!validField(e.getKey()))p.add("INVALID_FIELD_NAME");
@@ -230,7 +231,10 @@ public final class Domain {
  /** Spreadsheet formula-injection defence plus RFC-4180 quoting. */
  public static String csvCell(String v){
   String s=v==null?"":v;
-  if(!s.isEmpty()&&"=+-@\t\r".indexOf(s.charAt(0))>=0)s="'"+s;
+  int first=0;
+  while(first<s.length()&&(Character.isWhitespace(s.charAt(first))||Character.isSpaceChar(s.charAt(first))||s.charAt(first)=='\uFEFF'))first++;
+  if((!s.isEmpty()&&"\t\r\n".indexOf(s.charAt(0))>=0)
+    ||(first<s.length()&&"=+-@＝＋－＠".indexOf(s.charAt(first))>=0))s="'"+s;
   if(s.contains(",")||s.contains("\"")||s.contains("\n")||s.contains("\r"))s="\""+s.replace("\"","\"\"")+"\"";
   return s;
  }

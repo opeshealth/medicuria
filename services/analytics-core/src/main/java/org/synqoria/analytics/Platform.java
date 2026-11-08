@@ -42,13 +42,19 @@ public class Platform {
    UUID id=UUID.fromString(jwt.getSubject());
    UUID cell=UUID.fromString(jwt.getClaimAsString("synqoria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("synqoria_facility"));
-   List<String> grants=jwt.getClaimAsStringList("synqoria_permissions");
-   if(grants==null||grants.isEmpty()||grants.size()>64)throw new Violation("grant_denied");
-   Set<String> distinct=new HashSet<>(grants);
-   if(distinct.size()!=grants.size()||!Perm.ALL.containsAll(distinct))throw new Violation("grant_denied");
-   Number exp=jwt.getClaim("synqoria_grant_expires");
+   Object permissions=jwt.getClaims().get("synqoria_permissions");
+   if(!(permissions instanceof List<?> grants)||grants.isEmpty()||grants.size()>64)throw new Violation("grant_denied");
+   Set<String> distinct=new HashSet<>();
+   for(Object grant:grants){
+    if(!(grant instanceof String permission)||!Perm.ALL.contains(permission)||!distinct.add(permission))
+     throw new Violation("grant_denied");
+   }
+   Object expiry=jwt.getClaims().get("synqoria_grant_expires");
+   if(!(expiry instanceof Integer||expiry instanceof Long))throw new Violation("grant_expired");
+   long grantExpiry=((Number)expiry).longValue();
    long t=now.getEpochSecond();
-   if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
+   if(jwt.getExpiresAt()==null||grantExpiry<=t||grantExpiry>t+900||grantExpiry>jwt.getExpiresAt().getEpochSecond())
+    throw new Violation("grant_expired");
    return new Actor(id,cell,facility,distinct);
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
@@ -69,11 +75,15 @@ public class Platform {
     throw new IllegalStateException("hr_oidc_not_configured");
    JwtDecoder delegate=JwtDecoders.fromIssuerLocation(issuer);
    if(!(delegate instanceof NimbusJwtDecoder d))throw new IllegalStateException("hr_oidc_decoder_unavailable");
+   d.setJwtValidator(validators(issuer,audience));
+   return d;
+  }
+
+  static OAuth2TokenValidator<Jwt> validators(String issuer,String audience){
    OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
     ?OAuth2TokenValidatorResult.success()
     :OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","invalid_audience",null));
-   d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));
-   return d;
+   return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud);
   }
  }
 

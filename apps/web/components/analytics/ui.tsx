@@ -12,11 +12,11 @@ const AnContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),onlin
 export function useAn(){return useContext(AnContext);}
 
 const NAV:{href:string;key:Key;id:string}[]=[
- {href:"/workforce/analytics/dashboard",key:"nav.dashboard",id:"M28-S01"},
- {href:"/workforce/analytics/clinical",key:"nav.clinical",id:"M28-S02"},
- {href:"/workforce/analytics/financial",key:"nav.financial",id:"M28-S03"},
- {href:"/workforce/analytics/reports",key:"nav.reports",id:"M28-S04"},
- {href:"/workforce/analytics/exports",key:"nav.exports",id:"M28-S05"}
+ {href:"/workforce/clinical/M28-S01",key:"nav.dashboard",id:"M28-S01"},
+ {href:"/workforce/clinical/M28-S02",key:"nav.clinical",id:"M28-S02"},
+ {href:"/workforce/clinical/M28-S03",key:"nav.financial",id:"M28-S03"},
+ {href:"/workforce/clinical/M28-S04",key:"nav.reports",id:"M28-S04"},
+ {href:"/workforce/clinical/M28-S05",key:"nav.exports",id:"M28-S05"}
 ];
 export {NAV};
 
@@ -44,20 +44,20 @@ export function AnFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow}>{t("app.subtitle")} · {NAV.find(n=>n.href.endsWith(active))?.id??""}</p>
+      <p className={styles.eyebrow}>{t("app.subtitle")} · {NAV.find(n=>n.key===`nav.${active}`)?.id??""}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
      <div className={styles.langBox}>
-      <label htmlFor="m26-lang">{t("lang.label")}</label>
-      <select id="m26-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
+      <label htmlFor="m28-lang">{t("lang.label")}</label>
+      <select id="m28-lang" className={styles.input} value={lang} onChange={e=>change(e.target.value)}>
        <option value="en">English</option><option value="fr">Français</option>
       </select>
      </div>
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={n.href.endsWith(active)?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={n.key===`nav.${active}`?"page":undefined}>
        <span className={styles.mono}>{n.id}</span> {t(n.key)}</Link></li>)}
      </ul>
     </nav>
@@ -89,7 +89,7 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/api/operations/auth/start">{t("state.signIn")}</a>}
+   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/api/auth/oidc/start">{t("state.signIn")}</a>}
    {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
   </div>

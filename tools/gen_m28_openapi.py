@@ -66,12 +66,24 @@ for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
 FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService"}
+method_source = {
+    (service, match.group(1)): match.group(2)
+    for service, source in services.items()
+    for match in re.finditer(
+        r"^ public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\([^)]*\)\{\n(.*?)^ }",
+        source,
+        re.M | re.S,
+    )
+}
+
 
 paths = {}
 op_ids = set()
 for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(.*?)> (\w+)\((.*?)\)\{(?:return|\s*return)\s*(?:ok|out)\((\w+)\.(\w+)\(', api, re.S):
     verb, path, ret, op, params, field, method = m.groups()
-    perm = perm_by_method.get((FIELD_TO_SERVICE[field], method))
+    service_method = (FIELD_TO_SERVICE[field], method)
+    perm = perm_by_method.get(service_method)
+    implementation = method_source[service_method]
     parameters, body_ref = [], None
     for pm in re.finditer(r'@PathVariable (\w+) (\w+)', params):
         parameters.append({"name": pm.group(2), "in": "path", "required": True, "schema": schema_of(pm.group(1))})
@@ -81,8 +93,13 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         sch = schema_of(typ)
         if "defaultValue" in opts:
             sch["default"] = int(re.search(r'defaultValue="(\d+)"', opts).group(1))
+        if name == "page":
+            sch["minimum"] = 0
         if name in ("size", "limit"):
-            sch.update(minimum=1, maximum=200)
+            maximum = re.search(rf"\b{name}>(\d+)", implementation)
+            if not maximum:
+                sys.exit(f"missing runtime bound for {op}.{name}")
+            sch.update(minimum=1, maximum=int(maximum.group(1)))
         required = "required=false" not in opts and "defaultValue" not in opts
         parameters.append({"name": name, "in": "query", "required": required, "schema": sch})
     if verb == "Post":
@@ -93,16 +110,28 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         if body_ref not in schemas:
             sys.exit(f"unknown request record {body_ref} for {op}")
     desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
+    if op == "metricCompute":
+        desc += " Returns a deterministic publicationDigest and audits the previous publication digest."
     operation = {"operationId": op, "summary": re.sub(r"([a-z])([A-Z])", r"\1 \2", op).capitalize(), "description": desc, "parameters": parameters,
                  "x-permission": perm,
                  "responses": {"401": {"$ref": "#/components/responses/Unauthorized"}, "403": {"$ref": "#/components/responses/Forbidden"}}}
     if not parameters:
         del operation["parameters"]
     if verb == "Post":
-        operation["responses"].update({"200": {"$ref": "#/components/responses/Result"}, "201": {"$ref": "#/components/responses/Result"},
-                                       "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}, "422": {"$ref": "#/components/responses/Invalid"}})
+        success = set(re.findall(r"return new Reply\((2\d\d),", implementation))
+        if len(success) != 1:
+            sys.exit(f"expected one successful response code for {op}: {sorted(success)}")
+        code = success.pop()
+        operation["responses"][code] = {"$ref": "#/components/responses/" + ("QueuedResult" if code == "202" else "Result")}
+        operation["responses"]["409"] = {"$ref": "#/components/responses/Conflict"}
     else:
-        operation["responses"].update({"200": {"$ref": "#/components/responses/Result"}, "404": {"$ref": "#/components/responses/NotFound"}, "422": {"$ref": "#/components/responses/Invalid"}})
+        operation["responses"]["200"] = {"$ref": "#/components/responses/" + ("ListResult" if ret.startswith("List<") else "Result")}
+    operation["responses"].update({
+        "400": {"$ref": "#/components/responses/Malformed"},
+        "404": {"$ref": "#/components/responses/NotFound"},
+        "422": {"$ref": "#/components/responses/Invalid"},
+        "503": {"$ref": "#/components/responses/Unavailable"},
+    })
     if body_ref:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{body_ref}"}}}}
     if op in op_ids:
@@ -114,7 +143,7 @@ perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",
     "info": {
-        "title": "SYNQORIA M28 Human Resources, Staffing and Payroll API", "version": "1.0.0",
+        "title": "SYNQORIA M28 Hospital Operations and Business Intelligence API", "version": "1.0.0",
         "description": (
             "Generated by tools/gen_m28_openapi.py from services/analytics-core. Engineering contract; NOT clinical, statistical or financial validation. "
             "SCOPE: cell and facility come only from the verified claims synqoria_cell / synqoria_facility; PostgreSQL forced row-level security repeats the check. "
@@ -123,10 +152,10 @@ doc = {
             "PROVENANCE: metrics come from independently verified sources through idempotent, version-ordered ingestion; invalid events are quarantined with reasons. "
             "Every value carries the metric version, source watermark and a stale flag. Unknown is never zero: results are OK, INCOMPLETE (unknown inputs counted), SUPPRESSED (group smaller than the metric's minimum cell, "
             "with complementary suppression) or NO_DATA, and suppressed or empty rows carry no numbers (enforced by a database CHECK). Amounts are exact decimals and are never summed across currencies. "
-            "REPORTS AND EXPORTS: reports are approved definitions that read stored, disclosure-controlled values only; runs are asynchronous and permissioned by the report. "
-            "Only CSV is implemented (PDF and XLSX are refused with unsupported_format, never faked). An export needs independent approval, carries a provenance watermark and SHA-256, expires, is purged at expiry, "
+            "REPORTS AND EXPORTS: reports are approved definitions that read stored, disclosure-controlled values only; runs snapshot published values and approved metric versions at enqueue time and process asynchronously. "
+            "Financial metric values are returned as exact decimal strings. Only UTF-8 CSV with a byte-order mark is implemented (PDF and XLSX are refused with unsupported_format, never faked). An export needs independent approval, carries a provenance watermark and SHA-256, expires, is purged at expiry, "
             "and every download is audited. CSV cells that could be read as spreadsheet formulas are neutralised. "
-            "IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version)."),
+            "IDEMPOTENCY: every POST needs Idempotency-Key. Export download replays revalidate access, expiry and checksum. Transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
     "servers": [{"url": "/api/v1/hr"}], "security": [{"oidc": []}],
     "paths": paths,
@@ -136,6 +165,10 @@ doc = {
         "parameters": {"IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "required": True, "schema": {"type": "string", "format": "uuid"}}},
         "responses": {
             "Result": {"description": "Resource, page or result object (see operation description)", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": True}}}},
+            "ListResult": {"description": "Result list", "content": {"application/json": {"schema": {"type": "array", "items": {"type": "object", "additionalProperties": True}}}}},
+            "QueuedResult": {"description": "Report run queued with its published inputs fixed at request time", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": True}}}},
+            "Malformed": {"description": "Malformed request or unsupported request fields", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Unavailable": {"description": "Database unavailable or database runtime role denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},

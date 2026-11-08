@@ -23,7 +23,11 @@ public class Api {
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
-  try{return UUID.fromString(h);}catch(IllegalArgumentException e){throw new Violation("idempotency_key_required");}
+  try{
+   UUID id=UUID.fromString(h);
+   if(!id.toString().equalsIgnoreCase(h))throw new Violation("idempotency_key_required");
+   return id;
+  }catch(IllegalArgumentException e){throw new Violation("idempotency_key_required");}
  }
  private static ResponseEntity<Object> out(Reply r){return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());}
  private static <T> ResponseEntity<T> ok(T b){return ResponseEntity.ok().header("Cache-Control","no-store").body(b);}

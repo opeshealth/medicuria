@@ -122,7 +122,7 @@ class DomainRulesTest {
  }
  @Test void csvNeutralisesFormulaInjection(){
   assertEquals("\"'=HYPERLINK(\"\"x\"\")\"",Domain.csvCell("=HYPERLINK(\"x\")"));
-  for(String s:List.of("+1","-1","@SUM(A1)"))assertEquals("'"+s,Domain.csvCell(s));
+  for(String s:List.of("+1","-1","@SUM(A1)","  =1","\uFEFF=1","＝1"))assertEquals("'"+s,Domain.csvCell(s));
   assertEquals("'\tx",Domain.csvCell("\tx"));assertEquals("\"a,b\"",Domain.csvCell("a,b"));assertEquals("plain",Domain.csvCell("plain"));assertEquals("",Domain.csvCell(null));
  }
  @Test void permissionVocabularyAndDomainGate(){
@@ -146,6 +146,9 @@ class DomainRulesTest {
   assertEquals("grant_denied",code(jwt(Map.of("synqoria_permissions",List.of("m24:comp_read")))));
   assertEquals("grant_denied",code(jwt(Map.of("synqoria_permissions",List.of("m28:ingest","m28:ingest")))));
   assertEquals("grant_expired",code(jwt(Map.of("synqoria_grant_expires",NOW.minusSeconds(1).getEpochSecond()))));
+  assertEquals("grant_expired",code(jwt(Map.of("synqoria_grant_expires",NOW.plusSeconds(601).getEpochSecond()))));
+  assertEquals("grant_expired",code(jwt(Map.of("synqoria_grant_expires","123"))));
+  assertEquals("grant_denied",code(jwt(Map.of("synqoria_permissions","m28:read_operations"))));
   assertEquals("grant_expired",code(jwt(Map.of("synqoria_grant_expires",NOW.plusSeconds(3600).getEpochSecond()))));
   assertEquals(403,Platform.Errors.status("verifier_must_be_independent").value());assertEquals(409,Platform.Errors.status("source_not_verified").value());
  }

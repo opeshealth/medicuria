@@ -2,6 +2,7 @@ package org.synqoria.analytics;
 
 import static org.synqoria.analytics.Db.m;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Date;
 import java.sql.Timestamp;
@@ -18,6 +19,7 @@ import org.synqoria.analytics.domain.Domain.*;
 /** M28-B07/B08: approved report definitions, asynchronous runs over stored metric values only, schedules, governed CSV exports. */
 @Service
 public class ReportService {
+ private static final int MAX_EXPORT_BYTES=5*1024*1024;
  private final Db db;
  private final Duration exportTtl;
  public ReportService(Db db,@Value("${synqoria.analytics.export-ttl-hours:24}")long ttlHours){
@@ -89,19 +91,58 @@ public class ReportService {
    a.require((String)rep.get("requiredPermission"));                              // the report decides who may run it
    if(r==null||r.periodStart()==null||r.periodEnd()==null||r.periodEnd().isBefore(r.periodStart()))throw new Violation("invalid_period");
    if(r.periodEnd().toEpochDay()-r.periodStart().toEpochDay()+1>((Number)rep.get("maxPeriodDays")).longValue())throw new Violation("invalid_period",List.of("EXCEEDS_MAX_PERIOD"));
-   return new Reply(202,runView(enqueue(a,reportId,r.periodStart(),r.periodEnd(),"MANUAL")));
+   Map<String,Object> queued=runView(enqueue(a,reportId,r.periodStart(),r.periodEnd(),"MANUAL"));
+   queued.remove("requiredPermission");
+   return new Reply(202,queued);
   });
  }
  private UUID enqueue(Actor a,UUID reportId,LocalDate from,LocalDate to,String trigger){
   UUID id=UUID.randomUUID();
-  db.jdbc.update("INSERT INTO synqoria_analytics.report_runs(id,cell_id,facility_id,report_id,period_start,period_end,trigger,status,requested_by,version) VALUES (?,?,?,?,?,?,?,'QUEUED',?,1)",
-   id,a.cell(),a.facility(),reportId,Date.valueOf(from),Date.valueOf(to),trigger,a.id());
+  db.jdbc.update("""
+   INSERT INTO synqoria_analytics.report_runs
+    (id,cell_id,facility_id,report_id,period_start,period_end,trigger,status,requested_by,version,input_snapshot)
+   SELECT ?,?,?,?,?,?,?,'QUEUED',?,1,
+    jsonb_build_object('reportKey',r.report_key,'reportVersion',r.version_no,
+     'periodStart',?::date,'periodEnd',?::date,'inputCapturedAt',statement_timestamp(),
+     'sections',coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+       'metricKey',k.key,'metricVersion',d.version_no,'definitionHash',trim(d.definition_hash),'domain',d.domain,
+       'state',CASE WHEN d.id IS NULL THEN 'NOT_AVAILABLE'
+                    WHEN v.rows IS NULL THEN 'NOT_COMPUTED' ELSE 'AVAILABLE' END,
+       'rows',coalesce(v.rows,'[]'::jsonb)) ORDER BY k.key)
+      FROM unnest(r.metric_keys) AS k(key)
+      LEFT JOIN synqoria_analytics.metric_definitions d
+       ON d.cell_id=r.cell_id AND d.facility_id=r.facility_id AND d.metric_key=k.key AND d.status='APPROVED'
+      LEFT JOIN LATERAL (
+       SELECT jsonb_agg(to_jsonb(x) ORDER BY x."dimensionKey",x.currency NULLS FIRST) AS rows
+       FROM (
+        SELECT dimension_key AS "dimensionKey",trim(currency) AS currency,state,
+         numerator::text AS numerator,denominator::text AS denominator,value::text AS value,
+         CASE WHEN state <> 'SUPPRESSED' THEN cohort_size END AS "cohortSize",
+         CASE WHEN state <> 'SUPPRESSED' THEN unknown_count END AS "unknownCount",
+         CASE WHEN state <> 'SUPPRESSED' THEN source_watermark END AS "sourceWatermark",
+         stale,computed_at AS "computedAt"
+        FROM synqoria_analytics.metric_values
+        WHERE cell_id=r.cell_id AND facility_id=r.facility_id AND metric_id=d.id AND period_start=? AND period_end=?
+        ORDER BY dimension_key,currency NULLS FIRST LIMIT 501
+       ) x
+      ) v ON true
+     ),'[]'::jsonb))
+   FROM synqoria_analytics.report_definitions r WHERE r.id=?
+   """,id,a.cell(),a.facility(),reportId,Date.valueOf(from),Date.valueOf(to),trigger,a.id(),
+   Date.valueOf(from),Date.valueOf(to),Date.valueOf(from),Date.valueOf(to),reportId);
   db.audit(a,UUID.randomUUID(),"RUN",id,"QUEUE",null,"QUEUED",1,m("trigger",trigger));
   return id;
  }
+ @SuppressWarnings("unchecked")
  Map<String,Object> runView(UUID id){
-  return db.one("SELECT r.id,r.report_id,d.report_key,d.version_no AS report_version,d.name_en,d.name_fr,r.period_start,r.period_end,r.trigger,r.status,r.requested_by,r.result,r.error_code,r.created_at,r.started_at,r.finished_at,r.version "+
+  Map<String,Object> run=db.one("SELECT r.id,r.report_id,d.report_key,d.version_no AS report_version,d.name_en,d.name_fr,r.period_start,r.period_end,r.trigger,r.status,r.requested_by,r.result,r.error_code,r.created_at,r.started_at,r.finished_at,r.version,d.required_permission "+
    "FROM synqoria_analytics.report_runs r JOIN synqoria_analytics.report_definitions d ON d.id=r.report_id WHERE r.id=?",id);
+  if(run.get("result") instanceof Map<?,?> result)
+   for(Map<String,Object> section:(List<Map<String,Object>>)result.get("sections"))
+    for(Map<String,Object> row:(List<Map<String,Object>>)section.get("rows"))
+     Db.redactSuppressed(row);
+  return run;
  }
  /** Worker tick: executes queued runs. Reads ONLY stored, already-disclosure-controlled metric values; no ad-hoc queries. */
  public Reply processQueued(Actor a,UUID cmd,int limit){
@@ -109,23 +150,17 @@ public class ReportService {
   return db.command(a,cmd,"RUN_PROCESS",m("limit",limit),()->{
    if(limit<1||limit>50)throw new Violation("invalid_batch");
    int ok=0,failed=0;
-   for(Map<String,Object> q:db.rows("SELECT r.id,r.report_id,r.period_start,r.period_end,r.version FROM synqoria_analytics.report_runs r WHERE r.status='QUEUED' ORDER BY r.created_at,r.id LIMIT ? FOR UPDATE",limit)){
+   for(Map<String,Object> q:db.rows("SELECT r.id,r.input_snapshot,r.version FROM synqoria_analytics.report_runs r WHERE r.status='QUEUED' ORDER BY r.created_at,r.id LIMIT ? FOR UPDATE SKIP LOCKED",limit)){
     UUID id=(UUID)q.get("id");
     db.jdbc.update("UPDATE synqoria_analytics.report_runs SET status='RUNNING',started_at=clock_timestamp(),version=version+1 WHERE id=?",id);
     try{
-     Map<String,Object> rep=report((UUID)q.get("reportId"));
-     LocalDate from=LocalDate.parse((String)q.get("periodStart")),to=LocalDate.parse((String)q.get("periodEnd"));
-     List<Object> sections=new ArrayList<>();
-     @SuppressWarnings("unchecked") List<String> keys=(List<String>)rep.get("metricKeys");
-     for(String key:keys){
-      List<Map<String,Object>> md=db.rows("SELECT id,version_no,definition_hash,domain,name_en,name_fr FROM synqoria_analytics.metric_definitions WHERE metric_key=? AND status='APPROVED'",key);
-      if(md.isEmpty()){sections.add(m("metricKey",key,"state","NOT_AVAILABLE","rows",List.of()));continue;}
-      List<Map<String,Object>> vals=db.rows("SELECT dimension_key,currency,state,numerator,denominator,value,cohort_size,unknown_count,source_watermark,stale,computed_at FROM synqoria_analytics.metric_values "+
-       "WHERE metric_id=? AND period_start=? AND period_end=? AND facility_id=? ORDER BY dimension_key,currency NULLS FIRST",md.getFirst().get("id"),Date.valueOf(from),Date.valueOf(to),a.facility());
-      sections.add(m("metricKey",key,"metricVersion",md.getFirst().get("versionNo"),"definitionHash",md.getFirst().get("definitionHash"),"domain",md.getFirst().get("domain"),
-       "state",vals.isEmpty()?"NOT_COMPUTED":"AVAILABLE","rows",vals));
-     }
-     Map<String,Object> result=m("reportKey",rep.get("reportKey"),"reportVersion",rep.get("versionNo"),"periodStart",from.toString(),"periodEnd",to.toString(),"generatedAt",db.clock.instant().toString(),"sections",sections);
+     @SuppressWarnings("unchecked") Map<String,Object> snapshot=(Map<String,Object>)q.get("inputSnapshot");
+     if(snapshot==null)throw new Violation("report_snapshot_missing");
+     @SuppressWarnings("unchecked") List<Map<String,Object>> sections=(List<Map<String,Object>>)snapshot.get("sections");
+     if(sections.stream().anyMatch(section->((List<?>)section.get("rows")).size()>500))
+      throw new Violation("report_snapshot_too_large");
+     Map<String,Object> result=new LinkedHashMap<>(snapshot);
+     result.put("generatedAt",db.clock.instant().toString());
      db.jdbc.update("UPDATE synqoria_analytics.report_runs SET status='SUCCEEDED',result=?::jsonb,finished_at=clock_timestamp(),version=version+1 WHERE id=?",db.encode(result),id);
      db.audit(a,cmd,"RUN",id,"SUCCEED","RUNNING","SUCCEEDED",((Number)q.get("version")).longValue()+2,m());ok++;
     }catch(Violation v){
@@ -138,13 +173,27 @@ public class ReportService {
  }
  public Map<String,Object> getRun(Actor a,UUID id){
   a.require(Perm.REPORT_READ);
-  return db.scoped(a,()->runView(id));
+  return db.scoped(a,()->{
+   Map<String,Object> run=runView(id);
+   requireRunAccess(a,run);
+   run.remove("requiredPermission");
+   return run;
+  });
+ }
+ private void requireRunAccess(Actor a,Map<String,Object> run){
+  a.require((String)run.get("requiredPermission"));
+  if(run.get("result") instanceof Map<?,?> result&&result.get("sections") instanceof List<?> sections)
+   for(Object item:sections)
+    if(item instanceof Map<?,?> section&&section.get("domain") instanceof String domain)
+     a.require(Perm.readFor(domain));
  }
  public Map<String,Object> listRuns(Actor a,String status,int page,int size){
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
-   String w=status==null?"":" WHERE r.status=?";Object[] base=status==null?new Object[0]:new Object[]{status};
+   String w=" WHERE d.required_permission=ANY(?)"+(status==null?"":" AND r.status=?");
+   String[] grants=a.grants().toArray(String[]::new);
+   Object[] base=status==null?new Object[]{grants}:new Object[]{grants,status};
    String f=" FROM synqoria_analytics.report_runs r JOIN synqoria_analytics.report_definitions d ON d.id=r.report_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
@@ -169,9 +218,9 @@ public class ReportService {
  /** Enqueues a run for each due schedule (idempotent per due slot) and advances it. */
  public Reply runDue(Actor a,UUID cmd){
   a.require(Perm.SCHEDULE_MANAGE);
-  return db.command(a,cmd,"SCHEDULE_DUE",m("t",db.clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toString()),()->{
+  return db.command(a,cmd,"SCHEDULE_DUE",m(),()->{
    Instant now=db.clock.instant();int n=0;
-   for(Map<String,Object> s:db.rows("SELECT * FROM synqoria_analytics.schedules WHERE enabled AND next_run_at<=? ORDER BY next_run_at FOR UPDATE",Timestamp.from(now))){
+   for(Map<String,Object> s:db.rows("SELECT * FROM synqoria_analytics.schedules WHERE enabled AND next_run_at<=? ORDER BY next_run_at,id LIMIT 50 FOR UPDATE SKIP LOCKED",Timestamp.from(now))){
     Map<String,Object> rep=report((UUID)s.get("reportId"));
     if(!"APPROVED".equals(rep.get("status"))){db.jdbc.update("UPDATE synqoria_analytics.schedules SET enabled=false WHERE id=?",s.get("id"));continue;}
     LocalDate to=LocalDate.ofInstant(now,db.zone).minusDays(1),from=to.minusDays(((Number)s.get("lookbackDays")).longValue()-1);
@@ -189,10 +238,9 @@ public class ReportService {
   return db.command(a,cmd,"EXPORT_REQUEST|"+runId,r,()->{
    if(r==null||r.purpose()==null||r.purpose().isBlank()||r.purpose().length()>300)throw new Violation("invalid_export");
    if(!"CSV".equals(r.format()))throw new Violation("unsupported_format",List.of("ONLY_CSV_IS_IMPLEMENTED"));
-   List<Map<String,Object>> run=db.rows("SELECT r.status,d.required_permission FROM synqoria_analytics.report_runs r JOIN synqoria_analytics.report_definitions d ON d.id=r.report_id WHERE r.id=?",runId);
-   if(run.isEmpty())throw new Violation("not_found");
-   if(!"SUCCEEDED".equals(run.getFirst().get("status")))throw new Violation("invalid_transition");
-   a.require((String)run.getFirst().get("requiredPermission"));
+   Map<String,Object> run=runView(runId);
+   if(!"SUCCEEDED".equals(run.get("status")))throw new Violation("invalid_transition");
+   requireRunAccess(a,run);
    if(!db.rows("SELECT 1 FROM synqoria_analytics.exports WHERE run_id=? AND requested_by=? AND status='REQUESTED'",runId,a.id()).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
    db.jdbc.update("INSERT INTO synqoria_analytics.exports(id,cell_id,facility_id,run_id,format,status,purpose,requested_by,version) VALUES (?,?,?,?,'CSV','REQUESTED',?,?,1)",id,a.cell(),a.facility(),runId,r.purpose().strip(),a.id());
@@ -224,39 +272,50 @@ public class ReportService {
    Map<String,Object> result=(Map<String,Object>)run.get("result");
    Instant now=db.clock.instant();
    String watermark="SYNQORIA M28 export | run "+x.get("runId")+" | report "+run.get("reportKey")+" v"+run.get("reportVersion")+" | requested by "+x.get("requestedBy")+" | approved by "+a.id()+" | "+now+" | purpose: "+x.get("purpose");
-   StringBuilder csv=new StringBuilder();
-   csv.append("# ").append(watermark.replace("\r"," ").replace("\n"," ")).append("\r\n");
-   csv.append("metric_key,metric_version,domain,period_start,period_end,dimension,currency,state,numerator,denominator,value,cohort_size,unknown_count,source_watermark,stale\r\n");
+   ByteArrayOutputStream csv=new ByteArrayOutputStream();
+   appendCsv(csv,"\uFEFF"+Domain.csvCell("# "+watermark.replace("\r"," ").replace("\n"," ")));
+   appendCsv(csv,"metric_key,metric_version,domain,period_start,period_end,dimension,currency,state,numerator,denominator,value,cohort_size,unknown_count,source_watermark,stale");
    for(Map<String,Object> sec:(List<Map<String,Object>>)result.get("sections"))
     for(Map<String,Object> v:(List<Map<String,Object>>)sec.getOrDefault("rows",List.of()))
-     csv.append(String.join(",",Domain.csvCell((String)sec.get("metricKey")),String.valueOf(sec.get("metricVersion")),Domain.csvCell((String)sec.get("domain")),(String)result.get("periodStart"),(String)result.get("periodEnd"),
+     appendCsv(csv,String.join(",",Domain.csvCell((String)sec.get("metricKey")),String.valueOf(sec.get("metricVersion")),Domain.csvCell((String)sec.get("domain")),(String)result.get("periodStart"),(String)result.get("periodEnd"),
       Domain.csvCell((String)v.get("dimensionKey")),Domain.csvCell(v.get("currency")==null?"":String.valueOf(v.get("currency")).trim()),Domain.csvCell((String)v.get("state")),
       v.get("numerator")==null?"":String.valueOf(v.get("numerator")),v.get("denominator")==null?"":String.valueOf(v.get("denominator")),v.get("value")==null?"":String.valueOf(v.get("value")),
-      String.valueOf(v.get("cohortSize")),String.valueOf(v.get("unknownCount")),v.get("sourceWatermark")==null?"":String.valueOf(v.get("sourceWatermark")),String.valueOf(v.get("stale")))).append("\r\n");
-   byte[] bytes=csv.toString().getBytes(StandardCharsets.UTF_8);
-   if(bytes.length>5_242_880)throw new Violation("export_too_large");
+      Objects.toString(v.get("cohortSize"),""),Objects.toString(v.get("unknownCount"),""),v.get("sourceWatermark")==null?"":String.valueOf(v.get("sourceWatermark")),String.valueOf(v.get("stale"))));
+   byte[] bytes=csv.toByteArray();
    db.jdbc.update("UPDATE synqoria_analytics.exports SET status='READY',approved_by=?,approved_at=?,artifact=?,artifact_sha256=?,artifact_bytes=?,expires_at=?,watermark=?,version=version+1 WHERE id=?",
-    a.id(),Timestamp.from(now),bytes,Domain.sha256(csv.toString()),bytes.length,Timestamp.from(now.plus(exportTtl)),watermark.length()>300?watermark.substring(0,300):watermark,id);
+    a.id(),Timestamp.from(now),bytes,Domain.sha256(bytes),bytes.length,Timestamp.from(now.plus(exportTtl)),watermark.length()>300?watermark.substring(0,300):watermark,id);
    db.audit(a,cmd,"EXPORT",id,"APPROVE","REQUESTED","READY",d.expectedVersion()+1,m("bytes",bytes.length));
    return new Reply(200,exportView(id));
   });
  }
+ private static void appendCsv(ByteArrayOutputStream csv,String line){
+  byte[] bytes=(line+"\r\n").getBytes(StandardCharsets.UTF_8);
+  if(bytes.length>MAX_EXPORT_BYTES-csv.size())throw new Violation("export_too_large");
+  csv.writeBytes(bytes);
+ }
+
  /** Audited download. Only the requester or an export approver, only while READY and unexpired. */
  public Reply download(Actor a,UUID cmd,UUID id){
   a.require(Perm.EXPORT_DOWNLOAD);
-  return db.command(a,cmd,"EXPORT_DOWNLOAD|"+id,m("id",id.toString()),()->{
-   List<Map<String,Object>> rows=db.rows("SELECT * FROM synqoria_analytics.exports WHERE id=? FOR UPDATE",id);
+  return db.scoped(a,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM synqoria_analytics.exports WHERE id=?",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
    if(!a.id().equals(x.get("requestedBy"))&&!a.has(Perm.EXPORT_APPROVE))throw new Violation("permission_denied");
+   requireRunAccess(a,runView((UUID)x.get("runId")));
    if(!"READY".equals(x.get("status")))throw new Violation("export_not_ready");
    if(!Instant.parse((String)x.get("expiresAt")).isAfter(db.clock.instant()))throw new Violation("export_expired");
-   byte[] bytes=db.jdbc.queryForObject("SELECT artifact FROM synqoria_analytics.exports WHERE id=?",byte[].class,id);
+   byte[] bytes=(byte[])x.get("artifact");
    String content=new String(bytes,StandardCharsets.UTF_8);
    String sha=x.get("artifactSha256").toString().trim();
-   if(!Domain.sha256(content).equals(sha))throw new Violation("evidence_mismatch");
-   db.jdbc.update("INSERT INTO synqoria_analytics.export_downloads(id,cell_id,facility_id,export_id,actor_id,artifact_sha256) VALUES (?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,a.id(),sha);
-   db.audit(a,cmd,"EXPORT",id,"DOWNLOAD","READY","READY",((Number)x.get("version")).longValue(),m("sha256",sha));
+   if(!Domain.sha256(bytes).equals(sha))throw new Violation("evidence_mismatch");
+   // Record the download once per command, while enforcing the live export checks on every request.
+   db.command(a,cmd,"EXPORT_DOWNLOAD|"+id,m("id",id.toString()),()->{
+    db.jdbc.update("INSERT INTO synqoria_analytics.export_downloads(id,cell_id,facility_id,export_id,actor_id,artifact_sha256) VALUES (?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,a.id(),sha);
+    db.audit(a,cmd,"EXPORT",id,"DOWNLOAD","READY","READY",((Number)x.get("version")).longValue(),m("sha256",sha));
+    return new Reply(200,m("sha256",sha));
+   });
+   if(!Instant.parse((String)x.get("expiresAt")).isAfter(db.clock.instant()))throw new Violation("export_expired");
    return new Reply(200,m("filename","m28-export-"+id.toString().substring(0,8)+".csv","sha256",sha,"watermark",x.get("watermark"),"content",content));
   });
  }
@@ -272,7 +331,9 @@ public class ReportService {
   a.require(Perm.REPORT_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
-   String w=status==null?"":" WHERE e.status=?";Object[] base=status==null?new Object[0]:new Object[]{status};
+   String w=" WHERE (e.requested_by=? OR ?)"+(status==null?"":" AND e.status=?");
+   Object[] base=status==null?new Object[]{a.id(),a.has(Perm.EXPORT_APPROVE)}
+    :new Object[]{a.id(),a.has(Perm.EXPORT_APPROVE),status};
    String f=" FROM synqoria_analytics.exports e JOIN synqoria_analytics.report_runs r ON r.id=e.run_id JOIN synqoria_analytics.report_definitions d ON d.id=r.report_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,base);
    Object[] args=Arrays.copyOf(base,base.length+2);args[base.length]=size;args[base.length+1]=(long)page*size;
