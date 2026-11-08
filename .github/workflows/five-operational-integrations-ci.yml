@@ -36,10 +36,11 @@ jobs:
             echo "Applying $migration"
             docker exec -i synqoria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
-      - name: Verify V001-V019 and V025 are deployed in exact order and every table (25 earlier + 10 M23 maintenance + 7 M37 delivery + 1 M25 telemetry + 1 M23 parts usage + 3 M25 trip events/costs/response + 4 M22 lots/reorder/adjustments/transfers) uses FORCE RLS
+      - name: Verify migrations apply in order and EVERY synqoria_operations table uses FORCE RLS (no hard-coded table count, so parallel module PRs cannot collide)
         run: |
           set -euo pipefail
-          docker exec synqoria-ops-five psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity" | grep -qx 51
+          docker exec synqoria-ops-five psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)" | grep -qx 0
+          docker exec synqoria-ops-five psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity" | grep -qE '^[1-9][0-9]*$'
       - name: Full operations unit and five-module PostgreSQL integration tests
         working-directory: services/operations-core
         env:
