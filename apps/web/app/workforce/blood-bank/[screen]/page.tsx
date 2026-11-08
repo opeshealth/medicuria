@@ -1,5 +1,6 @@
 import {notFound} from "next/navigation";
-import {BloodBankWorkbench,SCREEN_IDS,type Screen} from "../../../../components/m15/BloodBankWorkbench";
+import {BloodBankWorkbench} from "../../../../components/m15/BloodBankWorkbench";
+import {SCREEN_IDS,type Screen} from "../../../../lib/m15/screens";
 export function generateStaticParams(){return SCREEN_IDS.map(screen=>({screen}));}
 export default async function BloodBankScreen({params}:{params:Promise<{screen:string}>}){
  const {screen}=await params;

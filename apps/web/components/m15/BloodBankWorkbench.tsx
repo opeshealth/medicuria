@@ -3,8 +3,8 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
 import styles from "./blood-bank.module.css";
-export const SCREEN_IDS=["M15-S01","M15-S02","M15-S03","M15-S04","M15-S05","M15-S06"] as const;
-export type Screen=typeof SCREEN_IDS[number];
+import {SCREEN_IDS,type Screen} from "../../lib/m15/screens";
+export type {Screen};
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M15-S01",en:"Blood unit inventory",fr:"Inventaire des unites de sang"},
