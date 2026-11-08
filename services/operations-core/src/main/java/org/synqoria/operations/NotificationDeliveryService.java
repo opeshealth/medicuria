@@ -37,10 +37,12 @@ public final class NotificationDeliveryService {
  private final JsonMapper json;
  private final Clock clock;
  private final int providerPerMinute,tenantPerMinute,recipientPerMinute;
+ private final RecipientDirectory directory;
 
  public NotificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,OperationsConnectorService connector,
   NotificationDispatcher dispatcher,NotificationRetryPolicy retry,NotificationRateLimiter limiter,
-  JsonMapper json,Clock clock,int providerPerMinute,int tenantPerMinute,int recipientPerMinute){
+  JsonMapper json,Clock clock,int providerPerMinute,int tenantPerMinute,int recipientPerMinute,RecipientDirectory directory){
+  this.directory=Objects.requireNonNull(directory);
   this.store=store;this.jdbc=jdbc;this.connector=connector;this.dispatcher=dispatcher;this.retry=retry;
   this.limiter=limiter;this.json=json;this.clock=clock;this.providerPerMinute=providerPerMinute;
   this.tenantPerMinute=tenantPerMinute;this.recipientPerMinute=recipientPerMinute;
@@ -321,6 +323,8 @@ public final class NotificationDeliveryService {
   boolean external=!"internal".equals(j.channel());
   if(!settings(a).enabled(j.channel()))return new Prepared(null,"channel_disabled");
   if(external){
+   var denied=directory.refusal(a,j.recipient(),j.channel());
+   if(denied.isPresent())return new Prepared(null,denied.get());
    var pref=jdbc.queryForList("SELECT opted_in,allow_restricted FROM synqoria_operations.notification_preferences "+
     "WHERE cell_id=? AND facility_id=? AND recipient_ref=? AND channel=?",a.cell(),a.facility(),j.recipient(),j.channel());
    if(pref.isEmpty())return new Prepared(null,"no_consent");
@@ -335,7 +339,9 @@ public final class NotificationDeliveryService {
   List<Map<String,Object>> f=jdbc.queryForList("SELECT fields->>'severity' AS severity,fields->>'dueAt' AS due "+
    "FROM synqoria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),j.item());
   Map<String,String> vars=new HashMap<>();
-  vars.put("reference",j.item().toString().substring(0,8));
+  // 4-4 grouping: a digit-heavy item prefix (e.g. 41162742) would otherwise trip the 6+ digit identifier filter and dead-letter a harmless alert
+  String idText=j.item().toString();
+  vars.put("reference",idText.substring(0,4)+"-"+idText.substring(4,8));
   if(!f.isEmpty()){
    if(f.getFirst().get("severity")!=null)vars.put("severity",f.getFirst().get("severity").toString());
    if(f.getFirst().get("due")!=null)vars.put("dueAt",f.getFirst().get("due").toString());

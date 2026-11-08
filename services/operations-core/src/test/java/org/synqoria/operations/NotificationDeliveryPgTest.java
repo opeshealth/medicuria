@@ -39,10 +39,13 @@ final class NotificationDeliveryPgTest {
    "m37:approve","m37:activate","m37:publish","m37:redrive"));
  }
  private OperationWorkflow.Actor actor(){return actor(maker,cell,facility);}
+ /** TEST DOUBLE: pre-existing delivery tests use opaque recipient refs; recipient authorization has its own tests below. */
+ private static final RecipientDirectory ALLOW_ALL_TEST_DOUBLE=(s,r,c)->Optional.empty();
  private final class Rig {
   final OperationsConnectorService connector;final NotificationDeliveryService svc;
   Function<DispatchRequest,DispatchResult> behaviour=r->new DispatchResult.Accepted("prov-"+r.itemId());
-  Rig(NotificationDispatcher override){
+  Rig(NotificationDispatcher override){this(override,j->ALLOW_ALL_TEST_DOUBLE);}
+  Rig(NotificationDispatcher override,Function<JdbcTemplate,RecipientDirectory> directoryFactory){
    DataSource ds=new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),
     System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
    JdbcTemplate jdbc=new JdbcTemplate(ds);
@@ -54,11 +57,11 @@ final class NotificationDeliveryPgTest {
    };
    svc=new NotificationDeliveryService(store,jdbc,connector,d,
     new NotificationRetryPolicy(Duration.ofSeconds(30),Duration.ofMinutes(30),()->0.5),
-    new NotificationRateLimiter(Clock.systemUTC(),1000),json,Clock.systemUTC(),1000,1000,1000);
+    new NotificationRateLimiter(Clock.systemUTC(),1000),json,Clock.systemUTC(),1000,1000,1000,directoryFactory.apply(jdbc));
   }
  }
- private UUID job(UUID c,UUID f,String channel,String recipient,String template){
-  UUID id=UUID.randomUUID();
+ private UUID job(UUID c,UUID f,String channel,String recipient,String template){return job(c,f,channel,recipient,template,UUID.randomUUID());}
+ private UUID job(UUID c,UUID f,String channel,String recipient,String template,UUID id){
   admin().update("INSERT INTO synqoria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,"+
    "created_by,last_actor,fields) VALUES(?,?,?,'M37','MESSAGE','QUEUED',1,?,?,'{\"severity\":\"HIGH\"}'::jsonb)",id,c,f,maker,maker);
   admin().update("INSERT INTO synqoria_operations.notification_jobs(cell_id,facility_id,item_id,recipient_ref,template_ref,channel) "+
@@ -232,7 +235,7 @@ final class NotificationDeliveryPgTest {
   assertEquals(1,sent.stream().filter(q->q.itemId().equals(good)).count());
   assertTrue(sent.stream().noneMatch(q->Set.of(noConsent,out,noTpl,sens).contains(q.itemId())));
   String body=sent.stream().filter(q->q.itemId().equals(good)).findFirst().orElseThrow().body();
-  assertEquals("Ops alert ref "+good.toString().substring(0,8)+" severity HIGH",body);
+  assertEquals("Ops alert ref "+good.toString().substring(0,4)+"-"+good.toString().substring(4,8)+" severity HIGH",body);
  }
  @Test void rateLimitDefersWithoutBurningAttemptsAndDispatcherExceptionsAreTransient(){
   ready();var rig=new Rig(null);
@@ -244,7 +247,7 @@ final class NotificationDeliveryPgTest {
   var svc=new NotificationDeliveryService(store,jdbc,new OperationsConnectorService(store,jdbc),new NotificationDispatcher(){
    public String provider(){return "boom";}
    public DispatchResult dispatch(DispatchRequest r){throw new IllegalStateException("secret-stack-detail");}
-  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(Clock.systemUTC(),100),json,Clock.systemUTC(),100,100,1);
+  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(Clock.systemUTC(),100),json,Clock.systemUTC(),100,100,1,ALLOW_ALL_TEST_DOUBLE);
   String rcpt="same-"+UUID.randomUUID();
   UUID a=job(cell,facility,"internal",rcpt,"tpl-ops"),b=job(cell,facility,"internal",rcpt,"tpl-ops");
   var r=svc.dispatchBatch(actor(),25);
@@ -420,5 +423,72 @@ final class NotificationDeliveryPgTest {
   var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
   assertEquals("not_schedulable",assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plusSeconds(600))).getMessage());
   assertNotNull(l);
+ }
+
+ private void roster(UUID c,UUID f,UUID who,boolean active,Instant validUntil){
+  admin().update("INSERT INTO synqoria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,"+
+   "shift_from,shift_until,valid_until,approved_by,source_ref) VALUES(?,?,?,1,ARRAY['m37:acknowledge'],?,?,?,?,?,'roster-test')",
+   c,f,who,active,java.sql.Timestamp.from(Instant.now().minusSeconds(7200)),java.sql.Timestamp.from(Instant.now().minusSeconds(3600)),
+   java.sql.Timestamp.from(validUntil),UUID.randomUUID());
+ }
+ private String errCode(UUID id){return admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,id);}
+ @Test void externalDeliveryRequiresAuthorizedRecipientAndFailsClosed(){
+  ready();
+  var rig=new Rig(null,j->new RecipientDirectory.Scoped(j,(sc,ref,ch)->"ok-contact".equals(ref)&&sc.cell().equals(cell)&&"sms".equals(ch)));
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  admin().update("INSERT INTO synqoria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,revision,updated_by) "+
+   "VALUES(?,?,true,true,true,true,'en',15,15,1,?) ON CONFLICT(cell_id,facility_id) DO UPDATE SET sms_enabled=true,email_enabled=true",cell,facility,maker);
+  UUID rostered=UUID.randomUUID(),expired=UUID.randomUUID(),inactive=UUID.randomUUID(),otherFacility=UUID.randomUUID();
+  roster(cell,facility,rostered,true,Instant.now().plusSeconds(3600));
+  roster(cell,facility,expired,true,Instant.now().minusSeconds(60));
+  roster(cell,facility,inactive,false,Instant.now().plusSeconds(3600));
+  UUID otherFac=UUID.randomUUID();roster(cell,otherFac,otherFacility,true,Instant.now().plusSeconds(3600));
+  String[] refs={"staff:"+rostered,"staff:"+expired,"staff:"+inactive,"staff:"+otherFacility,"staff:not-a-uuid","patient:ok-contact","patient:unknown","patient:","free-text-recipient"};
+  String[] ch={"sms","sms","sms","sms","sms","sms","sms","sms","sms"};
+  UUID[] ids=new UUID[refs.length];
+  for(int i=0;i<refs.length;i++){
+   rig.svc.setPreference(actor(),refs[i],ch[i],true,false,"ops-alerts","en");
+   ids[i]=job(cell,facility,ch[i],refs[i],"tpl-ops");
+  }
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("SENT",state(ids[0]));
+  assertEquals("recipient_not_rostered",errCode(ids[1]));assertEquals("DEAD_LETTERED",state(ids[1]));
+  assertEquals("recipient_not_rostered",errCode(ids[2]));
+  assertEquals("recipient_not_rostered",errCode(ids[3]));
+  assertEquals("recipient_unresolved",errCode(ids[4]));
+  assertEquals("SENT",state(ids[5]));
+  assertEquals("patient_contact_unavailable",errCode(ids[6]));
+  assertEquals("recipient_unresolved",errCode(ids[7]));
+  assertEquals("recipient_unresolved",errCode(ids[8]));
+ }
+ @Test void defaultPatientResolverAndFailClosedDirectoryDenyEverythingExternal(){
+  ready();
+  var denyAll=new Rig(null,j->new RecipientDirectory.Scoped(j,RecipientDirectory.PatientContactResolver.FAIL_CLOSED));
+  activeTemplate(denyAll,"tpl-ops","Ops alert ref {{reference}}");
+  admin().update("INSERT INTO synqoria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,revision,updated_by) "+
+   "VALUES(?,?,true,true,true,true,'en',15,15,1,?) ON CONFLICT(cell_id,facility_id) DO UPDATE SET sms_enabled=true",cell,facility,maker);
+  String ref="patient:p-"+UUID.randomUUID();
+  denyAll.svc.setPreference(actor(),ref,"sms",true,false,"ops-alerts","en");
+  UUID p=job(cell,facility,"sms",ref,"tpl-ops");
+  denyAll.svc.dispatchBatch(actor(),10);
+  assertEquals("patient_contact_unavailable",errCode(p));
+  assertTrue(RecipientDirectory.FAIL_CLOSED.refusal(actor(),"staff:"+UUID.randomUUID(),"sms").isPresent());
+  // a resolver that throws must also fail closed
+  var boom=new RecipientDirectory.Scoped(admin(),(sc,r,c)->{throw new IllegalStateException("m01 down");});
+  assertEquals("patient_contact_unavailable",boom.refusal(actor(),"patient:x","sms").orElseThrow());
+ }
+
+ @Test void digitHeavyItemReferenceIsNotMistakenForAnIdentifierOnExternalChannels(){
+  ready();var rig=new Rig(null);
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  rig.svc.putSettings(actor(),true,false,true,false,"en",30,15,0);
+  String rcpt="dg-"+UUID.randomUUID();
+  rig.svc.setPreference(actor(),rcpt,"sms",true,false,"ops-alerts","en");
+  UUID id=UUID.fromString("41162742-aaaa-4aaa-8aaa-"+UUID.randomUUID().toString().substring(24));
+  job(cell,facility,"sms",rcpt,"tpl-ops",id);
+  List<String> bodies=new ArrayList<>();
+  rig.behaviour=q->{bodies.add(q.body());return new DispatchResult.Accepted("p-"+q.itemId());};
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("SENT",state(id));assertEquals(List.of("Ops alert ref 4116-2742"),bodies);
  }
 }
