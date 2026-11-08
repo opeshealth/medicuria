@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:52:43+00:00",
-  "mainShaInspected": "9c9e6cccda2f68e60a1876763858df12363a904c",
+  "generatedAtUtc": "2026-11-08T09:58:48+00:00",
+  "mainShaInspected": "ae0f8d296bcfc96a1625490c0bb849e916be52c1",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 21
   },
   "activeWork": {
     "claude": {
@@ -325,7 +325,7 @@
     {
       "number": 299,
       "title": "ci(audit): revive dormant workflows, widen path filters, wire orphan node tests",
-      "head": "0726052130b413571511104aeb154542dcb045cf",
+      "head": "71eb2564ee176ced01232ebe73cbd4f5a5e81e6b",
       "branch": "audit/pr2-workflow-triggers",
       "base": "main",
       "draft": false
@@ -376,6 +376,22 @@
       "head": "aeb14d598bae983e486915c4faa2ffc9ee5f51e4",
       "branch": "audit/pr5-m26-config-no-clinical-defaults",
       "base": "main",
+      "draft": false
+    },
+    {
+      "number": 308,
+      "title": "docs(audit): corrections audit 2026-11-08",
+      "head": "79e38f9835cded612a3862866f0f898f2e7f2ea9",
+      "branch": "audit/pr6-corrections-audit-doc",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 309,
+      "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
+      "head": "f1c7c0b0565cc22a1947b30476a732049489577a",
+      "branch": "work/claude3-m19-print-relay-2026-11-08",
+      "base": "work/claude3-m19-build-2026-11-08",
       "draft": false
     }
   ],
