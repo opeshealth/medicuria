@@ -30,7 +30,7 @@ public class SchedulingApplication {
  }
  public static final Set<String> PERMISSIONS=Set.of("m02:read","m02:resource_write","m02:slot_publish",
   "m02:book","m02:confirm","m02:arrive","m02:fulfil","m02:cancel",
-  "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept");
+  "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept","m02:link");
  public static final class Denied extends RuntimeException{
   public final String code;public Denied(String code){super(code);this.code=code;}
  }
@@ -64,11 +64,15 @@ public class SchedulingApplication {
     throw new IllegalStateException("m02_oidc_not_configured");
    JwtDecoder x=JwtDecoders.fromIssuerLocation(issuer);
    if(!(x instanceof NimbusJwtDecoder d))throw new IllegalStateException("m02_oidc_decoder_required");
+   d.setJwtValidator(validator(issuer,audience));
+   return d;
+  }
+  /** The exact production validation (issuer, expiry/not-before, audience); shared so tests exercise the real rules with real signatures. */
+  public static OAuth2TokenValidator<Jwt> validator(String issuer,String audience){
    OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
     ?OAuth2TokenValidatorResult.success():
      OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","wrong_audience",null));
-   d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));
-   return d;
+   return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud);
   }
  }
  @RestControllerAdvice

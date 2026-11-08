@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const read=x=>readFileSync(x,"utf8");
 const contract=read("contracts/openapi/synqoria-m02-scheduling-v1.yaml");
 const java=read("services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java");
-const ids=["listScopedScheduling","pageScopedScheduling","registerSchedulingResource","publishAvailableSlot","requestAppointment","transitionAppointment","rescheduleAppointment","joinResourceWaitlist","offerWaitlistSlot","acceptWaitlistSlot"];
+const ids=["listScopedScheduling","pageScopedScheduling","registerSchedulingResource","publishAvailableSlot","requestAppointment","transitionAppointment","rescheduleAppointment","joinResourceWaitlist","offerWaitlistSlot","acceptWaitlistSlot","getResourceAvailability","linkAppointmentEncounterReferral","getAppointmentLinks"];
 test("M02 versioned API-first contract and operation uniqueness",()=>{
  assert.match(contract,/openapi: 3\.1\.0/);
  assert.match(contract,/securitySchemes:/);

@@ -22,6 +22,20 @@ public class SchedulingApi {
  private static ResponseEntity<Object> reply(Reply r){
   return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());
  }
+ @GetMapping("/resources/{id}/availability")
+ public ResponseEntity<Map<String,Object>> availability(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.availability(a(jwt),id,from,to,limit));
+ }
+ @PostMapping("/appointments/{id}/links")
+ public ResponseEntity<Object> link(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody LinkRequest req){
+  return reply(store.link(a(jwt),key(key),id,req));
+ }
+ @GetMapping("/appointments/{id}/links")
+ public ResponseEntity<Map<String,Object>> links(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.links(a(jwt),id));
+ }
  @GetMapping("/{collection}")
  public ResponseEntity<List<Map<String,Object>>> list(@AuthenticationPrincipal Jwt jwt,
    @PathVariable String collection,@RequestParam(defaultValue="25") int limit){
