@@ -65,6 +65,24 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
 }});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
+// M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports. Planner/plan/policy writes stay unproxied.
+const m23Maint="^M23/maintenance/";
+const m23ExtraRead=new RegExp(m23Maint+"(?:holds|reports/lifecycle|reports/availability|assets/"+uuid+"/history|work-orders/"+uuid+"/parts)$");
+const m23ExtraWrite=new RegExp(m23Maint+"(?:assets/"+uuid+"/(?:holds|calibrations)|holds/"+uuid+"/release|work-orders/"+uuid+"/(?:service-references|costs|parts)|occurrences/"+uuid+"/(?:work-order|completion))$");
+extraGet.push(m23ExtraRead);
+extraPost.push(m23ExtraWrite);
+extraLimited.push(/^M23\/maintenance\/(?:holds|reports\/availability|assets\/[^/]+\/history|work-orders\/[^/]+\/parts)$/);
+extraQuery.push({test:p=>p==="M23/maintenance/holds",keys:["activeOnly"],validate:(sp,url)=>{
+ const a=sp.get("activeOnly");
+ if(a!==null){if(a!=="true"&&a!=="false")return "invalid_filter";url.searchParams.set("activeOnly",a);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M23/maintenance/reports/availability",keys:["from","to"],validate:(sp,url)=>{
+ const f=sp.get("from"),t=sp.get("to");
+ if(!f||!t||!isoInstant.test(f)||!isoInstant.test(t))return "invalid_range";
+ url.searchParams.set("from",f);url.searchParams.set("to",t);
+ return null;
+}});
 // ===== proxy slot M23 end =====
 // ===== proxy slot M25 begin =====
 // M25 transport board and trip timeline (read-only).
