@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T08:37:23+00:00",
-  "mainShaInspected": "97c450140d3e1873ae6f6f6263566aa823a87fe0",
+  "generatedAtUtc": "2026-11-08T08:40:57+00:00",
+  "mainShaInspected": "7988de835054c4c5bccb1556cb3399cbf09c5f6a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 13
+    "openPrs": 14
   },
   "activeWork": {
     "claude": {
@@ -317,7 +317,7 @@
     {
       "number": 268,
       "title": "M03-S02: emergency intake with provisional M01 identity (backend composition)",
-      "head": "1ffd7218c60a508d046161cff2d3a6115f60245e",
+      "head": "62d06ee7c9defebe99f3d143fb42b0ce34e6726c",
       "branch": "work/w3-m03-emergency-intake-2026-11-08",
       "base": "main",
       "draft": false
@@ -327,6 +327,14 @@
       "title": "M22: fail-closed medication boundary guard (class closed list + V027)",
       "head": "e57b96e5987ecfcede39f180f26a07e3438e072a",
       "branch": "w8/m22-medication-guard",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 272,
+      "title": "ci(M02): web lane installs from the committed lockfile",
+      "head": "623724c6f7bcf1887450610eda56e7825dc6f66b",
+      "branch": "work/fix-m02-web-ci-2026-11-08",
       "base": "main",
       "draft": false
     }
