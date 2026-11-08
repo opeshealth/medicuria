@@ -62,6 +62,7 @@ final class OperationsDomainEffects {
    MaintenanceGuards.requireCalibrationCurrent(jdbc,after);
   }
   if(module.equals("M25")&&type.equals("TRIP")&&action.equals("HANDOVER"))TransportHandoverGuard.require(jdbc,before,after);
+  if(module.equals("M25")&&type.equals("TRIP")&&(action.equals("RESUME")||action.equals("CANCEL")))TransportExceptionGuard.require(jdbc,before,after,action);
   if(module.equals("M25")&&type.equals("TRIP"))transport(jdbc,after,action);
   if(module.equals("M29"))configuration(jdbc,after,action);
   if(module.equals("M31")&&type.equals("DOCUMENT"))document(jdbc,before,after,action);
@@ -163,6 +164,9 @@ final class OperationsDomainEffects {
      action.equals("COMPLETE")?"COMPLETED":"CANCELLED",
      item.id(),item.cell(),item.facility());
    }
+   case "RESUME" -> update(jdbc,"UPDATE synqoria_operations.transport_assignments "+
+    "SET state='DISPATCHED' WHERE item_id=? AND cell_id=? AND facility_id=? AND active AND state='ESCALATED'",
+    item.id(),item.cell(),item.facility());
    case "ESCALATE" -> update(jdbc,"UPDATE synqoria_operations.transport_assignments "+
     "SET state='ESCALATED' WHERE item_id=? AND cell_id=? AND facility_id=? AND active",
     item.id(),item.cell(),item.facility());

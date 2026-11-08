@@ -88,6 +88,10 @@ public final class ModuleCatalog {
     s("REQUESTED","CANCEL","CANCELLED","m25:cancel"),
     s("ASSIGNED","CANCEL","CANCELLED","m25:cancel"),
     s("DISPATCHED","ESCALATE","ESCALATED","m25:escalate"),
+    s("ESCALATED","RESUME","DISPATCHED","m25:resolve"),
+    s("DISPATCHED","CANCEL","CANCELLED","m25:cancel"),
+    s("ARRIVED","CANCEL","CANCELLED","m25:cancel"),
+    s("ESCALATED","CANCEL","CANCELLED","m25:cancel"),
     proof("VEHICLE_REGISTERED","QUALIFY_VEHICLE","VEHICLE_AVAILABLE","m25:assign","vehicle_driver_qualified"),
     s("VEHICLE_AVAILABLE","OFFLINE_VEHICLE","VEHICLE_OFFLINE","m25:dispatch"),
     proof("VEHICLE_OFFLINE","RESTORE_VEHICLE","VEHICLE_AVAILABLE","m25:assign","vehicle_driver_qualified"))));
