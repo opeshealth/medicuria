@@ -52,6 +52,8 @@ jobs:
           SYNQORIA_OPS_TEST_ADMIN_USER: postgres
           SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ops-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/operations-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/operations-core/target/surefire-reports/*.txt || true

@@ -327,6 +327,15 @@ export function AssetDisposition({item,steps,call,onChanged}:Omit<Props,"screenI
  </section>;
 }
 
+/** Transition actions the dedicated panel itself renders (as a Decision form) for this screen and record type; the generic workbench list hides exactly these so each transition is reachable once. */
+export function m23PanelActions(screenId:string,recordType:string):string[]{
+ if(screenId==="M23-S02"&&recordType==="ASSET")return ["COMMISSION","ACTIVATE"];
+ if(screenId==="M23-S04"&&recordType==="WORK_ORDER")return ["COMPLETE_WORK"];
+ if(screenId==="M23-S05"&&recordType==="ASSET")return ["RETURN_TO_SERVICE","RETIRE"];
+ if(screenId==="M23-S05"&&recordType==="WORK_ORDER")return ["VERIFY_WORK"];
+ return [];
+}
+
 export function M23DetailScreens(p:Props){
  if(p.screenId==="M23-S02")return <AssetCommissioning item={p.item} steps={p.steps} call={p.call} onChanged={p.onChanged}/>;
  if(p.screenId==="M23-S04")return <MaintenanceExecution item={p.item} steps={p.steps} call={p.call} onChanged={p.onChanged}/>;

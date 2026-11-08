@@ -2,7 +2,7 @@ name: M27 mortuary domain Java25 LTS and Java27 verification
 on:
   push:
     branches:
-      - work/chatgpt-m27-mortuary-2026-11-07
+      - main
   pull_request:
     paths:
       - 'services/operations-core/**'
