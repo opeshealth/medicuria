@@ -7,5 +7,5 @@
   "sbom": true,
   "dependency_audit": true
  },
- "dependency_audit_fail_on": "critical"
+ "dependency_audit_fail_on": "high"
 }
