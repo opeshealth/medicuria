@@ -1,0 +1,15 @@
+org\synqoria\scheduling\SchedulingStore$Resource.class
+org\synqoria\scheduling\SchedulingApplication$Denied.class
+org\synqoria\scheduling\SchedulingStore$Move.class
+org\synqoria\scheduling\SchedulingStore$Version.class
+org\synqoria\scheduling\SchedulingStore.class
+org\synqoria\scheduling\SchedulingStore$Reply.class
+org\synqoria\scheduling\SchedulingApplication.class
+org\synqoria\scheduling\SchedulingStore$Booking.class
+org\synqoria\scheduling\SchedulingStore$Offer.class
+org\synqoria\scheduling\SchedulingApi.class
+org\synqoria\scheduling\SchedulingApplication$Security.class
+org\synqoria\scheduling\SchedulingApplication$Actor.class
+org\synqoria\scheduling\SchedulingStore$Wait.class
+org\synqoria\scheduling\SchedulingApplication$Errors.class
+org\synqoria\scheduling\SchedulingStore$Slot.class
