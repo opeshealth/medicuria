@@ -61,6 +61,8 @@ jobs:
           SYNQORIA_NUTRITION_TEST_ADMIN_USER: postgres
           SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD: m26-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL integration class
+        run: python3 tools/assert_surefire_ran.py services/nutrition-core/target/surefire-reports NutritionPgIntegrationTest
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/nutrition-core/target/surefire-reports/*.txt || true

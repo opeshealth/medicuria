@@ -619,5 +619,8 @@
     "sourceMappedItems": 32,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 technical source pre-review: PortalApi.java and PortalStore.java exist; V110-V112 portal schema/guards/FORCE RLS and PortalPgIntegrationTest exist on inspected main. CI now targets Node 26 and asserts PortalPgIntegrationTest executed without skips. This is code presence and test-instrumentation evidence only: independent Issue #71 source authorization, browser/mobile E2E, clinical/patient/proxy approval remain pending. No acceptance state changed."
+  ]
 }
