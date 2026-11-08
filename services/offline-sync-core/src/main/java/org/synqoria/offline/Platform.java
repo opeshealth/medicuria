@@ -85,7 +85,7 @@ public class Platform {
     case "stale_version","idempotency_collision","duplicate_record","invalid_transition","record_frozen","epoch_changed","head_moved","fence_version_mismatch","already_owner","integrity_violation"->HttpStatus.CONFLICT;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","approver_must_be_independent","resolver_must_be_independent","device_user_mismatch","device_revoked","device_session_expired"->HttpStatus.FORBIDDEN;
+    case "permission_denied","grant_denied","approver_must_be_independent","resolver_must_be_independent","device_user_mismatch","device_revoked","device_session_expired","device_pending_verification","enrollment_checker_must_be_independent"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

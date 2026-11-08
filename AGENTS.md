@@ -1,3 +1,9 @@
+# MANDATORY ACCEPTANCE-EVIDENCE RULE — 2026-11-08
+
+Before claiming a module is complete, each agent MUST read `docs/quality/MODULE_ACCEPTANCE_POLICY.md`, `registers/acceptance/platform.json` and `registers/acceptance/modules/MXX.json` for its exclusive module. Extract **all** requirements from the entire architecture v2.1 and UIUX v1.1 beyond the seeded baseline; set `coverageComplete` only after independent whole-spec traceability review. Record real test evidence at an immutable head SHA, with command, artifact URL, environment and reviewer. In the SAME PR as changed behavior, update that module's matrix and acceptance status, run `python3 tools/verify_module_acceptance.py` and run the exact-head CI. A merged PR, source path, route shell, green unit tests or checklist score is NOT acceptance. Never claim production readiness or override Issue #71 independent clinical authorization. Integration lead merges only reviewed code and checks current `main` verification; repository-wide release requires separate operational/clinical approvals.
+
+---
+
 # AUTHORITATIVE EXCLUSIVE TWO-CLAUDE MODULE OWNERSHIP — 2026-11-08
 
 **Current instruction: supersedes ALL earlier 35/2/3, 11/9/10/10, and previous original/newest Claude/Codex/ChatGPT module ownership maps in this file and in historical GitHub comments.** Latest source of truth: `registers/production-completion-ownership-40-v1.json`; execution brief in [GitHub Issue #175](https://github.com/exerateanalytical/synqoria/issues/175).

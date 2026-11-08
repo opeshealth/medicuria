@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useId,useRef,useState} from "react";
 import Link from "next/link";
 import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
  type ChainStatus,type IntegrityManifest} from "../../lib/audit/client";
@@ -36,7 +36,18 @@ const texts={
   status:"Status",version:"Version",review:"Review",busy:"Saving",success:"Action accepted by the service.",
   invalid:"Enter valid UUIDs, codes, ranges and a future expiry.",error:"Request rejected: ",
   warning:"Metadata only. Source attestations, legal holds and original clinical documents are controlled by independent institutional authorities.",
-  notProven:"Integrity checks do not establish a qualified digital signature or legal certification."
+  notProven:"Integrity checks do not establish a qualified digital signature or legal certification.",
+  placeHold:"Place legal hold",authorityRef:"Authority reference (order or case number)",rescind:"Rescind hold",
+  rescindConfirm:"Rescind this retention hold? The stream becomes eligible for retention review again. Rescission is recorded permanently and must be performed by a different person than the one who placed the hold.",
+  approveConfirm:"Record this decision? It is permanent and audited.",confirmTitle:"Confirm action",confirm:"Confirm",cancel:"Cancel",
+  provTitle:"Provenance search by subject",provSubject:"Opaque subject UUID",provRun:"Search provenance",
+  provEmpty:"No provenance events found for this subject in your facility.",sourceActor:"Source actor",
+  prevPage:"Previous page",nextPage:"Next page",page:"Page",
+  signedLabel:"Signed export object",
+  signedNOT_CONNECTED:"NOT CONNECTED. No signing service or qualified signature provider is configured. This manifest is a digest only and must not be presented as a signed or certified export.",
+  signedOther:"Unrecognised signing status; treat as not signed: ",clinicalExported:"Clinical data exported",
+  yes:"Yes",no:"No",invalidAuthority:"Authority reference must be 3 to 160 characters: letters, numbers or . _ : / -",
+  holdBlocks:"An active hold blocks disposal approval for its stream."
  },
  fr:{
   title:"Gouvernance de l'audit et des preuves",language:"Langue",refresh:"Actualiser",loading:"Chargement des preuves autorisées…",
@@ -59,19 +70,50 @@ const texts={
   status:"État",version:"Version",review:"Examiner",busy:"Enregistrement",success:"Action acceptée par le service.",
   invalid:"Vérifiez UUID, codes, plages et expiration future.",error:"Demande rejetée : ",
   warning:"Métadonnées uniquement. Attestations, mesures légales et documents cliniques demeurent sous contrôle des autorités institutionnelles indépendantes.",
-  notProven:"Les empreintes ne constituent pas une signature numérique qualifiée ou une certification légale."
+  notProven:"Les empreintes ne constituent pas une signature numérique qualifiée ou une certification légale.",
+  placeHold:"Poser un gel juridique",authorityRef:"Référence de l'autorité (ordonnance ou n° de dossier)",rescind:"Lever le gel",
+  rescindConfirm:"Lever ce gel de conservation ? Le flux redevient éligible à la révision de conservation. La levée est consignée définitivement et doit être faite par une autre personne que celle qui a posé le gel.",
+  approveConfirm:"Consigner cette décision ? Elle est définitive et journalisée.",confirmTitle:"Confirmer l'action",confirm:"Confirmer",cancel:"Annuler",
+  provTitle:"Recherche de provenance par sujet",provSubject:"UUID du sujet opaque",provRun:"Rechercher la provenance",
+  provEmpty:"Aucun événement de provenance pour ce sujet dans votre établissement.",sourceActor:"Acteur source",
+  prevPage:"Page précédente",nextPage:"Page suivante",page:"Page",
+  signedLabel:"Objet d'export signé",
+  signedNOT_CONNECTED:"NON CONNECTÉ. Aucun service de signature ni fournisseur de signature qualifiée n'est configuré. Ce manifeste est une simple empreinte et ne doit pas être présenté comme un export signé ou certifié.",
+  signedOther:"Statut de signature non reconnu ; considérer comme non signé : ",clinicalExported:"Données cliniques exportées",
+  yes:"Oui",no:"Non",invalidAuthority:"La référence doit comporter 3 à 160 caractères : lettres, chiffres ou . _ : / -",
+  holdBlocks:"Un gel actif bloque l'approbation d'élimination de son flux."
  }
 } as const;
 type Fields={
  streamId:string;subject:string;filter:string;purpose:string;recipient:string;
- fromSequence:string;toSequence:string;expiresAt:string;policy:string;reason:string
+ fromSequence:string;toSequence:string;expiresAt:string;policy:string;reason:string;
+ authorityRef:string;provSubject:string
 };
 const initial:Fields={streamId:"",subject:"",filter:"",purpose:"AUDIT_REVIEW",recipient:"REGULATOR",
- fromSequence:"1",toSequence:"1",expiresAt:"",policy:"REVIEW_REQUIRED",reason:"AUDIT_REQUEST"};
+ fromSequence:"1",toSequence:"1",expiresAt:"",policy:"REVIEW_REQUIRED",reason:"AUDIT_REQUEST",authorityRef:"",provSubject:""};
 function Field({label,value,onChange,type="text"}:{label:string;value:string;
  onChange:(text:string)=>void;type?:string}){
  return <label className={styles.field}>{label}<input value={value} type={type}
   onChange={event=>onChange(event.target.value)} autoComplete="off" spellCheck={false}/></label>;
+}
+type ProvRow={id:string;stream_id:string;sequence:number;source_id:string;source_actor:string;action:string;
+ outcome:string;payload_sha256:string;event_sha256:string;occurred_at:string};
+const PAGE=25;
+const authorityOk=(v:string)=>/^[A-Za-z0-9._:\/-]{3,160}$/.test(v);
+function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:string;title:string;yes:string;
+ no:string;onYes:()=>void;onNo:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null);
+ const id=useId();
+ useEffect(()=>{
+  const d=ref.current;if(!d)return;
+  if(open&&!d.open){if(typeof d.showModal==="function")d.showModal();else d.setAttribute("open","");}
+  if(!open&&d.open){if(typeof d.close==="function")d.close();else d.removeAttribute("open");}
+ },[open]);
+ return <dialog ref={ref} className={styles.dialog} aria-labelledby={id} onCancel={e=>{e.preventDefault();onNo();}}>
+  <h3 id={id}>{title}</h3><p>{message}</p>
+  <div className={styles.actions}><button type="button" autoFocus onClick={onNo}>{no}</button>
+   <button type="button" onClick={onYes}>{yes}</button></div>
+ </dialog>;
 }
 export function AuditWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useState<Locale>("en");
@@ -87,6 +129,13 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
+ const [holdPage,setHoldPage]=useState(0);
+ const [holdMore,setHoldMore]=useState(false);
+ const [prov,setProv]=useState<ProvRow[]|null>(null);
+ const [provPage,setProvPage]=useState(0);
+ const [provMore,setProvMore]=useState(false);
+ const [pending,setPending]=useState<{message:string;run:()=>void}|null>(null);
+ const [tried,setTried]=useState(false);
  const t=texts[lang];
  const labels=screens.find(s=>s.id===screen)!;
  const change=(field:keyof Fields)=>(v:string)=>setForm(x=>({...x,[field]:v}));
@@ -101,12 +150,12 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   if(collection==="events")setRecords(result.data as EventRow[]);
   else setRequests(result.data as RequestRow[]);
   if(screen==="M34-S05"){
-   const h=await call<HoldRow[]>("GET","retention/holds",{query:{limit:50}});
-   if(h.ok)setHolds(h.data);
+   const h=await call<HoldRow[]>("GET","retention/holds",{query:{limit:PAGE+1,offset:holdPage*PAGE}});
+   if(h.ok){setHolds(h.data.slice(0,PAGE));setHoldMore(h.data.length>PAGE);}
    else{setState(h.status===403?"forbidden":"error");setNotice(h.code);return;}
   }
   setState("ready");
- },[collection,screen]);
+ },[collection,screen,holdPage]);
  useEffect(()=>{void refresh();},[refresh]);
  const action=async(route:string,body:object)=>{
   if(busy)return;
@@ -150,6 +199,22 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   void action("exports",{streamId:form.streamId,purpose:form.purpose,recipient:form.recipient,
    fromSequence:from,toSequence:to,expiresAt:new Date(form.expiresAt).toISOString()});
  };
+ const searchProv=async(page:number)=>{
+  setTried(true);
+  if(!uuid.test(form.provSubject.trim())){setNotice(t.invalid);return;}
+  setBusy(true);
+  try{
+   const r=await call<ProvRow[]>("GET","subjects/"+form.provSubject.trim()+"/provenance",
+    {query:{limit:PAGE+1,offset:page*PAGE}});
+   if(r.ok){setProv(r.data.slice(0,PAGE));setProvMore(r.data.length>PAGE);setProvPage(page);setNotice("");}
+   else{setProv(null);setNotice(t.error+r.code.replaceAll("_"," "));}
+  }finally{setBusy(false);}
+ };
+ const placeHold=()=>{
+  setTried(true);
+  if(!uuid.test(form.streamId)||!code.test(form.reason)||!authorityOk(form.authorityRef)){setNotice(t.invalid);return;}
+  void action("retention/holds",{streamId:form.streamId,reason:form.reason,authorityRef:form.authorityRef});
+ };
  const requestRetention=()=>{
   if(!uuid.test(form.streamId)||!code.test(form.policy)||!code.test(form.reason)){
    setNotice(t.invalid);return;
@@ -160,7 +225,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   if(!selectedRequest){setNotice(t.noSelection);return;}
   if(!code.test(form.reason)){setNotice(t.invalid);return;}
   const route=(screen==="M34-S04"?"exports/":"retention/reviews/")+selectedRequest.id+"/review";
-  void action(route,{expectedVersion:selectedRequest.version,approve,reason:form.reason});
+  const body={expectedVersion:selectedRequest.version,approve,reason:form.reason};
+  setPending({message:t.approveConfirm,run:()=>void action(route,body)});
  };
  const viewManifest=async()=>{
   if(!selectedRequest||selectedRequest.status!=="APPROVED")return;
@@ -197,6 +263,33 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       <button type="button" disabled={busy} onClick={()=>void timeline()}>{t.timeline}</button>
       <button type="button" disabled={busy} onClick={()=>void verify()}>{t.verify}</button>
      </div></div>}
+    {screen==="M34-S03"&&<section aria-labelledby="prov-h">
+     <h3 id="prov-h">{t.provTitle}</h3>
+     <form noValidate onSubmit={e=>{e.preventDefault();void searchProv(0);}}>
+      <div className={styles.fields}>
+       <label className={styles.field}>{t.provSubject}
+        <input value={form.provSubject} onChange={e=>change("provSubject")(e.target.value)} autoComplete="off"
+         spellCheck={false} aria-invalid={tried&&!uuid.test(form.provSubject.trim())||undefined}/></label>
+      </div>
+      <button type="submit" disabled={busy}>{t.provRun}</button>
+     </form>
+     {prov&&(prov.length===0?<p className={styles.muted} role="status">{t.provEmpty}</p>:
+      <div className={styles.tableWrap}><table className={styles.table}>
+       <caption>{t.provTitle}</caption>
+       <thead><tr><th scope="col">{t.recorded}</th><th scope="col">{t.stream}</th><th scope="col">{t.sequence}</th>
+        <th scope="col">{t.action}</th><th scope="col">{t.outcome}</th><th scope="col">{t.sourceActor}</th>
+        <th scope="col">{t.hash}</th></tr></thead>
+       <tbody>{prov.map(r=><tr key={r.id}>
+        <td>{new Date(r.occurred_at).toLocaleString(lang)}</td><td><code>{r.stream_id.slice(0,8)}</code></td>
+        <td>{r.sequence}</td><td>{r.action}</td><td>{r.outcome}</td><td>{r.source_actor}</td>
+        <td><code>{r.event_sha256.slice(0,16)}…</code></td></tr>)}</tbody>
+      </table></div>)}
+     {prov&&<nav className={styles.actions} aria-label={t.page}>
+      <button type="button" disabled={busy||provPage===0} onClick={()=>void searchProv(provPage-1)}>{t.prevPage}</button>
+      <span aria-live="polite">{t.page} {provPage+1}</span>
+      <button type="button" disabled={busy||!provMore} onClick={()=>void searchProv(provPage+1)}>{t.nextPage}</button>
+     </nav>}
+    </section>}
     {chain&&<p className={chain.verified?styles.success:styles.error} role="status">
      {chain.verified?t.good:t.bad} ({chain.count})</p>}
     {eventList.length===0?<p className={styles.muted}>{t.none}</p>:
@@ -247,18 +340,50 @@ export function AuditWorkbench({screen}:{screen:Screen}){
       </div></>}
      {selectedRequest.status==="APPROVED"&&<button type="button" onClick={()=>void viewManifest()}>
       {t.manifest}</button>}
-     {manifest&&<div className={styles.details}><dl>{Object.entries(manifest).map(([k,v])=>
-      <div key={k}><dt>{k}</dt><dd><code>{String(v)}</code></dd></div>)}</dl></div>}
+     {manifest&&<div className={styles.details}>
+      <p className={manifest.signedObjectStatus==="NOT_CONNECTED"?styles.error:styles.alert} role="alert">
+       <strong>{t.signedLabel}: {manifest.signedObjectStatus}</strong>{" "}
+       {manifest.signedObjectStatus==="NOT_CONNECTED"?t.signedNOT_CONNECTED:t.signedOther+manifest.signedObjectStatus}</p>
+      <dl>
+       <div><dt>manifest SHA-256</dt><dd><code>{manifest.manifestSha256}</code></dd></div>
+       <div><dt>stream</dt><dd><code>{manifest.streamId}</code></dd></div>
+       <div><dt>{t.clinicalExported}</dt><dd>{manifest.clinicalDataExported?t.yes:t.no}</dd></div>
+       <div><dt>{t.expires}</dt><dd>{new Date(manifest.validUntil).toLocaleString(lang)}</dd></div>
+      </dl></div>}
     </div>}
    </div>}
    {screen==="M34-S05"&&<div className={styles.panel}>
     <h2>{t.holds}</h2><p className={styles.muted}>{t.noDelete}</p>
     <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.stream}</th><th>{t.reason}</th><th>{t.status}</th></tr></thead>
+     <caption>{t.holds}</caption>
+     <thead><tr><th scope="col">{t.stream}</th><th scope="col">{t.reason}</th><th scope="col">{t.authorityRef}</th>
+      <th scope="col">{t.status}</th><th scope="col">{t.review}</th></tr></thead>
      <tbody>{holds.map(h=><tr key={h.hold_id}>
-      <td><code>{h.stream_id.slice(0,16)}…</code></td><td>{h.reason}</td>
-      <td>{h.rescinded_at?t.holdEnded:t.holdActive}</td></tr>)}</tbody>
+      <td><code>{h.stream_id.slice(0,16)}…</code></td><td>{h.reason}</td><td>{h.authority_ref}</td>
+      <td>{h.rescinded_at?t.holdEnded:t.holdActive}</td>
+      <td>{!h.rescinded_at&&<button type="button" disabled={busy}
+       aria-label={t.rescind+" "+h.hold_id.slice(0,8)}
+       onClick={()=>setPending({message:t.rescindConfirm,
+        run:()=>void action("retention/holds/"+h.hold_id+"/rescind",{reason:form.reason})})}>{t.rescind}</button>}</td>
+     </tr>)}</tbody>
     </table></div>
+    <nav className={styles.actions} aria-label={t.page}>
+     <button type="button" disabled={busy||holdPage===0} onClick={()=>setHoldPage(holdPage-1)}>{t.prevPage}</button>
+     <span aria-live="polite">{t.page} {holdPage+1}</span>
+     <button type="button" disabled={busy||!holdMore} onClick={()=>setHoldPage(holdPage+1)}>{t.nextPage}</button>
+    </nav>
+    <p className={styles.muted}>{t.holdBlocks}</p>
+    <h3>{t.placeHold}</h3>
+    <form noValidate onSubmit={e=>{e.preventDefault();placeHold();}}>
+     <div className={styles.fields}>
+      <Field label={t.stream} value={form.streamId} onChange={change("streamId")}/>
+      <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
+      <label className={styles.field}>{t.authorityRef}
+       <input value={form.authorityRef} onChange={e=>change("authorityRef")(e.target.value)} autoComplete="off"
+        spellCheck={false} aria-invalid={tried&&!authorityOk(form.authorityRef)||undefined}/>
+       {tried&&!authorityOk(form.authorityRef)&&<span className={styles.error}>{t.invalidAuthority}</span>}</label>
+     </div><button type="submit" disabled={busy}>{t.placeHold}</button>
+    </form>
     <h3>{t.retention}</h3>
     <form onSubmit={e=>{e.preventDefault();requestRetention();}}>
      <div className={styles.fields}>
@@ -284,6 +409,8 @@ export function AuditWorkbench({screen}:{screen:Screen}){
    </div>}
   </>}
   {notice&&state==="ready"&&<p className={styles.alert} role="status" aria-live="polite">{notice}</p>}
+  <Confirm open={pending!==null} message={pending?.message||""} title={t.confirmTitle} yes={t.confirm} no={t.cancel}
+   onNo={()=>setPending(null)} onYes={()=>{const p=pending;setPending(null);p?.run();}}/>
   <p className={styles.footer}>{t.notProven} {t.noDelete}</p>
  </section>;
 }

@@ -97,7 +97,31 @@ const m25Reads=new RegExp("^M25/transport/(?:board|trips/"+uuid+"/timeline)$");
 extraGet.push(m25Reads);
 extraLimited.push(m25Reads);
 extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
+// M25 execution and exceptions: driver dispatch response, trip event log, exception raise/resolve/list. Costs, utilization and the GPS callback are NOT proxied.
+const m25Trip="^M25/transport/trips/"+uuid+"/";
+const m25Writes=new RegExp(m25Trip+"(?:dispatch-response|events|exceptions)$|^M25/transport/exceptions/"+uuid+"/resolve$");
+const m25ExtraReads=new RegExp(m25Trip+"events$|^M25/transport/exceptions$");
+extraGet.push(m25ExtraReads);
+extraLimited.push(m25ExtraReads);
+extraPost.push(m25Writes);
+extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],validate:(sp,url)=>{
+ const st=sp.get("state"),trip=sp.get("tripId");
+ if(st!==null){if(!/^(?:OPEN|CLOSED|ALL)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ if(trip!==null){if(!new RegExp("^"+uuid+"$").test(trip))return "invalid_filter";url.searchParams.set("tripId",trip);}
+ return null;
+}});
 // ===== proxy slot M25 end =====
+// ===== proxy slot M29 begin =====
+// M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
+const m29InForce=/^M29\/publications\/in-force$/;
+extraGet.push(m29InForce);
+// ===== proxy slot M29 end =====
+// ===== proxy slot M31 begin =====
+// M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
+const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
+extraGet.push(m31Retention);
+extraLimited.push(m31Retention);
+// ===== proxy slot M31 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

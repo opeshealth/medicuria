@@ -7,7 +7,7 @@ const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [`devices/${uuid}/cursor`, `sync/batches/${uuid}/receipt`, "status", "devices", "heads", "contracts", "commands", `commands/${uuid}`, "conflicts", `conflicts/${uuid}`, "transfers", "reconciliations"].map(re);
 const POST_ROUTES = [
- "devices", "sync/batches", `devices/${uuid}/revocation`, `conflicts/${uuid}/resolution`, "transfers", `transfers/${uuid}/freeze`, `transfers/${uuid}/fence`,
+ "devices", "sync/batches", `devices/${uuid}/revocation`, `devices/${uuid}/enrollment-verification`, `devices/${uuid}/enrollment-reissue`, `conflicts/${uuid}/resolution`, "transfers", `transfers/${uuid}/freeze`, `transfers/${uuid}/fence`,
  `transfers/${uuid}/decision`, `transfers/${uuid}/completion`, `transfers/${uuid}/abort`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {

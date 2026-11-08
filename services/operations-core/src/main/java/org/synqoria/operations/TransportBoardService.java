@@ -38,13 +38,16 @@ public final class TransportBoardService {
    return jdbc.queryForList(
     "SELECT * FROM ("+
     "SELECT 'AUDIT' AS source,action AS kind,to_status AS detail,actor_id,occurred_at AS at,item_version AS version FROM synqoria_operations.audit_events "+
-    " WHERE cell_id=? AND facility_id=? AND item_id=? AND module_id='M25' AND action NOT IN('DISPATCH_ACCEPTED','DISPATCH_REJECTED','TRIP_COST_REFERENCE_RECORDED') "+
+    " WHERE cell_id=? AND facility_id=? AND item_id=? AND module_id='M25' AND action NOT IN('DISPATCH_ACCEPTED','DISPATCH_REJECTED','TRIP_COST_REFERENCE_RECORDED','EXCEPTION_RAISED','EXCEPTION_RESOLVED','EXCEPTION_DISMISSED') "+
     "UNION ALL SELECT 'DISPATCH_RESPONSE',decision,coalesce(reason,''),driver_id,responded_at,NULL FROM synqoria_operations.transport_dispatch_responses "+
     " WHERE cell_id=? AND facility_id=? AND trip_ref=? "+
     "UNION ALL SELECT 'TRANSFER_PROOF',proof_kind,CASE WHEN revoked_at IS NOT NULL THEN 'REVOKED' WHEN valid_until<=clock_timestamp() THEN 'EXPIRED' ELSE 'VALID' END,approver_id,created_at,expected_version "+
     " FROM synqoria_operations.transport_transfer_proofs WHERE cell_id=? AND facility_id=? AND trip_ref=? "+
+    "UNION ALL SELECT 'EXCEPTION',kind,detail,raised_by,raised_at,item_version FROM synqoria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND trip_ref=? "+
+    "UNION ALL SELECT 'EXCEPTION_RESOLUTION',r.outcome,r.note,r.resolved_by,r.resolved_at,NULL FROM synqoria_operations.transport_exception_resolutions r "+
+    " JOIN synqoria_operations.transport_exceptions e ON e.exception_id=r.exception_id WHERE e.cell_id=? AND e.facility_id=? AND e.trip_ref=? "+
     ") x ORDER BY at,source,kind LIMIT ?",
-    a.cell(),a.facility(),tripId,a.cell(),a.facility(),tripId,a.cell(),a.facility(),tripId,limit);
+    a.cell(),a.facility(),tripId,a.cell(),a.facility(),tripId,a.cell(),a.facility(),tripId,a.cell(),a.facility(),tripId,a.cell(),a.facility(),tripId,limit);
   });
  }
 }

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "synqoria.acceptance.v1",
+  "sourceAuthority": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+    "registers/canonical-modules.json",
+    "registers/canonical-screens.json"
+  ],
+  "moduleCount": 40,
+  "canonicalScreenCount": 261,
+  "moduleScreenCount": 249,
+  "sharedScreenCount": 12,
+  "coverageCompleteness": "not_verified",
+  "hospitalProductionRelease": "DENIED",
+  "gates": [
+    {
+      "id": "functional",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling"
+    },
+    {
+      "id": "api",
+      "description": "Authenticated real API behavior and OpenAPI contract parity"
+    },
+    {
+      "id": "database",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests"
+    },
+    {
+      "id": "web",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility"
+    },
+    {
+      "id": "native",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review"
+    },
+    {
+      "id": "security",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests"
+    },
+    {
+      "id": "reliability",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery"
+    },
+    {
+      "id": "integration",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests"
+    },
+    {
+      "id": "reports",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output"
+    },
+    {
+      "id": "operations",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore"
+    },
+    {
+      "id": "clinical",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable"
+    }
+  ],
+  "evidenceRules": {
+    "required": [
+      "requirementId",
+      "commitSha",
+      "command",
+      "result",
+      "artifactUrl",
+      "reviewer",
+      "environment"
+    ],
+    "acceptedResults": [
+      "passed"
+    ]
+  },
+  "note": "Gates must be supplemented by exhaustive module-specific requirements. Source existence and CI success do not establish acceptance."
+}

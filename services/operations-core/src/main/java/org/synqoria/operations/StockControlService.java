@@ -41,10 +41,12 @@ public final class StockControlService {
  /** The M22 stock item must exist in the actor scope (RLS) and be a STOCK_ITEM. */
  private Map<String,Object> stockItem(UUID id){
   if(id==null)throw new WorkflowViolation("not_found");
-  var rows=jdbc.queryForList("SELECT record_type,status,version FROM synqoria_operations.items "+
+  var rows=jdbc.queryForList("SELECT record_type,status,version,fields->>'medication' AS med,fields->>'stockClass' AS cls "+
+   "FROM synqoria_operations.items "+
    "WHERE id=? AND module_id='M22' FOR SHARE",id);
   if(rows.size()!=1)throw new WorkflowViolation("not_found");
   if(!"STOCK_ITEM".equals(rows.getFirst().get("record_type")))throw new WorkflowViolation("record_type_denied");
+  org.synqoria.operations.domain.StockClassGuard.checkStored((String)rows.getFirst().get("med"),(String)rows.getFirst().get("cls"));
   return rows.getFirst();
  }
  private void audit(OperationWorkflow.Actor actor,UUID item,String action,UUID command,String digestSource){
