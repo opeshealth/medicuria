@@ -40,6 +40,9 @@ public class NotificationConfig {
   }
   return new ProviderSignatures(Optional.of(new ProviderSignature(keys,Duration.ofMinutes(5))));
  }
+ @Bean TransportTrackingService transportTrackingService(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){
+  return new TransportTrackingService(store,jdbc,json,Clock.systemUTC());
+ }
  @Bean NotificationDeliveryService notificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,
   OperationsConnectorService connector,NotificationDispatcher dispatcher,NotificationRetryPolicy retry,
   NotificationRateLimiter limiter,JsonMapper json,
