@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:00:31+00:00",
-  "mainShaInspected": "3ed3eb0f07d7a1959e5fd101bc0156e52b297a55",
+  "generatedAtUtc": "2026-11-08T09:02:55+00:00",
+  "mainShaInspected": "1285e89cb95682d7237a1ec1d7197221e2ee9642",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -239,6 +239,14 @@
       "title": "M17: Specialty clinical packages - episode service, maker-checker config, S01-S04 screens",
       "head": "5bff58ec273e1292ffe7ea6f259704b00025f083",
       "branch": "work/claude3-m17-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 283,
+      "title": "fix(web): invalid UTF-8 byte in OperationsWorkbench.tsx breaks the web build",
+      "head": "e02094d4210e7aef84c94391c1bc21589f6eba4e",
+      "branch": "work/fix-workbench-utf8-2026-11-08",
       "base": "main",
       "draft": false
     }
