@@ -1,0 +1,25 @@
+server:
+  port: ${SYNQORIA_PORTAL_PORT:8118}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+spring:
+  application:
+    name: synqoria-portal-core
+  datasource:
+    url: ${SYNQORIA_PORTAL_JDBC_URL}
+    username: ${SYNQORIA_PORTAL_DB_USERNAME}
+    password: ${SYNQORIA_PORTAL_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+      connection-timeout: 5000
+  sql:
+    init:
+      mode: never
+synqoria:
+  portal:
+    issuer: ${SYNQORIA_PORTAL_OIDC_ISSUER}
+    audience: ${SYNQORIA_PORTAL_OIDC_AUDIENCE}
+    db-runtime-role: ${SYNQORIA_PORTAL_DB_RUNTIME_ROLE:synqoria_portal_runtime}

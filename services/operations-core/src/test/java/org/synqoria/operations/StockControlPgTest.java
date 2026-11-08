@@ -45,7 +45,7 @@ final class StockControlPgTest {
   UUID id=UUID.randomUUID();
   admin().update("INSERT INTO synqoria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
    "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,?::jsonb)",id,cell,facility,maker,maker,
-   "{\"title\":\"synthetic "+sku+"\",\"sku\":\""+sku+"\",\"unit\":\"box\"}");
+   "{\"title\":\"synthetic "+sku+"\",\"sku\":\""+sku+"\",\"unit\":\"box\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   return id;
  }
  void balance(UUID item,String lot,String bin,long onHand,long reserved){
@@ -283,5 +283,74 @@ final class StockControlPgTest {
   assertEquals(1,s.returnsNeedingReview(w,50).size());
   assertEquals(0,s.returnsNeedingReview(new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m22:read")),50).size());
   assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs()).update("UPDATE synqoria_operations.stock_custody_records SET unit_ref='X'"));
+ }
+
+ // ---- medication boundary guard (fail closed; no pharmacy classification is defined) ----
+ static String code(Runnable r){try{r.run();return "NO_EXCEPTION";}catch(WorkflowViolation e){return e.getMessage();}}
+ /** Simulates a row that pre-dates the guard (migration time rows are never re-validated). */
+ UUID legacyItem(String fieldsJson){
+  UUID id=UUID.randomUUID();var a=admin();
+  a.execute("ALTER TABLE synqoria_operations.items DISABLE TRIGGER m22_guard_item");
+  try{a.update("INSERT INTO synqoria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,?::jsonb)",id,cell,facility,maker,maker,fieldsJson);}
+  finally{a.execute("ALTER TABLE synqoria_operations.items ENABLE TRIGGER m22_guard_item");}
+  return id;
+ }
+ @Test void registrationRequiresClosedListClassAndRefusesMedicationWithStableCodes(){
+  ready();var st=store();var creator=actor(maker,"m22:create","m22:read");
+  java.util.function.Function<Map<String,Object>,String> reg=f->code(()->st.create(creator,"M22",
+   new OperationsApi.NewItem("STOCK_ITEM",f,UUID.randomUUID())));
+  assertEquals("m22_stock_class_required",reg.apply(Map.of("title","x","sku","G-1")));
+  assertEquals("m22_medication_item_refused",reg.apply(Map.of("title","x","sku","G-2","stockClass","GENERAL_SUPPLIES","medication",true)));
+  assertEquals("m22_medication_item_refused",reg.apply(Map.of("title","x","sku","G-3","stockClass","MEDICAL_GASES")));
+  assertEquals("m22_medication_item_refused",reg.apply(Map.of("title","x","sku","G-4","stockClass","syringes")));
+  assertEquals("m22_stock_class_not_allowed",reg.apply(Map.of("title","x","sku","G-5","stockClass","TOYS")));
+  assertEquals("m22_stock_class_not_allowed",reg.apply(Map.of("title","x","sku","G-6","stockClass","general_supplies")));
+  assertEquals("NO_EXCEPTION",reg.apply(Map.of("title","x","sku","G-7","stockClass","LINEN","medication",false)));
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.items WHERE fields->>'sku' IN('G-1','G-2','G-3','G-4','G-5','G-6')",Long.class));
+ }
+ @Test void receiptReserveIssueAndTransferOfAFlaggedStoredItemAreRefusedAndNothingIsPosted(){
+  ready();var st=store();var w=actor(maker,"m22:receive","m22:reserve","m22:issue","m22:read");
+  UUID flagged=legacyItem("{\"title\":\"legacy\",\"sku\":\"LEG-MED\",\"medication\":true}");
+  balance(flagged,"L1","B1",5,0);
+  for(String mv:List.of("RECEIVE","RESERVE","ISSUE")){
+   assertEquals("m22_medication_item_refused",code(()->st.moveStock(w,flagged,
+    new OperationsStore.StockMovementRequest(mv,"L1","B1",1,"REF-"+mv,1,UUID.randomUUID()))),mv);
+  }
+  assertEquals("m22_medication_item_refused",code(()->svc().transfer(actor(maker,"m22:transfer","m22:read"),flagged,
+   new StockControlService.TransferRequest("L1","B1","B2",1,"XFER-1",UUID.randomUUID()))));
+  UUID classed=legacyItem("{\"title\":\"legacy2\",\"sku\":\"LEG-IV\",\"stockClass\":\"IV_FLUIDS\"}");
+  balance(classed,"L1","B1",5,0);
+  assertEquals("m22_medication_item_refused",code(()->st.moveStock(w,classed,
+   new OperationsStore.StockMovementRequest("RECEIVE","L1","B1",1,"REF-IV",1,UUID.randomUUID()))));
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.stock_movements WHERE item_id IN(?,?)",Long.class,flagged,classed));
+  assertEquals(5L,onHand(flagged,"L1","B1"));
+ }
+ @Test void preExistingClasslessItemDefaultsSafeAndStillMoves(){
+  ready();var st=store();var w=actor(maker,"m22:reserve","m22:read");
+  UUID legacy=legacyItem("{\"title\":\"legacy\",\"sku\":\"LEG-OK\",\"unit\":\"box\"}");
+  balance(legacy,"L1","B1",5,0);
+  var b=st.moveStock(w,legacy,new OperationsStore.StockMovementRequest("RESERVE","L1","B1",3,"RES-LEG",1,UUID.randomUUID()));
+  assertEquals(3L,b.reserved());
+ }
+ @Test void databaseTriggersRefuseEvenWithoutTheServiceLayer(){
+  ready();var a=admin();
+  String ins="INSERT INTO synqoria_operations.items (id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,?::jsonb)";
+  for(var c:Map.of("{\"title\":\"a\"}","m22_stock_class_required","{\"title\":\"a\",\"stockClass\":\"PHARMACY_STORE\"}","m22_medication_item_refused",
+    "{\"title\":\"a\",\"stockClass\":\"TOYS\"}","m22_stock_class_not_allowed",
+    "{\"title\":\"a\",\"stockClass\":\"LINEN\",\"medication\":\"true\"}","m22_medication_item_refused").entrySet()){
+   var ex=assertThrows(org.springframework.dao.DataAccessException.class,()->a.update(ins,UUID.randomUUID(),cell,facility,maker,maker,c.getKey()));
+   assertTrue(ex.getMessage().contains(c.getValue()),c.getValue()+" <- "+ex.getMessage());
+  }
+  UUID ok=stock("DB-OK");
+  var upd=assertThrows(org.springframework.dao.DataAccessException.class,()->a.update(
+   "UPDATE synqoria_operations.items SET fields=fields||'{\"medication\":true}'::jsonb WHERE id=?",ok));
+  assertTrue(upd.getMessage().contains("m22_medication_item_refused"));
+  // ledger trigger: a row for an item that became medication-flagged out of band cannot be journaled
+  UUID dirty=legacyItem("{\"title\":\"d\",\"sku\":\"DIRTY\",\"medication\":true}");
+  var mv=assertThrows(org.springframework.dao.DataAccessException.class,()->a.update(
+   "INSERT INTO synqoria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code) VALUES(?,?,?,?,'L','B','RECEIVE',1,?,?,'R')",
+   UUID.randomUUID(),cell,facility,dirty,maker,UUID.randomUUID()));
+  assertTrue(mv.getMessage().contains("m22_medication_item_refused"));
  }
 }

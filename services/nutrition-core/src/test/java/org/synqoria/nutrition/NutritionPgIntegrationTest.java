@@ -67,7 +67,7 @@ class NutritionPgIntegrationTest {
   runtimeDs=rds;
   clock=new MutableClock();
   JdbcTemplate jdbc=new JdbcTemplate(rds);
-  db=new Db(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_nutrition_runtime",24,"UTC");
+  db=new Db(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_nutrition_runtime",24,120,"UTC");
   Safety safety=new Safety(db);
   orders=new OrderService(db);production=new ProductionService(db,safety);delivery=new DeliveryService(db,safety);
   worklist=new WorklistService(db,safety);
@@ -541,9 +541,9 @@ class NutritionPgIntegrationTest {
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='PUBLIC' AND table_schema='synqoria_nutrition'",Long.class));
   // an owner-level or BYPASSRLS login is refused by the service
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);
-  Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"synqoria_nutrition_runtime",24,"UTC");
+  Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"synqoria_nutrition_runtime",24,120,"UTC");
   assertEquals("database_role_denied",code(()->new OrderService(bad).get(clinician,UUID.randomUUID())));
-  assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres",24,"UTC"));
+  assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres",24,120,"UTC"));
   // runtime principal cannot rewrite history even in its own scope
   try(Connection c=runtimeDs.getConnection()){
    c.setAutoCommit(false);
@@ -611,5 +611,182 @@ class NutritionPgIntegrationTest {
   ok(orders.feedAllergies(integrator,k(),p1,a));
   Reply again=orders.feedAllergies(integrator,k(),p1,a); // same source event, new key: applied once
   assertEquals("already_applied",body(again).get("status"));
+ }
+ // ------------------------------------------------------------------ persisted expiry (sweep)
+ static Actor sweeperOf(UUID cell,UUID facility){return actor(UUID.randomUUID(),cell,facility,Perm.ORDER_EXPIRE);}
+ /** admitted patient with a fresh allergy snapshot and an APPROVED order that ends in `hours` hours. */
+ UUID windowedOrder(String label,int hours){
+  UUID p=UUID.randomUUID();
+  patient(p,label,"W1","B"+(10+Math.abs(label.hashCode()%80)));allergies(p,1);
+  OrderService.OrderRequest r=new OrderService.OrderRequest(p,UUID.randomUUID(),"REGULAR","NORMAL",List.of(),List.of(),
+   List.of("BREAKFAST","LUNCH","DINNER"),"synthetic",clock.instant().minusSeconds(60),clock.instant().plus(Duration.ofHours(hours)));
+  Map<String,Object> o=body(ok(orders.prescribe(clinician,k(),r)));
+  return id(body(ok(orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(ver(o),"checked")))));
+ }
+ long audits(UUID order,String action){
+  return admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.audit_events WHERE aggregate_id=? AND action=?",Long.class,order,action);
+ }
+
+ @Test void expirySweepPersistsExpiredOnceWithAuditOutboxAndHoldsMeals(){
+  baseline();
+  UUID windowed=windowedOrder("SYNTHETIC-PATIENT-W",2);
+  Actor sweeper=sweeperOf(cell,facility);
+  // nothing is due yet: nothing changes
+  assertEquals(0,((Number)body(ok(orders.expireDue(sweeper,k(),null))).get("expired")).intValue());
+  assertEquals("APPROVED",status("dietary_orders",windowed));
+  // a meal on the windowed order is planned and dispatch-approved, then the window ends
+  Map<String,Object> batch=dispatchedBatch();
+  UUID wp=admin.queryForObject("SELECT patient_ref FROM synqoria_nutrition.dietary_orders WHERE id=?",UUID.class,windowed);
+  UUID meal=mealOf(batch,wp);
+  clock.now=clock.now.plus(Duration.ofHours(3));
+  // read-time gate already fails closed BEFORE any sweep ran, and the stored state is still APPROVED
+  assertEquals("APPROVED",status("dietary_orders",windowed));
+  List<String> before=db.scoped(approver,()->new Safety(db).check(approver,wp,windowed,null,DAY,MealType.LUNCH,false));
+  assertTrue(before.contains("DIET_EXPIRED"),before.toString());
+  UUID key=k();
+  Reply first=ok(orders.expireDue(sweeper,key,new OrderService.SweepRequest(50)));
+  assertEquals(1,((Number)body(first).get("expired")).intValue());
+  assertEquals("EXPIRED",status("dietary_orders",windowed));
+  assertEquals(1L,audits(windowed,"EXPIRE"));
+  assertEquals("EFFECTIVE_WINDOW_ENDED",admin.queryForObject("SELECT status_reason FROM synqoria_nutrition.dietary_orders WHERE id=?",String.class,windowed));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.outbox WHERE aggregate_id=? AND event_type='m26.order.expire'",Long.class,windowed));
+  assertEquals("HELD",status("meal_services",meal));
+  assertEquals("ORDER_EXPIRED",admin.queryForObject("SELECT hold_reason FROM synqoria_nutrition.meal_services WHERE id=?",String.class,meal));
+  // orders without an end date and other patients are untouched
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.dietary_orders WHERE status='APPROVED'",Long.class));
+  // idempotent: same key replays the stored reply; a new key expires nothing and writes nothing
+  Reply replay=orders.expireDue(sweeper,key,new OrderService.SweepRequest(50));
+  assertEquals(body(first).get("orderIds"),body(replay).get("orderIds"));
+  assertEquals(0,((Number)body(ok(orders.expireDue(sweeper,k(),new OrderService.SweepRequest(50)))).get("expired")).intValue());
+  assertEquals(1L,audits(windowed,"EXPIRE"));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.outbox WHERE aggregate_id=? AND event_type='m26.order.expire'",Long.class,windowed));
+  assertEquals("idempotency_collision",code(()->orders.expireDue(sweeper,key,new OrderService.SweepRequest(7))));
+  // read-time still blocks after persistence (EXPIRED status)
+  List<String> after=db.scoped(approver,()->new Safety(db).check(approver,wp,windowed,null,DAY,MealType.LUNCH,false));
+  assertTrue(after.contains("DIET_EXPIRED"),after.toString());
+  // EXPIRED is terminal: it cannot be revoked/cancelled or re-approved
+  Map<String,Object> cur=body(new Reply(200,orders.get(approver,windowed)));
+  assertEquals("invalid_transition",code(()->orders.revoke(clinician,k(),windowed,new OrderService.TransitionRequest(ver(cur),"late"))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_nutrition.dietary_orders SET status='APPROVED' WHERE id=?",windowed));
+ }
+
+ @Test void expirySweepIsPermissionedScopedAndBounded(){
+  baseline();
+  UUID windowed=windowedOrder("SYNTHETIC-PATIENT-S",1);
+  clock.now=clock.now.plus(Duration.ofHours(2));
+  assertEquals("permission_denied",code(()->orders.expireDue(clinician,k(),null)));
+  assertEquals("permission_denied",code(()->orders.expireDue(planner,k(),null)));
+  assertEquals("idempotency_key_required",code(()->orders.expireDue(sweeperOf(cell,facility),null,null)));
+  assertEquals("invalid_limit",code(()->orders.expireDue(sweeperOf(cell,facility),k(),new OrderService.SweepRequest(0))));
+  assertEquals("invalid_limit",code(()->orders.expireDue(sweeperOf(cell,facility),k(),new OrderService.SweepRequest(501))));
+  // another facility / cell cannot expire this facility's orders (forced RLS)
+  assertEquals(0,((Number)body(ok(orders.expireDue(sweeperOf(cell,UUID.randomUUID()),k(),null))).get("expired")).intValue());
+  assertEquals(0,((Number)body(ok(orders.expireDue(sweeperOf(UUID.randomUUID(),facility),k(),null))).get("expired")).intValue());
+  assertEquals("APPROVED",status("dietary_orders",windowed));
+  // the batch limit bounds one call and `remaining` reports the rest
+  UUID w2=windowedOrder("SYNTHETIC-PATIENT-S2",1);   // created after the clock moved: still in future, so not due
+  assertEquals("APPROVED",status("dietary_orders",w2));
+  Map<String,Object> one=body(ok(orders.expireDue(sweeperOf(cell,facility),k(),new OrderService.SweepRequest(1))));
+  assertEquals(1,((Number)one.get("expired")).intValue());
+  assertEquals(0L,((Number)one.get("remaining")).longValue());
+  assertEquals("EXPIRED",status("dietary_orders",windowed));
+ }
+
+ @Test void concurrentSweepsExpireEachOrderExactlyOnce() throws Exception{
+  baseline();
+  List<UUID> due=new ArrayList<>();
+  for(int i=0;i<6;i++)due.add(windowedOrder("SYNTHETIC-PATIENT-C"+i,1));
+  clock.now=clock.now.plus(Duration.ofHours(2));
+  int n=8;ExecutorService pool=Executors.newFixedThreadPool(n);CyclicBarrier gate=new CyclicBarrier(n);
+  List<Future<Integer>> fs=new ArrayList<>();
+  for(int i=0;i<n;i++)fs.add(pool.submit(()->{gate.await();
+   return ((Number)body(ok(orders.expireDue(sweeperOf(cell,facility),k(),new OrderService.SweepRequest(3)))).get("expired")).intValue();}));
+  int total=0;for(Future<Integer> f:fs)total+=f.get(60,TimeUnit.SECONDS);
+  pool.shutdown();
+  // each call is bounded to 3, so a final sweep finishes whatever the contention left
+  total+=((Number)body(ok(orders.expireDue(sweeperOf(cell,facility),k(),null))).get("expired")).intValue();
+  assertEquals(6,total);
+  for(UUID o:due){assertEquals("EXPIRED",status("dietary_orders",o));assertEquals(1L,audits(o,"EXPIRE"));}
+ }
+
+ @Test void sweepRacingRevokeProducesExactlyOneTerminalTransition() throws Exception{
+  baseline();
+  UUID windowed=windowedOrder("SYNTHETIC-PATIENT-R",1);
+  long v=((Number)admin.queryForObject("SELECT version FROM synqoria_nutrition.dietary_orders WHERE id=?",Long.class,windowed)).longValue();
+  clock.now=clock.now.plus(Duration.ofHours(2));
+  ExecutorService pool=Executors.newFixedThreadPool(2);CyclicBarrier gate=new CyclicBarrier(2);
+  Future<String> rev=pool.submit(()->{gate.await();try{return "REV"+orders.revoke(clinician,k(),windowed,new OrderService.TransitionRequest(v,"race")).status();}catch(Violation x){return x.code();}});
+  Future<String> sw=pool.submit(()->{gate.await();return "SWP"+orders.expireDue(sweeperOf(cell,facility),k(),null).status();});
+  String r1=rev.get(30,TimeUnit.SECONDS),r2=sw.get(30,TimeUnit.SECONDS);pool.shutdown();
+  assertEquals("SWP200",r2);
+  String finalStatus=status("dietary_orders",windowed);
+  assertTrue(finalStatus.equals("REVOKED")||finalStatus.equals("EXPIRED"),finalStatus);
+  assertEquals(1L,audits(windowed,"REVOKE")+audits(windowed,"EXPIRE"),r1+" "+finalStatus);
+  if(finalStatus.equals("EXPIRED"))assertTrue(r1.equals("stale_version")||r1.equals("invalid_transition"),r1);
+ }
+
+ // ------------------------------------------------------------------ print data models (HT-REH-001 / HT-REH-002)
+ @SuppressWarnings("unchecked")
+ static Map<String,Map<String,Object>> bindings()throws Exception{
+  Path f=Path.of("..","..","apps","web","app","ui","printables","data-bindings-m26.json");
+  Map<String,Object> doc=(Map<String,Object>)JsonMapper.builder().build().readValue(Files.readString(f),Object.class);
+  Map<String,Map<String,Object>> out=new HashMap<>();
+  for(Object b:(List<Object>)doc.get("bindings")){Map<String,Object> m=(Map<String,Object>)b;out.put((String)m.get("templateId"),(Map<String,Object>)m.get("fields"));}
+  return out;
+ }
+ @SuppressWarnings("unchecked")
+ static Set<String> labels(Map<String,Object> model){
+  Set<String> out=new TreeSet<>();
+  for(Object s:(List<Object>)model.get("sections"))for(Object f:(List<Object>)((Map<String,Object>)s).get("fields"))out.add((String)((Map<String,Object>)f).get("label"));
+  return out;
+ }
+ void assertSampleOnly(Map<String,Object> model,String template){
+  assertEquals(template,model.get("templateId"));
+  assertEquals("BLANK_SPECIMEN_UNAPPROVED",model.get("templateStatus"));
+  assertEquals("SAMPLE_ONLY",model.get("watermark"));
+  assertEquals(Boolean.FALSE,model.get("issuable"));
+  List<?> b=(List<?>)model.get("blockers");
+  assertTrue(b.contains("templateApprovalNotRecorded")&&b.contains("clinicalApproval")&&b.contains("legalReviewNotRecorded")&&b.contains("productionIssuanceServiceNotImplemented"),b.toString());
+ }
+
+ @Test void dietOrderPrintModelIsBoundToTheCatalogAndNeverIssuable()throws Exception{
+  baseline();
+  UUID order=admin.queryForObject("SELECT id FROM synqoria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",UUID.class,p1);
+  PrintService print=new PrintService(db,new Safety(db));
+  Map<String,Object> model=print.dietOrder(approver,order);
+  assertSampleOnly(model,"HT-REH-001");
+  assertEquals(bindings().get("HT-REH-001").keySet(),labels(model));
+  assertTrue(model.toString().contains("PEANUT"));
+  assertFalse(model.toString().contains("ORDER_NOT_CURRENT_APPROVED"));
+  // a field M26 does not hold is explicit, not invented
+  assertTrue(model.toString().contains("NOT_HELD_BY_M26"));
+  // a non-current order is flagged and still not issuable
+  ok(orders.revoke(clinician,k(),order,new OrderService.TransitionRequest(2,"synthetic")));
+  Map<String,Object> revoked=print.dietOrder(approver,order);
+  assertSampleOnly(revoked,"HT-REH-001");
+  assertTrue(((List<?>)revoked.get("blockers")).contains("ORDER_NOT_CURRENT_APPROVED:REVOKED"));
+  // permission and scope
+  assertEquals("permission_denied",code(()->print.dietOrder(porter,order)));
+  assertEquals("not_found",code(()->print.dietOrder(actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.ORDER_READ),order)));
+  assertEquals("not_found",code(()->print.dietOrder(approver,UUID.randomUUID())));
+ }
+
+ @Test void trayPrintModelIsBoundShowsSafetyBlocksAndRespectsScope()throws Exception{
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p1);
+  Map<String,Object> t=loadTray(meal,"TRAY-0001");
+  PrintService print=new PrintService(db,new Safety(db));
+  Map<String,Object> model=print.trayVerification(porter,id(t));
+  assertSampleOnly(model,"HT-REH-002");
+  assertEquals(bindings().get("HT-REH-002").keySet(),labels(model));
+  assertTrue(model.toString().contains("SYNTHETIC-PATIENT-001")&&model.toString().contains("TRAY-0001"));
+  assertFalse(((List<?>)model.get("blockers")).stream().anyMatch(x->x.toString().startsWith("SAFETY:")));
+  // a safety block is carried into the model
+  allergies(p1,2,"PEANUT","SHELLFISH");
+  Map<String,Object> blocked=print.trayVerification(porter,id(t));
+  assertSampleOnly(blocked,"HT-REH-002");
+  assertTrue(((List<?>)blocked.get("blockers")).stream().anyMatch(x->x.toString().startsWith("SAFETY:")),blocked.get("blockers").toString());
+  assertEquals("permission_denied",code(()->print.trayVerification(clinician,id(t))));
+  assertEquals("not_found",code(()->print.trayVerification(actor(UUID.randomUUID(),cell,UUID.randomUUID(),Perm.DELIVERY_READ),id(t))));
  }
 }

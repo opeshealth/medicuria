@@ -31,10 +31,10 @@ public final class Domain {
    DISPATCH_APPROVE="m26:dispatch_approve", SUBST_PROPOSE="m26:subst_propose", SUBST_DECIDE="m26:subst_decide",
    DELIVERY_READ="m26:delivery_read", DELIVERY_RECORD="m26:delivery_record", ACK_RECORD="m26:ack_record",
    INCIDENT_ESCALATE="m26:incident_escalate", INCIDENT_RESOLVE="m26:incident_resolve",
-   CLINICAL_FEED="m26:clinical_feed";
+   CLINICAL_FEED="m26:clinical_feed", ORDER_EXPIRE="m26:order_expire";
   public static final Set<String> ALL=Set.of(WORKLIST_READ,ORDER_READ,ORDER_PRESCRIBE,ORDER_AMEND,ORDER_APPROVE,
    ORDER_CANCEL,ORDER_REVOKE,PLAN_MANAGE,PLAN_RELEASE,PREP_RECORD,DISPATCH_APPROVE,SUBST_PROPOSE,SUBST_DECIDE,
-   DELIVERY_READ,DELIVERY_RECORD,ACK_RECORD,INCIDENT_ESCALATE,INCIDENT_RESOLVE,CLINICAL_FEED);
+   DELIVERY_READ,DELIVERY_RECORD,ACK_RECORD,INCIDENT_ESCALATE,INCIDENT_RESOLVE,CLINICAL_FEED,ORDER_EXPIRE);
   /** Only a clinical source may hold these; the kitchen role set must never contain them. */
   public static final Set<String> CLINICAL_ONLY=Set.of(ORDER_PRESCRIBE,ORDER_AMEND,ORDER_APPROVE,ORDER_REVOKE,SUBST_DECIDE);
  }
@@ -143,7 +143,7 @@ public final class Domain {
   Collection<String> orderRestrictions,DietCategory diet,Texture texture,
   Long allergyVersion,Collection<String> allergenCodes,Instant allergyVerifiedAt,
   List<Fasting> fasting,Collection<String> approvedSubstituteAllergens,
-  MealType mealType,Instant mealStart,Instant now,Duration maxAllergyAge){}
+  MealType mealType,Instant mealStart,Instant now,Duration maxAllergyAge,Duration mealWindow){}
 
  /**
   * Time-of-use safety gate. Empty list means "safe to proceed". Applied at plan, release, dispatch,
@@ -180,7 +180,7 @@ public final class Domain {
   }
   for(Fasting f:in.fasting()){
    if(!"ACTIVE".equals(f.status()))continue;
-   boolean startsBeforeMealEnds=f.startsAt().isBefore(in.mealStart().plus(Duration.ofHours(2)));
+   boolean startsBeforeMealEnds=f.startsAt().isBefore(in.mealStart().plus(in.mealWindow()));
    boolean endsAfterMealStarts=f.endsAt()==null||f.endsAt().isAfter(in.mealStart());
    if(startsBeforeMealEnds&&endsAfterMealStarts)block.add("FASTING_ACTIVE");
   }

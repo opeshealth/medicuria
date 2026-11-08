@@ -2,7 +2,10 @@ package org.synqoria.integrationmanagement;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.*;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,19 +33,45 @@ public class IntegrationStore{
  public record EventType(String eventType,String direction,UUID mappingVersionId,String adapterCode){}
  public record Dispatch(UUID replayId){}
  public record DeadLetterDecision(long expectedVersion,String resolution){}
+ public record ScheduleRequest(UUID replayId,Long deadlineSeconds){}
+ public record RunRequest(Integer limit){}
  public static final int MAX_ATTEMPTS=3;
  private static final Set<String> TABLES=Set.of("partners","api_products","developer_apps",
-  "mapping_versions","messages","replay_requests","event_types","delivery_attempts","dead_letters");
+  "mapping_versions","messages","replay_requests","event_types","delivery_attempts","dead_letters","delivery_schedules");
  private final Map<String,OutboundAdapter> adapters=new HashMap<>();
  private final JdbcTemplate jdbc;private final JsonMapper json;private final TransactionTemplate tx;
  private final String role;
+ public record Retry(long baseSeconds,long capSeconds,long leaseSeconds,long defaultDeadlineSeconds){
+  public Retry{
+   if(baseSeconds<1||capSeconds<baseSeconds||leaseSeconds<1||defaultDeadlineSeconds<1
+     ||defaultDeadlineSeconds>MAX_DEADLINE_SECONDS)throw new IllegalArgumentException("m35_retry_config");
+  }
+  public static Retry defaults(){return new Retry(30,900,60,3600);}
+ }
+ public static final long MAX_DEADLINE_SECONDS=86400;
+ private final Clock clock;private final Retry retry;private final DoubleSupplier jitter;
  public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,String role){
   this(jdbc,json,manager,role,List.of());
  }
+ public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
+   String role,List<OutboundAdapter> registered){
+  this(jdbc,json,manager,role,registered,Clock.systemUTC(),Retry.defaults(),
+   ()->ThreadLocalRandom.current().nextDouble());
+ }
  @Autowired public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
-   @Value("${synqoria.integrations.role}")String role,List<OutboundAdapter> registered){
+   @Value("${synqoria.integrations.role}")String role,List<OutboundAdapter> registered,Clock clock,
+   @Value("${synqoria.integrations.retry.base-seconds:30}")long base,
+   @Value("${synqoria.integrations.retry.cap-seconds:900}")long cap,
+   @Value("${synqoria.integrations.retry.lease-seconds:60}")long lease,
+   @Value("${synqoria.integrations.retry.default-deadline-seconds:3600}")long deadline){
+  this(jdbc,json,manager,role,registered,clock,new Retry(base,cap,lease,deadline),
+   ()->ThreadLocalRandom.current().nextDouble());
+ }
+ public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
+   String role,List<OutboundAdapter> registered,Clock clock,Retry retry,DoubleSupplier jitter){
   if(!"synqoria_integration_runtime".equals(role))throw new IllegalStateException("m35_restricted_role_required");
   this.jdbc=jdbc;this.json=json;this.role=role;this.tx=new TransactionTemplate(manager);
+  this.clock=clock;this.retry=retry;this.jitter=jitter;
   for(OutboundAdapter x:registered)if(adapters.put(code(x.code()),x)!=null)
    throw new IllegalStateException("m35_duplicate_adapter");
  }
@@ -426,73 +455,252 @@ public class IntegrationStore{
    return reply(200,id,next,req.expectedVersion()+1);
   });
  }
+ private record Ctx(Map<String,Object> message,Map<String,Object> partner,String adapterCode,String mapSha){}
+ private record Norm(String outcome,String ack,String err){}
+ private record Rec(UUID attempt,String outcome,int n,boolean dead,UUID letter,String err){}
+ private record Plan(boolean live,boolean expired,Ctx ctx,int n,String blocked){}
+ /** Fail-closed delivery preconditions shared by manual dispatch and the retry worker. */
+ private Ctx deliveryContext(Actor a,UUID replayId){
+  var r=row(a,"replay_requests",replayId);
+  if(!"APPROVED_PENDING_DELIVERY".equals(r.get("status")))throw new Problem("delivery_not_allowed");
+  if(!jdbc.queryForList("SELECT 1 FROM synqoria_integration.delivery_attempts WHERE cell_id=? AND "+
+    "facility_id=? AND replay_id=? AND outcome='DELIVERED'",a.cell(),a.facility(),replayId).isEmpty()
+   ||!jdbc.queryForList("SELECT 1 FROM synqoria_integration.dead_letters WHERE cell_id=? AND "+
+    "facility_id=? AND replay_id=?",a.cell(),a.facility(),replayId).isEmpty())
+   throw new Problem("delivery_not_allowed");
+  var m=row(a,"messages",(UUID)r.get("message_id"));
+  var partner=row(a,"partners",(UUID)m.get("partner_id"));
+  if(!"ENABLED".equals(partner.get("status")))throw new Problem("partner_not_enabled");
+  proof(a,(UUID)m.get("source_proof_id"),"SOURCE_MESSAGE",(String)partner.get("partner_code"),
+   (UUID)m.get("external_event_id"),(String)m.get("payload_sha256"),(String)m.get("event_type"));
+  var reg=registered(a,(String)m.get("event_type"),"INBOUND");
+  String mapSha=null;
+  if(reg.get("mapping_version_id")!=null){
+   var map=row(a,"mapping_versions",(UUID)reg.get("mapping_version_id"));
+   if(!"APPROVED".equals(map.get("status")))throw new Problem("mapping_not_approved");
+   mapSha=(String)map.get("contract_sha256");
+  }
+  return new Ctx(m,partner,reg.get("adapter_code")==null?"NONE":(String)reg.get("adapter_code"),mapSha);
+ }
+ private int attemptCount(Actor a,UUID replayId){
+  return jdbc.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_attempts WHERE "+
+   "cell_id=? AND facility_id=? AND replay_id=?",Integer.class,a.cell(),a.facility(),replayId);
+ }
+ /** Calls the registered adapter (if any) and normalises its result. Holds no database state. */
+ private Norm invoke(Ctx c,int n){
+  OutboundAdapter adapter=adapters.get(c.adapterCode());
+  if(adapter==null)return new Norm("NOT_CONFIGURED",null,"ADAPTER_NOT_CONFIGURED");
+  OutboundAdapter.Result res;
+  try{
+   res=adapter.send(new OutboundAdapter.Request((UUID)c.message().get("id"),
+    (String)c.partner().get("partner_code"),(String)c.message().get("event_type"),
+    (String)c.message().get("payload_sha256"),c.mapSha(),n));
+  }catch(RuntimeException ex){
+   res=new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"ADAPTER_EXCEPTION");
+  }
+  if(res==null||res.outcome()==null)
+   res=new OutboundAdapter.Result(OutboundAdapter.Outcome.PERMANENT_FAILURE,null,"ADAPTER_INVALID_RESULT");
+  if(res.outcome()==OutboundAdapter.Outcome.DELIVERED&&
+    (res.ackRef()==null||!res.ackRef().matches("[A-Za-z0-9._:-]{1,128}")))
+   res=new OutboundAdapter.Result(OutboundAdapter.Outcome.PERMANENT_FAILURE,null,"ACK_MISSING");
+  if(res.outcome()==OutboundAdapter.Outcome.DELIVERED)return new Norm("DELIVERED",res.ackRef(),null);
+  return new Norm(res.outcome().name(),null,
+   res.errorCode()!=null&&res.errorCode().matches("[A-Z][A-Z0-9_]{1,63}")?res.errorCode():"ADAPTER_FAILURE");
+ }
+ private Rec record(Actor a,UUID key,UUID replayId,Ctx c,int n,Norm r,String forcedDeadReason){
+  UUID attempt=UUID.randomUUID();
+  jdbc.update("INSERT INTO synqoria_integration.delivery_attempts(id,cell_id,facility_id,replay_id,"+
+   "message_id,attempt_no,adapter_code,outcome,ack_ref,error_code,dispatched_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+   attempt,a.cell(),a.facility(),replayId,c.message().get("id"),n,c.adapterCode(),r.outcome(),r.ack(),r.err(),a.id());
+  audit(a,key,"delivery",attempt,r.outcome(),n);
+  boolean dead=!"DELIVERED".equals(r.outcome())&&
+   (n>=MAX_ATTEMPTS||"PERMANENT_FAILURE".equals(r.outcome())||forcedDeadReason!=null);
+  UUID letter=null;
+  if(dead){
+   letter=UUID.randomUUID();
+   String reason=forcedDeadReason!=null&&n<MAX_ATTEMPTS&&!"PERMANENT_FAILURE".equals(r.outcome())
+    ?forcedDeadReason:r.err();
+   jdbc.update("INSERT INTO synqoria_integration.dead_letters(id,cell_id,facility_id,replay_id,"+
+    "message_id,reason_code,attempt_count,created_by) VALUES(?,?,?,?,?,?,?,?)",
+    letter,a.cell(),a.facility(),replayId,c.message().get("id"),reason,n,a.id());
+   audit(a,key,"dead_letter",letter,"OPEN",1);
+  }
+  return new Rec(attempt,r.outcome(),n,dead,letter,r.err());
+ }
+ private boolean scheduled(Actor a,UUID replayId){
+  return !jdbc.queryForList("SELECT 1 FROM synqoria_integration.delivery_schedules WHERE cell_id=? AND "+
+   "facility_id=? AND replay_id=? AND status='PENDING'",a.cell(),a.facility(),replayId).isEmpty();
+ }
  /** Records one delivery attempt for an approved replay. Never opens a connection itself. */
  public Reply dispatch(Actor a,UUID key,Dispatch req){
   a.require("m35:replay_dispatch");
   if(req==null||req.replayId()==null)throw new Problem("invalid_dispatch");
   return command(a,key,"DISPATCH_REPLAY",req,()->{
-   var r=row(a,"replay_requests",req.replayId());
-   if(!"APPROVED_PENDING_DELIVERY".equals(r.get("status")))throw new Problem("delivery_not_allowed");
-   if(!jdbc.queryForList("SELECT 1 FROM synqoria_integration.delivery_attempts WHERE cell_id=? AND "+
-     "facility_id=? AND replay_id=? AND outcome='DELIVERED'",a.cell(),a.facility(),req.replayId()).isEmpty()
-    ||!jdbc.queryForList("SELECT 1 FROM synqoria_integration.dead_letters WHERE cell_id=? AND "+
-     "facility_id=? AND replay_id=?",a.cell(),a.facility(),req.replayId()).isEmpty())
-    throw new Problem("delivery_not_allowed");
-   var m=row(a,"messages",(UUID)r.get("message_id"));
-   var partner=row(a,"partners",(UUID)m.get("partner_id"));
-   if(!"ENABLED".equals(partner.get("status")))throw new Problem("partner_not_enabled");
-   proof(a,(UUID)m.get("source_proof_id"),"SOURCE_MESSAGE",(String)partner.get("partner_code"),
-    (UUID)m.get("external_event_id"),(String)m.get("payload_sha256"),(String)m.get("event_type"));
-   var reg=registered(a,(String)m.get("event_type"),"INBOUND");
-   String mapSha=null;
-   if(reg.get("mapping_version_id")!=null){
-    var map=row(a,"mapping_versions",(UUID)reg.get("mapping_version_id"));
-    if(!"APPROVED".equals(map.get("status")))throw new Problem("mapping_not_approved");
-    mapSha=(String)map.get("contract_sha256");
-   }
-   int n=jdbc.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_attempts WHERE "+
-    "cell_id=? AND facility_id=? AND replay_id=?",Integer.class,a.cell(),a.facility(),req.replayId())+1;
-   String adapterCode=reg.get("adapter_code")==null?"NONE":(String)reg.get("adapter_code");
-   OutboundAdapter adapter=adapters.get(adapterCode);
-   String outcome,ack=null,err=null;
-   if(adapter==null){outcome="NOT_CONFIGURED";err="ADAPTER_NOT_CONFIGURED";}
-   else{
-    OutboundAdapter.Result res;
-    try{
-     res=adapter.send(new OutboundAdapter.Request((UUID)m.get("id"),(String)partner.get("partner_code"),
-      (String)m.get("event_type"),(String)m.get("payload_sha256"),mapSha,n));
-    }catch(RuntimeException ex){
-     res=new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"ADAPTER_EXCEPTION");
-    }
-    if(res==null||res.outcome()==null)
-     res=new OutboundAdapter.Result(OutboundAdapter.Outcome.PERMANENT_FAILURE,null,"ADAPTER_INVALID_RESULT");
-    if(res.outcome()==OutboundAdapter.Outcome.DELIVERED&&
-      (res.ackRef()==null||!res.ackRef().matches("[A-Za-z0-9._:-]{1,128}")))
-     res=new OutboundAdapter.Result(OutboundAdapter.Outcome.PERMANENT_FAILURE,null,"ACK_MISSING");
-    outcome=res.outcome().name();
-    if(res.outcome()==OutboundAdapter.Outcome.DELIVERED)ack=res.ackRef();
-    else err=res.errorCode()!=null&&res.errorCode().matches("[A-Z][A-Z0-9_]{1,63}")?res.errorCode():"ADAPTER_FAILURE";
-   }
-   UUID attempt=UUID.randomUUID();
-   jdbc.update("INSERT INTO synqoria_integration.delivery_attempts(id,cell_id,facility_id,replay_id,"+
-    "message_id,attempt_no,adapter_code,outcome,ack_ref,error_code,dispatched_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-    attempt,a.cell(),a.facility(),req.replayId(),m.get("id"),n,adapterCode,outcome,ack,err,a.id());
-   audit(a,key,"delivery",attempt,outcome,n);
-   boolean dead=!"DELIVERED".equals(outcome)&&(n>=MAX_ATTEMPTS||"PERMANENT_FAILURE".equals(outcome));
-   UUID letter=null;
-   if(dead){
-    letter=UUID.randomUUID();
-    jdbc.update("INSERT INTO synqoria_integration.dead_letters(id,cell_id,facility_id,replay_id,"+
-     "message_id,reason_code,attempt_count,created_by) VALUES(?,?,?,?,?,?,?,?)",
-     letter,a.cell(),a.facility(),req.replayId(),m.get("id"),err,n,a.id());
-    audit(a,key,"dead_letter",letter,"OPEN",1);
-   }
+   var ctx=deliveryContext(a,req.replayId());
+   if(scheduled(a,req.replayId()))throw new Problem("delivery_not_allowed");
+   int n=attemptCount(a,req.replayId())+1;
+   Rec rec=record(a,key,req.replayId(),ctx,n,invoke(ctx,n),null);
    Map<String,Object> body=new LinkedHashMap<>();
-   body.put("id",attempt.toString());body.put("status",outcome);body.put("version",(long)n);
-   body.put("attemptNo",n);body.put("deadLettered",dead);
-   if(letter!=null)body.put("deadLetterId",letter.toString());
+   body.put("id",rec.attempt().toString());body.put("status",rec.outcome());body.put("version",(long)n);
+   body.put("attemptNo",n);body.put("deadLettered",rec.dead());
+   if(rec.letter()!=null)body.put("deadLetterId",rec.letter().toString());
    return new Reply(201,body);
   });
+ }
+
+ /** Delay before the next attempt: capped exponential backoff with jitter in [50%,100%] of the step. */
+ long backoffSeconds(int attemptsMade){
+  long step=retry.baseSeconds();
+  for(int i=1;i<attemptsMade&&step<retry.capSeconds();i++)step=Math.min(retry.capSeconds(),step*2);
+  step=Math.min(step,retry.capSeconds());
+  double j=Math.min(1.0,Math.max(0.0,jitter.getAsDouble()));
+  return Math.max(1,(long)Math.ceil(step*(0.5+0.5*j)));
+ }
+ private static java.sql.Timestamp ts(Instant i){return java.sql.Timestamp.from(i);}
+ /** Opens a bounded retry schedule for an approved replay. Starts due immediately. */
+ public Reply schedule(Actor a,UUID key,ScheduleRequest req){
+  a.require("m35:replay_dispatch");
+  if(req==null||req.replayId()==null)throw new Problem("invalid_schedule");
+  long window=req.deadlineSeconds()==null?retry.defaultDeadlineSeconds():req.deadlineSeconds();
+  if(window<1||window>MAX_DEADLINE_SECONDS)throw new Problem("invalid_deadline");
+  return command(a,key,"SCHEDULE_DELIVERY",req,()->{
+   var ctx=deliveryContext(a,req.replayId());
+   if(attemptCount(a,req.replayId())>0||!jdbc.queryForList("SELECT 1 FROM synqoria_integration.delivery_schedules"+
+     " WHERE cell_id=? AND facility_id=? AND replay_id=?",a.cell(),a.facility(),req.replayId()).isEmpty())
+    throw new Problem("delivery_not_allowed");
+   UUID id=UUID.randomUUID();
+   Instant now=clock.instant();
+   jdbc.update("INSERT INTO synqoria_integration.delivery_schedules(id,cell_id,facility_id,replay_id,message_id,"+
+    "next_attempt_at,deadline_at,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),req.replayId(),ctx.message().get("id"),ts(now),ts(now.plusSeconds(window)),
+    a.id(),ts(now),ts(now));
+   audit(a,key,"delivery_schedule",id,"SCHEDULE",1);
+   return reply(201,id,"PENDING",1);
+  });
+ }
+
+ public record Claim(UUID scheduleId,UUID replayId,UUID workerId,long fence,long version){}
+ /** Phase 1: lease due schedules. SKIP LOCKED plus the fence bump make a claim exclusive. */
+ public List<Claim> claimDue(Actor a,int limit){
+  a.require("m35:delivery_worker");
+  if(limit<1||limit>50)throw new Problem("invalid_limit");
+  Instant now=clock.instant();
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT id,replay_id FROM synqoria_integration.delivery_schedules WHERE cell_id=? "+
+    "AND facility_id=? AND status='PENDING' AND next_attempt_at<=? AND (lease_expires_at IS NULL OR lease_expires_at<=?) "+
+    "ORDER BY next_attempt_at,id LIMIT ? FOR UPDATE SKIP LOCKED",a.cell(),a.facility(),ts(now),ts(now),limit);
+   List<Claim> out=new ArrayList<>();
+   for(var r:rows){
+    UUID id=(UUID)r.get("id");
+    var u=jdbc.queryForMap("UPDATE synqoria_integration.delivery_schedules SET fence=fence+1,version=version+1,"+
+     "lease_owner=?,lease_expires_at=?,updated_at=? WHERE cell_id=? AND facility_id=? AND id=? RETURNING fence,version",
+     a.id(),ts(now.plusSeconds(retry.leaseSeconds())),ts(now),a.cell(),a.facility(),id);
+    out.add(new Claim(id,(UUID)r.get("replay_id"),a.id(),((Number)u.get("fence")).longValue(),
+     ((Number)u.get("version")).longValue()));
+   }
+   return out;
+  });
+ }
+ private Map<String,Object> lockClaim(Actor a,Claim c){
+  var rows=jdbc.queryForList("SELECT * FROM synqoria_integration.delivery_schedules WHERE cell_id=? AND "+
+   "facility_id=? AND id=? AND status='PENDING' AND fence=? AND lease_owner=? FOR UPDATE",
+   a.cell(),a.facility(),c.scheduleId(),c.fence(),c.workerId());
+  return rows.isEmpty()?null:rows.get(0);
+ }
+ private Map<String,Object> result(Claim c,String status,Object extra){
+  Map<String,Object> m=new LinkedHashMap<>();
+  m.put("scheduleId",c.scheduleId().toString());m.put("replayId",c.replayId().toString());
+  m.put("result",status);if(extra!=null)m.put("detail",extra);
+  return m;
+ }
+ private static Instant instant(Object o){return ((java.sql.Timestamp)o).toInstant();}
+ private void settle(Actor a,UUID key,Map<String,Object> s,String status,Instant next,int attempts,String err){
+  jdbc.update("UPDATE synqoria_integration.delivery_schedules SET status=?,version=version+1,next_attempt_at=?,"+
+   "attempts_made=?,last_error_code=?,lease_owner=NULL,lease_expires_at=NULL,updated_at=? "+
+   "WHERE cell_id=? AND facility_id=? AND id=?",status,ts(next),attempts,err,ts(clock.instant()),
+   a.cell(),a.facility(),s.get("id"));
+  audit(a,key,"delivery_schedule",(UUID)s.get("id"),status,((Number)s.get("version")).longValue()+1);
+ }
+ /** Phases 2 and 3 for one claim: validate, call the adapter outside any transaction, record fenced. */
+ public Map<String,Object> process(Actor a,Claim c,UUID runId){
+  a.require("m35:delivery_worker");
+  Instant now0=clock.instant();
+  Plan plan=scoped(a,()->{
+   var s=lockClaim(a,c);
+   if(s==null)return new Plan(false,false,null,0,null);
+   int made=attemptCount(a,c.replayId());
+   if(!instant(s.get("deadline_at")).isAfter(now0))return new Plan(true,true,null,made,null);
+   try{
+    return new Plan(true,false,deliveryContext(a,c.replayId()),made+1,null);
+   }catch(Problem p){return new Plan(true,false,null,made+1,p.code);}
+  });
+  if(!plan.live())return result(c,"LEASE_LOST",null);
+  if(plan.expired())return expire(a,c,runId,"DEADLINE_EXCEEDED",false);
+  if(plan.blocked()!=null)return expire(a,c,runId,plan.blocked(),true);
+  Norm norm=invoke(plan.ctx(),plan.n());      // no database lock or transaction is held here
+  return scoped(a,()->{
+   var s=lockClaim(a,c);
+   if(s==null)return result(c,"LEASE_LOST",null);   // a newer fence exists: discard this result
+   Instant now=clock.instant();
+   Instant next=now.plusSeconds(backoffSeconds(plan.n()));
+   boolean noRoom=!"DELIVERED".equals(norm.outcome())&&plan.n()<MAX_ATTEMPTS
+    &&!next.isBefore(instant(s.get("deadline_at")));
+   Rec rec=record(a,runId,c.replayId(),plan.ctx(),plan.n(),norm,noRoom?"DEADLINE_EXCEEDED":null);
+   String state=rec.dead()?"DEAD_LETTERED":"DELIVERED".equals(rec.outcome())?"COMPLETED":"PENDING";
+   settle(a,runId,s,state,"PENDING".equals(state)?next:now,plan.n(),rec.err());
+   Map<String,Object> m=result(c,state,null);
+   m.put("attemptNo",plan.n());m.put("outcome",rec.outcome());
+   if("PENDING".equals(state))m.put("nextAttemptAt",next.toString());
+   if(rec.letter()!=null)m.put("deadLetterId",rec.letter().toString());
+   return m;
+  });
+ }
+ /**
+  * Deadline reached, or preconditions failed closed. A blocked tick consumes no delivery attempt and
+  * is retried with backoff until the deadline; at the deadline the schedule is dead-lettered when at
+  * least one attempt failed, otherwise expired (the dead-letter table requires one counted attempt).
+  */
+ private Map<String,Object> expire(Actor a,Claim c,UUID runId,String reason,boolean retryable){
+  return scoped(a,()->{
+   var s=lockClaim(a,c);
+   if(s==null)return result(c,"LEASE_LOST",null);
+   Instant now=clock.instant();
+   int made=attemptCount(a,c.replayId());
+   Instant next=now.plusSeconds(backoffSeconds(Math.max(1,made+1)));
+   if(retryable&&next.isBefore(instant(s.get("deadline_at")))){
+    settle(a,runId,s,"PENDING",next,made,reason);
+    return result(c,"BLOCKED",reason);
+   }
+   if(made>0){
+    UUID letter=UUID.randomUUID();
+    jdbc.update("INSERT INTO synqoria_integration.dead_letters(id,cell_id,facility_id,replay_id,"+
+     "message_id,reason_code,attempt_count,created_by) VALUES(?,?,?,?,?,?,?,?)",
+     letter,a.cell(),a.facility(),c.replayId(),s.get("message_id"),
+     retryable?"DEADLINE_EXCEEDED":reason,made,a.id());
+    audit(a,runId,"dead_letter",letter,"OPEN",1);
+    settle(a,runId,s,"DEAD_LETTERED",now,made,reason);
+    return result(c,"DEAD_LETTERED",reason);
+   }
+   settle(a,runId,s,"EXPIRED",now,0,reason);
+   return result(c,"EXPIRED",reason);
+  });
+ }
+ /** Worker entry point: claim up to the requested number of due schedules and process each. */
+ public Map<String,Object> runDue(Actor a,RunRequest req){
+  int limit=req==null||req.limit()==null?10:req.limit();
+  UUID runId=UUID.randomUUID();
+  List<Map<String,Object>> results=new ArrayList<>();
+  var claims=claimDue(a,limit);
+  for(Claim c:claims){
+   try{results.add(process(a,c,runId));}
+   catch(RuntimeException ex){
+    // the lease simply expires; the next run re-claims with a higher fence
+    results.add(result(c,"ERROR",ex instanceof Problem p?p.code:"internal_error"));
+   }
+  }
+  Map<String,Object> out=new LinkedHashMap<>();
+  out.put("runId",runId.toString());out.put("claimed",claims.size());out.put("results",results);
+  return out;
  }
  public Reply resolveDeadLetter(Actor a,UUID key,UUID id,DeadLetterDecision req){
   a.require("m35:dead_letter_resolve");

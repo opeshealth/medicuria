@@ -26,8 +26,9 @@ public class PrivacyApi {
  }
  @GetMapping("/directives")
  public ResponseEntity<List<Map<String,Object>>> directives(@AuthenticationPrincipal Jwt jwt,
-       @RequestParam(defaultValue="25")int limit){
-  return ok(store.listing(actor(jwt),"directives",limit));
+       @RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
+  return ok(store.listing(actor(jwt),"directives",limit,offset,status));
  }
  @PostMapping("/directives")
  public ResponseEntity<Object> newDirective(@AuthenticationPrincipal Jwt jwt,
@@ -61,8 +62,9 @@ public class PrivacyApi {
  }
  @GetMapping("/disclosures")
  public ResponseEntity<List<Map<String,Object>>> disclosures(@AuthenticationPrincipal Jwt jwt,
-       @RequestParam(defaultValue="25")int limit){
-  return ok(store.listing(actor(jwt),"disclosures",limit));
+       @RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
+  return ok(store.listing(actor(jwt),"disclosures",limit,offset,status));
  }
  @PostMapping("/disclosures")
  public ResponseEntity<Object> disclosure(@AuthenticationPrincipal Jwt jwt,
@@ -78,8 +80,9 @@ public class PrivacyApi {
  }
  @GetMapping("/cases")
  public ResponseEntity<List<Map<String,Object>>> cases(@AuthenticationPrincipal Jwt jwt,
-       @RequestParam(defaultValue="25")int limit){
-  return ok(store.listing(actor(jwt),"privacy_cases",limit));
+       @RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
+  return ok(store.listing(actor(jwt),"privacy_cases",limit,offset,status));
  }
  @PostMapping("/cases")
  public ResponseEntity<Object> privacyCase(@AuthenticationPrincipal Jwt jwt,
@@ -87,9 +90,16 @@ public class PrivacyApi {
        @RequestBody PrivacyCase req){
   return reply(store.openCase(actor(jwt),key(key),req));
  }
+ @GetMapping("/disclosure-accounting")
+ public ResponseEntity<Map<String,Object>> accounting(@AuthenticationPrincipal Jwt jwt,
+       @RequestParam UUID subject,@RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset){
+  return ok(store.disclosureAccounting(actor(jwt),subject,limit,offset));
+ }
  @GetMapping("/retention-policies")
- public ResponseEntity<List<Map<String,Object>>> policies(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){
-  return ok(store.listing(actor(jwt),"retention_policies",limit));
+ public ResponseEntity<List<Map<String,Object>>> policies(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
+  return ok(store.listing(actor(jwt),"retention_policies",limit,offset,status));
  }
  @PostMapping("/retention-policies")
  public ResponseEntity<Object> newPolicy(@AuthenticationPrincipal Jwt jwt,
@@ -107,8 +117,9 @@ public class PrivacyApi {
   return reply(store.retirePolicy(actor(jwt),key(key),id,req));
  }
  @GetMapping("/legal-holds")
- public ResponseEntity<List<Map<String,Object>>> holds(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){
-  return ok(store.listing(actor(jwt),"legal_holds",limit));
+ public ResponseEntity<List<Map<String,Object>>> holds(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
+  return ok(store.listing(actor(jwt),"legal_holds",limit,offset,status));
  }
  @PostMapping("/legal-holds")
  public ResponseEntity<Object> placeHold(@AuthenticationPrincipal Jwt jwt,
@@ -121,8 +132,9 @@ public class PrivacyApi {
   return reply(store.releaseHold(actor(jwt),key(key),id,req));
  }
  @GetMapping("/erasure-requests")
- public ResponseEntity<List<Map<String,Object>>> erasures(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){
-  return ok(store.listing(actor(jwt),"erasure_requests",limit));
+ public ResponseEntity<List<Map<String,Object>>> erasures(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit,
+       @RequestParam(defaultValue="0")int offset,@RequestParam(required=false)String status){
+  return ok(store.listing(actor(jwt),"erasure_requests",limit,offset,status));
  }
  @PostMapping("/erasure-requests")
  public ResponseEntity<Object> requestErasure(@AuthenticationPrincipal Jwt jwt,

@@ -24,6 +24,13 @@ test("M35 browser BFF is authenticated, CSRF protected, and origin pinned",()=>{
  assert.ok(!proxy.includes("localStorage"));
  assert.ok(!proxy.includes("SYNQORIA_PRIVACY_DB_PASSWORD"));
 });
+test("M35 registry/dead-letter panel uses only the M35 proxy policy and confirms dangerous actions",()=>{
+ const panel=read(root+"components/integrations/RegistryPanel.tsx");
+ for(const p of ["event_types","deliveries/schedule","deliveries/dispatch","deliveries/run-due","dead_letters/","window.confirm","fr:{",'role="alert"',"aria-live"])assert.ok(panel.includes(p),p);
+ const pol=read(root+"lib/integrations/proxy-policy.ts");
+ for(const p of ["event_types","delivery_attempts","dead_letters","delivery_schedules","deliveries/run-due","activate","resolve"])assert.ok(pol.includes(p),p);
+ assert.ok(read(root+"components/integrations/IntegrationWorkbench.tsx").includes("<RegistryPanel"));
+});
 test("M35 client consumes live APIs and cannot synthesize operational records",()=>{
  const ui=read(root+"components/integrations/IntegrationWorkbench.tsx");
  const client=read(root+"lib/integrations/client.ts");

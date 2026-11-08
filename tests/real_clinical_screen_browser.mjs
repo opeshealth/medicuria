@@ -7,7 +7,7 @@ const folder=process.env.SYNQORIA_REAL_UI_EVIDENCE||"/tmp/synqoria-real-screen-e
 mkdirSync(folder,{recursive:true});
 const screens=["G-S03","G-S06","G-S10","G-S11","G-S12","M01-S01","M01-S03","M03-S01","M03-S03","M03-S04","M03-S05","M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"];
 const errors=[],samples=[],views=[];
-const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"],...(process.env.SYNQORIA_CHROMIUM_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROMIUM_EXECUTABLE}:{})});
 const patient="44444444-4444-4444-8444-444444444444",caseId="55555555-5555-4555-8555-555555555555";
 try{
  const api=[
@@ -40,7 +40,7 @@ try{
    try{
     const response=await page.goto(base+"/workforce/clinical/"+screen,{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200);
-    await page.locator('[data-real-screen-id="'+screen+'"]').waitFor();
+    await page.locator('main[data-real-screen-id="'+screen+'"]').waitFor();
     const bounds=await page.evaluate(()=>{
      const doc=document.documentElement;
      const buttons=[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});
@@ -144,10 +144,16 @@ try{
  const page=await browser.newPage();
  await page.goto(base+"/workforce/clinical");
  if(await page.locator('[data-route-directory="261"]').count()!==1||await page.locator("tbody tr").count()!==261)errors.push({issue:"missing canonical route directory or incomplete screen list"});
- await page.goto(base+"/workforce/clinical/M31-S01");
- if(!page.url().endsWith("/hospital-documents"))errors.push({issue:"template catalogue route did not reach working index"});
- await page.goto(base+"/workforce/clinical/M31-S03");
- if(!page.url().endsWith("/ui/printables"))errors.push({issue:"printable preview route not reached"});
+ // M31-S01/S03 are served by the operations workbench (opsCatalog precedes the old redirects); with no BFF configured they must fail closed.
+ for(const [id,title] of [["M31-S01","Template catalogue"],["M31-S03","Template preview and approval"],["M23-S02","Asset detail and commissioning"],["M23-S04","Maintenance execution"],["M23-S05","Asset return to service or retirement"]]){
+  await page.goto(base+"/workforce/clinical/"+id);
+  if(!page.url().endsWith("/workforce/clinical/"+id))errors.push({screen:id,issue:"route unexpectedly redirected"});
+  if(await page.getByRole("heading",{name:title}).count()!==1)errors.push({screen:id,issue:"workbench heading missing"});
+  // the fail-closed notice appears after hydration and the first session probe: wait for it instead of counting immediately
+  await page.getByText("operations not configured").first().waitFor({timeout:15000}).catch(()=>errors.push({screen:id,issue:"workbench did not fail closed"}));
+  // no dedicated M23 panel or lifecycle transition control may render without an authenticated, configured session
+  if(await page.getByRole("button",{name:/Commission asset|Activate asset|Submit maintenance record|Return to service|Retire asset|Verify work/}).count()>0)errors.push({screen:id,issue:"transition control visible while unconfigured"});
+ }
  await page.close();
 }finally{await browser.close();}
 const results={screens:screens.length,viewportCases:views.length,expectedViewportCases:screens.length*3,apiChecks:11,redirects:2,images:samples.length,errors,clinicalCertification:"DENIED",limits:["No deployed OIDC session issuer","No configured real clinical cell in tests","Clinical field dictionaries and clinical mutation APIs unfinished"]};

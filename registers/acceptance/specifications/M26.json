@@ -1,0 +1,313 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M26",
+  "name": "Catering and dietary orders",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M26-S01",
+    "M26-S02",
+    "M26-S03",
+    "M26-S04"
+  ],
+  "requirements": [
+    {
+      "id": "M26-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "prescribed → checked → prepared → delivered → acknowledged; dietary restrictions reconciled",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 343,
+        "verbatim": "| M26 | Catering and dietary orders | Nutrition operations / service | C | prescribed → checked → prepared → delivered → acknowledged; dietary restrictions reconciled |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M26-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Dietitian; kitchen coordinator; ward staff**. Navigation icon: **Utensils**. Screens: **4**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 889,
+        "verbatim": "Eligible personas: **Dietitian; kitchen coordinator; ward staff**. Navigation icon: **Utensils**. Screens: **4**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M26-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Prescribe diet, reconcile restrictions, prepare, deliver and acknowledge; bed moves and fasting changes trigger review.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 891,
+        "verbatim": "Workflow: Prescribe diet, reconcile restrictions, prepare, deliver and acknowledge; bed moves and fasting changes trigger review."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M26-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Dietary patient worklist: Patient, location, diet, restrictions, fasting and last update",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 895,
+        "verbatim": "| M26-S01 | Dietary patient worklist | L | Patient, location, diet, restrictions, fasting and last update | Open dietary order |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S01"
+    },
+    {
+      "id": "M26-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Dietary patient worklist: Open dietary order",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 895,
+        "verbatim": "| M26-S01 | Dietary patient worklist | L | Patient, location, diet, restrictions, fasting and last update | Open dietary order |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S01"
+    },
+    {
+      "id": "M26-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Dietary order: Approved diet, restrictions, texture, effective times and prescriber",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 896,
+        "verbatim": "| M26-S02 | Dietary order | F | Approved diet, restrictions, texture, effective times and prescriber | Submit dietary order |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S02"
+    },
+    {
+      "id": "M26-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Dietary order: Submit dietary order",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 896,
+        "verbatim": "| M26-S02 | Dietary order | F | Approved diet, restrictions, texture, effective times and prescriber | Submit dietary order |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S02"
+    },
+    {
+      "id": "M26-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Meal production plan: Meal, ward, portions, restrictions and reviewed cutoff",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 897,
+        "verbatim": "| M26-S03 | Meal production plan | B | Meal, ward, portions, restrictions and reviewed cutoff | Release production plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S03"
+    },
+    {
+      "id": "M26-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Meal production plan: Release production plan",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 897,
+        "verbatim": "| M26-S03 | Meal production plan | B | Meal, ward, portions, restrictions and reviewed cutoff | Release production plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S03"
+    },
+    {
+      "id": "M26-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Meal delivery and acknowledgement: Patient identification, tray, current restrictions, delivery time and exception",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 898,
+        "verbatim": "| M26-S04 | Meal delivery and acknowledgement | F | Patient identification, tray, current restrictions, delivery time and exception | Record delivery outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S04"
+    },
+    {
+      "id": "M26-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Meal delivery and acknowledgement: Record delivery outcome",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 898,
+        "verbatim": "| M26-S04 | Meal delivery and acknowledgement | F | Patient identification, tray, current restrictions, delivery time and exception | Record delivery outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M26-S04"
+    },
+    {
+      "id": "M26-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M26-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M26-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M26-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M26-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M26-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M26-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M26-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M26-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M26-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 21,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/nutrition/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/nutrition/delivery/page.tsx",
+      "apps/web/app/workforce/nutrition/orders/page.tsx",
+      "apps/web/app/workforce/nutrition/page.tsx",
+      "apps/web/app/workforce/nutrition/production/page.tsx",
+      "apps/web/app/workforce/nutrition/worklist/page.tsx",
+      "apps/web/components/nutrition/Delivery.tsx",
+      "apps/web/components/nutrition/Hub.tsx",
+      "apps/web/components/nutrition/Orders.tsx",
+      "apps/web/components/nutrition/Production.tsx",
+      "apps/web/components/nutrition/Worklist.tsx",
+      "apps/web/components/nutrition/nutrition.module.css"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 
@@ -97,6 +98,19 @@ const m25Reads=new RegExp("^M25/transport/(?:board|trips/"+uuid+"/timeline)$");
 extraGet.push(m25Reads);
 extraLimited.push(m25Reads);
 extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
+// M25 execution and exceptions: driver dispatch response, trip event log, exception raise/resolve/list. Costs, utilization and the GPS callback are NOT proxied.
+const m25Trip="^M25/transport/trips/"+uuid+"/";
+const m25Writes=new RegExp(m25Trip+"(?:dispatch-response|events|exceptions)$|^M25/transport/exceptions/"+uuid+"/resolve$");
+const m25ExtraReads=new RegExp(m25Trip+"events$|^M25/transport/exceptions$");
+extraGet.push(m25ExtraReads);
+extraLimited.push(m25ExtraReads);
+extraPost.push(m25Writes);
+extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],validate:(sp,url)=>{
+ const st=sp.get("state"),trip=sp.get("tripId");
+ if(st!==null){if(!/^(?:OPEN|CLOSED|ALL)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ if(trip!==null){if(!new RegExp("^"+uuid+"$").test(trip))return "invalid_filter";url.searchParams.set("tripId",trip);}
+ return null;
+}});
 // ===== proxy slot M25 end =====
 // ===== proxy slot M29 begin =====
 // M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
@@ -165,8 +179,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    return send("json_required",415);
   const hinted=Number(request.headers.get("content-length")||"0");
   if(hinted>32768)return send("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return send(read.status===413?"payload_too_large":"malformed_request",read.status);
+  body=read.text;
   try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("invalid_json",400);}
  }

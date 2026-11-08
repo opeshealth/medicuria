@@ -1,0 +1,366 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M02",
+  "name": "Appointments and resource scheduling",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M02-S01",
+    "M02-S02",
+    "M02-S03",
+    "M02-S04",
+    "M02-S05"
+  ],
+  "requirements": [
+    {
+      "id": "M02-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "requested → confirmed → arrived → fulfilled; cancellation/no-show branches; no conflicting reservation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 319,
+        "verbatim": "| M02 | Appointments and resource scheduling | Scheduling / service | A | requested → confirmed → arrived → fulfilled; cancellation/no-show branches; no conflicting reservation |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M02-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Scheduler; department coordinator**. Navigation icon: **CalendarDays**. Screens: **5**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 507,
+        "verbatim": "Eligible personas: **Scheduler; department coordinator**. Navigation icon: **CalendarDays**. Screens: **5**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M02-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Search availability, book, confirm, arrive and fulfil; conflicting reservations return alternatives; cancellation and no-show retain reasons.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 509,
+        "verbatim": "Workflow: Search availability, book, confirm, arrive and fulfil; conflicting reservations return alternatives; cancellation and no-show retain reasons."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M02-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Appointment calendar: Date, clinician, room, service, occupancy and status",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 513,
+        "verbatim": "| M02-S01 | Appointment calendar | B | Date, clinician, room, service, occupancy and status | Select available slot |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S01"
+    },
+    {
+      "id": "M02-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Appointment calendar: Select available slot",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 513,
+        "verbatim": "| M02-S01 | Appointment calendar | B | Date, clinician, room, service, occupancy and status | Select available slot |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S01"
+    },
+    {
+      "id": "M02-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Appointment booking: Patient, service, resource, time zone, duration, referral, contact preference",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 514,
+        "verbatim": "| M02-S02 | Appointment booking | F | Patient, service, resource, time zone, duration, referral, contact preference | Book appointment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S02"
+    },
+    {
+      "id": "M02-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Appointment booking: Book appointment",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 514,
+        "verbatim": "| M02-S02 | Appointment booking | F | Patient, service, resource, time zone, duration, referral, contact preference | Book appointment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S02"
+    },
+    {
+      "id": "M02-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Appointment detail: Booking, reminders, arrival, resource changes and history",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 515,
+        "verbatim": "| M02-S03 | Appointment detail | D | Booking, reminders, arrival, resource changes and history | Confirm arrival |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S03"
+    },
+    {
+      "id": "M02-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Appointment detail: Confirm arrival",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 515,
+        "verbatim": "| M02-S03 | Appointment detail | D | Booking, reminders, arrival, resource changes and history | Confirm arrival |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S03"
+    },
+    {
+      "id": "M02-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Waitlist and rescheduling: Priority, preferred dates, offers, expiry, accepted offer",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 516,
+        "verbatim": "| M02-S04 | Waitlist and rescheduling | L | Priority, preferred dates, offers, expiry, accepted offer | Offer replacement slot |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S04"
+    },
+    {
+      "id": "M02-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Waitlist and rescheduling: Offer replacement slot",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 516,
+        "verbatim": "| M02-S04 | Waitlist and rescheduling | L | Priority, preferred dates, offers, expiry, accepted offer | Offer replacement slot |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S04"
+    },
+    {
+      "id": "M02-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Resource availability: Working hours, exceptions, capacity, approved overbooking policy",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 517,
+        "verbatim": "| M02-S05 | Resource availability | F | Working hours, exceptions, capacity, approved overbooking policy | Publish availability |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S05"
+    },
+    {
+      "id": "M02-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Resource availability: Publish availability",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 517,
+        "verbatim": "| M02-S05 | Resource availability | F | Working hours, exceptions, capacity, approved overbooking policy | Publish availability |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M02-S05"
+    },
+    {
+      "id": "M02-FLOW-W02",
+      "kind": "cross_module_journey",
+      "description": "Scheduled arrival | normal: M02-S01 → M02-S02 → M02-S03 → M04-S02 | exceptions: Slot conflict retains request and offers alternatives; cancellation/no-show in appointment detail with reason; waitlist M02-S04",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1106,
+        "verbatim": "| W02 Scheduled arrival | M02-S01 → M02-S02 → M02-S03 → M04-S02 | Slot conflict retains request and offers alternatives; cancellation/no-show in appointment detail with reason; waitlist M02-S04 |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W02"
+    },
+    {
+      "id": "M02-PRINT-P02",
+      "kind": "print_output",
+      "description": "appointment/preparation slip",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1134,
+        "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
+      },
+      "status": "unverified",
+      "evidence": [],
+      "printId": "P02"
+    },
+    {
+      "id": "M02-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M02-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M02-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M02-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M02-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M02-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M02-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M02-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M02-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M02-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 25,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/scheduling/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/scheduling/[screen]/page.tsx",
+      "apps/web/app/workforce/scheduling/page.tsx",
+      "apps/web/app/workforce/scheduling/scheduling.module.css",
+      "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+      "apps/web/lib/scheduling/client.ts",
+      "apps/web/lib/scheduling/proxy-policy.ts",
+      "contracts/openapi/synqoria-appointments-quarantine.yaml",
+      "services/clinical-core/db/migration/V012__appointment_reservation_quarantine.sql",
+      "services/clinical-core/db/migration/V013__appointment_restricted_audit_quarantine.sql",
+      "services/clinical-core/db/migration/V014__appointment_idempotency_quarantine.sql",
+      "services/clinical-core/src/main/java/org/synqoria/scheduling/AppointmentAccessPolicy.java"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

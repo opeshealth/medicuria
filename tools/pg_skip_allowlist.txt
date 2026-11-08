@@ -1,0 +1,5 @@
+# Documented allow-list of PostgreSQL integration classes that may legitimately skip in CI.
+# Format: ClassSimpleName | reason   (a reason is mandatory; the guard prints SKIPPED-ALLOWED: <Class> (<reason>))
+# Only classes that need a system CI cannot provide belong here (external service, hardware, credentials we must not
+# hold). A missing env var or database role is NOT a reason: provision it in the lane instead.
+# Currently empty: every self-skipping PostgreSQL class in services/* runs in at least one CI lane.

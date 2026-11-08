@@ -11,6 +11,13 @@ on:
       - 'tests/test_longitudinal_contract.py'
       - 'tests/test_m040506_route_parity.py'
       - 'tests/m06_vitals_trend.test.mjs'
+      - 'tests/m06_governance_web.test.mjs'
+      - 'tests/test_m06_governance_contract.py'
+      - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
+      - 'apps/web/lib/observation-governance.mjs'
+      - 'apps/web/lib/longitudinal-observation-commands.mjs'
+      - 'apps/web/lib/observation-bff-common.mjs'
+      - 'apps/web/lib/clinical-cell.mjs'
       - 'tests/longitudinal_read_integration.test.mjs'
       - 'apps/web/lib/observations/**'
       - 'apps/web/lib/longitudinal-cell.mjs'
@@ -27,6 +34,13 @@ on:
       - 'tests/test_longitudinal_contract.py'
       - 'tests/test_m040506_route_parity.py'
       - 'tests/m06_vitals_trend.test.mjs'
+      - 'tests/m06_governance_web.test.mjs'
+      - 'tests/test_m06_governance_contract.py'
+      - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
+      - 'apps/web/lib/observation-governance.mjs'
+      - 'apps/web/lib/longitudinal-observation-commands.mjs'
+      - 'apps/web/lib/observation-bff-common.mjs'
+      - 'apps/web/lib/clinical-cell.mjs'
       - 'tests/longitudinal_read_integration.test.mjs'
       - 'apps/web/lib/observations/**'
       - 'apps/web/lib/longitudinal-cell.mjs'
@@ -57,8 +71,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      - run: python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity -v
-      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs
+      - run: python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity tests.test_m06_governance_contract -v
+      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs tests/m06_governance_web.test.mjs
   java25-pg18:
     name: M06 Java25 + PostgreSQL18.6 longitudinal case store (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest
@@ -81,6 +95,7 @@ jobs:
           done
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_outbox_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_lookup_indexer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
             docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
@@ -94,7 +109,11 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           SYNQORIA_CC_TEST_ADMIN_USER: postgres
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+          SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
+          SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
         run: mvn -B -ntp test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/clinical-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true

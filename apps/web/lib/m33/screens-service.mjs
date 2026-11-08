@@ -1,0 +1,143 @@
+/**
+ * M33 screens data service (server-only): workforce accounts (S01/S02), clinical privileges (S04),
+ * staff sessions (S06) and break-glass review (S07 / G-S09). Talks to SECURITY DEFINER functions in
+ * synqoria_identity (m33_screens_v1.sql, break_glass_v1.sql). Cell/facility/actor come ONLY from a
+ * verified session identity object. Authority and maker-checker are enforced by the database.
+ */
+import {GrantAdminError} from "./grant-admin-service.mjs";
+
+export const SCREENS_ROLE="synqoria_identity_m33_screens_runtime";
+export const BG_ROLE="synqoria_identity_break_glass_runtime";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CODES=[
+ ["SCOPE_DENIED",403,"scope_denied"],["AUTHORITY_DENIED",403,"authority_denied"],
+ ["MAKER_CHECKER_VIOLATION",403,"maker_checker_violation"],["SELF_ONBOARD_FORBIDDEN",403,"self_onboard_forbidden"],
+ ["SELF_REVIEW_FORBIDDEN",403,"self_review_forbidden"],
+ ["UNKNOWN_ROLE",422,"unknown_role"],["UNKNOWN_PROCEDURE",422,"unknown_procedure"],["EXPIRY_IN_PAST",422,"invalid_request"],
+ ["REASON_REQUIRED",422,"reason_required"],["ESCALATION_NOTE_REQUIRED",422,"note_required"],["INVALID_DECISION",422,"invalid_request"],
+ ["IDEMPOTENCY_CONFLICT",409,"idempotency_conflict"],["INVALID_TRANSITION",409,"invalid_transition"],
+ ["ACCOUNT_EXPIRED",409,"account_expired"],["ACCOUNT_NOT_ACTIVE",409,"account_not_active"],["REQUEST_EXPIRED",409,"request_expired"],
+ ["GRANT_STILL_ACTIVE",409,"grant_still_active"],["ACCOUNT_NOT_FOUND",404,"not_found"],["PRIVILEGE_NOT_FOUND",404,"not_found"],
+ ["SESSION_NOT_FOUND",404,"not_found"],["GRANT_NOT_FOUND",404,"not_found"],["PERMISSION_NOT_ELIGIBLE",422,"permission_not_eligible"],
+ ["SCOPE_REQUIRED",422,"invalid_request"],["DUPLICATE_PERMISSION",422,"invalid_request"],["ACTIVE_GRANT_EXISTS",409,"active_grant_exists"],
+ ["duplicate key",409,"already_exists"],["check constraint",422,"invalid_request"],["invalid input",422,"invalid_request"],
+ ["violates",422,"invalid_request"],
+];
+export function mapScreensError(e){
+ if(e instanceof GrantAdminError)return e;
+ const m=String(e?.message||"");
+ for(const [needle,status,code] of CODES)if(m.includes(needle))return new GrantAdminError(code,status);
+ return new GrantAdminError("m33_unavailable",503);
+}
+function assertIdentity(id){
+ if(!id||!UUID.test(id.adminId||"")||!UUID.test(id.cell||"")||!UUID.test(id.facility||""))
+  throw new GrantAdminError("identity_denied",401);
+}
+const iso=v=>v instanceof Date?v.toISOString():v;
+const dates=(x,keys)=>{const o={...x};for(const k of keys)if(k in o)o[k]=iso(o[k]);return o;};
+
+export function createScreensService({pool}){
+ if(!pool||typeof pool.connect!=="function")throw new GrantAdminError("m33_not_configured",503);
+ async function tx(identity,role,fn){
+  assertIdentity(identity);
+  let client;
+  try{client=await pool.connect();}catch{throw new GrantAdminError("m33_unavailable",503);}
+  try{
+   await client.query("BEGIN");
+   await client.query("SET LOCAL ROLE "+role);
+   await client.query("SELECT set_config('synqoria.cell',$1,true),set_config('synqoria.facility',$2,true)",
+    [identity.cell,identity.facility]);
+   const out=await fn(client);
+   await client.query("COMMIT");
+   return out;
+  }catch(e){
+   try{await client.query("ROLLBACK");}catch{}
+   throw mapScreensError(e);
+  }finally{client.release();}
+ }
+ const S=(id,fn)=>tx(id,SCREENS_ROLE,fn);
+ const B=(id,fn)=>tx(id,BG_ROLE,fn);
+ return Object.freeze({
+  listAccounts:identity=>S(identity,async c=>(await c.query(
+   `SELECT account_id,subject_id,organization,evidence_ref,contact_ref,employment_ref,roles,status,expires_at,submitted_by,
+     created_at,verified_by,verified_at FROM synqoria_identity.workforce_accounts WHERE facility_id=$1
+     ORDER BY created_at DESC,account_id LIMIT 200`,[identity.facility])).rows
+   .map(x=>dates(x,["expires_at","created_at","verified_at"]))),
+  submitAccount:(identity,b)=>S(identity,async c=>{
+   const r=await c.query("SELECT synqoria_identity.submit_workforce_account($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id",
+    [b.accountId,identity.cell,identity.facility,b.subjectId,b.organization,b.evidenceRef,b.contactRef,b.employmentRef,
+     b.roles,b.expiresAt,identity.adminId]);
+   return {accountId:r.rows[0].id};
+  }),
+  verifyAccount:(identity,accountId,approve)=>S(identity,async c=>{
+   const r=await c.query("SELECT synqoria_identity.verify_workforce_account($1,$2,$3,$4,$5) AS s",
+    [accountId,identity.cell,identity.facility,identity.adminId,approve]);
+   return {status:r.rows[0].s};
+  }),
+  listPrivileges:identity=>S(identity,async c=>(await c.query(
+   `SELECT privilege_id,subject_id,procedure_code,credential_ref,evidence_ref,valid_from,valid_until,status,requested_by,
+     created_at,decided_by,decided_at,decision_note FROM synqoria_identity.clinical_privileges WHERE facility_id=$1
+     ORDER BY created_at DESC,privilege_id LIMIT 200`,[identity.facility])).rows
+   .map(x=>dates(x,["valid_from","valid_until","created_at","decided_at"]))),
+  listProcedures:identity=>S(identity,async c=>(await c.query(
+   "SELECT procedure_code FROM synqoria_identity.m33_procedure_catalog ORDER BY procedure_code LIMIT 500")).rows.map(x=>x.procedure_code)),
+  listRoles:identity=>S(identity,async c=>(await c.query(
+   "SELECT role_code FROM synqoria_identity.m33_role_catalog ORDER BY role_code LIMIT 500")).rows.map(x=>x.role_code)),
+  requestPrivilege:(identity,b)=>S(identity,async c=>{
+   const r=await c.query("SELECT synqoria_identity.request_clinical_privilege($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id",
+    [b.privilegeId,identity.cell,identity.facility,b.subjectId,b.procedureCode,b.credentialRef,b.evidenceRef,
+     b.validFrom,b.validUntil,identity.adminId]);
+   return {privilegeId:r.rows[0].id};
+  }),
+  decidePrivilege:(identity,id,approve,note)=>S(identity,async c=>{
+   const r=await c.query("SELECT synqoria_identity.decide_clinical_privilege($1,$2,$3,$4,$5,$6) AS s",
+    [id,identity.cell,identity.facility,identity.adminId,approve,note??null]);
+   return {status:r.rows[0].s};
+  }),
+  listSessions:identity=>S(identity,async c=>(await c.query(
+   `SELECT session_ref,actor_id,authenticator,created_at,last_activity_at,expires_at,revoked_at,revoked_by,revoke_reason,
+     (revoked_at IS NULL AND expires_at>clock_timestamp()) AS active
+     FROM synqoria_identity.staff_session_registry WHERE facility_id=$1 ORDER BY last_activity_at DESC LIMIT 200`,
+   [identity.facility])).rows.map(x=>dates(x,["created_at","last_activity_at","expires_at","revoked_at"]))),
+  revokeSession:(identity,id,reason)=>S(identity,async c=>{
+   await c.query("SELECT synqoria_identity.revoke_staff_session($1,$2,$3,$4,$5)",[id,identity.cell,identity.facility,identity.adminId,reason]);
+   return {revoked:true};
+  }),
+  listAudit:identity=>S(identity,async c=>(await c.query(
+   `SELECT seq::text AS seq,kind,subject_ref,actor_id,occurred_at,prev_hash,entry_hash
+     FROM synqoria_identity.m33_screens_audit WHERE facility_id=$1 ORDER BY seq DESC LIMIT 200`,[identity.facility])).rows
+   .map(x=>dates(x,["occurred_at"]))),
+  listBreakGlass:identity=>B(identity,async c=>(await c.query(
+   `SELECT grant_id,actor_id,permissions,resource_ref,reason,granted_at,expires_at,revoked_at,review_status,reviewed_by,
+     reviewed_at,review_note,review_deadline,overdue,no_review_shift_configured,currently_active
+     FROM synqoria_identity.break_glass_review_queue WHERE facility_id=$1
+     ORDER BY overdue DESC,granted_at DESC LIMIT 200`,[identity.facility])).rows
+   .map(x=>dates(x,["granted_at","expires_at","revoked_at","reviewed_at","review_deadline"]))),
+  readBreakGlassAudit:identity=>B(identity,async c=>{
+   const rows=(await c.query(
+    `SELECT seq::text AS seq,kind,grant_id,actor_ref,by_ref,occurred_at,prev_hash,entry_hash,link_ok,hash_ok,chain_ok,
+      first_bad_seq::text AS first_bad_seq,chain_length::text AS chain_length
+      FROM synqoria_identity.read_break_glass_audit($1,$2,$3,200)`,[identity.cell,identity.facility,identity.adminId])).rows
+    .map(x=>dates(x,["occurred_at"]));
+   return {chainOk:rows.length?rows[0].chain_ok:true,firstBadSeq:rows.length?rows[0].first_bad_seq:null,
+    chainLength:rows.length?rows[0].chain_length:"0",
+    entries:rows.map(({chain_ok,first_bad_seq,chain_length,...e})=>e)};
+  }),
+  listBgEligible:identity=>B(identity,async c=>(await c.query(
+   "SELECT permission FROM synqoria_identity.bg_eligible_permissions WHERE active ORDER BY permission LIMIT 500")).rows.map(x=>x.permission)),
+  requestBreakGlass:(identity,b)=>B(identity,async c=>{
+   const r=await c.query("SELECT synqoria_identity.request_break_glass($1,$2,$3,$4,$5,$6,$7) AS exp",
+    [b.grantId,identity.cell,identity.facility,identity.adminId,b.permissions,b.reason,b.resourceRef]);
+   return {grantId:b.grantId,expiresAt:iso(r.rows[0].exp)};
+  }),
+  reviewBreakGlass:(identity,id,decision,note)=>B(identity,async c=>{
+   const r=await c.query("SELECT synqoria_identity.review_break_glass($1,$2,$3,$4,$5,$6) AS s",
+    [id,identity.cell,identity.facility,identity.adminId,decision,note??null]);
+   return {status:r.rows[0].s};
+  }),
+  revokeBreakGlass:(identity,id)=>B(identity,async c=>{
+   await c.query("SELECT synqoria_identity.revoke_break_glass($1,$2,$3,$4)",[id,identity.cell,identity.facility,identity.adminId]);
+   return {revoked:true};
+  }),
+ });
+}

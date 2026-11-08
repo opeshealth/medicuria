@@ -54,7 +54,7 @@ final class OperationsIntegrationsPgTest {
  }
  @Test void m22CycleCountIsIdempotentMakerCheckerAndNeverAltersPhysicalStock(){
   ready();var svc=service();
-  UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"synthetic surgical gloves\",\"sku\":\"GLOVE100\"}");
+  UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"synthetic surgical gloves\",\"sku\":\"GLOVE100\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   admin().update("INSERT INTO synqoria_operations.stock_balances "+
    "(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) VALUES(?,?,?,?,?,?,?,?)",
    cell,facility,stock,"LOT-1","BIN-01",40,7,5);
@@ -78,7 +78,7 @@ final class OperationsIntegrationsPgTest {
   assertEquals(5L,((Number)balance.get("version")).longValue());
  }
  @Test void m22RejectsCountReviewWhenStockVersionChanges(){
-  ready();UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"synthetic inventory\"}");
+  ready();UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"synthetic inventory\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   admin().update("INSERT INTO synqoria_operations.stock_balances "+
    "(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) VALUES(?,?,?,?,?,?,?,?)",
    cell,facility,stock,"LOT-2","BIN-02",8,0,2);

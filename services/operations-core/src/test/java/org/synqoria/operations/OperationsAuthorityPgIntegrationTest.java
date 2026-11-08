@@ -114,7 +114,7 @@ final class OperationsAuthorityPgIntegrationTest {
    "m22:return","m22:read");
   var stock=service.create(maker,"M22",new OperationsApi.NewItem("STOCK_ITEM",
    Map.of("title","Non-medication sterile storage bin","sku","STOR-9","lot","L001",
-   "bin","MAIN","unit","piece","quantity",12,"receiptRef","GRN-2026-9"),
+   "bin","MAIN","unit","piece","quantity",12,"receiptRef","GRN-2026-9","stockClass","GENERAL_SUPPLIES"),
    UUID.randomUUID()));
   assertThrows(WorkflowViolation.class,()->service.transition(worker,"M22",stock.id(),
    new OperationsApi.TransitionItem("RELEASE",1,Map.of(),UUID.randomUUID())));

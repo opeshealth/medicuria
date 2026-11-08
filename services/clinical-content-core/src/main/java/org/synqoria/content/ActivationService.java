@@ -153,6 +153,37 @@ public class ActivationService {
   });
  }
 
+ /**
+  * Scheduled expiry sweep (explicit call). A live RULE_PACKAGE activation whose CLINICAL or POLICY approval has
+  * expired (or whose package effective window has ended) is ended as SUSPENDED. It never approves, extends or
+  * re-activates anything: restoring content requires fresh independent approvals and a new activation.
+  */
+ public Reply expirySweep(Actor a,UUID cmd){
+  a.require(Perm.EXPIRY_SWEEP);
+  return db.command(a,cmd,"EXPIRY_SWEEP",m(),()->{
+   java.sql.Timestamp now=java.sql.Timestamp.from(db.clock.instant());
+   List<Map<String,Object>> due=db.rows("SELECT a.id,a.subject_key,a.subject_type,p.effective_to,p.definition_hash,p.id AS pkg_id,"+
+    "(p.effective_to IS NOT NULL AND p.effective_to<=?) AS window_ended "+
+    "FROM synqoria_content.activations a JOIN synqoria_content.rule_packages p ON p.id=a.subject_id "+
+    "WHERE a.subject_type='RULE_PACKAGE' AND a.status='ACTIVE' AND ((p.effective_to IS NOT NULL AND p.effective_to<=?) OR "+
+    "NOT EXISTS(SELECT 1 FROM synqoria_content.approvals x WHERE x.package_id=p.id AND x.role='CLINICAL' AND x.decision='APPROVE' AND x.revoked_at IS NULL AND x.definition_hash=p.definition_hash AND x.expires_at>?) OR "+
+    "NOT EXISTS(SELECT 1 FROM synqoria_content.approvals x WHERE x.package_id=p.id AND x.role='POLICY' AND x.decision='APPROVE' AND x.revoked_at IS NULL AND x.definition_hash=p.definition_hash AND x.expires_at>?)) "+
+    "ORDER BY a.activated_at,a.id",now,now,now,now);
+   List<String> ended=new ArrayList<>();
+   for(Map<String,Object> d:due){
+    lockSubject(a,(String)d.get("subjectType"),(String)d.get("subjectKey"));
+    List<Map<String,Object>> cur=db.rows("SELECT id,version,status FROM synqoria_content.activations WHERE id=? FOR UPDATE",d.get("id"));
+    if(cur.isEmpty()||!"ACTIVE".equals(cur.getFirst().get("status")))continue;
+    String reason=Boolean.TRUE.equals(d.get("windowEnded"))?"package effective period ended":"approval expired";
+    long v=((Number)cur.getFirst().get("version")).longValue();
+    db.jdbc.update("UPDATE synqoria_content.activations SET status='SUSPENDED',end_reason=?,version=version+1 WHERE id=?",reason,d.get("id"));
+    db.audit(a,cmd,"ACTIVATION",(UUID)d.get("id"),"EXPIRE","ACTIVE","SUSPENDED",v+1,m("reason",reason,"subjectKey",d.get("subjectKey")));
+    ended.add(d.get("id").toString());
+   }
+   return new Reply(200,m("ended",ended,"count",ended.size()));
+  });
+ }
+
  public Map<String,Object> active(Actor a){
   a.require(Perm.ACT_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT * FROM synqoria_content.activations WHERE status='ACTIVE' ORDER BY subject_type,subject_key")));

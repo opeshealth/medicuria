@@ -68,7 +68,13 @@ if code_perms != doc_perms:
 if not set(spec["x-permissions"]["clinical-only"]) <= doc_perms:
     errors.append("clinical-only permissions not in vocabulary")
 
-if errors:
-    print("\n".join(errors))
-    sys.exit(1)
-print(f"M26 OpenAPI OK: {len(doc)} operations, {len(doc_perms)} permissions")
+def test_contract_parity():
+    """Collected by pytest (previously the file only ran as a script, so pytest collected 0 tests)."""
+    assert not errors, "\n".join(errors)
+
+
+if __name__ == "__main__":
+    if errors:
+        print("\n".join(errors))
+        sys.exit(1)
+    print(f"M26 OpenAPI OK: {len(doc)} operations, {len(doc_perms)} permissions")
