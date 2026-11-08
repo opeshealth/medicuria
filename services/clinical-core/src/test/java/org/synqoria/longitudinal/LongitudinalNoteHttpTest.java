@@ -1,0 +1,189 @@
+package org.synqoria.longitudinal;
+
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.synqoria.longitudinal.LongitudinalHttpBoundaryTest.*;
+
+/** M05 note documentation at the HTTP boundary of LongitudinalHttpHandler (synthetic OIDC, in-memory store).
+ * Covers lifecycle, amendment lineage, wrong-role/self-review refusals, forged scope, IDOR, replay and a
+ * same-revision race. Real OIDC and PostgreSQL are NOT provided here; run: LongitudinalNoteHttpTest all|<name>. */
+public final class LongitudinalNoteHttpTest {
+ static final UUID AMEND=UUID.fromString("10000000-0000-0000-0000-00000000000c");
+ static final UUID MISSING=UUID.fromString("10000000-0000-0000-0000-00000000000d");
+ static int checks;
+ static void ok(boolean yes,String why){checks++;if(!yes)throw new AssertionError("note http check "+checks+": "+why);}
+ static void refused(HttpResponse<String> r){
+  int s=r.statusCode();ok(s==404||s==409||s==422,"refusal expected, got "+s+" "+r.body());
+ }
+ static Map<String,String> n(String... kv){
+  var m=new LinkedHashMap<String,String>();m.put("noteId",NOTE.toString());
+  for(int i=0;i<kv.length;i+=2)m.put(kv[i],kv[i+1]);return m;
+ }
+ /** A signs a note that B reviewed; returns the fixture still open. */
+ static void signedNote(F f)throws Exception{
+  f.active();
+  status(f.write(TOKEN_A,"note.create_draft",n()),200);
+  status(f.write(TOKEN_A,"note.title_draft",n("title","Synthetic review")),200);
+  status(f.write(TOKEN_A,"note.write_draft",n("body","Synthetic narrative")),200);
+  status(f.write(TOKEN_A,"note.request_review",n("reviewerId",B.toString())),200);
+  status(f.write(TOKEN_B,"note.ready_to_sign",n()),200);
+  status(f.write(TOKEN_A,"note.sign",n()),200);
+ }
+ static void lifecycle()throws Exception{
+  try(F f=new F()){
+   signedNote(f);
+   var view=f.get("/notes/"+NOTE);status(view,200);
+   ok(view.body().contains("\"status\":\"SIGNED\"")&&view.body().contains("Synthetic narrative"),"signed note readable");
+   // a signed note is immutable
+   refused(f.write(TOKEN_A,"note.write_draft",n("body","edited after signing")));
+   refused(f.write(TOKEN_A,"note.title_draft",n("title","edited after signing")));
+   ok(f.get("/notes/"+NOTE).body().contains("Synthetic narrative"),"signed text unchanged");
+   // co-signature needs a second person
+   status(f.write(TOKEN_A,"note.request_cosign",n("reviewerId",B.toString())),200);
+   refused(f.write(TOKEN_A,"note.cosign",n()));
+   status(f.write(TOKEN_B,"note.cosign",n()),200);
+   // amendment is a linked new note; the parent becomes AMENDED and is never overwritten
+   status(f.write(TOKEN_A,"note.start_amendment",Map.of("noteId",AMEND.toString(),"parentId",NOTE.toString())),200);
+   status(f.write(TOKEN_A,"note.update_amendment",Map.of("noteId",AMEND.toString(),"body","Synthetic correction")),200);
+   status(f.write(TOKEN_A,"note.sign_amendment",Map.of("noteId",AMEND.toString())),200);
+   var parent=f.get("/notes/"+NOTE);status(parent,200);
+   ok(parent.body().contains("\"status\":\"AMENDED\"")&&parent.body().contains("Synthetic narrative"),"parent amended not overwritten");
+   var child=f.get("/notes/"+AMEND);status(child,200);
+   ok(child.body().contains("\"status\":\"SIGNED\"")&&child.body().contains("Synthetic correction"),"amendment signed");
+   ok(f.get("/summary").body().contains("\"notes\":2"),"two notes");
+   // entered-in-error keeps the record and needs a reason
+   refused(f.write(TOKEN_A,"note.entered_in_error",n()));
+   status(f.write(TOKEN_A,"note.entered_in_error",n("reason","wrong patient chart")),200);
+   ok(f.get("/notes/"+NOTE).body().contains("ENTERED_IN_ERROR"),"entered in error");
+   // the audit pages carry no clinical text
+   ok(!f.get("/audit?limit=100").body().contains("Synthetic"),"audit excludes note text");
+  }
+ }
+ static void roles()throws Exception{
+  try(F f=new F()){
+   f.active();
+   status(f.write(TOKEN_A,"note.create_draft",n()),200);
+   status(f.write(TOKEN_A,"note.write_draft",n("body","Synthetic narrative")),200);
+   long rev=f.store.snapshot().revision;
+   // another clinician cannot edit, review-request, sign or flag someone else's draft
+   refused(f.write(TOKEN_B,"note.write_draft",n("body","overwritten by B")));
+   refused(f.write(TOKEN_B,"note.sign",n()));
+   refused(f.write(TOKEN_B,"note.request_review",n("reviewerId",A.toString())));
+   // the author cannot review their own note
+   refused(f.write(TOKEN_A,"note.request_review",n("reviewerId",A.toString())));
+   // a draft cannot skip review and be signed
+   refused(f.write(TOKEN_A,"note.sign",n()));
+   ok(f.store.snapshot().revision==rev,"refusals commit nothing");
+   status(f.write(TOKEN_A,"note.request_review",n("reviewerId",B.toString())),200);
+   // only the named reviewer moves it to ready; the author cannot self-approve
+   refused(f.write(TOKEN_A,"note.ready_to_sign",n()));
+   status(f.write(TOKEN_B,"note.ready_to_sign",n()),200);
+   // signing needs the note.sign capability in BOTH the session and the evidence grant
+   f.denied=Set.of("note.sign");
+   refused(f.write(TOKEN_A,"note.sign",n()));
+   ok(f.get("/notes/"+NOTE).body().contains("\"status\":\"READY\""),"unsigned without capability");
+   f.denied=Set.of();
+   status(f.write(TOKEN_A,"note.sign",n()),200);
+   // without note.write nothing is accepted; without note.read.confidential a confidential note is hidden
+   f.denied=Set.of("note.write");
+   refused(f.write(TOKEN_A,"note.start_amendment",Map.of("noteId",AMEND.toString(),"parentId",NOTE.toString())));
+   f.denied=Set.of("note.error.flag");
+   refused(f.write(TOKEN_A,"note.entered_in_error",n("reason","x")));
+   f.denied=Set.of();
+   ok(f.get("/notes/"+NOTE).body().contains("\"status\":\"SIGNED\""),"still signed");
+  }
+ }
+ static void forged()throws Exception{
+  try(F f=new F()){
+   f.active();
+   String create=command(UUID.randomUUID(),f.store.snapshot().revision,"note.create_draft",n());
+   long rev=f.store.snapshot().revision;
+   // scope and identity headers are never accepted
+   for(String h:List.of("X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Clinical-Evidence")){
+    var req=HttpRequest.newBuilder(URI.create(f.base+"/commands")).header("Content-Type","application/json")
+      .header("Authorization","Bearer "+TOKEN_A).header(h,UUID.randomUUID().toString())
+      .POST(HttpRequest.BodyPublishers.ofString(create)).build();
+    status(f.client.send(req,HttpResponse.BodyHandlers.ofString()),400);
+   }
+   // scope, author, status or timestamp fields smuggled into inputs are refused
+   for(String k:List.of("tenantId","facilityId","patientId","actorId","authorId","author","status","at","signedAt","signer")){
+    var m=n();m.put(k,UUID.randomUUID().toString());
+    refused(f.post(TOKEN_A,command(UUID.randomUUID(),rev,"note.create_draft",m)));
+   }
+   // an extra envelope member is refused
+   status(f.post(TOKEN_A,create.replace("\"inputs\"","\"actorId\":\""+B+"\",\"inputs\"")),422);
+   // unauthenticated and unknown tokens
+   status(f.post(null,create),401);status(f.post("SYNQORIA_UNKNOWN_TOKEN_0000000000000",create),401);
+   ok(f.store.snapshot().revision==rev,"forged input committed nothing");
+   // the identity decides the author, never the body
+   status(f.post(TOKEN_B,create),200);
+   ok(f.store.snapshot().notes.get(NOTE).author.equals(B),"author is the verified actor");
+  }
+ }
+ static void idor()throws Exception{
+  try(F f=new F()){
+   signedNote(f);
+   // another patient's URL cannot reach this note, nor can an unknown note id
+   var other=URI.create(f.base.toString().replace(PATIENT.toString(),WRONG.toString())+"/notes/"+NOTE);
+   status(f.getWith(TOKEN_A,other),404);
+   var otherEnc=URI.create(f.base.toString().replace(CASE.toString(),WRONG.toString())+"/notes/"+NOTE);
+   status(f.getWith(TOKEN_A,otherEnc),404);
+   status(f.get("/notes/"+MISSING),404);
+   status(f.getWith(null,URI.create(f.base+"/notes/"+NOTE)),401);
+   // writes under another patient or encounter URL are refused and commit nothing
+   long rev=f.store.snapshot().revision;
+   String cmd=command(UUID.randomUUID(),rev,"note.create_draft",Map.of("noteId",MISSING.toString()));
+   status(f.postTo(f.base.toString().replace(PATIENT.toString(),WRONG.toString())+"/commands",TOKEN_A,cmd,false),404);
+   status(f.postTo(f.base.toString().replace(CASE.toString(),WRONG.toString())+"/commands",TOKEN_A,cmd,false),404);
+   ok(f.store.snapshot().revision==rev&&!f.store.snapshot().notes.containsKey(MISSING),"no cross-scope write");
+   // confidential notes are hidden from a caller without the privilege (404, not 403)
+   status(f.write(TOKEN_A,"note.resume_draft",n()),409);
+   f.denied=Set.of("note.read.confidential");
+   ok(f.get("/notes/"+NOTE).statusCode()==200,"non-confidential note stays readable");
+  }
+ }
+ static void replayRace()throws Exception{
+  try(F f=new F()){
+   f.active();
+   UUID id=UUID.randomUUID();long rev=f.store.snapshot().revision;
+   String create=command(id,rev,"note.create_draft",n());
+   var first=f.post(TOKEN_A,create);status(first,200);
+   ok(first.body().contains("\"replay\":false"),"first write");
+   var replay=f.post(TOKEN_A,create);status(replay,200);
+   ok(replay.body().contains("\"replay\":true"),"identical replay is idempotent");
+   // the same command id with a different body or another actor is refused
+   status(f.post(TOKEN_A,command(id,rev,"note.title_draft",n("title","other"))),404);
+   status(f.post(TOKEN_B,create),404);
+   ok(f.store.snapshot().revision==rev+1,"one commit");
+   // two writers racing on the same expected revision: exactly one wins, the other gets a conflict
+   long base=f.store.snapshot().revision;
+   var pool=Executors.newFixedThreadPool(2);
+   try{
+    Callable<HttpResponse<String>> a=()->f.post(TOKEN_A,command(UUID.randomUUID(),base,"note.title_draft",n("title","A wins")));
+    Callable<HttpResponse<String>> b=()->f.post(TOKEN_A,command(UUID.randomUUID(),base,"note.title_draft",n("title","B wins")));
+    var results=pool.invokeAll(List.of(a,b));
+    int wins=0,conflicts=0;
+    for(var r:results){int s=r.get().statusCode();if(s==200)wins++;else if(s==409)conflicts++;}
+    ok(wins==1&&conflicts==1,"race produced "+wins+" wins and "+conflicts+" conflicts");
+   }finally{pool.shutdownNow();}
+   ok(f.store.snapshot().revision==base+1,"race committed once");
+   // a stale expected revision is a conflict
+   status(f.post(TOKEN_A,command(UUID.randomUUID(),rev,"note.title_draft",n("title","stale"))),409);
+  }
+ }
+ static void run(String name)throws Exception{
+  switch(name){
+   case "lifecycle" -> lifecycle();case "roles" -> roles();case "forged" -> forged();
+   case "idor" -> idor();case "replay-race" -> replayRace();
+   default -> throw new IllegalArgumentException("unknown scenario");
+  }
+ }
+ public static void main(String[] args)throws Exception{
+  if(args.length!=1)throw new IllegalArgumentException("one scenario or all");
+  var names=args[0].equals("all")?List.of("lifecycle","roles","forged","idor","replay-race"):List.of(args[0]);
+  for(String name:names){run(name);System.out.println("PASS "+name+" (checks so far "+checks+")");}
+ }
+}

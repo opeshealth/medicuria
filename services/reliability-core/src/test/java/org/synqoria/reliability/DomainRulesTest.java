@@ -70,5 +70,13 @@ class DomainRulesTest {
   assertFalse(Domain.ackOverdue("SEV1","ACKNOWLEDGED",declared,NOW));
   assertEquals(240,Domain.ackSlaMinutes("SEV4"));
  }
- @Test void vocabulary(){assertEquals(18,Perm.ALL.size());}
+ @Test void postureConditionsAndWindowsArePureAndFailClosed(){
+  assertEquals(java.util.List.of("NO_ACTIVE_POLICY"),PostureService.conditions(java.util.Map.of("overall","UNKNOWN","reason","no_active_policy")));
+  assertEquals(java.util.List.of(),PostureService.conditions(java.util.Map.of("overall","OK","backup",java.util.Map.of("state","FRESH"),"restoreDrill",java.util.Map.of("state","FRESH"),"latestMeasurement",java.util.Map.of("rtoBreached",false,"rpoBreached",false))));
+  assertEquals(java.util.List.of("BACKUP_STALE","DRILL_NONE","RTO_BREACHED","RPO_BREACHED"),PostureService.conditions(java.util.Map.of("overall","ATTENTION","backup",java.util.Map.of("state","STALE"),"restoreDrill",java.util.Map.of("state","NONE"),"latestMeasurement",java.util.Map.of("rtoBreached",true,"rpoBreached",true))));
+  assertEquals("3600",PostureService.windowKey(java.time.Instant.ofEpochSecond(5399),3600));
+  assertEquals("3600",PostureService.windowKey(java.time.Instant.ofEpochSecond(3600),3600));
+  assertEquals("7200",PostureService.windowKey(java.time.Instant.ofEpochSecond(7200),3600));
+ }
+ @Test void vocabulary(){assertEquals(19,Perm.ALL.size());}
 }

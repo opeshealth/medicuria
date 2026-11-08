@@ -56,6 +56,6 @@ public final class MortuaryWorkflow {
  public static Set<String> permissions(){
   return Set.of("m27:intake","m27:read","m27:identify","m27:store",
    "m27:transfer","m27:custody_receive","m27:review","m27:authorize",
-   "m27:handover","m27:audit");
+   "m27:handover","m27:audit","m27:mortality_reference");
  }
 }

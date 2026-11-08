@@ -8,6 +8,7 @@ type Locale="en"|"fr";
 type Patient={patientId:string;identityStatus:string;revision:number};
 type Detail={patientId:string;identityStatus:string;revision:number;mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 type Page={items:Patient[];nextCursor?:string};
+type Cand={patientId:string;candidateRevision:number;identityStatus:string;basis:string};
 const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M01-S02",en:"New patient registration",fr:"Enregistrement d'un nouveau patient"},
  {id:"M01-S04",en:"Demographic correction",fr:"Correction démographique"},
@@ -17,6 +18,7 @@ const dict={
  en:{language:"Language",refresh:"Refresh",work:"Patients in your facility",select:"Select",status:"Identity status",revision:"Revision",
   more:"Load more",empty:"No patients found in your scope.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",
   unavailable:"Registry service unavailable.",denied:"Action refused: ",success:"The server accepted the action.",invalid:"Check the entered values.",
+  candTitle:"Possible duplicates (keyed name and birth-date match)",candEmpty:"No candidates indexed for this patient. Absence of a match is not proof of uniqueness.",candUse:"Use as merge target",candNote:"Reviewer-only queue. A candidate is a lead, never a confirmed duplicate; nothing is merged automatically.",candDenied:"Candidate queue not available to your role.",
   noSelection:"Select a patient first.",warning:"Identity changes are evidence-based and never automatic. Verification and merge decisions need a different person from the one who registered or requested.",
   name:"Legal name",dob:"Date of birth (YYYY-MM-DD)",birth:"Birth information",language2:"Preferred language",reasonCode:"Reason code (e.g. NAME_CORRECTION)",
   correction:"This is a correction (changes a verified name or birth date)",apply:"Save demographic change",verify:"Verify identity",evidence:"Evidence reference (8-200 characters)",
@@ -27,6 +29,7 @@ const dict={
  fr:{language:"Langue",refresh:"Actualiser",work:"Patients de votre établissement",select:"Sélectionner",status:"État d'identité",revision:"Révision",
   more:"Charger la suite",empty:"Aucun patient dans votre périmètre.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",
   unavailable:"Service du registre indisponible.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",invalid:"Vérifiez les valeurs saisies.",
+  candTitle:"Doublons possibles (correspondance chiffrée nom et date de naissance)",candEmpty:"Aucun candidat indexé pour ce patient. L'absence de correspondance ne prouve pas l'unicité.",candUse:"Utiliser comme patient conservé",candNote:"File réservée aux examinateurs. Un candidat est une piste, jamais un doublon confirmé ; rien n'est fusionné automatiquement.",candDenied:"File de candidats non accessible à votre rôle.",
   noSelection:"Sélectionnez d'abord un patient.",warning:"Les changements d'identité reposent sur des preuves et ne sont jamais automatiques. La vérification et la fusion exigent une personne différente de celle qui a enregistré ou demandé.",
   name:"Nom légal",dob:"Date de naissance (AAAA-MM-JJ)",birth:"Information de naissance",language2:"Langue préférée",reasonCode:"Code du motif (ex. NAME_CORRECTION)",
   correction:"Il s'agit d'une correction (modifie un nom ou une date vérifiés)",apply:"Enregistrer la modification",verify:"Vérifier l'identité",evidence:"Référence de preuve (8 à 200 caractères)",
@@ -44,6 +47,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
  const [rows,setRows]=useState<Patient[]>([]),[next,setNext]=useState<string|undefined>();
  const [sel,setSel]=useState<Detail|null>(null);
+ const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",reason:"",correction:false,evidence:"",target:"",request:"",decision:"",cleared:false});
@@ -58,7 +62,8 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const pick=async(id:string)=>{
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(!r.ok){setNotice(t.denied+r.error);return;}
-  setSel(r.data);
+  setSel(r.data);setCands(null);setCandErr(false);
+  if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(c.ok)setCands(c.data.items);else setCandErr(true);}
   setF(s=>({...s,name:r.data.legalName||"",dob:r.data.dateOfBirth||"",birth:(BIRTH as readonly string[]).includes(r.data.birthInformation)?r.data.birthInformation as Birth:"UNKNOWN",age:r.data.estimatedAgeYears==null?"":String(r.data.estimatedAgeYears),lang:r.data.language}));
  };
  const run=async(route:string,body:object)=>{
@@ -138,6 +143,9 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   {screen==="M01-S05"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <Field id="dp-target" label={t.target} value={f.target} onChange={set("target")}/>
    <Field id="dp-evidence" label={t.evidence} value={f.evidence} onChange={set("evidence")}/></div>
+   <h3>{t.candTitle}</h3><p className={styles.muted}>{t.candNote}</p>
+   <div aria-live="polite">{candErr?<p role="alert">{t.candDenied}</p>:!sel?<p className={styles.muted}>{t.noSelection}</p>:cands===null?null:!cands.length?<p className={styles.muted}>{t.candEmpty}</p>:
+    <ul>{cands.map(c=><li key={c.patientId}><code>{c.patientId.slice(0,8)}</code> · {c.identityStatus} · r{c.candidateRevision} · {c.basis} <button type="button" onClick={()=>set("target")(c.patientId)}>{t.candUse}</button></li>)}</ul>}</div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={propose}>{t.request}</button><button type="button" disabled={busy} onClick={verify}>{t.verify}</button></div></div>}
   {screen==="M01-S06"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <Field id="mg-request" label={t.requestId} value={f.request} onChange={set("request")}/>

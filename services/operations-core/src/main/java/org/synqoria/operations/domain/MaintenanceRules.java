@@ -53,6 +53,15 @@ public final class MaintenanceRules {
   Object cls=fields.get("safetyClass");
   if(cls!=null&&!(cls instanceof String s&&SAFETY_CLASSES.contains(s)))throw new WorkflowViolation("invalid_asset_safety_class");
  }
+ public static final Set<String> DISPOSAL_METHODS=Set.of("SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER");
+ public static final Set<String> FACILITY_CATEGORIES=Set.of("ELECTRICAL","PLUMBING","HVAC","MEDICAL_GAS","STRUCTURAL","CLEANING","OTHER");
+ /** Disposal method / facility category are closed vocabularies; evidence references are typed pointers, never attestations. */
+ public static void validateFacilityAndDisposal(Map<String,Object> fields){
+  Object m=fields.get("disposalMethod");
+  if(m!=null&&!(m instanceof String s&&DISPOSAL_METHODS.contains(s)))throw new WorkflowViolation("invalid_disposal_method");
+  Object c=fields.get("requestCategory");
+  if(c!=null&&!(c instanceof String s&&FACILITY_CATEGORIES.contains(s)))throw new WorkflowViolation("invalid_facility_category");
+ }
  public static ZoneId zone(String id){
   if(id==null||!ZONES.contains(id))throw new WorkflowViolation("invalid_timezone");
   return ZoneId.of(id);

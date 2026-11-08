@@ -139,14 +139,16 @@
    "id": "M06-13",
    "title": "Track reference range source; never silently diagnose",
    "status": "partial",
-   "rationale": "Worker 6: reference-range, plausibility, critical and staleness POLICY storage exists (V050/R050): versioned per code and unit, source_ref mandatory, maker-checker reviewed activation (reviewer differs from proposer, enforced in Java and by a CHECK), activation retires the previous version atomically, content immutable, never deleted, no seeded rows and no default bounds (tested on PostgreSQL 18.6 as the restricted role). A reference range is stored for readers and never evaluated or used to flag, so nothing is diagnosed. No clinical value was supplied or invented.",
+   "rationale": "Worker 6: reference-range, plausibility, critical and staleness POLICY storage exists (V050/R050): versioned per code and unit, source_ref mandatory, maker-checker reviewed activation (reviewer differs from proposer, enforced in Java and by a CHECK), activation retires the previous version atomically, content immutable, never deleted, no seeded rows and no default bounds (tested on PostgreSQL 18.6 as the restricted role). A reference range is stored for readers and never evaluated or used to flag, so nothing is diagnosed. No clinical value was supplied or invented. Round 2: ObservationGovernanceHttpHandler exposes policy propose/activate/reject/retire/history and the quarantine queue/resolve over HTTP (verified bearer only, forged scope headers refused, decimal bounds as strings, sealed payload never returned); 5 loopback HTTP tests on PostgreSQL 18.6 as the restricted role incl. IDOR, maker-checker and a 6-way activation race.",
    "evidence": [
     "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
     "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql",
     "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernanceHttpPgIntegrationTest.java"
    ],
-   "remaining": "clinician-governed content for the policies themselves, an HTTP surface and screen for proposing and reviewing them, and display of the reference-range source next to a measurement"
+   "remaining": "clinician-governed content for the policies themselves, a screen for proposing and reviewing them, production wiring (Issue #217), and display of the reference-range source next to a measurement"
   },
   {
    "id": "M06-14",
@@ -161,15 +163,17 @@
    "id": "M06-15",
    "title": "Reject invalid/stale/untrusted measurements with quarantine",
    "status": "partial",
-   "rationale": "Worker 6: staleness (max age and max future skew) and plausibility policies quarantine a capture instead of recording it (command refused with 409, nothing written to the case aggregate), and the quarantine store (V050) keeps the measurement only as an envelope-sealed payload plus digest, resolved by a different person, idempotent by command id, cursor-listed, RLS-scoped. Tested in memory (gateway) and on PostgreSQL. Without an active policy nothing is quarantined; no threshold is invented.",
+   "rationale": "Worker 6: staleness (max age and max future skew) and plausibility policies quarantine a capture instead of recording it (command refused with 409, nothing written to the case aggregate), and the quarantine store (V050) keeps the measurement only as an envelope-sealed payload plus digest, resolved by a different person, idempotent by command id, cursor-listed, RLS-scoped. Tested in memory (gateway) and on PostgreSQL. Without an active policy nothing is quarantined; no threshold is invented. Round 2: ObservationGovernanceHttpHandler exposes policy propose/activate/reject/retire/history and the quarantine queue/resolve over HTTP (verified bearer only, forged scope headers refused, decimal bounds as strings, sealed payload never returned); 5 loopback HTTP tests on PostgreSQL 18.6 as the restricted role incl. IDOR, maker-checker and a 6-way activation race.",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
     "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceJdbc.java",
     "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
     "services/clinical-core/src/it/java/org/synqoria/observation/ObservationAdmissionTest.java",
-    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernanceHttpPgIntegrationTest.java"
    ],
-   "remaining": "production wiring of the guard, the sealing function (tenant key custody) and the sink in the HTTP bootstrap, an HTTP surface and screen for the quarantine queue, and a re-entry path for a released item"
+   "remaining": "production wiring of the guard, sealing function and handler in the HTTP bootstrap (Issue #217), a screen for the quarantine queue, and a re-entry path for a released item"
   },
   {
    "id": "M06-16",

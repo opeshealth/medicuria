@@ -45,7 +45,7 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_reliability_runtime') THEN CREATE ROLE synqoria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_reliability_runtime","UTC");
@@ -346,6 +346,56 @@ class ReliabilityPgIntegrationTest {
   assertEquals(2L,((Number)pp.get("total")).longValue());
   assertEquals("RETIRED",body(ok(pol.retire(pa,k(),id(p),new PolicyService.Transition(2)))).get("status"));
   assertEquals("UNKNOWN",pol.posture(pm).get("overall"));
+ }
+ @Test void postureEvaluatorRecordsIdempotentAlarmsIncidentsAuditAndOutbox(){
+  PolicyService pol=new PolicyService(db);PostureService ps=new PostureService(db,pol,inc);
+  Actor ev=actor(cell,facility,Perm.POSTURE_EVALUATE,Perm.BACKUP_READ,Perm.HEALTH_READ);
+  Actor pm=actor(cell,facility,Perm.POLICY_MANAGE,Perm.BACKUP_READ),pa=actor(cell,facility,Perm.POLICY_APPROVE,Perm.BACKUP_READ);
+  PostureService.EvaluationRequest req=new PostureService.EvaluationRequest("SEV2",3600);
+  assertEquals("permission_denied",code(()->ps.evaluate(ops,k(),req)));
+  assertEquals("invalid_evaluation",code(()->ps.evaluate(ev,k(),new PostureService.EvaluationRequest("SEV9",3600))));
+  assertEquals("invalid_evaluation",code(()->ps.evaluate(ev,k(),new PostureService.EvaluationRequest("SEV2",30))));
+  assertEquals("idempotency_key_required",code(()->ps.evaluate(ev,null,req)));
+  // no active policy: one NO_ACTIVE_POLICY alarm and one incident
+  Map<String,Object> r1=body(ok(ps.evaluate(ev,k(),req)));
+  assertEquals("UNKNOWN",r1.get("overall"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.posture_alarms"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.incidents WHERE title='Backup posture: NO_ACTIVE_POLICY' AND status='OPEN' AND severity='SEV2'"));
+  // replay with the same key is the stored reply; a new key in the same window records nothing new
+  UUID key=k();Reply a=ps.evaluate(ev,key,req),b=ps.evaluate(ev,key,req);assertEquals(db.decode(db.encode(a.body())),b.body());
+  Map<String,Object> r2=body(ok(ps.evaluate(ev,k(),req)));
+  assertEquals("ALREADY_RECORDED",((Map<?,?>)((List<?>)r2.get("conditions")).get(0)).get("outcome"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.posture_alarms"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.incidents"));
+  // next window while the incident is unresolved: a new alarm row LINKED to the existing incident
+  clock.now=clock.now.plusSeconds(3600);
+  Map<String,Object> r3=body(ok(ps.evaluate(ev,k(),req)));
+  assertEquals("LINKED",((Map<?,?>)((List<?>)r3.get("conditions")).get(0)).get("outcome"));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_reliability.posture_alarms"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.incidents"));
+  // concurrent evaluations in one window: exactly one alarm row survives per condition
+  clock.now=clock.now.plusSeconds(7200);
+  ExecutorService ex=Executors.newFixedThreadPool(4);
+  List<Future<Integer>> fs=new ArrayList<>();
+  for(int i=0;i<4;i++)fs.add(ex.submit(()->{try{return ps.evaluate(ev,k(),req).status();}catch(RuntimeException e){return -1;}}));
+  for(Future<Integer> f:fs){try{f.get();}catch(Exception e){fail(e);}}
+  ex.shutdown();
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.posture_alarms WHERE window_key='"+PostureService.windowKey(clock.now,3600)+"'"));
+  // with an active policy but no evidence: BACKUP_NONE and DRILL_NONE
+  Map<String,Object> p=body(ok(pol.create(pm,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-1",3600,7200,86400,604800))));
+  ok(pol.approve(pa,k(),id(p),new PolicyService.Transition(1)));
+  Map<String,Object> r4=body(ok(ps.evaluate(ev,k(),req)));
+  List<String> got=new ArrayList<>();for(Object o:(List<?>)r4.get("conditions"))got.add((String)((Map<?,?>)o).get("condition"));
+  assertEquals(List.of("BACKUP_NONE","DRILL_NONE"),got);
+  // audit and outbox stay 1:1, including the alarm events M37 consumes
+  assertTrue(count("SELECT count(*) FROM synqoria_reliability.outbox WHERE event_type LIKE 'm40.posture_alarm.%'")>=4);
+  assertEquals(count("SELECT count(*) FROM synqoria_reliability.audit_events"),count("SELECT count(*) FROM synqoria_reliability.outbox"));
+  // alarms are append-only and cell scoped
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_reliability.posture_alarms SET outcome='RAISED'"));
+  assertThrows(DataAccessException.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM synqoria_reliability.posture_alarms"));
+  Actor other=actor(UUID.randomUUID(),UUID.randomUUID(),Perm.BACKUP_READ,Perm.POSTURE_EVALUATE);
+  assertEquals(0L,((Number)ps.alarms(other,0,10).get("total")).longValue());
+  assertTrue(((Number)ps.alarms(ev,0,50).get("total")).longValue()>=5);
  }
  @Test void aRestoreCannotUseAnotherCellsBackupOrTouchItsRecoveries(){
   UUID base=okBase();Map<String,Object> r=body(ok(rec.plan(ops,k(),plan(base,false))));

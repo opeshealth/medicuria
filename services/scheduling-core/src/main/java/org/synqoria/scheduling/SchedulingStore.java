@@ -29,8 +29,13 @@ public class SchedulingStore {
  public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){}
  public record RosterShift(UUID resourceId,UUID staffRef,Instant startsAt,Instant endsAt,List<String> qualifications,String source,UUID sourceEventId){}
  public record OverrideRequest(String reasonCode,long expectedVersion){}
- public record Wait(UUID patientRef,UUID proofId,UUID resourceId){}
- public record Offer(long expectedVersion,UUID slotId){}
+ public record Wait(UUID patientRef,UUID proofId,UUID resourceId,Integer priority,Instant preferredFrom,Instant preferredUntil){
+  public Wait(UUID patientRef,UUID proofId,UUID resourceId){this(patientRef,proofId,resourceId,null,null,null);}
+ }
+ public record Offer(long expectedVersion,UUID slotId,Instant expiresAt){
+  public Offer(long expectedVersion,UUID slotId){this(expectedVersion,slotId,null);}
+ }
+ public record Block(long expectedVersion,String reasonCode){}
  public record Move(long expectedVersion,UUID slotId){}
  public record Version(long expectedVersion){}
  private final JdbcTemplate jdbc;
@@ -394,9 +399,15 @@ public class SchedulingStore {
    if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))
     throw new Denied("resource_not_active");
    UUID uid=UUID.randomUUID();
+   int priority=req.priority()==null?5:req.priority();
+   if(priority<1||priority>9)throw new Denied("invalid_waitlist");
+   if(req.preferredFrom()!=null&&req.preferredUntil()!=null&&!req.preferredUntil().isAfter(req.preferredFrom()))
+    throw new Denied("invalid_waitlist");
    jdbc.update("INSERT INTO synqoria_schedule.waitlist(id,cell_id,facility_id,patient_ref,"+
-    "proof_id,resource_id,created_by,updated_by) VALUES(?,?,?,?,?,?,?,?)",
-    uid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.resourceId(),a.id(),a.id());
+    "proof_id,resource_id,created_by,updated_by,priority,preferred_from,preferred_until) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    uid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.resourceId(),a.id(),a.id(),priority,
+    req.preferredFrom()==null?null:Timestamp.from(req.preferredFrom()),
+    req.preferredUntil()==null?null:Timestamp.from(req.preferredUntil()));
    audit(a,key,"waitlist",uid,"CREATE",1);
    return result(201,uid,"WAITING",1);
   });
@@ -409,9 +420,17 @@ public class SchedulingStore {
    if(!"WAITING".equals(w.get("status")))throw new Denied("invalid_transition");
    var slot=checkSlot(a,req.slotId());
    if(!slot.get("resource_id").equals(w.get("resource_id")))throw new Denied("invalid_resource");
-   jdbc.update("UPDATE synqoria_schedule.waitlist SET status='OFFERED',offered_slot_id=?,"+
+   Instant begins=((Timestamp)slot.get("starts_at")).toInstant();
+   if(w.get("preferred_from")!=null&&begins.isBefore(((Timestamp)w.get("preferred_from")).toInstant())
+     ||w.get("preferred_until")!=null&&!begins.isBefore(((Timestamp)w.get("preferred_until")).toInstant()))
+    throw new Denied("outside_preferred_window");
+   Instant now=clock.instant();
+   if(req.expiresAt()!=null&&(!req.expiresAt().isAfter(now)||req.expiresAt().isAfter(now.plusSeconds(30L*86400))))
+    throw new Denied("invalid_offer_expiry");
+   jdbc.update("UPDATE synqoria_schedule.waitlist SET status='OFFERED',offered_slot_id=?,offer_expires_at=?,"+
     "updated_by=?,version=version+1,updated_at=clock_timestamp() "+
-    "WHERE cell_id=? AND facility_id=? AND id=?",req.slotId(),a.id(),a.cell(),a.facility(),id);
+    "WHERE cell_id=? AND facility_id=? AND id=?",req.slotId(),
+    req.expiresAt()==null?null:Timestamp.from(req.expiresAt()),a.id(),a.cell(),a.facility(),id);
    audit(a,key,"waitlist",id,"OFFER",req.expectedVersion()+1);
    return result(200,id,"OFFERED",req.expectedVersion()+1);
   });
@@ -422,6 +441,8 @@ public class SchedulingStore {
   return command(a,key,"ACCEPT_OFFER",List.of(id,request),()->{
    var w=row(a,"waitlist",id);v(w,request.expectedVersion());
    if(!"OFFERED".equals(w.get("status")))throw new Denied("invalid_transition");
+   if(w.get("offer_expires_at")!=null&&!((Timestamp)w.get("offer_expires_at")).toInstant().isAfter(clock.instant()))
+    throw new Denied("offer_expired");
    patient(a,(UUID)w.get("proof_id"),(UUID)w.get("patient_ref"));
    checkSlot(a,(UUID)w.get("offered_slot_id"));
    UUID appt=UUID.randomUUID();
@@ -435,6 +456,69 @@ public class SchedulingStore {
    audit(a,key,"appointment",appt,"REQUEST",1);
    audit(a,key,"waitlist",id,"BOOKED",request.expectedVersion()+1);
    return result(200,id,"BOOKED",request.expectedVersion()+1);
+  });
+ }
+
+ /** Returns an offer whose expiry has passed to the queue (WAITING) so the slot can be offered again; refused while the offer is still live. */
+ public Reply expireOffer(Actor a,UUID key,UUID id,Version req){
+  a.require("m02:offer");
+  if(req==null)throw new Denied("invalid_version");
+  return command(a,key,"EXPIRE_OFFER",List.of(id,req),()->{
+   var w=row(a,"waitlist",id);v(w,req.expectedVersion());
+   if(!"OFFERED".equals(w.get("status")))throw new Denied("invalid_transition");
+   if(w.get("offer_expires_at")==null||((Timestamp)w.get("offer_expires_at")).toInstant().isAfter(clock.instant()))
+    throw new Denied("offer_not_expired");
+   jdbc.update("UPDATE synqoria_schedule.waitlist SET status='WAITING',offered_slot_id=NULL,offer_expires_at=NULL,"+
+    "updated_by=?,version=version+1,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"waitlist",id,"OFFER_EXPIRED",req.expectedVersion()+1);
+   return result(200,id,"WAITING",req.expectedVersion()+1);
+  });
+ }
+ /** Availability exception: a coded reason blocks an unbooked, unoffered slot; unblock reopens it. */
+ public Reply blockSlot(Actor a,UUID key,UUID id,Block req){
+  a.require("m02:slot_block");
+  if(req==null)throw new Denied("invalid_block");
+  code(req.reasonCode());
+  return command(a,key,"BLOCK_SLOT",List.of(id,req),()->{
+   var s=row(a,"slots",id);v(s,req.expectedVersion());
+   if(!"OPEN".equals(s.get("status")))throw new Denied("invalid_transition");
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+     a.cell(),a.facility(),id).isEmpty()
+    ||!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND slot_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_in_use");
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.waitlist WHERE cell_id=? AND facility_id=? AND offered_slot_id=? AND status='OFFERED'",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_in_use");
+   jdbc.update("UPDATE synqoria_schedule.slots SET status='BLOCKED',block_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    req.reasonCode(),a.cell(),a.facility(),id);
+   audit(a,key,"slot",id,"BLOCK",req.expectedVersion()+1);
+   return result(200,id,"BLOCKED",req.expectedVersion()+1);
+  });
+ }
+ public Reply unblockSlot(Actor a,UUID key,UUID id,Version req){
+  a.require("m02:slot_block");
+  if(req==null)throw new Denied("invalid_version");
+  return command(a,key,"UNBLOCK_SLOT",List.of(id,req),()->{
+   var s=row(a,"slots",id);v(s,req.expectedVersion());
+   if(!"BLOCKED".equals(s.get("status")))throw new Denied("invalid_transition");
+   jdbc.update("UPDATE synqoria_schedule.slots SET status='OPEN',block_reason=NULL,version=version+1 WHERE cell_id=? AND facility_id=? AND id=?",
+    a.cell(),a.facility(),id);
+   audit(a,key,"slot",id,"UNBLOCK",req.expectedVersion()+1);
+   return result(200,id,"OPEN",req.expectedVersion()+1);
+  });
+ }
+ /** Appointment history from the immutable audit trail; the staff identifier is returned only to m02:read_patient holders. */
+ public Map<String,Object> history(Actor a,UUID id,int limit){
+  a.require("m02:read");
+  if(limit<1||limit>100)throw new Denied("invalid_limit");
+  return scoped(a,()->{
+   if(jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointments WHERE cell_id=? AND facility_id=? AND id=?",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("not_found");
+   boolean identified=a.grants().contains("m02:read_patient");
+   var rows=jdbc.queryForList("SELECT action,version,created_at"+(identified?",actor_id":"")+
+    " FROM synqoria_schedule.audit_events WHERE cell_id=? AND facility_id=? AND aggregate_id=? "+
+    "ORDER BY created_at,id LIMIT ?",a.cell(),a.facility(),id,limit);
+   return Map.<String,Object>of("appointmentId",id.toString(),"events",rows);
   });
  }
 

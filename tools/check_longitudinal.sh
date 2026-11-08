@@ -22,6 +22,8 @@ for i in $(seq 61 68); do
   [[ "$result" == "PASS $batch"* ]] || { echo "FAIL: $batch HTTP boundary regression" >&2; exit 1; }
 done
 echo "PASS 8 LongitudinalHttpHandler loopback boundary batches (synthetic OIDC/store; no production wiring implied)"
+# M05: note lifecycle / amendment / role / forged-scope / IDOR / replay-race at the HTTP boundary (synthetic OIDC, in-memory store)
+java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalNoteHttpTest all
 java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalDurabilityTest all
 python3 tests/test_baseline.py
 python3 tests/test_navigation_contract.py

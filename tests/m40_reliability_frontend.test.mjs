@@ -147,3 +147,18 @@ test("every control is wired or disabled with a visible reason; no dead links", 
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
 });
+
+test("posture and policy screens: proxy allow-list entries, route, confirmations and EN/FR", () => {
+ for (const p of ["backup-policies", "backup-posture", "posture-alarms"]) assert.ok(policy.isAllowed("GET", p), p);
+ for (const p of ["backup-policies", `backup-policies/${U}/approval`, `backup-policies/${U}/retirement`, "posture-evaluations"]) assert.ok(policy.isAllowed("POST", p), p);
+ assert.ok(!policy.isAllowed("POST", "backup-posture") && !policy.isAllowed("POST", "posture-alarms") && !policy.isAllowed("GET", "posture-evaluations"));
+ assert.ok(!policy.isAllowed("POST", "backup-policies/not-a-uuid/approval") && !policy.isAllowed("POST", `backup-policies/${U}/delete`));
+ assert.ok(existsSync(join(web, "app/workforce/reliability/posture/page.tsx")) && /import Posture from/.test(read("app/workforce/reliability/posture/page.tsx")));
+ const src = read("components/reliability/Posture.tsx");
+ assert.ok(/role="alertdialog"/.test(src) && /po\.confirmApprove/.test(src) && /po\.confirmRetire/.test(src) && /po\.confirmEval/.test(src), "dangerous actions need confirmation");
+ assert.ok(/backup-policies\/\$\{p\.id\}\/approval/.test(src) && /posture-evaluations/.test(src) && /expectedVersion/.test(src));
+ assert.notEqual(i18n.dictionaries.fr["po.title"], i18n.dictionaries.en["po.title"]);
+ for (const c of ["NO_ACTIVE_POLICY", "BACKUP_NONE", "BACKUP_STALE", "DRILL_NONE", "DRILL_STALE", "RTO_BREACHED", "RPO_BREACHED"]) assert.ok(`enum.cond.${c}` in i18n.dictionaries.en, c);
+ for (const c of ["invalid_policy", "invalid_evaluation"]) assert.notEqual(i18n.errorKey(c), "err.generic", c);
+ assert.equal(i18n.enumLabel("fr", "posture", "UNKNOWN"), "Inconnue");
+});

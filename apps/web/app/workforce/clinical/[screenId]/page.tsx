@@ -25,6 +25,8 @@ import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../compo
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
+import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
+import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
 import mortuaryCatalog from "../../../../lib/mortuary-screen-catalog.json";
@@ -63,6 +65,7 @@ const operational=new Set(implementation.rows.map(x=>x.id));
 const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]);
 const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
+const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
 const longitudinal=new Set(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"]);
 // Resolve module display text from the authoritative 40-module register, not stale UI aliases.
 const moduleNames:Record<string,string>={
@@ -92,6 +95,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
+ if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
  const ordinary=sourceScreenComponents[screenId as keyof typeof sourceScreenComponents];

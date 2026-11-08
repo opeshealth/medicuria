@@ -51,10 +51,33 @@ final class ProcurementGuards {
  static void onSubmit(JdbcTemplate jdbc,OperationWorkflow.Item item){
   if(orderedMinor(jdbc,item)!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
  }
+ /** A recorded conflict-of-interest declaration by the approving actor blocks the approval. */
+ static void onApprove(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  Long conflicts=jdbc.queryForObject(
+   "SELECT count(*) FROM synqoria_operations.procurement_conflict_declarations "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND declarant=? AND conflict",Long.class,
+   item.cell(),item.facility(),item.id(),item.lastActor());
+  if(conflicts==null||conflicts>0)throw new WorkflowViolation("conflict_of_interest_declared");
+ }
+ /** When quotations were collected, the order must follow a valid quotation of the chosen supplier. */
+ static void requireQuotationIfCollected(JdbcTemplate jdbc,OperationWorkflow.Item item,long total){
+  Long any=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.procurement_quotations "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=?",Long.class,item.cell(),item.facility(),item.id());
+  if(any==null||any==0)return;
+  UUID supplier;
+  try{supplier=UUID.fromString(text(item,"supplierRef"));}
+  catch(IllegalArgumentException e){throw new WorkflowViolation("quotation_mismatch");}
+  Long ok=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.procurement_quotations "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND supplier_ref=? AND currency=? AND amount_minor=? "+
+   "AND valid_until>=current_date",Long.class,item.cell(),item.facility(),item.id(),supplier,
+   text(item,"currency"),total);
+  if(ok==null||ok!=1)throw new WorkflowViolation("quotation_mismatch");
+ }
  /** Atomic budget commitment; a missing budget fails closed. */
  static void onOrder(JdbcTemplate jdbc,OperationWorkflow.Item item){
   long total=orderedMinor(jdbc,item);
   if(total!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
+  requireQuotationIfCollected(jdbc,item,total);
   String centre=text(item,"costCentre"),currency=text(item,"currency");
   var budget=jdbc.queryForList(
    "SELECT limit_minor,committed_minor FROM synqoria_operations.procurement_budgets "+

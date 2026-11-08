@@ -21,12 +21,15 @@ public class Api {
  private final BackupService backups;
  private final RecoveryService recoveries;
  private final PolicyService policies;
- public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies){this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
+ private final PostureService posture;
+ public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies,PostureService posture){this.posture=posture;this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
  // ---- backup/recovery objectives and posture
  @GetMapping("/backup-policies") public ResponseEntity<Map<String,Object>> policyList(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(policies.list(actor(j),page,size));}
  @PostMapping("/backup-policies") public ResponseEntity<Object> policyCreate(@RequestHeader(value=K,required=false)String k,@RequestBody PolicyService.PolicyRequest b,@AuthenticationPrincipal Jwt j){return out(policies.create(actor(j),key(k),req(b)));}
  @PostMapping("/backup-policies/{id}/approval") public ResponseEntity<Object> policyApprove(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PolicyService.Transition b,@AuthenticationPrincipal Jwt j){return out(policies.approve(actor(j),key(k),id,req(b)));}
  @PostMapping("/backup-policies/{id}/retirement") public ResponseEntity<Object> policyRetire(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PolicyService.Transition b,@AuthenticationPrincipal Jwt j){return out(policies.retire(actor(j),key(k),id,req(b)));}
+ @PostMapping("/posture-evaluations") public ResponseEntity<Object> postureEvaluate(@RequestHeader(value=K,required=false)String k,@RequestBody PostureService.EvaluationRequest b,@AuthenticationPrincipal Jwt j){return out(posture.evaluate(actor(j),key(k),req(b)));}
+ @GetMapping("/posture-alarms") public ResponseEntity<Map<String,Object>> postureAlarms(@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(posture.alarms(actor(j),page,size));}
  @GetMapping("/backup-posture") public ResponseEntity<Map<String,Object>> posture(@AuthenticationPrincipal Jwt j){return ok(policies.posture(actor(j)));}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){

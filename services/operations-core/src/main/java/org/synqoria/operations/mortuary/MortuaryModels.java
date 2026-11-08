@@ -27,6 +27,9 @@ public final class MortuaryModels {
  public record ApprovalView(String stage,UUID actorId,long caseVersion,Instant createdAt){}
  public record HoldView(UUID holdId,String authorityRef,String reasonCode,boolean active,
   Instant orderedAt,Instant rescindedAt){}
+ /** Non-clinical, non-authoritative reference for M01. Never carries cause, narrative or identity detail. */
+ public record MortalityReferenceView(UUID decedentRef,UUID caseId,String state,long version,
+  Instant receivedAt,Instant releasedAt,boolean deathProofCurrent,boolean identityProofCurrent){}
  public record AuditView(long version,String action,String fromState,String toState,
                          UUID actorId,Instant occurredAt){}
 }

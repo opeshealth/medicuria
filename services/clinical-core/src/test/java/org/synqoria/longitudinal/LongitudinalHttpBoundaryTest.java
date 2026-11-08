@@ -49,6 +49,11 @@ public final class LongitudinalHttpBoundaryTest {
   final URI base;
   boolean allowProof=true;
   boolean allowConfidential=true;
+  /** Capabilities removed from BOTH the session and the clinical-evidence grant (negative role tests). */
+  volatile Set<String> denied=Set.of();
+  Set<String> caps(){
+    var out=new HashSet<>(CAPS);if(!allowConfidential)out.remove("note.read.confidential");out.removeAll(denied);return out;
+  }
   F() throws Exception{
     var session=new TrustedSessionAdmission(token->{
       UUID actor=token.equals(TOKEN_A)?A:token.equals(TOKEN_B)?B:null;
@@ -61,7 +66,7 @@ public final class LongitudinalHttpBoundaryTest {
       if(!allowProof || !PATIENT.equals(patient))return Optional.empty();
       return Optional.of(new TrustedClinicalAccessEvidence(TENANT,FACILITY,identity.actorId(),patient,
         NOW.minusSeconds(60),NOW.plusSeconds(300),true,true,true,true,true,true,true,
-        allowConfidential?CAPS:CAPS.stream().filter(c->!c.equals("note.read.confidential")).collect(java.util.stream.Collectors.toSet())));
+        caps()));
     },new LongitudinalAuthenticatedGateway(store),Clock.fixed(NOW,ZoneOffset.UTC));
     server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
     server.createContext("/",handler);server.start();

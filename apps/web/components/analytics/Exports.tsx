@@ -4,6 +4,7 @@ import {ActionButton,ActionError,AnFrame,Badge,Empty,Field,FailureView,Loading,N
 import {call,newKey} from "../../lib/analytics/client";
 import type {Failure,Page} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
+import SuppressionPolicies from "./SuppressionPolicies";
 
 type Run={id:string;reportKey:string;nameEn:string;nameFr:string;periodStart:string;periodEnd:string;status:string};
 type Exp={id:string;runId:string;reportKey:string;periodStart:string;periodEnd:string;format:string;status:string;purpose:string;artifactSha256:string|null;artifactBytes:number|null;
@@ -84,5 +85,5 @@ function Body(){
  </>;
 }
 export default function Exports(){
- return <AnFrame active="exports" title="ex.title" intro="ex.intro"><Body/></AnFrame>;
+ return <AnFrame active="exports" title="ex.title" intro="ex.intro"><Body/><SuppressionPolicies/></AnFrame>;
 }

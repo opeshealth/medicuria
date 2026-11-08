@@ -18,7 +18,8 @@ public class Api {
  private final RoutingService routing;
  private final ReleaseService releases;
  private final MigrationService migrations;
- public Api(Clock clock,FleetService fleet,RoutingService routing,ReleaseService releases,MigrationService migrations){this.clock=clock;this.fleet=fleet;this.routing=routing;this.releases=releases;this.migrations=migrations;}
+ private final IsolationReportService isolation;
+ public Api(Clock clock,FleetService fleet,RoutingService routing,ReleaseService releases,MigrationService migrations,IsolationReportService isolation){this.isolation=isolation;this.clock=clock;this.fleet=fleet;this.routing=routing;this.releases=releases;this.migrations=migrations;}
  private Actor actor(Jwt j){return Platform.actorFrom(j,clock.instant());}
  private static UUID key(String h){
   if(h==null)throw new Violation("idempotency_key_required");
@@ -34,6 +35,7 @@ public class Api {
  @GetMapping("/cells") public ResponseEntity<Map<String,Object>> cells(@RequestParam(required=false)String state,@RequestParam(required=false)UUID tenantId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(fleet.cells(actor(j),state,tenantId,page,size));}
  @GetMapping("/cells/{id}") public ResponseEntity<Map<String,Object>> cell(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(fleet.cell(actor(j),id));}
  @PostMapping("/cells/{id}/transition") public ResponseEntity<Object> cellTransition(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody FleetService.Transition b,@AuthenticationPrincipal Jwt j){return out(fleet.transition(actor(j),key(k),id,req(b)));}
+ @GetMapping("/isolation-report") public ResponseEntity<Map<String,Object>> isolationReport(@AuthenticationPrincipal Jwt j){return ok(isolation.report(actor(j)));}
  // ---- provisioning
  @GetMapping("/provisioning-requests") public ResponseEntity<Map<String,Object>> provisioningList(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(fleet.provisioningList(actor(j),status,page,size));}
  @PostMapping("/provisioning-requests") public ResponseEntity<Object> provisioningRequest(@RequestHeader(value=K,required=false)String k,@RequestBody FleetService.ProvisionRequest b,@AuthenticationPrincipal Jwt j){return out(fleet.requestTenant(actor(j),key(k),req(b)));}

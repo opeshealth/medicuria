@@ -1,0 +1,9 @@
+.syn-note{max-width:60rem;margin:0 auto;padding:1rem;display:grid;gap:.75rem}
+.syn-note header{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.syn-note label{display:grid;gap:.25rem;font-weight:600}
+.syn-note input,.syn-note textarea{font:inherit;padding:.5rem;border:1px solid currentColor;border-radius:4px;max-width:100%;box-sizing:border-box;width:100%}
+.syn-note button{min-height:2.5rem;padding:.4rem .9rem;margin:.2rem .2rem .2rem 0}
+.syn-note button:focus-visible,.syn-note input:focus-visible,.syn-note textarea:focus-visible{outline:3px solid Highlight;outline-offset:2px}
+.syn-note-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end}
+.syn-note-body{white-space:pre-wrap;overflow-wrap:anywhere;padding:.75rem;border:1px solid currentColor}
+@media (max-width:640px){.syn-note{padding:.5rem}}

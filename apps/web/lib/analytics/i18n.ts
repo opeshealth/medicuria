@@ -63,7 +63,14 @@ const en = {
  "ex.request": "Request an export", "ex.run": "Finished run", "ex.purpose": "Purpose of the export", "ex.format": "Format", "ex.csvOnly": "CSV (PDF and Excel are not available)", "ex.requestAction": "Request export",
  "ex.history": "Export history", "ex.noExports": "No exports yet.", "ex.download": "Download", "ex.downloads": "{n} downloads", "ex.expires": "Expires", "ex.expireDue": "Purge expired exports",
  "ex.approveAction": "Approve and generate", "ex.rejectAction": "Reject export", "ex.fingerprint": "SHA-256", "ex.size": "{n} bytes", "ex.downloaded": "Download recorded.", "ex.pickRun": "Select a finished run.",
- "ex.rejectReason": "Reason for rejection"
+ "ex.rejectReason": "Reason for rejection",
+ "sp.title": "Disclosure suppression policies", "sp.intro": "Small-group suppression thresholds per analytics domain. A different person approves every policy; an approved policy replaces the earlier one. Until a policy is approved, the built-in default thresholds apply. Values are set by your governance body, not suggested here.",
+ "sp.domain": "Domain", "sp.minCell": "Minimum group size per cell", "sp.minFac": "Minimum facilities", "sp.governance": "Governance reference", "sp.governanceHint": "Decision or committee reference that authorises these values.",
+ "sp.propose": "Propose policy", "sp.proposed": "Draft policy recorded.", "sp.versionNo": "Version", "sp.none": "No policies recorded.", "sp.createdBy": "Proposed by", "sp.needSecond": "Approval needs a person other than the proposer.",
+ "sp.approve": "Approve policy", "sp.reject": "Reject policy", "sp.approved": "Policy approved and now in force.", "sp.rejected": "Policy rejected.", "sp.rejectReason": "Reason (needed to reject)",
+ "sp.confirmApprove": "Approve this policy? It immediately changes what is hidden in analytics for this domain and replaces the current policy.", "sp.confirmReject": "Reject this draft? This cannot be undone.", "sp.confirmYes": "Confirm", "sp.bounds": "Cell size 1 to 1000; facilities 2 to 1000.",
+ "enum.domain.OPERATIONS": "Operations", "enum.domain.CLINICAL": "Clinical", "enum.domain.FINANCIAL": "Financial",
+ "err.invalid_policy": "The policy is not valid (cell size 1 to 1000, facilities 2 to 1000, governance reference required)."
 } as const;
 
 export type Key = keyof typeof en;
@@ -126,7 +133,14 @@ const fr: Record<Key, string> = {
  "ex.request": "Demander un export", "ex.run": "Exécution terminée", "ex.purpose": "Objet de l’export", "ex.format": "Format", "ex.csvOnly": "CSV (PDF et Excel indisponibles)", "ex.requestAction": "Demander l’export",
  "ex.history": "Historique des exports", "ex.noExports": "Aucun export pour le moment.", "ex.download": "Télécharger", "ex.downloads": "{n} téléchargements", "ex.expires": "Expire", "ex.expireDue": "Purger les exports expirés",
  "ex.approveAction": "Approuver et générer", "ex.rejectAction": "Refuser l’export", "ex.fingerprint": "SHA-256", "ex.size": "{n} octets", "ex.downloaded": "Téléchargement enregistré.", "ex.pickRun": "Sélectionnez une exécution terminée.",
- "ex.rejectReason": "Motif du refus"
+ "ex.rejectReason": "Motif du refus",
+ "sp.title": "Politiques de suppression des petits effectifs", "sp.intro": "Seuils de suppression des petits groupes par domaine d’analytique. Une autre personne approuve chaque politique ; une politique approuvée remplace la précédente. Tant qu’aucune politique n’est approuvée, les seuils par défaut intégrés s’appliquent. Les valeurs sont fixées par votre instance de gouvernance, jamais suggérées ici.",
+ "sp.domain": "Domaine", "sp.minCell": "Taille minimale de groupe par cellule", "sp.minFac": "Nombre minimal d’établissements", "sp.governance": "Référence de gouvernance", "sp.governanceHint": "Référence de la décision ou du comité qui autorise ces valeurs.",
+ "sp.propose": "Proposer une politique", "sp.proposed": "Politique en brouillon enregistrée.", "sp.versionNo": "Version", "sp.none": "Aucune politique enregistrée.", "sp.createdBy": "Proposée par", "sp.needSecond": "L’approbation exige une personne autre que le proposant.",
+ "sp.approve": "Approuver la politique", "sp.reject": "Rejeter la politique", "sp.approved": "Politique approuvée et désormais en vigueur.", "sp.rejected": "Politique rejetée.", "sp.rejectReason": "Motif (requis pour rejeter)",
+ "sp.confirmApprove": "Approuver cette politique ? Elle modifie immédiatement ce qui est masqué dans l’analytique de ce domaine et remplace la politique en vigueur.", "sp.confirmReject": "Rejeter ce brouillon ? Cette action est irréversible.", "sp.confirmYes": "Confirmer", "sp.bounds": "Taille de cellule de 1 à 1000 ; établissements de 2 à 1000.",
+ "enum.domain.OPERATIONS": "Opérations", "enum.domain.CLINICAL": "Clinique", "enum.domain.FINANCIAL": "Financier",
+ "err.invalid_policy": "La politique n’est pas valide (taille de cellule de 1 à 1000, établissements de 2 à 1000, référence de gouvernance requise)."
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };

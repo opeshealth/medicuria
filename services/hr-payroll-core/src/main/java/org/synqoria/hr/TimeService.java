@@ -239,16 +239,41 @@ public class TimeService {
   if(horizonMinutes<1||horizonMinutes>1440)throw new Violation("invalid_pagination");
   java.time.Instant now=db.clock.instant();
   return db.scoped(a,()->{
-   List<Map<String,Object>> rows=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,r.period_start,s.starts_at,s.ends_at "+
-    "FROM synqoria_hr.roster_shifts s JOIN synqoria_hr.rosters r ON r.id=s.roster_id JOIN synqoria_hr.staff st ON st.id=s.staff_id "+
-    "WHERE r.status='PUBLISHED' AND st.status='ACTIVE' AND st.user_ref IS NOT NULL AND s.ends_at>? AND s.starts_at<? "+
-    "AND (NOT s.overtime OR s.overtime_authorized_by IS NOT NULL) "+
-    "AND NOT EXISTS(SELECT 1 FROM synqoria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' "+
-    "AND l.from_date<=(s.starts_at AT TIME ZONE ?)::date AND l.to_date>=(s.starts_at AT TIME ZONE ?)::date) "+
-    "ORDER BY st.user_ref,s.starts_at",
-    java.sql.Timestamp.from(now),java.sql.Timestamp.from(now.plusSeconds(horizonMinutes*60L)),db.zone.getId(),db.zone.getId());
-   return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,"shifts",rows);
+   String leave="EXISTS(SELECT 1 FROM synqoria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' "+
+    "AND l.from_date<=(s.starts_at AT TIME ZONE ?)::date AND l.to_date>=(s.starts_at AT TIME ZONE ?)::date)";
+   String from="FROM synqoria_hr.roster_shifts s JOIN synqoria_hr.rosters r ON r.id=s.roster_id JOIN synqoria_hr.staff st ON st.id=s.staff_id "+
+    "WHERE r.status='PUBLISHED' AND st.user_ref IS NOT NULL AND s.ends_at>? AND s.starts_at<? ";
+   Timestamp lo=Timestamp.from(now),hi=Timestamp.from(now.plusSeconds(horizonMinutes*60L));
+   // approved_by/approved_at = the independent roster reviewer (never the roster creator): the issuer needs a maker-checker identity and must refuse approved_by = actor_id
+   List<Map<String,Object>> rows=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,r.period_start,s.starts_at,s.ends_at,r.reviewed_by AS approved_by,r.reviewed_at AS approved_at "+
+    from+"AND st.status='ACTIVE' AND (NOT s.overtime OR s.overtime_authorized_by IS NOT NULL) AND NOT "+leave+" ORDER BY st.user_ref,s.starts_at",
+    lo,hi,db.zone.getId(),db.zone.getId());
+   // shifts on a PUBLISHED roster that are deliberately NOT authorised, with a closed reason code, so an issuer can revoke an existing grant and explain why
+   List<Map<String,Object>> withheld=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,s.starts_at,s.ends_at,"+
+    "CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE' WHEN "+leave+" THEN 'ON_APPROVED_LEAVE' ELSE 'OVERTIME_NOT_AUTHORIZED' END AS reason "+
+    from+"AND (st.status<>'ACTIVE' OR "+leave+" OR (s.overtime AND s.overtime_authorized_by IS NULL)) ORDER BY st.user_ref,s.starts_at",
+    db.zone.getId(),db.zone.getId(),lo,hi,db.zone.getId(),db.zone.getId());
+   rows=snake(rows);withheld=snake(withheld);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
+   return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"validForSeconds",300,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,
+    "snapshotDigest",digest(rows,withheld),"shifts",rows,"withheld",withheld);
   });
+ }
+ private static List<Map<String,Object>> snake(List<Map<String,Object>> in){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(Map<String,Object> r:in){
+   Map<String,Object> o=new LinkedHashMap<>();
+   for(var e:r.entrySet())o.put(e.getKey().replaceAll("([A-Z])","_$1").toLowerCase(Locale.ROOT),e.getValue());
+   out.add(o);
+  }
+  return out;
+ }
+ /** Deterministic SHA-256 over the grant-relevant content, so a consumer can detect an unchanged snapshot without diffing rows. */
+ private static String digest(List<Map<String,Object>> rows,List<Map<String,Object>> withheld){
+  try{
+   java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
+   md.update(("S"+rows+"W"+withheld).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   return HexFormat.of().formatHex(md.digest());
+  }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
  public Map<String,Object> getRoster(Actor a,UUID id){
   a.require(Perm.ROSTER_READ);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 const read=p=>readFileSync(p,"utf8");
 const root="apps/web/";
 const proxy=read(root+"app/api/operations/proxy/[...segments]/route.ts");
@@ -10,7 +10,7 @@ function patterns(){
  const start=proxy.indexOf("const m37Queue="),end=proxy.indexOf("const mortuaryList=");
  assert.ok(start>0&&end>start,"M37 route patterns present");
  const uuid=proxy.match(/const uuid="([^"]+)";/)[1];
- return new Function("uuid",proxy.slice(start,end)+";return {m37Queue,m37Item,m37Ack,m37Writes,m37Preferences,m37Redrive,m37Settings};")(uuid);
+ return new Function("uuid",proxy.slice(start,end)+";return {m37Queue,m37Item,m37Ack,m37Writes,m37Preferences,m37Redrive,m37Settings,m37Schedule};")(uuid);
 }
 
 test("the operations proxy allows exactly the documented M37 connector routes", () => {
@@ -21,9 +21,11 @@ test("the operations proxy allows exactly the documented M37 connector routes", 
  for (const w of ["templates","templates/activate","escalations/sweep","unconfirmed/sweep","dispatch"]) assert.ok(p.m37Writes.test("connectors/M37/"+w), w);
  assert.ok(p.m37Preferences.test("connectors/M37/preferences"));
  assert.ok(p.m37Redrive.test("connectors/M37/"+ID+"/redrive")&&p.m37Settings.test("connectors/M37/settings"));
+ assert.ok(p.m37Schedule.test("connectors/M37/"+ID+"/schedule"));
  // the HMAC-authenticated provider callback and anything else must never be reachable from the browser
- for (const bad of ["provider-callbacks/M37/p/c/f","connectors/M37/","connectors/M37/queue/x","connectors/M38/queue","connectors/M37/"+ID,"connectors/M37/not-a-uuid/attempts","connectors/M37/templates/../x","connectors/M37/preferences/x","connectors/M37/"+ID+"/schedule","connectors/M37/settings/x","connectors/M37/"+ID+"/redrive/x","connectors/M37/not-a-uuid/redrive"]) {
+ for (const bad of ["provider-callbacks/M37/p/c/f","connectors/M37/","connectors/M37/queue/x","connectors/M38/queue","connectors/M37/"+ID,"connectors/M37/not-a-uuid/attempts","connectors/M37/templates/../x","connectors/M37/preferences/x","connectors/M37/"+ID+"/schedule/x","connectors/M37/not-a-uuid/schedule","connectors/M37/settings/x","connectors/M37/"+ID+"/redrive/x","connectors/M37/not-a-uuid/redrive"]) {
   for (const re of Object.values(p)) assert.ok(!re.test(bad), bad);
+  assert.ok(!p.m37Schedule.test(bad), bad);
  }
 });
 
@@ -31,7 +33,7 @@ test("methods are bound to the routes: PUT only for preferences, 204 handled, CS
  assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);'));
  // redrive is POST only, settings are GET/PUT only; neither is reachable by the wrong verb
  const p=patterns();
- assert.ok(proxy.includes("m37Redrive.test(path)||m37Writes.test(path)")&&!/if\(method==="GET"\)return[^\n]*m37Redrive/.test(proxy));
+ assert.ok(proxy.includes("m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)")&&!/if\(method==="(?:GET|PUT)"\)return[^\n]*m37Schedule/.test(proxy)&&!/if\(method==="GET"\)return[^\n]*m37Redrive/.test(proxy));
  assert.ok(proxy.includes("export async function PUT"));
  assert.ok(proxy.includes('method!=="GET"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request))'));
  assert.ok(proxy.includes("upstream.status===204"));
@@ -66,4 +68,39 @@ test("the UI keeps delivery states honest and sends no scope or clinical content
  assert.ok(ui.includes("t.dead")&&ui.includes("DEAD_LETTERED"));
  // a restricted-content consent cannot be set without an opt-in
  assert.ok(ui.includes("optedIn:f.opted,allowRestricted:f.opted&&f.restricted"));
+});
+
+test("UI states are exactly the database notification_jobs.state CHECK (no BOUNCED/CANCELLED)", () => {
+ const ui=read(root+"components/notifications/NotificationWorkbench.tsx");
+ const ui_states=[...ui.match(/const STATES=\[([^\]]+)\]/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);
+ const sql=read("services/operations-core/db/migration/V014__m37_delivery_reliability.sql");
+ const check=sql.match(/ADD CONSTRAINT notification_jobs_state_check CHECK\(state IN\s*\(([^)]+)\)\)/)[1];
+ const db_states=[...check.matchAll(/'([A-Z_]+)'/g)].map(m=>m[1]);
+ assert.deepEqual([...ui_states].sort(),[...db_states].sort());
+ assert.ok(!ui_states.includes("BOUNCED")&&!ui_states.includes("CANCELLED"));
+ // no later migration may redefine the constraint without this test being revisited
+ const ops=readdirSync("services/operations-core/db/migration").filter(f=>/^V\d+__/.test(f)&&read("services/operations-core/db/migration/"+f).includes("notification_jobs_state_check"));
+ assert.deepEqual(ops,["V014__m37_delivery_reliability.sql"]);
+ // the failures view offers only states that exist and are failure-like, and the server (not the browser) filters
+ const fail=[...ui.match(/const FAILURE_STATES=\[([^\]]+)\]/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);
+ assert.ok(fail.every(x=>db_states.includes(x)));
+ assert.ok(!ui.includes("rows.filter("));
+ // the Java service validates the same set
+ const java=read("services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryService.java");
+ const jstates=[...java.match(/Set<String> STATES=Set\.of\(([^)]+)\)/)[1].matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]);
+ assert.deepEqual([...jstates].sort(),[...db_states].sort());
+});
+
+test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, EN/FR, exact endpoint body", () => {
+ const ui=read(root+"components/notifications/NotificationWorkbench.tsx");
+ assert.ok(ui.includes('"/schedule"')||ui.includes('/schedule"'));
+ assert.ok(ui.includes('screen==="M37-S02"&&sel.state==="QUEUED"')&&ui.includes('type="datetime-local"'));
+ assert.ok(ui.includes("SCHEDULE_MAX_DAYS=30")&&ui.includes("d.getTime()<=now")&&ui.includes("now+SCHEDULE_MAX_DAYS*86400000"));
+ assert.ok(ui.includes("{at:d.toISOString()}"));
+ assert.ok(ui.includes("ask(t.scheduleConfirm"));
+ for (const k of ["scheduleAt","schedule","scheduleInvalid","scheduleConfirm","confirmRedrive","confirmDispatch","confirmSweep"]) assert.equal(ui.split(k+":").length-1,2,k+" present in EN and FR");
+ // dangerous actions are confirmed before they are sent
+ for (const needle of ["ask(t.confirmRedrive)","ask(t.confirmDispatch)","ask(t.confirmSweep)"]) assert.ok(ui.includes(needle), needle);
+ // the primary S04 action (resolve a failure) also lets the accountable owner acknowledge an escalated item
+ assert.ok(ui.includes('(screen==="M37-S02"||screen==="M37-S04")'));
 });

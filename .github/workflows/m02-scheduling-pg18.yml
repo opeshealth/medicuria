@@ -70,7 +70,7 @@ jobs:
           SYNQORIA_M02_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m02_ci
           SYNQORIA_M02_TEST_ADMIN_USER: postgres
           SYNQORIA_M02_TEST_ADMIN_PASSWORD: m02-admin-ci
-        run: mvn -B -ntp -Dtest=SchedulingPgIntegrationTest,SchedulingConcurrencyIsolationIntegrationTest,SchedulingAdmissionTest,SchedulingLinksAvailabilityIntegrationTest,SchedulingJwtHttpIntegrationTest,SchedulingProductionExtensionsIntegrationTest test
+        run: mvn -B -ntp -Dtest=SchedulingPgIntegrationTest,SchedulingConcurrencyIsolationIntegrationTest,SchedulingAdmissionTest,SchedulingLinksAvailabilityIntegrationTest,SchedulingJwtHttpIntegrationTest,SchedulingProductionExtensionsIntegrationTest,SchedulingWaitlistExpiryBlockIntegrationTest test
       - name: Release gate
         if: always()
         run: echo 'Synthetic patient proofs only. Hospital booking admission and patient ID integration not accepted.'

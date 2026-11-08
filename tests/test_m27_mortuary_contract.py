@@ -55,7 +55,8 @@ class M27ContractParity(unittest.TestCase):
         doc = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
         schemas = doc["components"]["schemas"]
         for schema, record in [("CaseView", "CaseView"), ("Intake", "Intake"), ("Change", "Change"), ("CustodyView", "CustodyView"),
-                               ("ApprovalView", "ApprovalView"), ("HoldView", "HoldView"), ("AuditView", "AuditView")]:
+                               ("ApprovalView", "ApprovalView"), ("HoldView", "HoldView"), ("AuditView", "AuditView"),
+                               ("MortalityReferenceView", "MortalityReferenceView")]:
             self.assertEqual(sorted(schemas[schema]["properties"]), sorted(record_fields(record)), schema)
             if schema in ("Intake", "Change"):
                 self.assertIs(schemas[schema].get("additionalProperties"), False, schema + " must reject unknown fields")

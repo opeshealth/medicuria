@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
+import QueueVisibility from "./QueueVisibility";
+import ConnectionIndicator from "./ConnectionIndicator";
 import {ActionButton,Badge,Empty,Field,Notice,fmtTime,styles,toneFor,useOf} from "./ui";
 import {call,newKey} from "../../lib/offline/client";
 import {bindDevice,forgetBinding,openDevice,readSession,savedBinding} from "../../lib/offline/device";
@@ -71,14 +73,27 @@ export default function DevicePanel(){
   return()=>{window.removeEventListener("online",onOnline);device.scheduler.stop();};
  },[device]);
  const [enroll,setEnroll]=useState({key:"",label:"",user:"",minutes:"480",limit:"200",confirm:false});
- const [enrolled,setEnrolled]=useState<string|null>(null);
+ const [enrolled,setEnrolled]=useState<{id:string;code:string;expires:string|null;version:number}|null>(null);
+ const [vf,setVf]=useState({id:"",code:""});
+ const vfWhy=!UUID.test(vf.id)||vf.code.replace(/[-\s]/g,"").length!==10?t("disabled.input"):null;
+ const doVerify=()=>run(async()=>{
+  const r=await call("POST",`devices/${vf.id}/enrollment-verification`,{body:{verificationCode:vf.code},key:newKey()});
+  if(!r.ok)throw new Error(r.code);
+  setVf({id:"",code:""});setMsg(t("dv.verified"));
+ });
+ const doReissue=()=>run(async()=>{
+  if(!enrolled)return;
+  const r=await call<{enrollment:{verificationCode:string;expiresAt:string|null};version:number}>("POST",`devices/${enrolled.id}/enrollment-reissue`,{body:{expectedVersion:enrolled.version},key:newKey()});
+  if(!r.ok)throw new Error(r.code);
+  setEnrolled({...enrolled,code:r.data.enrollment.verificationCode,expires:r.data.enrollment.expiresAt,version:r.data.version});setMsg(t("dv.reissued"));
+ });
  const setE=(k:keyof typeof enroll)=>(e:{target:{value:string}})=>setEnroll(v=>({...v,[k]:e.target.value}));
  const enrollUser=enroll.user||session?.userId||"";
  const enrollWhy=!session?t("dv.noSession"):!/^[A-Za-z0-9][A-Za-z0-9_.-]{5,63}$/.test(enroll.key)||!enroll.label.trim()||!UUID.test(enrollUser)||!(Number(enroll.minutes)>=5&&Number(enroll.minutes)<=1440)||!(Number(enroll.limit)>=1&&Number(enroll.limit)<=5000)||!enroll.confirm?t("disabled.input"):null;
  const doEnroll=()=>run(async()=>{
-  const r=await call<{id:string}>("POST","devices",{body:{deviceKey:enroll.key,label:enroll.label.trim(),boundUser:enrollUser,sessionMinutes:Number(enroll.minutes),queueLimit:Number(enroll.limit)},key:newKey()});
+  const r=await call<{id:string;version:number;enrollment:{verificationCode:string;expiresAt:string|null}}>("POST","devices",{body:{deviceKey:enroll.key,label:enroll.label.trim(),boundUser:enrollUser,sessionMinutes:Number(enroll.minutes),queueLimit:Number(enroll.limit)},key:newKey()});
   if(!r.ok)throw new Error(r.code);
-  setEnrolled(r.data.id);setEnroll(v=>({...v,key:"",label:"",confirm:false}));setMsg(t("dv.enrolled"));
+  setEnrolled({id:r.data.id,code:r.data.enrollment.verificationCode,expires:r.data.enrollment.expiresAt,version:r.data.version});setEnroll(v=>({...v,key:"",label:"",confirm:false}));setMsg(t("dv.enrolled"));
  });
  const noDevice=!device?t("dv.noDevice"):null;
 
@@ -86,6 +101,7 @@ export default function DevicePanel(){
   <h2 id="dv-h">{t("dv.title")}</h2>
   <p className={styles.hint}>{t("dv.intro")}</p>
   {!online&&<Notice>{t("dv.offline")}</Notice>}
+  <ConnectionIndicator/>
   <h3>{t("dv.session")}</h3>
   {blocked&&<p className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{t("dv.identityBlocked")}</p>}
   {session?<dl className={styles.kv}><dt>{t("dv.user")}</dt><dd className={styles.mono}>{session.userId.slice(0,8)}</dd><dt>{t("dv.scope")}</dt><dd className={styles.mono}>{session.scope.split("/").map(x=>x.slice(0,8)).join(" / ")}</dd>
@@ -115,17 +131,21 @@ export default function DevicePanel(){
    <label className={styles.checkRow}><input type="checkbox" checked={enroll.confirm} onChange={e=>setEnroll(v=>({...v,confirm:e.target.checked}))}/> {t("dv.enrollConfirm")}</label>
   </div>
   <div className={styles.actions}><ActionButton label={t("dv.enrollAction")} busy={busy} reason={enrollWhy} onClick={doEnroll}/></div>
-  {enrolled&&<p role="status">{t("dv.enrolledId")}: <span className={styles.mono}>{enrolled}</span></p>}
+  {enrolled&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status">
+   <p>{t("dv.enrolledId")}: <span className={styles.mono}>{enrolled.id}</span></p>
+   <p><strong>{t("dv.codeTitle")}</strong>: <span className={styles.mono}>{enrolled.code}</span></p>
+   <p className={styles.hint}>{t("dv.codeNote")}{enrolled.expires?` ${t("dv.codeExpires")} ${fmtTime(lang,enrolled.expires)}.`:""}</p>
+   <div className={styles.actions}><ActionButton label={t("dv.reissue")} tone="secondary" busy={busy} reason={null} onClick={doReissue}/></div>
+  </div>}
+  <h3>{t("dv.verifyTitle")}</h3>
+  <p className={styles.hint}>{t("dv.verifyNote")}</p>
+  <div className={styles.formGrid}>
+   <Field id="vf-id" label={t("dv.verifyDeviceId")}><input id="vf-id" className={`${styles.input} ${styles.mono}`} value={vf.id} onChange={e=>setVf(v=>({...v,id:e.target.value.trim()}))}/></Field>
+   <Field id="vf-code" label={t("dv.verifyCode")}><input id="vf-code" autoComplete="off" className={`${styles.input} ${styles.mono}`} maxLength={12} value={vf.code} onChange={e=>setVf(v=>({...v,code:e.target.value}))}/></Field>
+  </div>
+  <div className={styles.actions}><ActionButton label={t("dv.verifyAction")} busy={busy} reason={vfWhy} onClick={doVerify}/></div>
   <h3>{t("dv.queue")}</h3>
-  {entries.length===0?<Empty message="dv.empty" hint={false}/>:<>
-   <div className={styles.tableWrap}><table className={styles.table}>
-    <thead><tr><th>#</th><th>{t("dv.operation")}</th><th>{t("common.status")}</th><th>{t("q.expires")}</th></tr></thead>
-    <tbody>{entries.map(e=><tr key={e.seq}><td className={styles.mono}>{e.seq}</td><td className={styles.mono}>{e.operationType}</td>
-     <td><Badge tone={toneFor(e.state==="CONFLICTED"?"CONFLICT":e.state==="DENIED"?"REJECTED":e.state)}>{enumLabel(lang,"local",e.state)}</Badge>{e.state==="CONFLICTED"&&<Link className={styles.link} href="/workforce/offline/conflicts">{t("nav.conflicts")}</Link>}{e.code&&<span className={styles.hint} style={{display:"block"}}>{t(`code.${e.code}` as Key)!==`code.${e.code}`?t(`code.${e.code}` as Key):e.code}</span>}</td>
-     <td>{fmtTime(lang,e.expiresAt)}</td></tr>)}</tbody>
-   </table></div>
-   <ul className={styles.cards}>{entries.map(e=><li key={e.seq} className={styles.card}><strong className={styles.mono}>#{e.seq} {e.operationType}</strong> <Badge tone={toneFor(e.state==="CONFLICTED"?"CONFLICT":e.state==="DENIED"?"REJECTED":e.state)}>{enumLabel(lang,"local",e.state)}</Badge></li>)}</ul>
-  </>}
+  <QueueVisibility device={device} entries={entries} onChanged={()=>refresh(device)}/>
   <h3>{t("dv.wipe")}</h3>
   <p className={styles.hint}>{t("dv.wipeWarn")}</p>
   <label className={styles.checkRow}><input type="checkbox" checked={confirmWipe} onChange={e=>setConfirmWipe(e.target.checked)}/> {t("dv.wipeWarn")}</label>

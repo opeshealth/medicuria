@@ -331,6 +331,9 @@ class NutritionPgIntegrationTest {
   baseline();
   Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p2);
   allergies(p2,2,"SHELLFISH");
+  assertEquals("HELD",status("meal_services",meal));   // feed-time review already held it
+  // defence in depth: even if that review were bypassed, the load gate still refuses
+  admin.update("UPDATE synqoria_nutrition.meal_services SET status='DISPATCHED',hold_reason=NULL WHERE id=?",meal);
   Reply r=delivery.load(porter,k(),new DeliveryService.LoadRequest(meal,"TRAY-0001"));
   assertEquals(409,r.status());
   String d=body(r).get("details").toString();
@@ -358,6 +361,9 @@ class NutritionPgIntegrationTest {
   baseline();
   Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p1);
   ok(orders.feedFasting(integrator,k(),UUID.randomUUID(),new OrderService.FastingFeed(k(),p1,1,"ACTIVE","SURGERY",clock.instant(),null,clock.instant())));
+  assertEquals("HELD",status("meal_services",meal));   // feed-time review already held it
+  // defence in depth: even if that review were bypassed, the load gate still refuses
+  admin.update("UPDATE synqoria_nutrition.meal_services SET status='DISPATCHED',hold_reason=NULL WHERE id=?",meal);
   Reply r=delivery.load(porter,k(),new DeliveryService.LoadRequest(meal,"TRAY-0001"));
   assertEquals(409,r.status());assertTrue(body(r).get("details").toString().contains("FASTING_ACTIVE"));
  }
@@ -375,6 +381,51 @@ class NutritionPgIntegrationTest {
   assertNull(admin.queryForObject("SELECT delivered_at FROM synqoria_nutrition.trays WHERE id=?",Timestamp.class,id(t)));
   // a null/absent scan is refused outright
   assertEquals("identity_confirmation_required",code(()->delivery.deliver(porter,k(),id(t),new DeliveryService.DeliverRequest(ver(t),null,"WRISTBAND_SCAN"))));
+ }
+
+ // ------------------------------------------------------------------ review triggers (bed move, discharge, fasting, allergy)
+ @Test void bedMoveDischargeAndNewFastingAreReviewedAtFeedTimeNotAtTheDoor(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID m1=mealOf(b,p1),m2=mealOf(b,p2);
+  Map<String,Object> t=inTransit(m1,"TRAY-0001");
+  // bed move: the in-transit tray goes to EXCEPTION and the meal is held immediately, with an audit row
+  ok(orders.feedPatient(integrator,k(),p1,new OrderService.PatientContext(k(),2,"SYNTHETIC-PATIENT-001","W1","B09",true,clock.instant())));
+  assertEquals("HELD",status("meal_services",m1));
+  assertEquals("PATIENT_MOVED",admin.queryForObject("SELECT hold_reason FROM synqoria_nutrition.meal_services WHERE id=?",String.class,m1));
+  assertEquals("EXCEPTION",status("trays",id(t)));
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM synqoria_nutrition.audit_events WHERE aggregate_id=? AND action='HOLD'",Long.class,m1));
+  // an unrelated patient is untouched; an identical (same location) refresh holds nothing
+  assertEquals("DISPATCHED",status("meal_services",m2));
+  ok(orders.feedPatient(integrator,k(),p2,new OrderService.PatientContext(k(),2,"SYNTHETIC-PATIENT-002","W1","B02",true,clock.instant())));
+  assertEquals("DISPATCHED",status("meal_services",m2));
+  // newly active fasting overlapping the meal holds it
+  ok(orders.feedFasting(integrator,k(),UUID.randomUUID(),new OrderService.FastingFeed(k(),p2,1,"ACTIVE","SURGERY",clock.instant().minusSeconds(60),null,clock.instant())));
+  assertEquals("HELD",status("meal_services",m2));
+  assertEquals("FASTING_ACTIVE",admin.queryForObject("SELECT hold_reason FROM synqoria_nutrition.meal_services WHERE id=?",String.class,m2));
+  // a HELD meal can never be loaded or delivered
+  assertEquals("meal_not_dispatch_approved",code(()->delivery.load(porter,k(),new DeliveryService.LoadRequest(m2,"TRAY-0002"))));
+ }
+
+ @Test void dischargeHoldsUndeliveredMealsAndDeliveredMealsAreLeftAlone(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID m1=mealOf(b,p1),m2=mealOf(b,p2);
+  Map<String,Object> t=inTransit(m2,"TRAY-0002");
+  t=body(ok(delivery.deliver(porter,k(),id(t),new DeliveryService.DeliverRequest(ver(t),p2,"WRISTBAND_SCAN"))));
+  ok(orders.feedPatient(integrator,k(),p1,new OrderService.PatientContext(k(),2,"SYNTHETIC-PATIENT-001","W1","B01",false,clock.instant())));
+  ok(orders.feedPatient(integrator,k(),p2,new OrderService.PatientContext(k(),2,"SYNTHETIC-PATIENT-002","W1","B02",false,clock.instant())));
+  assertEquals("PATIENT_DISCHARGED",admin.queryForObject("SELECT hold_reason FROM synqoria_nutrition.meal_services WHERE id=?",String.class,m1));
+  assertEquals("DELIVERED",status("meal_services",m2));
+  assertEquals("DELIVERED",status("trays",id(t)));
+ }
+
+ @Test void allergyAddedAfterPlanningHoldsOnlyAffectedUndeliveredMeals(){
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID m1=mealOf(b,p1),m2=mealOf(b,p2);
+  allergies(p2,2,"SHELLFISH");
+  assertEquals("HELD",status("meal_services",m2));
+  assertEquals("DISPATCHED",status("meal_services",m1));
+  allergies(p1,2,"PEANUT");   // same codes, newer source version: still needs clinical re-reconciliation
+  assertEquals("HELD",status("meal_services",m1));
  }
 
  @Test void invalidHandoversAreRefused(){

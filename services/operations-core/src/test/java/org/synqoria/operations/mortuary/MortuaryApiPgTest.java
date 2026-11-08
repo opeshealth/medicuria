@@ -131,4 +131,35 @@ final class MortuaryApiPgTest {
   mvc.perform(get(base+"/"+caseId+"/holds")).andExpect(status().is4xxClientError());
   assertEquals(2L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.mortuary_audit_events WHERE case_id=?",Long.class,UUID.fromString(caseId)));
  }
+ @Test void mortalityReferenceIsReadOnlyScopedAndFailClosed()throws Exception{
+  pgOnly();
+  UUID reader=UUID.randomUUID(),clerk=UUID.randomUUID();
+  roster(intake,fac,"m27:intake");roster(receiver,fac,"m27:custody_receive");
+  roster(reader,fac,"m27:mortality_reference");roster(clerk,fac,"m27:read");
+  roster(reader,otherFac,"m27:mortality_reference");
+  var mvc=mvc();UUID subject=UUID.randomUUID();
+  String url="/api/v1/operations/M27/decedents/"+subject+"/mortality-reference";
+  as(reader,fac,1,"m27:mortality_reference");
+  mvc.perform(get(url)).andExpect(status().isNotFound());                 // no case -> nothing inferred
+  evidence(subject,null,"RECEIVE",0,"DEATH_CONFIRMED","DEATH-MR",null,null);
+  evidence(subject,null,"RECEIVE",0,"IDENTITY_ATTESTED","INCOMING-MR",null,null);
+  evidence(subject,null,"RECEIVE",0,"INTAKE_AUTHORIZED","INTAKE-AUTH-MR",null,null);
+  evidence(subject,null,"RECEIVE",0,"BELONGINGS_SEALED","SEAL-MR",null,null);
+  as(intake,fac,1,"m27:intake");
+  var body=intakeBody(subject,UUID.randomUUID());body.put("intakeRef","INCOMING-MR");body.put("deathRef","DEATH-MR");body.put("authorizationRef","INTAKE-AUTH-MR");body.put("belongingsSealRef","SEAL-MR");
+  mvc.perform(post("/api/v1/operations/M27/cases").contentType("application/json").content(json(body))).andExpect(status().isCreated());
+  as(clerk,fac,1,"m27:read");                                              // m27:read does not grant the mortality reference
+  mvc.perform(get(url)).andExpect(status().isForbidden());
+  as(intake,fac,1,"m27:intake");
+  mvc.perform(get(url)).andExpect(status().isForbidden());
+  as(reader,fac,1,"m27:mortality_reference");
+  var ok=mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("RECEIVED")).andExpect(jsonPath("$.deathProofCurrent").value(true)).andExpect(jsonPath("$.identityProofCurrent").value(true)).andReturn().getResponse().getContentAsString();
+  assertFalse(ok.contains("DEATH-MR")||ok.contains("INCOMING-MR"),"no proof references or narrative leak");
+  as(reader,otherFac,1,"m27:mortality_reference");                         // IDOR across facility
+  mvc.perform(get(url)).andExpect(status().isNotFound());
+  as(reader,fac,1,"m27:mortality_reference");
+  mvc.perform(post(url)).andExpect(status().is4xxClientError());           // read-only
+  admin().update("UPDATE synqoria_operations.mortuary_authority_evidence SET revoked_at=clock_timestamp() WHERE decedent_ref=? AND proof_kind='DEATH_CONFIRMED'",subject);
+  mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.deathProofCurrent").value(false)).andExpect(jsonPath("$.identityProofCurrent").value(true));
+ }
 }

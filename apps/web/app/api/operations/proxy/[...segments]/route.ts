@@ -21,9 +21,11 @@ const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
 const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
 const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
 const m37Preferences=/^connectors\/M37\/preferences$/;
-// M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling and the provider callback are NOT proxied.
+// M37 redrive of a dead-lettered notification (POST) and hospital delivery settings (GET/PUT, optimistic revision). Scheduling is allowed (POST only); the provider callback is NOT proxied.
 const m37Redrive=new RegExp("^connectors/M37/"+uuid+"/redrive$");
 const m37Settings=/^connectors\/M37\/settings$/;
+// M37 schedule a QUEUED notification (POST {at}); the server validates the window (not past, at most 30 days) and state.
+const m37Schedule=new RegExp("^connectors/M37/"+uuid+"/schedule$");
 const mortuaryList=/^M27\/cases$/;
 const mortuaryCase=new RegExp("^M27/cases/"+uuid+"$");
 const mortuaryActions=new RegExp("^M27/cases/"+uuid+"/actions$");
@@ -43,13 +45,18 @@ const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|
 const m21Write=new RegExp("^M21/procurement/"+uuid+"/(?:lines|receipts|invoice)$");
 extraGet.push(m21Read);
 extraPost.push(m21Write);
+// M21 extension: quotations, conflict declarations, returns, supplier documents, reports.
+const m21ExtItem=new RegExp("^M21/procurement/"+uuid+"/(?:quotations|conflict-declarations|returns)$");
+const m21ExtSupplier=new RegExp("^M21/procurement/suppliers/"+uuid+"/documents$");
+extraGet.push(m21ExtItem,m21ExtSupplier,/^M21\/procurement\/reports\/summary$/);
+extraPost.push(m21ExtItem,m21ExtSupplier);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
-const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
-const storesWrites=new RegExp("^(?:M22/stores/(?:items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
-const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry)|adjustments)$/;
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
+const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
 extraGet.push(storesReads);
 extraPost.push(storesWrites);
 extraLimited.push(storesLimited);
@@ -65,6 +72,24 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
 }});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
+// M23 holds, asset history, calibration, work-order costs/parts/service refs, occurrence link/completion and reports. Planner/plan/policy writes stay unproxied.
+const m23Maint="^M23/maintenance/";
+const m23ExtraRead=new RegExp(m23Maint+"(?:holds|reports/lifecycle|reports/availability|assets/"+uuid+"/history|work-orders/"+uuid+"/parts)$");
+const m23ExtraWrite=new RegExp(m23Maint+"(?:assets/"+uuid+"/(?:holds|calibrations)|holds/"+uuid+"/release|work-orders/"+uuid+"/(?:service-references|costs|parts)|occurrences/"+uuid+"/(?:work-order|completion))$");
+extraGet.push(m23ExtraRead);
+extraPost.push(m23ExtraWrite);
+extraLimited.push(/^M23\/maintenance\/(?:holds|reports\/availability|assets\/[^/]+\/history|work-orders\/[^/]+\/parts)$/);
+extraQuery.push({test:p=>p==="M23/maintenance/holds",keys:["activeOnly"],validate:(sp,url)=>{
+ const a=sp.get("activeOnly");
+ if(a!==null){if(a!=="true"&&a!=="false")return "invalid_filter";url.searchParams.set("activeOnly",a);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M23/maintenance/reports/availability",keys:["from","to"],validate:(sp,url)=>{
+ const f=sp.get("from"),t=sp.get("to");
+ if(!f||!t||!isoInstant.test(f)||!isoInstant.test(t))return "invalid_range";
+ url.searchParams.set("from",f);url.searchParams.set("to",t);
+ return null;
+}});
 // ===== proxy slot M23 end =====
 // ===== proxy slot M25 begin =====
 // M25 transport board and trip timeline (read-only).
@@ -86,10 +111,21 @@ extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],
  return null;
 }});
 // ===== proxy slot M25 end =====
+// ===== proxy slot M29 begin =====
+// M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
+const m29InForce=/^M29\/publications\/in-force$/;
+extraGet.push(m29InForce);
+// ===== proxy slot M29 end =====
+// ===== proxy slot M31 begin =====
+// M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
+const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
+extraGet.push(m31Retention);
+extraLimited.push(m31Retention);
+// ===== proxy slot M31 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
- return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
+ return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){

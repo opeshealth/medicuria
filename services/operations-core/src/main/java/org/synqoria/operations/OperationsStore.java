@@ -191,6 +191,8 @@ public final class OperationsStore {
   return scoped(actor,()->{
    UUID previous=beginCommand(actor,req.commandId(),hash);
    if(previous!=null)return getVersionedReplay(module,previous,req.expectedVersion()+1);
+   // transaction-local command context for side-effect audit rows (M29 atomic supersession)
+   jdbc.queryForObject("SELECT set_config('synqoria.command',?,true)",String.class,String.valueOf(req.commandId()));
    OperationWorkflow.Item before=getLocked(module,id,true);
    ModuleCatalog.Step required=ModuleCatalog.require(module).transition(before.status(),req.action());
    OperationWorkflow.TrustedEvidence admitted=authoritativeEvidence(actor,before,required,req.fields());
@@ -359,11 +361,12 @@ public final class OperationsStore {
      "state,assigned_at,ended_at FROM synqoria_operations.transport_assignments "+
      "WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),id);
     case "M29" -> jdbc.queryForList("SELECT config_key,schema_version,item_version,"+
-     "content_digest,published_by,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at "+
+     "content_digest,published_by,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at,superseded_by "+
      "FROM synqoria_operations.facility_publications WHERE cell_id=? AND facility_id=? AND item_id=? "+
      "ORDER BY item_version DESC LIMIT 50",actor.cell(),actor.facility(),id);
     case "M31" -> jdbc.queryForList("SELECT document_version,disposition,content_digest,"+
-     "signature_ref,previous_ref,actor_id,occurred_at FROM synqoria_operations.document_versions "+
+     "signature_ref,previous_ref,actor_id,occurred_at,language,retention_code,render_version,"+
+     "field_schema_digest FROM synqoria_operations.document_versions "+
      "WHERE cell_id=? AND facility_id=? AND item_id=? "+
      "ORDER BY document_version DESC LIMIT 50",actor.cell(),actor.facility(),id);
     case "M37" -> jdbc.queryForList("SELECT recipient_ref,template_ref,channel,state,"+
@@ -373,8 +376,15 @@ public final class OperationsStore {
     default -> throw new WorkflowViolation("unknown_module");
    };
    // Not all types own a separate materialized detail row (e.g. supplier/vehicle).
-   return Map.of("module",module,"itemId",item.id().toString(),
-    "aggregateVersion",item.version(),"rows",rows);
+   var out=new LinkedHashMap<String,Object>();
+   out.put("module",module);out.put("itemId",item.id().toString());
+   out.put("aggregateVersion",item.version());out.put("rows",rows);
+   if(module.equals("M31")&&"DOCUMENT".equals(item.recordType()))
+    out.put("printEvents",jdbc.queryForList("SELECT print_sequence,document_version,language,purpose,"+
+     "content_digest,render_version,field_schema_digest,actor_id,printed_at FROM "+
+     "synqoria_operations.document_print_events WHERE cell_id=? AND facility_id=? AND item_id=? "+
+     "ORDER BY print_sequence DESC LIMIT 50",actor.cell(),actor.facility(),id));
+   return out;
   });
  }
 

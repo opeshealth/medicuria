@@ -530,6 +530,13 @@ class HrPgIntegrationTest {
   ok(time.review(rosterRev,k(),id(sub),new TimeService.Decision(ver(sub),true,null)));
   Map<String,Object> f=time.shiftAuthority(feed,60);
   assertEquals(false,f.get("carriesPermissions"));
+  assertEquals(300,((Number)f.get("validForSeconds")).intValue());
+  Map<?,?> first=(Map<?,?>)((List<?>)f.get("shifts")).getFirst();
+  assertEquals(rosterRevId.toString(),String.valueOf(first.get("approved_by")),"approver is the independent roster reviewer");
+  assertTrue(!String.valueOf(first.get("approved_by")).equals(String.valueOf(first.get("actor_id"))));
+  assertEquals(64,String.valueOf(f.get("snapshotDigest")).length());assertTrue(first.containsKey("shift_id")&&first.containsKey("starts_at")&&first.containsKey("ends_at")&&!first.containsKey("startsAt"),"snake_case keys as the M25 parser requires");
+  assertEquals(f.get("snapshotDigest"),time.shiftAuthority(feed,60).get("snapshotDigest"),"unchanged snapshot, same digest");
+  assertEquals(0,((List<?>)f.get("withheld")).size());
   assertEquals(2,((List<?>)f.get("shifts")).size(),"only staff with a P03 user_ref appear");
   assertTrue(f.toString().contains(u1.toString())&&f.toString().contains(u2.toString()));
   clock.now=Instant.parse("2026-11-09T05:00:00Z");
@@ -544,11 +551,16 @@ class HrPgIntegrationTest {
   admin.update("INSERT INTO synqoria_hr.leave_requests(id,cell_id,facility_id,staff_id,leave_type_id,from_date,to_date,days,status,requested_by,decided_by,decided_at,version) VALUES (?,?,?,?,?,?,?,1,'APPROVED',?,?,now(),2)",
    UUID.randomUUID(),cell,facility,s1,lt,java.sql.Date.valueOf(mon),java.sql.Date.valueOf(mon),UUID.randomUUID(),UUID.randomUUID());
   assertEquals(1,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
+  Map<String,Object> lv=time.shiftAuthority(feed,60);
+  assertEquals("ON_APPROVED_LEAVE",((Map<?,?>)((List<?>)lv.get("withheld")).getFirst()).get("reason"));
+  assertEquals(u1.toString(),String.valueOf(((Map<?,?>)((List<?>)lv.get("withheld")).getFirst()).get("actor_id")));
+  assertTrue(!lv.get("snapshotDigest").equals(f.get("snapshotDigest")),"digest changes when authority changes");
   // suspension revokes authority immediately
   Map<String,Object> cur=staff.get(manager,s2);
   Map<String,Object> sus=body(ok(staff.requestChange(officer,k(),s2,new ChangeRequest(ver(cur),"SUSPEND",LocalDate.parse("2026-11-09"),"investigation",null,null))));
   ok(staff.decideChange(manager,k(),id(sus),new StaffService.Decision(ver(sus),true,null)));
   assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
+  assertEquals(List.of("ON_APPROVED_LEAVE","STAFF_NOT_ACTIVE"),((List<?>)time.shiftAuthority(feed,60).get("withheld")).stream().map(x->String.valueOf(((Map<?,?>)x).get("reason"))).sorted().toList());
   // gates: permission, horizon bounds, tenant isolation
   assertEquals("permission_denied",code(()->time.shiftAuthority(reader,60)));
   assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,0)));

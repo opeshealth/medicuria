@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:50:07+00:00",
-  "mainShaInspected": "e16426ee177950a2a12ee1bb96f6fe9d70472920",
+  "generatedAtUtc": "2026-11-08T08:22:50+00:00",
+  "mainShaInspected": "263b595e5d20a3770bcf5d92015fa680eb4a148e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,32 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 257,
+      "title": "M33: grant-admin HTTP API, screens, sync feed",
+      "head": "8560fce2a3b076be566659da4fc05ca874f2feae",
+      "branch": "work/claude3-m33-grant-admin-api-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 258,
+      "title": "M33: break-glass emergency access",
+      "head": "61dbdac4d3619765235535ea5f8a6693513cff63",
+      "branch": "work/claude3-m33-break-glass-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 259,
+      "title": "M38 mobile: sealed offline queue runtime, fail-closed identity seam, status/queue panel",
+      "head": "48862fd6d8c71e278fdf1f27df8a55caaf1eb191",
+      "branch": "work/claude3-m38-mobile-offline-2026-11-08",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
@@ -244,7 +269,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 7,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -252,7 +277,8 @@
         "services/scheduling-core/db/migration/V004__m02_appointment_links.sql",
         "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
         "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
-        "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql"
+        "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql",
+        "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -262,9 +288,11 @@
     },
     {
       "id": "M03",
-      "codeSignals": 1,
+      "codeSignals": 3,
       "exampleSourcePaths": [
-        "services/clinical-core/db/runtime-authority/R035__m03_triage_runtime_scope.sql"
+        "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
+        "services/clinical-core/db/runtime-authority/R035__m03_triage_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R036__m03_acuity_policy_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -470,9 +498,10 @@
     },
     {
       "id": "M21",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql"
+        "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
+        "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -485,10 +514,11 @@
     },
     {
       "id": "M22",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
-        "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql"
+        "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
+        "services/operations-core/db/migration/V026__m22_issue_destination_return_condition.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -582,9 +612,10 @@
     },
     {
       "id": "M29",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql"
+        "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql",
+        "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -610,9 +641,14 @@
     },
     {
       "id": "M31",
-      "codeSignals": 1,
+      "codeSignals": 6,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V040__m31_document_lineage_integrity_print_audit.sql"
+        "apps/web/components/m31/DocumentPrintPanel.tsx",
+        "apps/web/lib/m31/document-print.ts",
+        "services/operations-core/db/migration/V040__m31_document_lineage_integrity_print_audit.sql",
+        "services/operations-core/db/migration/V070__m31_template_immutability.sql",
+        "services/operations-core/db/migration/V071__m31_retention_catalogue.sql",
+        "services/operations-core/db/migration/V072__m31_render_binding.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -704,20 +740,20 @@
     },
     {
       "id": "M38",
-      "codeSignals": 54,
+      "codeSignals": 58,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
+        "apps/web/components/offline/ConnectionIndicator.tsx",
         "apps/web/components/offline/DevicePanel.tsx",
         "apps/web/components/offline/History.tsx",
         "apps/web/components/offline/Hub.tsx",
         "apps/web/components/offline/Queue.tsx",
+        "apps/web/components/offline/QueueVisibility.tsx",
         "apps/web/components/offline/StatusBoard.tsx",
         "apps/web/components/offline/Transfers.tsx",
         "apps/web/components/offline/ui.tsx",
         "apps/web/lib/offline/client.ts",
-        "apps/web/lib/offline/device.ts",
-        "apps/web/lib/offline/i18n.ts",
-        "apps/web/lib/offline/proxy-policy.ts"
+        "apps/web/lib/offline/device.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -730,8 +766,9 @@
     },
     {
       "id": "M39",
-      "codeSignals": 39,
+      "codeSignals": 41,
       "exampleSourcePaths": [
+        "apps/web/components/fleet/Configuration.tsx",
         "apps/web/components/fleet/Fleet.tsx",
         "apps/web/components/fleet/Hub.tsx",
         "apps/web/components/fleet/Migration.tsx",
@@ -742,8 +779,7 @@
         "apps/web/lib/fleet/client.ts",
         "apps/web/lib/fleet/i18n.ts",
         "apps/web/lib/fleet/proxy-policy.ts",
-        "services/cell-lifecycle-core/db/cell-ingress/V001__m39_cell_epoch_fence.sql",
-        "services/cell-lifecycle-core/db/migration/V001__m39_fleet.sql"
+        "services/cell-lifecycle-core/db/cell-ingress/V001__m39_cell_epoch_fence.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -756,20 +792,20 @@
     },
     {
       "id": "M40",
-      "codeSignals": 24,
+      "codeSignals": 27,
       "exampleSourcePaths": [
         "apps/web/components/reliability/Backups.tsx",
         "apps/web/components/reliability/Health.tsx",
         "apps/web/components/reliability/Hub.tsx",
         "apps/web/components/reliability/Incidents.tsx",
+        "apps/web/components/reliability/Posture.tsx",
         "apps/web/components/reliability/Recovery.tsx",
         "apps/web/components/reliability/Telemetry.tsx",
         "apps/web/components/reliability/Validation.tsx",
         "apps/web/components/reliability/ui.tsx",
         "apps/web/lib/reliability/client.ts",
         "apps/web/lib/reliability/i18n.ts",
-        "apps/web/lib/reliability/proxy-policy.ts",
-        "services/reliability-core/db/migration/V001__m40_reliability.sql"
+        "apps/web/lib/reliability/proxy-policy.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
