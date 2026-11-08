@@ -12,7 +12,8 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  private final DataSource source;
  private final KeyResolver keys;
  public TriageJdbcPersistence(DataSource source,KeyResolver keys){this.source=Objects.requireNonNull(source);this.keys=Objects.requireNonNull(keys);}
- @Override public <T> T transaction(Function<Unit,T> work){
+ @Override public <T> T transaction(Function<Unit,T> work){return transactionWithConnection((connection,unit)->work.apply(unit));}
+ @Override public <T> T transactionWithConnection(java.util.function.BiFunction<Connection,Unit,T> work){
   try(Connection c=source.getConnection()){
    if(!c.getAutoCommit())throw new SQLException("connection must not have an active unmanaged transaction");
    c.setAutoCommit(false);c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
@@ -21,7 +22,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     timeout.execute("SET LOCAL statement_timeout = '10000ms'");
    }
    requireRestricted(c);
-   try{T result=work.apply(new JdbcUnit(c));c.commit();return result;}
+   try{T result=work.apply(c,new JdbcUnit(c));c.commit();return result;}
    catch(RuntimeException | Error failure){try{c.rollback();}catch(SQLException rollback){failure.addSuppressed(rollback);}throw failure;}
    finally{try{c.setAutoCommit(true);}catch(SQLException ignored){ /* Connection closes; never reuse failed transaction. */ }}
   }catch(SQLException e){throw new IllegalStateException("triage transaction unavailable",e);}
