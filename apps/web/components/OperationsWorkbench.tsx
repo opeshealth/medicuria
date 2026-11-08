@@ -12,7 +12,7 @@ import {StoresControlPanel} from "./StoresControlPanel";
 import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
-import {M23DetailScreens} from "./maintenance/AssetDetailScreens";
+import {M23DetailScreens,m23PanelActions} from "./maintenance/AssetDetailScreens";
 // ===== import slot M23 end =====
 // ===== import slot M25 begin =====
 // ===== import slot M25 end =====
@@ -341,10 +341,15 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      {fields.filter(f=>(f.key!=="title"||selected.status.endsWith("DRAFT"))&&f.key!=="stockClass")
       .map(f=>printField(f,changeValues[f.key]||"",(k,v)=>setField(k,v,true),"change"))}
     </div>
+    {/* M23: transitions rendered by the dedicated panel are hidden here so each is reachable exactly once */}
+    {(()=>{const hidden=moduleId==="M23"?m23PanelActions(screenId,selected.recordType):[];
+     const shown=actions.filter(a=>!hidden.includes(a.action));
+     if(hidden.length>0&&shown.length===0)return null;
+     return <>
     <h4>Available lifecycle transitions</h4>
-    {actions.length===0?<p>No further transition is defined for this record state.</p>:
+    {shown.length===0?<p>No further transition is defined for this record state.</p>:
      <div className={styles.opsActions}>
-      {actions.map(step=><div className={styles.opsAction} key={step.action}>
+      {shown.map(step=><div className={styles.opsAction} key={step.action}>
        <button type="button" disabled={busy} onClick={()=>execute(async()=>{
         const fields=readForm(changeValues,fieldsForScreen);
         const updated=await call<Item>(moduleRoute+"/"+selected.id+"/transitions",{
@@ -356,6 +361,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
         {step.evidence?" · verified "+step.evidence:""}</small>
       </div>)}
      </div>}
+     </>;})()}
     {moduleId==="M22"&&selected.recordType==="STOCK_ITEM"&&allowedMovements.length>0&&
      <section className={styles.opsStock} aria-label="Inventory movements">
       <h4>Lot/bin stock ledger</h4>
