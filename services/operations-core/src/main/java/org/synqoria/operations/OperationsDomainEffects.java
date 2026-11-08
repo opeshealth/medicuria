@@ -60,6 +60,7 @@ final class OperationsDomainEffects {
    if(verified==null||verified!=1)throw new WorkflowViolation("maintenance_clearance_not_verified");
    MaintenanceGuards.requireCalibrationCurrent(jdbc,after);
   }
+  if(module.equals("M25")&&type.equals("TRIP")&&action.equals("HANDOVER"))TransportHandoverGuard.require(jdbc,before,after);
   if(module.equals("M25")&&type.equals("TRIP"))transport(jdbc,after,action);
   if(module.equals("M29"))configuration(jdbc,after,action);
   if(module.equals("M31")&&type.equals("DOCUMENT"))document(jdbc,before,after,action);
@@ -144,9 +145,10 @@ final class OperationsDomainEffects {
      Long.class,item.cell(),item.facility(),driver);
     if(onShift==null||onShift!=1)throw new WorkflowViolation("driver_shift_not_authorized");
     update(jdbc,"INSERT INTO synqoria_operations.transport_assignments "+
-     "(cell_id,facility_id,item_id,vehicle_ref,driver_ref,origin_ref,destination_ref) VALUES(?,?,?,?,?,?,?)",
+     "(cell_id,facility_id,item_id,vehicle_ref,driver_ref,origin_ref,destination_ref,transfer_kind) VALUES(?,?,?,?,?,?,?,?)",
      item.cell(),item.facility(),item.id(),vehicle.toString(),str(item,"driverRef"),
-     str(item,"originRef"),str(item,"destinationRef"));
+     str(item,"originRef"),str(item,"destinationRef"),
+     TransportHandoverGuard.transferKind(item.fields().get("transferKind") instanceof String k?k:null));
    }
    case "DISPATCH","ARRIVE","HANDOVER" -> update(jdbc,"UPDATE synqoria_operations.transport_assignments "+
      "SET state=? WHERE item_id=? AND cell_id=? AND facility_id=? AND active",

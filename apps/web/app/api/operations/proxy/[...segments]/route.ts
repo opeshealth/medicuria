@@ -67,6 +67,11 @@ extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],val
 // ===== proxy slot M23 begin =====
 // ===== proxy slot M23 end =====
 // ===== proxy slot M25 begin =====
+// M25 transport board and trip timeline (read-only).
+const m25Reads=new RegExp("^M25/transport/(?:board|trips/"+uuid+"/timeline)$");
+extraGet.push(m25Reads);
+extraLimited.push(m25Reads);
+extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
 // ===== proxy slot M25 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);

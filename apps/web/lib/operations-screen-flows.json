@@ -329,7 +329,8 @@
         "driverRef",
         "originRef",
         "destinationRef",
-        "requestPriority"
+        "requestPriority",
+        "transferKind"
       ],
       "movements": [],
       "safety": "approved_driver_roster_required"
@@ -384,7 +385,9 @@
         "originRef",
         "destinationRef",
         "handoverRef",
-        "description"
+        "description",
+        "consentRef",
+        "receivingFacilityRef"
       ],
       "movements": [],
       "safety": "verified_clinical_handover_required"

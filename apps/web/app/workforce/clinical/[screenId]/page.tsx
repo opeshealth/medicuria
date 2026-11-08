@@ -29,6 +29,7 @@ import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../..
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
 import mortuaryCatalog from "../../../../lib/mortuary-screen-catalog.json";
 import {OperationsWorkbench} from "../../../../components/OperationsWorkbench";
+import {TransportBoardPanel} from "../../../../components/transport/TransportBoardPanel";
 import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePanel";
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -109,6 +110,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
    name={opsScreen.name} nameFr={opsScreen.nameFr}
    action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}/>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
+  // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
+  if(operationsModule.id==="M25")return <>{workbench}<TransportBoardPanel screenId={opsScreen.id}/></>;
   return operationsModule.id==="M23"?<>{workbench}<MaintenancePanel screenId={opsScreen.id}/></>:workbench;
  }
  if(screen.module==="M27"){

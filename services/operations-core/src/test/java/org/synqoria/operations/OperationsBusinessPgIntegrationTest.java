@@ -156,7 +156,7 @@ final class OperationsBusinessPgIntegrationTest {
    CELL,FAC,DRIVER,B);
   var trip=create(s,"M25","TRIP",maker,data("title","Interfacility patient transfer",
    "vehicleRef",vehicle.id().toString(),"driverRef",DRIVER.toString(),
-   "originRef","FAC-01","destinationRef","FAC-02","handoverRef","HAND-041"));
+   "originRef","FAC-01","destinationRef","FAC-02","handoverRef","HAND-041","transferKind","NON_PATIENT"));
   var second=create(s,"M25","TRIP",maker,data("title","Second transfer request",
    "vehicleRef",vehicle.id().toString(),"driverRef",DRIVER.toString(),
    "originRef","FAC-01","destinationRef","FAC-03"));
