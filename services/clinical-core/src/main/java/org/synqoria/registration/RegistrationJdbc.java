@@ -26,19 +26,8 @@ final class RegistrationJdbc {
   try(Connection c=connections.open()){
    if(c.getAutoCommit()||c.isReadOnly())return new Result(State.UNAVAILABLE,null);
    try{
-    UUID t=actor.tenantId(),f=actor.facilityId(),p=command.patientId(),id=command.commandId(),corr=command.correlationId();
-    RegistrationDraft d=command.draft();
-    String patientSql="INSERT INTO patient_master_index (tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES (?,?,?,'PROVISIONAL',1)";
-    String demographicsSql="INSERT INTO patient_registration_demographics (tenant_id,patient_id,facility_id,legal_name,date_of_birth,estimated_age_years,birth_information_status,preferred_language,recorded_at) VALUES (?,?,?,?,?,?,?,?,?)";
-    String auditSql="INSERT INTO patient_registration_audit (tenant_id,facility_id,event_id,actor_id,patient_id,correlation_id,recorded_at,operation) VALUES (?,?,?,?,?,?,?,'patient:register:provisional')";
-    String outboxSql="INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'patient',?,1,'patient.registered.provisional',1,?,'{}'::jsonb)";
-    String claimSql="INSERT INTO patient_registration_command_claim (tenant_id,facility_id,command_id,patient_id,fingerprint_hmac) VALUES (?,?,?,?,?)";
-    if(exec(c,patientSql,t,p,f)!=1)throw new SQLException("patient insert failed");
-    if(exec(c,demographicsSql,t,p,f,d.legalName(),d.dateOfBirth(),d.estimatedAgeYears(),d.birthInformation().name(),d.language(),now)!=1)throw new SQLException("demographics insert failed");
-    if(exec(c,auditSql,t,f,UUID.randomUUID(),actor.actorId(),p,corr,now)!=1)throw new SQLException("audit failed");
-    if(exec(c,outboxSql,t,f,UUID.randomUUID(),p,corr)!=1)throw new SQLException("outbox failed");
-    if(exec(c,claimSql,t,f,id,p,command.fingerprintHmac())!=1)throw new SQLException("claim failed");
-    c.commit();return new Result(State.COMMITTED,p);
+    ProvisionalPatientWriter.write(c,actor,command,now);
+    c.commit();return new Result(State.COMMITTED,command.patientId());
    }catch(Exception e){try{c.rollback();}catch(SQLException ignored){}return new Result(State.UNAVAILABLE,null);}
   }catch(Exception e){return new Result(State.UNAVAILABLE,null);}
  }
