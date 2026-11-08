@@ -1,11 +1,12 @@
 // Browser wiring of the M38 device SDK to the existing same-origin proxy and the existing operations sign-in (P03/OIDC).
 // No tokens are handled here: the HttpOnly cookie travels with same-origin requests; the SDK only sees fetch + the CSRF value.
 import {ContractCache,DurableQueue,Diagnostics,EncryptedStore,IdbKeyVault,IdbStore,KeyManager,LeaderElector,SyncEngine,Transport,redactedExport,applyLockPolicy,DEFAULT_DEVICE_POLICY,SyncScheduler,DEFAULT_SCHEDULER,verifyBinding} from "../../../../packages/offline-device-sdk/src/index.ts";
+import {discardEntry} from "./queue-actions";
 import type {DeviceBinding,Session} from "../../../../packages/offline-device-sdk/src/index.ts";
 
 const CSRF_COOKIE="__Host-synq_ops_csrf";
 const BINDING_KEY="synq_device_binding";
-export type Device={engine:SyncEngine;scheduler:SyncScheduler;queue:DurableQueue;km:KeyManager;binding:DeviceBinding;session:()=>Session|null;diag:Diagnostics;exportMetadata:()=>Promise<ReturnType<typeof redactedExport>>;lock:()=>Promise<void>;wipe:()=>Promise<{lost:number}>};
+export type Device={engine:SyncEngine;scheduler:SyncScheduler;queue:DurableQueue;km:KeyManager;binding:DeviceBinding;session:()=>Session|null;diag:Diagnostics;exportMetadata:()=>Promise<ReturnType<typeof redactedExport>>;lock:()=>Promise<void>;wipe:()=>Promise<{lost:number}>;discard:(seq:number)=>ReturnType<typeof discardEntry>};
 
 function csrf():string{
  const pair=document.cookie.split("; ").find(x=>x.startsWith(CSRF_COOKIE+"="));
@@ -49,5 +50,6 @@ export async function openDevice(binding:DeviceBinding,session:()=>Session|null,
  return {engine,scheduler,queue,km,binding,session,diag,
   exportMetadata:async()=>redactedExport(await queue.list(),new Date().toISOString()),
   lock:async()=>{await applyLockPolicy(km,plain,DEFAULT_DEVICE_POLICY.onLogout);},
-  wipe:()=>applyLockPolicy(km,plain,"WIPE")};
+  wipe:()=>applyLockPolicy(km,plain,"WIPE"),
+  discard:(seq:number)=>discardEntry(enc,seq)};
 }

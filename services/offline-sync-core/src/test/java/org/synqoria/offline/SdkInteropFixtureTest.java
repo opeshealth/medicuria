@@ -31,7 +31,7 @@ class SdkInteropFixtureTest {
  }
  JdbcTemplate admin; Db db; SyncService sync; MutableClock clock; JsonMapper json = JsonMapper.builder().build();
  final UUID cell = UUID.randomUUID(), facility = UUID.randomUUID(), owner = UUID.randomUUID();
- Actor maker, checker, nurse; long seq = 0;
+ Actor maker, checker, nurse, verifier; long seq = 0;
 
  @BeforeEach void setUp() throws Exception {
   assumeTrue("1".equals(System.getenv("SYNQORIA_OFFLINE_PG_TEST")), "set SYNQORIA_OFFLINE_PG_TEST=1 with disposable PostgreSQL");
@@ -40,12 +40,13 @@ class SdkInteropFixtureTest {
   admin = new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm38-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
-  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); }
+  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V003__m38_device_enrollment_verification.sql"))); }
   DriverManagerDataSource rds = new DriverManagerDataSource(url, "synqoria_offline_runtime", "m38-ci-only");
   clock = new MutableClock();
   db = new Db(new JdbcTemplate(rds), json, new DataSourceTransactionManager(rds), clock, "synqoria_offline_runtime", "UTC");
   sync = new SyncService(db);
   maker = new Actor(UUID.randomUUID(), cell, facility, Set.of(Perm.CONTRACT_MANAGE, Perm.DEVICE_MANAGE, Perm.HEAD_PUBLISH, Perm.SYNC_READ));
+  verifier = new Actor(UUID.randomUUID(), cell, facility, Set.of(Perm.DEVICE_MANAGE));
   checker = new Actor(UUID.randomUUID(), cell, facility, Set.of(Perm.CONTRACT_APPROVE));
   nurse = new Actor(UUID.randomUUID(), cell, facility, Set.of(Perm.SYNC_SUBMIT, Perm.SYNC_READ));
  }
@@ -72,7 +73,9 @@ class SdkInteropFixtureTest {
   contract("note.add", true, false); contract("meds.give", false, true);
   for (String k : List.of("r1", "r2", "r3", "r4"))
    body(sync.registerHead(maker, UUID.randomUUID(), new HeadRequest("note", k, owner, "a".repeat(64))));
-  UUID device = id(body(sync.registerDevice(maker, UUID.randomUUID(), new DeviceRequest("sdk-fixture-device", "Fixture tablet", nurse.id(), 60, 100))));
+  Map<String, Object> registered = body(sync.registerDevice(maker, UUID.randomUUID(), new DeviceRequest("sdk-fixture-device", "Fixture tablet", nurse.id(), 60, 100)));
+  UUID device = id(registered);
+  body(sync.verifyEnrollment(verifier, UUID.randomUUID(), device, new EnrollmentVerification((String) ((Map<String, Object>) registered.get("enrollment")).get("verificationCode"))));
   Instant later = clock.instant().plusSeconds(86400);
   List<Map<String, Object>> out = new ArrayList<>();
   CommandIn a = cmd("note.add", "r1", 1, 1, later);

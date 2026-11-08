@@ -30,7 +30,7 @@ class OfflinePgIntegrationTest {
  }
  MutableClock clock;Db db;SyncService sync;TransferService transfers;JdbcTemplate admin;DataSource runtimeDs;
  final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),ownerA=UUID.randomUUID(),ownerB=UUID.randomUUID();
- Actor maker,checker,nurse,nurse2,resolver,transferOp,transferChecker;
+ Actor verifier,maker,checker,nurse,nurse2,resolver,transferOp,transferChecker;
 
  static Actor actor(UUID cell,UUID fac,String... p){return new Actor(UUID.randomUUID(),cell,fac,Set.of(p));}
  @BeforeAll static void env(){
@@ -42,12 +42,13 @@ class OfflinePgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_offline_runtime","UTC");
   sync=new SyncService(db);transfers=new TransferService(db,sync);
   maker=actor(cell,facility,Perm.CONTRACT_MANAGE,Perm.DEVICE_MANAGE,Perm.HEAD_PUBLISH,Perm.SYNC_READ,Perm.HISTORY_READ);
+  verifier=actor(cell,facility,Perm.DEVICE_MANAGE,Perm.SYNC_READ);
   checker=actor(cell,facility,Perm.CONTRACT_APPROVE,Perm.SYNC_READ);
   nurse=actor(cell,facility,Perm.SYNC_SUBMIT,Perm.SYNC_READ);
   nurse2=actor(cell,facility,Perm.SYNC_SUBMIT,Perm.SYNC_READ);
@@ -70,7 +71,10 @@ class OfflinePgIntegrationTest {
   ok(sync.decideContract(checker,k(),id(c),new Decision(ver(c),true)));
  }
  UUID head(String key,UUID owner){return id(body(ok(sync.registerHead(maker,k(),new HeadRequest("note",key,owner,HASH)))));}
- UUID device(Actor user){return id(body(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-"+UUID.randomUUID().toString().substring(0,8),"Ward tablet",user.id(),60,100)))));}
+ String enrollCode(Map<String,Object> registered){@SuppressWarnings("unchecked") Map<String,Object> e=(Map<String,Object>)registered.get("enrollment");return (String)e.get("verificationCode");}
+ UUID enrolled(Reply registered){Map<String,Object> d=body(registered);UUID dev=id(d);ok(sync.verifyEnrollment(verifier,k(),dev,new EnrollmentVerification(enrollCode(d))));return dev;}
+ UUID device(Actor user){return enrolled(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-"+UUID.randomUUID().toString().substring(0,8),"Ward tablet",user.id(),60,100))));}
+ Map<String,Object> pendingDevice(Actor user){return body(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-"+UUID.randomUUID().toString().substring(0,8),"Ward tablet",user.id(),60,100))));}
  long seq=0;
  CommandIn cmd(String op,String key,long base,long epoch,String... fields){
   Map<String,Object> payload=new HashMap<>();payload.put("text","synthetic "+seq);
@@ -139,7 +143,7 @@ class OfflinePgIntegrationTest {
  }
  @Test void queueLimitStopsTheBatchWithRetryAndPreservesOrder(){
   baseline();head("n2",ownerA);head("n3",ownerA);
-  UUID dev=id(body(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-limit-1","Tablet",nurse.id(),60,1)))));
+  UUID dev=enrolled(ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-limit-1","Tablet",nurse.id(),60,1))));
   assertEquals("REJECTED",status(ok(submit(nurse,dev,cmd("note.add","n2",9,1))),0));      // invalid base is rejected, not queued
   staleConflictOn(dev,"n4");                                                              // fills the queue (limit 1) with an unresolved conflict
   Reply full=ok(submit(nurse,dev,cmd("note.add","n2",1,1),cmd("note.add","n3",1,1)));
@@ -360,7 +364,7 @@ class OfflinePgIntegrationTest {
   Map<String,Object> rep=body(ok(sync.replaceDevice(maker,k(),dev,new Replace(ver(cur),newKey,nurse2.id(),"Spare",60,50,"Staff reassigned"))));
   @SuppressWarnings("unchecked") Map<String,Object> oldD=(Map<String,Object>)rep.get("revoked"),newD=(Map<String,Object>)rep.get("replacement");
   assertEquals("REVOKED",oldD.get("status"));assertNotNull(oldD.get("eraseRequestedAt"));assertNull(oldD.get("eraseConfirmedAt"));
-  assertEquals("ACTIVE",newD.get("status"));assertEquals(nurse2.id().toString(),String.valueOf(newD.get("boundUser")));assertEquals(dev.toString(),String.valueOf(newD.get("replacesDeviceId")));
+  assertEquals("PENDING",newD.get("status"));assertEquals(nurse2.id().toString(),String.valueOf(newD.get("boundUser")));assertEquals(dev.toString(),String.valueOf(newD.get("replacesDeviceId")));
   assertEquals("device_revoked",code(()->submit(nurse,dev,cmd("note.add","n1",1,1))));
   assertEquals("invalid_transition",code(()->sync.replaceDevice(maker,k(),dev,new Replace(ver(oldD),"dev-"+UUID.randomUUID().toString().substring(0,8),nurse2.id(),"Spare",60,50,"Again please"))));
   // remote erase: pending until the device's own user confirms; confirmation is idempotent and write-once
@@ -383,5 +387,106 @@ class OfflinePgIntegrationTest {
   assertEquals(1,sync.pendingErasures(maker).size());
   Actor other=actor(UUID.randomUUID(),UUID.randomUUID(),Perm.SYNC_READ);
   assertTrue(sync.pendingErasures(other).isEmpty());
+ }
+
+ // ---------------------------------------------------------------- two-step device enrolment (maker-checker)
+ Reply verify(Actor who,UUID dev,String code){return sync.verifyEnrollment(who,k(),dev,new EnrollmentVerification(code));}
+ Map<String,Object> current(UUID dev){return sync.devices(maker).stream().filter(x->id(x).equals(dev)).findFirst().orElseThrow();}
+ @Test void registrationIsPendingAndOnlyASecondActorWithTheCodeActivates(){
+  baseline();head("n1",ownerA);
+  Reply reg=ok(sync.registerDevice(maker,k(),new DeviceRequest("dev-enrol-1","Ward tablet",nurse.id(),60,100)));
+  Map<String,Object> d=body(reg);UUID dev=id(d);String code=enrollCode(d);
+  assertEquals(201,reg.status());assertEquals("PENDING",d.get("status"));assertEquals(11,code.length());assertNull(d.get("verifiedBy"));
+  // the listing never exposes the challenge or its hash
+  assertFalse(sync.devices(maker).toString().contains(code));assertFalse(sync.devices(maker).getFirst().containsKey("enrollmentCodeHash"));
+  // a PENDING device cannot deliver work, in the service and in the database
+  assertEquals("device_pending_verification",code(()->submit(nurse,dev,cmd("note.add","n1",1,1))));
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO synqoria_offline.commands(id,cell_id,facility_id,device_id,command_id,device_seq,operation_type,record_type,record_key,base_version,base_epoch,fields,payload,payload_hash,created_local_at,expires_at,author_id,status,outcome_code,version) SELECT gen_random_uuid(),cell_id,facility_id,id,gen_random_uuid(),1,'note.add','note','n1',1,1,ARRAY['text'],'{}'::jsonb,repeat('a',64),now()-interval '1 minute',now()+interval '1 day',bound_user,'REJECTED','x',1 FROM synqoria_offline.devices WHERE id=?",dev));
+  // DB-level guards: no direct ACTIVE insert, no direct activation, no self-verification evidence
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,queue_limit,registered_by,version) VALUES (gen_random_uuid(),?,?,'dev-direct-1','x',?,'ACTIVE',now()+interval '1 hour',5,?,1)",cell,facility,nurse.id(),maker.id()));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET status='ACTIVE',enrollment_code_hash=NULL WHERE id=?",dev));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET status='ACTIVE',enrollment_code_hash=NULL,verified_by=registered_by,verified_at=now() WHERE id=?",dev));
+  assertEquals("PENDING",admin.queryForObject("SELECT status FROM synqoria_offline.devices WHERE id=?",String.class,dev));
+  // wrong actors
+  assertEquals("enrollment_checker_must_be_independent",code(()->verify(maker,dev,code)));        // the registrant cannot check their own work
+  assertEquals("permission_denied",code(()->verify(nurse,dev,code)));
+  assertEquals("invalid_verification_code",code(()->verify(verifier,dev,"short")));
+  // the second actor activates; the code is accepted with or without separators and in any case
+  Map<String,Object> active=body(ok(verify(verifier,dev,code.toLowerCase().replace("-"," "))));
+  assertEquals("ACTIVE",active.get("status"));assertEquals(verifier.id().toString(),String.valueOf(active.get("verifiedBy")));assertNotNull(active.get("verifiedAt"));
+  assertNull(admin.queryForObject("SELECT enrollment_code_hash FROM synqoria_offline.devices WHERE id=?",String.class,dev));
+  ok(submit(nurse,dev,cmd("note.add","n1",1,1)));
+  // replay: same key + same request returns the stored reply; a fresh key cannot reuse the spent code
+  UUID key=k();
+  assertEquals("invalid_transition",code(()->sync.verifyEnrollment(verifier,key,dev,new EnrollmentVerification(code))));
+  assertEquals("invalid_transition",code(()->verify(verifier,dev,code)));
+  Actor second=actor(cell,facility,Perm.DEVICE_MANAGE);
+  assertEquals("invalid_transition",code(()->verify(second,dev,code)));
+  // the plaintext code no longer survives in the stored idempotent reply of the registration
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_offline.command_idempotency WHERE response::text LIKE '%'||?||'%'",code.substring(0,5)));
+  // verification evidence is write-once and audited with an outbox event in the same transaction
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET verified_by=? WHERE id=?",second.id(),dev));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET status='PENDING' WHERE id=?",dev));
+  List<String> actions=admin.queryForList("SELECT action FROM synqoria_offline.audit_events WHERE aggregate_id=? ORDER BY occurred_at,event_id",String.class,dev);
+  assertEquals(List.of("REGISTER","ENROLLMENT_VERIFIED"),actions);
+  assertEquals(count("SELECT count(*) FROM synqoria_offline.audit_events"),count("SELECT count(*) FROM synqoria_offline.outbox"));
+ }
+ @Test void successfulVerificationReplaysTheStoredReplyForTheSameKey(){
+  Map<String,Object> d=pendingDevice(nurse);UUID dev=id(d);String code=enrollCode(d);
+  UUID key=k();
+  Reply first=sync.verifyEnrollment(verifier,key,dev,new EnrollmentVerification(code));
+  Reply again=sync.verifyEnrollment(verifier,key,dev,new EnrollmentVerification(code));
+  assertEquals(200,first.status());assertEquals(first.status(),again.status());assertEquals("ACTIVE",body(again).get("status"));
+  assertEquals("idempotency_collision",code(()->sync.verifyEnrollment(verifier,key,dev,new EnrollmentVerification("AAAAA-AAAAA"))));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.audit_events WHERE aggregate_id=? AND action='ENROLLMENT_VERIFIED'",dev));
+ }
+ @Test void wrongCodesAreCountedAcrossRefusalsLockTheChallengeAndReissueRecovers(){
+  Map<String,Object> d=pendingDevice(nurse);UUID dev=id(d);String code=enrollCode(d);
+  for(int i=1;i<=5;i++){
+   Reply bad=verify(verifier,dev,"AAAAA-AAAAA");
+   assertEquals(422,bad.status());assertEquals("enrollment_code_invalid",body(bad).get("error"));assertEquals(5-i,((Number)body(bad).get("attemptsRemaining")).intValue());
+  }
+  assertEquals(5,admin.queryForObject("SELECT enrollment_attempts FROM synqoria_offline.devices WHERE id=?",Integer.class,dev));    // the counter survived the refusals
+  assertEquals("enrollment_locked",body(verify(verifier,dev,code)).get("error"));                  // even the right code is refused once locked
+  assertEquals("PENDING",admin.queryForObject("SELECT status FROM synqoria_offline.devices WHERE id=?",String.class,dev));
+  // only the registrant may reissue, only while PENDING, with the current version
+  Map<String,Object> cur=current(dev);
+  Actor otherManager=actor(cell,facility,Perm.DEVICE_MANAGE,Perm.SYNC_READ);
+  assertEquals("permission_denied",code(()->sync.reissueEnrollment(nurse,k(),dev,new EnrollmentReissue(ver(cur)))));
+  assertEquals("permission_denied",code(()->sync.reissueEnrollment(otherManager,k(),dev,new EnrollmentReissue(ver(cur)))));
+  assertEquals("stale_version",code(()->sync.reissueEnrollment(maker,k(),dev,new EnrollmentReissue(1))));
+  Map<String,Object> fresh=body(ok(sync.reissueEnrollment(maker,k(),dev,new EnrollmentReissue(ver(cur)))));
+  String code2=enrollCode(fresh);assertNotEquals(code,code2);
+  assertEquals(0,admin.queryForObject("SELECT enrollment_attempts FROM synqoria_offline.devices WHERE id=?",Integer.class,dev));
+  assertEquals("enrollment_code_invalid",body(verify(verifier,dev,code)).get("error"));              // the superseded code is dead
+  assertEquals("ACTIVE",body(ok(verify(verifier,dev,code2))).get("status"));
+  assertEquals("invalid_transition",code(()->sync.reissueEnrollment(maker,k(),dev,new EnrollmentReissue(ver(current(dev))))));   // not once active
+ }
+ @Test void expiredChallengeIsRefusedWithoutStateChangeAndAHardDbWindowBacksItUp(){
+  Map<String,Object> d=pendingDevice(nurse);UUID dev=id(d);String code=enrollCode(d);
+  clock.now=clock.now.plusSeconds(15*60+1);
+  Reply late=verify(verifier,dev,code);
+  assertEquals(422,late.status());assertEquals("enrollment_expired",body(late).get("error"));
+  assertEquals("PENDING",admin.queryForObject("SELECT status FROM synqoria_offline.devices WHERE id=?",String.class,dev));
+  // database window: a verification stamped after expiry cannot be written even by a privileged session
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET status='ACTIVE',enrollment_code_hash=NULL,verified_by=gen_random_uuid(),verified_at=enrollment_expires_at+interval '1 second' WHERE id=?",dev));
+  // the registrant can reissue; the new code works and the session window starts at activation
+  Map<String,Object> fresh=body(ok(sync.reissueEnrollment(maker,k(),dev,new EnrollmentReissue(ver(current(dev))))));
+  assertEquals("ACTIVE",body(ok(verify(verifier,dev,enrollCode(fresh)))).get("status"));
+  assertTrue(Instant.parse((String)current(dev).get("sessionExpiresAt")).isAfter(clock.instant().plusSeconds(3000)),"session window starts at activation");
+ }
+ @Test void otherCellsCannotSeeOrVerifyAPendingDeviceAndRevokingItNeedsNoErase(){
+  Map<String,Object> d=pendingDevice(nurse);UUID dev=id(d);String code=enrollCode(d);
+  Actor foreign=actor(UUID.randomUUID(),UUID.randomUUID(),Perm.DEVICE_MANAGE,Perm.SYNC_READ);
+  assertEquals("not_found",code(()->verify(foreign,dev,code)));
+  Actor otherFacility=actor(cell,UUID.randomUUID(),Perm.DEVICE_MANAGE,Perm.SYNC_READ);
+  assertEquals("not_found",code(()->verify(otherFacility,dev,code)));
+  assertTrue(sync.devices(foreign).isEmpty());
+  assertEquals("PENDING",admin.queryForObject("SELECT status FROM synqoria_offline.devices WHERE id=?",String.class,dev));
+  Map<String,Object> revoked=body(ok(sync.revokeDevice(maker,k(),dev,new Revoke(ver(d),"Wrong tablet registered by mistake"))));
+  assertEquals("REVOKED",revoked.get("status"));assertNull(revoked.get("eraseRequestedAt"));
+  assertTrue(sync.pendingErasures(maker).isEmpty());
+  assertEquals("invalid_transition",code(()->verify(verifier,dev,code)));                              // a revoked challenge can never activate
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_offline.command_idempotency WHERE response::text LIKE '%'||?||'%'",code.substring(0,5)));
  }
 }

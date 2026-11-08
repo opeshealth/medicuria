@@ -142,6 +142,76 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DeviceRequest'
+  /devices/{id}/enrollment-verification:
+    post:
+      operationId: deviceVerify
+      summary: Device verify
+      description: Requires `m38:device_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:device_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentVerification'
+  /devices/{id}/enrollment-reissue:
+    post:
+      operationId: deviceReissue
+      summary: Device reissue
+      description: Requires `m38:device_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:device_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentReissue'
   /devices/{id}/revocation:
     post:
       operationId: deviceRevoke
@@ -1163,6 +1233,20 @@ components:
       required:
       - expectedVersion
       - expectedHeadVersion
+    EnrollmentVerification:
+      type: object
+      additionalProperties: false
+      properties:
+        verificationCode:
+          type: string
+    EnrollmentReissue:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+      required:
+      - expectedVersion
     Renew:
       type: object
       additionalProperties: false
