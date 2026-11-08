@@ -1,0 +1,300 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M17",
+  "name": "Specialty clinical packages",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M17-S01",
+    "M17-S02",
+    "M17-S03",
+    "M17-S04"
+  ],
+  "requirements": [
+    {
+      "id": "M17-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "registered → assessed → treatment/follow-up → closed; specialty-specific protocols and records",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 334,
+        "verbatim": "| M17 | Specialty clinical packages | Specialty leads / core extensions | B | registered → assessed → treatment/follow-up → closed; specialty-specific protocols and records |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M17-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Specialty clinician; specialty nurse**. Navigation icon: **Stethoscope**. Screens: **28**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 731,
+        "verbatim": "Eligible personas: **Specialty clinician; specialty nurse**. Navigation icon: **Stethoscope**. Screens: **28**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M17-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Use specialty workspace to enrol, assess, document treatment and review; shared orders remain owned by prescribing, laboratory and imaging modules.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 733,
+        "verbatim": "Workflow: Use specialty workspace to enrol, assess, document treatment and review; shared orders remain owned by prescribing, laboratory and imaging modules."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M17-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Specialty service worklist: Service, patients, visit type, due follow-up and responsible clinician",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 737,
+        "verbatim": "| M17-S01 | Specialty service worklist | L | Service, patients, visit type, due follow-up and responsible clinician | Open specialty episode |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S01"
+    },
+    {
+      "id": "M17-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Specialty service worklist: Open specialty episode",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 737,
+        "verbatim": "| M17-S01 | Specialty service worklist | L | Service, patients, visit type, due follow-up and responsible clinician | Open specialty episode |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S01"
+    },
+    {
+      "id": "M17-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Specialty episode enrolment: Specialty, referral, episode dates, team and approved pathway",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 738,
+        "verbatim": "| M17-S02 | Specialty episode enrolment | F | Specialty, referral, episode dates, team and approved pathway | Enrol patient |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S02"
+    },
+    {
+      "id": "M17-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Specialty episode enrolment: Enrol patient",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 738,
+        "verbatim": "| M17-S02 | Specialty episode enrolment | F | Specialty, referral, episode dates, team and approved pathway | Enrol patient |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S02"
+    },
+    {
+      "id": "M17-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Specialty longitudinal overview: Episode, assessments, shared orders, outcomes and follow-up",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 739,
+        "verbatim": "| M17-S03 | Specialty longitudinal overview | D | Episode, assessments, shared orders, outcomes and follow-up | Open specialty assessment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S03"
+    },
+    {
+      "id": "M17-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Specialty longitudinal overview: Open specialty assessment",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 739,
+        "verbatim": "| M17-S03 | Specialty longitudinal overview | D | Episode, assessments, shared orders, outcomes and follow-up | Open specialty assessment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S03"
+    },
+    {
+      "id": "M17-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Specialty outcome and closure: Outcome measures, transfer, follow-up and closure reason",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 740,
+        "verbatim": "| M17-S04 | Specialty outcome and closure | F | Outcome measures, transfer, follow-up and closure reason | Close specialty episode |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S04"
+    },
+    {
+      "id": "M17-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Specialty outcome and closure: Close specialty episode",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 740,
+        "verbatim": "| M17-S04 | Specialty outcome and closure | F | Outcome measures, transfer, follow-up and closure reason | Close specialty episode |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M17-S04"
+    },
+    {
+      "id": "M17-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M17-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M17-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M17-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M17-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M17-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M17-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M17-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M17-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M17-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 21,
+  "sourceAttribution": {
+    "classification": "unknown_insufficient_evidence",
+    "confidence": "low",
+    "candidatePaths": [],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}
