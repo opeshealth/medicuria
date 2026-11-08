@@ -1,9 +1,9 @@
 {
-  "schemaVersion": "synqoria.full40.production-completion.v1",
+  "schemaVersion": "2.0",
   "date": "2026-11-08",
   "repo": "exerateanalytical/synqoria",
-  "baselineUsedForOwnerPlan": "24712bd86a1b6af6d6314b6b1686eb9e374a75fc",
-  "scope": "REVISED 2026-11-08 AFTER ALL FIVE PENDING PRs #133/#146/#147/#149/#150 MERGED: 35 functional module workstreams owned by newest Claude #2, 2 by Codex, 3 by ChatGPT integration lead (plus P03 and shared nonmodule platform). Original Claude's work is frozen/handoff; all modules source-first, not all re-builds. 14 source-unknown modules remain human review-gated under #71; this is future accountability, not permission to generate unreviewed clinical code.",
+  "baselineUsedForOwnerPlan": "79f3be8c2c71b0e63b8cd1f9f3a65fd514124132",
+  "scope": "EXCLUSIVE two-Clauded 20/20 module completion; each has 10 owned worker slots, each slot completes one module at a time then moves to its next assigned module. No Codex/ChatGPT domain implementation ownership; integration lead performs reviews/merges only.",
   "readBeforeExecution": [
     "AGENTS.md",
     "GitHub Issue #135",
@@ -17,13 +17,12 @@
   ],
   "evidenceCaution": "The cited forensic inventory predates some merged PRs and reflects source attribution, not actual whole-module engineering acceptance. Refresh on assignment handoff.",
   "ownerModuleCounts": {
-    "claude2": 35,
-    "codex": 2,
-    "integration": 3
+    "claude_original": 20,
+    "claude_newest": 20
   },
   "unknownGatedCount": 14,
   "unknownGate": "Issue #71 human independent review and explicit authorization required before code in the 14 source-unknown modules; review may find existing code. Cannot guarantee production or clinical approval.",
-  "workPolicy": "All code merged to main through PR #133 at 24712bd86a1b6af6d6314b6b1686eb9e374a75fc. Agents must recheck live main and open PRs, derive full requirements v2.1/v1.1, finish verified missing deltas only, never duplicate source. Newest Claude owns modules 35 including clinical/operations; Codex only M28/M24; integration lead M33/M39/M40 + P03. Human reviews and real-provider gates remain independent.",
+  "workPolicy": "First verify current main, own module existing source and full architecture/UIUX requirements; implement only missing functionality; one dedicated owner per module across all times. Each Claude coordinates up to ten actual subagents if its runtime supports them (not a claim that subagents are launched by this manifest). Shared files serialized by explicit file leases, only owner of affected module edits domain code; a release-ready claim requires authenticated real API+PG+UI/workflow tests, verified environmental integration, safety and clinical acceptance as applicable. All existing 14 unknown-source gates remain in force under Issue #71. Never fabricate readiness or override clinical gates.",
   "platformAcceptanceGates": [
     "all_40_modules_full_spec_traceable",
     "no_unowned_or_duplicate_business_capability",
@@ -49,9 +48,9 @@
         "contracts/openapi/synqoria-registration-draft.yaml",
         "contracts/openapi/synqoria-registration-release-gate.yaml"
       ],
-      "owner": "claude2",
-      "executionOrder": 5,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 1,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -71,7 +70,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 1,
+      "slotSequence": 1
     },
     {
       "id": "M02",
@@ -84,9 +85,9 @@
         "apps/web/app/workforce/scheduling/[screen]/page.tsx",
         "apps/web/app/workforce/scheduling/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 6,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 2,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -106,7 +107,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 2,
+      "slotSequence": 1
     },
     {
       "id": "M03",
@@ -119,9 +122,9 @@
         "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
         "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql"
       ],
-      "owner": "claude2",
-      "executionOrder": 11,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 3,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -141,7 +144,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 3,
+      "slotSequence": 1
     },
     {
       "id": "M04",
@@ -154,9 +159,9 @@
         "apps/web/lib/longitudinal-cell.mjs",
         "contracts/openapi/synqoria-m040506-restricted-v1.json"
       ],
-      "owner": "claude2",
-      "executionOrder": 7,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 4,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -176,7 +181,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 4,
+      "slotSequence": 1
     },
     {
       "id": "M05",
@@ -189,9 +196,9 @@
         "apps/web/lib/longitudinal-cell.mjs",
         "contracts/openapi/synqoria-m040506-restricted-v1.json"
       ],
-      "owner": "claude2",
-      "executionOrder": 8,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 5,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -211,7 +218,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 5,
+      "slotSequence": 1
     },
     {
       "id": "M06",
@@ -224,9 +233,9 @@
         "apps/web/lib/longitudinal-cell.mjs",
         "contracts/openapi/synqoria-m040506-restricted-v1.json"
       ],
-      "owner": "claude2",
-      "executionOrder": 9,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 6,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -246,15 +255,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 6,
+      "slotSequence": 1
     },
     {
       "id": "M07",
       "name": "Allergies, intolerances and reconciliation",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 22,
+      "owner": "claude_original",
+      "executionOrder": 14,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -275,15 +286,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 4,
+      "slotSequence": 2
     },
     {
       "id": "M08",
       "name": "Medication prescribing and reconciliation",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 23,
+      "owner": "claude_original",
+      "executionOrder": 15,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -304,15 +317,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 5,
+      "slotSequence": 2
     },
     {
       "id": "M09",
       "name": "Medication administration and dose records",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 24,
+      "owner": "claude_original",
+      "executionOrder": 16,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -333,15 +348,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 6,
+      "slotSequence": 2
     },
     {
       "id": "M10",
       "name": "Nursing care plans, inpatient tasks and handovers",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 25,
+      "owner": "claude_original",
+      "executionOrder": 17,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -362,15 +379,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 7,
+      "slotSequence": 2
     },
     {
       "id": "M11",
       "name": "Laboratory, specimens and result verification",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 26,
+      "owner": "claude_original",
+      "executionOrder": 18,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -391,15 +410,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 8,
+      "slotSequence": 2
     },
     {
       "id": "M12",
       "name": "Imaging, radiology workflow and PACS references",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 27,
+      "owner": "claude_original",
+      "executionOrder": 19,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -420,15 +441,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 9,
+      "slotSequence": 2
     },
     {
       "id": "M13",
       "name": "Pharmacy dispensing and medication inventory",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 28,
+      "owner": "claude_original",
+      "executionOrder": 20,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -449,15 +472,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 10,
+      "slotSequence": 2
     },
     {
       "id": "M14",
       "name": "Surgery, theatre, anesthesia and recovery",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 29,
+      "owner": "claude_newest",
+      "executionOrder": 14,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -478,15 +503,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 4,
+      "slotSequence": 2
     },
     {
       "id": "M15",
       "name": "Blood bank and transfusion",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 30,
+      "owner": "claude_newest",
+      "executionOrder": 15,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -507,7 +534,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 5,
+      "slotSequence": 2
     },
     {
       "id": "M16",
@@ -520,9 +549,9 @@
         "apps/web/app/workforce/referrals/[screen]/page.tsx",
         "apps/web/app/workforce/referrals/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 10,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 1,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -542,15 +571,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 1,
+      "slotSequence": 1
     },
     {
       "id": "M17",
       "name": "Specialty clinical packages",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 31,
+      "owner": "claude_newest",
+      "executionOrder": 16,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -571,15 +602,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 6,
+      "slotSequence": 2
     },
     {
       "id": "M18",
       "name": "Patient portal, mobile access and proxy accounts",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 32,
+      "owner": "claude_newest",
+      "executionOrder": 17,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -600,15 +633,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 7,
+      "slotSequence": 2
     },
     {
       "id": "M19",
       "name": "Charges, invoices, cashier and payment reconciliation",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 33,
+      "owner": "claude_newest",
+      "executionOrder": 18,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -629,15 +664,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 8,
+      "slotSequence": 2
     },
     {
       "id": "M20",
       "name": "Insurance, payer authorization and claims",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 34,
+      "owner": "claude_newest",
+      "executionOrder": 19,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -658,7 +695,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 9,
+      "slotSequence": 2
     },
     {
       "id": "M21",
@@ -671,9 +710,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 12,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 7,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -693,7 +732,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 7,
+      "slotSequence": 1
     },
     {
       "id": "M22",
@@ -706,9 +747,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 13,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 8,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -728,7 +769,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 8,
+      "slotSequence": 1
     },
     {
       "id": "M23",
@@ -741,9 +784,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 3,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 9,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -763,7 +806,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 9,
+      "slotSequence": 1
     },
     {
       "id": "M24",
@@ -776,9 +821,9 @@
         "apps/web/app/workforce/hr/attendance/page.tsx",
         "apps/web/app/workforce/hr/directory/page.tsx"
       ],
-      "owner": "codex",
-      "executionOrder": 2,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 10,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -798,7 +843,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 10,
+      "slotSequence": 1
     },
     {
       "id": "M25",
@@ -811,9 +858,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 4,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 11,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -833,7 +880,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 1,
+      "slotSequence": 2
     },
     {
       "id": "M26",
@@ -846,9 +895,9 @@
         "apps/web/app/workforce/nutrition/orders/page.tsx",
         "apps/web/app/workforce/nutrition/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 17,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 12,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -868,7 +917,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 2,
+      "slotSequence": 2
     },
     {
       "id": "M27",
@@ -881,9 +932,9 @@
         "apps/web/app/workforce/mortuary/mortuary.module.css",
         "apps/web/app/workforce/mortuary/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 14,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_original",
+      "executionOrder": 13,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -903,7 +954,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 3,
+      "slotSequence": 2
     },
     {
       "id": "M28",
@@ -916,9 +969,9 @@
         "apps/web/app/workforce/analytics/dashboard/page.tsx",
         "apps/web/app/workforce/analytics/exports/page.tsx"
       ],
-      "owner": "codex",
-      "executionOrder": 1,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 2,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -938,7 +991,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 2,
+      "slotSequence": 1
     },
     {
       "id": "M29",
@@ -951,9 +1006,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 15,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 3,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -973,7 +1028,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 3,
+      "slotSequence": 1
     },
     {
       "id": "M30",
@@ -986,9 +1043,9 @@
         "apps/web/app/workforce/content/approvals/page.tsx",
         "apps/web/app/workforce/content/formulary/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 18,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 4,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1008,7 +1065,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 4,
+      "slotSequence": 1
     },
     {
       "id": "M31",
@@ -1021,9 +1080,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 16,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 5,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1043,7 +1102,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 5,
+      "slotSequence": 1
     },
     {
       "id": "M32",
@@ -1056,9 +1117,9 @@
         "apps/web/app/workforce/privacy/[screen]/page.tsx",
         "apps/web/app/workforce/privacy/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 19,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 6,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1078,7 +1139,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 6,
+      "slotSequence": 1
     },
     {
       "id": "M33",
@@ -1091,9 +1154,9 @@
         "apps/web/app/api/auth/oidc/callback/route.ts",
         "apps/web/app/api/auth/oidc/start/route.ts"
       ],
-      "owner": "integration",
-      "executionOrder": 1,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 7,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1113,7 +1176,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 7,
+      "slotSequence": 1
     },
     {
       "id": "M34",
@@ -1126,9 +1191,9 @@
         "apps/web/app/workforce/audit/[screen]/page.tsx",
         "apps/web/app/workforce/audit/audit.module.css"
       ],
-      "owner": "claude2",
-      "executionOrder": 20,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 8,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1148,7 +1213,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 8,
+      "slotSequence": 1
     },
     {
       "id": "M35",
@@ -1161,9 +1228,9 @@
         "apps/web/app/workforce/integrations/[screen]/page.tsx",
         "apps/web/app/workforce/integrations/integrations.module.css"
       ],
-      "owner": "claude2",
-      "executionOrder": 21,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 9,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1183,15 +1250,17 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 9,
+      "slotSequence": 1
     },
     {
       "id": "M36",
       "name": "Device, analyzer and bedside gateway integration",
       "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
       "sourcePaths": [],
-      "owner": "claude2",
-      "executionOrder": 35,
+      "owner": "claude_newest",
+      "executionOrder": 20,
       "executionStage": "reserved_after_issue_71_recovery_review",
       "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
@@ -1212,7 +1281,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 10,
+      "slotSequence": 2
     },
     {
       "id": "M37",
@@ -1225,9 +1296,9 @@
         ".github/workflows/operations-seven-pg16-rls.yml",
         ".github/workflows/operations-seven-screens-ci.yml"
       ],
-      "owner": "claude2",
-      "executionOrder": 1,
-      "executionStage": "active",
+      "owner": "claude_newest",
+      "executionOrder": 10,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1247,7 +1318,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 10,
+      "slotSequence": 1
     },
     {
       "id": "M38",
@@ -1260,9 +1333,9 @@
         "apps/web/app/workforce/offline/history/page.tsx",
         "apps/web/app/workforce/offline/page.tsx"
       ],
-      "owner": "claude2",
-      "executionOrder": 2,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 11,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1282,7 +1355,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 1,
+      "slotSequence": 2
     },
     {
       "id": "M39",
@@ -1295,9 +1370,9 @@
         "apps/web/app/workforce/fleet/fleet/page.tsx",
         "apps/web/app/workforce/fleet/migration/page.tsx"
       ],
-      "owner": "integration",
-      "executionOrder": 2,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 12,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1317,7 +1392,9 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 2,
+      "slotSequence": 2
     },
     {
       "id": "M40",
@@ -1330,9 +1407,9 @@
         "apps/web/app/api/reliability/proxy/[...segments]/route.ts",
         "apps/web/app/workforce/reliability/backups/page.tsx"
       ],
-      "owner": "integration",
-      "executionOrder": 3,
-      "executionStage": "reserved_after_prior_owned_work",
+      "owner": "claude_newest",
+      "executionOrder": 13,
+      "executionStage": "queued_for_module_specific_gap_completion",
       "implementationAuthorization": "implement_verified_missing_requirements_only",
       "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
       "productionReadiness": "not_verified",
@@ -1352,7 +1429,161 @@
         "staging_deployment_backup_restore_observability",
         "independent_security_clinical_legal_acceptance_when_applicable"
       ],
-      "acceptanceEvidence": null
+      "acceptanceEvidence": null,
+      "workerSlot": 3,
+      "slotSequence": 2
     }
-  ]
+  ],
+  "workerPools": {
+    "claude_original": {
+      "maxParallelWorkers": 10,
+      "slots": [
+        {
+          "slot": 1,
+          "modulesInOrder": [
+            "M01",
+            "M25"
+          ]
+        },
+        {
+          "slot": 2,
+          "modulesInOrder": [
+            "M02",
+            "M26"
+          ]
+        },
+        {
+          "slot": 3,
+          "modulesInOrder": [
+            "M03",
+            "M27"
+          ]
+        },
+        {
+          "slot": 4,
+          "modulesInOrder": [
+            "M04",
+            "M07"
+          ]
+        },
+        {
+          "slot": 5,
+          "modulesInOrder": [
+            "M05",
+            "M08"
+          ]
+        },
+        {
+          "slot": 6,
+          "modulesInOrder": [
+            "M06",
+            "M09"
+          ]
+        },
+        {
+          "slot": 7,
+          "modulesInOrder": [
+            "M21",
+            "M10"
+          ]
+        },
+        {
+          "slot": 8,
+          "modulesInOrder": [
+            "M22",
+            "M11"
+          ]
+        },
+        {
+          "slot": 9,
+          "modulesInOrder": [
+            "M23",
+            "M12"
+          ]
+        },
+        {
+          "slot": 10,
+          "modulesInOrder": [
+            "M24",
+            "M13"
+          ]
+        }
+      ]
+    },
+    "claude_newest": {
+      "maxParallelWorkers": 10,
+      "slots": [
+        {
+          "slot": 1,
+          "modulesInOrder": [
+            "M16",
+            "M38"
+          ]
+        },
+        {
+          "slot": 2,
+          "modulesInOrder": [
+            "M28",
+            "M39"
+          ]
+        },
+        {
+          "slot": 3,
+          "modulesInOrder": [
+            "M29",
+            "M40"
+          ]
+        },
+        {
+          "slot": 4,
+          "modulesInOrder": [
+            "M30",
+            "M14"
+          ]
+        },
+        {
+          "slot": 5,
+          "modulesInOrder": [
+            "M31",
+            "M15"
+          ]
+        },
+        {
+          "slot": 6,
+          "modulesInOrder": [
+            "M32",
+            "M17"
+          ]
+        },
+        {
+          "slot": 7,
+          "modulesInOrder": [
+            "M33",
+            "M18"
+          ]
+        },
+        {
+          "slot": 8,
+          "modulesInOrder": [
+            "M34",
+            "M19"
+          ]
+        },
+        {
+          "slot": 9,
+          "modulesInOrder": [
+            "M35",
+            "M20"
+          ]
+        },
+        {
+          "slot": 10,
+          "modulesInOrder": [
+            "M37",
+            "M36"
+          ]
+        }
+      ]
+    }
+  }
 }
