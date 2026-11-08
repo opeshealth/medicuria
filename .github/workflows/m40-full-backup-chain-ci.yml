@@ -1,0 +1,46 @@
+name: SYNQORIA M40 complete encrypted backup chain (KMS and S3 APIs emulated)
+on:
+  pull_request:
+    paths:
+      - 'tools/m40_backup_chain.py'
+      - 'tests/test_m40_full_backup_chain.py'
+      - 'tools/m40_kms_data_key.py'
+      - 'tools/m40_encrypt_backup_artifact.py'
+      - 'tools/m40_object_lock_archive.py'
+      - '.github/workflows/m40-full-backup-chain-ci.yml'
+      - 'docs/runbooks/M40_ENCRYPTED_KMS_S3_FULL_CHAIN_2026-11-07.md'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/m40_backup_chain.py'
+      - 'tests/test_m40_full_backup_chain.py'
+      - '.github/workflows/m40-full-backup-chain-ci.yml'
+permissions:
+  contents: read
+jobs:
+  kms-aead-s3-independent-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned KMS/S3 SDK emulator and cryptographic implementation
+        run: |
+          python -m pip install --disable-pip-version-check \
+            'boto3==1.40.65' 'moto[kms,s3]==5.1.16' 'cryptography==50.0.2'
+          python -m pip check
+      - name: Prove complete synthetic backup and quarantined restore through real crypto and AWS APIs
+        run: python -m unittest discover -s tests -p 'test_m40_full_backup_chain.py' -v
+      - name: Preserve all individually tested M40 component boundaries
+        run: |
+          python -m unittest discover -s tests -p 'test_m40_kms_data_key.py' -v
+          python -m unittest discover -s tests -p 'test_m40_object_lock_archive.py' -v
+          python -m unittest discover -s tests -p 'test_m40_aead_backup.py' -v
+          python -m unittest discover -s tests -p 'test_m40_backup_artifact.py' -v
+      - name: Explicitly deny hospital disaster recovery or KMS provider acceptance
+        if: always()
+        run: |
+          echo 'KMS and S3 provided by Moto emulator, AES-GCM by real cryptography; all payloads are random synthetic fixtures.'
+          echo 'No live hospital PG backup, offsite WAL, provider IAM, HSM, real region/data residency, catalogue signatures or production RPO/RTO are verified.'
