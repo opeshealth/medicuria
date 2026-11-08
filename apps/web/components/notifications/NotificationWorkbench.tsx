@@ -1,0 +1,160 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+export type Screen="M37-S01"|"M37-S02"|"M37-S03"|"M37-S04";
+type Locale="en"|"fr";
+type Job={item_id:string;channel:string;state:string;template_ref:string|null;delivery_attempts:number;max_attempts:number;next_attempt_at:string|null;
+ last_error_code:string|null;last_error_class:string|null;sent_at:string|null;delivered_at:string|null;ack_deadline_at:string|null;escalated_at:string|null;dead_lettered_at:string|null;created_at:string};
+type Attempt={attempt_id:string;attempt_no:number;provider:string;outcome:string;error_code:string|null;created_at:string};
+type Receipt={receipt_id:string;provider:string;event_type:string;occurred_at:string;applied:boolean;received_at:string};
+const screens:{id:Screen;en:string;fr:string}[]=[
+ {id:"M37-S01",en:"Notification inbox",fr:"Boîte de notifications"},
+ {id:"M37-S02",en:"Notification detail and acknowledgement",fr:"Détail et accusé de réception"},
+ {id:"M37-S03",en:"Communication template and routing",fr:"Modèles de communication et routage"},
+ {id:"M37-S04",en:"Delivery failures and escalation",fr:"Échecs de livraison et escalade"}];
+const STATES=["QUEUED","SENT","DELIVERED","ACKNOWLEDGED","RETRYING","ESCALATED","DEAD_LETTERED","FAILED","BOUNCED","CANCELLED"] as const;
+const CHANNELS=["internal","email","sms","push"] as const;
+const dict={
+ en:{language:"Language",refresh:"Refresh",state:"State",all:"All states",channel:"Channel",template:"Template",attempts:"Attempts",created:"Created",select:"Select",
+  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Notification service unavailable.",empty:"No notifications in this view.",
+  more:"Load more",ok:"The server accepted the action.",refused:"Action refused: ",noSelection:"Select a notification first.",invalid:"Check the entered values.",
+  warning:"SENT means a provider accepted the message; DELIVERED needs a verified provider receipt; ACKNOWLEDGED needs a person. None of these is clinical review.",
+  attemptsTitle:"Delivery attempts",receiptsTitle:"Provider receipts",none:"None recorded.",ack:"Acknowledge (I have read and will act)",
+  deadline:"Acknowledge by",error:"Last error",applied:"applied",ignored:"recorded, not applied",
+  tplRef:"Template reference",tplLocale:"Locale",tplBody:"Template body (no patient data)",register:"Register template version",tplVersion:"Version to activate",activate:"Activate version (a different person than the author)",
+  prefTitle:"Recipient channel consent",recipient:"Recipient reference",optedIn:"Recipient opted in",restricted:"Allow restricted content",scope:"Consent scope",savePref:"Save preference",
+  sweepEsc:"Escalate overdue acknowledgements",sweepUnc:"Retry unconfirmed sends",dispatch:"Dispatch due notifications",escalated:"Escalated",retried:"Retried",dead:"Dead-lettered: needs a person",
+  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and dead-lettered",notCertified:"Not clinically certified; no live provider is connected unless configured."},
+ fr:{language:"Langue",refresh:"Actualiser",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
+  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de notifications indisponible.",empty:"Aucune notification dans cette vue.",
+  more:"Charger la suite",ok:"Action acceptée par le serveur.",refused:"Action refusée : ",noSelection:"Sélectionnez d'abord une notification.",invalid:"Vérifiez les valeurs saisies.",
+  warning:"ENVOYÉ signifie qu'un fournisseur a accepté le message ; LIVRÉ exige un accusé vérifié du fournisseur ; ACQUITTÉ exige une personne. Aucun n'équivaut à une revue clinique.",
+  attemptsTitle:"Tentatives de livraison",receiptsTitle:"Accusés du fournisseur",none:"Aucun enregistrement.",ack:"Acquitter (j'ai lu et j'agirai)",
+  deadline:"À acquitter avant",error:"Dernière erreur",applied:"appliqué",ignored:"enregistré, non appliqué",
+  tplRef:"Référence du modèle",tplLocale:"Langue",tplBody:"Corps du modèle (sans données patient)",register:"Enregistrer une version du modèle",tplVersion:"Version à activer",activate:"Activer la version (une autre personne que l'auteur)",
+  prefTitle:"Consentement canal du destinataire",recipient:"Référence du destinataire",optedIn:"Le destinataire a accepté",restricted:"Autoriser le contenu restreint",scope:"Portée du consentement",savePref:"Enregistrer la préférence",
+  sweepEsc:"Escalader les accusés en retard",sweepUnc:"Relancer les envois non confirmés",dispatch:"Expédier les notifications dues",escalated:"Escaladées",retried:"Relancées",dead:"Abandonnées : une personne doit agir",
+  retrying:"Nouvel essai",failuresTitle:"Échecs, essais, escalades et abandons",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration."}
+} as const;
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
+}
+type Res<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
+async function api<T>(method:"GET"|"POST"|"PUT",path:string,body?:unknown,query?:Record<string,string|number>):Promise<Res<T>>{
+ if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
+ const qs=new URLSearchParams();Object.entries(query||{}).forEach(([k,v])=>qs.set(k,String(v)));
+ const headers:Record<string,string>={Accept:"application/json"};
+ if(method!=="GET"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ try{
+  const res=await fetch("/api/operations/proxy/"+path+(qs.size?"?"+qs.toString():""),{method,headers,credentials:"same-origin",cache:"no-store",body:method!=="GET"?JSON.stringify(body??{}):undefined});
+  if(res.status===204)return {ok:true,data:undefined as T,status:204};
+  let v:unknown;try{v=await res.json();}catch{return {ok:false,error:"invalid_response",status:503};}
+  if(res.ok)return {ok:true,data:v as T,status:res.status};
+  const e=v as {error?:unknown;code?:unknown;message?:unknown};
+  return {ok:false,error:typeof e?.error==="string"?e.error:typeof e?.code==="string"?e.code:"request_failed",status:res.status};
+ }catch{return {ok:false,error:"operations_unavailable",status:0};}
+}
+function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
+ return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+export function NotificationWorkbench({screen}:{screen:Screen}){
+ const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const failuresView=screen==="M37-S04";
+ const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
+ const [filter,setFilter]=useState(""),[sel,setSel]=useState<Job|null>(null),[attempts,setAttempts]=useState<Attempt[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [f,setF]=useState({ref:"",locale:"en",body:"",version:"",recipient:"",channel:"internal",opted:true,restricted:false,scope:"operational-notifications"});
+ const current=screens.find(x=>x.id===screen)!;
+ const load=useCallback(async(after?:Job)=>{
+  const q:Record<string,string|number>={limit:25};
+  if(filter)q.state=filter;
+  if(after){q.afterAt=new Date(after.created_at).toISOString();q.afterId=after.item_id;}
+  const r=await api<Job[]>("GET","connectors/M37/queue",undefined,q);
+  if(r.ok){setRows(p=>after?[...p,...r.data]:r.data);setState("ready");}
+  else{setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+ },[filter]);
+ useEffect(()=>{if(screen!=="M37-S03")void load();else setState("ready");},[load,screen]);
+ const pick=async(j:Job)=>{
+  setSel(j);setAttempts([]);setReceipts([]);
+  const [a,r]=await Promise.all([api<Attempt[]>("GET","connectors/M37/"+j.item_id+"/attempts",undefined,{limit:50}),api<Receipt[]>("GET","connectors/M37/"+j.item_id+"/receipts",undefined,{limit:50})]);
+  if(a.ok)setAttempts(a.data);else setNotice(t.refused+a.error);
+  if(r.ok)setReceipts(r.data);
+ };
+ const run=async<T,>(method:"POST"|"PUT",path:string,body?:unknown,after?:(d:T)=>string)=>{
+  if(busy)return;setBusy(true);setNotice("");
+  try{
+   const r=await api<T>(method,path,body);
+   if(!r.ok){setNotice(t.refused+r.error.replaceAll("_"," "));return;}
+   setNotice(after?after(r.data):t.ok);if(screen!=="M37-S03")await load();if(sel)await pick(sel);
+  }finally{setBusy(false);}
+ };
+ const ack=()=>{if(!sel){setNotice(t.noSelection);return;}void run("POST","connectors/M37/"+sel.item_id+"/acknowledge");};
+ const register=()=>{
+  if(!f.ref.trim()||f.ref.length>160||!f.body.trim()){setNotice(t.invalid);return;}
+  void run<{version:number}>("POST","connectors/M37/templates",{templateRef:f.ref.trim(),locale:f.locale,body:f.body},d=>t.ok+" v"+d.version);
+ };
+ const activate=()=>{
+  const v=Number(f.version);if(!f.ref.trim()||!Number.isInteger(v)||v<1){setNotice(t.invalid);return;}
+  void run("POST","connectors/M37/templates/activate",{templateRef:f.ref.trim(),locale:f.locale,version:v});
+ };
+ const savePref=()=>{
+  if(!f.recipient.trim()||f.recipient.length>160||!f.scope.trim()){setNotice(t.invalid);return;}
+  void run("PUT","connectors/M37/preferences",{recipientRef:f.recipient.trim(),channel:f.channel,optedIn:f.opted,allowRestricted:f.opted&&f.restricted,consentScope:f.scope.trim(),locale:f.locale});
+ };
+ const label=(s:string)=>s.replaceAll("_"," ");
+ const failing=rows.filter(r=>["FAILED","RETRYING","ESCALATED","DEAD_LETTERED","BOUNCED"].includes(r.state));
+ const shown=failuresView?failing:rows;
+ return <section className={styles.root} lang={lang}>
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M37 · {screen}</p><h1>{current[lang]}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.warning} role="note">{t.warning}</p>
+  <nav className={styles.nav} aria-label="Notification workstations">{screens.map(s=><Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="signin"&&<p role="alert">{t.signin}</p>}
+  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="ready"&&screen!=="M37-S03"&&<div className={styles.panel}>
+   <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
+   {!failuresView&&<label className={styles.field} htmlFor="n-filter">{t.state}<select id="n-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>{STATES.map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>}
+   {!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.channel}</th><th>{t.template}</th><th>{t.attempts}</th><th>{t.created}</th></tr></thead>
+    <tbody>{shown.map(j=><tr key={j.item_id}><td><button type="button" aria-pressed={sel?.item_id===j.item_id} onClick={()=>void pick(j)}>{j.item_id.slice(0,8)}</button></td>
+     <td>{label(j.state)}</td><td>{j.channel}</td><td>{j.template_ref||"—"}</td><td>{j.delivery_attempts}/{j.max_attempts}</td><td>{new Date(j.created_at).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}
+   {rows.length>=25&&<div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load(rows[rows.length-1])}>{t.more}</button></div>}
+  </div>}
+  {sel&&screen!=="M37-S03"&&<div className={styles.details}><dl>
+    <div><dt>ID</dt><dd><code>{sel.item_id}</code></dd></div><div><dt>{t.state}</dt><dd>{label(sel.state)}</dd></div>
+    {sel.ack_deadline_at&&<div><dt>{t.deadline}</dt><dd>{new Date(sel.ack_deadline_at).toLocaleString(lang)}</dd></div>}
+    {sel.last_error_class&&<div><dt>{t.error}</dt><dd>{sel.last_error_class}{sel.last_error_code?" · "+sel.last_error_code:""}</dd></div>}
+    {sel.state==="DEAD_LETTERED"&&<div><dt>{t.dead}</dt><dd>{sel.dead_lettered_at?new Date(sel.dead_lettered_at).toLocaleString(lang):""}</dd></div>}
+   </dl>
+   <h3>{t.attemptsTitle}</h3>{!attempts.length?<p className={styles.muted}>{t.none}</p>:<ul>{attempts.map(a=><li key={a.attempt_id}>#{a.attempt_no} · {a.provider} · {a.outcome}{a.error_code?" · "+a.error_code:""} · {new Date(a.created_at).toLocaleString(lang)}</li>)}</ul>}
+   <h3>{t.receiptsTitle}</h3>{!receipts.length?<p className={styles.muted}>{t.none}</p>:<ul>{receipts.map(r=><li key={r.receipt_id}>{r.event_type} · {r.provider} · {r.applied?t.applied:t.ignored} · {new Date(r.received_at).toLocaleString(lang)}</li>)}</ul>}
+   {screen==="M37-S02"&&<div className={styles.actions}><button type="button" disabled={busy||!["DELIVERED","ESCALATED"].includes(sel.state)} onClick={ack}>{t.ack}</button></div>}
+  </div>}
+  {screen==="M37-S04"&&<div className={styles.panel}><div className={styles.actions}>
+    <button type="button" disabled={busy} onClick={()=>void run<{escalated:number}>("POST","connectors/M37/escalations/sweep",{},d=>t.escalated+": "+d.escalated)}>{t.sweepEsc}</button>
+    <button type="button" disabled={busy} onClick={()=>void run<{retried:number}>("POST","connectors/M37/unconfirmed/sweep",{},d=>t.retried+": "+d.retried)}>{t.sweepUnc}</button>
+    <button type="button" disabled={busy} onClick={()=>void run("POST","connectors/M37/dispatch",{})}>{t.dispatch}</button></div></div>}
+  {screen==="M37-S03"&&<div className={styles.panel}>
+   <div className={styles.grid}>
+    <Field id="tp-ref" label={t.tplRef} value={f.ref} onChange={v=>setF(s=>({...s,ref:v}))}/>
+    <label className={styles.field} htmlFor="tp-loc">{t.tplLocale}<select id="tp-loc" value={f.locale} onChange={e=>setF(s=>({...s,locale:e.target.value}))}><option value="en">English</option><option value="fr">Français</option></select></label>
+    <label className={styles.field} htmlFor="tp-body">{t.tplBody}<textarea id="tp-body" rows={4} value={f.body} maxLength={2000} onChange={e=>setF(s=>({...s,body:e.target.value}))}/></label>
+    <Field id="tp-ver" label={t.tplVersion} value={f.version} onChange={v=>setF(s=>({...s,version:v}))}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={register}>{t.register}</button><button type="button" disabled={busy} onClick={activate}>{t.activate}</button></div>
+   <h2>{t.prefTitle}</h2><div className={styles.grid}>
+    <Field id="pf-rec" label={t.recipient} value={f.recipient} onChange={v=>setF(s=>({...s,recipient:v}))}/>
+    <label className={styles.field} htmlFor="pf-ch">{t.channel}<select id="pf-ch" value={f.channel} onChange={e=>setF(s=>({...s,channel:e.target.value}))}>{CHANNELS.map(c=><option key={c}>{c}</option>)}</select></label>
+    <Field id="pf-scope" label={t.scope} value={f.scope} onChange={v=>setF(s=>({...s,scope:v}))}/>
+    <label className={styles.field} htmlFor="pf-opt"><span><input id="pf-opt" type="checkbox" checked={f.opted} onChange={e=>setF(s=>({...s,opted:e.target.checked}))}/> {t.optedIn}</span></label>
+    <label className={styles.field} htmlFor="pf-res"><span><input id="pf-res" type="checkbox" checked={f.restricted&&f.opted} disabled={!f.opted} onChange={e=>setF(s=>({...s,restricted:e.target.checked}))}/> {t.restricted}</span></label></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={savePref}>{t.savePref}</button></div>
+  </div>}
+  <p className={styles.footer}>{t.notCertified}</p>
+ </section>;
+}
