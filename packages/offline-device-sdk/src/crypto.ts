@@ -4,7 +4,8 @@
 // sign-in unlocks it) -> DESTROY erases the key from the vault, which crypto-shreds all stored data (revocation, wipe policy).
 import type { Store, Tx } from "./store.ts";
 
-export interface KeyVault { load(): Promise<CryptoKey | null>; save(k: CryptoKey): Promise<void>; erase(): Promise<void> }
+/** `create` is optional: a vault whose backing store cannot persist a non-extractable CryptoKey (React Native secure storage holds bytes) generates and persists the key itself. */
+export interface KeyVault { load(): Promise<CryptoKey | null>; save(k: CryptoKey): Promise<void>; erase(): Promise<void>; create?(): Promise<CryptoKey> }
 export class MemoryKeyVault implements KeyVault {
  private k: CryptoKey | null = null;
  async load() { return this.k; }
@@ -21,6 +22,7 @@ export class KeyManager {
  /** Creates a key on first use, otherwise loads the persisted one. Call only after the server confirmed the session. */
  async unlock(): Promise<void> {
   let k = await this.vault.load();
+  if (!k && this.vault.create) k = await this.vault.create();
   if (!k) { k = await this.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); await this.vault.save(k); }
   this.key = k;
  }
