@@ -2,10 +2,10 @@
 // Health reports and routing lookups are machine-to-machine (monitoring and gateways) and are NOT reachable from a browser.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
-const GET_ROUTES = ["tenants", "cells", `cells/${uuid}`, `cells/${uuid}/qualifications`, "provisioning-requests", "routes", "releases", "rollouts", `rollouts/${uuid}`, "migrations", `migrations/${uuid}`].map(re);
+const GET_ROUTES = ["tenants", "cells", `cells/${uuid}`, `cells/${uuid}/qualifications`, `cells/${uuid}/configs`, "provisioning-requests", "routes", "releases", "rollouts", `rollouts/${uuid}`, "migrations", `migrations/${uuid}`].map(re);
 const POST_ROUTES = [
  "provisioning-requests", `provisioning-requests/${uuid}/decision`, `provisioning-requests/${uuid}/application`, `provisioning-requests/${uuid}/rollback`,
- `cells/${uuid}/transition`, `cells/${uuid}/qualifications`, `qualifications/${uuid}/checks`, `qualifications/${uuid}/completion`,
+ `cells/${uuid}/transition`, `cells/${uuid}/configs`, `cells/${uuid}/configs/rollback`, `configs/${uuid}/decision`, `cells/${uuid}/qualifications`, `qualifications/${uuid}/checks`, `qualifications/${uuid}/completion`,
  "releases", `releases/${uuid}/decision`, "rollouts", `rollouts/${uuid}/advance`, `rollouts/${uuid}/stop`, `rollouts/${uuid}/cells/${uuid}/evidence`,
  "routes", `routes/${uuid}/switch`, "migrations", `migrations/${uuid}/steps`, `migrations/${uuid}/rollback`
 ].map(re);

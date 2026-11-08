@@ -202,6 +202,33 @@ class CellIsolationPgTest {
  }
  long adminCount2(String qualified){return admin.queryForObject("SELECT count(*) FROM "+qualified,Long.class);}
 
+ @Test void publishedIsolationReportListsEveryFleetTableWithRlsFlagsAndIsWrittenAsAnArtifact()throws Exception{
+  seedCellA();
+  IsolationReportService svc=new IsolationReportService(db,RUNTIME);
+  assertEquals("permission_denied",assertThrows(Violation.class,()->svc.report(actor(cellA,facA,Perm.TENANT_REQUEST))).code());
+  Actor scoped=new Actor(UUID.randomUUID(),cellA,facA,Set.of(Perm.FLEET_READ),Set.of(UUID.randomUUID()));
+  assertEquals("tenant_scope_denied",assertThrows(Violation.class,()->svc.report(scoped)).code());
+  Map<String,Object> rep=svc.report(ops);
+  @SuppressWarnings("unchecked") List<Map<String,Object>> tables=(List<Map<String,Object>>)rep.get("tables");
+  assertEquals(relations().stream().map(Rel::name).sorted().toList(),tables.stream().map(x->(String)x.get("table")).sorted().toList(),"report covers exactly the relations in pg_class");
+  assertTrue(tables.size()>=16);
+  assertEquals(true,rep.get("allCompliant"),String.valueOf(tables.stream().filter(x->!Boolean.TRUE.equals(x.get("compliant"))).toList()));
+  assertEquals(0,((Number)rep.get("nonCompliant")).intValue());
+  for(Map<String,Object> t:tables){assertEquals(true,t.get("rowSecurityEnabled"),String.valueOf(t.get("table")));assertEquals(true,t.get("rowSecurityForced"),String.valueOf(t.get("table")));}
+  // the report is not vacuous: a table that loses FORCE is flagged
+  admin.execute("ALTER TABLE "+SCHEMA+".cell_configs NO FORCE ROW LEVEL SECURITY");
+  try{
+   Map<String,Object> bad=svc.report(ops);
+   assertEquals(false,bad.get("allCompliant"));
+   @SuppressWarnings("unchecked") Map<String,Object> cc2=((List<Map<String,Object>>)bad.get("tables")).stream().filter(x->"cell_configs".equals(x.get("table"))).findFirst().orElseThrow();
+   assertEquals(List.of("RLS_NOT_FORCED"),cc2.get("issues"));
+  }finally{admin.execute("ALTER TABLE "+SCHEMA+".cell_configs FORCE ROW LEVEL SECURITY");}
+  Path out=Path.of("target","m39-isolation-report.json");
+  Files.createDirectories(out.getParent());
+  Files.writeString(out,db.json.writeValueAsString(rep));
+  assertTrue(Files.size(out)>1000);
+ }
+
  @Test void runtimeRoleIsRestrictedAndHasNoTruncateOrBypass(){
   Map<String,Object> r=admin.queryForMap("SELECT rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolreplication,rolinherit FROM pg_roles WHERE rolname=?",RUNTIME);
   r.forEach((key,v)->assertEquals(false,v,key));

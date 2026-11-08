@@ -143,3 +143,19 @@ test("every control is wired or disabled with a visible reason; no dead links", 
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
 });
+
+test("cell configuration screen: proxy allow-list, route, confirmations, settings parsing and EN/FR", async () => {
+ for (const p of [`cells/${U}/configs`]) assert.ok(policy.isAllowed("GET", p), p);
+ for (const p of [`cells/${U}/configs`, `cells/${U}/configs/rollback`, `configs/${U}/decision`]) assert.ok(policy.isAllowed("POST", p), p);
+ for (const p of [`configs/${U}`, `configs/${U}/decision`, "configs", `cells/${U}/configs/x`]) assert.ok(!policy.isAllowed("GET", p), p);
+ for (const p of ["configs", `configs/not-a-uuid/decision`, `configs/${U}/delete`, `cells/${U}/configs/rollback/x`]) assert.ok(!policy.isAllowed("POST", p), p);
+ assert.ok(policy.isSafeSegments(["cells", U, "configs", "rollback"]));
+ assert.ok(existsSync(join(web, "app/workforce/fleet/configuration/page.tsx")) && /import Configuration from/.test(read("app/workforce/fleet/configuration/page.tsx")));
+ const src = read("components/fleet/Configuration.tsx");
+ assert.ok(/role="alertdialog"/.test(src) && /cf\.confirmApprove/.test(src) && /cf\.confirmReject/.test(src) && /cf\.confirmRollback/.test(src), "dangerous actions need confirmation");
+ assert.ok(/configs\/\$\{c\.id\}\/decision/.test(src) && /expectedVersion:c\.version/.test(src) && /configs\/rollback/.test(src));
+ assert.notEqual(i18n.dictionaries.fr["cf.title"], i18n.dictionaries.en["cf.title"]);
+ for (const c of ["invalid_config", "cell_not_configurable"]) assert.notEqual(i18n.errorKey(c), "err.generic", c);
+ for (const v of ["DRAFT", "APPROVED", "SUPERSEDED", "REJECTED"]) assert.ok(`enum.cfg.${v}` in i18n.dictionaries.en && `enum.cfg.${v}` in i18n.dictionaries.fr, v);
+ assert.equal(i18n.enumLabel("fr", "cfg", "SUPERSEDED"), "Remplacée");
+});

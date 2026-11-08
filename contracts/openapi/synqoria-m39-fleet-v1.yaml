@@ -154,6 +154,23 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
+  /isolation-report:
+    get:
+      operationId: isolationReport
+      summary: Isolation report
+      description: Requires `m39:fleet_read`.
+      x-permission: m39:fleet_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /provisioning-requests:
     get:
       operationId: provisioningList

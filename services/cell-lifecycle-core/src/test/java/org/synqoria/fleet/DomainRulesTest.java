@@ -59,4 +59,10 @@ class DomainRulesTest {
   assertDoesNotThrow(()->new Actor(UUID.randomUUID(),CELL,CELL,Set.of(),Set.of()).requirePlatformWide());
   assertEquals(17,Perm.ALL.size());
  }
+ @Test void isolationIssuesArePureAndStrict(){
+  assertEquals(java.util.List.of(),IsolationReportService.issues("r",true,true,false,true,true,1,false));
+  assertEquals(java.util.List.of("NOT_A_PLAIN_TABLE","RLS_NOT_ENABLED","RLS_NOT_FORCED","OWNED_BY_RUNTIME_ROLE","NO_CELL_ID","NO_FACILITY_ID","NO_POLICY","RUNTIME_HAS_TRUNCATE_REFERENCES_OR_TRIGGER"),
+   IsolationReportService.issues("v",false,false,true,false,false,0,true));
+  assertEquals(java.util.List.of("RLS_NOT_FORCED"),IsolationReportService.issues("p",true,false,false,true,true,2,false));
+ }
 }
