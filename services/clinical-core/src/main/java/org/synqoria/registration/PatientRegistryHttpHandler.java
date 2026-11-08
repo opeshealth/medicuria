@@ -42,7 +42,10 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  /** Strict flat JSON object: unique keys, string/integer/boolean/null values, bounded. Anything else is refused. */
  public static Map<String,Object> parse(byte[] raw){
-  String s=new String(raw,StandardCharsets.UTF_8);int[] i={0};
+  String s;
+  try{s=StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(raw)).toString();}
+  catch(java.nio.charset.CharacterCodingException e){throw new IllegalArgumentException("utf8");}
+  int[] i={0};
   ws(s,i);if(i[0]>=s.length()||s.charAt(i[0])!='{')throw new IllegalArgumentException("object");i[0]++;
   Map<String,Object> out=new LinkedHashMap<>();ws(s,i);
   if(s.charAt(i[0])=='}'){i[0]++;}

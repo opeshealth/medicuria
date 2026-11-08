@@ -1,0 +1,374 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M32",
+  "name": "Consent, privacy and disclosure governance",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M32-S01",
+    "M32-S02",
+    "M32-S03",
+    "M32-S04",
+    "M32-S05"
+  ],
+  "requirements": [
+    {
+      "id": "M32-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 349,
+        "verbatim": "| M32 | Consent, privacy and disclosure governance | Privacy / core policy module | A | proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M32-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Privacy officer; authorized care staff; patient where permitted**. Navigation icon: **ShieldCheck**. Screens: **5**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 972,
+        "verbatim": "Eligible personas: **Privacy officer; authorized care staff; patient where permitted**. Navigation icon: **ShieldCheck**. Screens: **5**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M32-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Record directive or other applicable authority, verify scope, enforce restrictions and manage revocation; retention obligations remain separate.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 974,
+        "verbatim": "Workflow: Record directive or other applicable authority, verify scope, enforce restrictions and manage revocation; retention obligations remain separate."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M32-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Consent and privacy overview: Directives, legal basis metadata, purpose, recipients, proxies, expiry and restrictions",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 978,
+        "verbatim": "| M32-S01 | Consent and privacy overview | D | Directives, legal basis metadata, purpose, recipients, proxies, expiry and restrictions | Open directive |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S01"
+    },
+    {
+      "id": "M32-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Consent and privacy overview: Open directive",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 978,
+        "verbatim": "| M32-S01 | Consent and privacy overview | D | Directives, legal basis metadata, purpose, recipients, proxies, expiry and restrictions | Open directive |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S01"
+    },
+    {
+      "id": "M32-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Consent directive capture: Subject, scope, purpose, recipient, dates, evidence, interpreter and withdrawal information",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 979,
+        "verbatim": "| M32-S02 | Consent directive capture | F | Subject, scope, purpose, recipient, dates, evidence, interpreter and withdrawal information | Submit directive |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S02"
+    },
+    {
+      "id": "M32-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Consent directive capture: Submit directive",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 979,
+        "verbatim": "| M32-S02 | Consent directive capture | F | Subject, scope, purpose, recipient, dates, evidence, interpreter and withdrawal information | Submit directive |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S02"
+    },
+    {
+      "id": "M32-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Consent verification and revocation: Authority evidence, active scope, conflicts, proposed revocation and consequences",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 980,
+        "verbatim": "| M32-S03 | Consent verification and revocation | X | Authority evidence, active scope, conflicts, proposed revocation and consequences | Record directive decision |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S03"
+    },
+    {
+      "id": "M32-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Consent verification and revocation: Record directive decision",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 980,
+        "verbatim": "| M32-S03 | Consent verification and revocation | X | Authority evidence, active scope, conflicts, proposed revocation and consequences | Record directive decision |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S03"
+    },
+    {
+      "id": "M32-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Disclosure request review: Requester, requested records, purpose, authority, redactions, approvals and expiry",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 981,
+        "verbatim": "| M32-S04 | Disclosure request review | X | Requester, requested records, purpose, authority, redactions, approvals and expiry | Authorize scoped disclosure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S04"
+    },
+    {
+      "id": "M32-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Disclosure request review: Authorize scoped disclosure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 981,
+        "verbatim": "| M32-S04 | Disclosure request review | X | Requester, requested records, purpose, authority, redactions, approvals and expiry | Authorize scoped disclosure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S04"
+    },
+    {
+      "id": "M32-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Privacy requests and incidents: Access or correction requests, complaints, deadlines, incidents and accountable owner",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 982,
+        "verbatim": "| M32-S05 | Privacy requests and incidents | L | Access or correction requests, complaints, deadlines, incidents and accountable owner | Open privacy case |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S05"
+    },
+    {
+      "id": "M32-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Privacy requests and incidents: Open privacy case",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 982,
+        "verbatim": "| M32-S05 | Privacy requests and incidents | L | Access or correction requests, complaints, deadlines, incidents and accountable owner | Open privacy case |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M32-S05"
+    },
+    {
+      "id": "M32-FLOW-W13",
+      "kind": "cross_module_journey",
+      "description": "Privacy disclosure | normal: M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1117,
+        "verbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W13"
+    },
+    {
+      "id": "M32-PRINT-P12",
+      "kind": "print_output",
+      "description": "consent copy",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1134,
+        "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
+      },
+      "status": "unverified",
+      "evidence": [],
+      "printId": "P12"
+    },
+    {
+      "id": "M32-SAFETY-H07",
+      "kind": "hazard_control",
+      "description": "Unauthorized disclosure: M32/M33 patient/purpose policies, export gates; required evidence: Negative access/proxy/revocation cases",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 414,
+        "verbatim": "| H07 Unauthorized disclosure | M32/M33 patient/purpose policies, export gates | Negative access/proxy/revocation cases | Disclosed copies cannot be recalled by revocation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H07"
+    },
+    {
+      "id": "M32-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M32-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M32-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M32-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M32-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M32-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M32-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M32-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M32-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M32-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 26,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/privacy/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/privacy/[screen]/page.tsx",
+      "apps/web/app/workforce/privacy/page.tsx",
+      "apps/web/app/workforce/privacy/privacy.module.css",
+      "apps/web/components/privacy/PrivacyWorkbench.tsx",
+      "apps/web/lib/privacy/client.ts",
+      "apps/web/lib/privacy/proxy-policy.ts"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

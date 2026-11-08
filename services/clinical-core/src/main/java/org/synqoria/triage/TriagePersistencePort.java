@@ -21,4 +21,6 @@ public interface TriagePersistencePort {
   void saveReceipt(Scope scope,Receipt receipt);
  }
  <T> T transaction(Function<Unit,T> work);
+ /** Same transaction, but also hands the caller the SAME JDBC connection so another reviewed M01 write set can join it (M03 emergency intake). Implementors without a shared connection refuse. */
+ default <T> T transactionWithConnection(java.util.function.BiFunction<java.sql.Connection,Unit,T> work){throw new UnsupportedOperationException("shared-connection transaction unavailable");}
 }

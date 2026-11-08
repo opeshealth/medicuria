@@ -28,6 +28,16 @@ components:
       in: query
       required: false
       schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
+    StatusFilter:
+      name: status
+      in: query
+      required: false
+      schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
   schemas:
     Reply:
       type: object
@@ -167,3 +177,90 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}
       responses: {'200': {description: Independently closed privacy case}}
+  /api/v1/privacy/disclosure-accounting:
+    get:
+      operationId: disclosureAccounting
+      description: >
+        Subject-facing accounting of disclosures. Requires m32:disclosure_account. Redacted: no actor
+        identifiers, directive linkage, reasons or clinical content. Every read is audited.
+      parameters:
+        - {name: subject, in: query, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses: {'200': {description: Redacted disclosure accounting page}}
+  /api/v1/privacy/retention-policies:
+    get:
+      operationId: listRetentionPolicies
+      parameters: [{$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}, {$ref: '#/components/parameters/StatusFilter'}]
+      responses: {'200': {description: Scoped records}}
+    post:
+      operationId: createRetentionPolicies
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'201': {description: Created; independent review required}}
+  /api/v1/privacy/legal-holds:
+    get:
+      operationId: listLegalHolds
+      parameters: [{$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}, {$ref: '#/components/parameters/StatusFilter'}]
+      responses: {'200': {description: Scoped records}}
+    post:
+      operationId: createLegalHolds
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'201': {description: Created; independent review required}}
+  /api/v1/privacy/erasure-requests:
+    get:
+      operationId: listErasureRequests
+      parameters: [{$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}, {$ref: '#/components/parameters/StatusFilter'}]
+      responses: {'200': {description: Scoped records}}
+    post:
+      operationId: createErasureRequests
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'201': {description: Created; independent review required}}
+  /api/v1/privacy/retention-policies/{id}/activate:
+    post:
+      operationId: activateRetentionPolicy
+      parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'200': {description: Independently activated}}
+  /api/v1/privacy/retention-policies/{id}/retire:
+    post:
+      operationId: retireRetentionPolicy
+      parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'200': {description: Retired}}
+  /api/v1/privacy/legal-holds/{id}/release:
+    post:
+      operationId: releaseLegalHold
+      parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'200': {description: Independently released}}
+  /api/v1/privacy/erasure-requests/{id}/review:
+    post:
+      operationId: reviewErasureRequest
+      parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'200': {description: Approved or denied; hold and retention enforced}}
+  /api/v1/privacy/erasure-requests/{id}/fulfil:
+    post:
+      operationId: fulfilErasureRequest
+      parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses: {'200': {description: Fulfilment evidence recorded; M32 deletes no data}}

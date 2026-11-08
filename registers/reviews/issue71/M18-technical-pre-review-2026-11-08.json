@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "synqoria.issue71.technical-pre-review.v1",
+  "moduleId": "M18",
+  "assessmentKind": "integration-lead-technical-source-inventory_not_independent_human_acceptance",
+  "inspectedMainSha": "0d8df411ecdc203e45be7a31f9a1b3cfd8c3282d",
+  "sourceReviewGate": "OPEN_ISSUE_71",
+  "humanIndependentReviewer": null,
+  "humanSourceSignoff": null,
+  "implementationAuthorization": null,
+  "clinicalAcceptance": null,
+  "engineeringAcceptance": false,
+  "sourcePresence": {
+    "backend": [
+      "services/portal-core/src/main/java/org/synqoria/portal/PortalApi.java",
+      "services/portal-core/src/main/java/org/synqoria/portal/PortalStore.java",
+      "services/portal-core/src/main/java/org/synqoria/portal/Rules.java",
+      "services/portal-core/src/main/java/org/synqoria/portal/PortalPlatform.java"
+    ],
+    "database": [
+      "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
+      "services/portal-core/db/migration/V111__m18_portal_transition_guards.sql",
+      "services/portal-core/db/migration/V112__m18_portal_rls_grants.sql"
+    ],
+    "web": [
+      "apps/web/app/api/m18/proxy/[...segments]/route.ts",
+      "apps/web/components/m18/ProxyAccessWorkbench.tsx",
+      "apps/web/lib/m18/client.ts",
+      "apps/web/lib/m18/proxy-policy.ts"
+    ],
+    "tests": [
+      "services/portal-core/src/test/java/org/synqoria/portal/PortalPgIntegrationTest.java",
+      "services/portal-core/src/test/java/org/synqoria/portal/RulesTest.java",
+      "tests/m18_portal_frontend.test.mjs"
+    ]
+  },
+  "sourceReadFindings": [
+    {
+      "statement": "PortalApi defines account lifecycle, proxy grant, release and correction endpoints; PortalStore has role verification and idempotency paths",
+      "type": "source_read_only",
+      "evidence": [
+        "services/portal-core/src/main/java/org/synqoria/portal/PortalApi.java",
+        "services/portal-core/src/main/java/org/synqoria/portal/PortalStore.java"
+      ]
+    },
+    {
+      "statement": "V110 creates account/grant/configuration tables and leaves relationship/scope configuration empty; V111 defines guarded transitions; V112 uses FORCE ROW LEVEL SECURITY",
+      "type": "source_read_only",
+      "evidence": [
+        "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
+        "services/portal-core/db/migration/V111__m18_portal_transition_guards.sql",
+        "services/portal-core/db/migration/V112__m18_portal_rls_grants.sql"
+      ]
+    },
+    {
+      "statement": "PortalPgIntegrationTest has an Assumptions-based environment skip; CI now explicitly rejects a skipped test class",
+      "type": "ci_instrumentation_change_pending",
+      "evidence": [
+        "services/portal-core/src/test/java/org/synqoria/portal/PortalPgIntegrationTest.java",
+        ".github/workflows/m18-portal-ci.yml",
+        "tools/assert_surefire_ran.py"
+      ]
+    },
+    {
+      "statement": "M18 frontend tests read source text for expected tokens; they do not establish a real browser, mobile or patient journey",
+      "type": "test_scope_limitation",
+      "evidence": [
+        "tests/m18_portal_frontend.test.mjs"
+      ]
+    }
+  ],
+  "unmergedImplementationCandidates": [
+    {
+      "pr": 292,
+      "scope": "M18-S07 clinician navigation mount",
+      "authorization": "pending"
+    },
+    {
+      "pr": 302,
+      "scope": "M18 S01-S06/S08-S09 and additional backend",
+      "authorization": "pending"
+    }
+  ],
+  "unresolvedGates": [
+    "Independent Issue #71 source history review and accountable named human reviewer",
+    "Module-specific full specification coverage and 53 initial tracked acceptance requirements verification",
+    "PostgreSQL18.6 role-isolation and real HTTP tests on exact merged main",
+    "Real browser and native patient/proxy journey tests with negative/revocation results",
+    "Clinical/legal proxy authority consent and minor-guardian review",
+    "Staging restore/rollback and operational authorization"
+  ],
+  "approvalStatus": "NOT_APPROVED",
+  "notes": "No code-generation authorization. This technical inventory is not proof all portal behavior is correct; pending PRs preserved but not equated to main."
+}

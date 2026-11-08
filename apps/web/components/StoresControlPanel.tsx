@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
+import {m22RefusalMessage} from "../lib/m22-stock-class";
 
 /**
  * M22 stores controls inside the existing M22 workstation screens (no new route):
@@ -28,7 +29,7 @@ async function call<T>(path:string,init?:{method:"POST";body:unknown}):Promise<T
  }
  return value as T;
 }
-function friendly(e:unknown){return e instanceof Error?e.message.replaceAll("_"," "):"Request failed";}
+function friendly(e:unknown){return e instanceof Error?(m22RefusalMessage(e.message)||e.message.replaceAll("_"," ")):"Request failed";}
 const REASONS=["DAMAGED","EXPIRED_WRITE_OFF","LOST","FOUND","DATA_CORRECTION","COUNT_VARIANCE"];
 function Table({rows,label}:{rows:Row[];label:string}){
  if(rows.length===0)return <p className={styles.caption}>None.</p>;

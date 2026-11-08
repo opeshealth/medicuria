@@ -123,6 +123,7 @@
       "actions": [],
       "fields": [
         "title",
+        "stockClass",
         "sku",
         "lot",
         "bin",
@@ -143,6 +144,7 @@
       ],
       "fields": [
         "title",
+        "stockClass",
         "sku",
         "lot",
         "bin",
@@ -169,6 +171,7 @@
       ],
       "fields": [
         "title",
+        "stockClass",
         "sku",
         "quantity",
         "requestedByRef",

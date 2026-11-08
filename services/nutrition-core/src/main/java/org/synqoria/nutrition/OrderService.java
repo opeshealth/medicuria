@@ -268,6 +268,41 @@ public class OrderService {
   }
  }
 
+ // ------------------------------------------------------------------ persisted expiry (fenced sweep)
+ public record SweepRequest(Integer limit){}
+ static final int SWEEP_DEFAULT=100,SWEEP_MAX=500;
+
+ /**
+  * Persists EXPIRED for APPROVED orders whose effective window has ended. Read-time evaluation (Domain.evaluate, DIET_EXPIRED) stays the
+  * authority and keeps failing closed whether or not this sweep has run; the sweep only makes the stored state and the holds match.
+  * Fenced: rows are claimed FOR UPDATE SKIP LOCKED, so concurrent sweeps (or a racing revoke/cancel/supersede, which lock the same row) never
+  * expire an order twice; a row that is no longer APPROVED is not selected. Idempotent: an expired order is never selected again.
+  * Each expiry writes one audit event + outbox event (m26.order.expire) and holds undelivered meals/trays in the same transaction.
+  */
+ public Reply expireDue(Actor a,UUID cmd,SweepRequest r){
+  a.require(Perm.ORDER_EXPIRE);
+  int limit=r==null||r.limit()==null?SWEEP_DEFAULT:r.limit();
+  if(limit<1||limit>SWEEP_MAX)throw new Violation("invalid_limit");
+  return db.command(a,cmd,"ORDER_EXPIRY_SWEEP",new SweepRequest(limit),()->{
+   java.sql.Timestamp now=Timestamp(db.clock.instant());
+   List<Map<String,Object>> due=db.rows("SELECT id,version,effective_to FROM synqoria_nutrition.dietary_orders WHERE status='APPROVED' "+
+    "AND effective_to IS NOT NULL AND effective_to<=? ORDER BY effective_to,id LIMIT ? FOR UPDATE SKIP LOCKED",now,limit);
+   List<String> ids=new ArrayList<>();
+   for(Map<String,Object> o:due){
+    UUID id=(UUID)o.get("id");long v=((Number)o.get("version")).longValue()+1;
+    int n=db.jdbc.update("UPDATE synqoria_nutrition.dietary_orders SET status='EXPIRED',status_reason='EFFECTIVE_WINDOW_ENDED',"+
+     "version=version+1,updated_at=clock_timestamp() WHERE id=? AND status='APPROVED'",id);
+    if(n!=1)continue;
+    db.audit(a,cmd,"ORDER",id,"EXPIRE","APPROVED","EXPIRED",v,m("effectiveTo",o.get("effectiveTo"),"trigger","SWEEP"));
+    holdMeals(a,cmd,id,"ORDER_EXPIRED");
+    ids.add(id.toString());
+   }
+   long remaining=db.jdbc.queryForObject("SELECT count(*) FROM synqoria_nutrition.dietary_orders WHERE status='APPROVED' "+
+    "AND effective_to IS NOT NULL AND effective_to<=?",Long.class,now);
+   return new Reply(200,m("expired",ids.size(),"orderIds",ids,"remaining",remaining));
+  });
+ }
+
  private Map<String,Object> lock(UUID id,long expected){
   List<Map<String,Object>> r=db.rows("SELECT * FROM synqoria_nutrition.dietary_orders WHERE id=? FOR UPDATE",id);
   if(r.isEmpty())throw new Violation("not_found");

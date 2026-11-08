@@ -2,7 +2,7 @@ name: SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll
 on:
   push:
     branches:
-      - work/claude-m24-hr-payroll-2026-11-07
+      - main
     paths:
       - 'services/hr-payroll-core/**'
       - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
@@ -20,6 +20,10 @@ on:
       - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
       - 'apps/web/components/hr/**'
       - 'apps/web/lib/hr/**'
+      - 'apps/web/app/workforce/hr/**'
+      - 'apps/web/app/api/hr/**'
+      - 'tests/test_m24_openapi_contract.py'
+      - 'tools/gen_m24_openapi.py'
       - 'tests/m24_hr_frontend.test.mjs'
       - '.github/workflows/m24-hr-ci.yml'
 permissions:
@@ -54,6 +58,8 @@ jobs:
           SYNQORIA_HR_TEST_ADMIN_USER: postgres
           SYNQORIA_HR_TEST_ADMIN_PASSWORD: m24-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/hr-payroll-core/target/surefire-reports --required tools/pg_required/hr-payroll-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/hr-payroll-core/target/surefire-reports/*.txt || true
@@ -86,8 +92,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install 'PyYAML==6.0.3'
+      - run: python -m pip install 'PyYAML==6.0.3' 'pytest==9.0.2'
       - name: OpenAPI contract parity with the Spring routes
-        run: python tests/test_m24_openapi_contract.py
+        run: python -m pytest -q tests/test_m24_openapi_contract.py
       - name: Frontend dictionaries, proxy allow-list, client, checksum and static UX rules
         run: node --test tests/m24_hr_frontend.test.mjs

@@ -1,0 +1,17 @@
+.workbench{display:grid;gap:1rem;padding:1rem;max-width:72rem;margin:0 auto}
+.header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.eyebrow{font-size:.8rem;letter-spacing:.04em;opacity:.7;margin:0}
+.lang{display:grid;gap:.25rem;font-size:.9rem}
+.safety{border-left:4px solid currentColor;padding:.5rem .75rem;margin:0}
+.bar{display:flex;gap:.5rem}
+.tableWrap{overflow-x:auto}
+.table{border-collapse:collapse;width:100%}
+.table th,.table td{text-align:left;padding:.4rem .6rem;border-bottom:1px solid rgba(128,128,128,.4)}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr))}
+.panel{display:grid;gap:.6rem;align-content:start;border:1px solid rgba(128,128,128,.5);border-radius:.5rem;padding:.8rem}
+.field{display:grid;gap:.2rem;font-size:.9rem}
+.field input{padding:.4rem;font:inherit}
+.danger{border:2px solid currentColor;font-weight:700}
+button{min-height:2.5rem;padding:0 .9rem;font:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.55}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid currentColor;outline-offset:2px}
