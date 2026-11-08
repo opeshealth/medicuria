@@ -87,7 +87,7 @@ public class SyncService {
   });
  }
  Map<String,Object> device(UUID id){return db.one(DEV+" WHERE d.id=?",id);}
- static final String DEV="SELECT d.id,d.device_key,d.label,d.bound_user,d.status,d.session_expires_at,d.queue_limit,d.last_seq,d.last_seen_at,d.revoke_reason,d.version,"+
+ static final String DEV="SELECT d.id,d.device_key,d.label,d.bound_user,d.status,d.session_expires_at,d.queue_limit,d.last_seq,d.last_seen_at,d.revoke_reason,d.erase_requested_at,d.erase_confirmed_at,d.replaces_device_id,d.version,"+
   "(SELECT count(*) FROM synqoria_offline.commands c WHERE c.device_id=d.id AND c.status='CONFLICT') AS open_conflicts,"+
   "(SELECT count(*) FROM synqoria_offline.commands c WHERE c.device_id=d.id) AS received FROM synqoria_offline.devices d";
  public Reply revokeDevice(Actor a,UUID cmd,UUID id,Revoke r){
@@ -97,10 +97,78 @@ public class SyncService {
    Map<String,Object> d=db.rows("SELECT status,version FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    if("REVOKED".equals(d.get("status")))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE synqoria_offline.devices SET status='REVOKED',revoked_by=?,revoke_reason=?,version=version+1 WHERE id=?",a.id(),r.reason().trim(),id);
+   db.jdbc.update("UPDATE synqoria_offline.devices SET status='REVOKED',revoked_by=?,revoke_reason=?,erase_requested_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),r.reason().trim(),id);
    db.audit(a,cmd,"DEVICE",id,"REVOKE","ACTIVE","REVOKED",r.expectedVersion()+1,m());
    return new Reply(200,device(id));
   });
+ }
+
+ // ------------------------------------------------------------------ device lifecycle: session, replacement, remote erase
+ public record Renew(long expectedVersion,int sessionMinutes){}
+ public record Replace(long expectedVersion,String newDeviceKey,UUID newUser,String label,int sessionMinutes,int queueLimit,String reason){}
+ /** Administrative session renewal for an ACTIVE device. Identity re-proof stays with P03; this only extends the server window. */
+ public Reply renewSession(Actor a,UUID cmd,UUID id,Renew r){
+  a.require(Perm.DEVICE_MANAGE);req(r);
+  if(r.sessionMinutes()<5||r.sessionMinutes()>1440)throw new Violation("invalid_device");
+  return db.command(a,cmd,"DEVICE_RENEW|"+id,r,()->{
+   Map<String,Object> d=db.rows("SELECT status,version FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"ACTIVE".equals(d.get("status")))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE synqoria_offline.devices SET session_expires_at=?,version=version+1 WHERE id=?",ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),id);
+   db.audit(a,cmd,"DEVICE",id,"RENEW_SESSION","ACTIVE","ACTIVE",r.expectedVersion()+1,m());
+   return new Reply(200,device(id));
+  });
+ }
+ /** The bound user ends their own device session immediately; queued evidence is kept and the device must be renewed. */
+ public Reply logout(Actor a,UUID cmd,UUID id){
+  a.require(Perm.SYNC_SUBMIT);
+  return db.command(a,cmd,"DEVICE_LOGOUT|"+id,Map.of("id",id.toString()),()->{
+   Map<String,Object> d=db.rows("SELECT status,version,bound_user FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(!a.id().equals(d.get("boundUser")))throw new Violation("device_user_mismatch");
+   if(!"ACTIVE".equals(d.get("status")))throw new Violation("invalid_transition");
+   long v=((Number)d.get("version")).longValue();
+   db.jdbc.update("UPDATE synqoria_offline.devices SET session_expires_at=?,version=version+1 WHERE id=?",ts(db.clock.instant()),id);
+   db.audit(a,cmd,"DEVICE",id,"LOGOUT","ACTIVE","ACTIVE",v+1,m());
+   return new Reply(200,device(id));
+  });
+ }
+ /** Reassignment = atomically revoke the old device (erase requested) and enrol a replacement for the new user; bound_user never mutates. */
+ public Reply replaceDevice(Actor a,UUID cmd,UUID id,Replace r){
+  a.require(Perm.DEVICE_MANAGE);req(r);
+  if(r.reason()==null||r.reason().trim().length()<5)throw new Violation("reason_required");
+  if(r.newDeviceKey()==null||!r.newDeviceKey().matches("[A-Za-z0-9][A-Za-z0-9_.-]{5,63}")||r.label()==null||r.label().isBlank()||r.newUser()==null||
+     r.sessionMinutes()<5||r.sessionMinutes()>1440||r.queueLimit()<1||r.queueLimit()>5000)throw new Violation("invalid_device");
+  return db.command(a,cmd,"DEVICE_REPLACE|"+id,r,()->{
+   Map<String,Object> d=db.rows("SELECT status,version,device_key FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if("REVOKED".equals(d.get("status")))throw new Violation("invalid_transition");
+   if(r.newDeviceKey().equals(d.get("deviceKey")))throw new Violation("invalid_device");
+   db.jdbc.update("UPDATE synqoria_offline.devices SET status='REVOKED',revoked_by=?,revoke_reason=?,erase_requested_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),"Reassigned: "+r.reason().trim(),id);
+   db.audit(a,cmd,"DEVICE",id,"REVOKE","ACTIVE","REVOKED",r.expectedVersion()+1,m());
+   UUID nid=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,queue_limit,registered_by,replaces_device_id,version) VALUES (?,?,?,?,?,?,'ACTIVE',?,?,?,?,1)",
+    nid,a.cell(),a.facility(),r.newDeviceKey(),r.label().trim(),r.newUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.queueLimit(),a.id(),id);
+   db.audit(a,cmd,"DEVICE",nid,"REGISTER",null,"ACTIVE",1,m());
+   return new Reply(201,m("revoked",device(id),"replacement",device(nid)));
+  });
+ }
+ /** The revoked device's own user confirms local data was erased. This is the user's attestation, not hardware proof. */
+ public Reply confirmErase(Actor a,UUID cmd,UUID id){
+  a.require(Perm.SYNC_SUBMIT);
+  return db.command(a,cmd,"DEVICE_ERASE|"+id,Map.of("id",id.toString()),()->{
+   Map<String,Object> d=db.rows("SELECT status,version,bound_user,erase_requested_at,erase_confirmed_at FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(!a.id().equals(d.get("boundUser")))throw new Violation("device_user_mismatch");
+   if(!"REVOKED".equals(d.get("status"))||d.get("eraseRequestedAt")==null)throw new Violation("invalid_transition");
+   if(d.get("eraseConfirmedAt")!=null)return new Reply(200,device(id));
+   long v=((Number)d.get("version")).longValue();
+   db.jdbc.update("UPDATE synqoria_offline.devices SET erase_confirmed_at=clock_timestamp(),erase_confirmed_by=?,version=version+1 WHERE id=?",a.id(),id);
+   db.audit(a,cmd,"DEVICE",id,"ERASE_CONFIRMED","REVOKED","REVOKED",v+1,m());
+   return new Reply(200,device(id));
+  });
+ }
+ public List<Map<String,Object>> pendingErasures(Actor a){
+  a.require(Perm.SYNC_READ);
+  return db.scoped(a,()->db.rows(DEV+" WHERE d.erase_requested_at IS NOT NULL AND d.erase_confirmed_at IS NULL ORDER BY d.erase_requested_at, d.id"));
  }
  public List<Map<String,Object>> devices(Actor a){
   a.require(Perm.SYNC_READ);

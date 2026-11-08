@@ -40,7 +40,7 @@ class SdkInteropFixtureTest {
   admin = new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm38-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
-  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); }
+  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); }
   DriverManagerDataSource rds = new DriverManagerDataSource(url, "synqoria_offline_runtime", "m38-ci-only");
   clock = new MutableClock();
   db = new Db(new JdbcTemplate(rds), json, new DataSourceTransactionManager(rds), clock, "synqoria_offline_runtime", "UTC");
