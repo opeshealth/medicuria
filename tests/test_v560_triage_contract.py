@@ -4,10 +4,12 @@ ROOT=Path(__file__).resolve().parents[1]
 class V560Contract(unittest.TestCase):
  def test_paths_and_permissions(self):
   d=yaml.safe_load((ROOT/'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml').read_text())
-  self.assertEqual(len(d['paths']),3)
+  # V56 write surface (3 POST paths) plus the V57 read surface (2 GET paths, see test_triage_v570_read_contract).
+  self.assertEqual(len(d['paths']),5)
   for path,verbs in d['paths'].items():
-   self.assertEqual(list(verbs),['post'])
-   self.assertEqual(verbs['post']['security'],[{'bearerAuth':[]}])
+   expected=['post'] if path.endswith(('/commands','/intake')) or '/views/' in path else ['get']
+   self.assertEqual(list(verbs),expected,path)
+   self.assertEqual(verbs[expected[0]]['security'],[{'bearerAuth':[]}])
   self.assertEqual(d['components']['schemas']['TriageIntake']['properties']['expectedRevision']['enum'],[0])
  def test_catalog_parity(self):
   d=yaml.safe_load((ROOT/'contracts/openapi/synqoria-m03-triage-restricted-v1.yaml').read_text())

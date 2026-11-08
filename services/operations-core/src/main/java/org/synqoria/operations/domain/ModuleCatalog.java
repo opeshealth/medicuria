@@ -96,17 +96,19 @@ public final class ModuleCatalog {
    List.of(check("DRAFT","REVIEW","REVIEWED","m29:review"),
     checkedProof("REVIEWED","PUBLISH","PUBLISHED","m29:publish","impact_approved"),
     s("PUBLISHED","SUPERSEDE","SUPERSEDED","m29:supersede"),
+    checkedProof("SUPERSEDED","ROLLBACK","PUBLISHED","m29:rollback","impact_approved"),
     check("SERVICE_DRAFT","REVIEW_SERVICE","SERVICE_REVIEWED","m29:review"),
     checkedProof("SERVICE_REVIEWED","PUBLISH_SERVICE","SERVICE_PUBLISHED","m29:publish","impact_approved"),
     s("SERVICE_PUBLISHED","DEPRECATE_SERVICE","SERVICE_RETIRED","m29:supersede"))));
   add(all,new Module("M31","Documents & Templates","DRAFT",screens("M31",6),
-   Set.of("TEMPLATE","DOCUMENT"),Set.of("title","templateRef","schemaVersion","documentRef","contentDigest","signatureRef","description","storageRef","retentionCode","language","amendmentReason","previousRef"),
+   Set.of("TEMPLATE","DOCUMENT"),Set.of("title","templateRef","schemaVersion","documentRef","contentDigest","signatureRef","description","storageRef","retentionCode","language","amendmentReason","previousRef","printPurpose"),
    List.of(check("DRAFT","APPROVE","APPROVED","m31:approve"),
     s("APPROVED","PUBLISH","PUBLISHED","m31:publish"),
     check("PUBLISHED","RETIRE","RETIRED","m31:retire"),
     proof("DOCUMENT_DRAFT","SIGN","DOCUMENT_SIGNED","m31:sign","verified_signature"),
     proof("DOCUMENT_SIGNED","AMEND","DOCUMENT_AMENDED","m31:amend","document_lineage"),
-    proof("DOCUMENT_AMENDED","RESIGN","DOCUMENT_SIGNED","m31:sign","verified_signature"))));
+    proof("DOCUMENT_AMENDED","RESIGN","DOCUMENT_SIGNED","m31:sign","verified_signature"),
+    s("DOCUMENT_SIGNED","PRINT","DOCUMENT_SIGNED","m31:print"))));
   add(all,new Module("M37","Notifications & Escalation","QUEUED",screens("M37",4),
    Set.of("MESSAGE","ROUTE"),Set.of("title","recipientRef","templateRef","channel","deliveryRef","dueAt","description","severity","retryPolicy","escalationRef","routingRef"),
    List.of(proof("QUEUED","DELIVER","DELIVERED","m37:deliver","delivery_receipt"),

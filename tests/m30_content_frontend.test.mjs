@@ -120,10 +120,14 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 });
 
 test("the five canonical routes, hub and guarded proxy exist", () => {
- for (const [dir, comp] of [["terminology", "Terminology"], ["formulary", "Formulary"], ["packages", "Packages"], ["approvals", "Approvals"], ["activation", "Activation"]]) {
+ const canonical = read("app/workforce/clinical/[screenId]/page.tsx");
+ for (const [dir, comp, sid] of [["terminology", "Terminology", "M30-S01"], ["formulary", "Formulary", "M30-S02"], ["packages", "Packages", "M30-S03"], ["approvals", "Approvals", "M30-S04"], ["activation", "Activation", "M30-S05"]]) {
   const page = `app/workforce/content/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.match(read(page), new RegExp(`import \\{${comp}\\}`));
+  // legacy URL only redirects; the canonical workstation route mounts the component
+  assert.ok(read(page).includes(`redirect("/workforce/clinical/${sid}")`), page);
+  assert.match(canonical, new RegExp(`"${sid}":${comp}`));
+  assert.match(canonical, new RegExp(`import \{${comp}\}`));
   assert.ok(existsSync(join(web, `components/content/${comp}.tsx`)));
  }
  assert.ok(existsSync(join(web, "app/workforce/content/page.tsx")));

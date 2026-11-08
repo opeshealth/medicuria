@@ -276,6 +276,8 @@ public class AuditStore{
     x.get("to_sequence")+"|"+x.get("purpose")+"|"+x.get("recipient")+"|"+integrity.get("headHash"));
    // If the stream has moved, the original manifest no longer matches: fail closed.
    if(!refreshed.equals(x.get("manifest_sha256")))throw new Problem("audit_chain_invalid");
+   // Every successful manifest read is itself evidence: audit + outbox in this same transaction.
+   log(actor,UUID.randomUUID(),"export",id,"MANIFEST_READ",((Number)x.get("version")).longValue());
    return Map.of("manifestSha256",refreshed,"streamId",x.get("stream_id").toString(),
     "clinicalDataExported",false,"signedObjectStatus","NOT_CONNECTED",
     "validUntil",((Timestamp)x.get("expires_at")).toInstant().toString());

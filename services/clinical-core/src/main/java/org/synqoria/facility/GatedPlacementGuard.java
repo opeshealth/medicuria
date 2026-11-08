@@ -1,0 +1,49 @@
+package org.synqoria.facility;
+
+import java.sql.*;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.UUID;
+import org.synqoria.longitudinal.ClinicalCaseCore.Stage;
+import org.synqoria.security.TrustedAccessContext;
+
+/**
+ * Fail-closed placement guard for the bed authority. A placement (or transfer) is allowed only if ALL of these hold, checked inside the placement
+ * transaction after the bed is locked:
+ * <ol>
+ * <li>the acting staff member holds a live (unrevoked, unexpired) ward privilege: ADMIT for a first placement, TRANSFER for a transfer;</li>
+ * <li>the latest admission-consent evidence for the encounter is GRANTED and recorded for the same patient (a later WITHDRAWN/REFUSED blocks);</li>
+ * <li>the case aggregate (through {@link EncounterAdmissionGateway}) confirms the encounter exists for that patient in this tenant/facility, is ACTIVE
+ *     and not on leave and, for a first placement, that the admission is approved and the target bed is exactly the bed proposed on the encounter.</li>
+ * </ol>
+ * Nothing here decides clinical eligibility; it only refuses when the recorded facts are missing. There is no emergency or override path.
+ */
+public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuard {
+ private final EncounterAdmissionGateway gateway;private final Clock clock;
+ public GatedPlacementGuard(EncounterAdmissionGateway gateway,Clock clock){this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);}
+
+ @Override public void check(Connection c,TrustedAccessContext a,Kind kind,UUID wardId,UUID bedId,UUID encounter,UUID patient) throws SQLException {
+  String privilege=kind==Kind.ADMIT?"ADMIT":"TRANSFER";
+  try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM ward_staff_grants WHERE ward_id=? AND staff_id=? AND privilege=? AND revoked_at IS NULL AND (valid_until IS NULL OR valid_until>?)")){
+   s.setQueryTimeout(5);s.setObject(1,wardId);s.setObject(2,a.actorId());s.setString(3,privilege);s.setTimestamp(4,Timestamp.from(clock.instant()));
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("ward_privilege_required");}
+  }
+  try(PreparedStatement s=c.prepareStatement("SELECT decision,patient_id FROM admission_consents WHERE encounter_id=? ORDER BY seq DESC LIMIT 1")){
+   s.setQueryTimeout(5);s.setObject(1,encounter);
+   try(ResultSet r=s.executeQuery()){
+    if(!r.next()||!"GRANTED".equals(r.getString(1)))throw new BedOccupancyJdbc.Refused("consent_required");
+    if(!patient.equals(r.getObject(2,UUID.class)))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
+   }
+  }
+  EncounterAdmissionGateway.AdmissionFacts f;
+  try{f=gateway.admissionOf(a,encounter,patient).orElse(null);}
+  catch(RuntimeException e){throw new BedOccupancyJdbc.Refused("unavailable");}
+  if(f==null)throw new BedOccupancyJdbc.Refused("encounter_unverified");
+  if(!encounter.equals(f.encounterId())||!patient.equals(f.patientId()))throw new BedOccupancyJdbc.Refused("encounter_patient_mismatch");
+  if(f.stage()!=Stage.ACTIVE||f.onLeave())throw new BedOccupancyJdbc.Refused("encounter_not_active");
+  if(kind==Kind.ADMIT){
+   if(!f.admissionApproved())throw new BedOccupancyJdbc.Refused("admission_not_approved");
+   if(!bedId.equals(f.proposedBedId()))throw new BedOccupancyJdbc.Refused("bed_not_proposed");
+  }
+ }
+}

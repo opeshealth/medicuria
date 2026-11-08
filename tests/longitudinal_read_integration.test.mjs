@@ -22,7 +22,7 @@ const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:
 const measurement={id:observationId,code:"8310-5",value:"36.8",unit:"Cel",measuredAt:"2026-11-05T14:00:00Z",status:"VERIFIED"};
 const audit={history:[{revision:2,operation:"encounter.open",at:"2026-11-05T14:00:00Z",digest:"b".repeat(64)}],nextRevision:null};
 const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true}],nextId:null};
-const source={summary,audit,"note-index":noteIndex,observations:{observations:[measurement]},note,lineage:{lineage:[{...measurement,replaces:null}]}};
+const source={summary,audit,"note-index":noteIndex,observations:{observations:[measurement],nextCursor:null},note,lineage:{lineage:[{...measurement,replaces:null}]}};
 const json=(payload,status=200)=>new Response(JSON.stringify(payload),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store, private"}});
 function upstream({overrides={},onFetch=()=>{},failAt=null}={}){
  return async (url,init)=>{
@@ -102,6 +102,26 @@ test("code-filtered observation timeline validates source and rejects corrupt sc
  assert.equal(wrongCode.status,503);
  const injection=await readLongitudinal(request("observations","?code=x&code=y"),patient,encounter,"observations",null,{env,fetcher:upstream()});
  assert.equal(injection.status,400);
+});
+test("observation cursor: afterId is validated, forwarded, and nextCursor must match the last row of a full page",async()=>{
+ assert.equal(parseLongitudinalParams("observations",{code:"8310-5",afterId:otherId}).afterId,otherId);
+ assert.equal(parseLongitudinalParams("observations",{code:"8310-5",afterId:"not-a-uuid"}),null);
+ assert.equal(parseLongitudinalParams("observations",{code:"8310-5",cursor:otherId}),null);
+ const seen=[];
+ const res=await readLongitudinal(request("observations","?code=8310-5&limit=1&afterId="+otherId),patient,encounter,"observations",null,
+  {env,fetcher:upstream({onFetch:u=>seen.push(u),overrides:{observations:{observations:[measurement],nextCursor:observationId}}})});
+ assert.equal(res.status,200);
+ assert.equal((await res.json()).data.nextCursor,observationId);
+ assert.ok(seen.some(u=>u.includes("/observations?code=8310-5&limit=1&afterId="+otherId)));
+ const forged=await readLongitudinal(request("observations","?code=8310-5&limit=1"),patient,encounter,"observations",null,
+  {env,fetcher:upstream({overrides:{observations:{observations:[measurement],nextCursor:otherId}}})});
+ assert.equal(forged.status,503,"a cursor that is not the last returned row is refused");
+ const short=await readLongitudinal(request("observations","?code=8310-5&limit=2"),patient,encounter,"observations",null,
+  {env,fetcher:upstream({overrides:{observations:{observations:[measurement],nextCursor:observationId}}})});
+ assert.equal(short.status,503,"a cursor on a short page is refused");
+ const missing=await readLongitudinal(request("observations","?code=8310-5"),patient,encounter,"observations",null,
+  {env,fetcher:upstream({overrides:{observations:{observations:[measurement]}}})});
+ assert.equal(missing.status,503,"the contract requires nextCursor");
 });
 test("exact-ID observation correction lineage never submits changes",async()=>{
  const req=request("observations/"+observationId+"/lineage");

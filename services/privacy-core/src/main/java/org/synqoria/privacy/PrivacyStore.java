@@ -20,6 +20,8 @@ import static org.synqoria.privacy.Rules.*;
 @Component
 public class PrivacyStore {
  public record Reply(int status,Object body){}
+ private static final Set<String> TABLES=Set.of("directives","disclosures","privacy_cases",
+  "retention_policies","legal_holds","erasure_requests");
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;
@@ -71,7 +73,7 @@ public class PrivacyStore {
   });
  }
  private Map<String,Object> row(String table,Actor actor,UUID id){
-  if(!Set.of("directives","disclosures","privacy_cases").contains(table))throw new IllegalArgumentException("table");
+  if(!TABLES.contains(table))throw new IllegalArgumentException("table");
   try{return jdbc.queryForMap("SELECT * FROM synqoria_privacy."+table+
     " WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",actor.cell(),actor.facility(),id);
   }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
@@ -280,9 +282,143 @@ public class PrivacyStore {
    return new Reply(200,result("privacy_cases",actor,id));
   });
  }
+ // ---- Retention policy: configurable, versioned, independently reviewed; no statutory values shipped.
+ public Reply createPolicy(Actor actor,UUID key,RetentionPolicy p){
+  actor.require("m32:retention_manage");
+  if(p==null)throw new Problem("invalid_policy");
+  return command(actor,key,"CREATE_RETENTION_POLICY",p,()->{
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_privacy.retention_policies(id,cell_id,facility_id,record_class,"+
+    "retention_days,disposition,basis_ref,creator_id) VALUES(?,?,?,?,?,?,?,?)",
+    id,actor.cell(),actor.facility(),p.recordClass(),p.retentionDays(),p.disposition(),p.basisRef(),actor.id());
+   event(actor,key,"retention_policy",id,"CREATE",1);
+   return new Reply(201,result("retention_policies",actor,id));
+  });
+ }
+ public Reply activatePolicy(Actor actor,UUID key,UUID id,Version v){
+  actor.require("m32:retention_review");
+  if(v==null)throw new Problem("invalid_version");
+  return command(actor,key,"ACTIVATE_RETENTION_POLICY",List.of(id,v),()->{
+   var p=row("retention_policies",actor,id);
+   version(p,v.expectedVersion());
+   if(!"DRAFT".equals(p.get("status")))throw new Problem("invalid_transition");
+   if(actor.id().equals(p.get("creator_id")))throw new Problem("independent_checker_required");
+   jdbc.update("UPDATE synqoria_privacy.retention_policies SET status='ACTIVE',version=version+1,"+
+    "reviewer_id=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    actor.id(),id,actor.cell(),actor.facility());
+   event(actor,key,"retention_policy",id,"ACTIVATE",v.expectedVersion()+1);
+   return new Reply(200,result("retention_policies",actor,id));
+  });
+ }
+ public Reply retirePolicy(Actor actor,UUID key,UUID id,Version v){
+  actor.require("m32:retention_review");
+  if(v==null)throw new Problem("invalid_version");
+  return command(actor,key,"RETIRE_RETENTION_POLICY",List.of(id,v),()->{
+   var p=row("retention_policies",actor,id);
+   version(p,v.expectedVersion());
+   if(!"ACTIVE".equals(p.get("status")))throw new Problem("invalid_transition");
+   jdbc.update("UPDATE synqoria_privacy.retention_policies SET status='RETIRED',version=version+1,"+
+    "retired_by=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    actor.id(),id,actor.cell(),actor.facility());
+   event(actor,key,"retention_policy",id,"RETIRE",v.expectedVersion()+1);
+   return new Reply(200,result("retention_policies",actor,id));
+  });
+ }
+ // ---- Legal holds
+ public Reply placeHold(Actor actor,UUID key,LegalHold h){
+  actor.require("m32:hold_manage");
+  if(h==null)throw new Problem("invalid_hold");
+  return command(actor,key,"PLACE_HOLD",h,()->{
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_privacy.legal_holds(id,cell_id,facility_id,subject_ref,record_class,"+
+    "reason,basis_ref,placed_by) VALUES(?,?,?,?,?,?,?,?)",
+    id,actor.cell(),actor.facility(),h.subjectRef(),h.recordClass(),h.reason(),h.basisRef(),actor.id());
+   event(actor,key,"legal_hold",id,"PLACE",1);
+   return new Reply(201,result("legal_holds",actor,id));
+  });
+ }
+ public Reply releaseHold(Actor actor,UUID key,UUID id,Version v){
+  actor.require("m32:hold_manage");
+  if(v==null)throw new Problem("invalid_version");
+  return command(actor,key,"RELEASE_HOLD",List.of(id,v),()->{
+   var h=row("legal_holds",actor,id);
+   version(h,v.expectedVersion());
+   if(!"ACTIVE".equals(h.get("status")))throw new Problem("invalid_transition");
+   if(actor.id().equals(h.get("placed_by")))throw new Problem("independent_checker_required");
+   jdbc.update("UPDATE synqoria_privacy.legal_holds SET status='RELEASED',version=version+1,"+
+    "released_by=?,released_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    actor.id(),id,actor.cell(),actor.facility());
+   event(actor,key,"legal_hold",id,"RELEASE",v.expectedVersion()+1);
+   return new Reply(200,result("legal_holds",actor,id));
+  });
+ }
+ private void noHold(Actor actor,UUID subject,String recordClass){
+  Long n=jdbc.queryForObject("SELECT count(*) FROM synqoria_privacy.legal_holds WHERE cell_id=? AND facility_id=? "+
+   "AND subject_ref=? AND status='ACTIVE' AND (record_class IS NULL OR record_class=?)",
+   Long.class,actor.cell(),actor.facility(),subject,recordClass);
+  if(n!=null&&n>0)throw new Problem("legal_hold_active");
+ }
+ // ---- Erasure requests: decision + fulfilment evidence only; M32 never deletes clinical data.
+ public Reply requestErasure(Actor actor,UUID key,ErasureRequest r){
+  actor.require("m32:erasure_request");
+  if(r==null)throw new Problem("invalid_erasure_request");
+  return command(actor,key,"REQUEST_ERASURE",r,()->{
+   var policies=jdbc.queryForList("SELECT id,retention_days FROM synqoria_privacy.retention_policies "+
+    "WHERE cell_id=? AND facility_id=? AND record_class=? AND status='ACTIVE'",
+    actor.cell(),actor.facility(),r.recordClass());
+   if(policies.size()!=1)throw new Problem("retention_policy_required");
+   int days=((Number)policies.get(0).get("retention_days")).intValue();
+   UUID id=UUID.randomUUID();
+   java.time.Instant eligible=r.recordReferenceDate().plus(java.time.Duration.ofDays(days));
+   jdbc.update("INSERT INTO synqoria_privacy.erasure_requests(id,cell_id,facility_id,subject_ref,record_class,"+
+    "policy_id,record_reference_date,eligible_at,requester_id) VALUES(?,?,?,?,?,?,?,?,?)",
+    id,actor.cell(),actor.facility(),r.subjectRef(),r.recordClass(),(UUID)policies.get(0).get("id"),
+    java.sql.Timestamp.from(r.recordReferenceDate()),java.sql.Timestamp.from(eligible),actor.id());
+   event(actor,key,"erasure_request",id,"REQUEST",1);
+   return new Reply(201,result("erasure_requests",actor,id));
+  });
+ }
+ public Reply reviewErasure(Actor actor,UUID key,UUID id,Decision d){
+  actor.require("m32:erasure_review");
+  if(d==null)throw new Problem("invalid_decision");
+  return command(actor,key,"REVIEW_ERASURE",List.of(id,d),()->{
+   var e=row("erasure_requests",actor,id);
+   version(e,d.expectedVersion());
+   if(!"REQUESTED".equals(e.get("status")))throw new Problem("invalid_transition");
+   if(actor.id().equals(e.get("requester_id")))throw new Problem("independent_checker_required");
+   if(d.approve()){
+    noHold(actor,(UUID)e.get("subject_ref"),(String)e.get("record_class"));
+    if(((java.sql.Timestamp)e.get("eligible_at")).toInstant().isAfter(clock.instant()))
+     throw new Problem("retention_period_running");
+   }
+   String status=d.approve()?"APPROVED":"DENIED";
+   jdbc.update("UPDATE synqoria_privacy.erasure_requests SET status=?,version=version+1,reviewer_id=?,"+
+    "reason=?,reviewed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    status,actor.id(),d.approve()?null:d.reason(),id,actor.cell(),actor.facility());
+   event(actor,key,"erasure_request",id,status,d.expectedVersion()+1);
+   return new Reply(200,result("erasure_requests",actor,id));
+  });
+ }
+ /** Records that the data-owning module evidenced completion; a hold placed after approval blocks it. */
+ public Reply fulfilErasure(Actor actor,UUID key,UUID id,Fulfilment f){
+  actor.require("m32:erasure_fulfil");
+  if(f==null)throw new Problem("invalid_reference");
+  return command(actor,key,"FULFIL_ERASURE",List.of(id,f),()->{
+   var e=row("erasure_requests",actor,id);
+   version(e,f.expectedVersion());
+   if(!"APPROVED".equals(e.get("status")))throw new Problem("invalid_transition");
+   if(actor.id().equals(e.get("requester_id")))throw new Problem("independent_checker_required");
+   noHold(actor,(UUID)e.get("subject_ref"),(String)e.get("record_class"));
+   jdbc.update("UPDATE synqoria_privacy.erasure_requests SET status='FULFILLED',version=version+1,"+
+    "fulfilled_by=?,fulfilment_ref=?,fulfilled_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+    actor.id(),f.fulfilmentRef(),id,actor.cell(),actor.facility());
+   event(actor,key,"erasure_request",id,"FULFIL",f.expectedVersion()+1);
+   return new Reply(200,result("erasure_requests",actor,id));
+  });
+ }
  public List<Map<String,Object>> listing(Actor actor,String table,int limit){
   actor.require("m32:read");
-  if(!Set.of("directives","disclosures","privacy_cases").contains(table))throw new Problem("invalid_collection");
+  if(!TABLES.contains(table))throw new Problem("invalid_collection");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(actor,()->jdbc.queryForList(
    "SELECT * FROM synqoria_privacy."+table+" WHERE cell_id=? AND facility_id=? "+

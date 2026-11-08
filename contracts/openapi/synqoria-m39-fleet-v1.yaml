@@ -324,6 +324,134 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RollbackRequest'
+  /cells/{id}/configs:
+    get:
+      operationId: configList
+      summary: Config list
+      description: Requires `m39:fleet_read`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m39:fleet_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    post:
+      operationId: configCreate
+      summary: Config create
+      description: Requires `m39:config_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m39:config_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigRequest'
+  /cells/{id}/configs/rollback:
+    post:
+      operationId: configRollback
+      summary: Config rollback
+      description: Requires `m39:config_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m39:config_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigRollback'
+  /configs/{id}/decision:
+    post:
+      operationId: configDecision
+      summary: Config decision
+      description: Requires `m39:config_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m39:config_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigDecision'
   /cells/{id}/qualifications:
     get:
       operationId: qualifications
@@ -1249,6 +1377,38 @@ components:
           format: date-time
         releaseKey:
           type: string
+    ConfigRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        config:
+          type: object
+          additionalProperties: true
+        reason:
+          type: string
+    ConfigRollback:
+      type: object
+      additionalProperties: false
+      properties:
+        toVersionNo:
+          type: integer
+        reason:
+          type: string
+      required:
+      - toVersionNo
+    ConfigDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        approve:
+          type: boolean
+        reason:
+          type: string
+      required:
+      - expectedVersion
+      - approve
     RouteRequest:
       type: object
       additionalProperties: false
@@ -1417,6 +1577,8 @@ components:
 x-permissions:
   vocabulary:
   - m39:cell_operate
+  - m39:config_approve
+  - m39:config_manage
   - m39:fleet_read
   - m39:health_report
   - m39:migration_approve
@@ -1432,6 +1594,7 @@ x-permissions:
   - m39:tenant_approve
   - m39:tenant_request
   checker:
+  - m39:config_approve
   - m39:migration_approve
   - m39:qualify_complete
   - m39:release_approve

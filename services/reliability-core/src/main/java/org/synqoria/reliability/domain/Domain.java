@@ -24,9 +24,10 @@ public final class Domain {
   public static final String SERVICE_MANAGE="m40:service_manage", SIGNAL_REPORT="m40:signal_report", HEALTH_READ="m40:health_read", TELEMETRY_INGEST="m40:telemetry_ingest", TELEMETRY_READ="m40:telemetry_read",
    INCIDENT_MANAGE="m40:incident_manage", INCIDENT_VERIFY="m40:incident_verify", BACKUP_RECORD="m40:backup_record", BACKUP_VERIFY="m40:backup_verify", BACKUP_READ="m40:backup_read",
    RECOVERY_PLAN="m40:recovery_plan", RECOVERY_AUTHORIZE="m40:recovery_authorize", RECOVERY_OPERATE="m40:recovery_operate", RECOVERY_VALIDATE="m40:recovery_validate",
-   REOPEN_APPROVE="m40:reopen_approve", RECOVERY_READ="m40:recovery_read";
+   REOPEN_APPROVE="m40:reopen_approve", RECOVERY_READ="m40:recovery_read",
+   POLICY_MANAGE="m40:policy_manage", POLICY_APPROVE="m40:policy_approve";
   public static final Set<String> ALL=Set.of(SERVICE_MANAGE,SIGNAL_REPORT,HEALTH_READ,TELEMETRY_INGEST,TELEMETRY_READ,INCIDENT_MANAGE,INCIDENT_VERIFY,BACKUP_RECORD,BACKUP_VERIFY,BACKUP_READ,
-   RECOVERY_PLAN,RECOVERY_AUTHORIZE,RECOVERY_OPERATE,RECOVERY_VALIDATE,REOPEN_APPROVE,RECOVERY_READ);
+   RECOVERY_PLAN,RECOVERY_AUTHORIZE,RECOVERY_OPERATE,RECOVERY_VALIDATE,REOPEN_APPROVE,RECOVERY_READ,POLICY_MANAGE,POLICY_APPROVE);
  }
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
   public Actor{grants=Set.copyOf(grants);}

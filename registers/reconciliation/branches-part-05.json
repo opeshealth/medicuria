@@ -1,0 +1,92 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 32,
+  "end": 40,
+  "results": [
+    {
+      "branch": "work/chatgpt-m40-complete-kms-objectlock-restore-chain-2026-11-07",
+      "sha": "5ed8be9b4219d21ac0f3629ef3ae22aaa8527d6c",
+      "ahead": 0,
+      "behind": 120,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m40-kms-data-key-envelope-2026-11-07",
+      "sha": "dcdd9ff26a86b446a1ab1de66bda7281362d3b64",
+      "ahead": 0,
+      "behind": 148,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m40-offsite-object-lock-2026-11-07",
+      "sha": "60a4b7ff8d8957c05ec852ab26beebb5db16828e",
+      "ahead": 0,
+      "behind": 170,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m40-real-disposable-postgres18-pitr-2026-11-07",
+      "sha": "90f64bdf948cb9d176d503279297d2164c7bb9b4",
+      "ahead": 0,
+      "behind": 217,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-ops001-canonical-lock-ci-2026-11-07",
+      "sha": "28eb3f841b30f7499a96fd345d9aa6e009837735",
+      "ahead": 0,
+      "behind": 231,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-p03-verified-oidc-session-2026-11-07",
+      "sha": "15f276a5c7c614a27e18555417c619aec869a43e",
+      "ahead": 0,
+      "behind": 335,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-p03-verified-session-route-2026-11-07",
+      "sha": "3be8b65d84d353c4afaeb9021b0917bebc203f3a",
+      "ahead": 0,
+      "behind": 322,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude2-m23-completion-2026-11-08",
+      "sha": "bf632c31d1557f20a6767cd5832afbdf7ff1a468",
+      "ahead": 1,
+      "behind": 91,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/five-operational-integrations-ci.yml",
+          "status": "modified",
+          "branchBlob": "2a50ac4eedca2152070c6042379ef01a6924e3ef",
+          "mainBlob": "8f14ac2504966e63cf392053a5f1b29ddf49c016"
+        },
+        {
+          "path": "services/operations-core/db/migration/V017__m23_parts_usage.sql",
+          "status": "added",
+          "branchBlob": "00c53662efb1258fbc58d87bed026872037f67f3",
+          "mainBlob": null
+        }
+      ],
+      "identicalCount": 3
+    }
+  ]
+}

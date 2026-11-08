@@ -44,8 +44,7 @@ class SchedulingConcurrencyIsolationIntegrationTest{
    "THEN CREATE ROLE synqoria_schedule_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm02-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_schedule CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m02_resource_appointments.sql","V002__m02_rescheduling_transition.sql","V003__m02_appointment_safety_and_audit.sql"))
-    s.execute(Files.readString(Path.of("db","migration",f)));
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("synqoria_schedule_runtime","m02-ci-only");
   store=new SchedulingStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_schedule_runtime");

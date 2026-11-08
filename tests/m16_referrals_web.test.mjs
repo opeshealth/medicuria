@@ -32,3 +32,37 @@ test("M16 client consumes live APIs and cannot synthesize operational records",(
  assert.ok(client.includes('credentials:"same-origin"'));
  assert.ok(!ui.includes("mockData"));assert.ok(!ui.includes("fakePatient"));
 });
+const U="16200000-0000-4000-8000-000000000001";
+test("M16 BFF allow-lists detail, page, links, escalations, ack and withdraw routes only",async()=>{
+ const {validSegments,policy,upstreamRoute}=await import("../apps/web/lib/referrals/proxy-policy.ts");
+ for(const r of ["list","page","detail/"+U,"history/"+U,"links/"+U,"escalations/"+U])assert.ok(policy("GET",r),r);
+ for(const r of ["create","link/"+U,"escalate/"+U,"ack/"+U,"action/"+U+"/withdraw","action/"+U+"/cancel"])assert.ok(policy("POST",r),r);
+ for(const r of ["detail/x","admin/"+U,"action/"+U+"/delete","ack/"+U+"/x","proofs"])assert.ok(!policy("POST",r)&&!policy("GET",r),r);
+ assert.ok(!policy("GET","link/"+U));assert.ok(!policy("POST","detail/"+U));
+ const b="/api/v1/referrals/";
+ assert.equal(upstreamRoute("detail/"+U),b+U);
+ assert.equal(upstreamRoute("page"),b+"page");
+ assert.equal(upstreamRoute("links/"+U),b+U+"/links");
+ assert.equal(upstreamRoute("link/"+U),b+U+"/links");
+ assert.equal(upstreamRoute("escalate/"+U),b+U+"/escalations");
+ assert.equal(upstreamRoute("escalations/"+U),b+U+"/escalations");
+ assert.equal(upstreamRoute("ack/"+U),b+"escalations/"+U+"/acknowledge");
+ assert.equal(upstreamRoute("action/"+U+"/withdraw"),b+U+"/withdraw");
+ assert.equal(upstreamRoute("nope"),null);
+ assert.ok(validSegments(["ack",U]));assert.ok(!validSegments(["a","b","c","d"]));assert.ok(!validSegments(["../x"]));
+});
+test("M16 BFF validates status, limit and cursor query with no pass-through",async()=>{
+ const {scopedQuery}=await import("../apps/web/lib/referrals/proxy-policy.ts");
+ const q=s=>scopedQuery("GET",new URLSearchParams(s));
+ assert.equal(q("status=DRAFT&limit=50").get("status"),"DRAFT");
+ assert.equal(q("limit=50").get("limit"),"50");
+ assert.equal(q("after="+"A".repeat(30)).get("after"),"A".repeat(30));
+ for(const bad of ["status=BOGUS","status=draft","limit=0","limit=101","after=short","after=a%20b","patient=1","status=DRAFT&status=SENT"])assert.equal(q(bad),null,bad);
+ assert.equal(scopedQuery("POST",new URLSearchParams("status=DRAFT")),null);
+ assert.equal(scopedQuery("POST",new URLSearchParams()).size,0);
+});
+test("M16 workbench wires detail, paging, status filter, links, escalations and withdraw bilingually",()=>{
+ const ui=read(root+"components/referrals/ReferralWorkbench.tsx");
+ for(const s of ['"GET","page"','"detail/"','"escalations/"','"link/"','"escalate/"','"ack/"','/withdraw','query.status=filter','Charger plus','Retirer la référence','Aucune escalade.','role="alert"','role="status"'])assert.ok(ui.includes(s),s);
+ assert.ok(!ui.includes("proof_id")&&!ui.includes("consent_proof_id"));
+});

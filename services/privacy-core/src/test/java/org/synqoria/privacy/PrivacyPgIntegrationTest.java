@@ -51,6 +51,7 @@ class PrivacyPgIntegrationTest {
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    s.execute(Files.readString(Path.of("db","migration","V001__m32_consent_privacy_governance.sql")));
    s.execute(Files.readString(Path.of("db","migration","V002__m32_evidence_revocation_advisory_fence.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V003__m32_retention_erasure_legal_hold.sql")));
   }
   var runtime=ds("synqoria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -128,7 +129,7 @@ class PrivacyPgIntegrationTest {
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM synqoria_privacy.outbox",Integer.class));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE synqoria_privacy.audit_events SET action='REWRITE'"));
-  assertEquals(7,admin.queryForObject(
+  assertEquals(10,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='synqoria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -174,6 +175,70 @@ class PrivacyPgIntegrationTest {
    "UPDATE synqoria_privacy.privacy_cases SET reason='ALTERED' WHERE id=?",id));
   assertEquals("invalid_transition",assertThrows(Problem.class,()->
    store.closeCase(reviewCase,key(),id,new Decision(2,true,"RESOLVED"))).code());
+ }
+ private UUID activePolicy(String cls,int days){
+  var made=store.createPolicy(a(CREATOR,"m32:retention_manage"),key(),
+   new RetentionPolicy(cls,days,"ERASE","CONFIGURED-POLICY-REF-1"));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.activatePolicy(
+   a(CREATOR,"m32:retention_review"),key(),rid(made),new Version(1))).code());
+  store.activatePolicy(a(CHECKER,"m32:retention_review"),key(),rid(made),new Version(1));
+  return rid(made);
+ }
+ private static final Instant LONG_AGO=Instant.now().minus(Duration.ofDays(4000));
+ @Test void erasureNeedsActivePolicyRetentionElapsedIndependentReviewAndNoHold(){
+  Actor req=a(CREATOR,"m32:erasure_request"),rev=a(CHECKER,"m32:erasure_review"),
+   ful=a(APPROVER,"m32:erasure_fulfil");
+  assertEquals("retention_policy_required",assertThrows(Problem.class,()->
+   store.requestErasure(req,key(),new ErasureRequest(SUBJECT,"NOTES",LONG_AGO))).code());
+  UUID policy=activePolicy("NOTES",30);
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_privacy.retention_policies SET retention_days=0 WHERE id=?",policy));
+  // second active policy for same class is rejected by the database
+  var dup=store.createPolicy(a(CREATOR,"m32:retention_manage"),key(),
+   new RetentionPolicy("NOTES",1,"ERASE","OTHER-REF"));
+  assertThrows(DataAccessException.class,()->store.activatePolicy(
+   a(CHECKER,"m32:retention_review"),key(),rid(dup),new Version(1)));
+  // retention still running
+  var early=store.requestErasure(req,key(),new ErasureRequest(SUBJECT,"NOTES",Instant.now().minus(Duration.ofDays(2))));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.reviewErasure(
+   a(CREATOR,"m32:erasure_review"),key(),rid(early),new Decision(1,true,"APPROVED"))).code());
+  assertEquals("retention_period_running",assertThrows(Problem.class,()->
+   store.reviewErasure(rev,key(),rid(early),new Decision(1,true,"APPROVED"))).code());
+  assertEquals("DENIED",body(store.reviewErasure(rev,key(),rid(early),new Decision(1,false,"RETENTION_RUNNING"))).get("status"));
+  // eligible request blocked by hold, then approved after independent release
+  var ok=store.requestErasure(req,key(),new ErasureRequest(SUBJECT,"NOTES",LONG_AGO));
+  var hold=store.placeHold(a(CREATOR,"m32:hold_manage"),key(),
+   new LegalHold(SUBJECT,null,"LITIGATION","CONFIGURED-HOLD-REF"));
+  assertEquals("legal_hold_active",assertThrows(Problem.class,()->
+   store.reviewErasure(rev,key(),rid(ok),new Decision(1,true,"APPROVED"))).code());
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.releaseHold(
+   a(CREATOR,"m32:hold_manage"),key(),rid(hold),new Version(1))).code());
+  store.releaseHold(a(CHECKER,"m32:hold_manage"),key(),rid(hold),new Version(1));
+  var approved=store.reviewErasure(rev,key(),rid(ok),new Decision(1,true,"APPROVED"));
+  assertEquals("APPROVED",body(approved).get("status"));
+  // hold placed after approval blocks fulfilment
+  var hold2=store.placeHold(a(CREATOR,"m32:hold_manage"),key(),new LegalHold(SUBJECT,"NOTES","DISPUTE","CONFIGURED-HOLD-REF"));
+  assertEquals("legal_hold_active",assertThrows(Problem.class,()->
+   store.fulfilErasure(ful,key(),rid(ok),new Fulfilment(2,"OWNER-MODULE-RECEIPT-1"))).code());
+  store.releaseHold(a(CHECKER,"m32:hold_manage"),key(),rid(hold2),new Version(1));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.fulfilErasure(
+   a(CREATOR,"m32:erasure_fulfil"),key(),rid(ok),new Fulfilment(2,"OWNER-MODULE-RECEIPT-1"))).code());
+  assertEquals("FULFILLED",body(store.fulfilErasure(ful,key(),rid(ok),new Fulfilment(2,"OWNER-MODULE-RECEIPT-1"))).get("status"));
+  assertEquals("invalid_transition",assertThrows(Problem.class,()->
+   store.fulfilErasure(ful,key(),rid(ok),new Fulfilment(3,"OWNER-MODULE-RECEIPT-1"))).code());
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_privacy.erasure_requests SET status='REQUESTED',version=version+1 WHERE id=?",rid(ok)));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "DELETE FROM synqoria_privacy.legal_holds WHERE id=?",rid(hold)));
+  // retiring the policy then requesting again fails closed; other facility sees nothing
+  store.retirePolicy(a(CHECKER,"m32:retention_review"),key(),policy,new Version(2));
+  assertEquals("retention_policy_required",assertThrows(Problem.class,()->
+   store.requestErasure(req,key(),new ErasureRequest(SUBJECT,"NOTES",LONG_AGO))).code());
+  var other=new Actor(CREATOR,CELL,UUID.randomUUID(),Set.of("m32:read"));
+  assertTrue(store.listing(other,"erasure_requests",20).isEmpty());
+  assertEquals(2,store.listing(a(CREATOR,"m32:read"),"erasure_requests",20).size());
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.requestErasure(a(CREATOR,"m32:read"),key(),new ErasureRequest(SUBJECT,"NOTES",LONG_AGO))).code());
  }
  @Test void commandIdempotencyAndCrossFacilityCannotLeak(){
   UUID cmd=key();

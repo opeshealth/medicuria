@@ -3,10 +3,10 @@
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
 const GET_ROUTES = [
- "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "exports"
+ "freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${uuid}`, "exports", "suppression-policies"
 ].map(re);
 const POST_ROUTES = [
- `reports/${uuid}/runs`, `runs/${uuid}/exports`, `exports/${uuid}/decision`, `exports/${uuid}/download`, "runs/process"
+ `reports/${uuid}/runs`, `runs/${uuid}/exports`, `exports/${uuid}/decision`, `exports/${uuid}/download`, "runs/process", "suppression-policies", `suppression-policies/${uuid}/decision`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

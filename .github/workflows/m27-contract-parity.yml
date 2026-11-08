@@ -1,0 +1,22 @@
+name: M27 mortuary OpenAPI / controller / workbench parity (source contract, not acceptance)
+on:
+  pull_request:
+    paths:
+      - 'contracts/openapi/synqoria-m27-mortuary-v1.yaml'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/mortuary/**'
+      - 'apps/web/components/MortuaryWorkbench.tsx'
+      - 'tests/test_m27_mortuary_contract.py'
+      - '.github/workflows/m27-contract-parity.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install pyyaml
+      - run: python -m unittest tests.test_m27_mortuary_contract -v

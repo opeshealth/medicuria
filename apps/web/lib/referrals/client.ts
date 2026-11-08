@@ -4,7 +4,10 @@ export const hex=/^[0-9a-f]{64}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
 export type Row={id:string;patient_ref:string;recipient_facility:string;reason_code:string;
  summary_sha256:string;status:string;version:number;created_at:string;updated_at:string};
-export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string};
+export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code?:string|null};
+export type Detail=Row&{link:{encounter_ref:string|null;appointment_ref:string|null;linked_at:string}|null;openEscalations:number;lastTransitionReason:string|null};
+export type Escalation={id:string;level:string;reason_code:string;raised_by:string;raised_at:string;acknowledged_by:string|null;acknowledged_at:string|null};
+export type Page={items:Row[];nextCursor?:string};
 function csrf(){
  if(typeof document==="undefined")return "";
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));

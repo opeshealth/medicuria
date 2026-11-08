@@ -8,6 +8,7 @@ export const MAX_FIELDS = 40;
 export const ROUTES = {
  submitBatch: { method: "POST", path: "/sync/batches" },
  cursor: { method: "GET", path: "/devices/{id}/cursor" },
+ batchReceipt: { method: "GET", path: "/sync/batches/{id}/receipt" },
  contracts: { method: "GET", path: "/contracts" },
  heads: { method: "GET", path: "/heads" },
  conflicts: { method: "GET", path: "/conflicts" },
