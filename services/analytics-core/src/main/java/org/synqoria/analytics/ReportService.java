@@ -205,8 +205,9 @@ public class ReportService {
  public Reply schedule(Actor a,UUID cmd,UUID reportId,ScheduleRequest r){
   a.require(Perm.SCHEDULE_MANAGE);
   return db.command(a,cmd,"SCHEDULE|"+reportId,r,()->{
-   Map<String,Object> rep=db.rows("SELECT status FROM synqoria_analytics.report_definitions WHERE id=?",reportId).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   Map<String,Object> rep=report(reportId);
    if(!"APPROVED".equals(rep.get("status")))throw new Violation("report_not_approved");
+   a.require((String)rep.get("requiredPermission"));
    if(r==null||r.everyMinutes()<15||r.everyMinutes()>44640||r.lookbackDays()<1||r.lookbackDays()>800)throw new Violation("invalid_schedule");
    db.jdbc.update("INSERT INTO synqoria_analytics.schedules(id,cell_id,facility_id,report_id,every_minutes,lookback_days,next_run_at,enabled,created_by) VALUES (?,?,?,?,?,?,?,true,?) "+
     "ON CONFLICT (cell_id,facility_id,report_id) DO UPDATE SET every_minutes=EXCLUDED.every_minutes,lookback_days=EXCLUDED.lookback_days,next_run_at=EXCLUDED.next_run_at,enabled=true",
@@ -220,7 +221,14 @@ public class ReportService {
   a.require(Perm.SCHEDULE_MANAGE);
   return db.command(a,cmd,"SCHEDULE_DUE",m(),()->{
    Instant now=db.clock.instant();int n=0;
-   for(Map<String,Object> s:db.rows("SELECT * FROM synqoria_analytics.schedules WHERE enabled AND next_run_at<=? ORDER BY next_run_at,id LIMIT 50 FOR UPDATE SKIP LOCKED",Timestamp.from(now))){
+   String[] grants=a.grants().toArray(String[]::new);
+   for(Map<String,Object> s:db.rows("""
+    SELECT s.* FROM synqoria_analytics.schedules s
+    JOIN synqoria_analytics.report_definitions d
+     ON d.id=s.report_id AND d.cell_id=s.cell_id AND d.facility_id=s.facility_id
+    WHERE s.enabled AND s.next_run_at<=? AND d.required_permission=ANY(?)
+    ORDER BY s.next_run_at,s.id LIMIT 50 FOR UPDATE OF s SKIP LOCKED
+    """,Timestamp.from(now),grants)){
     Map<String,Object> rep=report((UUID)s.get("reportId"));
     if(!"APPROVED".equals(rep.get("status"))){db.jdbc.update("UPDATE synqoria_analytics.schedules SET enabled=false WHERE id=?",s.get("id"));continue;}
     LocalDate to=LocalDate.ofInstant(now,db.zone).minusDays(1),from=to.minusDays(((Number)s.get("lookbackDays")).longValue()-1);
