@@ -22,6 +22,7 @@ import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
+import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
@@ -132,6 +133,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
   if(screenId==="M31-S01")redirect("/hospital-documents");
   if(screenId==="M31-S03")redirect("/ui/printables");
+  if(screenId==="M01-S01"||screenId==="M01-S03")return <><ClinicalReadWorkspace screenId={screenId as LiveScreenId}/><PatientIdentityPanel screen={screenId}/></>;
   return <ClinicalReadWorkspace screenId={screenId as LiveScreenId}/>;
  }
  // Do not map arbitrary UI prototypes to unreviewed API mutations.
