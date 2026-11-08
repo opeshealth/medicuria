@@ -25,6 +25,7 @@ public final class ModuleCatalog {
     case "M21:SUPPLIER" -> "SUPPLIER_DRAFT";
     case "M22:STOCK_REQUEST" -> "STOCK_REQUESTED";
     case "M23:WORK_ORDER" -> "WORK_DRAFT";
+    case "M23:FACILITY_REQUEST" -> "FACILITY_REQUESTED";
     case "M25:VEHICLE" -> "VEHICLE_REGISTERED";
     case "M29:SERVICE" -> "SERVICE_DRAFT";
     case "M31:DOCUMENT" -> "DOCUMENT_DRAFT";
@@ -67,7 +68,7 @@ public final class ModuleCatalog {
     s("STOCK_APPROVED","FULFIL_REQUEST","STOCK_FULFILLED","m22:issue"),
     s("STOCK_REQUESTED","CANCEL_REQUEST","STOCK_CANCELLED","m22:reserve"))));
   add(all,new Module("M23","Assets & Biomedical Maintenance","REGISTERED",screens("M23",5),
-   Set.of("ASSET","WORK_ORDER"),Set.of("title","serial","manufacturer","model","serviceRef","locationRef","safetyClass","description","assetRef","technicianRef","workOrderRef","inspectionRef","conditionCode","dueAt"),
+   Set.of("ASSET","WORK_ORDER","FACILITY_REQUEST"),Set.of("disposalRef","disposalMethod","requestCategory","title","serial","manufacturer","model","serviceRef","locationRef","safetyClass","description","assetRef","technicianRef","workOrderRef","inspectionRef","conditionCode","dueAt"),
    List.of(proof("REGISTERED","COMMISSION","COMMISSIONED","m23:commission","biomed_inspection"),
     s("COMMISSIONED","ACTIVATE","ACTIVE","m23:activate"),
     s("ACTIVE","TAKE_OFFLINE","MAINTENANCE","m23:maintenance"),
@@ -77,7 +78,14 @@ public final class ModuleCatalog {
     s("WORK_DRAFT","OPEN_WORK","WORK_OPEN","m23:maintenance"),
     s("WORK_OPEN","ASSIGN_WORK","WORK_ASSIGNED","m23:maintenance"),
     proof("WORK_ASSIGNED","COMPLETE_WORK","WORK_COMPLETE_PENDING_VERIFICATION","m23:maintenance","biomed_inspection"),
-    checkedProof("WORK_COMPLETE_PENDING_VERIFICATION","VERIFY_WORK","WORK_VERIFIED","m23:return","calibration_safe"))));
+    checkedProof("WORK_COMPLETE_PENDING_VERIFICATION","VERIFY_WORK","WORK_VERIFIED","m23:return","calibration_safe"),
+    s("FACILITY_REQUESTED","TRIAGE_REQUEST","FACILITY_TRIAGED","m23:maintenance"),
+    s("FACILITY_TRIAGED","ASSIGN_REQUEST","FACILITY_ASSIGNED","m23:maintenance"),
+    s("FACILITY_ASSIGNED","RESOLVE_REQUEST","FACILITY_RESOLVED","m23:maintenance"),
+    check("FACILITY_RESOLVED","CLOSE_REQUEST","FACILITY_CLOSED","m23:maintenance"),
+    s("FACILITY_RESOLVED","REOPEN_REQUEST","FACILITY_ASSIGNED","m23:maintenance"),
+    s("FACILITY_REQUESTED","CANCEL_REQUEST","FACILITY_CANCELLED","m23:maintenance"),
+    s("FACILITY_TRIAGED","CANCEL_REQUEST","FACILITY_CANCELLED","m23:maintenance"))));
   add(all,new Module("M25","Transport & Ambulances","REQUESTED",screens("M25",5),
    Set.of("TRIP","VEHICLE"),Set.of("title","vehicleRef","driverRef","originRef","destinationRef","requestPriority","description","handoverRef","plate","inspectionRef","capacity","vehicleType","transferKind","consentRef","receivingFacilityRef"),
    List.of(proof("REQUESTED","ASSIGN","ASSIGNED","m25:assign","vehicle_driver_qualified"),

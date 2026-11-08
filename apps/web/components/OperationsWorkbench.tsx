@@ -35,12 +35,14 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("bin","Storage bin"),D("unit","Stock unit"),D("quantity","Requested quantity","number"),
   D("receiptRef","Verified goods receipt"),D("issueRef","Stock issue reference"),D("warehouseRef","Warehouse reference"),
   D("requestedByRef","Requester reference"),D("adjustmentReason","Count adjustment reason"),D("description","Details")]},
- M23:{recordTypes:["ASSET","WORK_ORDER"],fields:[
+ M23:{recordTypes:["ASSET","WORK_ORDER","FACILITY_REQUEST"],fields:[
   D("title","Asset / work order","text",true),D("serial","Serial number"),D("manufacturer","Manufacturer"),
   D("model","Equipment model"),D("serviceRef","Service identifier"),D("locationRef","Facility location"),
   D("safetyClass","Biomedical safety class"),D("assetRef","Asset UUID"),D("technicianRef","Assigned technician (workforce member UUID on shift)"),
   D("workOrderRef","Work order reference"),D("inspectionRef","Independent inspection"),D("conditionCode","Condition"),
-  D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes")]},
+  D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes"),
+  D("requestCategory","Facility category (ELECTRICAL, PLUMBING, HVAC, MEDICAL_GAS, STRUCTURAL, CLEANING, OTHER)"),
+  D("disposalRef","Disposal evidence reference"),D("disposalMethod","Disposal method (SCRAP, RECYCLE, DONATE, RETURN_TO_SUPPLIER, TRANSFER)")]},
  M25:{recordTypes:["TRIP","VEHICLE"],fields:[
   D("title","Transport request / vehicle","text",true),D("vehicleRef","Qualified vehicle UUID"),
   D("driverRef","Driver identifier"),D("originRef","Origin facility/location"),
