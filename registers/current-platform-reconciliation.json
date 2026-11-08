@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:27:31+00:00",
-  "mainShaInspected": "0ec4971ff6beac0b3c10e80e9c7a2e893f79cf2e",
+  "generatedAtUtc": "2026-11-08T09:33:22+00:00",
+  "mainShaInspected": "a5b540bd35d7efaff44a7068f15e76e9ed9aa286",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 9
+    "openPrs": 10
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 281,
       "title": "M33: screens S01/S02/S04/S06 and break-glass review (S07/G-S09)",
-      "head": "f009fe571502e6389ea982e69b99f6b3ed943f8d",
+      "head": "06fb22f7c994a77074c000fb8d867094e5dc2126",
       "branch": "work/claude3-m33-screens-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -245,7 +245,7 @@
     {
       "number": 284,
       "title": "M15: blood bank and transfusion build (V090)",
-      "head": "c07046ddc21b0eb1a44f2288738c196261061679",
+      "head": "cc91e81a7b08beb9b4dc48c3795edd95f45eed60",
       "branch": "work/claude3-m15-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -295,6 +295,14 @@
       "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
       "head": "561a6456640c6131a613c6029b6ae515b3982244",
       "branch": "work/claude3-shared-conflicts-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 296,
+      "title": "fix(M23): remove duplicate transition controls under dedicated S02/S04/S05 panel",
+      "head": "2c77e9f68704c3e3bf3686468d62dc1a3153b28d",
+      "branch": "w/m23-dedupe",
       "base": "main",
       "draft": false
     }
