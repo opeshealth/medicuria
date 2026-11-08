@@ -1,0 +1,258 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
+import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
+import styles from "./blood-bank.module.css";
+export const SCREEN_IDS=["M15-S01","M15-S02","M15-S03","M15-S04","M15-S05","M15-S06"] as const;
+export type Screen=typeof SCREEN_IDS[number];
+type Locale="en"|"fr";
+const screens:{id:Screen;en:string;fr:string}[]=[
+ {id:"M15-S01",en:"Blood unit inventory",fr:"Inventaire des unites de sang"},
+ {id:"M15-S02",en:"Blood unit intake and screening",fr:"Reception et depistage des unites"},
+ {id:"M15-S03",en:"Compatibility and reservation",fr:"Compatibilite et reservation"},
+ {id:"M15-S04",en:"Blood unit issue and return",fr:"Delivrance et retour des unites"},
+ {id:"M15-S05",en:"Bedside transfusion verification",fr:"Verification transfusionnelle au chevet"},
+ {id:"M15-S06",en:"Transfusion monitoring and reaction",fr:"Surveillance transfusionnelle et reaction"}
+];
+const d={
+ en:{language:"Language",refresh:"Refresh",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access blood bank records.",
+  unavailable:"Blood bank service unavailable.",empty:"No blood units match this view.",select:"Open blood unit",state:"State",all:"All states",
+  unit:"Unit",product:"Product",group:"Group",expiry:"Expires",expired:"EXPIRED",storage:"Storage",version:"Version",
+  warning:"Compatibility, screening and storage rules are loaded by an independent transfusion-service authority. Nothing is assumed here: with no approved rule the action is blocked.",
+  notConfigured:"Not configured: the following approved data is empty, so the related actions are blocked: ",
+  storageRules:"approved storage locations",screeningRules:"screening rules",compatRules:"compatibility rules",
+  intake:"Register received unit",unitRef:"Unit identifier",productCode:"Product code",groupCode:"Unit group code",origin:"Origin reference",
+  collected:"Collection time (optional)",expires:"Expiry time",results:"Screening results (one per line: TEST=RESULT)",
+  submitIntake:"Register unit",addResults:"Record screening results",review:"Submit screening review",reviewStorage:"Approved storage code",
+  quarantine:"Quarantine",discard:"Discard unit",reason:"Reason code",
+  patient:"Patient UUID (verified)",request:"Request reference",reserve:"Reserve compatible unit",release:"Release reservation",
+  receiver:"Receiving staff UUID (independent, on shift)",transport:"Transport reference",issue:"Issue unit",condition:"Return condition code",
+  returnUnit:"Record unit return",returnReview:"Review returned unit",disposition:"Disposition",backToStock:"Return to stock",
+  scannedUnit:"Scanned unit identifier",scannedPatient:"Scanned patient UUID",check:"Record bedside check",administer:"Confirm checks and start transfusion",
+  checks:"Independent bedside checks passed",needTwo:"Two different staff members must each pass the check before administration.",
+  mismatch:"STOP. Patient or unit identity does not match. Do not transfuse. The mismatch has been recorded and escalated.",
+  obsCode:"Observation code",obsRef:"Observation record reference",observe:"Record observation",reaction:"Report reaction",
+  reviewReaction:"Record independent reaction review",complete:"Complete transfusion",reactionOpen:"A reaction is open and escalated; completion is blocked until independently reviewed.",
+  timeline:"Transfusion timeline",trace:"Patient and unit trace",noEvents:"No events yet.",noSelection:"Select a unit first.",
+  invalid:"Check the highlighted values: references use letters, digits and . _ : / -; patient and staff IDs are UUIDs.",
+  confirmDiscard:"Discard this unit? This cannot be undone.",confirmQuarantine:"Quarantine this unit?",confirmAdminister:"Confirm both identity checks passed and start the transfusion?",
+  confirmReaction:"Report a transfusion reaction? This escalates immediately.",confirmReturn:"Record this unit as returned?",
+  success:"Saved.",denied:"Not done: ",reservation:"Reservation",status:"Status",stale:"This unit changed. Refreshed; review and retry.",
+  footer:"Built at the product owner direction on an unknown source (Issue 71). Not approved for clinical use until the independent review and transfusion-service sign-off."},
+ fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitaliere requise.",forbidden:"Votre role ne permet pas d'acceder a la banque de sang.",
+  unavailable:"Service de banque de sang indisponible.",empty:"Aucune unite pour cette vue.",select:"Ouvrir l'unite",state:"Etat",all:"Tous les etats",
+  unit:"Unite",product:"Produit",group:"Groupe",expiry:"Expire",expired:"EXPIREE",storage:"Stockage",version:"Version",
+  warning:"Les regles de compatibilite, de depistage et de stockage sont chargees par une autorite independante du service de transfusion. Rien n'est suppose ici : sans regle approuvee, l'action est bloquee.",
+  notConfigured:"Non configure : les donnees approuvees suivantes sont vides, les actions liees sont bloquees : ",
+  storageRules:"lieux de stockage approuves",screeningRules:"regles de depistage",compatRules:"regles de compatibilite",
+  intake:"Enregistrer une unite recue",unitRef:"Identifiant de l'unite",productCode:"Code du produit",groupCode:"Code du groupe de l'unite",origin:"Reference d'origine",
+  collected:"Heure de prelevement (facultatif)",expires:"Heure d'expiration",results:"Resultats de depistage (un par ligne : TEST=RESULTAT)",
+  submitIntake:"Enregistrer l'unite",addResults:"Enregistrer les resultats",review:"Soumettre la revue de depistage",reviewStorage:"Code de stockage approuve",
+  quarantine:"Mettre en quarantaine",discard:"Eliminer l'unite",reason:"Code du motif",
+  patient:"UUID du patient (verifie)",request:"Reference de la demande",reserve:"Reserver l'unite compatible",release:"Liberer la reservation",
+  receiver:"UUID du receveur (independant, en service)",transport:"Reference de transport",issue:"Delivrer l'unite",condition:"Code de l'etat au retour",
+  returnUnit:"Enregistrer le retour",returnReview:"Revoir l'unite retournee",disposition:"Decision",backToStock:"Remettre en stock",
+  scannedUnit:"Identifiant d'unite scanne",scannedPatient:"UUID patient scanne",check:"Enregistrer le controle au chevet",administer:"Confirmer les controles et debuter la transfusion",
+  checks:"Controles independants reussis",needTwo:"Deux membres du personnel differents doivent chacun reussir le controle avant l'administration.",
+  mismatch:"STOP. L'identite du patient ou de l'unite ne correspond pas. Ne pas transfuser. L'ecart est enregistre et escalade.",
+  obsCode:"Code d'observation",obsRef:"Reference de l'observation",observe:"Enregistrer l'observation",reaction:"Signaler une reaction",
+  reviewReaction:"Enregistrer la revue independante de la reaction",complete:"Terminer la transfusion",reactionOpen:"Une reaction est ouverte et escaladee ; la fin est bloquee jusqu'a la revue independante.",
+  timeline:"Chronologie de la transfusion",trace:"Tracabilite patient et unite",noEvents:"Aucun evenement.",noSelection:"Choisissez d'abord une unite.",
+  invalid:"Verifiez les valeurs : references en lettres, chiffres et . _ : / - ; identifiants patient et personnel en UUID.",
+  confirmDiscard:"Eliminer cette unite ? Action irreversible.",confirmQuarantine:"Mettre cette unite en quarantaine ?",confirmAdminister:"Confirmer que les deux controles d'identite sont reussis et debuter la transfusion ?",
+  confirmReaction:"Signaler une reaction transfusionnelle ? Escalade immediate.",confirmReturn:"Enregistrer cette unite comme retournee ?",
+  success:"Enregistre.",denied:"Non effectue : ",reservation:"Reservation",status:"Statut",stale:"Cette unite a change. Actualisee ; verifiez et reessayez.",
+  footer:"Realise sur directive du proprietaire du produit a partir d'une source inconnue (point 71). Non approuve pour l'usage clinique avant la revue independante et la validation du service de transfusion."}
+} as const;
+const reasons:Record<string,{en:string;fr:string}>={
+ screening_policy_not_configured:{en:"No approved screening rule is configured for this product.",fr:"Aucune regle de depistage approuvee pour ce produit."},
+ compatibility_policy_not_configured:{en:"No approved compatibility rule is configured.",fr:"Aucune regle de compatibilite approuvee."},
+ storage_policy_not_configured:{en:"No approved storage location is configured.",fr:"Aucun lieu de stockage approuve."},
+ storage_not_approved:{en:"That storage code is not approved.",fr:"Ce code de stockage n'est pas approuve."},
+ incompatible_unit:{en:"This unit is not compatible under the approved rules.",fr:"Unite non compatible selon les regles approuvees."},
+ patient_grouping_evidence_required:{en:"Independent laboratory grouping evidence is required.",fr:"Une preuve de groupage du laboratoire est requise."},
+ crossmatch_evidence_required:{en:"Independent crossmatch evidence is required.",fr:"Une preuve d'epreuve de compatibilite est requise."},
+ crossmatch_incompatible:{en:"Crossmatch result is not compatible.",fr:"Resultat d'epreuve non compatible."},
+ maker_checker_denied:{en:"An independent person must perform this step.",fr:"Une personne independante doit realiser cette etape."},
+ bedside_checker_must_be_independent:{en:"A different staff member must perform the second check.",fr:"Un autre membre du personnel doit faire le second controle."},
+ bedside_checks_incomplete:{en:"Two independent passed checks are required.",fr:"Deux controles reussis independants sont requis."},
+ reaction_review_pending:{en:"Open reaction must be reviewed first.",fr:"La reaction ouverte doit d'abord etre revue."},
+ unit_expired:{en:"The unit is expired.",fr:"L'unite est expiree."},
+ stale_version:{en:"This unit changed. Refresh and retry.",fr:"Cette unite a change. Actualisez et reessayez."},
+ evidence_revoked_or_expired:{en:"Laboratory evidence or policy was revoked or expired.",fr:"Preuve ou regle revoquee ou expiree."}
+};
+type Form={unitRef:string;productCode:string;groupCode:string;origin:string;collected:string;expires:string;results:string;storage:string;reason:string;
+ patient:string;request:string;receiver:string;transport:string;condition:string;disposition:string;scannedUnit:string;scannedPatient:string;obsCode:string;obsRef:string};
+const initial:Form={unitRef:"",productCode:"",groupCode:"",origin:"",collected:"",expires:"",results:"",storage:"",reason:"",patient:"",request:"",receiver:"",transport:"",condition:"",disposition:"AVAILABLE",scannedUnit:"",scannedPatient:"",obsCode:"",obsRef:""};
+function Field({label,value,onChange,type}:{label:string;value:string;onChange:(v:string)=>void;type?:string}){
+ return <label className={styles.field}>{label}<input value={value} type={type??"text"} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+function parseResults(text:string){
+ const rows=text.split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{const i=line.indexOf("=");return {testCode:line.slice(0,i).trim(),resultCode:line.slice(i+1).trim()};});
+ return rows.length>0&&rows.length<=64&&rows.every(r=>ref.test(r.testCode)&&ref.test(r.resultCode))?rows:null;
+}
+export function BloodBankWorkbench({screen}:{screen:Screen}){
+ const [lang,setLang]=useState<Locale>("en");const t=d[lang];
+ const [form,setForm]=useState<Form>(initial);
+ const [units,setUnits]=useState<Unit[]>([]);
+ const [policy,setPolicy]=useState<PolicyStatus|null>(null);
+ const [selected,setSelected]=useState<Unit|null>(null);
+ const [screening,setScreening]=useState<Screening[]>([]);
+ const [events,setEvents]=useState<TxEvent[]>([]);
+ const [trace,setTrace]=useState<Trace[]|null>(null);
+ const [filter,setFilter]=useState("");
+ const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[stop,setStop]=useState(false);
+ const change=(k:keyof Form)=>(v:string)=>setForm(s=>({...s,[k]:v}));
+ const current=screens.find(x=>x.id===screen)!;
+ const explain=(code:string)=>reasons[code]?reasons[code][lang]:code.replaceAll("_"," ");
+ const loadDetail=useCallback(async(id:string)=>{
+  const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),api<Trace[]>("GET","trace/"+id)]);
+  setScreening(s.ok?s.data:[]);setEvents(e.ok?e.data:[]);setTrace(tr.ok?tr.data:null);
+ },[]);
+ const refresh=useCallback(async(keepId?:string)=>{
+  const query:Record<string,number|string>={limit:100};
+  if(filter)query.state=filter;
+  const [list,pol]=await Promise.all([api<Unit[]>("GET","units",{query}),api<PolicyStatus>("GET","policy")]);
+  if(list.ok){
+   setUnits(list.data);setPolicy(pol.ok?pol.data:null);
+   const next=list.data.find(x=>x.unitId===keepId);
+   setSelected(next??null);
+   if(next)void loadDetail(next.unitId);
+   setState("ready");
+  }else{
+   setUnits([]);setSelected(null);setNotice(list.error);
+   setState(list.status===401?"signin":list.status===403?"forbidden":"error");
+  }
+ },[filter,loadDetail]);
+ useEffect(()=>{void refresh();},[refresh]);
+ const pick=(u:Unit)=>{setSelected(u);setStop(false);setScreening([]);setEvents([]);setTrace(null);void loadDetail(u.unitId);};
+ const post=async(route:string,body:object,keep?:string)=>{
+  if(busy)return;
+  setBusy(true);setNotice("");setStop(false);
+  try{
+   const r=await api<Unit>("POST",route,{body});
+   if(!r.ok){
+    if(r.error==="bedside_identity_mismatch")setStop(true);
+    else setNotice(t.denied+explain(r.error));
+    if(r.error==="stale_version")setNotice(t.stale);
+    await refresh(keep);return;
+   }
+   setNotice(t.success);await refresh(r.data.unitId);
+  }finally{setBusy(false);}
+ };
+ const act=(action:string,fields:Record<string,unknown>={},confirmText?:string)=>{
+  if(!selected){setNotice(t.noSelection);return;}
+  if(confirmText&&!window.confirm(confirmText))return;
+  void post("action/"+selected.unitId,{action,expectedVersion:selected.version,commandId:crypto.randomUUID(),...fields},selected.unitId);
+ };
+ const invalid=()=>setNotice(t.invalid);
+ const intake=()=>{
+  const r=form.results.trim()?parseResults(form.results):[];
+  if(!ref.test(form.unitRef)||!ref.test(form.productCode)||!/^[A-Za-z0-9_.:/+-]{1,40}$/.test(form.groupCode)||!ref.test(form.origin)||!form.expires||r===null){invalid();return;}
+  void post("receive",{unitRef:form.unitRef,productCode:form.productCode,groupCode:form.groupCode,originRef:form.origin,
+   collectedAt:form.collected?new Date(form.collected).toISOString():null,expiresAt:new Date(form.expires).toISOString(),
+   results:r.length?r:null,commandId:crypto.randomUUID()});
+ };
+ const sel=selected;
+ const res=sel?.reservation;
+ const blocked=policy?[policy.storageLocations===0&&t.storageRules,policy.screeningRules===0&&t.screeningRules,policy.compatibilityRules===0&&t.compatRules].filter(Boolean) as string[]:[];
+ return <section className={styles.root}>
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M15 · {screen}</p><h1>{current[lang]}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Francais</option></select></label></div>
+  <p className={styles.warning} role="note">{t.warning}</p>
+  <nav className={styles.nav} aria-label="Blood bank workstations">{screens.map(s=>
+   <Link key={s.id} href={"/workforce/blood-bank/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} - {s[lang]}</Link>)}</nav>
+  {state==="loading"&&<p role="status">{t.loading}</p>}
+  {state==="signin"&&<p role="alert">{t.signin}</p>}
+  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="ready"&&blocked.length>0&&<p className={styles.warning} role="status">{t.notConfigured}{blocked.join(", ")}</p>}
+  {state==="ready"&&<div className={styles.panel}>
+   <div className={styles.head}><h2>{t.unit}</h2><button type="button" disabled={busy} onClick={()=>void refresh(sel?.unitId)}>{t.refresh}</button></div>
+   <label className={styles.field}>{t.state}<select value={filter} onChange={e=>setFilter(e.target.value)}>
+    <option value="">{t.all}</option>{["RECEIVED","QUARANTINED","AVAILABLE","RESERVED","ISSUED","ADMINISTERED","RETURNED","DISCARDED"].map(x=><option key={x}>{x}</option>)}</select></label>
+   {!units.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th>{t.select}</th><th>{t.state}</th><th>{t.product}</th><th>{t.group}</th><th>{t.expiry}</th><th>{t.storage}</th></tr></thead>
+    <tbody>{units.map(u=><tr key={u.unitId}>
+     <td><button type="button" aria-pressed={sel?.unitId===u.unitId} onClick={()=>pick(u)}>{u.unitRef}</button></td>
+     <td>{u.state}</td><td>{u.productCode}</td><td>{u.groupCode}</td>
+     <td>{new Date(u.expiresAt).toLocaleString(lang)} {u.expired&&<strong>{t.expired}</strong>}</td><td>{u.storageCode??"-"}</td></tr>)}</tbody></table></div>}
+  </div>}
+  {state==="ready"&&sel&&<div className={styles.panel}>
+   <h2>{sel.unitRef} - {sel.state} (v{sel.version})</h2>
+   {res&&<p className={styles.muted}>{t.reservation}: {res.status}; {t.checks}: {res.bedsideChecksPassed}/2{res.reactionOpen?" - "+t.reactionOpen:""}</p>}
+   {screen==="M15-S01"&&<>
+    <div className={styles.actions}>
+     {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}act("QUARANTINE",{reasonCode:form.reason},t.confirmQuarantine);}}>{t.quarantine}</button>}
+     {["RECEIVED","QUARANTINED","AVAILABLE","RETURNED"].includes(sel.state)&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.reason)){invalid();return;}act("DISCARD",{reasonCode:form.reason},t.confirmDiscard);}}>{t.discard}</button>}
+    </div>
+    <Field label={t.reason} value={form.reason} onChange={change("reason")}/>
+    <details className={styles.details}><summary>{t.trace}</summary>
+     {!trace?<p role="status">{t.forbidden}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{trace.map(x=><tr key={x.version}><td>{x.version}</td><td>{x.action}</td><td>{x.fromState??"-"} to {x.toState}</td><td>{new Date(x.occurredAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}
+    </details>
+   </>}
+   {screen==="M15-S02"&&sel.state==="RECEIVED"&&<>
+    <h3>{t.addResults}</h3>
+    {!screening.length?<p role="status">{t.noEvents}</p>:<ul>{screening.map(s=><li key={s.testCode}>{s.testCode} = {s.resultCode}</li>)}</ul>}
+    <label className={styles.field}>{t.results}<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/></label>
+    <div className={styles.actions}>
+     <button type="button" disabled={busy} onClick={()=>{const r=parseResults(form.results);if(!r){invalid();return;}act("RECORD_SCREENING",{results:r});}}>{t.addResults}</button>
+    </div>
+    <Field label={t.reviewStorage} value={form.storage} onChange={change("storage")}/>
+    <button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.storage)){invalid();return;}act("SCREEN_REVIEW",{storageCode:form.storage});}}>{t.review}</button>
+   </>}
+   {screen==="M15-S03"&&<>
+    {sel.state==="AVAILABLE"&&<form onSubmit={e=>{e.preventDefault();if(!uuid.test(form.patient)||!ref.test(form.request)){invalid();return;}act("RESERVE",{patientRef:form.patient,requestRef:form.request});}}>
+     <Field label={t.patient} value={form.patient} onChange={change("patient")}/><Field label={t.request} value={form.request} onChange={change("request")}/>
+     <button type="submit" disabled={busy}>{t.reserve}</button></form>}
+    {sel.state==="RESERVED"&&<button type="button" disabled={busy} onClick={()=>act("RELEASE_RESERVATION")}>{t.release}</button>}
+   </>}
+   {screen==="M15-S04"&&<>
+    {sel.state==="RESERVED"&&<form onSubmit={e=>{e.preventDefault();if(!uuid.test(form.receiver)||!ref.test(form.transport)){invalid();return;}act("ISSUE",{receiverId:form.receiver,transportRef:form.transport});}}>
+     <Field label={t.receiver} value={form.receiver} onChange={change("receiver")}/><Field label={t.transport} value={form.transport} onChange={change("transport")}/>
+     <button type="submit" disabled={busy}>{t.issue}</button></form>}
+    {sel.state==="ISSUED"&&<form onSubmit={e=>{e.preventDefault();if(!ref.test(form.condition)){invalid();return;}act("RETURN",{conditionCode:form.condition},t.confirmReturn);}}>
+     <Field label={t.condition} value={form.condition} onChange={change("condition")}/><button type="submit" disabled={busy}>{t.returnUnit}</button></form>}
+    {sel.state==="RETURNED"&&<form onSubmit={e=>{e.preventDefault();if(!ref.test(form.reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
+      act("RETURN_REVIEW",{reasonCode:form.reason,disposition:form.disposition,storageCode:form.disposition==="AVAILABLE"?form.storage:null},form.disposition==="DISCARD"?t.confirmDiscard:undefined);}}>
+     <label className={styles.field}>{t.disposition}<select value={form.disposition} onChange={e=>change("disposition")(e.target.value)}><option value="AVAILABLE">{t.backToStock}</option><option value="DISCARD">{t.discard}</option></select></label>
+     <Field label={t.reason} value={form.reason} onChange={change("reason")}/><Field label={t.reviewStorage} value={form.storage} onChange={change("storage")}/>
+     <button type="submit" disabled={busy}>{t.returnReview}</button></form>}
+   </>}
+   {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
+    <p className={styles.muted}>{t.needTwo}</p>
+    <form onSubmit={e=>{e.preventDefault();if(!ref.test(form.scannedUnit)||!uuid.test(form.scannedPatient)){invalid();return;}act("BEDSIDE_CHECK",{scannedUnitRef:form.scannedUnit,scannedPatientRef:form.scannedPatient});}}>
+     <Field label={t.scannedUnit} value={form.scannedUnit} onChange={change("scannedUnit")}/><Field label={t.scannedPatient} value={form.scannedPatient} onChange={change("scannedPatient")}/>
+     <button type="submit" disabled={busy}>{t.check}</button></form>
+    <button type="button" disabled={busy||(res?.bedsideChecksPassed??0)<2} onClick={()=>act("ADMINISTER",{},t.confirmAdminister)}>{t.administer}</button>
+   </>}
+   {screen==="M15-S06"&&sel.state==="ADMINISTERED"&&<>
+    {res?.reactionOpen&&<p className={styles.warning} role="alert">{t.reactionOpen}</p>}
+    <form onSubmit={e=>{e.preventDefault();if(!ref.test(form.obsCode)||(form.obsRef&&!ref.test(form.obsRef))){invalid();return;}act("RECORD_OBSERVATION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>
+     <Field label={t.obsCode} value={form.obsCode} onChange={change("obsCode")}/><Field label={t.obsRef} value={form.obsRef} onChange={change("obsRef")}/>
+     <div className={styles.actions}>
+      <button type="submit" disabled={busy}>{t.observe}</button>
+      {!res?.reactionOpen&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REPORT_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null},t.confirmReaction);}}>{t.reaction}</button>}
+      {res?.reactionOpen&&<button type="button" disabled={busy} onClick={()=>{if(!ref.test(form.obsCode)){invalid();return;}act("REVIEW_REACTION",{observationCode:form.obsCode,observationRef:form.obsRef||null});}}>{t.reviewReaction}</button>}
+      {res?.status==="ADMINISTERED"&&!res.reactionOpen&&<button type="button" disabled={busy} onClick={()=>act("COMPLETE_TRANSFUSION")}>{t.complete}</button>}
+     </div></form>
+   </>}
+   {screen==="M15-S06"&&<><h3>{t.timeline}</h3>
+    {!events.length?<p role="status">{t.noEvents}</p>:<div className={styles.tableWrap}><table className={styles.table}><tbody>{events.map((x,i)=><tr key={i}><td>{x.kind}</td><td>{x.observationCode??"-"}</td><td>{x.observationRef??"-"}</td><td>{new Date(x.recordedAt).toLocaleString(lang)}</td></tr>)}</tbody></table></div>}</>}
+  </div>}
+  {state==="ready"&&screen==="M15-S02"&&<div className={styles.panel}>
+   <h2>{t.intake}</h2>
+   <form onSubmit={e=>{e.preventDefault();intake();}}><div className={styles.grid}>
+    <Field label={t.unitRef} value={form.unitRef} onChange={change("unitRef")}/><Field label={t.productCode} value={form.productCode} onChange={change("productCode")}/>
+    <Field label={t.groupCode} value={form.groupCode} onChange={change("groupCode")}/><Field label={t.origin} value={form.origin} onChange={change("origin")}/>
+    <Field label={t.collected} type="datetime-local" value={form.collected} onChange={change("collected")}/><Field label={t.expires} type="datetime-local" value={form.expires} onChange={change("expires")}/>
+   </div>
+   <label className={styles.field}>{t.results}<textarea rows={4} value={form.results} onChange={e=>change("results")(e.target.value)}/></label>
+   <button type="submit" disabled={busy}>{t.submitIntake}</button></form>
+  </div>}
+  {stop&&<p className={styles.stop} role="alert">{t.mismatch}</p>}
+  {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
+  <p className={styles.footer}>{t.footer}</p>
+ </section>;
+}
