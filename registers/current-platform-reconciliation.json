@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T11:06:45+00:00",
-  "mainShaInspected": "23416b85b4f88e787e8634ddd3e515d82666b58c",
+  "generatedAtUtc": "2026-11-08T11:53:54+00:00",
+  "mainShaInspected": "ac2c14b943517371330cfaca57f20dbaa113ea50",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -291,14 +291,6 @@
       "draft": false
     },
     {
-      "number": 300,
-      "title": "M33: break-glass audit reader + S07 audit panel (stacked on #281)",
-      "head": "0554dc75251c79a58c7d01f25b5ff66d17a2d184",
-      "branch": "work/claude3-m33-audit-reader-2026-11-08",
-      "base": "work/claude3-m33-screens-build-2026-11-08",
-      "draft": false
-    },
-    {
       "number": 302,
       "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
       "head": "a8b431115484ee9e4689853233f68702f17e06ef",
@@ -325,7 +317,7 @@
     {
       "number": 316,
       "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
-      "head": "16426efc75e522092f450b7cebb56924d77648ab",
+      "head": "a053c6b0c49715cb6ca4e85416964022108cd8ee",
       "branch": "work/claude3-m20-m19-adapter-2026-11-08",
       "base": "work/claude3-m20-build-2026-11-08",
       "draft": false
@@ -336,6 +328,46 @@
       "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 328,
+      "title": "M19: remaining DOC-M19 printables and digest integrity (stacked on #309)",
+      "head": "45e25a440f135f0bea49da611ad615944d3c3cc2",
+      "branch": "work/claude3-m19-printables-2-2026-11-08",
+      "base": "work/claude3-m19-print-relay-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 329,
+      "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
+      "head": "96d4cdac621f8c3cdd835fb0bbe6133202823879",
+      "branch": "supply-actions-pin",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 331,
+      "title": "build(npm): postcss override (high advisory), document residual Expo advisories, gate SBOM + dependency audit",
+      "head": "e83f8e8e87587d5247860ba5e63bf7bf8b23bbd1",
+      "branch": "supply-npm",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 332,
+      "title": "feat(i18n): complete EN/FR for ops panels, workbench body, clinical directory and mortuary switch",
+      "head": "bf7aa71eefde12e4636de50528fb3daffcec4213",
+      "branch": "w11/ops-lang-complete",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 333,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
+      "head": "e604261c35c1d7f5823d0093d8e4128232f95489",
+      "branch": "w10/m10-gated",
+      "base": "main",
       "draft": false
     }
   ],
