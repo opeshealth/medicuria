@@ -54,8 +54,12 @@ public final class TriageCommandCoordinator {
  public Result arrive(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,TriagePersistencePort.Scope scope,TriageCommand command,UUID appointment){
   if(identity==null||scope==null||command==null||command.expectedRevision()!=0||!identity.actorId().equals(command.actor())||!identity.tenantId().equals(scope.tenant())||!identity.facilityId().equals(scope.facility()))throw new SecurityException("triage intake unavailable");
   TriageAuthorization.require(identity,evidence,scope.tenant(),scope.facility(),scope.patient(),"triage:intake",command.trustedNow());
-  String fingerprint=fingerprint(scope,command,"ARRIVAL",String.valueOf(appointment));
-  return database.transaction(tx->{
+  return database.transaction(tx->arriveIn(tx,scope,command,String.valueOf(appointment),()->new TriageIntakeService().register(identity,evidence,scope.caseId(),scope.patient(),appointment,command.trustedNow())));
+ }
+ /** Idempotent first-arrival creation inside a caller-owned persistence unit (same logic for plain intake and M03 emergency intake). The caller has already authorized and supplies the new aggregate. */
+ Result arriveIn(TriagePersistencePort.Unit tx,TriagePersistencePort.Scope scope,TriageCommand command,String canonicalPayload,java.util.function.Supplier<TriageCase> fresh){
+  String fingerprint=fingerprint(scope,command,"ARRIVAL",canonicalPayload);
+  {
    TriageCase existingCase=tx.loadLocked(scope);
    var previous=tx.receipt(scope,command.commandId());
    if(previous!=null){
@@ -64,7 +68,7 @@ public final class TriageCommandCoordinator {
       return new Result(previous.revision(),previous.eventDigest(),true);
    }
    if(existingCase!=null)throw new TriageCommandConflict(false);
-   var c=new TriageIntakeService().register(identity,evidence,scope.caseId(),scope.patient(),appointment,command.trustedNow());
+   var c=fresh.get();
    // A genesis event is persisted with the case, outbox and receipt in ONE transaction.
    // The aggregate's mutation chain begins at revision 2; revision 1 is the external genesis event.
    String initialState=TriageAudit.stateDigest(c);
@@ -75,6 +79,6 @@ public final class TriageCommandCoordinator {
    tx.appendAuditAndOutbox(c,genesis);
    tx.saveReceipt(scope,new TriagePersistencePort.Receipt(command.commandId(),fingerprint,1,genesisDigest,command.trustedNow()));
    return new Result(1,genesisDigest,false);
-  });
+  }
  }
 }
