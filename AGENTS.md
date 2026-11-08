@@ -1,6 +1,6 @@
 # AUTHORITATIVE EXCLUSIVE TWO-CLAUDE MODULE OWNERSHIP — 2026-11-08
 
-**Current instruction: supersedes ALL earlier 35/2/3, 11/9/10/10, and previous original/newest Claude/Codex/ChatGPT module ownership maps in this file and in historical GitHub comments.** Latest source of truth: `registers/production-completion-ownership-40-v1.json`; execution brief in the 2026-11-08 two-Claude assignment issue.
+**Current instruction: supersedes ALL earlier 35/2/3, 11/9/10/10, and previous original/newest Claude/Codex/ChatGPT module ownership maps in this file and in historical GitHub comments.** Latest source of truth: `registers/production-completion-ownership-40-v1.json`; execution brief in [GitHub Issue #175](https://github.com/exerateanalytical/synqoria/issues/175).
 
 - **Original Claude:** M01–M13, M21–M27 (exactly 20).
 - **Newest Claude:** M14–M20, M28–M40 (exactly 20).
