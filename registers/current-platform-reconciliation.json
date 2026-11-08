@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T08:54:46+00:00",
-  "mainShaInspected": "2d7d4dbb4bcaa163c918bbaf9478aa4f5364de45",
+  "generatedAtUtc": "2026-11-08T09:02:55+00:00",
+  "mainShaInspected": "1285e89cb95682d7237a1ec1d7197221e2ee9642",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -227,18 +227,26 @@
   },
   "openPullRequests": [
     {
-      "number": 275,
-      "title": "M06: capture, policy review and quarantine screens + strict BFF + governance contract",
-      "head": "f99debf0d7101c2fbd72522c0b8ecbe2c8a3e09d",
-      "branch": "w/m06-screens",
+      "number": 281,
+      "title": "M33: screens S01/S02/S04/S06 and break-glass review (S07/G-S09)",
+      "head": "f009fe571502e6389ea982e69b99f6b3ed943f8d",
+      "branch": "work/claude3-m33-screens-build-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 279,
-      "title": "test(browser): fix stale M31-S01/S03 redirect assertions in real_clinical_screen_browser",
-      "head": "ad141e6e7f01a5376871a74fa88927bdc86828f9",
-      "branch": "w8/fix-real-screen-m31-assert",
+      "number": 282,
+      "title": "M17: Specialty clinical packages - episode service, maker-checker config, S01-S04 screens",
+      "head": "5bff58ec273e1292ffe7ea6f259704b00025f083",
+      "branch": "work/claude3-m17-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 283,
+      "title": "fix(web): invalid UTF-8 byte in OperationsWorkbench.tsx breaks the web build",
+      "head": "e02094d4210e7aef84c94391c1bc21589f6eba4e",
+      "branch": "work/fix-workbench-utf8-2026-11-08",
       "base": "main",
       "draft": false
     }
