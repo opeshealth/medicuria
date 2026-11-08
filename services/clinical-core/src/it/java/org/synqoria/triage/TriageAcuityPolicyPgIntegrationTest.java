@@ -111,14 +111,14 @@ final class TriageAcuityPolicyPgIntegrationTest {
   var coordinator=new TriageCommandCoordinator(port);
   var enforcing=new TriageAuthenticatedCommandGateway(coordinator,s);
   var scope=new TriagePersistencePort.Scope(tenant,fac,patient,caseId);
-  java.util.function.Function<Integer,TriageCommand> cmd=rev->new TriageCommand(UUID.randomUUID(),clin.actorId(),Instant.now(),rev,"Reviewed rationale");
+  java.util.function.Function<Integer,TriageCommand> cmd=rev->new TriageCommand(UUID.randomUUID(),clin.actorId(),rev==0?Instant.now():Instant.now().plusSeconds(5),rev,"Reviewed rationale");
   java.util.function.Supplier<TrustedClinicalAccessEvidence> proof=()->{Instant n=Instant.now();return new TrustedClinicalAccessEvidence(tenant,fac,clin.actorId(),patient,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,clin.capabilities());};
   coordinator.arrive(clin,proof.get(),scope,cmd.apply(0),null);
   int r=1;
   r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",UUID.randomUUID())).revision();
   r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL")).revision();
   r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_BEGIN")).revision();
-  r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.observation("OBSERVATION_RECORD",new TriageCase.Observation(UUID.randomUUID(),"obs","1","u",Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),clin.actorId(),null))).revision();
+  r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.observation("OBSERVATION_RECORD",new TriageCase.Observation(UUID.randomUUID(),"obs","1","u",Instant.now().plusSeconds(2).truncatedTo(java.time.temporal.ChronoUnit.MICROS),clin.actorId(),null))).revision();
   r=enforcing.execute(clin,proof.get(),scope,cmd.apply(r),TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_ATTEST")).revision();
   final int atPriority=r;
   var noPolicy=assertThrows(IllegalArgumentException.class,()->enforcing.execute(clin,proof.get(),scope,cmd.apply(atPriority),TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET","SYN-A")));
