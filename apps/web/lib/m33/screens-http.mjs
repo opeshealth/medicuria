@@ -63,6 +63,7 @@ export async function handleScreens({method,segments,body,idempotencyKey,identit
    const lists={accounts:"listAccounts",privileges:"listPrivileges",sessions:"listSessions",audit:"listAudit",
     "break-glass":"listBreakGlass","break-glass-eligible":"listBgEligible",procedures:"listProcedures",roles:"listRoles"};
    if(Object.hasOwn(lists,route))return {status:200,body:{items:await service[lists[route]](identity)}};
+   if(route==="break-glass-audit")return {status:200,body:await service.readBreakGlassAudit(identity)};
    throw new GrantAdminError("route_denied",404);
   }
   if(method==="POST"){

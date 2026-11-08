@@ -44,7 +44,7 @@ test("setup: both scripts applied twice as non-superuser owner; forced RLS; noth
  END $$;
  CREATE SCHEMA IF NOT EXISTS synqoria_identity; ALTER SCHEMA synqoria_identity OWNER TO synqoria_identity_m33_screens_owner;
  GRANT synqoria_identity_m33_screens_runtime,synqoria_identity_break_glass_runtime TO m33s_test_login WITH INHERIT FALSE,SET TRUE;`);
- for(const f of ["services/identity/db/break_glass_v1.sql","services/identity/db/m33_screens_v1.sql"]){
+ for(const f of ["services/identity/db/break_glass_v1.sql","services/identity/db/break_glass_audit_reader_v1.sql","services/identity/db/m33_screens_v1.sql"]){
   run(owner+"\n"+file(f));run(owner+"\n"+file(f));
  }
  assert.equal(run(`SELECT count(*) FROM pg_class WHERE relnamespace='synqoria_identity'::regnamespace AND relname IN
@@ -204,6 +204,54 @@ test("S07/G-S09 break-glass: request needs acknowledgement+eligible perms; revie
  assert.equal(after.review_status,"ESCALATED");assert.equal(after.currently_active,false);
  assert.equal(after.no_review_shift_configured,true,"no shift configured is flagged, not invented");
  assert.equal(after.overdue,false,"reviewed grants are not overdue");
+});
+
+test("S07 audit reader: hash-chain verified in DB, reviewer-only, facility/cell scoped, redacted, read-only, tamper detected",async()=>{
+ const rd=(who,fc=fac)=>call(id(who,fc),"GET",["break-glass-audit"]);
+ const a=await rd(bgRev);
+ assert.equal(a.status,200);
+ assert.equal(a.body.chainOk,true);assert.equal(a.body.firstBadSeq,null);
+ const kinds=a.body.entries.map(e=>e.kind).reverse();
+ assert.deepEqual(kinds,["BG_REQUESTED","BG_REVOKED","BG_REVIEW_ESCALATED"]);
+ assert.equal(a.body.chainLength,"3");
+ assert.ok(a.body.entries.every(e=>e.link_ok===true&&e.hash_ok===true&&/^[0-9a-f]{64}$/.test(e.entry_hash)));
+ assert.deepEqual(a.body.entries.map(e=>e.seq),["3","2","1"],"newest first");
+ const js=JSON.stringify(a.body);
+ assert.ok(!js.includes(nurse)&&!js.includes(bgRev),"full actor ids are redacted");
+ assert.ok(!js.includes("cardiac")&&!js.includes("unclear necessity"),"no reason or note text");
+ assert.equal(a.body.entries[2].actor_ref,nurse.slice(0,8));
+ assert.equal((await rd(nobody)).body.error,"authority_denied","non-reviewer is denied");
+ assert.equal((await rd(onboarder)).status,403);
+ assert.equal((await call(null,"GET",["break-glass-audit"])).status,401);
+ // facility isolation: a reviewer of another facility sees none of fac's entries; chain still verifies
+ const rev2=randomUUID();
+ run(owner+`INSERT INTO synqoria_identity.bg_authorities VALUES('${cell}','${fac2}','${rev2}',false,true,true,now()+interval '1 day')`);
+ const b=await rd(rev2,fac2);
+ assert.equal(b.status,200);assert.deepEqual(b.body.entries,[]);assert.equal(b.body.chainOk,true);
+ // other cell sees nothing and cannot borrow our scope
+ const cell2=randomUUID();
+ assert.equal((await call({adminId:bgRev,cell:cell2,facility:fac},"GET",["break-glass-audit"])).body.error,"authority_denied");
+ // read-only: runtime cannot write the audit
+ for(const sql of ["INSERT INTO synqoria_identity.break_glass_audit SELECT * FROM synqoria_identity.break_glass_audit",
+  "UPDATE synqoria_identity.break_glass_audit SET kind='BG_USED'","DELETE FROM synqoria_identity.break_glass_audit"]){
+  const c=await pool.connect();
+  try{await c.query("BEGIN");await c.query("SET LOCAL ROLE synqoria_identity_break_glass_runtime");
+   await c.query("SELECT set_config('synqoria.cell',$1,true)",[cell]);
+   await assert.rejects(c.query(sql),/permission denied/i);}finally{await c.query("ROLLBACK");c.release();}
+ }
+ assert.equal((await call(id(bgRev),"POST",["break-glass-audit"],{body:{}})).status,404);
+ // tamper (owner, trigger disabled for the test only) must be detected, then restored
+ const orig=run(owner+`SELECT entry_hash FROM synqoria_identity.break_glass_audit WHERE cell_id='${cell}' AND seq=2`).slice(-64);
+ const t=(h)=>run(owner+`BEGIN;ALTER TABLE synqoria_identity.break_glass_audit DISABLE TRIGGER bg_audit_no_change;
+  UPDATE synqoria_identity.break_glass_audit SET entry_hash='${h}' WHERE cell_id='${cell}' AND seq=2;
+  ALTER TABLE synqoria_identity.break_glass_audit ENABLE TRIGGER bg_audit_no_change;COMMIT;`);
+ t("f".repeat(64));
+ const bad=await rd(bgRev);
+ assert.equal(bad.body.chainOk,false);assert.equal(bad.body.firstBadSeq,"2");
+ const byseq=Object.fromEntries(bad.body.entries.map(e=>[e.seq,e]));
+ assert.equal(byseq["2"].hash_ok,false);assert.equal(byseq["3"].link_ok,false);assert.equal(byseq["1"].hash_ok,true);
+ t(orig);
+ assert.equal((await rd(bgRev)).body.chainOk,true,"restored chain verifies again");
 });
 
 test("S01 list + audit chain integrity; facility isolation of audit",async()=>{

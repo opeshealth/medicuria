@@ -113,6 +113,16 @@ export function createScreensService({pool}){
      FROM synqoria_identity.break_glass_review_queue WHERE facility_id=$1
      ORDER BY overdue DESC,granted_at DESC LIMIT 200`,[identity.facility])).rows
    .map(x=>dates(x,["granted_at","expires_at","revoked_at","reviewed_at","review_deadline"]))),
+  readBreakGlassAudit:identity=>B(identity,async c=>{
+   const rows=(await c.query(
+    `SELECT seq::text AS seq,kind,grant_id,actor_ref,by_ref,occurred_at,prev_hash,entry_hash,link_ok,hash_ok,chain_ok,
+      first_bad_seq::text AS first_bad_seq,chain_length::text AS chain_length
+      FROM synqoria_identity.read_break_glass_audit($1,$2,$3,200)`,[identity.cell,identity.facility,identity.adminId])).rows
+    .map(x=>dates(x,["occurred_at"]));
+   return {chainOk:rows.length?rows[0].chain_ok:true,firstBadSeq:rows.length?rows[0].first_bad_seq:null,
+    chainLength:rows.length?rows[0].chain_length:"0",
+    entries:rows.map(({chain_ok,first_bad_seq,chain_length,...e})=>e)};
+  }),
   listBgEligible:identity=>B(identity,async c=>(await c.query(
    "SELECT permission FROM synqoria_identity.bg_eligible_permissions WHERE active ORDER BY permission LIMIT 500")).rows.map(x=>x.permission)),
   requestBreakGlass:(identity,b)=>B(identity,async c=>{
