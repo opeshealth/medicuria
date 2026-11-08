@@ -5,7 +5,7 @@
 //   node tests/a11y_wcag_audit.mjs
 //
 // Env: A11Y_BASE (default http://127.0.0.1:3000), A11Y_OUT (default ./a11y-evidence),
-//      A11Y_CHROME (explicit browser path), A11Y_ROUTES (comma list of substrings), A11Y_WIDTHS (default 320,768,1280), A11Y_SHARD ("i/n" to split routes across processes),
+//      A11Y_CHROME (explicit browser path), A11Y_ROUTES (comma list of substrings; a trailing $ means exact path), A11Y_WIDTHS (default 320,768,1280), A11Y_SHARD ("i/n" to split routes across processes),
 //      A11Y_STRICT=1 (exit 1 when violations remain; default is report-only / non-gating),
 //      A11Y_REQUIRE_BROWSER=1 (fail instead of skip when no Chrome/Chromium is found).
 // The script SKIPS (exit 0, clear message) when no Chromium-family browser is available so CI does not break.
@@ -54,7 +54,7 @@ const routes=[
   "/workforce/mortuary"].map(p=>({id:p,path:p,module:"ROOT"}))
 ];
 const filter=(process.env.A11Y_ROUTES||"").split(",").filter(Boolean);
-let selected=filter.length?routes.filter(r=>filter.some(f=>r.path.includes(f))):routes;
+let selected=filter.length?routes.filter(r=>filter.some(f=>f.endsWith("$")?r.path===f.slice(0,-1):r.path.includes(f))):routes;
 const [shardI,shardN]=(process.env.A11Y_SHARD||"0/1").split("/").map(Number);
 selected=selected.filter((_,i)=>i%shardN===shardI);
 
