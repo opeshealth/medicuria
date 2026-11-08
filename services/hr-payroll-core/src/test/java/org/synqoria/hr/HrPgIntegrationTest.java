@@ -234,6 +234,30 @@ class HrPgIntegrationTest {
    Map.of("schemaVersion",1,"currency","KES","rounding",Map.of("mode","HALF_EVEN","scale",2),"monthlyHours","173.33","components",List.of(Map.of("code","T","kind","DEDUCTION","type","PERCENT_OF_GROSS","rate","0.05"))),"synthetic KE"))));
   assertEquals(1,((Number)ke.get("ruleVersion")).intValue(),"versions are per country and employer");
  }
+ @Test void calculationRefusesPeriodsThatCrossAnApprovedPolicyChange(){
+  activeStaff("S1","400000");
+  UUID initial=approvedRules();
+  UUID period=openPeriod();
+  LocalDate change=LocalDate.parse("2026-10-15");
+  Map<String,Object> draft=body(ok(payroll.createRuleSet(rulesMaker,k(),
+   new RuleSetRequest(CTRY,EMP,CUR,change,synthRules(),"Synthetic mid-period revision"))));
+  ok(payroll.decideRuleSet(rulesChecker,k(),id(draft),new PayrollService.Decision(ver(draft),true,null)));
+
+  Violation denied=assertThrows(Violation.class,()->payroll.calculate(prep,k(),period));
+  assertEquals("rules_not_approved",denied.code());
+  assertEquals(List.of("POLICY_DOES_NOT_COVER_FULL_PERIOD"),denied.details());
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_hr.payroll_runs"));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_hr.payroll_lines"));
+
+  UUID before=id(body(ok(payroll.createPeriod(prep,k(),
+   new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-09-01"),LocalDate.parse("2026-09-30"))))));
+  UUID after=id(body(ok(payroll.createPeriod(prep,k(),
+   new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  ok(payroll.calculate(prep,k(),before));
+  ok(payroll.calculate(prep,k(),after));
+  assertEquals(initial,admin.queryForObject("SELECT rule_set_id FROM synqoria_hr.payroll_runs WHERE period_id=?",UUID.class,before));
+  assertEquals(id(draft),admin.queryForObject("SELECT rule_set_id FROM synqoria_hr.payroll_runs WHERE period_id=?",UUID.class,after));
+ }
  @Test void makerCheckerRunApprovalLocksPeriodAndSeparatesDuties(){
   activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
   Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));

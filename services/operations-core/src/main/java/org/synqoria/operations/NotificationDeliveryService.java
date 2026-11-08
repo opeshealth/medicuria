@@ -172,7 +172,7 @@ public final class NotificationDeliveryService {
       providerRef,a.cell(),a.facility(),item);
      jdbc.update("UPDATE synqoria_operations.notification_jobs SET sent_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
       a.cell(),a.facility(),item);
-     move(a,j,"SENT","M37_SENT",null,null,now.plus(RECEIPT_WAIT),trace);}
+     move(a,j,"SENT","M37_SENT",null,null,now.plus(Duration.ofMinutes(settings(a).receipt())),trace);}
     case "TRANSIENT"->failTransient(a,j,code,trace,now);
     case "PERMANENT"->move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER",code,"PERMANENT",null,trace);
     default->{ // CONFIG / backpressure: do not burn an attempt
@@ -207,6 +207,77 @@ public final class NotificationDeliveryService {
    "attempt_no,provider,outcome,error_code,provider_ref_hash,trace_id,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
    UUID.randomUUID(),a.cell(),a.facility(),j.item(),lease,Math.max(1,j.attempts()),dispatcher.provider(),outcome,code,
    providerRef==null?null:sha(providerRef),trace,a.actor());
+ }
+
+
+ public record Settings(boolean internal,boolean email,boolean sms,boolean push,String locale,int ack,int receipt,long revision){
+  boolean enabled(String c){return switch(c){case "internal"->internal;case "email"->email;case "sms"->sms;case "push"->push;default->false;};}
+ }
+ /** Per-hospital settings. Absent row means safe defaults: internal only, external channels OFF (fail closed). */
+ private Settings settings(OperationWorkflow.Actor a){
+  var r=jdbc.queryForList("SELECT * FROM synqoria_operations.notification_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+  if(r.isEmpty())return new Settings(true,false,false,false,"en",30,15,0);
+  var m=r.getFirst();
+  return new Settings((Boolean)m.get("internal_enabled"),(Boolean)m.get("email_enabled"),(Boolean)m.get("sms_enabled"),
+   (Boolean)m.get("push_enabled"),((String)m.get("default_locale")).trim(),((Number)m.get("ack_window_minutes")).intValue(),
+   ((Number)m.get("receipt_wait_minutes")).intValue(),((Number)m.get("revision")).longValue());
+ }
+ public Settings getSettings(OperationWorkflow.Actor a){a.require("m37:deliver");return store.scoped(a,()->settings(a));}
+ /** Optimistic revision check prevents lost updates between two administrators. */
+ public long putSettings(OperationWorkflow.Actor a,boolean internal,boolean email,boolean sms,boolean push,String locale,
+  int ack,int receipt,long expectedRevision){
+  a.require("m37:approve");
+  if(!Set.of("en","fr").contains(locale)||ack<1||ack>1440||receipt<1||receipt>240)throw new WorkflowViolation("invalid_settings");
+  return store.scoped(a,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text","m37settings|"+a.cell()+"|"+a.facility());
+   Settings cur=settings(a);
+   if(cur.revision()!=expectedRevision)throw new WorkflowViolation("stale_revision");
+   if(cur.revision()==0)jdbc.update("INSERT INTO synqoria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,"+
+    "sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),internal,email,sms,push,locale,ack,receipt,a.actor());
+   else jdbc.update("UPDATE synqoria_operations.notification_settings SET internal_enabled=?,email_enabled=?,sms_enabled=?,push_enabled=?,"+
+    "default_locale=?,ack_window_minutes=?,receipt_wait_minutes=?,revision=revision+1,updated_by=?,updated_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=?",internal,email,sms,push,locale,ack,receipt,a.actor(),a.cell(),a.facility());
+   return cur.revision()+1;
+  });
+ }
+
+ // ---------------------------------------------------------------- scheduling and authorized redrive
+ /** Schedules a still-QUEUED message for a future instant (max 30 days). Lease already honours next_attempt_at. */
+ public void schedule(OperationWorkflow.Actor a,UUID item,Instant at){
+  a.require("m37:retry");
+  Instant now=clock.instant();
+  if(at==null||at.isBefore(now)||at.isAfter(now.plus(Duration.ofDays(30))))throw new WorkflowViolation("invalid_schedule");
+  store.scoped(a,()->{
+   Job j=lockJob(a,item,"");
+   if(j==null)throw new WorkflowViolation("not_found");
+   if(!"QUEUED".equals(j.state())||j.lease()!=null)throw new WorkflowViolation("not_schedulable");
+   jdbc.update("UPDATE synqoria_operations.notification_jobs SET next_attempt_at=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND item_id=?",
+    ts(at),a.cell(),a.facility(),item);
+   audit(a,item,"M37_SCHEDULED","QUEUED","QUEUED",null,UUID.randomUUID().toString());
+   return Boolean.TRUE;
+  });
+ }
+ /**
+  * Authorized redrive of a dead letter: needs m37:redrive and a written reason. The message returns to QUEUED with
+  * fresh attempts and a new deadline; consent, channel settings and template checks all run again at dispatch.
+  */
+ public void redrive(OperationWorkflow.Actor a,UUID item,String reason){
+  a.require("m37:redrive");
+  if(reason==null||reason.strip().length()<8||reason.length()>200)throw new WorkflowViolation("reason_required");
+  store.scoped(a,()->{
+   Job j=lockJob(a,item,"");
+   if(j==null)throw new WorkflowViolation("not_found");
+   if(!"DEAD_LETTERED".equals(j.state()))throw new WorkflowViolation("not_dead_lettered");
+   String prev=jdbc.queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE cell_id=? AND facility_id=? AND item_id=?",
+    String.class,a.cell(),a.facility(),item);
+   jdbc.update("INSERT INTO synqoria_operations.notification_redrives(redrive_id,cell_id,facility_id,item_id,actor_id,reason,previous_error_code) VALUES(?,?,?,?,?,?,?)",
+    UUID.randomUUID(),a.cell(),a.facility(),item,a.actor(),reason.strip(),prev);
+   jdbc.update("UPDATE synqoria_operations.notification_jobs SET state='QUEUED',delivery_attempts=0,dead_lettered_at=NULL,escalated_at=NULL,delivery_ref=NULL,"+
+    "deliver_by=clock_timestamp()+interval '24 hours' WHERE cell_id=? AND facility_id=? AND item_id=?",a.cell(),a.facility(),item);
+   move(a,j,"QUEUED","M37_REDRIVE",null,null,null,UUID.randomUUID().toString());
+   return Boolean.TRUE;
+  });
  }
 
  // ---------------------------------------------------------------- orchestrated worker batch
@@ -248,6 +319,7 @@ public final class NotificationDeliveryService {
   Job j=lockJob(a,l.itemId(),"AND lease_id=?",l.leaseId());
   if(j==null)return new Prepared(null,"lease_lost");
   boolean external=!"internal".equals(j.channel());
+  if(!settings(a).enabled(j.channel()))return new Prepared(null,"channel_disabled");
   if(external){
    var pref=jdbc.queryForList("SELECT opted_in,allow_restricted FROM synqoria_operations.notification_preferences "+
     "WHERE cell_id=? AND facility_id=? AND recipient_ref=? AND channel=?",a.cell(),a.facility(),j.recipient(),j.channel());
@@ -305,7 +377,7 @@ public final class NotificationDeliveryService {
    Instant now=clock.instant();
    if("DELIVERED".equals(type)&&Set.of("SENT","RETRYING","FAILED","QUEUED").contains(j.state())){
     jdbc.update("UPDATE synqoria_operations.notification_jobs SET delivered_at=clock_timestamp(),ack_deadline_at=? "+
-     "WHERE cell_id=? AND facility_id=? AND item_id=?",ts(now.plus(ACK_WINDOW)),cell,facility,item);
+     "WHERE cell_id=? AND facility_id=? AND item_id=?",ts(now.plus(Duration.ofMinutes(settings(a).ack()))),cell,facility,item);
     move(a,j,"DELIVERED","M37_DELIVERED",null,null,null,trace);applied=true;
    }else if("BOUNCED".equals(type)&&Set.of("SENT","RETRYING","QUEUED").contains(j.state())){
     move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","provider_bounce","PERMANENT",null,trace);applied=true;
@@ -332,6 +404,9 @@ public final class NotificationDeliveryService {
    if(j==null)throw new WorkflowViolation("not_found");
    if("ACKNOWLEDGED".equals(j.state()))return Boolean.TRUE; // idempotent
    if(!Set.of("DELIVERED","ESCALATED").contains(j.state()))throw new WorkflowViolation("not_delivered");
+   // The addressed recipient acknowledges a delivered message; once escalated, any accountable m37:acknowledge holder may take it.
+   if("DELIVERED".equals(j.state())&&!a.actor().toString().equals(j.recipient()))
+    throw new WorkflowViolation("notification_recipient_mismatch");
    jdbc.update("UPDATE synqoria_operations.notification_jobs SET acknowledged_by=? WHERE cell_id=? AND facility_id=? AND item_id=?",
     a.actor(),a.cell(),a.facility(),item);
    move(a,j,"ACKNOWLEDGED","M37_ACKNOWLEDGED",null,null,null,UUID.randomUUID().toString());

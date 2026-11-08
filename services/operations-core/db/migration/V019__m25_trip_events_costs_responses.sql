@@ -1,10 +1,10 @@
--- SYNQORIA V018 (M25 only, additive): trip event log (pickup/position), driver dispatch responses and trip cost references.
+-- SYNQORIA V019 (M25 only, additive): trip event log (pickup/departed/arrived; vehicle GPS positions live in V017 vehicle_positions), driver dispatch responses and trip cost references.
 -- Reference/evidence tables only: no trip state is changed here and no external provider connectivity is claimed.
 BEGIN;
 CREATE TABLE synqoria_operations.transport_trip_events(
  event_id uuid PRIMARY KEY,
  cell_id uuid NOT NULL, facility_id uuid NOT NULL, trip_ref uuid NOT NULL,
- event_type varchar(12) NOT NULL CHECK(event_type IN('PICKUP','DEPARTED','ARRIVED','POSITION')),
+ event_type varchar(12) NOT NULL CHECK(event_type IN('PICKUP','DEPARTED','ARRIVED')),
  occurred_at timestamptz NOT NULL,
  latitude numeric(8,5) CHECK(latitude BETWEEN -90 AND 90),
  longitude numeric(8,5) CHECK(longitude BETWEEN -180 AND 180),
@@ -13,7 +13,6 @@ CREATE TABLE synqoria_operations.transport_trip_events(
  recorded_by uuid NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK((latitude IS NULL)=(longitude IS NULL)),
- CHECK(event_type<>'POSITION' OR latitude IS NOT NULL),
  FOREIGN KEY(cell_id,facility_id,trip_ref) REFERENCES synqoria_operations.items(cell_id,facility_id,id),
  UNIQUE(cell_id,facility_id,trip_ref,source,source_event_id)
 );

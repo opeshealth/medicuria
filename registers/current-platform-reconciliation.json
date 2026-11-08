@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:17:42+00:00",
-  "mainShaInspected": "1dc4b26f5c5f8d173e666508d092a2043497aa7d",
+  "generatedAtUtc": "2026-11-08T02:49:45+00:00",
+  "mainShaInspected": "ca4f9aa4f95543a3e9323f43b40c35bd7162b3b6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 16,
-    "modulesWithoutPathSignals": 24,
+    "modulesWithPathSignals": 19,
+    "modulesWithoutPathSignals": 21,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,24 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 162,
+      "title": "M38: device logout/renewal/replacement and remote-erase tracking",
+      "head": "f193a750387f11679e5b0a114bd87722bab7fbf1",
+      "branch": "work/claude2-m38-offline-completion-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 168,
+      "title": "M23: spare parts usage and audit-derived availability/lifecycle reports",
+      "head": "bf632c31d1557f20a6767cd5832afbdf7ff1a468",
+      "branch": "work/claude2-m23-completion-2026-11-08",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
@@ -243,11 +260,12 @@
     },
     {
       "id": "M02",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
-        "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql"
+        "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql",
+        "services/scheduling-core/db/migration/V004__m02_appointment_links.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -270,9 +288,12 @@
     },
     {
       "id": "M04",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
+        "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -280,9 +301,12 @@
     },
     {
       "id": "M05",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
+        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -390,10 +414,11 @@
     },
     {
       "id": "M16",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
-        "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql"
+        "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
+        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -471,9 +496,10 @@
     },
     {
       "id": "M23",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql"
+        "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql",
+        "services/operations-core/db/migration/V018__m23_parts_usage.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -498,9 +524,11 @@
     },
     {
       "id": "M25",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V017__m25_vehicle_positions.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -642,10 +670,11 @@
     },
     {
       "id": "M37",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
-        "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql"
+        "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql",
+        "services/operations-core/db/migration/V016__m37_hospital_settings_redrive.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",

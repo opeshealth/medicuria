@@ -594,9 +594,12 @@ class AnalyticsPgIntegrationTest {
   Reply other=ok(reports.requestRun(f1.maker,k(),id(draft),new RunRequest(DAY.plusDays(2),DAY.plusDays(2))));ok(reports.processQueued(f1.maker,k(),10));
   assertTrue(reports.getRun(f1.reader,id(body(other))).get("result").toString().contains("NOT_COMPUTED"));
   // schedules enqueue once per due slot and then advance
+  Actor schedulerWithoutReportGrant=new Actor(k(),cell,f1.facility,Set.of(Perm.SCHEDULE_MANAGE));
+  assertEquals("permission_denied",code(()->reports.schedule(schedulerWithoutReportGrant,k(),id(draft),new ScheduleRequest(60,1))));
   ok(reports.schedule(f1.maker,k(),id(draft),new ScheduleRequest(60,1)));
   assertEquals(0,((Number)body(ok(reports.runDue(f1.maker,k()))).get("enqueued")).intValue());
   clock.now=clock.now.plus(Duration.ofMinutes(61));
+  assertEquals(0,body(ok(reports.runDue(schedulerWithoutReportGrant,k()))).get("enqueued"));
   assertEquals(1,((Number)body(ok(reports.runDue(f1.maker,k()))).get("enqueued")).intValue());
   assertEquals(0,((Number)body(ok(reports.runDue(f1.maker,new UUID(0,1)))).get("enqueued")).intValue(),"the slot has already been enqueued");
   assertEquals("SCHEDULE",admin.queryForObject("SELECT trigger FROM synqoria_analytics.report_runs WHERE status='QUEUED'",String.class));

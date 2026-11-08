@@ -5,12 +5,16 @@ on:
       - 'services/clinical-core/**'
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
+      - 'tests/test_m05_diagnosis_contract.py'
+      - 'contracts/openapi/synqoria-m05-diagnoses-v1.json'
       - '.github/workflows/m05-documentation-ci.yml'
   push:
     paths:
       - 'services/clinical-core/**'
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
+      - 'tests/test_m05_diagnosis_contract.py'
+      - 'contracts/openapi/synqoria-m05-diagnoses-v1.json'
       - '.github/workflows/m05-documentation-ci.yml'
 permissions:
   contents: read
@@ -24,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m unittest tests.test_mega600_registers -v
+      - run: python -m unittest tests.test_mega600_registers tests.test_m05_diagnosis_contract -v
   java25-pg18:
     name: M05 Java25 + PostgreSQL18.6 longitudinal case store (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest
@@ -46,6 +50,7 @@ jobs:
             sleep 1
           done
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_outbox_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
             docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done

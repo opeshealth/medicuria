@@ -146,6 +146,10 @@ public class PayrollService {
     p.get("countryCode"),p.get("employerCode"),Date.valueOf(to));
    if(rs.isEmpty())throw new Violation("rules_not_approved");
    Map<String,Object> rule=rs.getFirst();
+   // One run uses one approved rule set. Applying the last day's rules to
+   // earlier days would calculate payroll under a policy not yet effective.
+   if(LocalDate.parse((String)rule.get("effectiveFrom")).isAfter(from))
+    throw new Violation("rules_not_approved",List.of("POLICY_DOES_NOT_COVER_FULL_PERIOD"));
    @SuppressWarnings("unchecked") RuleSetSpec spec=Domain.spec((Map<String,Object>)rule.get("rules"));
    if(!spec.currency().equals(p.get("currency")))throw new Violation("currency_mismatch");
    Set<LocalDate> hol=time.holidays(from,to);

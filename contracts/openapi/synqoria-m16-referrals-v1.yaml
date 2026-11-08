@@ -42,6 +42,7 @@ components:
       properties:
         expectedVersion: {type: integer, minimum: 1}
         proofId: {type: [string, 'null'], format: uuid}
+        reasonCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: Optional on reject and cancel, required on withdraw}
 paths:
   /api/v1/referrals:
     get:
@@ -110,6 +111,94 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/referrals/{id}/links:
+    post:
+      operationId: linkReferralEncounterAppointment
+      description: Set-once binding of the referral to the sender-side encounter and/or appointment (opaque ids). Immutable afterwards.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                encounterRef: {type: [string, 'null'], format: uuid}
+                appointmentRef: {type: [string, 'null'], format: uuid}
+      responses:
+        '201': {description: Linked}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Already linked or referral terminal}
+    get:
+      operationId: getReferralLinks
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: The set-once links}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: No link recorded or not in scope}
+  /api/v1/referrals/{id}/escalations:
+    post:
+      operationId: raiseReferralEscalation
+      description: Audited escalation flag. It changes neither status nor version and bypasses no safeguard; it needs an independent acknowledgement.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [level, reasonCode]
+              properties:
+                level: {enum: [URGENT, EMERGENCY]}
+                reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+      responses:
+        '201': {description: Escalation recorded}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Referral terminal}
+    get:
+      operationId: listReferralEscalations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Escalations of the referral, newest first}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+  /api/v1/referrals/escalations/{escalationId}/acknowledge:
+    post:
+      operationId: acknowledgeReferralEscalation
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: escalationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Acknowledged by a different person}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Already acknowledged or same person}
   /api/v1/referrals/{id}/{action}:
     post:
       operationId: transitionReferral

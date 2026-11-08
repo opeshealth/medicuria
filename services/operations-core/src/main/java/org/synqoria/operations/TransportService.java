@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * M25 additions on top of the existing trip/vehicle state machine and reservations: driver dispatch response,
- * trip event log (pickup / position fixes from the driver app or a GPS integration), trip cost references and a
+ * trip event log (pickup / departed / arrived; GPS position fixes are ingested by the signed vehicle_positions callback, not here), trip cost references and a
  * utilization report. Nothing here changes trip state, selects a destination, or decides clinical priority.
  */
 @Service
@@ -84,13 +84,12 @@ public final class TransportService {
  /** Appends an event for an ACTIVE, dispatched-or-later trip. Only the assigned driver or a dispatcher may record. Deduplicated by (source,eventId). */
  public Map<String,Object> recordEvent(OperationWorkflow.Actor a,UUID tripId,EventRequest r){
   a.require("m25:track");
-  if(r==null||r.type()==null||!Set.of("PICKUP","DEPARTED","ARRIVED","POSITION").contains(r.type()))throw new WorkflowViolation("invalid_event");
+  if(r==null||r.type()==null||!Set.of("PICKUP","DEPARTED","ARRIVED").contains(r.type()))throw new WorkflowViolation("invalid_event");
   Instant at;try{at=Instant.parse(r.occurredAt());}catch(RuntimeException e){throw new WorkflowViolation("invalid_event");}
   if(at.isAfter(clock.instant().plus(SKEW)))throw new WorkflowViolation("event_in_future");
   if((r.latitude()==null)!=(r.longitude()==null))throw new WorkflowViolation("invalid_position");
   if(r.latitude()!=null&&(r.latitude().abs().compareTo(BigDecimal.valueOf(90))>0||r.longitude().abs().compareTo(BigDecimal.valueOf(180))>0||r.latitude().scale()>5||r.longitude().scale()>5))
    throw new WorkflowViolation("invalid_position");
-  if("POSITION".equals(r.type())&&r.latitude()==null)throw new WorkflowViolation("invalid_position");
   if(r.source()==null||!r.source().matches("[a-z0-9_-]{1,40}")||r.sourceEventId()==null||r.sourceEventId().isBlank()||r.sourceEventId().length()>120)throw new WorkflowViolation("invalid_event");
   return store.scoped(a,()->{
    Trip t=trip(a,tripId);
@@ -109,7 +108,7 @@ public final class TransportService {
     if(prior.size()==1)return Map.of("eventId",prior.getFirst().toString(),"duplicate",true);
     throw new WorkflowViolation("invalid_event");
    }
-   if(!"POSITION".equals(r.type()))audit(a,t,"TRIP_EVENT_"+r.type(),Map.of("eventId",id.toString(),"source",r.source()));
+   audit(a,t,"TRIP_EVENT_"+r.type(),Map.of("eventId",id.toString(),"source",r.source()));
    return Map.of("eventId",id.toString(),"duplicate",false);
   });
  }

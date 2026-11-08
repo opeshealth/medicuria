@@ -36,7 +36,7 @@ final class NotificationDeliveryPgTest {
  }
  private OperationWorkflow.Actor actor(UUID who,UUID c,UUID f){
   return new OperationWorkflow.Actor(who,c,f,Set.of("m37:deliver","m37:acknowledge","m37:escalate","m37:retry",
-   "m37:approve","m37:activate","m37:publish"));
+   "m37:approve","m37:activate","m37:publish","m37:redrive"));
  }
  private OperationWorkflow.Actor actor(){return actor(maker,cell,facility);}
  private final class Rig {
@@ -66,6 +66,7 @@ final class NotificationDeliveryPgTest {
   return id;
  }
  private UUID job(String channel){return job(cell,facility,channel,"rcpt-"+UUID.randomUUID(),"tpl-ops");}
+ private UUID jobFor(UUID recipient){return job(cell,facility,"internal",recipient.toString(),"tpl-ops");}
  private void activeTemplate(Rig rig,String ref,String body){
   int v=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"en",body);
   rig.svc.activateTemplate(actor(checker,cell,facility),ref,"en",v);
@@ -77,12 +78,13 @@ final class NotificationDeliveryPgTest {
  // ---------------------------------------------------------------------------------------------------------
 
  @Test void acceptedThenSignedDeliveredReceiptThenHumanAckAreSeparateStatesAndFullyAudited(){
-  ready();var rig=new Rig(null);UUID id=job("internal");
+  ready();var rig=new Rig(null);UUID id=jobFor(checker);
   var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
   rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("prov-1-"+id),"trace-1");
   assertEquals("SENT",state(id));                                   // accepted by provider != delivered
   assertEquals("QUEUED",admin().queryForObject("SELECT status FROM synqoria_operations.items WHERE id=?",String.class,id));
   assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(),id));       // cannot ack before delivery
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(checker,cell,facility),id));
   Instant at=Instant.now();
   var body=receiptBody("evt-1","prov-1-"+id,"DELIVERED",at);
   assertEquals(NotificationDeliveryService.ReceiptStatus.APPLIED,rig.svc.applyReceipt(cell,facility,"testdouble","k1",body));
@@ -93,6 +95,7 @@ final class NotificationDeliveryPgTest {
   assertEquals("receipt_conflict",assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",conflicting)).getMessage());
   assertEquals("DELIVERED",state(id));                                        // replay/forgery could not change state
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_receipts WHERE item_id=?",Integer.class,id));
+  assertEquals("notification_recipient_mismatch",assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(maker,cell,facility),id)).getMessage());
   rig.svc.acknowledge(actor(checker,cell,facility),id);
   assertEquals("ACKNOWLEDGED",state(id));
   assertEquals(checker,admin().queryForObject("SELECT acknowledged_by FROM synqoria_operations.notification_jobs WHERE item_id=?",UUID.class,id));
@@ -204,6 +207,11 @@ final class NotificationDeliveryPgTest {
   List<DispatchRequest> sent=Collections.synchronizedList(new ArrayList<>());
   rig.behaviour=q->{sent.add(q);return new DispatchResult.Accepted("ok-"+q.itemId());};
   activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID disabledFirst=job(cell,facility,"sms","d-"+UUID.randomUUID(),"tpl-ops");
+  rig.svc.dispatchBatch(actor(),25);                                   // sms not enabled for this hospital: refused, nothing sent
+  assertEquals("channel_disabled",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,disabledFirst));
+  assertTrue(sent.isEmpty());
+  rig.svc.putSettings(actor(),true,false,true,false,"en",30,15,0);
   UUID noConsent=job(cell,facility,"sms","nobody-"+UUID.randomUUID(),"tpl-ops");
   String optedOut="out-"+UUID.randomUUID(),consented="in-"+UUID.randomUUID(),restricted="rs-"+UUID.randomUUID();
   rig.svc.setPreference(actor(),optedOut,"sms",false,false,"ops-alerts","en");
@@ -307,7 +315,7 @@ final class NotificationDeliveryPgTest {
  }
 
  @Test void auditChainDetectsTamperingAndOutboxPublishesAtLeastOnceInOrder(){
-  ready();var rig=new Rig(null);UUID id=job("internal");
+  ready();var rig=new Rig(null);UUID id=jobFor(checker);
   var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
   rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("c-"+id),"t");
   rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("ec","c-"+id,"DELIVERED",Instant.now()));
@@ -362,5 +370,55 @@ final class NotificationDeliveryPgTest {
   assertEquals("DELIVERED",state(id));
   mvc.perform(req.apply(url,body)).andExpect(st.isOk())
    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("DUPLICATE"));
+ }
+
+ @Test void hospitalSettingsAreRevisionedAdminOnlyAndFailClosedByDefault(){
+  ready();var rig=new Rig(null);
+  var d=rig.svc.getSettings(actor());
+  assertTrue(d.internal());assertFalse(d.email());assertFalse(d.sms());assertFalse(d.push());assertEquals(0,d.revision());
+  assertEquals(1,rig.svc.putSettings(actor(),true,true,false,false,"fr",45,20,0));
+  assertEquals("stale_revision",assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(actor(),true,false,false,false,"en",30,15,0)).getMessage());
+  assertEquals(2,rig.svc.putSettings(actor(),true,true,false,false,"fr",45,20,1));
+  assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(actor(),true,true,false,false,"de",45,20,2));
+  assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(actor(),true,true,false,false,"en",0,20,2));
+  assertThrows(WorkflowViolation.class,()->rig.svc.putSettings(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver")),true,true,false,false,"en",30,15,2));
+  assertEquals(45,rig.svc.getSettings(actor()).ack());
+  assertEquals(0,rig.svc.getSettings(actor(UUID.randomUUID(),cell,UUID.randomUUID())).revision());   // other facility unaffected
+  UUID id=jobFor(checker);                                                     // ack window now drives ack_deadline_at
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("s-"+id),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("es","s-"+id,"DELIVERED",Instant.now()));
+  long mins=admin().queryForObject("SELECT round(extract(epoch FROM ack_deadline_at-delivered_at)/60)::bigint FROM synqoria_operations.notification_jobs WHERE item_id=?",Long.class,id);
+  assertEquals(45,mins);
+ }
+ @Test void deadLetterRedriveNeedsPermissionReasonAndIsAuditedAndReChecked(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Permanent("provider_http_400"),"t");
+  assertEquals("DEAD_LETTERED",state(id));
+  var noPerm=new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver","m37:retry"));
+  assertThrows(WorkflowViolation.class,()->rig.svc.redrive(noPerm,id,"provider fixed their endpoint"));
+  assertEquals("reason_required",assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(),id,"short")).getMessage());
+  assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(UUID.randomUUID(),cell,UUID.randomUUID()),id,"cross facility attempt"));
+  rig.svc.redrive(actor(),id,"provider fixed their endpoint");
+  assertEquals("QUEUED",state(id));
+  assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM synqoria_operations.notification_jobs WHERE item_id=?",Integer.class,id));
+  assertEquals("provider_http_400",admin().queryForObject("SELECT previous_error_code FROM synqoria_operations.notification_redrives WHERE item_id=?",String.class,id));
+  assertEquals("QUEUED",admin().queryForObject("SELECT status FROM synqoria_operations.items WHERE id=?",String.class,id));
+  assertEquals("not_dead_lettered",assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(),id,"second redrive attempt")).getMessage());
+  assertTrue(rig.svc.verifyAuditChain(actor(),id));
+  var again=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst();
+  assertTrue(again.isPresent());                                               // dispatchable again, with consent/template checks re-run at dispatch
+ }
+ @Test void schedulingDefersDeliveryAndRejectsPastFarOrLeasedJobs(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().minusSeconds(5)));
+  assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofDays(31))));
+  rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofHours(2)));
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id)));   // not due yet
+  admin().update("UPDATE synqoria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertEquals("not_schedulable",assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plusSeconds(600))).getMessage());
+  assertNotNull(l);
  }
 }

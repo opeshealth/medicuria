@@ -64,16 +64,16 @@ final class TransportPgTest {
  }
  @Test void tripEventsAreValidatedDeduplicatedAndLimitedToTheDriverOrADispatcher(){
   ready();var s=svc();UUID t=trip("DISPATCHED",driver,"veh-"+UUID.randomUUID());
-  var pos=ev("POSITION","fix-1",new BigDecimal("4.05110"),new BigDecimal("9.76790"));
+  var pos=ev("PICKUP","fix-1",new BigDecimal("4.05110"),new BigDecimal("9.76790"));
   var first=s.recordEvent(drv(),t,pos);assertEquals(false,first.get("duplicate"));
   var dup=s.recordEvent(drv(),t,pos);assertEquals(true,dup.get("duplicate"));assertEquals(first.get("eventId"),dup.get("eventId"));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.transport_trip_events WHERE trip_ref=?",Long.class,t));
   s.recordEvent(disp(),t,ev("PICKUP","pick-1",null,null));                                              // a dispatcher may record too
   assertEquals("not_assigned_driver",code(()->s.recordEvent(act(other,"m25:track"),t,ev("PICKUP","pick-2",null,null))));
   assertEquals("capability_denied",code(()->s.recordEvent(act(driver,"m25:read"),t,ev("PICKUP","pick-3",null,null))));
-  assertEquals("invalid_position",code(()->s.recordEvent(drv(),t,ev("POSITION","bad-1",new BigDecimal("95"),new BigDecimal("10")))));
-  assertEquals("invalid_position",code(()->s.recordEvent(drv(),t,ev("POSITION","bad-2",new BigDecimal("10"),new BigDecimal("181")))));
-  assertEquals("invalid_position",code(()->s.recordEvent(drv(),t,ev("POSITION","bad-3",null,null))));
+  assertEquals("invalid_position",code(()->s.recordEvent(drv(),t,ev("PICKUP","bad-1",new BigDecimal("95"),new BigDecimal("10")))));
+  assertEquals("invalid_position",code(()->s.recordEvent(drv(),t,ev("PICKUP","bad-2",new BigDecimal("10"),new BigDecimal("181")))));
+  assertEquals("invalid_event",code(()->s.recordEvent(drv(),t,ev("POSITION","bad-3",new BigDecimal("1"),new BigDecimal("1")))));   // positions belong to the signed telemetry path
   assertEquals("invalid_position",code(()->s.recordEvent(drv(),t,ev("PICKUP","bad-4",new BigDecimal("10"),null))));
   assertEquals("invalid_event",code(()->s.recordEvent(drv(),t,new TransportService.EventRequest("TELEPORT",Instant.now().toString(),null,null,"driver-app","x"))));
   assertEquals("invalid_event",code(()->s.recordEvent(drv(),t,new TransportService.EventRequest("PICKUP","yesterday",null,null,"driver-app","x"))));
@@ -81,7 +81,7 @@ final class TransportPgTest {
   assertEquals("event_in_future",code(()->s.recordEvent(drv(),t,new TransportService.EventRequest("PICKUP",Instant.now().plus(Duration.ofHours(1)).toString(),null,null,"driver-app","future-1"))));
   assertEquals("event_before_assignment",code(()->s.recordEvent(drv(),t,new TransportService.EventRequest("PICKUP",Instant.now().minus(Duration.ofDays(1)).toString(),null,null,"driver-app","past-1"))));
   assertEquals(2,s.events(drv(),t,50).size());
-  assertThrows(DataAccessException.class,()->admin().update("INSERT INTO synqoria_operations.transport_trip_events(event_id,cell_id,facility_id,trip_ref,event_type,occurred_at,latitude,longitude,source,source_event_id,recorded_by) VALUES(?,?,?,?,'POSITION',now(),95,0,'x','y',?)",
+  assertThrows(DataAccessException.class,()->admin().update("INSERT INTO synqoria_operations.transport_trip_events(event_id,cell_id,facility_id,trip_ref,event_type,occurred_at,latitude,longitude,source,source_event_id,recorded_by) VALUES(?,?,?,?,'PICKUP',now(),95,0,'x','y',?)",
    UUID.randomUUID(),cell,facility,t,driver));                                                           // the database refuses it as well
   // finished or not-yet-dispatched trips cannot be tracked
   UUID assignedOnly=trip("ASSIGNED",driver,"veh-"+UUID.randomUUID());

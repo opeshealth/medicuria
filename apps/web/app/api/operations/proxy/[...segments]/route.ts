@@ -15,6 +15,12 @@ const stockMovement=new RegExp("^M22/items/"+uuid+"/movements$");
 const m23Reads=/^M23\/maintenance\/(?:policies|plans|calendar|planner\/health|inspections\/pending)$/;
 const m23Limited=/^M23\/maintenance\/(?:plans|calendar|inspections\/pending)$/;
 const isoInstant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
+// M37 notification delivery: only the documented connector routes (queue/attempts/receipts reads; acknowledge, template, sweeps and dispatch writes; preferences by PUT).
+const m37Queue=/^connectors\/M37\/queue$/;
+const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
+const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
+const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
+const m37Preferences=/^connectors\/M37\/preferences$/;
 const mortuaryList=/^M27\/cases$/;
 const mortuaryCase=new RegExp("^M27/cases/"+uuid+"$");
 const mortuaryActions=new RegExp("^M27/cases/"+uuid+"/actions$");
@@ -22,12 +28,13 @@ const mortuaryCustody=new RegExp("^M27/cases/"+uuid+"/custody$");
 const mortuaryApprovals=new RegExp("^M27/cases/"+uuid+"/approvals$");
 const mortuaryHolds=new RegExp("^M27/cases/"+uuid+"/holds$");
 const mortuaryAudit=new RegExp("^M27/cases/"+uuid+"/audit$");
-function allow(path:string,method:"GET"|"POST"){
- if(method==="GET")return path==="catalog"||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path);
- return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path);
+function allow(path:string,method:"GET"|"POST"|"PUT"){
+ if(method==="PUT")return m37Preferences.test(path);
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path);
+ return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path);
 }
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
-async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"){
+async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
  let config;
  try{config=opsConfig();}catch{return send("operations_not_configured",503);}
  const parts=(await context.params).segments;
@@ -37,23 +44,32 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(!allow(path,method))return send("route_denied",404);
  const token=request.cookies.get(OPS_COOKIE.token)?.value;
  if(!token||token.length>16000||token.length<80)return send("sign_in_required",401);
- if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
+ if(method!=="GET"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return send("csrf_denied",403);
  const url=new URL("/api/v1/operations/"+path,config.apiOrigin);
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
-  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:[];
+  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:[];
   if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
    const from=request.nextUrl.searchParams.get("from"),to=request.nextUrl.searchParams.get("to");
    if(!from||!to||!isoInstant.test(from)||!isoInstant.test(to))return send("invalid_range",400);
    url.searchParams.set("from",from);url.searchParams.set("to",to);
+  }
+  if(m37Queue.test(path)){
+   const state=request.nextUrl.searchParams.get("state"),afterAt=request.nextUrl.searchParams.get("afterAt"),afterId=request.nextUrl.searchParams.get("afterId");
+   if(state!==null){if(!/^[A-Z_]{3,20}$/.test(state))return send("invalid_state",400);url.searchParams.set("state",state);}
+   if((afterAt===null)!==(afterId===null))return send("invalid_cursor",400);
+   if(afterAt!==null&&afterId!==null){
+    if(!isoInstant.test(afterAt)||!new RegExp("^"+uuid+"$").test(afterId))return send("invalid_cursor",400);
+    url.searchParams.set("afterAt",afterAt);url.searchParams.set("afterId",afterId);
+   }
   }
   const stale=request.nextUrl.searchParams.get("staleAfterMinutes");
   if(stale!==null){
@@ -62,7 +78,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   }
  }
  let body:string|undefined;
- if(method==="POST"){
+ if(method!=="GET"){
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
    return send("json_required",415);
   const hinted=Number(request.headers.get("content-length")||"0");
@@ -76,10 +92,11 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   const upstream=await fetch(url,{
    method,
    headers:{"Authorization":"Bearer "+token,"Accept":"application/json",
-    ...(method==="POST"?{"Content-Type":"application/json"}:{})},
-   ...(method==="POST"?{body}:{}),
+    ...(method!=="GET"?{"Content-Type":"application/json"}:{})},
+   ...(method!=="GET"?{body}:{}),
    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
   });
+  if(upstream.status===204)return new NextResponse(null,{status:204,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   if(![200,201,400,401,403,404,409,412,413,422,503].includes(upstream.status))
    return send("operations_upstream_unavailable",503);
   const raw=await upstream.text();
@@ -93,6 +110,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
 }
 export async function GET(request:NextRequest,context:RouteContext){
  return proxy(request,context,"GET");
+}
+export async function PUT(request:NextRequest,context:RouteContext){
+ return proxy(request,context,"PUT");
 }
 export async function POST(request:NextRequest,context:RouteContext){
  return proxy(request,context,"POST");

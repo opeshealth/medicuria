@@ -107,6 +107,60 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid collection, limit or cursor}
+  /api/v1/scheduling/resources/{id}/availability:
+    get:
+      operationId: getResourceAvailability
+      description: Open, future, unbooked slots of one ACTIVE resource inside a window of at most 31 days, earliest first.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: Available slots}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: Invalid window or limit}
+  /api/v1/scheduling/appointments/{id}/links:
+    post:
+      operationId: linkAppointmentEncounterReferral
+      description: Set-once binding of the appointment to the encounter created at check-in (requires ARRIVED or FULFILLED) and/or the originating referral. Immutable afterwards.
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                encounterRef: {type: [string, 'null'], format: uuid}
+                referralRef: {type: [string, 'null'], format: uuid}
+      responses:
+        '201': {description: Linked}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Already linked, appointment closed, or encounter requires arrival}
+    get:
+      operationId: getAppointmentLinks
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: The set-once links}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: No link recorded or not in scope}
   /api/v1/scheduling/resources:
     post:
       operationId: registerSchedulingResource

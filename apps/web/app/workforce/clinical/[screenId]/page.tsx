@@ -18,8 +18,12 @@ import documents from "../../../../../../registers/hospital-document-template-ca
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
 import {DOCUMENT_CATALOG} from "../../../ui/printables/registry";
 import modules from "../../../../../../registers/canonical-modules.json";
+import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
+import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
+import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
+import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
 import mortuaryCatalog from "../../../../lib/mortuary-screen-catalog.json";
@@ -55,6 +59,8 @@ export const dynamic="force-dynamic";
 const allScreens=canonical.screen_register as CanonicalRouteSpec[];
 const operational=new Set(implementation.rows.map(x=>x.id));
 const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]);
+const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
+const bedScreens=new Set(["M04-S04","M04-S05"]);
 const longitudinal=new Set(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"]);
 // Resolve module display text from the authoritative 40-module register, not stale UI aliases.
 const moduleNames:Record<string,string>={
@@ -80,6 +86,10 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
+ // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
+ if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
+ if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
+ if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
  const ordinary=sourceScreenComponents[screenId as keyof typeof sourceScreenComponents];
@@ -88,6 +98,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screenId==="M28-S03")return <Analytics domain="FINANCIAL"/>;
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
+ // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
+ if(screen.module==="M37")return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){

@@ -50,16 +50,27 @@ let browser=null;
   for(const id of screens){
    const response=await page.goto(host+"/workforce/clinical/"+id,{waitUntil:"domcontentloaded"});
    assert.equal(response?.status(),200,"route "+id+" at "+width);
-   const locator=page.locator('main.ops001-page[data-screen-id="'+id+'"]');
+   const isLiveRegistry=id==="M01-S02";
+   const locator=isLiveRegistry
+    ?page.getByRole("heading",{level:1,name:"New patient registration"})
+    :page.locator('main.ops001-page[data-screen-id="'+id+'"]');
    await locator.waitFor({timeout:20000});
-   assert.equal(await locator.getAttribute("data-acceptance"),"partial-not-certified");
+   if(isLiveRegistry){
+    assert.equal(await page.locator("#rg-cleared").isChecked(),false,
+     "registration cannot presume duplicate review was completed");
+    assert.equal(await page.getByRole("button",{name:"Register provisional patient"}).isDisabled(),true,
+     "provisional registration must wait for explicit duplicate review");
+    assert.match(await page.locator("section[lang] p").last().textContent()||"",/Not clinically certified/);
+   }else{
+    assert.equal(await locator.getAttribute("data-acceptance"),"partial-not-certified");
+   }
    const overflow=await page.evaluate(()=>{
     const w=window.innerWidth;
     return Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)-w;
    });
    assert.ok(overflow<=2,"horizontal document overflow "+overflow+"px at "+width+" for "+id);
    assert.equal(failures.length,0,"client runtime error at "+width+" for "+id+": "+failures.join("; "));
-   const h1=page.locator("main.ops001-page h1");
+   const h1=isLiveRegistry?locator:page.locator("main.ops001-page h1");
    assert.ok((await h1.textContent()||"").trim().length>5,"screen title missing");
    if(id==="G-S05"){
     assert.equal(await page.locator("#ops001-patient").isDisabled(),true,

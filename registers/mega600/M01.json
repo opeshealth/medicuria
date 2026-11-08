@@ -92,12 +92,16 @@
   {
    "id": "M01-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox semantics",
-   "status": "partial",
-   "rationale": "idempotent replay (same command id, same effect), refusal of a reused id with another effect, optimistic revisions and 8-way concurrent updates admitting exactly one are PG-tested, and every lifecycle change writes an event and an outbox row in the same transaction; there is no dispatcher and no inbox",
+   "status": "verified_new",
+   "rationale": "idempotent replay (same command id, same effect), refusal of a reused id with another effect, optimistic revisions and 8-way concurrent updates admitting exactly one are PG-tested, and every lifecycle change writes an event and an outbox row in the same transaction; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
-   ],
-   "remaining": "outbox dispatcher and inbox semantics"
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
+    "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M01-10",
@@ -269,17 +273,21 @@
    "id": "M01-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "M01-S01..S03 have source references (read workspace, new-patient page); S04-S06 are catalog-only; no screen was changed in this PR",
+   "rationale": "M01-S04 (demographic correction with lineage), S05 (duplicate review: propose merge and verify identity) and S06 (merge decision) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (registry proxy) with EN/FR, labelled controls, live regions and fresh command ids; the BFF policy and client are covered by node tests and type-checked. M01-S02 now renders the provisional registration form (unknown name or birth date sent as null, duplicate-review confirmation required) through the same BFF; S01 search and S03 profile keep their earlier read-only workspaces and are not wired to the new endpoints, there is no duplicate-candidate queue yet, and no browser run was made",
    "evidence": [
-    "registers/reconciliation/module-evidence.json"
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "apps/web/components/beds/BedBoard.tsx",
+    "tests/m01_m04_web.test.mjs",
+    "apps/web/lib/registry/proxy-policy.ts",
+    "apps/web/app/api/registry/proxy/[...segments]/route.ts"
    ],
-   "remaining": "S04-S06 and write wiring"
+   "remaining": "S01/S03 wiring to the new endpoints, duplicate-candidate queue, browser verification"
   },
   {
    "id": "M01-27",
    "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
    "status": "unverified",
-   "rationale": "no UI change and no browser run in this PR",
+   "rationale": "no browser (mobile, EN/FR, accessibility, collision) run has been made; the new components use the existing responsive stylesheet, 44px targets, labels and focus styles by construction only",
    "evidence": [],
    "remaining": "browser verification"
   },
@@ -319,9 +327,9 @@
  "summary": {
   "blocked": 1,
   "gap_confirmed": 3,
-  "partial": 12,
+  "partial": 11,
   "unverified": 1,
-  "verified_new": 13
+  "verified_new": 14
  },
- "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "14 of 30 checkpoints verified; 30/30 is not claimed"
 }
