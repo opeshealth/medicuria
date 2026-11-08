@@ -1,0 +1,238 @@
+"""Generates contracts/openapi/synqoria-m11-laboratory-v1.json from LabHttpHandler.java (GATED BUILD, Issue #71).
+
+Routes and the closed request-member sets are read from the handler source (get(...) / post(...) calls and the explicit Route entries), so the contract
+cannot silently drift from the code; tests/test_m11_laboratory_contract.py re-derives the same facts independently and compares. Operation metadata that
+is not in the handler (required capability, outbox events) is declared once below and checked against LabKernel.guard(...) calls in the services.
+Run: python tools/gen_m11_openapi.py
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LAB = ROOT / "services/clinical-core/src/main/java/org/synqoria/laboratory"
+HANDLER = (LAB / "LabHttpHandler.java").read_text(encoding="utf-8")
+OUT = ROOT / "contracts/openapi/synqoria-m11-laboratory-v1.json"
+BASE = "/api/v1/clinical/lab"
+UUID_RE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+
+# (METHOD, normalised path) -> (operationId, summary, capability, events)
+META = {
+    ("GET", "/config/{kind}"): ("listLabConfiguration", "Governed configuration versions of one kind (ships empty)", "lab:read", []),
+    ("POST", "/config/{kind}"): ("proposeLabConfiguration", "Propose a configuration version (maker); cites its source", "lab:config_propose", ["lab.config.proposed"]),
+    ("POST", "/config/versions/{id}/review"): ("reviewLabConfiguration", "Activate or reject a proposal (checker, must differ from the maker)", "lab:config_review", ["lab.config.activated", "lab.config.rejected"]),
+    ("POST", "/config/versions/{id}/retire"): ("retireLabConfiguration", "Retire the active version", "lab:config_review", ["lab.config.retired"]),
+    ("POST", "/orders"): ("requestLabOrder", "Request a laboratory order (FHIR ServiceRequest shape)", "lab:order", ["lab.order.requested"]),
+    ("GET", "/orders"): ("listLabOrders", "Latest orders of the facility", "lab:read", []),
+    ("GET", "/orders/status/{status}"): ("listLabOrdersByStatus", "Orders in one derived status", "lab:read", []),
+    ("GET", "/patients/{id}/orders"): ("listLabOrdersOfPatient", "Orders of one patient", "lab:read", []),
+    ("GET", "/orders/{id}"): ("getLabOrder", "Order with tests and specimens", "lab:read", []),
+    ("POST", "/orders/{id}/accept"): ("acceptLabOrder", "Laboratory accepts the order; specimen ids and accession numbers are issued", "lab:specimen", ["lab.order.accepted", "lab.specimen.created"]),
+    ("POST", "/orders/{id}/cancel"): ("cancelLabOrder", "Cancel an order before any specimen is collected", "lab:order", ["lab.order.cancelled"]),
+    ("POST", "/specimens/{id}/collect"): ("collectSpecimen", "Positive identification: two distinct verified identifiers and the label accession read back", "lab:specimen", ["lab.specimen.collected"]),
+    ("POST", "/specimens/{id}/receive"): ("receiveSpecimen", "Receipt at the bench: label read back, condition acceptable", "lab:specimen", ["lab.specimen.received"]),
+    ("POST", "/specimens/{id}/reject"): ("rejectSpecimen", "Reject at receipt with a governed reason; the recollection specimen is created", "lab:specimen", ["lab.specimen.rejected", "lab.specimen.created", "lab.order.recollect_required"]),
+    ("GET", "/worklist"): ("getBenchWorklist", "Received specimens awaiting results (no analyzer binding: M36)", "lab:read", []),
+    ("POST", "/specimens/{id}/results"): ("enterLabResult", "Enter a raw result (FHIR Observation shape); flags only from governed policies", "lab:result_enter", ["lab.result.entered", "lab.order.processed"]),
+    ("POST", "/results/submissions"): ("submitInboundLabResult", "Inbound contract for the analyzer gateway (M36): idempotent per source message, source-attributed, held for verification", "lab:result_submit", ["lab.result.entered"]),
+    ("POST", "/results/{id}/supersede"): ("supersedeLabResult", "Correct an unverified entry", "lab:result_enter", ["lab.result.superseded", "lab.result.entered"]),
+    ("POST", "/results/{id}/verifications"): ("verifyLabResult", "Second step: verify or return a result (entry != verifier, qualified verifier; enforced in the database)", "lab:verify", ["lab.result.verified", "lab.result.returned", "lab.critical.created", "lab.order.verified"]),
+    ("POST", "/results/{id}/amendments"): ("amendLabResult", "Amend a verified result with a new entry that must itself be verified", "lab:amend", ["lab.result.entered", "lab.result.amended"]),
+    ("GET", "/orders/{id}/results"): ("listLabResults", "Results of an order with provenance; delta and QC reported NOT_CONFIGURED", "lab:read", []),
+    ("GET", "/critical"): ("listCriticalNotifications", "All critical-result notifications", "lab:read", []),
+    ("GET", "/critical/open"): ("listOpenCriticalNotifications", "Open and escalated critical-result notifications", "lab:read", []),
+    ("POST", "/critical/{id}/attempts"): ("recordCriticalAttempt", "Append a manual communication attempt", "lab:critical_ack", ["lab.critical.attempted"]),
+    ("POST", "/critical/{id}/acknowledge"): ("acknowledgeCriticalResult", "Clinical acknowledgement with read-back (recipient, or any holder once escalated)", "lab:critical_ack", ["lab.critical.acknowledged"]),
+    ("POST", "/critical/{id}/timeout"): ("closeCriticalByTimeout", "Close as ACKNOWLEDGED_BY_TIMEOUT; refused unless a timer was configured and has elapsed", "lab:critical_sweep", ["lab.critical.timed_out"]),
+    ("POST", "/critical/sweep"): ("sweepCriticalEscalations", "Escalate notifications whose configured timer has elapsed (no timer = never)", "lab:critical_sweep", ["lab.critical.escalated"]),
+    ("POST", "/orders/{id}/report"): ("releaseLabReport", "Release the first report of a fully verified order (FHIR DiagnosticReport shape); M31 lineage by reference", "lab:release", ["lab.report.released"]),
+    ("GET", "/orders/{id}/reports"): ("listLabReports", "Report lineage of an order", "lab:read", []),
+    ("POST", "/reports/{id}/amendments"): ("amendLabReport", "New report version that amends the latest one; original preserved; recipients re-notified", "lab:amend", ["lab.report.amended"]),
+}
+INTEGER = {"timerSeconds", "m31DocumentVersion"}
+BOOLEAN = {"conditionAcceptable", "readBackConfirmed"}
+ARRAY = {"tests", "identifiersVerified"}
+DATETIME = {"collectedAt", "observedAt"}
+UUIDS = {"commandId", "patientId", "encounterId", "m31DocumentId"}
+ENUM = {"decision": None, "valueKind": ["QUANTITY", "TEXT"], "priority": ["ROUTINE", "URGENT", "ASAP", "STAT"]}
+
+
+def strings(expr: str):
+    return re.findall(r'"([^"]+)"', expr)
+
+
+def split_args(src: str, start: int):
+    """Top-level comma split of a call whose '(' is at start-1; returns (args, end_index)."""
+    args, depth, cur, i, in_str = [], 0, "", start, False
+    while i < len(src):
+        ch = src[i]
+        if in_str:
+            cur += ch
+            if ch == "\\":
+                cur += src[i + 1]
+                i += 1
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+            cur += ch
+        elif ch in "([{":
+            depth += 1
+            cur += ch
+        elif ch in ")]}":
+            if depth == 0:
+                args.append(cur.strip())
+                return args, i
+            depth -= 1
+            cur += ch
+        elif ch == "," and depth == 0:
+            args.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    raise ValueError("unbalanced")
+
+
+def variables():
+    env = {}
+    for m in re.finditer(r'Set<String>\s+(\w+)\s*=\s*s\(([^)]*)\)', HANDLER):
+        env[m.group(1)] = set(strings(m.group(2)))
+    for m in re.finditer(r'(\w+)\s*=\s*s\(([^)]*)\)\s*,\s*(\w+)\s*=\s*s\(([^)]*)\)', HANDLER):
+        env[m.group(1)] = set(strings(m.group(2)))
+        env[m.group(3)] = set(strings(m.group(4)))
+    for m in re.finditer(r'Set<String>\s+(\w+)\s*=\s*new HashSet<>\((\w+)\);\s*\1\.add\("(\w+)"\);', HANDLER):
+        if m.group(2) in env:
+            env[m.group(1)] = env[m.group(2)] | {m.group(3)}
+    return env
+
+
+def resolve(expr: str, env):
+    expr = expr.strip()
+    if expr.startswith("s("):
+        return set(strings(expr))
+    return set(env[expr])
+
+
+def java_path(expr: str):
+    """Evaluates a Java concatenation of string literals, U and BASE into a route-regex string with (U) / (KIND) markers."""
+    out = ""
+    for part in re.findall(r'"((?:[^"\\]|\\.)*)"|\b(U|BASE)\b', expr):
+        lit, name = part
+        out += lit if not name else ("U" if name == "U" else "")
+    return out
+
+
+def routes():
+    env = variables()
+    found = []
+    for m in re.finditer(r'(?<![\w.])get\(', HANDLER):
+        args, _ = split_args(HANDLER, m.end())
+        if len(args) == 2 and args[0].startswith('"'):
+            found.append(("GET", norm_path(java_path(args[0])), set(), set()))
+    for m in re.finditer(r'(?<![\w.])post\(', HANDLER):
+        args, _ = split_args(HANDLER, m.end())
+        if len(args) >= 4 and args[0].startswith('"'):
+            found.append(("POST", norm_path(java_path(args[0])), resolve(args[1], env) | {"commandId"}, resolve(args[2], env)))
+    for m in re.finditer(r'routes\.add\(new Route\("POST", Pattern\.compile\(', HANDLER):
+        args, end = split_args(HANDLER, m.end())
+        if re.search(r"\bpath\b", args[0]):
+            continue  # the generic helper definitions, not a concrete route
+        # args[0] is the pattern expression (the closing paren ends the compile call); the remaining Route members follow it
+        rest, _ = split_args(HANDLER, end + 1)
+        rest = [r for r in rest if r]
+        found.append(("POST", java_path(args[0]).strip("^$"), resolve(rest[0], env), resolve(rest[1], env)))
+    return found
+
+
+def norm_path(raw: str):
+    return raw.replace("(" + UUID_RE + ")", "(U)").replace("([A-Z_]{4,30})", "(KIND)")
+
+
+def final_template(path: str):
+    if path == "/config/(KIND)":
+        return "/config/{kind}"
+    if path == "/orders/status/(KIND)":
+        return "/orders/status/{status}"
+    return path.replace("(U)", "{id}")
+
+
+def prop(name: str):
+    if name in INTEGER:
+        return {"type": "integer", "minimum": 0}
+    if name in BOOLEAN:
+        return {"type": "boolean"}
+    if name in ARRAY:
+        return {"type": "array", "items": {"type": "string"}, "maxItems": 50}
+    if name in DATETIME:
+        return {"type": "string", "format": "date-time"}
+    if name in UUIDS:
+        return {"type": "string", "format": "uuid"}
+    if name in ENUM and ENUM[name]:
+        return {"type": "string", "enum": ENUM[name]}
+    if name == "decision":
+        return {"type": "string", "description": "ACTIVATE | REJECT on configuration review; VERIFIED | RETURNED on result verification"}
+    if name.endswith("Digest"):
+        return {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    return {"type": "string", "maxLength": 400}
+
+
+def build():
+    spec = {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "SYNQORIA M11 laboratory, specimens and result verification (GATED BUILD, DO NOT ENABLE until Issue #71 sign-off)",
+            "version": "1.0.0",
+            "description": ("Engineering contract for LabHttpHandler. DISABLED BY DEFAULT: every route answers 503 module_not_authorized unless both SYNQORIA_M11_ENABLED=true and "
+                            "SYNQORIA_M11_AUTHORIZATION_REF are configured. Tenant, facility, actor and capabilities come only from the verified bearer. Bodies are closed JSON. "
+                            "Tests, panels, analytes, units, reference intervals, critical limits, rejection reasons and the escalation timer are governed configuration that ships EMPTY; "
+                            "this API never infers a flag and never supplies a clinical value. Shapes follow HL7 FHIR R4 ServiceRequest / Specimen / Observation / DiagnosticReport; "
+                            "workflow follows ISO 15189 / CLSI GP33 style positive specimen identification and two-step verification; hazard H05 (missed critical result). "
+                            "Analyzer integration is M36 (inbound submission contract only); the signed report document is M31 (lineage by reference)."),
+        },
+        "x-gated-build": {"issue": 71, "enableFlag": "SYNQORIA_M11_ENABLED", "authorizationRef": "SYNQORIA_M11_AUTHORIZATION_REF", "hazards": ["H05"]},
+        "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}}},
+        "paths": {},
+    }
+    seen = set()
+    for method, path, required, optional in routes():
+        t = final_template(path)
+        key = (method, t)
+        assert key in META, key
+        assert key not in seen, key
+        seen.add(key)
+        opid, summary, cap, events = META[key]
+        op = {
+            "operationId": opid,
+            "summary": summary,
+            "x-required-capability": cap,
+            "x-outbox-events": events,
+            "security": [{"bearerAuth": []}],
+            "responses": {
+                "400": {"description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"},
+                "401": {"description": "Authentication required"},
+                "403": {"description": "Missing capability, separation-of-duties or qualification refusal"},
+                "404": {"description": "Not found in the scope of the verified caller"},
+                "409": {"description": "State conflict, lost race, replay with a different body, or maker-checker refusal"},
+                "422": {"description": "Refused by governed configuration (including configuration_empty) or by validation"},
+                "503": {"description": "module_not_authorized (disabled build) or unavailable (fail closed)"},
+                "200" if method == "GET" else "201": {"description": "OK" if method == "GET" else "Created; 200 with replay=true when the command id was already applied"},
+            },
+        }
+        if method == "POST":
+            op["responses"]["415"] = {"description": "Content-Type must be application/json"}
+        params = [{"name": n, "in": "path", "required": True, "schema": {"type": "string"}} for n in re.findall(r"\{(\w+)\}", t)]
+        if params:
+            op["parameters"] = params
+        if method == "POST":
+            members = sorted(required | optional)
+            op["requestBody"] = {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "additionalProperties": False, "required": sorted(required),
+                "properties": {n: prop(n) for n in members}}}}}
+        spec["paths"].setdefault(BASE + t, {})[method.lower()] = op
+    return spec
+
+
+if __name__ == "__main__":
+    OUT.write_text(json.dumps(build(), indent=1) + "\n", encoding="utf-8")
+    print("wrote", OUT.relative_to(ROOT))

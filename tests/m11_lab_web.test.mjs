@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as lab from "../apps/web/lib/lab/proxy-policy.ts";
+const read=p=>readFileSync(p,"utf8");
+const root="apps/web/";
+const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+test("the laboratory BFF is dark by default and needs BOTH settings", () => {
+ assert.equal(lab.labModuleState({}),"module_not_authorized");
+ assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:"true"}),"module_not_authorized");
+ assert.equal(lab.labModuleState({SYNQORIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized");
+ for (const bad of ["TRUE","1","yes","","false"]) assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:bad,SYNQORIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized",bad);
+ for (const bad of ["short","has space in it","bad;ref-value-1",""]) assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:"true",SYNQORIA_M11_AUTHORIZATION_REF:bad}),"module_not_authorized",bad);
+ assert.equal(lab.labModuleState({SYNQORIA_M11_ENABLED:"true",SYNQORIA_M11_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"enabled");
+});
+
+test("the laboratory proxy refuses before anything else and then needs a trusted cell, authentication, CSRF, origin and bounds", () => {
+ const proxy=read(root+"app/api/lab/proxy/[...segments]/route.ts");
+ const gate=proxy.indexOf('labModuleState(process.env)!=="enabled"');
+ assert.ok(gate>0&&gate<proxy.indexOf("opsConfig()")&&gate<proxy.indexOf("await context.params")&&gate<proxy.indexOf("fetch(endpoint"),"gate precedes every other step");
+ assert.ok(proxy.includes('fail("module_not_authorized",503)')&&proxy.includes('fail("cell_not_integrated",503)'));
+ for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_CLINICAL_API_ORIGIN","8192",'parsed.protocol!=="https:"',"lib/lab/proxy-policy","readBoundedBody"]) assert.ok(proxy.includes(required), required);
+ assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD")&&!proxy.includes("AUTHORIZATION_REF"),"the reference is never sent to the browser or upstream by the BFF");
+});
+
+test("the laboratory BFF allows exactly the documented routes", () => {
+ const spec=JSON.parse(read("contracts/openapi/synqoria-m11-laboratory-v1.json"));
+ const base="/api/v1/clinical/lab/";
+ let gets=0,posts=0;
+ for (const [path,ops] of Object.entries(spec.paths)) for (const method of Object.keys(ops)) {
+  const concrete=path.slice(base.length).replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED");
+  assert.ok(lab.policy(method.toUpperCase(),concrete), method+" "+concrete);
+  assert.ok(!lab.policy(method==="get"?"POST":"GET",concrete)||concrete==="orders"||concrete==="config/TEST", "method confusion on "+concrete);
+  if (method==="get") gets++; else posts++;
+  assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
+ }
+ assert.equal(gets,10);
+ assert.equal(posts,20);
+ for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
+  assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
+ }
+ assert.ok(!lab.policy("GET","orders/"+ID+"/accept")&&!lab.policy("POST","worklist")&&!lab.policy("POST","orders/"+ID+"/results"));
+ assert.ok(lab.validSegments(["orders",ID,"accept"])&&!lab.validSegments([])&&!lab.validSegments(["..",ID])&&!lab.validSegments(["a","b","c","d","e"])&&!lab.validSegments(["a b"]));
+ assert.equal(lab.scopedQuery("GET",new URLSearchParams("x=1")),null);
+ assert.equal(lab.scopedQuery("POST",new URLSearchParams()).size,0);
+});
+
+test("M11-S01..S09 render through the one canonical route, bilingual, labelled, with live regions and no built-in clinical content", () => {
+ const page=read(root+"app/workforce/clinical/[screenId]/page.tsx");
+ const ui=read(root+"components/lab/LabWorkbench.tsx");
+ const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M11");
+ assert.deepEqual(canon.map(s=>s.id),["M11-S01","M11-S02","M11-S03","M11-S04","M11-S05","M11-S06","M11-S07","M11-S08","M11-S09"]);
+ assert.ok(page.includes('screen.module==="M11"')&&page.includes("<LabWorkbench screen={screenId as LabScreen}/>"));
+ for (const c of canon) assert.ok(ui.includes('"'+c.id+'"'), c.id);
+ for (const [en,fr] of [["Laboratory orders","Demandes de laboratoire"],["Specimen receipt and rejection","Réception et rejet d'échantillon"],["Critical result acknowledgement","Accusé de réception des résultats critiques"],["Laboratory report and amendment","Rapport de laboratoire et rectification"]]) assert.ok(ui.includes(en)&&ui.includes(fr), en);
+ for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","<th scope=\"col\"","crypto.randomUUID()",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
+ assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
+ // no scope, provenance or server-derived member can be sent from the browser
+ assert.ok(!/tenantId|facilityId|actorId|[{,]\s*(enteredBy|verifiedBy|interpretation|status)\s*:/.test(ui.slice(ui.indexOf("function Orders"))), "no forged scope or flag members in request bodies");
+ // no clinical vocabulary, unit, range or threshold literal
+ for (const word of ["mmol","mg/dL","g/L","potassium","glucose","haemoglobin","hemoglobin","creatinine","sodium","LOINC"]) assert.ok(!ui.toLowerCase().includes(word.toLowerCase()), word);
+ assert.ok(ui.includes("NOT EVALUATED")&&ui.includes("NON ÉVALUÉ")&&ui.includes("NOT CONFIGURED")&&ui.includes("NON CONFIGURÉ"));
+ // timeouts are never presented as clinical acknowledgement
+ assert.ok(ui.includes("A timeout is not a clinical acknowledgement")&&ui.includes("Une expiration n'est pas un accusé clinique"));
+ // label printing and analyzer binding are not faked
+ assert.ok(ui.includes("P03")&&!/analyzer\s*:/i.test(ui));
+});
+
+test("the shared BFF client knows the lab base and nothing else changed in it", () => {
+ const bff=read(root+"lib/clinical-bff.ts");
+ assert.ok(bff.includes('base:"registry"|"beds"|"diagnoses"|"lab"'));
+});
