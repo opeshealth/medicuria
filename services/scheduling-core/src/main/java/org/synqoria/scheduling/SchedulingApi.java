@@ -121,6 +121,26 @@ public class SchedulingApi {
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Offer request){
   return reply(store.offer(a(jwt),key(key),id,request));
  }
+ @PostMapping("/waitlist/{id}/expire")
+ public ResponseEntity<Object> expire(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version request){
+  return reply(store.expireOffer(a(jwt),key(key),id,request));
+ }
+ @PostMapping("/slots/{id}/block")
+ public ResponseEntity<Object> block(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Block request){
+  return reply(store.blockSlot(a(jwt),key(key),id,request));
+ }
+ @PostMapping("/slots/{id}/unblock")
+ public ResponseEntity<Object> unblock(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version request){
+  return reply(store.unblockSlot(a(jwt),key(key),id,request));
+ }
+ @GetMapping("/appointments/{id}/history")
+ public ResponseEntity<Map<String,Object>> history(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestParam(defaultValue="50") int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.history(a(jwt),id,limit));
+ }
  @PostMapping("/waitlist/{id}/accept")
  public ResponseEntity<Object> accept(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version request){

@@ -147,10 +147,12 @@
    "id": "M02-14",
    "title": "Implement reschedule, cancel, no-show, arrived and waitlisted states",
    "status": "verified_new",
-   "rationale": "all of them exist and are PG-tested; cancel and no-show free the slot, terminal states are final; automatic expiry of unconfirmed requests is not implemented",
+   "rationale": "all of them exist and are PG-tested; cancel and no-show free the slot, terminal states are final; V008 (round 2) adds waitlist offer expiry (accept refused after expiry, release back to WAITING only after expiry, DB-guarded), caller-ranked priority and preferred window, coded slot block/unblock exceptions and an audit-backed appointment history read (PG tested, 5 tests). Automatic expiry of unconfirmed appointment requests is still not implemented",
    "evidence": [
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingWaitlistExpiryBlockIntegrationTest.java",
+    "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql"
    ]
   },
   {

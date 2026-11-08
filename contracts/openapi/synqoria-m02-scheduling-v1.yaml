@@ -62,6 +62,15 @@ components:
         patientRef: {type: string, format: uuid}
         proofId: {type: string, format: uuid}
         resourceId: {type: string, format: uuid}
+        priority: {type: integer, minimum: 1, maximum: 9, default: 5, description: 'Ordering rank, 1 is served first. No clinical meaning is defined.'}
+        preferredFrom: {type: string, format: date-time}
+        preferredUntil: {type: string, format: date-time}
+    SlotBlock:
+      type: object
+      required: [expectedVersion, reasonCode]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
     Version:
       type: object
       required: [expectedVersion]
@@ -73,6 +82,7 @@ components:
       properties:
         expectedVersion: {type: integer, minimum: 1}
         slotId: {type: string, format: uuid}
+        expiresAt: {type: string, format: date-time, description: 'Optional offer expiry (future, at most 30 days). After it, accept is refused with 409 offer_expired and the offer can be released.'}
     FacilitySettings:
       type: object
       required: [timeZone]
@@ -368,6 +378,86 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/scheduling/waitlist/{id}/expire:
+    post:
+      operationId: expireWaitlistOffer
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Offer past its expiry returned to WAITING (409 offer_not_expired while still live)
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Stale version or invalid state}
+  /api/v1/scheduling/slots/{id}/block:
+    post:
+      operationId: blockSlot
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotBlock'
+      responses:
+        '200':
+          description: Slot blocked with a coded reason (409 slot_in_use when booked, held or offered)
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Stale version or invalid state}
+  /api/v1/scheduling/slots/{id}/unblock:
+    post:
+      operationId: unblockSlot
+      parameters:
+        - $ref: '#/components/parameters/Idempotency'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+      responses:
+        '200':
+          description: Blocked slot reopened
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '409': {description: Stale version or invalid state}
+  /api/v1/scheduling/appointments/{id}/history:
+    get:
+      operationId: getAppointmentHistory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Immutable audit events of the appointment (action, version, time); actor_id only with m02:read_patient
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in this cell and facility}
   /api/v1/scheduling/facility/settings:
     get:
       operationId: getFacilitySettings
