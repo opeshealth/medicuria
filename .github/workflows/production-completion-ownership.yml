@@ -1,0 +1,25 @@
+name: SYNQORIA 40-module production ownership contract
+on:
+  pull_request:
+    paths:
+      - 'registers/production-completion-ownership-40-v1.json'
+      - 'registers/canonical-modules.json'
+      - 'tests/test_production_completion_ownership.py'
+      - '.github/workflows/production-completion-ownership.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'registers/production-completion-ownership-40-v1.json'
+      - 'registers/canonical-modules.json'
+      - 'tests/test_production_completion_ownership.py'
+      - '.github/workflows/production-completion-ownership.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify 40/40 exclusive ownership and human review gates
+        run: python3 -m unittest discover -s tests -p test_production_completion_ownership.py -v
