@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T00:48:20+00:00",
-  "mainShaInspected": "16ab3fe6d61f4a0f084450b2723ed653e2a4cfb3",
+  "generatedAtUtc": "2026-11-08T01:10:01+00:00",
+  "mainShaInspected": "2b10bf1cc66b4b5af21b8856e0028c851b8d440f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -231,6 +231,22 @@
       "title": "M02 wave 2 (Issue #81): cursor-paged read endpoint + admission claim tests - 13/30 verified",
       "head": "a30e41e79c1a97031c534c7d220c428d4e45569c",
       "branch": "work/claude-mega-m02-wave2-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 127,
+      "title": "M16 wave 2 (Issue #85): cursor-paged read endpoint + admission claim tests - 10/30 verified",
+      "head": "fed32b836ecf86701bb7f53a1842ecddb2c2f54a",
+      "branch": "work/claude-mega-m16-wave2-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 130,
+      "title": "MEGA-600 M04-M06 wave 2: longitudinal route parity test",
+      "head": "109b0ec7a2b67d3ba93d8f3d507e3c52559a9468",
+      "branch": "work/claude-mega-m04-wave2-2026-11-07",
       "base": "main",
       "draft": false
     }
