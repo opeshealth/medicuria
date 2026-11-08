@@ -364,13 +364,14 @@ public final class StockControlService {
   String ref=code(referenceCode);
   return store.scoped(actor,()->{
    var lines=jdbc.queryForList(
-    "SELECT m.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"+
+    "SELECT m.movement_id::text AS \"movementId\",c.unit_ref AS \"destinationUnit\",m.item_id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,i.fields->>'unit' AS unit,"+
     "m.lot_code AS lot,m.bin_code AS bin,m.quantity,l.expiry_date::text AS \"expiryDate\","+
     "m.actor_id::text AS \"issuedBy\",m.occurred_at::text AS \"issuedAt\" "+
     "FROM synqoria_operations.stock_movements m JOIN synqoria_operations.items i "+
     " ON i.cell_id=m.cell_id AND i.facility_id=m.facility_id AND i.id=m.item_id "+
     "LEFT JOIN synqoria_operations.stock_lots l ON l.cell_id=m.cell_id AND l.facility_id=m.facility_id "+
     " AND l.item_id=m.item_id AND l.lot_code=m.lot_code "+
+    "LEFT JOIN synqoria_operations.stock_custody_records c ON c.movement_id=m.movement_id "+
     "WHERE m.cell_id=? AND m.facility_id=? AND m.movement='ISSUE' AND m.reference_code=? "+
     "ORDER BY m.occurred_at,m.movement_id LIMIT 200",actor.cell(),actor.facility(),ref);
    if(lines.isEmpty())throw new WorkflowViolation("not_found");
@@ -409,5 +410,65 @@ public final class StockControlService {
     actor.cell(),actor.facility(),lot));
    return out;
   });
+ }
+
+ // ---------------------------------------------------------------- custody: issue destination and return condition
+ private static final Set<String> CONDITIONS=Set.of("SERVICEABLE","DAMAGED","EXPIRED","OPENED_OR_USED","QUARANTINE_REVIEW");
+ public record CustodyRequest(String unitRef,String conditionCode,String note,UUID commandId){}
+ /**
+  * Annotates ONE existing ISSUE or RETURN ledger row with the receiving/returning unit and, for returns, the physical
+  * condition. Never moves quantity. A non-serviceable return is flagged for disposition (adjustment / quarantine review).
+  */
+ public Map<String,Object> recordCustody(OperationWorkflow.Actor actor,UUID movementId,CustodyRequest req){
+  if(movementId==null||req==null||req.commandId()==null)throw new WorkflowViolation("invalid_stock_custody");
+  String unit=code(req.unitRef());
+  String note=req.note()==null||req.note().isBlank()?null:req.note().strip();
+  if(note!=null&&note.length()>500)throw new WorkflowViolation("invalid_stock_custody");
+  return store.scoped(actor,()->{
+   var mv=jdbc.queryForList("SELECT movement,item_id,reference_code FROM synqoria_operations.stock_movements WHERE movement_id=?",movementId);
+   if(mv.size()!=1)throw new WorkflowViolation("not_found");
+   String kind=String.valueOf(mv.getFirst().get("movement"));
+   if(!"ISSUE".equals(kind)&&!"RETURN".equals(kind))throw new WorkflowViolation("custody_movement_denied");
+   actor.require("ISSUE".equals(kind)?"m22:issue":"m22:return");
+   String cond=req.conditionCode();
+   if("RETURN".equals(kind)){if(cond==null||!CONDITIONS.contains(cond))throw new WorkflowViolation("invalid_return_condition");}
+   else if(cond!=null)throw new WorkflowViolation("invalid_return_condition");
+   String hash=sha("custody|"+movementId+"|"+unit+"|"+cond+"|"+note);
+   var prev=jdbc.queryForList("SELECT movement_id,request_hash FROM synqoria_operations.stock_custody_records WHERE actor_id=? AND command_id=?",
+    actor.actor(),req.commandId());
+   if(!prev.isEmpty()){
+    if(!hash.equals(String.valueOf(prev.getFirst().get("request_hash")).strip()))throw new WorkflowViolation("idempotency_collision");
+    return custodyView((UUID)prev.getFirst().get("movement_id"));
+   }
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_operations.stock_custody_records WHERE movement_id=?",movementId).isEmpty())
+    throw new WorkflowViolation("custody_already_recorded");
+   UUID item=(UUID)mv.getFirst().get("item_id");
+   jdbc.update("INSERT INTO synqoria_operations.stock_custody_records (custody_id,cell_id,facility_id,movement_id,item_id,kind,"+
+    "reference_code,unit_ref,condition_code,note,actor_id,command_id,request_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    UUID.randomUUID(),actor.cell(),actor.facility(),movementId,item,kind,mv.getFirst().get("reference_code"),unit,cond,note,
+    actor.actor(),req.commandId(),hash);
+   audit(actor,item,"STOCK_CUSTODY_RECORDED",req.commandId(),"custody|"+hash);
+   return custodyView(movementId);
+  });
+ }
+ private Map<String,Object> custodyView(UUID movementId){
+  Map<String,Object> v=new LinkedHashMap<>(jdbc.queryForMap(
+   "SELECT c.custody_id::text AS \"custodyId\",c.movement_id::text AS \"movementId\",c.kind,c.reference_code AS \"referenceCode\","+
+   "c.unit_ref AS \"unitRef\",c.condition_code AS \"conditionCode\",c.note,c.recorded_at::text AS \"recordedAt\","+
+   "m.lot_code AS lot,m.bin_code AS bin,m.quantity FROM synqoria_operations.stock_custody_records c "+
+   "JOIN synqoria_operations.stock_movements m ON m.movement_id=c.movement_id WHERE c.movement_id=?",movementId));
+  v.put("disposition",v.get("conditionCode")==null||"SERVICEABLE".equals(v.get("conditionCode"))?"NONE":"REVIEW_REQUIRED");
+  return v;
+ }
+ /** Returns whose condition is not serviceable and still need a disposition decision (adjustment / quarantine review). */
+ public List<Map<String,Object>> returnsNeedingReview(OperationWorkflow.Actor actor,int limit){
+  actor.require("m22:read");bounded(limit);
+  return store.scoped(actor,()->jdbc.queryForList(
+   "SELECT c.movement_id::text AS \"movementId\",c.item_id::text AS \"itemId\",c.reference_code AS \"referenceCode\","+
+   "c.unit_ref AS \"unitRef\",c.condition_code AS \"conditionCode\",m.lot_code AS lot,m.bin_code AS bin,m.quantity,"+
+   "c.recorded_at::text AS \"recordedAt\" FROM synqoria_operations.stock_custody_records c "+
+   "JOIN synqoria_operations.stock_movements m ON m.movement_id=c.movement_id "+
+   "WHERE c.cell_id=? AND c.facility_id=? AND c.kind='RETURN' AND c.condition_code<>'SERVICEABLE' "+
+   "ORDER BY c.recorded_at DESC LIMIT ?",actor.cell(),actor.facility(),limit));
  }
 }
