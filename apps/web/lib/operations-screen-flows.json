@@ -235,6 +235,9 @@
         "serial",
         "manufacturer",
         "model",
+        "supplierName",
+        "installedOn",
+        "warrantyExpiresOn",
         "locationRef",
         "safetyClass"
       ],
@@ -255,6 +258,9 @@
         "serial",
         "manufacturer",
         "model",
+        "supplierName",
+        "installedOn",
+        "warrantyExpiresOn",
         "locationRef",
         "inspectionRef"
       ],
@@ -273,6 +279,7 @@
       "fields": [
         "title",
         "assetRef",
+        "severity",
         "dueAt",
         "technicianRef",
         "description"
