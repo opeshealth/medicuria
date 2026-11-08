@@ -80,7 +80,13 @@ subprocess.run([sys.executable, str(ROOT / "tools/gen_m24_openapi.py")], check=T
 if (ROOT / "contracts/openapi/synqoria-m24-hr-v1.yaml").read_text(encoding="utf-8") != before:
     errors.append("contract is stale: run tools/gen_m24_openapi.py")
 
-if errors:
-    print("\n".join(errors))
-    sys.exit(1)
-print(f"M24 OpenAPI OK: {len(doc)} operations, {len(doc_perms)} permissions")
+def test_contract_parity():
+    """Collected by pytest (previously the file only ran as a script, so pytest collected 0 tests)."""
+    assert not errors, "\n".join(errors)
+
+
+if __name__ == "__main__":
+    if errors:
+        print("\n".join(errors))
+        sys.exit(1)
+    print(f"M24 OpenAPI OK: {len(doc)} operations, {len(doc_perms)} permissions")

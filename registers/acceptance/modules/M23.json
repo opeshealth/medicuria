@@ -491,5 +491,8 @@
     "sourceMappedItems": 23,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 audit correction: tests/test_m23_openapi_contract.py now defines a collected pytest test (it ran only as a script and pytest collected 0 tests); workflow step uses pytest. Test wiring only; statuses remain unverified."
+  ]
 }
