@@ -1,0 +1,30 @@
+name: Migration version uniqueness
+on:
+  pull_request:
+    paths:
+      - '**/db/migration/**'
+      - '**/db/runtime-authority/**'
+      - 'tools/check_duplicate_migration_versions.py'
+      - 'tests/test_duplicate_migration_versions.py'
+      - '.github/workflows/migration-version-uniqueness.yml'
+  push:
+    branches: [main]
+    paths:
+      - '**/db/migration/**'
+      - '**/db/runtime-authority/**'
+      - 'tools/check_duplicate_migration_versions.py'
+      - 'tests/test_duplicate_migration_versions.py'
+permissions:
+  contents: read
+jobs:
+  unique-versions:
+    name: Migration version uniqueness
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python tools/check_duplicate_migration_versions.py
+      - run: python -m unittest tests.test_duplicate_migration_versions -v
