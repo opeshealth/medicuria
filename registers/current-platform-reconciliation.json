@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:47:54+00:00",
-  "mainShaInspected": "c1bffc25edb6026f825ed28becc23269f11c6bce",
+  "generatedAtUtc": "2026-11-08T02:49:45+00:00",
+  "mainShaInspected": "ca4f9aa4f95543a3e9323f43b40c35bd7162b3b6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -239,14 +239,6 @@
       "title": "M23: spare parts usage and audit-derived availability/lifecycle reports",
       "head": "bf632c31d1557f20a6767cd5832afbdf7ff1a468",
       "branch": "work/claude2-m23-completion-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 169,
-      "title": "Reconcile M23 spare-parts and lifecycle reporting onto main with V018",
-      "head": "f84f50305d0d9a543575b7236a8f0e3e1b9ddbb9",
-      "branch": "integration/recover-m23-parts-pr168-main-2026-11-08",
       "base": "main",
       "draft": false
     }
@@ -504,9 +496,10 @@
     },
     {
       "id": "M23",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql"
+        "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql",
+        "services/operations-core/db/migration/V018__m23_parts_usage.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
