@@ -4,7 +4,8 @@ export type Result<T>={ok:true;status:number;data:T}|{ok:false;status:number;err
 export type Row={id:string;status:string;version:number;created_at:string;starts_at?:string;ends_at?:string;
  patient_ref?:string;resource_id?:string;resource_code?:string;resource_type?:string;slot_id?:string;
  proof_id?:string;offered_slot_id?:string;appointment_id?:string;recurrence_rule_id?:string;
- roster_required?:boolean;required_qualification?:string};
+ roster_required?:boolean;required_qualification?:string;priority?:number;preferred_from?:string|null;
+ preferred_until?:string|null;offer_expires_at?:string|null;block_reason?:string|null};
 function csrf(){
  if(typeof document==="undefined")return "";
  const part=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
