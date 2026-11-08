@@ -1,0 +1,50 @@
+"""Handler<->contract parity for the M04 bed/occupancy HTTP adapter (MEGA-600 M04-25, bed adapter only)."""
+import json, re, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m04-bed-occupancy-v1.json').read_text(encoding='utf-8'))
+JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyHttpHandler.java').read_text(encoding='utf-8')
+
+P = '/api/v1/clinical'
+ROUTES = {
+    ('POST', P + '/wards'), ('GET', P + '/wards/occupancy'), ('POST', P + '/wards/{id}/beds'),
+    ('POST', P + '/beds/{id}/assignments'), ('POST', P + '/beds/{id}/service'),
+    ('POST', P + '/bed-assignments/{id}/release'), ('POST', P + '/encounters/{id}/bed-transfer'), ('GET', P + '/encounters/{id}/bed'),
+}
+FIELDS = {
+    'createWard': {'code', 'name'}, 'addBed': {'code'}, 'assignBed': {'commandId', 'encounterId', 'patientId'},
+    'setBedService': {'expectedRevision', 'inService'}, 'releaseBedAssignment': {'commandId', 'reason'},
+    'transferEncounterBed': {'commandId', 'toBedId', 'reason'},
+}
+
+def allow_lists(src):
+    return {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', src)}
+
+class Parity(unittest.TestCase):
+    def test_contract_routes_equal_handler_routes(self):
+        got = {(m.upper(), re.sub(r'\{[A-Za-z]+\}', '{id}', p)) for p, ops in SPEC['paths'].items() for m in ops}
+        self.assertEqual(got, ROUTES)
+        for seg in ('occupancy', 'beds', 'assignments', 'service', 'release', 'bed-transfer', 'bed-assignments'):
+            self.assertIn(seg, JAVA)
+    def test_request_fields_equal_handler_allow_lists(self):
+        got = {op['operationId']: set(op['requestBody']['content']['application/json']['schema']['properties'])
+               for ops in SPEC['paths'].values() for op in ops.values() if 'requestBody' in op}
+        self.assertEqual(got, FIELDS)
+        self.assertEqual(allow_lists(JAVA), {frozenset(v) for v in FIELDS.values()})
+    def test_security_everywhere_and_no_client_scope(self):
+        for path, ops in SPEC['paths'].items():
+            for m, op in ops.items():
+                self.assertEqual(op['security'], [{'bearerAuth': []}])
+                for c in ('401', '403', '404', '503'):
+                    self.assertIn(c, op['responses'], (path, m, c))
+                if 'requestBody' in op:
+                    schema = op['requestBody']['content']['application/json']['schema']
+                    self.assertFalse(schema['additionalProperties'])
+                    self.assertFalse({'tenantId', 'facilityId', 'actorId', 'role'} & set(schema['properties']))
+    def test_handler_drift_is_detected(self):
+        mutated = JAVA.replace('allow(body,"code","name")', 'allow(body,"code","name","extra")', 1)
+        self.assertNotEqual(mutated, JAVA)
+        self.assertNotEqual(allow_lists(mutated), {frozenset(v) for v in FIELDS.values()})
+
+if __name__ == '__main__':
+    unittest.main()
