@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T08:52:27+00:00",
-  "mainShaInspected": "7425c56d9642d73b8c7e3611cb5728647091ba39",
+  "generatedAtUtc": "2026-11-08T08:54:46+00:00",
+  "mainShaInspected": "2d7d4dbb4bcaa163c918bbaf9478aa4f5364de45",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 25,
-    "modulesWithoutPathSignals": 15,
+    "modulesWithPathSignals": 26,
+    "modulesWithoutPathSignals": 14,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 6
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -227,22 +227,6 @@
   },
   "openPullRequests": [
     {
-      "number": 273,
-      "title": "M22 UI: EN/FR stock class selector + localized refusal codes (merge after #270)",
-      "head": "ce0cadab8665c0ac9409a6265f23fcf541e4d74f",
-      "branch": "w8/m22-stock-class-ui",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 274,
-      "title": "feat(m23): dedicated EN/FR detail screens for M23-S02, S04, S05",
-      "head": "8ad44a7aac2d11d549f03878d3a7fcc60887af5e",
-      "branch": "m23-detail-screens",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 275,
       "title": "M06: capture, policy review and quarantine screens + strict BFF + governance contract",
       "head": "f99debf0d7101c2fbd72522c0b8ecbe2c8a3e09d",
@@ -251,26 +235,10 @@
       "draft": false
     },
     {
-      "number": 276,
-      "title": "feat(m26): bind dietary print templates to data models + persisted order expiry sweep",
-      "head": "5e53ac48efed167233df55061afeb45db731d2fb",
-      "branch": "work/m26-print-expiry-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 277,
-      "title": "M03-S02: emergency intake HTTP route, contract, BFF and EN/FR screen (contains #268; merge after #268)",
-      "head": "0ed2128b83b9ff6be954362b0da04087cd9beb0e",
-      "branch": "work/w3-m03-emergency-http-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 278,
-      "title": "M18: patient portal accounts, independent ProxyGrant, release gate (portal-core V110-V112)",
-      "head": "e472ef322783609f9fd01d13feb7c28c182a5f7e",
-      "branch": "work/claude3-m18-build-2026-11-08",
+      "number": 279,
+      "title": "test(browser): fix stale M31-S01/S03 redirect assertions in real_clinical_screen_browser",
+      "head": "ad141e6e7f01a5376871a74fa88927bdc86828f9",
+      "branch": "w8/fix-real-screen-m31-assert",
       "base": "main",
       "draft": false
     }
@@ -495,9 +463,17 @@
     },
     {
       "id": "M18",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 7,
+      "exampleSourcePaths": [
+        "apps/web/app/api/m18/proxy/[...segments]/route.ts",
+        "apps/web/components/m18/ProxyAccessWorkbench.tsx",
+        "apps/web/lib/m18/client.ts",
+        "apps/web/lib/m18/proxy-policy.ts",
+        "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
+        "services/portal-core/db/migration/V111__m18_portal_transition_guards.sql",
+        "services/portal-core/db/migration/V112__m18_portal_rls_grants.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -541,8 +517,9 @@
     },
     {
       "id": "M22",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
+        "apps/web/lib/m22-stock-class.ts",
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
         "services/operations-core/db/migration/V026__m22_issue_destination_return_condition.sql",
