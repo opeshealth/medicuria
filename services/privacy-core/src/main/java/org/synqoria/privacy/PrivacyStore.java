@@ -417,11 +417,59 @@ public class PrivacyStore {
   });
  }
  public List<Map<String,Object>> listing(Actor actor,String table,int limit){
+  return listing(actor,table,limit,0,null);
+ }
+ /** Bounded, scoped listing with offset pagination and an optional exact status filter. */
+ public List<Map<String,Object>> listing(Actor actor,String table,int limit,int offset,String status){
   actor.require("m32:read");
   if(!TABLES.contains(table))throw new Problem("invalid_collection");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
-  return scoped(actor,()->jdbc.queryForList(
-   "SELECT * FROM synqoria_privacy."+table+" WHERE cell_id=? AND facility_id=? "+
-   "ORDER BY created_at DESC,id LIMIT ?",actor.cell(),actor.facility(),limit));
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
+  if(status!=null)code(status);
+  return scoped(actor,()->status==null
+   ?jdbc.queryForList("SELECT * FROM synqoria_privacy."+table+" WHERE cell_id=? AND facility_id=? "+
+     "ORDER BY created_at DESC,id LIMIT ? OFFSET ?",actor.cell(),actor.facility(),limit,offset)
+   :jdbc.queryForList("SELECT * FROM synqoria_privacy."+table+" WHERE cell_id=? AND facility_id=? "+
+     "AND status=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
+     actor.cell(),actor.facility(),status,limit,offset));
+ }
+ /** Subject-facing accounting of disclosures. Redacted by construction: no actor identifiers,
+  * directive linkage, free-text reasons or clinical content leave this method. The read itself is
+  * written to the immutable audit trail in the same transaction. */
+ public Map<String,Object> disclosureAccounting(Actor actor,UUID subject,int limit,int offset){
+  actor.require("m32:disclosure_account");
+  if(subject==null)throw new Problem("invalid_subject");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
+  return scoped(actor,()->{
+   var rows=jdbc.queryForList("SELECT id,purpose,recipient,operation,record_class,status,created_at,reviewed_at "+
+    "FROM synqoria_privacy.disclosures WHERE cell_id=? AND facility_id=? AND subject_ref=? "+
+    "ORDER BY created_at DESC,id LIMIT ? OFFSET ?",actor.cell(),actor.facility(),subject,limit,offset);
+   Long total=jdbc.queryForObject("SELECT count(*) FROM synqoria_privacy.disclosures "+
+    "WHERE cell_id=? AND facility_id=? AND subject_ref=?",Long.class,actor.cell(),actor.facility(),subject);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var r:rows){
+    Map<String,Object> item=new LinkedHashMap<>();
+    item.put("id",String.valueOf(r.get("id")));
+    item.put("purpose",r.get("purpose"));item.put("recipient",r.get("recipient"));
+    item.put("operation",r.get("operation"));item.put("recordClass",r.get("record_class"));
+    item.put("status",r.get("status"));
+    item.put("requestedAt",String.valueOf(((java.sql.Timestamp)r.get("created_at")).toInstant()));
+    item.put("decidedAt",r.get("reviewed_at")==null?null:
+     String.valueOf(((java.sql.Timestamp)r.get("reviewed_at")).toInstant()));
+    items.add(item);
+   }
+   UUID eventId=UUID.randomUUID(),command=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_privacy.audit_events(event_id,cell_id,facility_id,aggregate_type,"+
+    "aggregate_id,action,aggregate_version,actor_id,command_id,digest_sha256) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    eventId,actor.cell(),actor.facility(),"disclosure_accounting",subject,"READ",0,actor.id(),command,
+    sha("disclosure_accounting|"+subject+"|READ|"+actor.id()+"|"+command));
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("subject",subject.toString());out.put("generatedAt",clock.instant().toString());
+   out.put("total",total==null?0:total);out.put("limit",limit);out.put("offset",offset);
+   out.put("disclosures",items);
+   out.put("clinicalDataIncluded",false);
+   return out;
+  });
  }
 }
