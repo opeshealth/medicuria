@@ -9,9 +9,6 @@ import java.util.*;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.synqoria.http.BearerAdmission;
-import org.synqoria.registration.RegistrationCommand;
-import org.synqoria.registration.RegistrationDraft;
-import org.synqoria.registration.RegistrationJdbc;
 import org.synqoria.security.TrustedAccessContext;
 import org.synqoria.security.TrustedSessionAdmission;
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,7 +26,7 @@ final class BedOccupancyHttpPgIntegrationTest {
  private static String tok(String n){return "SYNQORIA_BED_TEST_TOKEN_"+n+"_0123456789";}
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
- private RegistrationJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
+ private BedOccupancyJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
  private void start()throws Exception{
   try(Connection c=admin()){
    exec(c,"INSERT INTO hospital_cells(cell_id,cell_status) VALUES(?,'ACTIVE')",cell);
@@ -44,7 +41,7 @@ final class BedOccupancyHttpPgIntegrationTest {
   server.createContext("/",new BedOccupancyHttpHandler(new BearerAdmission(session),this::connectionsFor,Clock.systemUTC()));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }
- private RegistrationJdbc.Connections connectionsFor(TrustedAccessContext a){return scoped(a);}
+ private BedOccupancyJdbc.Connections connectionsFor(TrustedAccessContext a){return scoped(a);}
  private HttpResponse<String> call(String method,String path,String token,String body)throws Exception{
   var b=HttpRequest.newBuilder(base.resolve(path));if(token!=null)b.header("Authorization","Bearer "+token);
   if(body==null)b.method(method,HttpRequest.BodyPublishers.noBody());else b.header("Content-Type","application/json").method(method,HttpRequest.BodyPublishers.ofString(body));
@@ -52,11 +49,9 @@ final class BedOccupancyHttpPgIntegrationTest {
  }
  private static String field(String json,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(json);return m.find()?m.group(1):null;}
  private UUID patient()throws Exception{
-  var a=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),FULL,Set.of());
-  var d=new RegistrationDraft("Http Bed Patient",LocalDate.of(1975,6,6),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);
-  var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,Instant.now());
-  assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a)).create(a,cmd,true,true,true,false,Instant.now()).state());
-  return cmd.patientId();
+  UUID p=UUID.randomUUID();
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",tenant,p,fac);}
+  return p;
  }
 
  @Test void wardBedAssignTransferReleaseOverRealHttpAndPostgres()throws Exception{

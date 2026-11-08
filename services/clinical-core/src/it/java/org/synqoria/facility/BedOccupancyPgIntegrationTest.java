@@ -6,9 +6,6 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-import org.synqoria.registration.RegistrationCommand;
-import org.synqoria.registration.RegistrationDraft;
-import org.synqoria.registration.RegistrationJdbc;
 import org.synqoria.security.TrustedAccessContext;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -35,13 +32,12 @@ final class BedOccupancyPgIntegrationTest {
  }
  private TrustedAccessContext who(UUID t,UUID f,Set<String> caps){return new TrustedAccessContext(t,f,UUID.randomUUID(),caps,Set.of());}
  private TrustedAccessContext who(){return who(tenant,fac,ALL);}
- private RegistrationJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
+ private BedOccupancyJdbc.Connections scoped(TrustedAccessContext a){return ()->{Connection c=runtime();c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;};}
  private BedOccupancyJdbc svc(TrustedAccessContext a){return new BedOccupancyJdbc(scoped(a));}
  private UUID patient(TrustedAccessContext a)throws Exception{
-  var d=new RegistrationDraft("Bed Patient",LocalDate.of(1980,1,1),null,RegistrationDraft.BirthInformation.KNOWN,"en",true);
-  var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],d,now);
-  assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scoped(a)).create(a,cmd,true,true,true,false,now).state());
-  return cmd.patientId();
+  UUID p=UUID.randomUUID();
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status,revision) VALUES(?,?,?,'PROVISIONAL',1)",a.tenantId(),p,a.facilityId());}
+  return p;
  }
  private static void refused(String code,Runnable r){var e=assertThrows(BedOccupancyJdbc.Refused.class,r::run);assertEquals(code,e.code());}
  private record Ward(UUID ward,UUID b1,UUID b2,UUID b3){}

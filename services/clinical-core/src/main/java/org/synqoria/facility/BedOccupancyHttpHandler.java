@@ -10,7 +10,6 @@ import java.util.regex.Pattern;
 import org.synqoria.http.BearerAdmission;
 import org.synqoria.http.ClinicalResponse;
 import org.synqoria.registration.PatientRegistryHttpHandler;
-import org.synqoria.registration.RegistrationJdbc;
 import org.synqoria.security.TrustedAccessContext;
 
 /**
@@ -24,7 +23,7 @@ import org.synqoria.security.TrustedAccessContext;
  *   GET  /api/v1/clinical/encounters/{id}/bed
  */
 public final class BedOccupancyHttpHandler implements HttpHandler {
- public interface ScopedConnections { RegistrationJdbc.Connections forActor(TrustedAccessContext a); }
+ public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;

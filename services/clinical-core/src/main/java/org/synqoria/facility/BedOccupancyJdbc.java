@@ -4,7 +4,6 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
-import org.synqoria.registration.RegistrationJdbc;
 import org.synqoria.security.TrustedAccessContext;
 
 /**
@@ -22,8 +21,9 @@ public final class BedOccupancyJdbc {
  public record Placement(UUID assignmentId,UUID bedId,UUID encounterId,UUID patientId,boolean replayed){}
  private static final Pattern CODE=Pattern.compile("^[A-Z0-9][A-Z0-9_-]{0,31}$");
  private static final Set<String> RELEASE_REASONS=Set.of("DISCHARGED","TRANSFERRED","BED_CHANGE","ASSIGNED_IN_ERROR","DECEASED");
- private final RegistrationJdbc.Connections connections;
- public BedOccupancyJdbc(RegistrationJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
+ @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
+ private final Connections connections;
+ public BedOccupancyJdbc(Connections connections){this.connections=Objects.requireNonNull(connections);}
 
  private interface Work<T> { T run(Connection c) throws SQLException; }
  private <T> T tx(Work<T> work){
