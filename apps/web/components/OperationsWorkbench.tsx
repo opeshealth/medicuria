@@ -3,7 +3,15 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
+// ===== import slot M21 begin =====
+// ===== import slot M21 end =====
+// ===== import slot M22 begin =====
 import {StoresControlPanel} from "./StoresControlPanel";
+// ===== import slot M22 end =====
+// ===== import slot M23 begin =====
+// ===== import slot M23 end =====
+// ===== import slot M25 begin =====
+// ===== import slot M25 end =====
 
 type Item={id:string;cell:string;facility:string;module:string;recordType:string;status:string;version:number;
  createdBy:string;lastActor:string;fields:Record<string,string|number>};

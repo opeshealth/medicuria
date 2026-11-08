@@ -11,12 +11,6 @@ const stockBalances=new RegExp("^M22/items/"+uuid+"/balances$");
 const domainDetails=new RegExp("^"+moduleIds+"/items/"+uuid+"/details$");
 const transitions=new RegExp("^"+moduleIds+"/items/"+uuid+"/transitions$");
 const stockMovement=new RegExp("^M22/items/"+uuid+"/movements$");
-// M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
-const storesCode="[A-Za-z0-9_.:-]{1,80}";
-const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
-const storesWrites=new RegExp("^(?:M22/stores/(?:items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
-
-const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry)|adjustments)$/;
 // M23 preventive maintenance: READ-ONLY views for the existing M23 screens. Planning, linking, calibration and approvals are not proxied.
 const m23Reads=/^M23\/maintenance\/(?:policies|plans|calendar|planner\/health|inspections\/pending)$/;
 const m23Limited=/^M23\/maintenance\/(?:plans|calendar|inspections\/pending)$/;
@@ -34,10 +28,42 @@ const mortuaryCustody=new RegExp("^M27/cases/"+uuid+"/custody$");
 const mortuaryApprovals=new RegExp("^M27/cases/"+uuid+"/approvals$");
 const mortuaryHolds=new RegExp("^M27/cases/"+uuid+"/holds$");
 const mortuaryAudit=new RegExp("^M27/cases/"+uuid+"/audit$");
+// ----- extension points: a module PR adds code ONLY between its own slot markers (keeps parallel PRs conflict-free) -----
+type ExtraQuery={test:(path:string)=>boolean;keys:string[];validate?:(params:URLSearchParams,url:URL)=>string|null};
+const extraGet:RegExp[]=[];
+const extraPost:RegExp[]=[];
+const extraLimited:RegExp[]=[];
+const extraQuery:ExtraQuery[]=[];
+// ===== proxy slot M21 begin =====
+// ===== proxy slot M21 end =====
+// ===== proxy slot M22 begin =====
+// M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
+const storesCode="[A-Za-z0-9_.:-]{1,80}";
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesWrites=new RegExp("^(?:M22/stores/(?:items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
+const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry)|adjustments)$/;
+extraGet.push(storesReads);
+extraPost.push(storesWrites);
+extraLimited.push(storesLimited);
+extraQuery.push({test:p=>p==="M22/stores/adjustments",keys:["state"],validate:(sp,url)=>{
+ const st=sp.get("state");
+ if(st!==null){if(!/^(?:PENDING|APPROVED|REJECTED)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],validate:(sp,url)=>{
+ const days=sp.get("withinDays");
+ if(days!==null){if(!/^\d{1,4}$/.test(days)||Number(days)>3650)return "invalid_range";url.searchParams.append("withinDays",days);}
+ return null;
+}});
+// ===== proxy slot M22 end =====
+// ===== proxy slot M23 begin =====
+// ===== proxy slot M23 end =====
+// ===== proxy slot M25 begin =====
+// ===== proxy slot M25 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path);
- if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||storesReads.test(path);
- return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path)||storesWrites.test(path);
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
+ return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
@@ -56,11 +82,11 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!storesLimited.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
-  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:path==="M22/stores/adjustments"?["state"]:path==="M22/stores/reports/expiry"?["withinDays"]:[];
+  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
   if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
@@ -77,14 +103,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
     url.searchParams.set("afterAt",afterAt);url.searchParams.set("afterId",afterId);
    }
   }
-  if(path==="M22/stores/adjustments"){
-   const st=request.nextUrl.searchParams.get("state");
-   if(st!==null){if(!/^(?:PENDING|APPROVED|REJECTED)$/.test(st))return send("invalid_state",400);url.searchParams.set("state",st);}
-  }
-  if(path==="M22/stores/reports/expiry"){
-   const days=request.nextUrl.searchParams.get("withinDays");
-   if(days!==null){if(!/^\d{1,4}$/.test(days)||Number(days)>3650)return send("invalid_range",400);url.searchParams.append("withinDays",days);}
-  }
+  for(const q of extraQuery){if(q.test(path)&&q.validate){const bad=q.validate(request.nextUrl.searchParams,url);if(bad)return send(bad,400);}}
   const stale=request.nextUrl.searchParams.get("staleAfterMinutes");
   if(stale!==null){
    if(!/^\d{1,4}$/.test(stale)||Number(stale)<1||Number(stale)>1440)return send("invalid_threshold",400);
