@@ -3,7 +3,7 @@
  "module": "M05",
  "issue": 83,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m05-2026-11-07",
+ "branch": "work/claude-m05-diagnoses-2026-11-08",
  "checkpoints": [
   {
    "id": "M05-01",
@@ -92,12 +92,16 @@
   {
    "id": "M05-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
-   "status": "partial",
-   "rationale": "every note command writes one event, receipt and outbox row (tested here) and replay/stale/concurrency behaviour is proven on the same aggregate in the M04 PR; the inbox consumer was not exercised",
+   "status": "verified_new",
+   "rationale": "every note command writes one event, receipt and outbox row (tested here) and replay/stale/concurrency behaviour is proven on the same aggregate in the M04 PR; the inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
-   ],
-   "remaining": "inbox consumer on PostgreSQL"
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
+    "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M05-10",
@@ -142,12 +146,14 @@
   {
    "id": "M05-14",
    "title": "Preserve diagnosis code provenance, uncertainty and differential states",
-   "status": "gap_confirmed",
-   "rationale": "diagnosis codes are a set of strings entered explicitly by the clinician and never inferred, but they carry no provenance, uncertainty or differential state",
+   "status": "verified_new",
+   "rationale": "encounter_diagnoses (V025, FORCE RLS, R005): coded (ICD-10, ICD-11, SNOMED-CT or LOCAL; shape-checked only, meaning is the M30 terminology service's), explicit certainty (CONFIRMED, PROVISIONAL, SUSPECTED, RULED_OUT), role, differential links to a live diagnosis of the same encounter (suspected only), provenance (recorded_by, recorded_at, source fixed to CLINICIAN_ENTERED, evidence note ref), append-only revision chain (a correction supersedes, an error is marked with a reason, nothing is overwritten or deleted - the database trigger refuses even the owner), one active primary per encounter and one active row per code, idempotent commands, outbox in the same transaction (6 PostgreSQL tests incl. 8-way concurrency and tenant/facility isolation). There is no suggestion or inference of any kind",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java"
-   ],
-   "remaining": "structured diagnosis model after clinical review"
+    "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
+    "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/DiagnosisJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/DiagnosisPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M05-15",
@@ -238,23 +244,26 @@
    "id": "M05-24",
    "title": "Verify typed write/transition endpoint(s) with strict authorization",
    "status": "partial",
-   "rationale": "the shared commands endpoint exists in the contract and handler (reused); HTTP boundary tests were not re-run in CI by this PR",
+   "rationale": "the diagnosis write endpoints (record, correction, entered-in-error) and the lineage read have per-operation capabilities, a closed field set (a source or scope field is refused), strict JSON and typed refusals, and are tested over loopback HTTP on PostgreSQL (2 tests: full flow incl. replay, second primary, superseded finality, error marking; and the fail-closed boundary incl. read-only actor, forged scope header, cross-facility). The longitudinal encounter/note/observation command endpoint still has no HTTP boundary test in CI",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java"
+    "services/clinical-core/src/main/java/org/synqoria/facility/DiagnosisHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/DiagnosisHttpPgIntegrationTest.java",
+    "contracts/openapi/synqoria-m05-diagnoses-v1.json",
+    "tests/test_m05_diagnosis_contract.py"
    ],
-   "remaining": "HTTP boundary tests in CI"
+   "remaining": "run the longitudinal HTTP boundary test in CI; production P03 wiring"
   },
   {
    "id": "M05-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "partial",
-   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested",
+   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested; and for the added adapter: diagnosis adapter additionally has an OpenAPI 3.1 contract with route and field parity (tests/test_m05_diagnosis_contract.py, mutation-checked)",
    "evidence": [
     "tests/test_m040506_route_parity.py",
     "tests/test_longitudinal_contract.py",
     "contracts/openapi/synqoria-m040506-restricted-v1.json"
    ],
-   "remaining": "field-level DTO parity against the Java request/response records"
+   "remaining": "route and DTO parity test"
   },
   {
    "id": "M05-26",
@@ -307,10 +316,10 @@
   }
  ],
  "summary": {
-  "gap_confirmed": 2,
-  "partial": 15,
+  "gap_confirmed": 1,
+  "partial": 14,
   "unverified": 2,
-  "verified_new": 11
+  "verified_new": 13
  },
- "claim": "11 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
 }

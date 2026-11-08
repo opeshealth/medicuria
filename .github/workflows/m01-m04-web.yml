@@ -1,0 +1,32 @@
+name: M01 identity and M04 bed screens - contract tests (node 26)
+on:
+  push:
+    branches: [work/claude-web-m01-m04-2026-11-08]
+  pull_request:
+    paths:
+      - 'apps/web/components/registry/**'
+      - 'apps/web/components/beds/**'
+      - 'apps/web/lib/registry/**'
+      - 'apps/web/lib/beds/**'
+      - 'apps/web/lib/clinical-bff.ts'
+      - 'apps/web/app/workforce/clinical/**'
+      - 'apps/web/app/api/registry/**'
+      - 'apps/web/app/api/beds/**'
+      - 'tests/m01_m04_web.test.mjs'
+      - '.github/workflows/m01-m04-web.yml'
+permissions:
+  contents: read
+jobs:
+  m01-m04-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: BFF policy, proxy hardening and screen wiring contract tests
+        run: node --test tests/m01_m04_web.test.mjs
+      - name: Boundary of this evidence
+        if: always()
+        run: echo 'Contract tests only. The shared Next/lockfile build lane is separately owned and currently failing on main (stale @synqoria/ux-core lock); no browser run was made. No clinical acceptance is implied.'

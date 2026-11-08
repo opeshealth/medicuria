@@ -3,7 +3,7 @@
  "module": "M04",
  "issue": 82,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m04-2026-11-07",
+ "branch": "work/claude-m04-beds-2026-11-08",
  "checkpoints": [
   {
    "id": "M04-01",
@@ -95,12 +95,16 @@
   {
    "id": "M04-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
-   "status": "partial",
-   "rationale": "replay returns the same result and writes nothing, a changed payload under the same command id is refused, stale revisions are refused, 6 concurrent writers advance one revision exactly once, and every revision has one event, receipt and outbox row. The V022 inbox consumer was not exercised",
+   "status": "verified_new",
+   "rationale": "replay returns the same result and writes nothing, a changed payload under the same command id is refused, stale revisions are refused, 6 concurrent writers advance one revision exactly once, and every revision has one event, receipt and outbox row. The V022 inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
-   ],
-   "remaining": "inbox consumer on PostgreSQL"
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
+    "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M04-10",
@@ -116,32 +120,34 @@
    "id": "M04-11",
    "title": "Verify correct encounter and patient identity at admission",
    "status": "partial",
-   "rationale": "the scope (tenant, facility, patient, encounter) is bound into every row, AAD and GUC echo; a different patient or encounter is unreachable (tested); there is no link to the M01 master index",
+   "rationale": "bed placement requires the patient to exist in the actor's scope and not be MERGED (PG-tested, including a merged patient and an unknown id); the encounter id is opaque to the bed authority because the encounter lives in the encrypted case aggregate, so its admission approval and identity are not verified here",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java"
    ],
-   "remaining": "master-index reference check"
+   "remaining": "encounter-to-bed binding check against the case aggregate (needs the integration seam)"
   },
   {
    "id": "M04-12",
    "title": "Implement/verify atomic occupancy and bed reservation locks",
-   "status": "gap_confirmed",
-   "rationale": "bed handling is a per-encounter proposal that never becomes occupancy (bed stays null); a test shows two encounters can propose the same bed because no shared bed or occupancy table exists to arbitrate",
+   "status": "verified_new",
+   "rationale": "ward_units/ward_beds/bed_assignments (V024, FORCE RLS, R004) with partial unique indexes: one active occupant per bed and one active bed per encounter, enforced by the database. 12 concurrent assignments to one bed admit exactly one, 3 concurrent beds for one encounter admit exactly one, losers leave no ledger or outbox rows; out-of-service and closed-ward beds refuse placement",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
-   ],
-   "remaining": "bed and ward occupancy model with row-level locking"
+    "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
+    "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M04-13",
    "title": "Validate inter-unit transfers, release and new bed assignment",
-   "status": "partial",
-   "rationale": "transfer request, accept, cancel and record-accepted-transfer exist with domain tests; release of the old bed and assignment of a new bed depend on the missing occupancy model",
+   "status": "verified_new",
+   "rationale": "transfer releases the old stay and places the new one in a single transaction (refused target rolls the release back), with beds locked in id order; opposite transfers do not deadlock and never leave a patient without or in two beds; release reasons are a closed set; replay-safe by command id; the ledger is append-only and a released stay is final",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
-   ],
-   "remaining": "bed release and assignment"
+    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M04-14",
@@ -217,22 +223,25 @@
   {
    "id": "M04-21",
    "title": "Verify scoped census, throughput and occupancy projections",
-   "status": "gap_confirmed",
-   "rationale": "each encounter is an isolated encrypted aggregate, so there is no cross-encounter read model for census, throughput or occupancy",
+   "status": "partial",
+   "rationale": "a scoped per-ward occupancy projection (beds in service, out of service, occupied, free) is implemented and tested over HTTP; census by unit, throughput and length of stay are not",
    "evidence": [
-    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java"
    ],
-   "remaining": "projection read model"
+   "remaining": "census, throughput and length-of-stay projections"
   },
   {
    "id": "M04-22",
    "title": "Verify bed-board, transfers, discharge reports and printables",
    "status": "partial",
-   "rationale": "9 approved M04 templates exist (not re-rendered); screens M04-S02..S07 are route-registered with no domain adapter and S04 bed board has no data source",
+   "rationale": "the bed board and transfer screens are wired (see 26) and the backend serves per-ward bed lists; discharge reports and printables were not verified",
    "evidence": [
-    "registers/hospital-document-template-catalog-v1.json"
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "apps/web/components/beds/BedBoard.tsx",
+    "tests/m01_m04_web.test.mjs"
    ],
-   "remaining": "screens and printable rendering"
+   "remaining": "discharge reports, printables, browser verification"
   },
   {
    "id": "M04-23",
@@ -248,39 +257,46 @@
    "id": "M04-24",
    "title": "Verify typed write/transition endpoint(s) with strict authorization",
    "status": "partial",
-   "rationale": "a typed commands endpoint exists in the contract and HTTP handler (reused); the HTTP boundary tests were not re-run in CI by this PR",
+   "rationale": "the bed-authority write endpoints (assign, transfer, release, service, ward and bed creation) have per-operation capabilities, strict JSON and typed refusals and are tested over loopback HTTP on PostgreSQL; the encounter command endpoint already had a loopback boundary test not yet run in CI",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java"
+    "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java"
    ],
-   "remaining": "HTTP boundary tests in CI"
+   "remaining": "run the encounter HTTP boundary test in CI; production P03 wiring"
   },
   {
    "id": "M04-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "partial",
-   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested",
+   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested; and for the added adapter: longitudinal route parity test is in the separate wave-2 PR; field-level DTO parity for the encounter command is not tested",
    "evidence": [
     "tests/test_m040506_route_parity.py",
     "tests/test_longitudinal_contract.py",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "contracts/openapi/synqoria-m04-bed-occupancy-v1.json",
+    "tests/test_m04_bed_contract.py"
    ],
-   "remaining": "field-level DTO parity against the Java request/response records"
+   "remaining": "field-level DTO parity for the encounter command"
   },
   {
    "id": "M04-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "only M04-S01 has a read workspace; nothing was changed here",
+   "rationale": "M04-S04 (bed board with ward occupancy, per-ward bed list, assign, release, out-of-service) and S05 (transfer coordination and current-bed lookup) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (beds proxy) with EN/FR, labelled controls and live regions; policy and client covered by node tests and type-checked. S01, S03, S06 and S07 (worklist, admission assessment, discharge planning and authorization) are not wired, and no browser run was made",
    "evidence": [
-    "registers/reconciliation/module-evidence.json"
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "apps/web/components/beds/BedBoard.tsx",
+    "tests/m01_m04_web.test.mjs",
+    "apps/web/lib/beds/proxy-policy.ts",
+    "apps/web/app/api/beds/proxy/[...segments]/route.ts"
    ],
-   "remaining": "S02-S07 wiring"
+   "remaining": "S01, S03, S06, S07 wiring and browser verification"
   },
   {
    "id": "M04-27",
    "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
    "status": "unverified",
-   "rationale": "no UI change and no browser run in this PR",
+   "rationale": "no browser (mobile, EN/FR, accessibility, collision) run has been made for the bed screens",
    "evidence": [],
    "remaining": "browser verification"
   },
@@ -299,11 +315,12 @@
    "id": "M04-29",
    "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
    "status": "partial",
-   "rationale": "scope forgery across patient, encounter, facility and tenant, duplicate and conflicting commands, concurrent writers, tampered ciphertext, wrong key, deleted outbox evidence, history rewrite attempts, closed-encounter changes and unauthorised provisioning are tested; forged identity at the HTTP boundary is covered only by existing tests not run here",
+   "rationale": "forged scope headers and body fields, unauthenticated and unknown bearers, read-only actors, cross-facility and cross-tenant access, replayed and reused command ids, double booking races, merged or unknown patients and illegal ledger updates are refused over HTTP and by the database; token signature checks belong to the injected verifier",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java"
    ],
-   "remaining": "HTTP-level forged identity in CI"
+   "remaining": "decoder-level signature, issuer and audience tests"
   },
   {
    "id": "M04-30",
@@ -318,10 +335,10 @@
  ],
  "summary": {
   "blocked": 1,
-  "gap_confirmed": 3,
-  "partial": 19,
+  "gap_confirmed": 1,
+  "partial": 18,
   "unverified": 1,
-  "verified_new": 6
+  "verified_new": 9
  },
- "claim": "6 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "9 of 30 checkpoints verified; 30/30 is not claimed"
 }

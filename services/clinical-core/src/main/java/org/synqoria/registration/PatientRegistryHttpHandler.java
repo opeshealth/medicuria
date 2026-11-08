@@ -41,7 +41,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  }
 
  /** Strict flat JSON object: unique keys, string/integer/boolean/null values, bounded. Anything else is refused. */
- static Map<String,Object> parse(byte[] raw){
+ public static Map<String,Object> parse(byte[] raw){
   String s=new String(raw,StandardCharsets.UTF_8);int[] i={0};
   ws(s,i);if(i[0]>=s.length()||s.charAt(i[0])!='{')throw new IllegalArgumentException("object");i[0]++;
   Map<String,Object> out=new LinkedHashMap<>();ws(s,i);
