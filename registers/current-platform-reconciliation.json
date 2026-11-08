@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:50:12+00:00",
-  "mainShaInspected": "7f720b044cc77cdd5ba3239e3649fc7cb2d2364f",
+  "generatedAtUtc": "2026-11-08T10:55:29+00:00",
+  "mainShaInspected": "8b4a02ce496c2fedc52d145dbbd417558aca5e6a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 20
   },
   "activeWork": {
     "claude": {
@@ -371,10 +371,18 @@
       "draft": false
     },
     {
-      "number": 323,
-      "title": "ci: skip == FAIL guard for all self-skipping PG classes; provision lookup-indexer role (A2)",
-      "head": "7d9494aabb0a12b2f4797a6cf2d9ce73097a9974",
-      "branch": "w/pg-skip-guard",
+      "number": 324,
+      "title": "integration: preserve PR #301 strict UTF-8 and bounded BFF body security on current main",
+      "head": "97afe2fae30be14ef88248d636fb01be1c03ad9b",
+      "branch": "integration/pr301-security-safe-reconciliation-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 325,
+      "title": "integration: preserve #314 bilingual accessibility follow-up and existing module evidence",
+      "head": "be46f64c48810c23f479dec90c4ff414cd2efbf9",
+      "branch": "integration/pr314-accessibility-followup-2026-11-08",
       "base": "main",
       "draft": false
     }
