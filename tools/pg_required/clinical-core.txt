@@ -26,3 +26,4 @@ PersistenceStateLoaderPgIntegrationTest
 RegistrationPgIntegrationTest
 TriageAcuityPolicyPgIntegrationTest
 TriagePgIntegrationTest
+NoteSigningAuthorityPgIntegrationTest

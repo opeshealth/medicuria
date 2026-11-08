@@ -27,6 +27,7 @@ public final class LongitudinalAuthenticatedGateway {
   private final ObservationAdmissionGuard guard;
   private final QuarantineSink quarantine;
   private final CriticalResultEscalation escalation;
+  private final NoteSigningPolicy signing;
   public LongitudinalAuthenticatedGateway(Persistence persistence){
     this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation());
   }
@@ -34,6 +35,16 @@ public final class LongitudinalAuthenticatedGateway {
    *  (null: a quarantine decision refuses the command instead); @param escalation M37 port, called BEFORE a critical value is committed so it is never recorded un-escalated */
   public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
                                           CriticalResultEscalation escalation){
+    this(persistence,guard,quarantine,escalation,NoteSigningPolicy.denyAll());
+  }
+  /** Default observation wiring with an explicit M05 signing-authority policy. */
+  public LongitudinalAuthenticatedGateway(Persistence persistence,NoteSigningPolicy signing){
+    this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation(),signing);
+  }
+  /** @param signing M05 signing-authority policy; the shorter constructors use {@link NoteSigningPolicy#denyAll()}, so nobody can sign until the hospital configures it */
+  public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
+                                          CriticalResultEscalation escalation,NoteSigningPolicy signing){
+    this.signing=Objects.requireNonNull(signing);
     this.persistence=Objects.requireNonNull(persistence);this.core=new ClinicalCaseCore(persistence);
     this.guard=Objects.requireNonNull(guard);this.quarantine=quarantine;this.escalation=Objects.requireNonNull(escalation);
   }
@@ -81,7 +92,11 @@ public final class LongitudinalAuthenticatedGateway {
     // The action timestamp must be supplied by the trusted server clock, not from a client request.
     if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
     if(operation.startsWith("encounter."))return EncounterActions.run(core,scope,actor,command,operation,inputs);
-    if(operation.startsWith("note."))return NoteActions.run(core,scope,actor,command,operation,inputs);
+    if(operation.startsWith("note.")){
+      // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change; refusal is indistinguishable from not-found.
+      if(!signing.permits(identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
+      return NoteActions.run(core,scope,actor,command,operation,inputs);
+    }
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
   }
   private State read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,String cap,Instant now){

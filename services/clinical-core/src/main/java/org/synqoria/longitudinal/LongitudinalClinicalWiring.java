@@ -11,9 +11,16 @@ public final class LongitudinalClinicalWiring {
  public static LongitudinalHttpHandler jdbcHandler(DataSource dataSource,
          LongitudinalEnvelopeCrypto.KeyResolver keys,BearerAdmission admission,
          LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Clock clock){
+  return jdbcHandler(dataSource,keys,admission,evidence,clock,NoteSigningPolicy.denyAll());
+ }
+ /** As above with the hospital-configured signing-authority policy (V046 registry codes); the shorter form denies every signature. */
+ public static LongitudinalHttpHandler jdbcHandler(DataSource dataSource,
+         LongitudinalEnvelopeCrypto.KeyResolver keys,BearerAdmission admission,
+         LongitudinalHttpHandler.ClinicalEvidenceSource evidence,Clock clock,NoteSigningPolicy signing){
+  Objects.requireNonNull(signing);
   Objects.requireNonNull(admission);Objects.requireNonNull(evidence);Objects.requireNonNull(clock);
   // No OIDC, data source, clinical consent provider, KMS or server is created implicitly.
   return new LongitudinalHttpHandler(admission,evidence,
-    new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys)),clock);
+    new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(dataSource,keys),signing),clock);
  }
 }
