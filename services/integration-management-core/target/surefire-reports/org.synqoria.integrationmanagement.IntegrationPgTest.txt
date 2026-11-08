@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: org.synqoria.integrationmanagement.IntegrationPgTest
+-------------------------------------------------------------------------------
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 90.11 s -- in org.synqoria.integrationmanagement.IntegrationPgTest

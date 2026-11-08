@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,12 +27,24 @@ public class IntegrationStore{
  public record Replay(UUID messageId,String reasonCode){}
  public record Version(long expectedVersion,UUID proofId){}
  public record Decision(long expectedVersion,boolean approve){}
+ public record EventType(String eventType,String direction,UUID mappingVersionId,String adapterCode){}
+ public record Dispatch(UUID replayId){}
+ public record DeadLetterDecision(long expectedVersion,String resolution){}
+ public static final int MAX_ATTEMPTS=3;
+ private static final Set<String> TABLES=Set.of("partners","api_products","developer_apps",
+  "mapping_versions","messages","replay_requests","event_types","delivery_attempts","dead_letters");
+ private final Map<String,OutboundAdapter> adapters=new HashMap<>();
  private final JdbcTemplate jdbc;private final JsonMapper json;private final TransactionTemplate tx;
  private final String role;
- public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
-   @Value("${synqoria.integrations.role}")String role){
+ public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,String role){
+  this(jdbc,json,manager,role,List.of());
+ }
+ @Autowired public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
+   @Value("${synqoria.integrations.role}")String role,List<OutboundAdapter> registered){
   if(!"synqoria_integration_runtime".equals(role))throw new IllegalStateException("m35_restricted_role_required");
   this.jdbc=jdbc;this.json=json;this.role=role;this.tx=new TransactionTemplate(manager);
+  for(OutboundAdapter x:registered)if(adapters.put(code(x.code()),x)!=null)
+   throw new IllegalStateException("m35_duplicate_adapter");
  }
  public static String sha(String x){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -81,8 +94,8 @@ public class IntegrationStore{
   });
  }
  private Map<String,Object> row(Actor a,String table,UUID id){
-  if(!Set.of("partners","api_products","developer_apps","mapping_versions","messages","replay_requests")
-   .contains(table))throw new Problem("invalid_collection");
+  if(!Set.of("partners","api_products","developer_apps","mapping_versions","messages",
+   "replay_requests","event_types","dead_letters").contains(table))throw new Problem("invalid_collection");
   try{return jdbc.queryForMap("SELECT * FROM synqoria_integration."+table+
    " WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);
   }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
@@ -118,8 +131,7 @@ public class IntegrationStore{
  }
  public List<Map<String,Object>> list(Actor a,String table,int limit){
   a.require("m35:read");
-  if(!Set.of("partners","api_products","developer_apps","mapping_versions","messages","replay_requests")
-    .contains(table)||limit<1||limit>100)throw new Problem("invalid_collection");
+  if(!TABLES.contains(table)||limit<1||limit>100)throw new Problem("invalid_collection");
   return scoped(a,()->jdbc.queryForList("SELECT * FROM synqoria_integration."+table+
    " WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",
     a.cell(),a.facility(),limit));
@@ -298,6 +310,7 @@ public class IntegrationStore{
    if(!"ENABLED".equals(partner.get("status")))throw new Problem("partner_not_enabled");
    proof(a,req.sourceProofId(),"SOURCE_MESSAGE",(String)partner.get("partner_code"),
     req.externalEventId(),req.payloadSha256(),req.eventType());
+   registered(a,req.eventType(),"INBOUND");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_integration.messages(id,cell_id,facility_id,partner_id,"+
     "external_event_id,event_type,payload_sha256,source_proof_id,received_by) "+
@@ -364,6 +377,136 @@ public class IntegrationStore{
    // An approval does not transmit, retry, or acknowledge a network message.
    return new Reply(200,Map.of("id",id.toString(),"status",next,
     "version",req.expectedVersion()+1,"dispatched",false,"credentialsIssued",false));
+  });
+ }
+
+ private Map<String,Object> registered(Actor a,String eventType,String direction){
+  var rows=jdbc.queryForList("SELECT * FROM synqoria_integration.event_types WHERE cell_id=? "+
+   "AND facility_id=? AND event_type=? AND direction=? AND status='ACTIVE'",
+   a.cell(),a.facility(),eventType,direction);
+  if(rows.size()!=1)throw new Problem("event_type_not_registered");
+  return rows.get(0);
+ }
+ public Reply eventType(Actor a,UUID key,EventType req){
+  a.require("m35:event_type_create");
+  if(req==null)throw new Problem("invalid_event_type");
+  return command(a,key,"CREATE_EVENT_TYPE",req,()->{
+   code(req.eventType());
+   if(!Set.of("INBOUND","OUTBOUND").contains(req.direction()))throw new Problem("invalid_direction");
+   if(req.adapterCode()!=null)code(req.adapterCode());
+   if(req.mappingVersionId()!=null)row(a,"mapping_versions",req.mappingVersionId());
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_integration.event_types(id,cell_id,facility_id,event_type,"+
+    "direction,mapping_version_id,adapter_code,created_by) VALUES(?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),req.eventType(),req.direction(),req.mappingVersionId(),
+    req.adapterCode(),a.id());
+   audit(a,key,"event_type",id,"CREATE",1);
+   return reply(201,id,"DRAFT",1);
+  });
+ }
+ public Reply eventTypeAction(Actor a,UUID key,UUID id,String op,Version req){
+  a.require("m35:event_type_activate");
+  if(req==null)throw new Problem("invalid_version");
+  return command(a,key,"EVENT_TYPE_"+op,List.of(id,req),()->{
+   var e=row(a,"event_types",id);version(e,req.expectedVersion());
+   String before=(String)e.get("status"),next=switch(op){
+    case "activate"->"ACTIVE";case "retire"->"RETIRED";
+    default->throw new Problem("invalid_action");
+   };
+   if(!((before.equals("DRAFT")&&next.equals("ACTIVE"))||(before.equals("ACTIVE")&&next.equals("RETIRED"))))
+    throw new Problem("invalid_transition");
+   if(a.id().equals(e.get("created_by")))throw new Problem("independent_checker_required");
+   if("ACTIVE".equals(next)&&e.get("mapping_version_id")!=null&&
+     !"APPROVED".equals(row(a,"mapping_versions",(UUID)e.get("mapping_version_id")).get("status")))
+    throw new Problem("mapping_not_approved");
+   jdbc.update("UPDATE synqoria_integration.event_types SET status=?,version=version+1,"+
+    ("ACTIVE".equals(next)?"activated_by":"retired_by")+"=? WHERE cell_id=? AND facility_id=? AND id=?",
+    next,a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"event_type",id,next,req.expectedVersion()+1);
+   return reply(200,id,next,req.expectedVersion()+1);
+  });
+ }
+ /** Records one delivery attempt for an approved replay. Never opens a connection itself. */
+ public Reply dispatch(Actor a,UUID key,Dispatch req){
+  a.require("m35:replay_dispatch");
+  if(req==null||req.replayId()==null)throw new Problem("invalid_dispatch");
+  return command(a,key,"DISPATCH_REPLAY",req,()->{
+   var r=row(a,"replay_requests",req.replayId());
+   if(!"APPROVED_PENDING_DELIVERY".equals(r.get("status")))throw new Problem("delivery_not_allowed");
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_integration.delivery_attempts WHERE cell_id=? AND "+
+     "facility_id=? AND replay_id=? AND outcome='DELIVERED'",a.cell(),a.facility(),req.replayId()).isEmpty()
+    ||!jdbc.queryForList("SELECT 1 FROM synqoria_integration.dead_letters WHERE cell_id=? AND "+
+     "facility_id=? AND replay_id=?",a.cell(),a.facility(),req.replayId()).isEmpty())
+    throw new Problem("delivery_not_allowed");
+   var m=row(a,"messages",(UUID)r.get("message_id"));
+   var partner=row(a,"partners",(UUID)m.get("partner_id"));
+   if(!"ENABLED".equals(partner.get("status")))throw new Problem("partner_not_enabled");
+   proof(a,(UUID)m.get("source_proof_id"),"SOURCE_MESSAGE",(String)partner.get("partner_code"),
+    (UUID)m.get("external_event_id"),(String)m.get("payload_sha256"),(String)m.get("event_type"));
+   var reg=registered(a,(String)m.get("event_type"),"INBOUND");
+   String mapSha=null;
+   if(reg.get("mapping_version_id")!=null){
+    var map=row(a,"mapping_versions",(UUID)reg.get("mapping_version_id"));
+    if(!"APPROVED".equals(map.get("status")))throw new Problem("mapping_not_approved");
+    mapSha=(String)map.get("contract_sha256");
+   }
+   int n=jdbc.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_attempts WHERE "+
+    "cell_id=? AND facility_id=? AND replay_id=?",Integer.class,a.cell(),a.facility(),req.replayId())+1;
+   String adapterCode=reg.get("adapter_code")==null?"NONE":(String)reg.get("adapter_code");
+   OutboundAdapter adapter=adapters.get(adapterCode);
+   String outcome,ack=null,err=null;
+   if(adapter==null){outcome="NOT_CONFIGURED";err="ADAPTER_NOT_CONFIGURED";}
+   else{
+    OutboundAdapter.Result res;
+    try{
+     res=adapter.send(new OutboundAdapter.Request((UUID)m.get("id"),(String)partner.get("partner_code"),
+      (String)m.get("event_type"),(String)m.get("payload_sha256"),mapSha,n));
+    }catch(RuntimeException ex){
+     res=new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"ADAPTER_EXCEPTION");
+    }
+    if(res==null||res.outcome()==null)
+     res=new OutboundAdapter.Result(OutboundAdapter.Outcome.PERMANENT_FAILURE,null,"ADAPTER_INVALID_RESULT");
+    if(res.outcome()==OutboundAdapter.Outcome.DELIVERED&&
+      (res.ackRef()==null||!res.ackRef().matches("[A-Za-z0-9._:-]{1,128}")))
+     res=new OutboundAdapter.Result(OutboundAdapter.Outcome.PERMANENT_FAILURE,null,"ACK_MISSING");
+    outcome=res.outcome().name();
+    if(res.outcome()==OutboundAdapter.Outcome.DELIVERED)ack=res.ackRef();
+    else err=res.errorCode()!=null&&res.errorCode().matches("[A-Z][A-Z0-9_]{1,63}")?res.errorCode():"ADAPTER_FAILURE";
+   }
+   UUID attempt=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_integration.delivery_attempts(id,cell_id,facility_id,replay_id,"+
+    "message_id,attempt_no,adapter_code,outcome,ack_ref,error_code,dispatched_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    attempt,a.cell(),a.facility(),req.replayId(),m.get("id"),n,adapterCode,outcome,ack,err,a.id());
+   audit(a,key,"delivery",attempt,outcome,n);
+   boolean dead=!"DELIVERED".equals(outcome)&&(n>=MAX_ATTEMPTS||"PERMANENT_FAILURE".equals(outcome));
+   UUID letter=null;
+   if(dead){
+    letter=UUID.randomUUID();
+    jdbc.update("INSERT INTO synqoria_integration.dead_letters(id,cell_id,facility_id,replay_id,"+
+     "message_id,reason_code,attempt_count,created_by) VALUES(?,?,?,?,?,?,?,?)",
+     letter,a.cell(),a.facility(),req.replayId(),m.get("id"),err,n,a.id());
+    audit(a,key,"dead_letter",letter,"OPEN",1);
+   }
+   Map<String,Object> body=new LinkedHashMap<>();
+   body.put("id",attempt.toString());body.put("status",outcome);body.put("version",(long)n);
+   body.put("attemptNo",n);body.put("deadLettered",dead);
+   if(letter!=null)body.put("deadLetterId",letter.toString());
+   return new Reply(201,body);
+  });
+ }
+ public Reply resolveDeadLetter(Actor a,UUID key,UUID id,DeadLetterDecision req){
+  a.require("m35:dead_letter_resolve");
+  if(req==null||req.resolution()==null||!Set.of("DISCARDED","REPLAY_RECOMMENDED").contains(req.resolution()))
+   throw new Problem("invalid_resolution");
+  return command(a,key,"RESOLVE_DEAD_LETTER",List.of(id,req),()->{
+   var d=row(a,"dead_letters",id);version(d,req.expectedVersion());
+   if(!"OPEN".equals(d.get("status")))throw new Problem("invalid_transition");
+   if(a.id().equals(d.get("created_by")))throw new Problem("independent_checker_required");
+   jdbc.update("UPDATE synqoria_integration.dead_letters SET status='RESOLVED',resolution=?,"+
+    "version=version+1,resolved_by=?,resolved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
+    req.resolution(),a.id(),a.cell(),a.facility(),id);
+   audit(a,key,"dead_letter",id,req.resolution(),req.expectedVersion()+1);
+   return reply(200,id,"RESOLVED",req.expectedVersion()+1);
   });
  }
 }

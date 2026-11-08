@@ -44,10 +44,44 @@ class IntegrationPgTest{
    s.execute(Files.readString(Path.of("db","migration","V002__m35_immutable_control_transitions.sql")));
    s.execute(Files.readString(Path.of("db","migration","V003__m35_replay_status_width.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m35_source_event_type_integrity.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V005__m35_event_registry_delivery_dead_letters.sql")));
   }
   var runtime=ds("synqoria_integration_runtime","m35-ci-only");
-  store=new IntegrationStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
-   new DataSourceTransactionManager(runtime),"synqoria_integration_runtime");
+  store=storeWith(runtime,List.of());
+ }
+ private IntegrationStore storeWith(DriverManagerDataSource runtime,List<OutboundAdapter> adapters){
+  return new IntegrationStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
+   new DataSourceTransactionManager(runtime),"synqoria_integration_runtime",adapters);
+ }
+ private UUID registerEvent(String type,String direction,UUID mapping,String adapter){
+  UUID id=id(store.eventType(actor(CREATOR,"m35:event_type_create"),key(),
+   new EventType(type,direction,mapping,adapter)));
+  var r=store.eventTypeAction(actor(CHECKER,"m35:event_type_activate"),key(),id,"activate",new Version(1,null));
+  assertEquals("ACTIVE",body(r).get("status"));
+  return id;
+ }
+ private UUID approvedMapping(String code){
+  UUID map=id(store.mapping(actor(CREATOR,"m35:mapping_create"),key(),
+   new Mapping(code,"V1","c".repeat(64),"LIS","FHIR")));
+  store.mappingAction(actor(CHECKER,"m35:mapping_validate"),key(),map,"validate",new Version(1,null));
+  store.mappingAction(actor(APPROVER,"m35:mapping_approve"),key(),map,"approve",new Version(2,null));
+  return map;
+ }
+ /** Quarantined message with an approved replay awaiting delivery. */
+ private UUID[] approvedReplay(String partnerCode,String adapter,UUID mapping){
+  UUID partner=enabledPartner(partnerCode);
+  registerEvent("LAB_RESULT","INBOUND",mapping,adapter);
+  UUID source=key();String digest="d".repeat(64);
+  UUID att=proof(partnerCode,"SOURCE_MESSAGE",source,digest);
+  UUID message=id(store.ingest(actor(CREATOR,"m35:message_ingest"),key(),
+   new Ingest(partner,source,"LAB_RESULT",digest,att)));
+  UUID replay=id(store.replay(actor(CREATOR,"m35:replay_request"),key(),new Replay(message,"TRANSIENT_FAILURE")));
+  store.reviewReplay(actor(CHECKER,"m35:replay_review"),key(),replay,new Decision(1,true));
+  return new UUID[]{message,replay};
+ }
+ private static OutboundAdapter adapter(String code,java.util.function.Supplier<OutboundAdapter.Result> f){
+  return new OutboundAdapter(){public String code(){return code;}
+   public Result send(Request r){return f.get();}};
  }
  private UUID proof(String partner,String type,UUID externalEvent,String hash){
   UUID p=key();
@@ -85,7 +119,7 @@ class IntegrationPgTest{
    "UPDATE synqoria_integration.partners SET partner_code='IMPERSONATOR' WHERE id=?",id));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM synqoria_integration.audit_events"));
-  assertEquals(10,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  assertEquals(13,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
    "ON n.oid=c.relnamespace WHERE n.nspname='synqoria_integration' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
  }
@@ -127,6 +161,7 @@ class IntegrationPgTest{
   UUID partner=enabledPartner("LAB_X");
   UUID source=key();String digest="a".repeat(64);
   UUID att=proof("LAB_X","SOURCE_MESSAGE",source,digest);
+  registerEvent("LAB_RESULT","INBOUND",null,null);
   assertEquals("proof_unavailable",assertThrows(Problem.class,()->
    store.ingest(actor(CREATOR,"m35:message_ingest"),key(),
     new Ingest(partner,source,"FORGED_EVENT",digest,att))).code);
@@ -167,5 +202,140 @@ class IntegrationPgTest{
    .queryForObject("SELECT count(*) FROM synqoria_integration.partners",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+
    "'synqoria_integration_runtime','synqoria_integration.partner_proofs','INSERT')",Boolean.class));
+ }
+
+ @Test void unregisteredOrInactiveEventTypeIsRejectedByJavaAndDatabase(){
+  UUID partner=enabledPartner("LAB_R");
+  UUID source=key();String digest="e".repeat(64);
+  UUID att=proof("LAB_R","SOURCE_MESSAGE",source,digest);
+  assertEquals("event_type_not_registered",assertThrows(Problem.class,()->
+   store.ingest(actor(CREATOR,"m35:message_ingest"),key(),
+    new Ingest(partner,source,"LAB_RESULT",digest,att))).code);
+  UUID draft=id(store.eventType(actor(CREATOR,"m35:event_type_create"),key(),
+   new EventType("LAB_RESULT","INBOUND",null,null)));
+  assertEquals("event_type_not_registered",assertThrows(Problem.class,()->
+   store.ingest(actor(CREATOR,"m35:message_ingest"),key(),
+    new Ingest(partner,source,"LAB_RESULT",digest,att))).code);
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->
+   store.eventTypeAction(actor(CREATOR,"m35:event_type_activate"),key(),draft,"activate",
+    new Version(1,null))).code);
+  // Java bypassed: the PostgreSQL admission trigger still refuses the unregistered type.
+  var ex=assertThrows(DataAccessException.class,()->admin.update(
+   "INSERT INTO synqoria_integration.messages(id,cell_id,facility_id,partner_id,external_event_id,"+
+   "event_type,payload_sha256,source_proof_id,received_by) VALUES(?,?,?,?,?,'LAB_RESULT',?,?,?)",
+   key(),CELL,FAC,partner,source,digest,att,CREATOR));
+  assertTrue(ex.getMessage().contains("m35_event_type_not_registered"));
+  store.eventTypeAction(actor(CHECKER,"m35:event_type_activate"),key(),draft,"activate",new Version(1,null));
+  assertEquals("QUARANTINED",body(store.ingest(actor(CREATOR,"m35:message_ingest"),key(),
+   new Ingest(partner,source,"LAB_RESULT",digest,att))).get("status"));
+  store.eventTypeAction(actor(CHECKER,"m35:event_type_activate"),key(),draft,"retire",new Version(2,null));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_integration.event_types SET event_type='OTHER' WHERE id=?",draft));
+ }
+ @Test void eventTypeActivationRequiresApprovedMapping(){
+  UUID draftMap=id(store.mapping(actor(CREATOR,"m35:mapping_create"),key(),
+   new Mapping("LAB_MAP","V1","c".repeat(64),"LIS","FHIR")));
+  UUID ev=id(store.eventType(actor(CREATOR,"m35:event_type_create"),key(),
+   new EventType("LAB_RESULT","INBOUND",draftMap,null)));
+  assertEquals("mapping_not_approved",assertThrows(Problem.class,()->
+   store.eventTypeAction(actor(CHECKER,"m35:event_type_activate"),key(),ev,"activate",
+    new Version(1,null))).code);
+  var ex=assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_integration.event_types SET status='ACTIVE',version=2,activated_by=? WHERE id=?",CHECKER,ev));
+  assertTrue(ex.getMessage().contains("m35_mapping_not_approved"));
+  UUID ok=approvedMapping("LAB_MAP2");
+  UUID ev2=id(store.eventType(actor(CREATOR,"m35:event_type_create"),key(),
+   new EventType("LAB_ORDER","INBOUND",ok,null)));
+  assertEquals("ACTIVE",body(store.eventTypeAction(actor(CHECKER,"m35:event_type_activate"),key(),ev2,
+   "activate",new Version(1,null))).get("status"));
+ }
+ @Test void unconfiguredAdapterFailsClosedAndDeadLettersAfterThreeAttempts(){
+  UUID[] ids=approvedReplay("LAB_D",null,null);
+  var op=actor(CHECKER,"m35:replay_dispatch");
+  for(int i=1;i<=3;i++){
+   var r=body(store.dispatch(op,key(),new Dispatch(ids[1])));
+   assertEquals("NOT_CONFIGURED",r.get("status"));
+   assertEquals(i,r.get("attemptNo"));
+   assertEquals(i==3,r.get("deadLettered"));
+  }
+  assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->
+   store.dispatch(op,key(),new Dispatch(ids[1]))).code);
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_attempts "+
+   "WHERE outcome='DELIVERED'",Integer.class));
+  UUID letter=UUID.fromString(admin.queryForObject(
+   "SELECT id::text FROM synqoria_integration.dead_letters WHERE replay_id=?",String.class,ids[1]));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->
+   store.resolveDeadLetter(actor(CHECKER,"m35:dead_letter_resolve"),key(),letter,
+    new DeadLetterDecision(1,"DISCARDED"))).code);
+  assertEquals("invalid_resolution",assertThrows(Problem.class,()->
+   store.resolveDeadLetter(actor(APPROVER,"m35:dead_letter_resolve"),key(),letter,
+    new DeadLetterDecision(1,"DELETE"))).code);
+  assertEquals("RESOLVED",body(store.resolveDeadLetter(actor(APPROVER,"m35:dead_letter_resolve"),key(),
+   letter,new DeadLetterDecision(1,"REPLAY_RECOMMENDED"))).get("status"));
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.dispatch(actor(CHECKER,"m35:read"),key(),new Dispatch(ids[1]))).code);
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_integration.delivery_attempts SET outcome='DELIVERED'"));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "DELETE FROM synqoria_integration.dead_letters"));
+ }
+ @Test void contractAdapterDeliversOnlyWithAckAndIsIdempotent(){
+  var runtime=ds("synqoria_integration_runtime","m35-ci-only");
+  var calls=new int[1];
+  store=storeWith(runtime,List.of(adapter("TEST_PARTNER_ADAPTER",()->{
+   calls[0]++;
+   return calls[0]==1?new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"PARTNER_BUSY")
+    :new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"ACK:123",null);})));
+  UUID[] ids=approvedReplay("LAB_E","TEST_PARTNER_ADAPTER",null);
+  var op=actor(CHECKER,"m35:replay_dispatch");
+  assertEquals("TRANSIENT_FAILURE",body(store.dispatch(op,key(),new Dispatch(ids[1]))).get("status"));
+  UUID k=key();
+  var done=store.dispatch(op,k,new Dispatch(ids[1]));
+  assertEquals("DELIVERED",body(done).get("status"));
+  var again=store.dispatch(op,k,new Dispatch(ids[1]));
+  assertEquals(body(done).get("id"),body(again).get("id"));
+  assertEquals(2,calls[0]);
+  assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->
+   store.dispatch(op,key(),new Dispatch(ids[1]))).code);
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_attempts",Integer.class));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_integration.dead_letters",Integer.class));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "INSERT INTO synqoria_integration.delivery_attempts(id,cell_id,facility_id,replay_id,message_id,attempt_no,"+
+   "adapter_code,outcome,dispatched_by,error_code) VALUES(?,?,?,?,?,3,'X','NOT_CONFIGURED',?,'E1')",
+   key(),CELL,FAC,ids[1],ids[0],CHECKER));
+ }
+ @Test void adapterWithoutAckThrowingOrPermanentFailureNeverCountsAsDelivered(){
+  var runtime=ds("synqoria_integration_runtime","m35-ci-only");
+  store=storeWith(runtime,List.of(adapter("NO_ACK_ADAPTER",()->
+   new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED," ",null))));
+  UUID[] ids=approvedReplay("LAB_F","NO_ACK_ADAPTER",null);
+  var r=body(store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1])));
+  assertEquals("PERMANENT_FAILURE",r.get("status"));
+  assertEquals(Boolean.TRUE,r.get("deadLettered"));
+ }
+ @Test void throwingAdapterIsRecordedAsTransientFailure(){
+  var runtime=ds("synqoria_integration_runtime","m35-ci-only");
+  var throwing=storeWith(runtime,List.of(adapter("BOOM_ADAPTER",()->{throw new IllegalStateException("x");})));
+  store=throwing;
+  UUID[] ids2=approvedReplay("LAB_G","BOOM_ADAPTER",null);
+  assertEquals("TRANSIENT_FAILURE",body(store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),
+   new Dispatch(ids2[1]))).get("status"));
+ }
+ @Test void dispatchRequiresApprovedReplayActiveMappingAndScope(){
+  UUID mapping=approvedMapping("LAB_MAP3");
+  UUID[] ids=approvedReplay("LAB_H",null,mapping);
+  UUID partner=enabledPartner("LAB_I");
+  UUID source=key();String digest="f".repeat(64);
+  UUID att=proof("LAB_I","SOURCE_MESSAGE",source,digest);
+  UUID message=id(store.ingest(actor(CREATOR,"m35:message_ingest"),key(),
+   new Ingest(partner,source,"LAB_RESULT",digest,att)));
+  UUID unreviewed=id(store.replay(actor(CREATOR,"m35:replay_request"),key(),new Replay(message,"RETRY")));
+  assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->
+   store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(unreviewed))).code);
+  var other=new Actor(CHECKER,CELL,key(),Set.of("m35:replay_dispatch"));
+  assertEquals("not_found",assertThrows(Problem.class,()->
+   store.dispatch(other,key(),new Dispatch(ids[1]))).code);
+  assertEquals("NOT_CONFIGURED",body(store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),
+   new Dispatch(ids[1]))).get("status"));
  }
 }
