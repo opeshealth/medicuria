@@ -15,7 +15,7 @@ import org.synqoria.security.TrustedAccessContext;
 /**
  * M04 ward/bed/occupancy HTTP adapter (opt-in; production OIDC/DB wiring is the integration lead's). Scope comes only from the verified bearer.
  *   GET  /api/v1/clinical/wards/occupancy                       POST /api/v1/clinical/wards                     {code,name}
- *   POST /api/v1/clinical/wards/{id}/beds                       {code}
+ *   POST /api/v1/clinical/wards/{id}/beds                       {code}          GET  /api/v1/clinical/wards/{id}/beds
  *   POST /api/v1/clinical/beds/{id}/assignments                 {commandId,encounterId,patientId}
  *   POST /api/v1/clinical/beds/{id}/service                     {expectedRevision,inService}
  *   POST /api/v1/clinical/bed-assignments/{id}/release          {commandId,reason}
@@ -65,11 +65,11 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    String kind;UUID id=null;
-   if(m.group(1)!=null){ if(m.group(2)!=null)kind="occupancy"; else if(m.group(4)!=null){kind="add-bed";id=UUID.fromString(m.group(3));} else kind="create-ward"; }
+   if(m.group(1)!=null){ if(m.group(2)!=null)kind="occupancy"; else if(m.group(4)!=null){kind=x.getRequestMethod().equals("GET")?"list-beds":"add-bed";id=UUID.fromString(m.group(3));} else kind="create-ward"; }
    else if(m.group(5)!=null){kind=m.group(7).equals("assignments")?"assign":"service";id=UUID.fromString(m.group(6));}
    else if(m.group(8)!=null){kind="release";id=UUID.fromString(m.group(9));}
    else{kind=m.group(13).equals("bed")?"placement":"transfer";id=UUID.fromString(m.group(12));}
-   boolean read=kind.equals("occupancy")||kind.equals("placement");
+   boolean read=kind.equals("occupancy")||kind.equals("placement")||kind.equals("list-beds");
    if(!method.equals(read?"GET":"POST")){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -96,6 +96,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
     switch(kind){
      case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+"}",rid);
      case "placement"->send(x,200,render(svc.placementOf(a,id)),rid);
+     case "list-beds"->send(x,200,"{\"beds\":"+render(svc.bedsOfWard(a,id))+"}",rid);
      case "create-ward"->{allow(body,"code","name");UUID w=svc.createWard(a,text(body,"code"),text(body,"name"),now);send(x,201,"{\"wardId\":"+json(w.toString())+"}",rid);}
      case "add-bed"->{allow(body,"code");UUID b=svc.addBed(a,id,text(body,"code"),now);send(x,201,"{\"bedId\":"+json(b.toString())+"}",rid);}
      case "assign"->{

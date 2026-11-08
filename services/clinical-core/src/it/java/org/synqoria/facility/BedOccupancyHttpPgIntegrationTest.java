@@ -66,6 +66,9 @@ final class BedOccupancyHttpPgIntegrationTest {
    assertEquals(409,call("POST","/api/v1/clinical/beds/"+b1+"/assignments",tok("NURSE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"encounterId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient()+"\"}").statusCode(),"occupied");
    var occ=call("GET","/api/v1/clinical/wards/occupancy",tok("VIEWER"),null);assertEquals(200,occ.statusCode());assertTrue(occ.body().contains("\"occupied\":1"),occ.body());
    assertEquals(200,call("GET","/api/v1/clinical/encounters/"+enc+"/bed",tok("VIEWER"),null).statusCode());
+   var board=call("GET","/api/v1/clinical/wards/"+ward+"/beds",tok("VIEWER"),null);assertEquals(200,board.statusCode(),board.body());
+   assertTrue(board.body().contains("\"bed\":\"B1\"")&&board.body().contains("\"encounterId\":\""+enc+"\"")&&board.body().contains("\"assignmentId\":null"),board.body());
+   assertEquals(404,call("GET","/api/v1/clinical/wards/"+UUID.randomUUID()+"/beds",tok("VIEWER"),null).statusCode());
    var t=call("POST","/api/v1/clinical/encounters/"+enc+"/bed-transfer",tok("NURSE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"toBedId\":\""+b2+"\",\"reason\":\"BED_CHANGE\"}");assertEquals(201,t.statusCode(),t.body());
    assertEquals(409,call("POST","/api/v1/clinical/bed-assignments/"+asg+"/release",tok("NURSE"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"reason\":\"DISCHARGED\"}").statusCode(),"the old stay was already released by the transfer");
    String newAsg=field(t.body(),"assignmentId");

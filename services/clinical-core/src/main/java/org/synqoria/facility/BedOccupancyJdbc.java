@@ -210,6 +210,23 @@ public final class BedOccupancyJdbc {
   });
  }
 
+ /** Beds of one ward with status, revision and the active occupant (if any): the data of a bed board. */
+ public List<Map<String,Object>> bedsOfWard(TrustedAccessContext a,UUID ward){
+  need(a,"bed:read");
+  return tx(c->{
+   try(PreparedStatement w=c.prepareStatement("SELECT 1 FROM ward_units WHERE ward_id=?")){w.setQueryTimeout(5);w.setObject(1,ward);try(ResultSet r=w.executeQuery()){if(!r.next())throw new Refused("not_found");}}
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT b.bed_id,b.bed_code,b.status,b.revision,x.assignment_id,x.encounter_id,x.patient_id,x.assigned_at FROM ward_beds b LEFT JOIN bed_assignments x ON x.tenant_id=b.tenant_id AND x.facility_id=b.facility_id AND x.bed_id=b.bed_id AND x.released_at IS NULL WHERE b.ward_id=? ORDER BY b.bed_code")){
+    s.setQueryTimeout(5);s.setObject(1,ward);
+    try(ResultSet r=s.executeQuery()){while(r.next()){
+     Map<String,Object> m=new LinkedHashMap<>();m.put("bedId",r.getString(1));m.put("bed",r.getString(2));m.put("status",r.getString(3));m.put("revision",r.getLong(4));
+     m.put("assignmentId",r.getString(5));m.put("encounterId",r.getString(6));m.put("patientId",r.getString(7));m.put("assignedAt",r.getTimestamp(8)==null?null:r.getTimestamp(8).toInstant().toString());out.add(m);
+    }}
+   }
+   return out;
+  });
+ }
+
  /** Occupancy per active ward: beds in service, occupied and free. */
  public List<Map<String,Object>> occupancy(TrustedAccessContext a){
   need(a,"bed:read");
