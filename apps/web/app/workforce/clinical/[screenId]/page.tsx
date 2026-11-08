@@ -25,6 +25,7 @@ import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../compo
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
+import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
@@ -95,6 +96,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
+ if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.

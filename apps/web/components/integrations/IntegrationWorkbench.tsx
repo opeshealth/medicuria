@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
+import {RegistryPanel} from "./RegistryPanel";
 import styles from "../../app/workforce/integrations/integrations.module.css";
 
 export type Screen="M35-S01"|"M35-S02"|"M35-S03"|"M35-S04"|"M35-S05"|"M35-S06";
@@ -248,6 +249,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
    {selected?.status==="QUARANTINED"&&<button disabled={busy} type="button"
     onClick={()=>act("review")}>{t.reviewMessage}</button>}
   </div>}
+  {screen==="M35-S04"&&<RegistryPanel lang={lang}/>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;

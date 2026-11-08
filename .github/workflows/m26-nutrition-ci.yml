@@ -11,6 +11,10 @@ on:
       - 'apps/web/app/workforce/nutrition/**'
       - 'apps/web/app/api/nutrition/**'
       - 'tests/m26_nutrition_frontend.test.mjs'
+      - 'tests/m26_print_binding.test.mjs'
+      - 'apps/web/app/ui/printables/data-bindings-m26.json'
+      - 'apps/web/app/ui/printables/catalog-reh.json'
+      - 'apps/web/app/ui/printables/issuance-gate.ts'
       - 'tests/test_m26_openapi_contract.py'
       - '.github/workflows/m26-nutrition-ci.yml'
   pull_request:
@@ -20,6 +24,10 @@ on:
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'
       - 'tests/m26_nutrition_frontend.test.mjs'
+      - 'tests/m26_print_binding.test.mjs'
+      - 'apps/web/app/ui/printables/data-bindings-m26.json'
+      - 'apps/web/app/ui/printables/catalog-reh.json'
+      - 'apps/web/app/ui/printables/issuance-gate.ts'
       - '.github/workflows/m26-nutrition-ci.yml'
 permissions:
   contents: read
@@ -75,4 +83,4 @@ jobs:
       - name: OpenAPI contract parity with the Spring routes
         run: python tests/test_m26_openapi_contract.py
       - name: Frontend dictionaries, proxy allow-list, client and static UX rules
-        run: node --test tests/m26_nutrition_frontend.test.mjs
+        run: node --test tests/m26_nutrition_frontend.test.mjs tests/m26_print_binding.test.mjs

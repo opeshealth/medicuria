@@ -62,6 +62,8 @@ function Inner(){
 
    <section className={styles.panel} aria-label={t("ac.active")}>
     <h2>{t("ac.active")}</h2>
+    <div className={styles.actions}><ActionButton label={t("ac.sweep")} tone="secondary" busy={busy}
+     onClick={()=>{if(window.confirm(t("ac.sweepConfirm")))void run(()=>call<{count:number}>("POST","activations/expiry-sweep",{body:{}}),d=>setDone(t("ac.sweepDone",{count:String(d.count)})));}}/></div>
     {active.phase==="loading"&&!active.data&&<Loading/>}
     {active.phase==="failed"&&active.failure&&<FailureView failure={active.failure} onRetry={active.reload}/>}
     {active.data&&rows.length===0&&active.phase!=="failed"&&<Empty message="ac.none" hint={false}/>}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T08:40:57+00:00",
-  "mainShaInspected": "7988de835054c4c5bccb1556cb3399cbf09c5f6a",
+  "generatedAtUtc": "2026-11-08T08:52:27+00:00",
+  "mainShaInspected": "7425c56d9642d73b8c7e3611cb5728647091ba39",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 24,
-    "modulesWithoutPathSignals": 16,
+    "modulesWithPathSignals": 25,
+    "modulesWithoutPathSignals": 15,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 6
   },
   "activeWork": {
     "claude": {
@@ -227,114 +227,50 @@
   },
   "openPullRequests": [
     {
-      "number": 257,
-      "title": "M33: grant-admin HTTP API, screens, sync feed",
-      "head": "8560fce2a3b076be566659da4fc05ca874f2feae",
-      "branch": "work/claude3-m33-grant-admin-api-2026-11-08",
+      "number": 273,
+      "title": "M22 UI: EN/FR stock class selector + localized refusal codes (merge after #270)",
+      "head": "ce0cadab8665c0ac9409a6265f23fcf541e4d74f",
+      "branch": "w8/m22-stock-class-ui",
       "base": "main",
       "draft": false
     },
     {
-      "number": 258,
-      "title": "M33: break-glass emergency access",
-      "head": "61dbdac4d3619765235535ea5f8a6693513cff63",
-      "branch": "work/claude3-m33-break-glass-2026-11-08",
+      "number": 274,
+      "title": "feat(m23): dedicated EN/FR detail screens for M23-S02, S04, S05",
+      "head": "8ad44a7aac2d11d549f03878d3a7fcc60887af5e",
+      "branch": "m23-detail-screens",
       "base": "main",
       "draft": false
     },
     {
-      "number": 259,
-      "title": "M38 mobile: sealed offline queue runtime, fail-closed identity seam, status/queue panel",
-      "head": "48862fd6d8c71e278fdf1f27df8a55caaf1eb191",
-      "branch": "work/claude3-m38-mobile-offline-2026-11-08",
+      "number": 275,
+      "title": "M06: capture, policy review and quarantine screens + strict BFF + governance contract",
+      "head": "f99debf0d7101c2fbd72522c0b8ecbe2c8a3e09d",
+      "branch": "w/m06-screens",
       "base": "main",
       "draft": false
     },
     {
-      "number": 260,
-      "title": "M32: retention/hold/erasure screens + disclosure accounting report",
-      "head": "d557d201b895da09e642a4d10f73a0e1a3ba7b9e",
-      "branch": "work/claude3-m32-privacy-ui-2026-11-08",
+      "number": 276,
+      "title": "feat(m26): bind dietary print templates to data models + persisted order expiry sweep",
+      "head": "5e53ac48efed167233df55061afeb45db731d2fb",
+      "branch": "work/m26-print-expiry-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 261,
-      "title": "M35: bounded lease-fenced retry/backoff delivery scheduler, registry and dead-letter panel",
-      "head": "f2973d6732cd343db1f49e09d84edb039079d87e",
-      "branch": "work/claude3-m35-retry-scheduler-2026-11-08",
+      "number": 277,
+      "title": "M03-S02: emergency intake HTTP route, contract, BFF and EN/FR screen (contains #268; merge after #268)",
+      "head": "0ed2128b83b9ff6be954362b0da04087cd9beb0e",
+      "branch": "work/w3-m03-emergency-http-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 262,
-      "title": "feat(m02): scheduling UI for waitlist expiry/priority, slot block, appointment history (contains #233; merge after)",
-      "head": "f460ceb26071d3cd95e72a71caf124be1696c60e",
-      "branch": "work/w2-m02-ui-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 263,
-      "title": "M25: trip exceptions, guarded RESUME/post-dispatch cancel, S03-S05 actions, transport OpenAPI (batch 2)",
-      "head": "716a9288bc6196435c6f718aee6c80ede6da3038",
-      "branch": "work/w1b2-m25-exceptions-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 264,
-      "title": "M03: fix flaky acuity policy IT clock ordering (follow-up to #238)",
-      "head": "0e6cac15a70430be9954ee24eba549a6d5bfd2e0",
-      "branch": "work/w3-m03-acuity-test-fix-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 265,
-      "title": "M30: scheduled approval-expiry sweep and Retire action (EN/FR)",
-      "head": "f828d434b5450dd3b5ff74e30f10165440451e31",
-      "branch": "work/claude3-m30-expiry-sweep-retire-ui-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 266,
-      "title": "M34: hold place/rescind UI, provenance search, honest NOT_CONNECTED manifest",
-      "head": "fdbdee40874a12ea588dd33d0162a56eedecbd99",
-      "branch": "work/claude3-m34-audit-ui-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 267,
-      "title": "M01: fail-closed M27 mortality-reference client, patient existence check, review FK",
-      "head": "2433562bfc709d8877ea85d6fa9a07454232f6da",
-      "branch": "work/w1b3-m01-followups-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 268,
-      "title": "M03-S02: emergency intake with provisional M01 identity (backend composition)",
-      "head": "62d06ee7c9defebe99f3d143fb42b0ce34e6726c",
-      "branch": "work/w3-m03-emergency-intake-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 270,
-      "title": "M22: fail-closed medication boundary guard (class closed list + V027)",
-      "head": "e57b96e5987ecfcede39f180f26a07e3438e072a",
-      "branch": "w8/m22-medication-guard",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 272,
-      "title": "ci(M02): web lane installs from the committed lockfile",
-      "head": "623724c6f7bcf1887450610eda56e7825dc6f66b",
-      "branch": "work/fix-m02-web-ci-2026-11-08",
+      "number": 278,
+      "title": "M18: patient portal accounts, independent ProxyGrant, release gate (portal-core V110-V112)",
+      "head": "e472ef322783609f9fd01d13feb7c28c182a5f7e",
+      "branch": "work/claude3-m18-build-2026-11-08",
       "base": "main",
       "draft": false
     }
@@ -342,9 +278,10 @@
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
+        "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql"
@@ -376,11 +313,13 @@
     },
     {
       "id": "M03",
-      "codeSignals": 3,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
+        "services/clinical-core/db/migration/V036__m03_emergency_intake.sql",
         "services/clinical-core/db/runtime-authority/R035__m03_triage_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R036__m03_acuity_policy_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R036__m03_acuity_policy_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R037__m03_emergency_intake_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -602,11 +541,12 @@
     },
     {
       "id": "M22",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
         "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql",
-        "services/operations-core/db/migration/V026__m22_issue_destination_return_condition.sql"
+        "services/operations-core/db/migration/V026__m22_issue_destination_return_condition.sql",
+        "services/operations-core/db/migration/V027__m22_medication_boundary_guard.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -648,11 +588,12 @@
     },
     {
       "id": "M25",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V017__m25_vehicle_positions.sql",
         "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql",
-        "services/operations-core/db/migration/V035__m25_transfer_proofs.sql"
+        "services/operations-core/db/migration/V035__m25_transfer_proofs.sql",
+        "services/operations-core/db/migration/V036__m25_trip_exceptions.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -760,9 +701,15 @@
     },
     {
       "id": "M33",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 5,
+      "exampleSourcePaths": [
+        "apps/web/app/api/m33/grant-admin/[...segments]/route.ts",
+        "apps/web/components/m33/GrantAdminWorkbench.tsx",
+        "apps/web/lib/m33/client.ts",
+        "apps/web/lib/m33/grant-admin-http.mjs",
+        "apps/web/lib/m33/grant-admin-service.mjs"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -785,13 +732,14 @@
     },
     {
       "id": "M35",
-      "codeSignals": 5,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
         "services/integration-management-core/db/migration/V002__m35_immutable_control_transitions.sql",
         "services/integration-management-core/db/migration/V003__m35_replay_status_width.sql",
         "services/integration-management-core/db/migration/V004__m35_source_event_type_integrity.sql",
-        "services/integration-management-core/db/migration/V005__m35_event_registry_delivery_dead_letters.sql"
+        "services/integration-management-core/db/migration/V005__m35_event_registry_delivery_dead_letters.sql",
+        "services/integration-management-core/db/migration/V006__m35_delivery_retry_schedule.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -828,7 +776,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 58,
+      "codeSignals": 60,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",

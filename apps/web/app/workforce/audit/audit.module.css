@@ -42,6 +42,9 @@
 .error,.alert{padding:12px;border:1px solid #bc9a63;background:#fff8eb;color:#624517}
 .footer{margin-top:32px;font-size:13px;color:#566b7b}
 .muted{color:#546a7b;line-height:1.65}
+.dialog{max-width:min(520px,calc(100vw - 32px));border:2px solid #627685;border-radius:12px;padding:22px;color:#1c3447}
+.dialog::backdrop{background:rgba(20,30,40,.55)}
+.field input[aria-invalid="true"]{border-color:#8a1c1c;border-width:2px}
 @media(max-width:700px){.fields,.details dl{grid-template-columns:minmax(0,1fr)}
  .nav a{width:100%}.actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.workbench *{transition:none!important;animation:none!important}}

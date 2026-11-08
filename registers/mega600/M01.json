@@ -41,12 +41,14 @@
    "id": "M01-04",
    "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
    "status": "partial",
-   "rationale": "registration reuses facility.ScopedDbTransaction, security.TrustedAccessContext and the shared clinical_outbox; no duplicate service was created. Cross-module patient-reference interfaces are not formalised",
+   "rationale": "registration reuses facility.ScopedDbTransaction, security.TrustedAccessContext and the shared clinical_outbox; no duplicate service was created. A scoped PatientExistence check (ACTIVE/MERGED/ABSENT, FORCE-RLS, PG-tested) is now the M01 patient-reference interface for other modules; no module calls it yet and M02 (separate database) still relies on its own patient proofs",
    "evidence": [
     "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
-    "services/clinical-core/src/main/java/org/synqoria/facility/ScopedDbTransaction.java"
+    "services/clinical-core/src/main/java/org/synqoria/facility/ScopedDbTransaction.java",
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientExistence.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientReferenceIntegrityPgIntegrationTest.java"
    ],
-   "remaining": "formal patient-reference interface for M02, M04, M16"
+   "remaining": "adopt PatientExistence in M02/M03/M16 command paths (their owners); cross-service contract for M02"
   },
   {
    "id": "M01-05",
@@ -199,33 +201,39 @@
   {
    "id": "M01-19",
    "title": "Maintain mortality references without overriding M27 workflow",
-   "status": "gap_confirmed",
-   "rationale": "M01 holds no mortality reference; M27 mortuary exists in operations-core and was not touched",
+   "status": "partial",
+   "rationale": "M01-side consumer of M27's read-only mortality reference exists (MortalityReferenceClient): server-to-server, service credential only, https/no-redirect, exact-schema, requires a decedentRef already known, every anomaly fails closed, advisory only (never changes identity status); 7 unit tests against a loopback server. No patient-id to decedentRef mapping exists, nothing in M01 calls the client yet, and it was not run against a deployed M27",
    "evidence": [
-    "docs/program/mega600/M01_REGISTRATION_2026-11-07.md",
-    "services/operations-core"
+    "services/clinical-core/src/main/java/org/synqoria/registration/MortalityReferenceClient.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/MortalityReferenceClientTest.java",
+    "contracts/openapi/synqoria-m27-mortuary-v1.yaml",
+    "docs/program/mega600/M01_FOLLOWUPS_2026-11-08.md"
    ],
-   "remaining": "read-only decedent reference contract with M27"
+   "remaining": "decide the patient-to-decedent link and its custodian (M27/ADT/records), service credential provisioning, caller wiring, contract test against a running M27"
   },
   {
    "id": "M01-20",
    "title": "Verify downstream encounters and referrals reference stable patient IDs",
    "status": "partial",
-   "rationale": "patient_master_index (tenant, patient) is the composite key referenced by the registration, lookup, review and consent tables; scheduling, longitudinal and referral references to it were not re-verified here",
+   "rationale": "every M01, M04, M05 and M06 patient_id references patient_master_index(tenant_id, patient_id); V030 closes the last M01-owned gap (review decisions) and PatientReferenceIntegrityPgIntegrationTest pins the remaining unbound tables on real PostgreSQL 18.6 (only the quarantined M02/M03/longitudinal drafts owned by other modules, plus the root). M02 is a separate database",
    "evidence": [
-    "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql"
+    "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql",
+    "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientReferenceIntegrityPgIntegrationTest.java",
+    "docs/program/mega600/M01_FOLLOWUPS_2026-11-08.md"
    ],
-   "remaining": "cross-module FK and contract check (M02, M04, M16)"
+   "remaining": "quarantined M02/M03/longitudinal drafts stay unbound until their owners promote them (FK then, with test fixtures); cross-service M02 check"
   },
   {
    "id": "M01-21",
    "title": "Verify registration identifiers, QR and approved printable documents",
    "status": "partial",
-   "rationale": "7 approved M01 printable templates exist in the catalog (not re-rendered here); no QR or identifier-card generation was verified",
+   "rationale": "7 M01 templates exist in the catalog (P01 identity card, DOC-M01-02..07) but all are SAMPLE_ONLY / NO_LIVE_DATA / legal UNREVIEWED and define no QR payload or ID-band layout, so nothing was bound to live M01 data and no QR was generated; the decision needed is documented",
    "evidence": [
-    "registers/hospital-document-template-catalog-v1.json"
+    "registers/hospital-document-template-catalog-v1.json",
+    "docs/program/mega600/M01_FOLLOWUPS_2026-11-08.md"
    ],
-   "remaining": "render and QR verification"
+   "remaining": "decisions: QR payload and revocation, legal/retention review and release mode, card printer profile, wristband layout"
   },
   {
    "id": "M01-22",
@@ -328,8 +336,8 @@
  ],
  "summary": {
   "blocked": 1,
-  "gap_confirmed": 3,
-  "partial": 11,
+  "gap_confirmed": 2,
+  "partial": 12,
   "unverified": 1,
   "verified_new": 14
  },

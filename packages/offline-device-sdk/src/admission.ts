@@ -14,6 +14,9 @@ export class ContractCache {
  contract(op: string) { return this.byOp.get(op); }
  head(type: string, key: string) { return this.heads.get(type + "/" + key); }
  get ready(): boolean { return this.byOp.size > 0; }
+ /** Contracts as last loaded (read-only view for UIs that list what may be done offline). */
+ contracts(): ContractView[] { return [...this.byOp.values()]; }
+ headList(): HeadView[] { return [...this.heads.values()]; }
 }
 
 /** Order: scope -> contract exists/approved -> not safety-gated -> offline allowed -> record type matches -> lifetime -> epoch. */
