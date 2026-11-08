@@ -233,7 +233,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     placeholder={field.kind==="text"?"Enter "+field.label.toLowerCase():undefined}/>
   </label>;
  };
- return <section className={styles.opsWorkbench} aria-labelledby="workbench-heading">
+ return <main className={styles.opsWorkbench} aria-labelledby="workbench-heading">
   <div className={styles.opsHeader}>
    <div>
     <p className={styles.eyebrow}>{moduleId} · {screenId}</p>
@@ -406,5 +406,5 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   <nav className={styles.opsBack} aria-label="Operations navigation">
    <Link href="/workforce/operations">All seven modules / Tous les modules</Link>
   </nav>
- </section>;
+ </main>;
 }

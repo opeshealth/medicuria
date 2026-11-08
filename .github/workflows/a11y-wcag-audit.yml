@@ -1,0 +1,48 @@
+name: WCAG 2.2 AA automated audit (non-gating)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'tests/a11y_wcag_audit.mjs'
+      - 'tests/a11y/**'
+permissions:
+  contents: read
+jobs:
+  axe-keyboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Report-only: automated checks cannot prove WCAG conformance, and legacy findings must not block unrelated PRs.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install JS workspaces
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Build reusable UX core and Next app
+        run: |
+          npm run build --workspace packages/ux-core
+          npm run build --workspace apps/web
+      - name: Install pinned audit dependencies (axe-core 4.10.2, playwright-core 1.56.1) and Chromium
+        run: |
+          npm ci --prefix tests/a11y --no-audit --no-fund
+          npx --prefix tests/a11y playwright-core install --with-deps chromium
+      - name: Start compiled Next on loopback (no BFF configuration, screens fail closed)
+        run: |
+          (cd apps/web && ../../node_modules/.bin/next start --port 3000) > /tmp/a11y-next.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/ui/catalog >/dev/null && exit 0; sleep 2; done
+          cat /tmp/a11y-next.log; exit 1
+      - name: Run axe + keyboard audit (320/768/1280 px, EN/FR) in 4 shards
+        run: |
+          for i in 0 1 2 3; do A11Y_SHARD=$i/4 A11Y_OUT=/tmp/a11y-evidence node tests/a11y_wcag_audit.mjs > /tmp/a11y-shard-$i.log 2>&1 & done
+          wait
+          cat /tmp/a11y-shard-*.log | grep -E "A11Y-AUDIT|^  "
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a11y-wcag-evidence
+          path: /tmp/a11y-evidence/
+          if-no-files-found: warn
+          retention-days: 14
