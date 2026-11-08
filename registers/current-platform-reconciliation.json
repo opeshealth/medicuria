@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T01:10:01+00:00",
-  "mainShaInspected": "2b10bf1cc66b4b5af21b8856e0028c851b8d440f",
+  "generatedAtUtc": "2026-11-08T01:43:37+00:00",
+  "mainShaInspected": "3dae1f3f23ea3dbcf373d622a2e60e5f911ac646",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 9
   },
   "activeWork": {
     "claude": {
@@ -248,6 +248,54 @@
       "head": "109b0ec7a2b67d3ba93d8f3d507e3c52559a9468",
       "branch": "work/claude-mega-m04-wave2-2026-11-07",
       "base": "main",
+      "draft": false
+    },
+    {
+      "number": 133,
+      "title": "M28: harden export replay and verify canonical analytics routes",
+      "head": "9ee289cf73dba9b14fc592565b575cb11134b5c7",
+      "branch": "work/codex-m28-production-analytics-2026-11-08",
+      "base": "main",
+      "draft": true
+    },
+    {
+      "number": 134,
+      "title": "M01 production: identity lifecycle, maker-checker merge, HTTP adapter and contract",
+      "head": "2609e41986d76b3dc4fb934f99e24b55f59015ea",
+      "branch": "work/claude-m01-prod-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 136,
+      "title": "M04 production: ward, bed and occupancy authority (stacked on #134)",
+      "head": "3bf80adf73fe580cf53f0ed1d6f2f0066fd175be",
+      "branch": "work/claude-m04-beds-2026-11-08",
+      "base": "work/claude-m01-prod-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 138,
+      "title": "M16 production: withdraw, reasons, set-once links, audited escalations (stacked on #127)",
+      "head": "b8281de91098736ec4a0af87e5551cbcee2b10ab",
+      "branch": "work/claude-m16-prod-2026-11-08",
+      "base": "work/claude-mega-m16-wave2-2026-11-07",
+      "draft": false
+    },
+    {
+      "number": 140,
+      "title": "M02 production: availability projection and appointment links (stacked on #126)",
+      "head": "1f212b8ba8a3ea822fe2df6a9ec8a7caa7a5a152",
+      "branch": "work/claude-m02-prod-2026-11-08",
+      "base": "work/claude-mega-m02-wave2-2026-11-07",
+      "draft": false
+    },
+    {
+      "number": 142,
+      "title": "M05 production: structured append-only encounter diagnoses (stacked on #136)",
+      "head": "eec3d0181ae89f2916185e7d22f146a0e835a672",
+      "branch": "work/claude-m05-diagnoses-2026-11-08",
+      "base": "work/claude-m04-beds-2026-11-08",
       "draft": false
     }
   ],
