@@ -16,7 +16,27 @@ command={
    'operation':{'type':'string','pattern':'^(encounter|note|observation)\\.[a-z_]{2,60}$'},
    'inputs':{'type':'object','additionalProperties':{'type':'string','maxLength':8192},'maxProperties':32}}
 }
-views=[('summary','get','Authorized PHI-minimized encounter summary'),('audit','get','Bounded audit page without clinical note text'),('notes/{noteId}','get','Authorized clinical note content'),('observations','get','Authorized bounded observation timeline')]
+views=[('summary','get','Authorized PHI-minimized encounter summary'),('audit','get','Bounded audit page without clinical note text'),('notes/{noteId}','get','Authorized clinical note content'),('observations','get','Authorized bounded observation timeline; cursor-paged by afterId'),
+ ('note-index','get','Authenticated, bounded note metadata index; confidential notes omitted without separate capability'),
+ ('observations/{observationId}/lineage','get','Authenticated full observation correction lineage (predecessors and descendants)')]
+OBS_STATUS=['CAPTURED','PENDING','VERIFIED','CORRECTED','INVALIDATED','REJECTED']
+def obj(props,required=None):
+ return {'type':'object','additionalProperties':False,'required':required or list(props),'properties':props}
+obs_row={'id':ids,'code':{'type':'string','maxLength':128},'value':{'type':'string','maxLength':256},'unit':{'type':'string','maxLength':64},
+ 'measuredAt':{'type':'string','format':'date-time'},'status':{'type':'string','enum':OBS_STATUS}}
+def ok(description,schema=None):
+ r={'description':description}
+ if schema:r['content']={'application/json':{'schema':schema}}
+ return r
+ok200={
+ 'observations':ok('Authorized bounded observation timeline ordered by measurement time then id; nextCursor is the id of the last row when more rows exist, else null',
+   obj({'observations':{'type':'array','maxItems':100,'items':obj(obs_row)},'nextCursor':{**ids,'nullable':True}})),
+ 'note-index':ok('Private note metadata only, no clinical body or unavailable confidential notes',
+   obj({'notes':{'type':'array','maxItems':100,'items':obj({'id':ids,'status':{'type':'string','enum':['DRAFT','REVIEW','READY','SIGNED','AMENDED','ENTERED_IN_ERROR']},
+     'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'}})},'nextId':{**ids,'nullable':True}})),
+ 'observations/{observationId}/lineage':ok('Private bounded correction lineage without narrative metadata',
+   obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'replaces':{**ids,'nullable':True}})}})),
+}
 paths={}
 paths[root_route+'/commands']={'post':{'summary':'Authenticated clinical command; no client actor/tenant/facility grants','security':security,
   'parameters':params,'requestBody':{'required':True,'content':{'application/json':{'schema':command}}},
@@ -25,17 +45,23 @@ for suffix,method,summary in views:
  p=[*params]
  if suffix.startswith('notes/'):
   p.append({'name':'noteId','in':'path','required':True,'schema':ids})
+ if suffix.startswith('observations/'):
+  p.append({'name':'observationId','in':'path','required':True,'schema':ids})
  if suffix=='audit':
   p.extend([{'name':'afterRevision','in':'query','schema':{'type':'integer','minimum':0,'maximum':2147483647}},
    {'name':'limit','in':'query','schema':{'type':'integer','minimum':1,'maximum':100}}])
  if suffix=='observations':
   p.extend([{'name':'code','in':'query','required':True,'schema':{'type':'string','maxLength':128}},
+   {'name':'afterId','in':'query','required':False,'schema':ids,'description':'Cursor: id of the last observation of the previous page (must belong to the same code in this encounter)'},
    {'name':'limit','in':'query','schema':{'type':'integer','minimum':1,'maximum':100}}])
+ if suffix=='note-index':
+  p.extend([{'name':'afterId','in':'query','required':False,'schema':ids},
+   {'name':'limit','in':'query','required':False,'schema':{'type':'integer','minimum':1,'maximum':100,'default':50}}])
  paths[root_route+'/'+suffix]={method:{'summary':summary,'security':security,'parameters':p,
-   'responses':{'200':{'description':summary},**errors}}}
-contract={'openapi':'3.0.3','info':{'title':'SYNQORIA M04–M06 restricted clinical HTTP','version':'0.61.0',
+   'responses':{'200':ok200.get(suffix,{'description':summary}),**errors}}}
+contract={'openapi':'3.0.3','info':{'title':'SYNQORIA M04–M06 restricted clinical HTTP','version':'0.62.0',
  'description':'Implementation contract only; no live OIDC/PostgreSQL qualification or clinical certification'},
  'servers':[{'url':'https://hospital.example.invalid'}],
  'paths':paths,'components':{'securitySchemes':{'bearerAuth':{'type':'http','scheme':'bearer','bearerFormat':'opaque'}}}}
-path.write_text(json.dumps(contract,indent=2)+'\n')
+path.write_text(json.dumps(contract,indent=2,ensure_ascii=False)+'\n',encoding='utf-8',newline='\n')
 print(path.relative_to(root))

@@ -5,6 +5,8 @@ import org.synqoria.security.TrustedAccessContext;
 import org.synqoria.security.TrustedClinicalAccessEvidence;
 import java.time.Instant;
 import java.util.*;
+import org.synqoria.observation.ObservationAdmissionGuard;
+import org.synqoria.observation.ObservationPorts.*;
 import static org.synqoria.longitudinal.ClinicalCaseCore.*;
 
 /** M04-M06 application boundary. Caller identity/proof are trusted server-side dependencies only.
@@ -22,8 +24,38 @@ public final class LongitudinalAuthenticatedGateway {
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
   private final Persistence persistence;
   private final ClinicalCaseCore core;
+  private final ObservationAdmissionGuard guard;
+  private final QuarantineSink quarantine;
+  private final CriticalResultEscalation escalation;
   public LongitudinalAuthenticatedGateway(Persistence persistence){
+    this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation());
+  }
+  /** @param guard terminology / policy / device admission (see ObservationAdmissionGuard); @param quarantine where untrusted measurements are held
+   *  (null: a quarantine decision refuses the command instead); @param escalation M37 port, called BEFORE a critical value is committed so it is never recorded un-escalated */
+  public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
+                                          CriticalResultEscalation escalation){
     this.persistence=Objects.requireNonNull(persistence);this.core=new ClinicalCaseCore(persistence);
+    this.guard=Objects.requireNonNull(guard);this.quarantine=quarantine;this.escalation=Objects.requireNonNull(escalation);
+  }
+  private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
+                                    Map<String,String> inputs,Instant now){
+    try{
+      return ObservationActions.run(core,scope,actor,command,operation,inputs,in->{
+        var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now);
+        switch(d.outcome()){
+          case ADMIT -> {}
+          case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
+          case QUARANTINE -> throw new ObservationAdmissionGuard.Quarantined(d,in);
+          case ADMIT_AND_ESCALATE -> escalation.raise(new CriticalResultNotice(scope.tenant(),scope.facility(),scope.patient(),
+              scope.encounter(),command.id(),in.get("code"),in.get("unit"),d.direction(),d.policy().policyId(),d.policy().version(),now));
+        }
+      });
+    }catch(ObservationAdmissionGuard.Quarantined q){
+      if(quarantine==null)throw new ObservationAdmissionGuard.Refusal(q.decision().reasonCode());
+      quarantine.quarantine(identity,new QuarantineRequest(command.id(),scope.patient(),scope.encounter(),operation,
+        q.inputs().get("code"),q.inputs().get("unit"),q.decision().reasonCode(),q.decision().policy().policyId(),q.inputs(),now));
+      throw q;
+    }
   }
   private Actor authorize(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,
                           String capability,Instant now){
@@ -50,7 +82,7 @@ public final class LongitudinalAuthenticatedGateway {
     if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
     if(operation.startsWith("encounter."))return EncounterActions.run(core,scope,actor,command,operation,inputs);
     if(operation.startsWith("note."))return NoteActions.run(core,scope,actor,command,operation,inputs);
-    return ObservationActions.run(core,scope,actor,command,operation,inputs);
+    return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
   }
   private State read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,String cap,Instant now){
     authorize(identity,proof,scope,cap,now);
@@ -103,6 +135,16 @@ public final class LongitudinalAuthenticatedGateway {
     Actor a=authorize(caller,proof,scope,"observation.read",now);
     return ObservationActions.correctionLineage(s,scope,a,selected).stream().map(o->
       new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces)).toList();
+  }
+  public record ObservationPage(List<ObservationView> rows,UUID nextCursor) {}
+  /** Cursor-paged observation list for one code (afterId = last id of the previous page). */
+  public ObservationPage observationPage(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
+                                         String code,UUID afterId,int limit,Instant now){
+    State s=read(caller,proof,scope,"observation.read",now);
+    Actor actor=authorize(caller,proof,scope,"observation.read",now);
+    var page=ObservationActions.timelinePage(s,scope,actor,code,afterId,limit);
+    return new ObservationPage(page.rows().stream().map(o->
+      new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces)).toList(),page.next());
   }
   public List<ObservationView> observationTimeline(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
                                                    String code,int limit,Instant now){
