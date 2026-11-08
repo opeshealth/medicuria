@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:34:20+00:00",
-  "mainShaInspected": "c62711daa7eb9025bbb8312297ee63da6100bfeb",
+  "generatedAtUtc": "2026-11-08T02:37:47+00:00",
+  "mainShaInspected": "8e89b285e4b6b2b912e7296e36552e63bd0b72ba",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 4
+    "openPrs": 6
   },
   "activeWork": {
     "claude": {
@@ -251,10 +251,26 @@
       "draft": false
     },
     {
-      "number": 163,
-      "title": "Enforce report grants for M28 scheduling",
-      "head": "3ea01d62158a4231340201ff5f986c30ac1d3081",
-      "branch": "work/codex-m28-production-analytics-2026-11-08",
+      "number": 164,
+      "title": "M25: signed vehicle position telemetry and dispatch-board read",
+      "head": "eb161a9de7f981a69c8ceb260d389c04ec1b39b1",
+      "branch": "work/claude-m25-telemetry-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 165,
+      "title": "Recover M16 referrals production work from #157 onto latest main",
+      "head": "550d1eee8cad680ec95cd564f74b7260d6f22929",
+      "branch": "integration/recover-m16-157-direct-to-main-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 166,
+      "title": "M01-S02: live provisional registration form",
+      "head": "c477c2a7b1bf1ab52df5816bf914d544e84d379d",
+      "branch": "work/claude-m01-register-screen-2026-11-08",
       "base": "main",
       "draft": false
     }
