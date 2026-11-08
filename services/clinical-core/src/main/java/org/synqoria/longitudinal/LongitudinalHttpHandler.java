@@ -106,6 +106,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
       switch(c){
         case '"' -> b.append("\\\"");case '\\' -> b.append("\\\\");
         case '\n' -> b.append("\\n");case '\r' -> b.append("\\r");case '\t' -> b.append("\\t");
+        // defence in depth for note text: never emit markup-significant or JS-line-terminator characters raw, so a mis-typed or sniffed response cannot be read as HTML/script
+        case '<','>','&','\u2028','\u2029' -> b.append(String.format("\\u%04x",(int)c));
         default -> {if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}
       }
     }
