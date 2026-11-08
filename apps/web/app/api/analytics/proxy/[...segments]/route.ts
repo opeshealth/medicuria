@@ -1,12 +1,10 @@
 import {NextRequest,NextResponse} from "next/server";
-import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
+import {getM28StaffAuthorization} from "../staff-authorization.mjs";
 import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/analytics/proxy-policy";
 
 /**
- * Same-origin proxy for the M28 browser screens. It adds the bearer token from the HttpOnly session
- * cookie, enforces CSRF + Origin on writes, allow-lists every route and query key, and never exposes the
- * integration-only feed endpoints. Cell/facility scope comes from the verified token on the service.
- * Reuses the operations hospital sign-in session; no IAM change is made here.
+ * Same-origin proxy for the M28 workstations. Only a verified P03 opaque staff
+ * session can supply an upstream bearer. Spring verifies its signature and scope.
  */
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error,details:[]},{status,headers:{"Cache-Control":"no-store"}});}
@@ -36,15 +34,20 @@ async function boundedText(stream:ReadableStream<Uint8Array>|null,limit:number):
  }finally{reader.releaseLock();}
 }
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"){
- let config,origin;
- try{config=opsConfig();origin=apiOrigin();}catch{return send("analytics_not_configured",503);}
+ let origin;
+ try{origin=apiOrigin();}catch{return send("analytics_not_configured",503);}
+ const staff=getM28StaffAuthorization();
+ if(!staff)return send("analytics_not_configured",503);
  const parts=(await context.params).segments;
  if(!isSafeSegments(parts))return send("invalid_path",404);
  const path=parts.join("/");
  if(!isAllowed(method,path))return send("route_denied",404);
- const token=request.cookies.get(OPS_COOKIE.token)?.value;
- if(!token||token.length>16000||token.length<80)return send("identity_denied",401);
- if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))return send("csrf_denied",403);
+ // A write requires the P03 public Origin, browser fetch metadata and a
+ // non-simple JSON request with an idempotency header. No cross-origin CORS is offered.
+ if(method==="POST"&&(request.headers.get("origin")!==staff.publicOrigin||
+    request.headers.get("sec-fetch-site")!=="same-origin"))return send("csrf_denied",403);
+ let token:string;
+ try{token=await staff.bearerFor(request);}catch{return send("identity_denied",401);}
  const query=safeQuery(request.nextUrl.searchParams);
  if(!query)return send("unsupported_filter",400);
  const url=new URL("/api/v1/analytics/"+path,origin);

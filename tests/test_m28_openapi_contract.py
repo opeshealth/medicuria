@@ -40,6 +40,18 @@ for path, ops in spec["paths"].items():
                 errors.append(f"{verb} {path} must document 401/403")
         if "operationId" not in op:
             errors.append(f"{verb} {path} lacks operationId")
+queued = spec["paths"]["/reports/{id}/runs"]["post"]["responses"]
+assert {code for code in queued if code.startswith("2")} == {"202"}
+assert "400" in queued
+assert spec["paths"]["/sources"]["get"]["responses"]["200"]["$ref"].endswith("/ListResult")
+for route, verb, param, maximum in (
+    ("/runs/process", "post", "limit", 50),
+    ("/runs", "get", "size", 100),
+    ("/metric-values", "get", "size", 200),
+):
+    parameters = spec["paths"][route][verb]["parameters"]
+    assert next(p for p in parameters if p.get("name") == param)["schema"]["maximum"] == maximum
+
 if spec.get("security") != [{"oidc": []}]:
     errors.append("global OIDC security requirement missing")
 

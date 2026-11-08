@@ -10,7 +10,7 @@
     "python tests/test_m28_openapi_contract.py",
     "git diff --check"
   ],
-  "rollback": "Apply V002, V003 and V004 in order with the privileged migration identity before the service. V002 adds immutable report input snapshots; explicitly requeue any wanted pre-V002 pending runs because they fail with report_snapshot_missing. V003 removes cached export content and retires legacy READY artifacts containing suppressed metadata while preserving checksums, watermarks and audit evidence. V004 backfills a scoped aggregation profile and stamps subsequent writes from the definition and threshold. Keep the additive schema during a service rollback. Avoid running a version that replays expired CSV or caches full downloads. The V003 cleanup is deliberately irreversible for live artifact bytes. Backup/WAL retention follows approved policy.",
+  "rollback": "Apply V002 through V005 in order with the privileged migration identity before the service. V002 adds immutable report input snapshots; explicitly requeue any wanted pre-V002 pending runs because they fail with report_snapshot_missing. V003 removes cached export content and retires legacy READY artifacts containing suppressed metadata while preserving checksums, watermarks and audit evidence. V004 backfills a scoped aggregation profile and stamps subsequent writes from the definition and threshold. V005 protects immutable approval and event receipt provenance without rewriting historical records. Keep the additive schema during a service rollback. Avoid running a version that replays expired CSV or caches full downloads. The V003 cleanup is deliberately irreversible for live artifact bytes. Backup/WAL retention follows approved policy.",
   "checkpoints": [
     {
       "id": "01",
@@ -30,7 +30,7 @@
     {
       "id": "04",
       "status": "passed",
-      "evidence": "Generator and generated title corrected; contract test verified 31 operations, 20 permissions and zero regeneration drift."
+      "evidence": "Generator and contract have zero drift. All 31 operations and 20 permissions match. Success codes and paging limits are derived from service source, including the live-verified 202 for queued reports."
     },
     {
       "id": "05",
@@ -55,7 +55,7 @@
     {
       "id": "09",
       "status": "blocked",
-      "evidence": "M28's real Nimbus signature, issuer and audience validators reject negative tokens. Grant claims are bounded by token expiry. P03 handoff explicitly lacks session revocation/jti validation; independent revocation still requires the P03 owner."
+      "evidence": "M28 exclusively accepts the existing verified P03 runtime for browser access. Isolated signed fixtures deny revoked, expired, wrong-audience, changed or unavailable authority. Approved deployment startup binding, live issuer and workforce services remain EXTERNAL_INTEGRATION_BLOCKED."
     },
     {
       "id": "10",
@@ -65,12 +65,12 @@
     {
       "id": "11",
       "status": "partial",
-      "evidence": "PG verifies immutable event evidence, timestamp and payload replay comparison, conflicts, and quarantine. Historical payload digests are kept; independent upstream provenance attestation is pending."
+      "evidence": "Real PG verifies complete immutable event receipt provenance, payload/timestamp replay comparison, conflicts and quarantine. Independent upstream provenance attestation remains an external ownership task."
     },
     {
       "id": "12",
-      "status": "partial",
-      "evidence": "Reports freeze the exact published values at queue time. New late events are flagged; dashboards can still replace a period through an explicit audited recompute, and publication retention policy remains open."
+      "status": "passed",
+      "evidence": "Real PG proves a late fact does not change published values until explicit recomputation. Recompute records before/after deterministic digests and the approved definition hash. Queued reports preserve the original published snapshot."
     },
     {
       "id": "13",
@@ -85,7 +85,7 @@
     {
       "id": "15",
       "status": "passed",
-      "evidence": "Real PG tests cover deterministic fact rebuild and database-enforced approved metric definition immutability."
+      "evidence": "Real PG proves deterministic fact rebuild and identical publication digest for unchanged inputs. V005 prevents changes to approved definition content and approval provenance."
     },
     {
       "id": "16",
@@ -144,8 +144,8 @@
     },
     {
       "id": "27",
-      "status": "partial",
-      "evidence": "Real signed-token and PG negatives cover wrong role/facility, missing domain grant, invalid paging, tampered replay, rollback and oversized UTF-8 export. Independent revocation and end-to-end malformed-request HTTP coverage remain pending."
+      "status": "passed",
+      "evidence": "Real Spring HTTP and PG cover missing/forged token, wrong role/facility, invalid page and idempotency key, unknown JSON, tampered replay, rollback, and oversized UTF-8 export. Controlled signed P03 fixtures cover revocation, revision and authority outage. Live P03 remains tracked separately in 09."
     },
     {
       "id": "28",
@@ -160,15 +160,15 @@
     {
       "id": "30",
       "status": "passed",
-      "evidence": "Dedicated draft PR #133 and Issue #131 handoff identify the implementation commit, exact paths, checks, migration impacts and remaining authority gates. Integration lead review is pending."
+      "evidence": "Draft PR #133 and Issue #131 handoff provide the exact head SHA, scoped file list, CI, migration impacts and open authority gates. Product owner requested a branch-head freeze for consolidation."
     }
   ],
   "localResults": {
     "java": {
       "jdk": "Temurin 25.0.5+8",
       "postgresqlVersion": "18.6",
-      "total": 35,
-      "postgresql": 21,
+      "total": 37,
+      "postgresql": 23,
       "domain": 13,
       "signedJwt": 1,
       "failed": 0,
@@ -178,8 +178,8 @@
     },
     "frontend": {
       "node": "26.13.0",
-      "total": 10,
-      "passed": 10,
+      "total": 12,
+      "passed": 12,
       "failed": 0,
       "exitCode": 0
     },
@@ -229,6 +229,35 @@
         "service unavailable"
       ],
       "limitations": "The local browser run had no configured hospital issuer and did not exercise authenticated data, approval or download interactions."
+    },
+    "p03Fixture": {
+      "kind": "Ephemeral RSA-signed tokens and controlled transport invoking the actual P03 reauthorization and revocation functions",
+      "verified": [
+        "valid authority",
+        "expiry",
+        "revocation",
+        "wrong audience",
+        "changed revision",
+        "changed capability set",
+        "wrong workforce facility",
+        "wrong workforce cell",
+        "signed token scope mismatch",
+        "issuer outage"
+      ],
+      "liveProvider": "EXTERNAL_INTEGRATION_BLOCKED"
+    },
+    "http": {
+      "engine": "Spring MVC and Tomcat on loopback with real Nimbus signature validation and PostgreSQL 18.6",
+      "cases": [
+        "missing token 401",
+        "forged token 401",
+        "wrong role 403",
+        "another facility sees no sources",
+        "unexpected field 400",
+        "invalid page 422",
+        "noncanonical idempotency key 422",
+        "queued report 202 with no-store"
+      ]
     }
   },
   "latestMainReviewed": "48285882f3b2c28f069b5c3b979c22daab3187c7",
@@ -493,11 +522,13 @@
       "V001__m28_analytics.sql",
       "V002__report_input_snapshot.sql",
       "V003__scrub_cached_export_content.sql",
-      "V004__metric_aggregation_profile.sql"
+      "V004__metric_aggregation_profile.sql",
+      "V005__protect_ingest_and_approval_provenance.sql"
     ],
     "reportDefinitions": "Facility-authored and independently approved at runtime. No seeded hospital report definitions or real statistics were used.",
     "javaTests": {
       "AnalyticsPgIntegrationTest.java": [
+        "signedHttpRequestsUseRealMvcValidationAndDatabaseScope",
         "sourcesMustBeIndependentlyVerifiedBeforeAnythingIsAccepted",
         "ingestionIsIdempotentOrderedAndFlagsLateAndConflictingEvents",
         "retryCannotTurnReceiptTimeIntoAnEventTime",
@@ -506,6 +537,7 @@
         "projectionRebuildIsDeterministicAndRestoresDeletedFacts",
         "metricsAreVersionedIndependentlyApprovedAndImmutable",
         "computationPublishesExactSuppressedAndUnknownStatesNeverFabricatedZeros",
+        "lateInputChangesPublishedValuesOnlyThroughAnAuditedRecompute",
         "unverifiedSuspendedOrStaleSourcesNeverPublishNumbers",
         "readsAreGatedPerDomainAndDashboardShowsFreshness",
         "reportingDayIncludesBothOccurrencesOfTheFallBackHour",
@@ -541,8 +573,16 @@
     }
   },
   "integrationDependencies": {
-    "P03": "P03 owner to provide the existing authoritative grant/session revocation or introspection contract and an approved test issuer. M28 needs verifiable current actor, cell, facility, token/session identity, permission set and expiry, with deny-on-unknown or unavailable semantics. The verified-session metadata endpoint is explicitly not a revocation service.",
+    "P03": {
+      "status": "EXTERNAL_INTEGRATION_BLOCKED",
+      "authority": "Issue #131 P03 handoff, comment 6715795918",
+      "binding": "The P03 deployment owner must call bindVerifiedM28StaffRuntime(runtime) from the authorized Next server startup after initializeVerifiedStaffRoutes returns the existing verified instance. The M28 route refuses all requests without that binding. No operations cookie or M38 metadata endpoint is used.",
+      "deployment": "Provision the approved HTTPS issuer and confidential introspection client, ACTIVE workforce backend, vault credentials and restricted PG identity stores. Verify that the signed M28 bearer subject, cell and facility match the independently resolved staff actor, tenant and facility, and that the bearer grants are a subset of its live capabilities. Sign in through /api/auth/oidc/start and its PKCE callback.",
+      "backend": "The Spring service independently validates signed JWT issuer, audience, expiry and M28 grants. Direct workload ingress must be restricted to approved integration paths; any required live revocation outside the browser BFF remains an integration responsibility."
+    },
     "outbox": "New event types use m28.*. Historical records with m26.* remain as written. Integration owner to confirm consumer compatibility and inbox delivery evidence before rollout.",
     "dataGovernance": "Approve currency-specific minor-unit rules, result retention, and query release rules for overlapping reporting periods. Current financial transport preserves exact decimals, and the privacy checks do not establish a general differencing budget."
-  }
+  },
+  "previousVerifiedHead": "9ee289cf73dba9b14fc592565b575cb11134b5c7",
+  "previousVerifiedCI": "https://github.com/exerateanalytical/synqoria/actions/runs/42435423932"
 }

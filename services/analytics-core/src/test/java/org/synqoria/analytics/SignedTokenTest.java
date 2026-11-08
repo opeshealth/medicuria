@@ -14,23 +14,29 @@ import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.synqoria.analytics.domain.Domain.Actor;
 import org.synqoria.analytics.domain.Domain.Perm;
 
 class SignedTokenTest {
- private static final String ISSUER="https://issuer.example";
- private static final String AUDIENCE="synqoria-analytics";
+ static final String ISSUER="https://issuer.example";
+ static final String AUDIENCE="synqoria-analytics";
 
  private static String token(KeyPair signer,String issuer,String audience,Instant now)throws Exception{
+  return token(signer,issuer,audience,now,new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of(Perm.READ_OPERATIONS)));
+ }
+
+ static String token(KeyPair signer,String issuer,String audience,Instant now,Actor actor)throws Exception{
   JWTClaimsSet claims=new JWTClaimsSet.Builder().issuer(issuer).audience(audience)
-   .subject(UUID.randomUUID().toString()).issueTime(Date.from(now.minusSeconds(5)))
+   .subject(actor.id().toString()).issueTime(Date.from(now.minusSeconds(5)))
    .expirationTime(Date.from(now.plusSeconds(300)))
-   .claim("synqoria_cell",UUID.randomUUID().toString())
-   .claim("synqoria_facility",UUID.randomUUID().toString())
-   .claim("synqoria_permissions",List.of(Perm.READ_OPERATIONS))
+   .claim("synqoria_cell",actor.cell().toString())
+   .claim("synqoria_facility",actor.facility().toString())
+   .claim("synqoria_permissions",List.copyOf(actor.grants()))
    .claim("synqoria_grant_expires",now.plusSeconds(120).getEpochSecond())
    .build();
   SignedJWT jwt=new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).type(JOSEObjectType.JWT).build(),claims);

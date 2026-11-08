@@ -14,8 +14,8 @@ info:
     at enqueue time and process asynchronously. Financial metric values are returned as exact decimal strings. Only UTF-8 CSV with a byte-order
     mark is implemented (PDF and XLSX are refused with unsupported_format, never faked). An export needs independent approval, carries a provenance
     watermark and SHA-256, expires, is purged at expiry, and every download is audited. CSV cells that could be read as spreadsheet formulas are
-    neutralised. IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch
-    is 409 stale_version).'
+    neutralised. IDEMPOTENCY: every POST needs Idempotency-Key. Export download replays revalidate access, expiry and checksum. Transitions carry
+    expectedVersion (mismatch is 409 stale_version).'
 servers:
 - url: /api/v1/hr
 security:
@@ -33,11 +33,15 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '200':
-          $ref: '#/components/responses/Result'
+          $ref: '#/components/responses/ListResult'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       operationId: registerSource
       summary: Register source
@@ -50,16 +54,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
         '201':
           $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -87,14 +93,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -122,14 +130,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -148,11 +158,15 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '200':
-          $ref: '#/components/responses/Result'
+          $ref: '#/components/responses/ListResult'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /sources/{id}/events:
     post:
       operationId: ingestEvents
@@ -174,14 +188,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -200,6 +216,7 @@ paths:
         schema:
           type: integer
           default: 0
+          minimum: 0
       - name: size
         in: query
         required: false
@@ -207,7 +224,7 @@ paths:
           type: integer
           default: 25
           minimum: 1
-          maximum: 200
+          maximum: 100
       x-permission: m28:quarantine_manage
       responses:
         '401':
@@ -216,10 +233,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /quarantine/{id}/retry:
     post:
       operationId: retry
@@ -241,14 +262,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /quarantine/{id}/discard:
     post:
       operationId: discard
@@ -270,14 +293,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -305,14 +330,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -341,6 +368,7 @@ paths:
         schema:
           type: integer
           default: 0
+          minimum: 0
       - name: size
         in: query
         required: false
@@ -348,7 +376,7 @@ paths:
           type: integer
           default: 25
           minimum: 1
-          maximum: 200
+          maximum: 100
       x-permission: m28:report_read
       responses:
         '401':
@@ -357,10 +385,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       operationId: metricCreate
       summary: Metric create
@@ -373,16 +405,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
         '201':
           $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -410,14 +444,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -428,7 +464,7 @@ paths:
     post:
       operationId: metricCompute
       summary: Metric compute
-      description: Requires `m28:compute`.
+      description: Requires `m28:compute`. Returns a deterministic publicationDigest and audits the previous publication digest.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -445,14 +481,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -493,6 +531,7 @@ paths:
         schema:
           type: integer
           default: 0
+          minimum: 0
       - name: size
         in: query
         required: false
@@ -509,10 +548,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /dashboard:
     get:
       operationId: dashboard
@@ -526,10 +569,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /cell-aggregates:
     get:
       operationId: cellAggregates
@@ -561,10 +608,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /reports:
     get:
       operationId: reportList
@@ -582,6 +633,7 @@ paths:
         schema:
           type: integer
           default: 0
+          minimum: 0
       - name: size
         in: query
         required: false
@@ -589,7 +641,7 @@ paths:
           type: integer
           default: 25
           minimum: 1
-          maximum: 200
+          maximum: 100
       x-permission: m28:report_read
       responses:
         '401':
@@ -598,10 +650,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       operationId: reportCreate
       summary: Report create
@@ -614,16 +670,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
         '201':
           $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -651,14 +709,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -684,16 +744,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '202':
+          $ref: '#/components/responses/QueuedResult'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -721,14 +783,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -750,14 +814,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /runs/process:
     post:
       operationId: process
@@ -772,7 +838,7 @@ paths:
           type: integer
           default: 10
           minimum: 1
-          maximum: 200
+          maximum: 50
       x-permission: m28:report_run
       responses:
         '401':
@@ -781,14 +847,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /runs:
     get:
       operationId: runs
@@ -806,6 +874,7 @@ paths:
         schema:
           type: integer
           default: 0
+          minimum: 0
       - name: size
         in: query
         required: false
@@ -813,7 +882,7 @@ paths:
           type: integer
           default: 25
           minimum: 1
-          maximum: 200
+          maximum: 100
       x-permission: m28:report_read
       responses:
         '401':
@@ -822,10 +891,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /runs/{id}:
     get:
       operationId: run
@@ -846,10 +919,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /runs/{id}/exports:
     post:
       operationId: exportRequest
@@ -869,16 +946,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
         '201':
           $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -902,6 +981,7 @@ paths:
         schema:
           type: integer
           default: 0
+          minimum: 0
       - name: size
         in: query
         required: false
@@ -909,7 +989,7 @@ paths:
           type: integer
           default: 25
           minimum: 1
-          maximum: 200
+          maximum: 100
       x-permission: m28:report_read
       responses:
         '401':
@@ -918,10 +998,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /exports/{id}/decision:
     post:
       operationId: exportDecision
@@ -943,14 +1027,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
       requestBody:
         required: true
         content:
@@ -978,14 +1064,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /exports/expire-due:
     post:
       operationId: exportExpire
@@ -1001,14 +1089,16 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '200':
           $ref: '#/components/responses/Result'
-        '201':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     oidc:
@@ -1031,6 +1121,34 @@ components:
           schema:
             type: object
             additionalProperties: true
+    ListResult:
+      description: Result list
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
+    QueuedResult:
+      description: Report run queued with its published inputs fixed at request time
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: true
+    Malformed:
+      description: Malformed request or unsupported request fields
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Database unavailable or database runtime role denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     Unauthorized:
       description: identity_denied or grant_expired
       content:

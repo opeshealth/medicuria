@@ -4,6 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.RSAPublicKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.*;
@@ -13,10 +19,16 @@ import java.util.*;
 import java.util.concurrent.*;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.synqoria.analytics.Db.Reply;
 import org.synqoria.analytics.IngestService.*;
 import org.synqoria.analytics.MetricService.*;
@@ -121,6 +133,67 @@ class AnalyticsPgIntegrationTest {
  Map<String,Object> v(List<Map<String,Object>> l,String dim){return l.stream().filter(x->dim.equals(x.get("dimensionKey"))).findFirst().orElseThrow();}
 
  // ------------------------------------------------------------------ B01/B02 sources and ingestion
+ @Test void signedHttpRequestsUseRealMvcValidationAndDatabaseScope()throws Exception{
+  source(f1,"beds","OPERATIONS","ward","status");
+  UUID report=approvedReport(f1,"ops.http",Perm.READ_OPERATIONS,"bed.occupancy");
+  KeyPairGenerator generator=KeyPairGenerator.getInstance("RSA");
+  generator.initialize(2048);
+  var trusted=generator.generateKeyPair();
+  var forged=generator.generateKeyPair();
+  String issuer=SignedTokenTest.ISSUER,audience=SignedTokenTest.AUDIENCE;
+  NimbusJwtDecoder decoder=NimbusJwtDecoder.withPublicKey((RSAPublicKey)trusted.getPublic()).build();
+  decoder.setJwtValidator(Platform.Security.validators(issuer,audience));
+  SpringApplication app=new SpringApplication(Platform.class);
+  app.setDefaultProperties(Map.of("SYNQORIA_ANALYTICS_PORT","0","server.address","127.0.0.1",
+   "SYNQORIA_ANALYTICS_JDBC_URL",url,"SYNQORIA_ANALYTICS_DB_USERNAME",runtimeUser,
+   "SYNQORIA_ANALYTICS_DB_PASSWORD",runtimePassword,"spring.main.banner-mode","off"));
+  // The fixture supplies an ephemeral trusted public key. MVC, security filters,
+  // signature/claim validation and JDBC are the real application entry points.
+  app.addInitializers(context->context.addBeanFactoryPostProcessor(factory->{
+   BeanDefinitionRegistry registry=(BeanDefinitionRegistry)factory;
+   registry.removeBeanDefinition("hrJwtDecoder");
+   registry.registerBeanDefinition("hrJwtDecoder",BeanDefinitionBuilder
+    .genericBeanDefinition(JwtDecoder.class,()->decoder).getBeanDefinition());
+  }));
+  try(var context=app.run();var client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()){
+   int port=((WebServerApplicationContext)context).getWebServer().getPort();
+   String base="http://127.0.0.1:"+port+"/api/v1/analytics";
+   Instant now=Instant.now();
+   String token=SignedTokenTest.token(trusted,issuer,audience,now,f1.maker);
+   String invalidSignature=SignedTokenTest.token(forged,issuer,audience,now,f1.maker);
+   assertEquals(401,http(client,base+"/sources",null,null).statusCode());
+   assertEquals(401,http(client,base+"/sources",invalidSignature,null).statusCode());
+   assertEquals(403,http(client,base+"/sources",SignedTokenTest.token(trusted,issuer,audience,now,f1.clinicalReader),null).statusCode());
+   assertTrue(http(client,base+"/sources",token,null).body().contains("beds"));
+   Actor otherFacility=new Actor(f1.maker.id(),cell,k(),f1.maker.grants());
+   assertEquals("[]",http(client,base+"/sources",SignedTokenTest.token(trusted,issuer,audience,now,otherFacility),null).body());
+   HttpResponse<String> malformed=http(client,base+"/sources",token,"{\"unexpected\":true}");
+   assertEquals(400,malformed.statusCode(),malformed.body());
+   assertTrue(malformed.body().contains("malformed_request"));
+   assertEquals(422,http(client,base+"/quarantine?page=-1",token,null).statusCode());
+   var shortKey=HttpRequest.newBuilder(URI.create(base+"/reports/"+report+"/runs"))
+    .header("Authorization","Bearer "+token).header("Content-Type","application/json")
+    .header("Idempotency-Key","1-1-1-1-1")
+    .POST(HttpRequest.BodyPublishers.ofString("{\"periodStart\":\"2026-11-07\",\"periodEnd\":\"2026-11-07\"}")).build();
+   assertEquals(422,client.send(shortKey,HttpResponse.BodyHandlers.ofString()).statusCode());
+
+   HttpResponse<String> queued=http(client,base+"/reports/"+report+"/runs",token,
+    "{\"periodStart\":\"2026-11-07\",\"periodEnd\":\"2026-11-07\"}");
+   assertEquals(202,queued.statusCode(),queued.body());
+   assertEquals("no-store",queued.headers().firstValue("cache-control").orElseThrow());
+   assertEquals(1L,count("SELECT count(*) FROM synqoria_analytics.report_runs WHERE status='QUEUED'"));
+   assertEquals(1L,count("SELECT count(*) FROM synqoria_analytics.sources"));
+  }
+ }
+
+ private static HttpResponse<String> http(HttpClient client,String url,String token,String body)throws Exception{
+  HttpRequest.Builder request=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10));
+  if(token!=null)request.header("Authorization","Bearer "+token);
+  if(body!=null)request.header("Content-Type","application/json").header("Idempotency-Key",k().toString())
+   .POST(HttpRequest.BodyPublishers.ofString(body));
+  return client.send(request.build(),HttpResponse.BodyHandlers.ofString());
+ }
+
  @Test void sourcesMustBeIndependentlyVerifiedBeforeAnythingIsAccepted(){
   Map<String,Object> s=body(ok(ingest.register(f1.maker,k(),new SourceRequest("beds","Synthetic","OPERATIONS","authority",1,List.of("ward","status"),60,120))));
   assertEquals("source_not_verified",code(()->ingest.ingest(f1.maker,k(),id(s),new IngestRequest(beds("A",1,0)))));
@@ -166,6 +239,9 @@ class AnalyticsPgIntegrationTest {
   assertEquals(1,((Number)late.get("late")).intValue());assertEquals(1,((Number)late.get("applied")).intValue());
   // evidence is immutable
   assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_analytics.ingest_events SET payload='{}'::jsonb"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_analytics.ingest_events SET received_at=received_at+interval '1 minute'"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_analytics.ingest_events SET late=NOT late"));
+
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_analytics.ingest_events"));
   assertEquals("invalid_batch",code(()->ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of()))));
   assertEquals("permission_denied",code(()->ingest.ingest(f1.reader,k(),s,new IngestRequest(beds("A",1,0)))));
@@ -261,6 +337,9 @@ class AnalyticsPgIntegrationTest {
   ok(metrics.decide(f1.checker,k(),id(m),new MetricService.Decision(ver(m),true,null)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_analytics.metric_definitions SET min_cell=1,definition='{}'::jsonb WHERE id=?",id(m)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_analytics.metric_definitions"));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_analytics.metric_definitions SET approved_at=approved_at+interval '1 minute' WHERE approved_at IS NOT NULL"));
+
   Map<String,Object> m2=body(ok(metrics.create(f1.maker,k(),new MetricRequest("bed.occupancy","Bed occupancy","Occupation des lits","OPERATIONS","PERCENT",occupancyDef(),10,DAY))));
   assertEquals(2,((Number)m2.get("versionNo")).intValue());
   ok(metrics.decide(f1.checker,k(),id(m2),new MetricService.Decision(ver(m2),true,null)));
@@ -298,6 +377,24 @@ class AnalyticsPgIntegrationTest {
   assertEquals("permission_denied",code(()->metrics.compute(f1.reader,k(),metric,new ComputeRequest(DAY,DAY))));
   assertNotNull(noStatus);
  }
+ @Test void lateInputChangesPublishedValuesOnlyThroughAnAuditedRecompute(){
+  UUID metric=bedsAndMetric(f1);
+  UUID source=admin.queryForObject("SELECT id FROM synqoria_analytics.sources",UUID.class);
+  ComputeRequest period=new ComputeRequest(DAY,DAY);
+  Map<String,Object> first=body(ok(metrics.compute(f1.maker,k(),metric,period)));
+  String digest=(String)first.get("publicationDigest");
+  assertEquals(digest,body(ok(metrics.compute(f1.maker,k(),metric,period))).get("publicationDigest"));
+  EventIn late=bed("A",99,"AVAILABLE",1,clock.instant().minus(Duration.ofHours(3)));
+  assertEquals(1,body(ok(ingest.ingest(f1.maker,k(),source,new IngestRequest(List.of(late))))).get("late"));
+  assertEquals(18L,count("SELECT denominator::bigint FROM synqoria_analytics.metric_values WHERE dimension_key='ALL'"));
+  UUID command=k();
+  Map<String,Object> revised=body(ok(metrics.compute(f1.maker,command,metric,period)));
+  assertNotEquals(digest,revised.get("publicationDigest"));
+  assertEquals(19L,count("SELECT denominator::bigint FROM synqoria_analytics.metric_values WHERE dimension_key='ALL'"));
+  assertEquals(digest,admin.queryForObject(
+   "SELECT details->>'previousPublicationDigest' FROM synqoria_analytics.audit_events WHERE command_id=?",String.class,command));
+ }
+
  @Test void unverifiedSuspendedOrStaleSourcesNeverPublishNumbers(){
   UUID metric=bedsAndMetric(f1);
   assertFalse((Boolean)v(values(ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY)))),"A").get("stale"));

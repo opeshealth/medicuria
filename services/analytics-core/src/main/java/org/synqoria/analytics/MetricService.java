@@ -98,6 +98,7 @@ public class MetricService {
    List<Map<String,Object>> sr=db.rows("SELECT * FROM synqoria_analytics.sources WHERE source_key=? FOR SHARE",md.get("sourceKey"));
    if(sr.isEmpty())throw new Violation("not_found");
    Map<String,Object> src=sr.getFirst();
+   List<Map<String,Object>> previous=values(metricId,r.periodStart(),r.periodEnd());
    db.jdbc.update("DELETE FROM synqoria_analytics.metric_values WHERE metric_id=? AND period_start=? AND period_end=?",metricId,Date.valueOf(r.periodStart()),Date.valueOf(r.periodEnd()));
    List<GroupResult> results;Instant watermark=null;boolean stale=true;
    if(!"VERIFIED".equals(src.get("status"))){
@@ -121,14 +122,30 @@ public class MetricService {
      Date.valueOf(r.periodStart()),Date.valueOf(r.periodEnd()),g.dimension(),g.currency(),g.state(),g.numerator(),g.denominator(),g.value(),g.cohort(),g.unknown(),watermark==null?null:Timestamp.from(watermark),stale);
     written++;
    }
-   db.audit(a,cmd,"METRIC",metricId,"COMPUTE","APPROVED","APPROVED",((Number)md.get("version")).longValue(),m("rows",written,"period",r.periodStart()+".."+r.periodEnd()));
-   return new Reply(200,m("rows",written,"values",values(metricId,r.periodStart(),r.periodEnd())));
+   List<Map<String,Object>> published=values(metricId,r.periodStart(),r.periodEnd());
+   String definitionHash=(String)md.get("definitionHash");
+   String publicationDigest=publicationDigest(definitionHash,published);
+   db.audit(a,cmd,"METRIC",metricId,"COMPUTE","APPROVED","APPROVED",((Number)md.get("version")).longValue(),
+    m("rows",written,"period",r.periodStart()+".."+r.periodEnd(),"definitionHash",definitionHash,
+      "previousPublicationDigest",previous.isEmpty()?null:publicationDigest(definitionHash,previous),
+      "publicationDigest",publicationDigest));
+   return new Reply(200,m("rows",written,"values",published,"publicationDigest",publicationDigest));
   });
   // Commands recorded before redaction still replay through this boundary.
   Map<String,Object> response=(Map<String,Object>)reply.body();
   for(Map<String,Object> row:(List<Map<String,Object>>)response.get("values"))Db.redactSuppressed(row);
   return reply;
  }
+ private String publicationDigest(String definitionHash,List<Map<String,Object>> rows){
+  List<Map<String,Object>> stable=rows.stream().map(row->{
+   Map<String,Object> copy=new LinkedHashMap<>(row);
+   copy.remove("id");
+   copy.remove("computedAt");
+   return copy;
+  }).toList();
+  return Domain.sha256(canon(m("definitionHash",definitionHash,"values",stable)));
+ }
+
  List<Map<String,Object>> values(UUID metricId,LocalDate from,LocalDate to){
   return db.rows("SELECT id,metric_key,metric_version,domain,unit,period_start,period_end,dimension_key,currency,state,numerator,denominator,value,cohort_size,unknown_count,source_watermark,stale,computed_at "+
    "FROM synqoria_analytics.metric_values WHERE metric_id=? AND period_start=? AND period_end=? ORDER BY dimension_key,currency NULLS FIRST",metricId,Date.valueOf(from),Date.valueOf(to));

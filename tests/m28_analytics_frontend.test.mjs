@@ -143,7 +143,7 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  assert.match(proxy,/\[200,201,202,/,"queued reports must keep their HTTP 202 through the proxy");
  assert.match(proxy,/boundedText\(upstream\.body,\(download\?32:2\)\*1024\*1024\)/);
 
- for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_ANALYTICS_API_ORIGIN", "/api/v1/analytics/"]) assert.ok(proxy.includes(needle), needle);
+ for (const needle of ["isAllowed", "staff.bearerFor", "sec-fetch-site", "staff.publicOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_ANALYTICS_API_ORIGIN", "/api/v1/analytics/"]) assert.ok(proxy.includes(needle), needle);
 });
 
 test("honesty rules: CSV only, no ingestion from the browser, hidden states explained", () => {
@@ -179,4 +179,92 @@ test("every control is wired or disabled with a visible reason; no dead links", 
  const ui = read("components/analytics/ui.tsx");
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
+});
+
+const {createM28StaffAuthorization,bindVerifiedM28StaffRuntime,getM28StaffAuthorization} =
+ await imp("app/api/analytics/proxy/staff-authorization.mjs");
+const {reauthorizeOrRevokeStaff} = await imp("lib/oidc-reauthorize-or-revoke.mjs");
+const {STAFF_TICKET_COOKIE} = await imp("lib/opaque-staff-session.mjs");
+const {generateKeyPairSync,sign,verify,randomUUID} = await import("node:crypto");
+
+const p03Issuer = "https://fixture-idp.synqoria.example.com/realms/fixture";
+const p03Origin = "https://fixture-staff.synqoria.example.com";
+const p03Workforce = "https://fixture-workforce.synqoria.example.com/";
+const {privateKey:p03SigningKey,publicKey:p03PublicKey} = generateKeyPairSync("rsa",{modulusLength:2048});
+const json64 = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+function p03Fixture({claims={},introspection={},workforce={},expired=false,outage=false}={}){
+ const now = Math.floor(Date.now()/1000)*1000;
+ const actorId=randomUUID(),tenantId=randomUUID(),facilityId=randomUUID(),shiftId=randomUUID();
+ const capabilities=["m28:read_operations","m28:report_read"];
+ const tokenInput=json64({alg:"RS256",typ:"JWT"})+"."+json64({
+  iss:p03Issuer,sub:actorId,aud:"synqoria-analytics",exp:now/1000+120,
+  synqoria_cell:tenantId,synqoria_facility:facilityId,synqoria_permissions:capabilities,...claims
+ });
+ const bearer=tokenInput+"."+sign("RSA-SHA256",Buffer.from(tokenInput),p03SigningKey).toString("base64url");
+ const record={bearer,subject:actorId,actorId,tenantId,facilityId,shiftId,role:"analytics_reader",revision:4,
+  capabilities,issuedAt:now-1000,expiresAt:expired?now:now+120000};
+ const introspectionEndpoint=p03Issuer+"/protocol/openid-connect/token/introspect";
+ let revoked=false, requests=0;
+ const ticket="A".repeat(43);
+ const authorize=request=>reauthorizeOrRevokeStaff(request,{
+  nowMs:now,
+  sessionStore:{read:async reference=>reference===ticket&&!revoked?record:null,revoke:async()=>{revoked=true;return true;}},
+  introspectionConfig:{issuer:p03Issuer,clientId:"fixture-web",clientSecret:"x".repeat(40),
+   apiAudience:"synqoria-analytics",introspectionEndpoint},
+  workforceConfig:{issuer:p03Issuer,expectedTenantId:tenantId,expectedFacilityId:facilityId,workforceOrigin:p03Workforce},
+  fetcher:async (url,options)=>{
+   requests++;
+   if(outage)throw new Error("fixture issuer unavailable");
+   if(url===introspectionEndpoint){
+    const submitted=new URLSearchParams(options.body).get("token");
+    assert.ok(submitted===bearer);
+    const [header,payload,signature]=submitted.split(".");
+    assert.ok(verify("RSA-SHA256",Buffer.from(header+"."+payload),p03PublicKey,Buffer.from(signature,"base64url")));
+    return Response.json({active:true,sub:actorId,client_id:"fixture-web",exp:now/1000+120,
+     iss:p03Issuer,token_type:"Bearer",aud:"synqoria-analytics",...introspection},{headers:{"Cache-Control":"no-store"}});
+   }
+   assert.equal(url,new URL("internal/v1/staff/grants/active",p03Workforce).href);
+   return Response.json({actorId,tenantId,facilityId,shiftId,subject:actorId,issuer:p03Issuer,revision:4,
+    capabilities,role:"analytics_reader",status:"ACTIVE",shiftStartsAt:new Date(now-1000).toISOString().replace(".000Z","Z"),
+    shiftEndsAt:new Date(now+300000).toISOString().replace(".000Z","Z"),...workforce},{headers:{"Cache-Control":"no-store"}});
+  }
+ });
+ const staff=createM28StaffAuthorization({authorize,configuration:{
+  expectedTenantId:tenantId,expectedFacilityId:facilityId,publicOrigin:p03Origin+"/"
+ }});
+ return {staff,bearer,request:new Request(p03Origin+"/api/analytics/proxy/dashboard",
+  {headers:{cookie:STAFF_TICKET_COOKIE+"="+ticket}}),revoked:()=>revoked,requests:()=>requests};
+}
+
+test("M28 uses the P03 opaque-session checks and refuses unverified runtime binding",async()=>{
+ assert.equal(getM28StaffAuthorization(),null);
+ assert.throws(()=>bindVerifiedM28StaffRuntime({authorize:async()=>({})}));
+ const {staff,bearer,request,requests}=p03Fixture();
+ assert.equal(await staff.bearerFor(request),bearer);
+ assert.equal(requests(),2);
+});
+
+test("M28 denies revoked, expired, changed, mis-scoped and unavailable P03 authority",async()=>{
+ for(const [label,overrides] of [
+  ["revoked",{introspection:{active:false}}],
+  ["expired",{expired:true}],
+  ["wrong audience",{introspection:{aud:"other-service"}}],
+  ["changed grant",{workforce:{revision:5}}],
+  ["changed capabilities",{workforce:{capabilities:["m28:read_operations"]}}],
+  ["wrong workforce facility",{workforce:{facilityId:randomUUID()}}],
+  ["wrong workforce cell",{workforce:{tenantId:randomUUID()}}],
+  ["issuer unavailable",{outage:true}],
+ ]){
+  const fixture=p03Fixture(overrides);
+  await assert.rejects(()=>fixture.staff.bearerFor(fixture.request),undefined,label);
+  assert.ok(fixture.revoked(),label);
+ }
+ for(const claims of [
+  {synqoria_facility:randomUUID()},{synqoria_cell:randomUUID()},
+  {synqoria_permissions:["m28:export_approve"]}
+ ]){
+  const fixture=p03Fixture({claims});
+  await assert.rejects(()=>fixture.staff.bearerFor(fixture.request),/m28_staff_authorization_denied/);
+ }
 });
