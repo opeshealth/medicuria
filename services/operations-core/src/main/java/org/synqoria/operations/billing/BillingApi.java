@@ -6,6 +6,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.synqoria.operations.billing.BillingCore.Cmd;
 import org.synqoria.operations.billing.BillingLedgerPort.AllocationView;
+import org.synqoria.operations.billing.BillingLedgerPort.ClaimSettlementView;
+import org.synqoria.operations.billing.BillingLedgerPort.EncounterChargesView;
 import org.synqoria.operations.billing.BillingLedgerPort.InvoiceView;
 import org.synqoria.operations.domain.OperationWorkflow;
 
@@ -91,5 +93,10 @@ public final class BillingApi {
  }
  @PostMapping("/ledger/allocations/{id}/release") public AllocationView release(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
   return billing.releasePayerShare(cmd(jwt,k),id(id),Body.of(body,"reason").text("reason",240));
+ }
+ @GetMapping("/ledger/encounters/{encounterRef}/charges") public EncounterChargesView ledgerCharges(@PathVariable String encounterRef,@AuthenticationPrincipal Jwt jwt){return billing.chargesForEncounter(actor(jwt),id(encounterRef));}
+ @PostMapping("/ledger/claims/{claimRef}/settlements") public ClaimSettlementView settleClaim(@PathVariable String claimRef,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"amountMinor","currency","paymentRef");
+  return billing.settleClaim(cmd(jwt,k),claimRef,b.minor("amountMinor"),b.currency("currency"),b.text("paymentRef",160));
  }
 }

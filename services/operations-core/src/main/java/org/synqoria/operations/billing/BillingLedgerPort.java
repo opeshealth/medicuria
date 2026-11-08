@@ -29,10 +29,27 @@ public interface BillingLedgerPort {
  record AllocationView(UUID allocationId,UUID invoiceId,String payerRef,String claimRef,long amountMinor,String currency,
    String businessKey,String status,String settlementRef,long version){}
 
+ /** One finalised (POSTED or INVOICED) charge. unitMinor*quantity==totalMinor always holds (a discount is folded into an exact unit price or the charge is refused). taxMinor is informational. */
+ record ChargeView(UUID chargeId,String codeSystem,String code,String description,int quantity,long unitMinor,long totalMinor,long taxMinor){}
+ record EncounterChargesView(String currency,String snapshotRef,List<ChargeView> charges){}
+ record ClaimSettlementView(UUID allocationId,UUID invoiceId,String claimRef,String postingRef,String status){}
+
  InvoiceView invoice(OperationWorkflow.Actor actor,UUID invoiceId);
  List<InvoiceView> invoicesForAccount(OperationWorkflow.Actor actor,UUID accountId);
  List<AllocationView> allocationsForInvoice(OperationWorkflow.Actor actor,UUID invoiceId);
  AllocationView allocatePayerShare(Cmd cmd,UUID invoiceId,String payerRef,String claimRef,long amountMinor,String businessKey);
  AllocationView settlePayerShare(Cmd cmd,UUID allocationId,String settlementRef);
  AllocationView releasePayerShare(Cmd cmd,UUID allocationId,String reason);
+ /**
+  * M20 charge feed: finalised charges of the accounts of an encounter (grant m19:read). Fails closed with
+  * "code_system_not_configured:&lt;code&gt;" (422) when a charge code has no configured code system, with "charge_not_representable"
+  * (409) when a discount leaves no exact unit price, with "mixed_currency" (409) and "encounter_not_found" (404).
+  */
+ EncounterChargesView chargesForEncounter(OperationWorkflow.Actor actor,UUID encounterRef);
+ /**
+  * M20 settlement by claim: settles the ONE live ALLOCATED payer share whose claimRef equals {@code claimRef}. The amount and
+  * currency must equal the allocation exactly (short or over payment is a finance decision M19 does not make: "settlement_amount_mismatch").
+  * Idempotent on the command key. Returns the id of the PAYER_SETTLEMENT journal as the posting reference. Grant m19:payer.
+  */
+ ClaimSettlementView settleClaim(Cmd cmd,String claimRef,long amountMinor,String currency,String paymentRef);
 }

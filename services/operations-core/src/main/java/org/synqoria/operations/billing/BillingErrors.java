@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /** Redacted M19 error mapping; database trigger codes (m19_*) become stable 409 codes, never SQL text. */
-@RestControllerAdvice(assignableTypes=BillingApi.class)
+@RestControllerAdvice(assignableTypes={BillingApi.class,PrintApi.class,RelayApi.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class BillingErrors {
  private static final Pattern CODE=Pattern.compile("(m19_[a-z_]+)");

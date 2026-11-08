@@ -33,7 +33,7 @@ final class BillingPgTest {
  private static final DataSource SHARED=pool(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
  private static final JdbcTemplate ADMIN=new JdbcTemplate(pool(System.getenv("SYNQORIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("SYNQORIA_OPS_TEST_ADMIN_USER"),System.getenv("SYNQORIA_OPS_TEST_ADMIN_PASSWORD")));
  private final DataSource shared=SHARED;
- private JdbcTemplate admin(){return ADMIN;}
+ JdbcTemplate admin(){return ADMIN;}
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
 
  /** Scripted provider double. */
@@ -451,7 +451,7 @@ final class BillingPgTest {
   assertTrue(f.billing.invoices(spy,null,50).isEmpty());
   assertEquals(1,f.billing.invoices(f.clerk,null,50).size());
   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r' AND NOT(c.relrowsecurity AND c.relforcerowsecurity)",Long.class));
-  assertEquals(24L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
+  assertEquals(30L,admin().queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'm19\\_%' AND c.relkind='r'",Long.class));
   assertNotNull(other);assertNotNull(inv);
   // the runtime role neither owns objects nor bypasses RLS
   assertEquals(Boolean.FALSE,admin().queryForObject("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname='synqoria_operations_runtime'",Boolean.class));

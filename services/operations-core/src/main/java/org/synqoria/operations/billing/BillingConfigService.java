@@ -45,7 +45,7 @@ public class BillingConfigService {
    case "ledger-accounts"->Body.of(raw,"code","name","accountType","normalSide");
    case "system-accounts"->Body.of(raw,"role","accountCode");
    case "tax-rates"->Body.of(raw,"code","rateBp","basisRef");
-   case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode");
+   case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode","codeSystem");
    case "tariff-prices"->Body.of(raw,"chargeCode","currency","unitPriceMinor","effectiveFrom","effectiveUntil","basisRef");
    default->Body.of(raw,"code","kind","requiresGateway","ledgerAccountCode");
   };
@@ -75,8 +75,8 @@ public class BillingConfigService {
     }
     case "charge-codes"->{
      key=b.code("code");
-     core.jdbc.update("INSERT INTO synqoria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by) VALUES(?,?,?,?,?,?,?,?)",
-      a.cell(),a.facility(),key,b.text("description",240),b.currency("currency"),b.optCode("taxCode"),b.code("revenueAccountCode"),a.actor());
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by,code_system) VALUES(?,?,?,?,?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.text("description",240),b.currency("currency"),b.optCode("taxCode"),b.code("revenueAccountCode"),a.actor(),b.optText("codeSystem",60));
     }
     case "tariff-prices"->{
      UUID id=UUID.randomUUID();key=id;

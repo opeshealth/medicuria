@@ -395,6 +395,55 @@ public class BillingService implements BillingLedgerPort {
   });
   return allocation(a,UUID.fromString((String)out.get("allocationId")));
  }
+
+ // ------------------------------------------------------------------ M20 feed and claim settlement
+ @Override public EncounterChargesView chargesForEncounter(OperationWorkflow.Actor a,UUID encounterRef){
+  a.require("m19:read");
+  return core.scoped(a,()->{
+   List<Map<String,Object>> accts=core.jdbc.queryForList("SELECT account_id,currency FROM synqoria_operations.m19_accounts WHERE cell_id=? AND facility_id=? AND encounter_ref=?",a.cell(),a.facility(),encounterRef);
+   if(accts.isEmpty())throw BillingException.notFound("encounter_not_found");
+   Set<String> currencies=new TreeSet<>();for(Map<String,Object> m:accts)currencies.add(m.get("currency").toString());
+   if(currencies.size()!=1)throw BillingException.conflict("mixed_currency");
+   List<Map<String,Object>> rows=core.jdbc.queryForList("SELECT c.charge_id,c.charge_code,c.description,c.quantity,c.unit_price_minor,c.net_minor,c.tax_minor,c.version,cc.code_system "+
+    "FROM synqoria_operations.m19_charges c JOIN synqoria_operations.m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
+    "LEFT JOIN synqoria_operations.m19_charge_codes cc ON cc.cell_id=c.cell_id AND cc.facility_id=c.facility_id AND cc.code=c.charge_code "+
+    "WHERE c.cell_id=? AND c.facility_id=? AND ac.encounter_ref=? AND c.status IN('POSTED','INVOICED') ORDER BY c.created_at,c.charge_id",a.cell(),a.facility(),encounterRef);
+   List<ChargeView> out=new ArrayList<>();StringBuilder snap=new StringBuilder();
+   for(Map<String,Object> r:rows){
+    String system=(String)r.get("code_system");
+    if(system==null)throw BillingException.notConfigured("code_system_not_configured:"+r.get("charge_code"));
+    int q=((Number)r.get("quantity")).intValue();long net=((Number)r.get("net_minor")).longValue();
+    if(q<=0||net%q!=0)throw BillingException.conflict("charge_not_representable");
+    UUID id=(UUID)r.get("charge_id");
+    out.add(new ChargeView(id,system,(String)r.get("charge_code"),(String)r.get("description"),q,net/q,net,((Number)r.get("tax_minor")).longValue()));
+    snap.append(id).append(':').append(r.get("version")).append(':').append(net).append(';');
+   }
+   return new EncounterChargesView(currencies.iterator().next(),BillingCore.sha(snap.toString()),out);
+  });
+ }
+ @Override public ClaimSettlementView settleClaim(Cmd c,String claimRef,long amountMinor,String currency,String paymentRef){
+  OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
+  if(claimRef==null||claimRef.isBlank()||claimRef.length()>120)throw BillingException.bad("invalid_claimRef");
+  if(paymentRef==null||paymentRef.isBlank()||paymentRef.length()>160)throw BillingException.bad("invalid_paymentRef");
+  if(amountMinor<=0)throw BillingException.bad("invalid_amountMinor");
+  if(currency==null||!currency.matches("[A-Z]{3}"))throw BillingException.bad("invalid_currency");
+  Map<String,Object> out=core.command(c,BillingCore.fingerprint("payer.settle_claim","claim",claimRef,"amount",amountMinor,"cur",currency,"ref",paymentRef),()->{
+   List<Map<String,Object>> live=core.jdbc.queryForList("SELECT allocation_id,amount_minor,currency,invoice_id FROM synqoria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND claim_ref=? AND status='ALLOCATED' FOR UPDATE",
+    a.cell(),a.facility(),claimRef);
+   if(live.isEmpty())throw BillingException.notFound("claim_allocation_not_found");
+   if(live.size()>1)throw BillingException.conflict("claim_allocation_ambiguous");
+   Map<String,Object> al=live.getFirst();
+   if(((Number)al.get("amount_minor")).longValue()!=amountMinor||!currency.equals(al.get("currency").toString().trim()))throw BillingException.conflict("settlement_amount_mismatch");
+   UUID allocationId=(UUID)al.get("allocation_id");
+   settleInner(c,allocationId,paymentRef);
+   UUID journal=core.jdbc.queryForObject("SELECT journal_id FROM synqoria_operations.m19_journals WHERE cell_id=? AND facility_id=? AND source_type='PAYER_ALLOCATION' AND source_id=? AND kind='PAYER_SETTLEMENT'",
+    UUID.class,a.cell(),a.facility(),allocationId);
+   Map<String,Object> r=new LinkedHashMap<>();
+   r.put("allocationId",allocationId.toString());r.put("invoiceId",al.get("invoice_id").toString());r.put("claimRef",claimRef);r.put("postingRef",journal.toString());r.put("status","SETTLED");
+   return r;
+  });
+  return new ClaimSettlementView(UUID.fromString((String)out.get("allocationId")),UUID.fromString((String)out.get("invoiceId")),(String)out.get("claimRef"),(String)out.get("postingRef"),(String)out.get("status"));
+ }
  private AllocationView allocation(OperationWorkflow.Actor a,UUID id){
   return core.scoped(a,()->{
    Map<String,Object> r=row("SELECT * FROM synqoria_operations.m19_payer_allocations WHERE cell_id=? AND facility_id=? AND allocation_id=?",a,id);
@@ -405,7 +454,12 @@ public class BillingService implements BillingLedgerPort {
  @Override public AllocationView settlePayerShare(Cmd c,UUID allocationId,String settlementRef){
   OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
   if(settlementRef==null||settlementRef.isBlank()||settlementRef.length()>160)throw BillingException.bad("invalid_settlementRef");
-  core.command(c,BillingCore.fingerprint("payer.settle","id",allocationId,"ref",settlementRef),()->{
+  core.command(c,BillingCore.fingerprint("payer.settle","id",allocationId,"ref",settlementRef),()->settleInner(c,allocationId,settlementRef));
+  return allocation(a,allocationId);
+ }
+ private Map<String,Object> settleInner(Cmd c,UUID allocationId,String settlementRef){
+  OperationWorkflow.Actor a=c.actor();
+
    Map<String,Object> al=lockAllocation(a,allocationId);
    if(!"ALLOCATED".equals(al.get("status")))throw BillingException.conflict("invalid_state");
    UUID invoiceId=(UUID)al.get("invoice_id");lockInvoice(a,invoiceId);
@@ -418,8 +472,6 @@ public class BillingService implements BillingLedgerPort {
    core.event(c,"PAYER_ALLOCATION",allocationId,"SETTLED","ALLOCATED","SETTLED","m19.payer_allocation.settled",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt));
    reconcile(c,invoiceId);
    return Map.of("allocationId",allocationId.toString());
-  });
-  return allocation(a,allocationId);
  }
  @Override public AllocationView releasePayerShare(Cmd c,UUID allocationId,String reason){
   OperationWorkflow.Actor a=c.actor();a.require("m19:payer");
