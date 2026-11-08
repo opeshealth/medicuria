@@ -1,7 +1,32 @@
-name: SYNQORIA real staff read-screens and BFF safety gate
+name: SYNQORIA real clinical browser behavior and BFF denial evidence (engineering only)
 on:
   push:
-    branches: [work/real-clinical-screens-first-slice-2026-11-05]
+    branches: [main]
+    paths:
+      - 'tests/real_clinical_screen_browser.mjs'
+      - 'tests/real_clinical_screen_runtime.test.mjs'
+      - 'apps/web/app/api/clinical/**'
+      - 'apps/web/app/workforce/clinical/**'
+      - 'apps/web/components/observations/**'
+      - 'apps/web/components/maintenance/**'
+      - 'apps/web/components/triage/**'
+      - 'apps/web/components/notes/**'
+      - 'apps/web/components/m18/**'
+      - 'packages/ux-core/**'
+      - '.github/workflows/real-clinical-screens.yml'
+  pull_request:
+    paths:
+      - 'tests/real_clinical_screen_browser.mjs'
+      - 'tests/real_clinical_screen_runtime.test.mjs'
+      - 'apps/web/app/api/clinical/**'
+      - 'apps/web/app/workforce/clinical/**'
+      - 'apps/web/components/observations/**'
+      - 'apps/web/components/maintenance/**'
+      - 'apps/web/components/triage/**'
+      - 'apps/web/components/notes/**'
+      - 'apps/web/components/m18/**'
+      - 'packages/ux-core/**'
+      - '.github/workflows/real-clinical-screens.yml'
 concurrency:
   group: synqoria-real-screens-${{ github.ref }}
   cancel-in-progress: true
@@ -15,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '26'
       - name: Test real encrypted sessions, scoped reads, tenant isolation, patient privacy and preferences
         run: node --test tests/real_clinical_screen_runtime.test.mjs
       - name: Install JS workspaces
