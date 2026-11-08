@@ -1,0 +1,418 @@
+{
+ "schemaVersion": "synqoria.cert.module-source-map.v1",
+ "note": "Curated, human-reviewable CANDIDATE mapping of each module to the repo paths that implement or test it. A mapping is not evidence of correctness or completeness; it only locates artefacts. Empty lists mean no module-specific implementation was found (gated M07-M13: see docs/program/mega600).",
+ "modules": {
+  "M01": {
+   "source": [
+    "services/clinical-core/src/main/java/org/synqoria/registration/**"
+   ],
+   "tests": [
+    "services/clinical-core/src/test/java/org/synqoria/registration/**",
+    "services/clinical-core/src/it/java/org/synqoria/registration/**",
+    "tests/m01_*",
+    "tests/test_m01_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m01-*"
+   ],
+   "migrations": [
+    "services/clinical-core/db/migration/V003__*",
+    "services/clinical-core/db/migration/V005__*",
+    "services/clinical-core/db/migration/V006__*",
+    "services/clinical-core/db/migration/V007__*",
+    "services/clinical-core/db/migration/V008__*",
+    "services/clinical-core/db/migration/V009__*",
+    "services/clinical-core/db/migration/V010__*",
+    "services/clinical-core/db/migration/V011__*",
+    "services/clinical-core/db/migration/V023__*",
+    "services/clinical-core/db/migration/V030__*",
+    "services/clinical-core/db/runtime-authority/R001__*",
+    "services/clinical-core/db/runtime-authority/R003__*"
+   ],
+   "workflows": [
+    ".github/workflows/m01-*"
+   ],
+   "web": [
+    "apps/web/components/registry/**",
+    "apps/web/app/api/registry/**"
+   ]
+  },
+  "M02": {
+   "source": [
+    "services/scheduling-core/src/main/**",
+    "services/clinical-core/src/main/java/org/synqoria/scheduling/**"
+   ],
+   "tests": [
+    "services/scheduling-core/src/test/**",
+    "services/clinical-core/src/test/java/org/synqoria/scheduling/**",
+    "services/clinical-core/src/it/java/org/synqoria/scheduling/**",
+    "tests/m02_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m02-*",
+    "contracts/openapi/synqoria-appointments-quarantine.yaml"
+   ],
+   "migrations": [
+    "services/scheduling-core/db/migration/*",
+    "services/clinical-core/db/migration/V012__*",
+    "services/clinical-core/db/migration/V013__*",
+    "services/clinical-core/db/migration/V014__*"
+   ],
+   "workflows": [
+    ".github/workflows/m02-*"
+   ],
+   "web": [
+    "apps/web/components/scheduling/**",
+    "apps/web/app/api/scheduling/**",
+    "apps/web/app/workforce/scheduling/**"
+   ]
+  },
+  "M03": {
+   "source": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/**"
+   ],
+   "tests": [
+    "services/clinical-core/src/test/java/org/synqoria/triage/**",
+    "services/clinical-core/src/it/java/org/synqoria/triage/**",
+    "tests/m03_*",
+    "tests/test_m03_*",
+    "tests/triage_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m03-*"
+   ],
+   "migrations": [
+    "services/clinical-core/db/migration/V015__*",
+    "services/clinical-core/db/migration/V016__*",
+    "services/clinical-core/db/migration/V017__*",
+    "services/clinical-core/db/migration/V018__*",
+    "services/clinical-core/db/migration/V019__*",
+    "services/clinical-core/db/migration/V035__*",
+    "services/clinical-core/db/migration/V036__*"
+   ],
+   "workflows": [
+    ".github/workflows/m03-*"
+   ],
+   "web": [
+    "apps/web/app/workforce/clinical/Triage*",
+    "apps/web/components/TriageCaseWorkspace.tsx",
+    "apps/web/app/api/clinical/triage/**"
+   ]
+  },
+  "M04": {
+   "source": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/**"
+   ],
+   "tests": [
+    "services/clinical-core/src/test/java/org/synqoria/longitudinal/**",
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/**",
+    "tests/m04_*",
+    "tests/test_m04_*",
+    "tests/test_m040506_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m04-*",
+    "contracts/openapi/synqoria-m040506-*"
+   ],
+   "migrations": [
+    "services/clinical-core/db/migration/V020__*",
+    "services/clinical-core/db/migration/V021__*",
+    "services/clinical-core/db/migration/V022__*",
+    "services/clinical-core/db/migration/V024__*",
+    "services/clinical-core/db/migration/V040__*",
+    "services/clinical-core/db/migration/V041__*",
+    "services/clinical-core/db/migration/V042__*",
+    "services/clinical-core/db/runtime-authority/R002__*",
+    "services/clinical-core/db/runtime-authority/R004__*"
+   ],
+   "workflows": [
+    ".github/workflows/m04-*"
+   ],
+   "web": [
+    "apps/web/components/beds/**",
+    "apps/web/app/api/beds/**"
+   ]
+  },
+  "M05": {
+   "source": [
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+   ],
+   "tests": [
+    "tests/m05_*",
+    "tests/test_m05_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m05-*",
+    "contracts/openapi/synqoria-m040506-*"
+   ],
+   "migrations": [
+    "services/clinical-core/db/migration/V025__*",
+    "services/clinical-core/db/migration/V045__*",
+    "services/clinical-core/db/migration/V046__*",
+    "services/clinical-core/db/runtime-authority/R005__*"
+   ],
+   "workflows": [
+    ".github/workflows/m05-*"
+   ],
+   "web": [
+    "apps/web/components/diagnoses/**",
+    "apps/web/components/notes/**",
+    "apps/web/app/api/diagnoses/**"
+   ]
+  },
+  "M06": {
+   "source": [
+    "services/clinical-core/src/main/java/org/synqoria/observation/**",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+   ],
+   "tests": [
+    "services/clinical-core/src/test/java/org/synqoria/observation/**",
+    "services/clinical-core/src/it/java/org/synqoria/observation/**",
+    "tests/m06_*",
+    "tests/test_m06_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m06-*",
+    "contracts/openapi/synqoria-m040506-*"
+   ],
+   "migrations": [
+    "services/clinical-core/db/migration/V050__*"
+   ],
+   "workflows": [
+    ".github/workflows/m06-*"
+   ],
+   "web": [
+    "apps/web/components/observations/**",
+    "apps/web/app/api/clinical/observation-governance/**"
+   ]
+  },
+  "M07": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M08": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M09": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M10": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M11": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M12": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M13": {
+   "source": [],
+   "tests": [],
+   "contracts": [],
+   "migrations": [],
+   "workflows": [],
+   "web": []
+  },
+  "M21": {
+   "source": [
+    "services/operations-core/src/main/java/org/synqoria/operations/Procurement*"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/synqoria/operations/Procurement*",
+    "tests/test_m21_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m21-*"
+   ],
+   "migrations": [
+    "services/operations-core/db/migration/V020__*",
+    "services/operations-core/db/migration/V021__*"
+   ],
+   "workflows": [],
+   "web": [
+    "apps/web/components/Procurement*"
+   ]
+  },
+  "M22": {
+   "source": [
+    "services/operations-core/src/main/java/org/synqoria/operations/StockControl*",
+    "services/operations-core/src/main/java/org/synqoria/operations/domain/Stock*"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/synqoria/operations/StockControlPgTest.java",
+    "services/operations-core/src/test/java/org/synqoria/operations/domain/StockLedgerTest.java",
+    "tests/m22_*",
+    "tests/test_m22_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-operations-m22-*"
+   ],
+   "migrations": [
+    "services/operations-core/db/migration/V011__*",
+    "services/operations-core/db/migration/V025__*",
+    "services/operations-core/db/migration/V026__*",
+    "services/operations-core/db/migration/V027__*"
+   ],
+   "workflows": [],
+   "web": [
+    "apps/web/components/StoresControlPanel.tsx",
+    "apps/web/lib/m22-*"
+   ]
+  },
+  "M23": {
+   "source": [
+    "services/operations-core/src/main/java/org/synqoria/operations/Maintenance*",
+    "services/operations-core/src/main/java/org/synqoria/operations/domain/Maintenance*"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/synqoria/operations/Maintenance*",
+    "services/operations-core/src/test/java/org/synqoria/operations/domain/Maintenance*",
+    "services/operations-core/src/test/java/org/synqoria/operations/domain/M23*",
+    "tests/m23_*",
+    "tests/test_m23_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m23-*"
+   ],
+   "migrations": [
+    "services/operations-core/db/migration/V013__m23*",
+    "services/operations-core/db/migration/V018__m23*",
+    "services/operations-core/db/migration/V030__m23*"
+   ],
+   "workflows": [
+    ".github/workflows/m23-*"
+   ],
+   "web": [
+    "apps/web/components/maintenance/**"
+   ]
+  },
+  "M24": {
+   "source": [
+    "services/hr-payroll-core/src/main/**"
+   ],
+   "tests": [
+    "services/hr-payroll-core/src/test/**",
+    "tests/m24_*",
+    "tests/test_m24_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m24-*"
+   ],
+   "migrations": [
+    "services/hr-payroll-core/db/migration/*"
+   ],
+   "workflows": [
+    ".github/workflows/m24-*"
+   ],
+   "web": [
+    "apps/web/components/hr/**",
+    "apps/web/app/api/hr/**",
+    "apps/web/app/workforce/hr/**"
+   ]
+  },
+  "M25": {
+   "source": [
+    "services/operations-core/src/main/java/org/synqoria/operations/Transport*"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/synqoria/operations/Transport*",
+    "tests/m25_*",
+    "tests/test_m25_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-operations-m25-*"
+   ],
+   "migrations": [
+    "services/operations-core/db/migration/V017__m25*",
+    "services/operations-core/db/migration/V019__m25*",
+    "services/operations-core/db/migration/V035__m25*",
+    "services/operations-core/db/migration/V036__m25*"
+   ],
+   "workflows": [],
+   "web": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ]
+  },
+  "M26": {
+   "source": [
+    "services/nutrition-core/src/main/**"
+   ],
+   "tests": [
+    "services/nutrition-core/src/test/**",
+    "tests/m26_*",
+    "tests/test_m26_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m26-*"
+   ],
+   "migrations": [
+    "services/nutrition-core/db/migration/*"
+   ],
+   "workflows": [
+    ".github/workflows/m26-*"
+   ],
+   "web": [
+    "apps/web/components/nutrition/**",
+    "apps/web/app/api/nutrition/**",
+    "apps/web/app/workforce/nutrition/**"
+   ]
+  },
+  "M27": {
+   "source": [
+    "services/operations-core/src/main/java/org/synqoria/operations/mortuary/**"
+   ],
+   "tests": [
+    "services/operations-core/src/test/java/org/synqoria/operations/mortuary/**",
+    "tests/test_m27_*"
+   ],
+   "contracts": [
+    "contracts/openapi/synqoria-m27-*"
+   ],
+   "migrations": [
+    "services/operations-core/db/migration/V005__*",
+    "services/operations-core/db/migration/V006__*",
+    "services/operations-core/db/migration/V007__*",
+    "services/operations-core/db/migration/V008__*",
+    "services/operations-core/db/migration/V009__*",
+    "services/operations-core/db/migration/V010__*"
+   ],
+   "workflows": [
+    ".github/workflows/m27-*"
+   ],
+   "web": [
+    "apps/web/components/MortuaryWorkbench.tsx",
+    "apps/web/app/workforce/mortuary/**"
+   ]
+  }
+ }
+}

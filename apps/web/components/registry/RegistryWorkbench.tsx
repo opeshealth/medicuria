@@ -101,7 +101,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
  const decide=(approve:boolean)=>{if(!uuid.test(f.request)||!reason.test(f.decision)){setNotice(t.invalid);return;}
   void run("merge-decision/"+f.request.toLowerCase(),{commandId:crypto.randomUUID(),approve,reasonCode:f.decision});};
- return <section className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M01 · {screen}</p><h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -152,5 +152,5 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <Field id="mg-reason" label={t.decisionReason} value={f.decision} onChange={set("decision")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(false)}>{t.reject}</button></div></div>}
   <p className={styles.footer}>{t.notCertified}</p>
- </section>;
+ </main>;
 }

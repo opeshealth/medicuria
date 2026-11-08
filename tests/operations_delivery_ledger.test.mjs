@@ -34,12 +34,29 @@ test("Seven module delivery ledger matches canonical IDs/counts and does not fak
  assert.equal(d.globalEngineeringBacklogClosed,false);
  assert.equal(d.dependencies.authoritativeWorkforceGrant,true);
 });
-test("Handoff says source only and records actual role/DB/stock/API evidence",()=>{
- const handoff=read("docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md");
- assert.match(handoff,/seven administrative modules/);
- assert.match(handoff,/0\/7 full modules completed/);
- assert.match(handoff,/Clinical release DENIED/);
- for(const file of [d.sources.plan,d.sources.postgres,d.sources.uiContracts]){
+test("Delivery ledger sources exist and the REAL operations screens carry their fail-closed safety text",()=>{
+ for(const file of [d.sources.plan,d.sources.postgres,d.sources.uiContracts,d.sources.screenFlows,d.sources.webWorkstations]){
   assert.ok(existsSync(new URL("../"+file,import.meta.url)),file);
  }
+ const ui=read("apps/web/components/OperationsWorkbench.tsx");
+ // Unauthenticated users see a sign-in gate and no patient or facility data.
+ assert.match(ui,/Verified staff sign-in required/);
+ assert.match(ui,/No patient or facility information is displayed before approval/);
+ // Missing identity/roster/shift requirements block operations rather than degrade.
+ assert.match(ui,/Operations remain blocked if any requirement is missing/);
+ assert.match(ui,/requires an HTTPS identity provider, a protected facility API, a trusted workforce roster/);
+ // Every screen states that the server enforces role and independent evidence controls.
+ assert.match(ui,/Server-side role and independent evidence controls apply/);
+ assert.match(ui,/Workflow gate:/);
+ // Authorized-only data language: nothing is presented without a verified session.
+ assert.match(ui,/No authorized records are available for this workstation/);
+ // Every canonical flow declares a non-empty workflow safety gate that the workbench renders.
+ const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
+ for(const [id,flow] of Object.entries(flows)){
+  assert.match(String(flow.safety),/^[a-z_]+$/,id);
+ }
+ assert.match(ui,/flow\.safety\.replaceAll/);
+ // The ledger itself must still deny release and acceptance.
+ assert.equal(d.clinicalRelease,"DENIED");
+ assert.equal(d.actualProductionModulesCompleted,0);
 });

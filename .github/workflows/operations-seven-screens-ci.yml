@@ -1,8 +1,17 @@
 name: SYNQORIA 35 operations screen contract previews
 on:
   push:
-    branches:
-      - work/seven-operations-real-workflows-2026-11-06
+    branches: [main]
+  pull_request:
+    paths:
+      - 'apps/web/components/OperationsWorkbench.tsx'
+      - 'apps/web/app/workforce/operations/**'
+      - 'apps/web/lib/operations-screen-*.json'
+      - 'registers/canonical-screens.json'
+      - 'registers/operations-seven-delivery-2026-11-06.json'
+      - 'tests/operations_screen_catalog.test.mjs'
+      - 'tests/operations_delivery_ledger.test.mjs'
+      - '.github/workflows/operations-seven-screens-ci.yml'
 permissions:
   contents: read
 jobs:
@@ -13,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      - name: Match 35 screen contracts against canonical source and keep write actions denied
+      - name: Match 35 screen contracts against canonical source and assert real screen safety text
         run: node --test tests/operations_screen_catalog.test.mjs tests/operations_delivery_ledger.test.mjs
       - name: No clinical acceptance claim
         run: echo "The 35 screens are LOCKED PREVIEWS, not user-accepted production workstations."

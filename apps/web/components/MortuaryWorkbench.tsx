@@ -225,7 +225,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <small id={screenId+"-"+key+"-hint"}>{hint}</small>
   </label>);
  const activeAction=available[0]||null;
- return <section className={styles.root} aria-labelledby="mortuary-workstation">
+ return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation">
   <header className={styles.intro}>
    <div>
     <p className={styles.eyebrow}>SYNQORIA · M27 · {screenId}</p>
@@ -384,5 +384,5 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <Link href="/workforce/mortuary">{say("All mortuary workstations","Tous les écrans du module")}</Link>
    <Link href="/workforce/operations">{say("Hospital operations","Opérations hospitalières")}</Link>
   </nav>
- </section>;
+ </main>;
 }
