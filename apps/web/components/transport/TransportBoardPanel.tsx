@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {TransportActionsPanel} from "./TransportActionsPanel";
 
 /**
  * Read-only M25 dispatch board and trip timeline mounted on the EXISTING canonical screens (no new route):
@@ -108,7 +109,9 @@ function TimelineView(){
  </section>;
 }
 export function TransportBoardPanel({screenId}:{screenId:string}){
- if(screenId==="M25-S01"||screenId==="M25-S03")return <BoardView/>;
- if(screenId==="M25-S04"||screenId==="M25-S05")return <TimelineView/>;
+ // the write forms live in their own component (TransportActionsPanel); this file stays read-only
+ if(screenId==="M25-S01")return <BoardView/>;
+ if(screenId==="M25-S03")return <><BoardView/><TransportActionsPanel screenId={screenId}/></>;
+ if(screenId==="M25-S04"||screenId==="M25-S05")return <><TimelineView/><TransportActionsPanel screenId={screenId}/></>;
  return null;
 }
