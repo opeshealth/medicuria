@@ -13,6 +13,7 @@ OperationsM29PublicationPgTest
 OperationsM29SupersessionPgTest
 OperationsStorePgIntegrationTest
 ProcurementExtPgTest
+ProcurementGovernancePgTest
 ProcurementPgTest
 ProcurementSodDbPgTest
 StockControlPgTest
