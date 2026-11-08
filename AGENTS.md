@@ -1,3 +1,13 @@
+# MANDATORY CURRENT EXECUTION OVERRIDE — COMPLETE PRODUCTION FUNCTIONALITY (2026-11-08)
+
+**Before any task, read GitHub Issue [#135](https://github.com/exerateanalytical/synqoria/issues/135) in full.** This all-agent mandate supersedes any earlier issue text suggesting that 30 checkpoints, 600 checkpoint dossiers, route stubs, test-only PRs, UI shells, isolated source contributions, or CI success alone are full module delivery.
+
+For each exclusively assigned module, read the **entire** `docs/authority/SYNQORIA_Platform_Architecture_v2.1.md` and `docs/authority/SYNQORIA_UIUX_Master_v1.1.md`; extract **every** required workflow, entity, field, state transition, permission, API, persistence operation, screen action, dialog, form, report, printout, EN/FR and runtime integration. Implement **all genuinely missing production behavior**, extending the existing codebase without duplicating it. Keep working through internal engineering gaps rather than stopping at a checklist count. Test actual PostgreSQL 18.6 restricted roles/FORCE RLS, Java 25, web/native as appropriate, negative cases and real workflow integration. Preserve safe fail-closed gates when external inputs are missing, document blockers and continue independent work. Certification is later, but patient safety, privacy, auth, audit and integrity are not waived.
+
+**Active exclusive owners:** original Claude M01/M02/M04/M05/M06/M16 (then M26); second Claude M37 (then M38); Codex M28 (then M24); ChatGPT cross-module/operations/P03/M03/M39/M40 integration. Current source/PR ownership must be rechecked against latest main before any edits. Fourteen UNKNOWN modules (M07–M15, M17–M20, M36) remain behind Issue #71 independent source/human review. Follow Issue #132 for handoffs. Never overwrite concurrent PRs, self-certify, inflate completion or regenerate built modules/screens.
+
+---
+
 # Mandatory integration and no-duplication policy (2026-11-07)
 This is the SYNQORIA **source-of-truth** integration policy for ChatGPT, Claude, Codex, Copilot and local contributors.
 Its authoritative production-code baseline is `main` once the reconciliation PR merges. Do not use a private chat as a substitute for live repository evidence.
