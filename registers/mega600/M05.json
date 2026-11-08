@@ -3,7 +3,7 @@
  "module": "M05",
  "issue": 83,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m05-2026-11-07",
+ "branch": "work/claude-m05-diagnoses-2026-11-08",
  "checkpoints": [
   {
    "id": "M05-01",
@@ -142,12 +142,14 @@
   {
    "id": "M05-14",
    "title": "Preserve diagnosis code provenance, uncertainty and differential states",
-   "status": "gap_confirmed",
-   "rationale": "diagnosis codes are a set of strings entered explicitly by the clinician and never inferred, but they carry no provenance, uncertainty or differential state",
+   "status": "verified_new",
+   "rationale": "encounter_diagnoses (V025, FORCE RLS, R005): coded (ICD-10, ICD-11, SNOMED-CT or LOCAL; shape-checked only, meaning is the M30 terminology service's), explicit certainty (CONFIRMED, PROVISIONAL, SUSPECTED, RULED_OUT), role, differential links to a live diagnosis of the same encounter (suspected only), provenance (recorded_by, recorded_at, source fixed to CLINICIAN_ENTERED, evidence note ref), append-only revision chain (a correction supersedes, an error is marked with a reason, nothing is overwritten or deleted - the database trigger refuses even the owner), one active primary per encounter and one active row per code, idempotent commands, outbox in the same transaction (6 PostgreSQL tests incl. 8-way concurrency and tenant/facility isolation). There is no suggestion or inference of any kind",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java"
-   ],
-   "remaining": "structured diagnosis model after clinical review"
+    "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
+    "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/DiagnosisJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/DiagnosisPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M05-15",
@@ -305,10 +307,10 @@
   }
  ],
  "summary": {
-  "gap_confirmed": 2,
+  "gap_confirmed": 1,
   "partial": 15,
   "unverified": 2,
-  "verified_new": 11
+  "verified_new": 12
  },
- "claim": "11 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "12 of 30 checkpoints verified; 30/30 is not claimed"
 }
