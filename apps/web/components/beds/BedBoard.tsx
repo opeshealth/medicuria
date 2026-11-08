@@ -3,6 +3,7 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {CensusPanel,DispositionPanel} from "./AdtPanel";
 export type Screen="M04-S04"|"M04-S05";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number};
@@ -105,6 +106,8 @@ export function BedBoard({screen}:{screen:Screen}){
    <label className={styles.field} htmlFor="tc-reason">{t.transferReason}<select id="tc-reason" value={f.transferReason} onChange={e=>setF(s=>({...s,transferReason:e.target.value as "BED_CHANGE"|"TRANSFERRED"}))}><option>BED_CHANGE</option><option>TRANSFERRED</option></select></label>
    <Field id="tc-look" label={t.lookup} value={f.lookup} onChange={v=>setF(s=>({...s,lookup:v}))}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={transfer}>{t.transfer}</button><button type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button></div></div>}
+  {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
+  {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}
   <p className={styles.footer}>{t.notCertified}</p>
  </section>;
 }
