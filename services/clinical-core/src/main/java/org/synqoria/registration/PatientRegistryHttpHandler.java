@@ -31,7 +31,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification))?)?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates))?)?$");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
  private final byte[] fingerprintKey;
  public PatientRegistryHttpHandler(BearerAdmission bearer,ScopedConnections connections,Posture posture,Clock clock,byte[] serverFingerprintKey){
@@ -130,8 +130,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
-   boolean isWrite=merge?(method.equals("POST")):(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&method.equals("POST"));
-   boolean isRead=!merge&&method.equals("GET")&&sub==null;
+   boolean cand="duplicate-candidates".equals(sub);
+   boolean isWrite=merge?(method.equals("POST")):(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&method.equals("POST"));
+   boolean isRead=!merge&&method.equals("GET")&&(sub==null||cand);
    if(!isWrite&&!isRead){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -162,6 +163,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
       if(k.equals("limit")&&v.matches("[0-9]{1,3}"))limit=Integer.parseInt(v);else if(k.equals("after")&&v.matches("[A-Za-z0-9_-]{1,120}"))after=v;else throw new IllegalArgumentException("query");}
      send(x,200,render(svc.page(a,limit,after)),rid);return;
     }
+    if(isRead&&cand){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");Map<String,Object> o=new LinkedHashMap<>();o.put("items",svc.reviewCandidates(a,patient,20));send(x,200,render(o),rid);return;}
     if(isRead){send(x,200,render(svc.read(a,patient)),rid);return;}
     if(patient==null&&!merge){ // register
      allow(body,"commandId","legalName","dateOfBirth","estimatedAgeYears","birthInformation","language","duplicateReviewCleared");

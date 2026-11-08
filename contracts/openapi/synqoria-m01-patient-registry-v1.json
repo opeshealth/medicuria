@@ -541,6 +541,48 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/patients/{patientId}/duplicate-candidates": {
+   "get": {
+    "operationId": "reviewPatientDuplicateCandidates",
+    "description": "Reviewer-only (patient:identity-review). Same-facility non-merged patients sharing this patient's keyed name+date-of-birth lookup token. Empty when the indexing service has not run or no key is configured. Never merges automatically.",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "patientId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "items: patientId, candidateRevision, identityStatus, basis"
+     },
+     "400": {
+      "description": "Malformed request or query string"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     }
+    }
+   }
   }
  }
 }

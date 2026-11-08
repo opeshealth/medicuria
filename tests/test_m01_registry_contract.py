@@ -10,6 +10,7 @@ HANDLER_ROUTES = {
     ('POST', BASE), ('GET', BASE), ('GET', BASE + '/{id}'),
     ('POST', BASE + '/{id}/demographics'), ('POST', BASE + '/{id}/identity-verification'),
     ('POST', BASE + '/merge-requests'), ('POST', BASE + '/merge-requests/{id}/decision'),
+    ('GET', BASE + '/{id}/duplicate-candidates'),
 }
 ALLOW = {
     'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared'},
