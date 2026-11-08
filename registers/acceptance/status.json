@@ -1,0 +1,372 @@
+{
+  "schemaVersion": "synqoria.acceptance-status.v1",
+  "state": "BASELINE_UNVERIFIED",
+  "sourceMainSha": "abb2390bb8d5ff45b731ada62f0dc965800dc2d3",
+  "generatedBy": "bootstrap only; replace with validated exact-head verifier report",
+  "fullyEngineeringAccepted": 0,
+  "clinicallyProductionAuthorized": 0,
+  "completeSpecAudited": 0,
+  "modules": [
+    {
+      "id": "M01",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M02",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M03",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M04",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 19,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M05",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M06",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M07",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M08",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 19,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M09",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M10",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M11",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 21,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M12",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 19,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M13",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 19,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M14",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M15",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M16",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M17",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 40,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M18",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 21,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M19",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 19,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M20",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M21",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M22",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M23",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M24",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M25",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M26",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 16,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M27",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M28",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M29",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 16,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M30",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M31",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M32",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M33",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 19,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M34",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M35",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M36",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M37",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 16,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M38",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M39",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 17,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    },
+    {
+      "id": "M40",
+      "verifiedRequirements": 0,
+      "trackedRequirements": 18,
+      "verifiedPercent": 0,
+      "coverageComplete": false,
+      "engineeringAccepted": false,
+      "productionAuthorized": false
+    }
+  ],
+  "note": "Initial acceptance state; not a measure of how much code has been implemented."
+}

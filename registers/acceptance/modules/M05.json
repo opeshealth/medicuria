@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "synqoria.module-acceptance.v1",
+  "moduleId": "M05",
+  "name": "Clinical notes, diagnoses and encounter documentation",
+  "owner": "claude_original",
+  "canonicalScreenIds": [
+    "M05-S01",
+    "M05-S02",
+    "M05-S03",
+    "M05-S04",
+    "M05-S05"
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": false,
+  "requirements": [
+    {
+      "id": "M05-LIFECYCLE",
+      "type": "invariant",
+      "description": "draft → signed → amended; entered-in-error branch; signed content preserved",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M05-S01",
+      "type": "screen",
+      "description": "Clinical workspace: inputs [Patient banner, encounter timeline, problems, allergies, current orders, relevant results]; primary action [Start clinical note]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M05-S01"
+    },
+    {
+      "id": "M05-S02",
+      "type": "screen",
+      "description": "Note editor: inputs [Template version, history, examination, assessment, plan, author and draft status]; primary action [Save draft]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M05-S02"
+    },
+    {
+      "id": "M05-S03",
+      "type": "screen",
+      "description": "Diagnosis and problem list: inputs [Code system, code, description, status, onset, certainty and author]; primary action [Add diagnosis]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M05-S03"
+    },
+    {
+      "id": "M05-S04",
+      "type": "screen",
+      "description": "Note signing review: inputs [Rendered complete note, diagnoses, author, encounter and missing mandatory items]; primary action [Sign note]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M05-S04"
+    },
+    {
+      "id": "M05-S05",
+      "type": "screen",
+      "description": "Signed note and amendments: inputs [Original signature, amendments, reason, author and timestamps]; primary action [Create linked amendment]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M05-S05"
+    },
+    {
+      "id": "M05-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M05-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api"
+    },
+    {
+      "id": "M05-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database"
+    },
+    {
+      "id": "M05-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web"
+    },
+    {
+      "id": "M05-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native"
+    },
+    {
+      "id": "M05-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security"
+    },
+    {
+      "id": "M05-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability"
+    },
+    {
+      "id": "M05-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration"
+    },
+    {
+      "id": "M05-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M05-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M05-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+}

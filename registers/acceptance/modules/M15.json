@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "synqoria.module-acceptance.v1",
+  "moduleId": "M15",
+  "name": "Blood bank and transfusion",
+  "owner": "claude_newest",
+  "canonicalScreenIds": [
+    "M15-S01",
+    "M15-S02",
+    "M15-S03",
+    "M15-S04",
+    "M15-S05",
+    "M15-S06"
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": true,
+  "requirements": [
+    {
+      "id": "M15-LIFECYCLE",
+      "type": "invariant",
+      "description": "collected/received → screened → available → reserved → issued → administered/returned/discarded; patient/unit traceability",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M15-S01",
+      "type": "screen",
+      "description": "Blood unit inventory: inputs [Unit identifier, product, group, status, expiry and storage]; primary action [Open blood unit]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M15-S01"
+    },
+    {
+      "id": "M15-S02",
+      "type": "screen",
+      "description": "Blood unit intake and screening: inputs [Origin, collection, component, screening results, quarantine and reviewer]; primary action [Submit screening review]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M15-S02"
+    },
+    {
+      "id": "M15-S03",
+      "type": "screen",
+      "description": "Compatibility and reservation: inputs [Patient, request, samples, compatibility results, selected unit and expiry]; primary action [Reserve compatible unit]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M15-S03"
+    },
+    {
+      "id": "M15-S04",
+      "type": "screen",
+      "description": "Blood unit issue and return: inputs [Unit, patient, issue time, custody, transport and return condition]; primary action [Record unit movement]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M15-S04"
+    },
+    {
+      "id": "M15-S05",
+      "type": "screen",
+      "description": "Bedside transfusion verification: inputs [Patient identifiers, unit ID, product, prescription, compatibility and witness]; primary action [Confirm transfusion checks]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M15-S05"
+    },
+    {
+      "id": "M15-S06",
+      "type": "screen",
+      "description": "Transfusion monitoring and reaction: inputs [Start and finish, observations, volume, suspected reaction and escalation]; primary action [Record transfusion outcome]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M15-S06"
+    },
+    {
+      "id": "M15-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M15-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api"
+    },
+    {
+      "id": "M15-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database"
+    },
+    {
+      "id": "M15-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web"
+    },
+    {
+      "id": "M15-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native"
+    },
+    {
+      "id": "M15-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security"
+    },
+    {
+      "id": "M15-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability"
+    },
+    {
+      "id": "M15-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration"
+    },
+    {
+      "id": "M15-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M15-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M15-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+}

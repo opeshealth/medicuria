@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "synqoria.shared-screen-acceptance.v1",
+  "coverageComplete": false,
+  "requirements": [
+    {
+      "id": "G-S01",
+      "type": "screen",
+      "description": "Sign in: Organization, identity, authentication method, local service availability; Authenticate",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S02",
+      "type": "screen",
+      "description": "MFA and account recovery: Challenge, approved recovery method, expiry and safe retry; Verify challenge",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S03",
+      "type": "screen",
+      "description": "Facility role and shift selection: Permitted facility, role, shift and active scope; Enter selected workspace",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S04",
+      "type": "screen",
+      "description": "Role home and task hub: Assigned work, urgent exceptions, quick actions, service status and secondary statistics; Open assigned task",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S05",
+      "type": "screen",
+      "description": "Global patient search: Identifiers, demographics, scope and permitted matching results; Open verified patient context",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S06",
+      "type": "screen",
+      "description": "Personal settings and accessibility: Language, time display, density, accessibility preferences and notification choices; Save preferences",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S07",
+      "type": "screen",
+      "description": "Session lock and reauthentication: Named account, safe draft status, reason and reauthentication; Resume session",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S08",
+      "type": "screen",
+      "description": "Access denied and access request: Safe reason, request reference, support route and permitted access request; Request authorized review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S09",
+      "type": "screen",
+      "description": "Emergency access request: Named actor, patient scope, permitted reason, duration and acknowledgement; Activate policy-approved access",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S10",
+      "type": "screen",
+      "description": "Connectivity and service interruption: Affected services, local capability, pending work, timestamps and approved downtime procedure; Open available local workflow",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S11",
+      "type": "screen",
+      "description": "Help and support: Contextual guide, accessible help, support contact and redacted incident reference; Open support request",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    },
+    {
+      "id": "G-S12",
+      "type": "screen",
+      "description": "Not found or retired feature: Safe navigation context, replacement route where authorized and support reference; Return to permitted workspace",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json"
+    }
+  ]
+}

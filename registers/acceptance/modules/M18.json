@@ -1,0 +1,214 @@
+{
+  "schemaVersion": "synqoria.module-acceptance.v1",
+  "moduleId": "M18",
+  "name": "Patient portal, mobile access and proxy accounts",
+  "owner": "claude_newest",
+  "canonicalScreenIds": [
+    "M18-S01",
+    "M18-S02",
+    "M18-S03",
+    "M18-S04",
+    "M18-S05",
+    "M18-S06",
+    "M18-S07",
+    "M18-S08",
+    "M18-S09"
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": true,
+  "requirements": [
+    {
+      "id": "M18-LIFECYCLE",
+      "type": "invariant",
+      "description": "invited → verified → active → suspended/closed; independent proxy authorization",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M18-S01",
+      "type": "screen",
+      "description": "Patient home: inputs [Upcoming care, pending tasks, released results and communication preferences]; primary action [Open next care task]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S01"
+    },
+    {
+      "id": "M18-S02",
+      "type": "screen",
+      "description": "My health record: inputs [Released notes, allergies, medications, reports, provenance and access limits]; primary action [Open released document]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S02"
+    },
+    {
+      "id": "M18-S03",
+      "type": "screen",
+      "description": "Patient appointment booking: inputs [Service, location, available slots, contact and preparation information]; primary action [Request appointment]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S03"
+    },
+    {
+      "id": "M18-S04",
+      "type": "screen",
+      "description": "Patient appointment detail: inputs [Status, location, preparation, cancellation policy and check-in eligibility]; primary action [Check in when eligible]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S04"
+    },
+    {
+      "id": "M18-S05",
+      "type": "screen",
+      "description": "Patient messages: inputs [Care-team threads, response expectations, unread status and attachments]; primary action [Open secure conversation]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S05"
+    },
+    {
+      "id": "M18-S06",
+      "type": "screen",
+      "description": "Patient message composer: inputs [Recipient team, subject, text, attachments and emergency-use notice]; primary action [Send message]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S06"
+    },
+    {
+      "id": "M18-S07",
+      "type": "screen",
+      "description": "Proxy access management: inputs [Dependent, relationship evidence, permitted scope, expiry and revocation]; primary action [Request or revoke proxy grant]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S07"
+    },
+    {
+      "id": "M18-S08",
+      "type": "screen",
+      "description": "Patient bills and payments: inputs [Invoices, payments, outstanding balance, currency and receipt]; primary action [Start payment]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S08"
+    },
+    {
+      "id": "M18-S09",
+      "type": "screen",
+      "description": "Patient preferences and correction requests: inputs [Language, contact channels, privacy preferences and requested correction]; primary action [Submit preference or correction]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M18-S09"
+    },
+    {
+      "id": "M18-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M18-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api"
+    },
+    {
+      "id": "M18-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database"
+    },
+    {
+      "id": "M18-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web"
+    },
+    {
+      "id": "M18-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native"
+    },
+    {
+      "id": "M18-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security"
+    },
+    {
+      "id": "M18-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability"
+    },
+    {
+      "id": "M18-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration"
+    },
+    {
+      "id": "M18-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M18-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M18-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+}
