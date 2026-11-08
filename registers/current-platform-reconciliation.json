@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T08:22:22+00:00",
-  "mainShaInspected": "ee2aa4aefa5759c846dc815e8b289ed1dfa1a287",
+  "generatedAtUtc": "2026-11-08T08:22:50+00:00",
+  "mainShaInspected": "263b595e5d20a3770bcf5d92015fa680eb4a148e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -231,6 +231,22 @@
       "title": "M33: grant-admin HTTP API, screens, sync feed",
       "head": "8560fce2a3b076be566659da4fc05ca874f2feae",
       "branch": "work/claude3-m33-grant-admin-api-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 258,
+      "title": "M33: break-glass emergency access",
+      "head": "61dbdac4d3619765235535ea5f8a6693513cff63",
+      "branch": "work/claude3-m33-break-glass-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 259,
+      "title": "M38 mobile: sealed offline queue runtime, fail-closed identity seam, status/queue panel",
+      "head": "48862fd6d8c71e278fdf1f27df8a55caaf1eb191",
+      "branch": "work/claude3-m38-mobile-offline-2026-11-08",
       "base": "main",
       "draft": false
     }
