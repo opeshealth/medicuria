@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:49:45+00:00",
-  "mainShaInspected": "ca4f9aa4f95543a3e9323f43b40c35bd7162b3b6",
+  "generatedAtUtc": "2026-11-08T02:59:19+00:00",
+  "mainShaInspected": "5fa94d28ba3706109d6ecfce90861bda33247219",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -235,10 +235,10 @@
       "draft": false
     },
     {
-      "number": 168,
-      "title": "M23: spare parts usage and audit-derived availability/lifecycle reports",
-      "head": "bf632c31d1557f20a6767cd5832afbdf7ff1a468",
-      "branch": "work/claude2-m23-completion-2026-11-08",
+      "number": 172,
+      "title": "M25: dispatch response, trip events, costs, utilization report",
+      "head": "5cf54f64b89f02586cec712db07f1482ed4f5df2",
+      "branch": "work/claude2-m25-completion-2026-11-08",
       "base": "main",
       "draft": false
     }
