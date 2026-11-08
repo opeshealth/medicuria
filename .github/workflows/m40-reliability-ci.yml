@@ -2,7 +2,7 @@ name: SYNQORIA M40 reliability CI (engineering evidence, not operational accepta
 on:
   push:
     branches:
-      - work/claude-m40-reliability-recovery-2026-11-07
+      - main
     paths:
       - 'services/reliability-core/**'
       - 'contracts/openapi/synqoria-m40-reliability-v1.yaml'
@@ -16,6 +16,8 @@ on:
       - 'tools/gen_m40_openapi.py'
       - '.github/workflows/m40-reliability-ci.yml'
   pull_request:
+    branches:
+      - main
     paths:
       - 'services/reliability-core/**'
       - 'contracts/openapi/synqoria-m40-reliability-v1.yaml'

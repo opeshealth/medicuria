@@ -17,7 +17,8 @@ const NAV:{href:string;key:Key;id:string}[]=[
  {href:"/workforce/reliability/backups",key:"nav.backups",id:"M40-S03"},
  {href:"/workforce/reliability/recovery",key:"nav.recovery",id:"M40-S04"},
  {href:"/workforce/reliability/validation",key:"nav.validation",id:"M40-S05"},
- {href:"/workforce/reliability/telemetry",key:"nav.telemetry",id:"M40-S06"}
+ {href:"/workforce/reliability/telemetry",key:"nav.telemetry",id:"M40-S06"},
+ {href:"/workforce/reliability/posture",key:"nav.posture",id:"M40-S07"}
 ];
 export {NAV};
 

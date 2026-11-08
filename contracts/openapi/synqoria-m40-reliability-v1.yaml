@@ -149,6 +149,67 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Transition'
+  /posture-evaluations:
+    post:
+      operationId: postureEvaluate
+      summary: Posture evaluate
+      description: Requires `m40:posture_evaluate`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      x-permission: m40:posture_evaluate
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluationRequest'
+  /posture-alarms:
+    get:
+      operationId: postureAlarms
+      summary: Posture alarms
+      description: Requires `m40:backup_read`.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 200
+      x-permission: m40:backup_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /backup-posture:
     get:
       operationId: posture
@@ -1499,6 +1560,16 @@ components:
           type: integer
       required:
       - expectedVersion
+    EvaluationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        severity:
+          type: string
+        windowSeconds:
+          type: integer
+      required:
+      - windowSeconds
 x-permissions:
   vocabulary:
   - m40:backup_read
@@ -1509,6 +1580,7 @@ x-permissions:
   - m40:incident_verify
   - m40:policy_approve
   - m40:policy_manage
+  - m40:posture_evaluate
   - m40:recovery_authorize
   - m40:recovery_operate
   - m40:recovery_plan
