@@ -50,9 +50,13 @@ public final class LongitudinalAuthenticatedGateway {
   }
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now){
+    return observationCommand(identity,scope,actor,command,operation,inputs,now,false);
+  }
+  private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
+                                    Map<String,String> inputs,Instant now,boolean reviewedRelease){
     try{
       return ObservationActions.run(core,scope,actor,command,operation,inputs,in->{
-        var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now);
+        var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
         switch(d.outcome()){
           case ADMIT -> {}
           case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
@@ -98,6 +102,20 @@ public final class LongitudinalAuthenticatedGateway {
       return NoteActions.run(core,scope,actor,command,operation,inputs);
     }
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
+  }
+  /**
+   * M06 quarantine re-entry: records a measurement that a DIFFERENT person released from quarantine. The caller (ObservationReentryService) supplies the
+   * original command id and the exact reviewed inputs read back from the sealed quarantine row, never client values. Same authorization as a normal
+   * capture (observation.write in the session AND the signed-off evidence); the staleness / plausibility holds are not re-applied, every other check is.
+   * Only capture operations qualify. The result is an ordinary unverified capture that still needs independent verification.
+   */
+  public Result reenterReleased(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,Command command,
+                                String operation,Map<String,String> reviewedInputs,Instant serverNow){
+    Objects.requireNonNull(command);Objects.requireNonNull(reviewedInputs);
+    if(!guard.isCapture(operation))throw new IllegalArgumentException("only capture operations can be re-entered");
+    Actor actor=authorize(identity,proof,scope,"observation.write",serverNow);
+    if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
+    return observationCommand(identity,scope,actor,command,operation,reviewedInputs,serverNow,true);
   }
   private State read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,String cap,Instant now){
     authorize(identity,proof,scope,cap,now);
