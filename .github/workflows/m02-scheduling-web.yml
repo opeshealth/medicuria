@@ -1,7 +1,7 @@
 name: M02 5-screen Next16 React19 verified build
 on:
   push:
-    branches: [work/chatgpt-m02-appointments-2026-11-07]
+    branches: [main]
   pull_request:
     paths:
       - 'apps/web/components/scheduling/**'
@@ -9,6 +9,8 @@ on:
       - 'apps/web/app/workforce/scheduling/**'
       - 'apps/web/app/api/scheduling/**'
       - 'tests/m02_scheduling_web.test.mjs'
+      - 'tests/m02_scheduling_extensions_web.test.mjs'
+      - 'tests/m02_scheduling_openapi.test.mjs'
       - '.github/workflows/m02-scheduling-web.yml'
 permissions:
   contents: read
@@ -24,7 +26,7 @@ jobs:
       - name: Install from the committed, tested workspace lockfile
         run: npm ci --no-audit --no-fund
       - name: Contract-test real M02 routes and authenticated API proxy
-        run: node --test tests/m02_scheduling_web.test.mjs tests/m02_scheduling_openapi.test.mjs
+        run: node --test tests/m02_scheduling_web.test.mjs tests/m02_scheduling_openapi.test.mjs tests/m02_scheduling_extensions_web.test.mjs
       - name: Build UX and 5 canonical workstations
         run: |
           npm run build --workspace @synqoria/ux-core
