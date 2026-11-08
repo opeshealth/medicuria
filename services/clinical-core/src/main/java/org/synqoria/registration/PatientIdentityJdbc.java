@@ -198,6 +198,21 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /** Reviewer-only queue entry: other non-merged patients in the same facility whose keyed lookup token equals this patient's. Never auto-merges; a merge still needs request + a different decider. */
+ public List<Map<String,Object>> reviewCandidates(TrustedAccessContext a,UUID patient,int limit){
+  need(a,"patient:identity-review");
+  if(limit<1||limit>20)throw new Refused("invalid_limit");
+  return tx(c->{
+   lock(c,patient);
+   List<Map<String,Object>> out=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT DISTINCT o.patient_id,o.candidate_revision,m.identity_status FROM patient_identity_lookup me JOIN patient_identity_lookup o ON o.tenant_id=me.tenant_id AND o.facility_id=me.facility_id AND o.lookup_hmac=me.lookup_hmac AND o.patient_id<>me.patient_id JOIN patient_master_index m ON m.tenant_id=o.tenant_id AND m.patient_id=o.patient_id WHERE me.patient_id=? AND m.identity_status<>'MERGED' ORDER BY o.patient_id LIMIT ?")){
+    s.setQueryTimeout(5);s.setObject(1,patient);s.setInt(2,limit);
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r.getObject(1).toString());m.put("candidateRevision",r.getLong(2));m.put("identityStatus",r.getString(3));m.put("basis","KEYED_NAME_DOB_MATCH");out.add(m);}}
+   }
+   return out;
+  });
+ }
+
  /** One patient in the actor's own facility: status, revision, current demographics and the superseded lineage. */
  public Map<String,Object> read(TrustedAccessContext a,UUID patient){
   need(a,"patient:read");
