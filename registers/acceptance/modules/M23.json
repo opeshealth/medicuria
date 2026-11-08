@@ -45,10 +45,11 @@
         "status": "engineering_implemented_not_verified",
         "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
         "tests": [
-          "tests/m23_detail_screens.test.mjs"
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
         ],
         "absent": "supplier, warranty and installation date are not in the asset contract (S02)",
-        "note": "Static wiring tests and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
       }
     },
     {
@@ -72,9 +73,10 @@
         "status": "engineering_implemented_not_verified",
         "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
         "tests": [
-          "tests/m23_detail_screens.test.mjs"
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
         ],
-        "note": "Static wiring tests and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
       }
     },
     {
@@ -89,9 +91,10 @@
         "status": "engineering_implemented_not_verified",
         "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
         "tests": [
-          "tests/m23_detail_screens.test.mjs"
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
         ],
-        "note": "Static wiring tests and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
       }
     },
     {
