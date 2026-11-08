@@ -1,0 +1,35 @@
+export type Failure={ok:false;status:number;code:string};
+export type Success<T>={ok:true;status:number;data:T};
+export type Result<T>=Success<T>|Failure;
+export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const cookie=document.cookie.split("; ").find(c=>c.startsWith("__Host-synq_ops_csrf="));
+ return cookie?decodeURIComponent(cookie.split("=").slice(1).join("=")):"";
+}
+export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unknown;key?:string}):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline"};
+ const headers:Record<string,string>={"Accept":"application/json"};
+ if(method==="POST"){
+  headers["Content-Type"]="application/json";
+  headers["Idempotency-Key"]=opts?.key||crypto.randomUUID();
+  headers["x-synq-ops-csrf"]=csrf();
+ }
+ try{
+  const res=await fetch("/api/m33/grant-admin/"+path,{method,headers,cache:"no-store",credentials:"same-origin",
+   body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+  let body:unknown;
+  try{body=await res.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
+  if(res.ok)return {ok:true,status:res.status,data:body as T};
+  const e=body as {error?:unknown};
+  return {ok:false,status:res.status,code:typeof e?.error==="string"?e.error:"grant_admin_unavailable"};
+ }catch{return {ok:false,status:0,code:"grant_admin_unavailable"};}
+}
+export type RequestRow={request_id:string;actor_id:string;permissions:string[];shift_from:string;shift_until:string;
+ valid_until:string;requested_by:string;status:"PENDING"|"APPROVED"|"REJECTED";decided_by:string|null;
+ decided_at:string|null;created_at:string};
+export type GrantRow={actor_id:string;grant_revision:string;permissions:string[];active:boolean;shift_from:string;
+ shift_until:string;valid_until:string;approved_by:string;revoked_at:string|null;revoked_by:string|null;
+ revocation_reason:string|null};
+export type AuditRow={seq:string;kind:string;request_id:string|null;actor_id:string;admin_id:string;
+ occurred_at:string;prev_hash:string;entry_hash:string};
