@@ -20,11 +20,14 @@ test("proxy exposes only the two M25 transport READ routes and no transport writ
  for(const bad of ["M25/transport/trips/"+id+"/costs","M25/transport/trips/"+id+"/events","M25/transport/trips/"+id+"/dispatch-response",
   "M25/transport/reports/utilization","M25/transport/board/x","M25/transport/trips/x/timeline","M21/transport/board","m25/transport/board"])
   assert.ok(!re.test(bad),bad);
+ // M25 registers its routes in its own extension slot of the shared proxy (read list only, never the POST list)
+ const slot=proxy.slice(proxy.indexOf("// ===== proxy slot M25 begin ====="),proxy.indexOf("// ===== proxy slot M25 end ====="));
+ assert.ok(slot.includes("extraGet.push(m25Reads)")&&!slot.includes("extraPost"));
  const getLine=proxy.split("\n").find(l=>l.includes('if(method==="GET")return'));
- assert.ok(getLine.includes("m25Reads.test(path)"));
+ assert.ok(getLine.includes("extraGet.some(r=>r.test(path))"));
  const postLine=proxy.split("\n").find(l=>l.trim().startsWith("return listing.test(path)||transitions.test(path)"));
  assert.ok(postLine&&!postLine.includes("m25"),"no M25 transport route is writable through the browser proxy");
- assert.ok(proxy.includes('path==="M25/transport/board"?["staleAfterMinutes"]')||proxy.includes('||path==="M25/transport/board")?["staleAfterMinutes"]'));
+ assert.ok(slot.includes('p==="M25/transport/board"')&&slot.includes('keys:["staleAfterMinutes"]'));
 });
 test("the panel is read-only, sends no client-side scope and states loading, denied and unavailable",()=>{
  assert.ok(!/method\s*:\s*["']POST|["']PUT["']|["']PATCH["']|["']DELETE["']/.test(panel));
