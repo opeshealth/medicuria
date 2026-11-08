@@ -5,6 +5,7 @@ import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
+import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
 // ===== import slot M21 end =====
 // ===== import slot M22 begin =====
 import {StoresControlPanel} from "./StoresControlPanel";
@@ -314,6 +315,9 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<ProcurementPanel call={call}
      itemId={selected.id} status={selected.status} version={selected.version} screenId={screenId}
      onChanged={()=>{refresh().catch(()=>undefined);}}/>}
+    {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<RequisitionExtPanel call={call} itemId={selected.id}
+     status={selected.status} screenId={screenId}/>}
+    {moduleId==="M21"&&selected.recordType==="SUPPLIER"&&<SupplierDocumentsPanel call={call} supplierId={selected.id} screenId={screenId}/>}
     <h4>Update details for the next authorized action</h4>
     <p className={styles.caption}>Provide additional evidence references or values; unchanged fields are preserved.</p>
     <div className={styles.opsFields}>
@@ -370,6 +374,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
       </form>
      </section>}
    </section>}
+   {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementReportPanel call={call}/>}
    {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
    <p className={styles.caption}>All commands require a signed hospital session, a current facility/shift grant,
     module capability, transactional PostgreSQL isolation and an immutable audit/outbox event.
