@@ -14,9 +14,9 @@ CREATE POLICY m11_crit_insert ON lab_critical_notifications FOR INSERT TO synqor
  WITH CHECK (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid
   AND status='OPEN' AND version=1);
 CREATE POLICY m11_crit_update ON lab_critical_notifications FOR UPDATE TO synqoria_clinical_runtime
- USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid AND status IN ('OPEN','ESCALATED'))
+ USING (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid AND status='OPEN')
  WITH CHECK (tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid
-  AND (status='ESCALATED' OR (status='ACKNOWLEDGED' AND acknowledged_by=NULLIF(current_setting('app.actor_id',true),'')::uuid) OR status='ACKNOWLEDGED_BY_TIMEOUT'));
+  AND (status='OPEN' OR (status='ACKNOWLEDGED' AND acknowledged_by=NULLIF(current_setting('app.actor_id',true),'')::uuid)));
 GRANT SELECT,INSERT ON lab_critical_notifications TO synqoria_clinical_runtime;
 GRANT UPDATE (status,version,escalated_at,acknowledged_by,acknowledged_at,read_back_confirmed,ack_note) ON lab_critical_notifications TO synqoria_clinical_runtime;
 CREATE POLICY m11_att_select ON lab_critical_attempts FOR SELECT TO synqoria_clinical_runtime
@@ -44,7 +44,7 @@ CREATE POLICY m11_lab_outbox_insert ON clinical_outbox FOR INSERT TO synqoria_cl
     OR (aggregate_type='lab_order' AND event_type IN ('lab.order.requested','lab.order.accepted','lab.order.cancelled','lab.order.recollect_required','lab.order.processed','lab.order.verified'))
     OR (aggregate_type='lab_specimen' AND event_type IN ('lab.specimen.created','lab.specimen.collected','lab.specimen.received','lab.specimen.rejected'))
     OR (aggregate_type='lab_result' AND event_type IN ('lab.result.entered','lab.result.verified','lab.result.returned','lab.result.superseded','lab.result.amended'))
-    OR (aggregate_type='lab_critical' AND event_type IN ('lab.critical.created','lab.critical.attempted','lab.critical.acknowledged','lab.critical.escalated','lab.critical.timed_out'))
+    OR (aggregate_type='lab_critical' AND event_type IN ('lab.critical.created','lab.critical.attempted','lab.critical.acknowledged','lab.critical.escalated'))
     OR (aggregate_type='lab_report' AND event_type IN ('lab.report.released','lab.report.amended')))
   AND delivered_at IS NULL AND delivery_attempts=0);
 COMMIT;

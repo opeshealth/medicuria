@@ -148,7 +148,6 @@ public final class LabHttpHandler implements HttpHandler {
    created(res(new LabCriticalService(x.k()).recordAttempt(x.a(), command(x.body()), x.id(1), text(x.body(), "methodCode"), text(x.body(), "outcomeCode"), x.now()))));
   post("/critical/(" + U + ")/acknowledge", s("readBackConfirmed"), s("note"), x ->
    created(res(new LabCriticalService(x.k()).acknowledge(x.a(), command(x.body()), x.id(1), bool(x.body(), "readBackConfirmed"), optText(x.body(), "note"), x.now()))));
-  post("/critical/(" + U + ")/timeout", s(), s(), x -> created(res(new LabCriticalService(x.k()).markAcknowledgedByTimeout(x.a(), command(x.body()), x.id(1), x.now()))));
   routes.add(new Route("POST", Pattern.compile("^" + BASE + "/critical/sweep$"), s("commandId"), s(), x -> created(res(new LabCriticalService(x.k()).sweep(x.a(), command(x.body()), x.now())))));
 
   // ---- slice 5: report release and amendment (M31 lineage by reference)
@@ -204,9 +203,9 @@ public final class LabHttpHandler implements HttpHandler {
    case "command_id_reused": case "conflict": case "command_in_progress": case "result_already_entered": case "result_already_verified": case "amendment_pending":
    case "specimen_exists": case "proposal_pending": case "already_decided": case "report_already_exists": case "source_message_conflict": case "specimen_state":
    case "order_state": case "result_state": case "notification_closed": case "patient_merged": case "config_not_proposed": case "config_not_active":
-   case "self_review_refused": case "results_incomplete": case "timer_not_elapsed": case "no_verified_amendment": return 409;
+   case "self_review_refused": case "results_incomplete": case "no_verified_amendment": return 409;
    case "configuration_empty": case "test_not_configured": case "reason_not_configured": case "test_not_ordered": case "specimen_not_received": case "condition_not_acceptable":
-   case "read_back_required": case "timer_not_configured": case "constraint_violation": case "critical_notification_missing": case "label_mismatch": return 422;
+   case "read_back_required": case "constraint_violation": case "critical_notification_missing": case "label_mismatch": return 422;
    default: return code.startsWith("invalid_") ? 422 : 503;
   }
  }

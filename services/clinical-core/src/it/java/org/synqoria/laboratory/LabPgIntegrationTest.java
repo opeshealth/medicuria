@@ -225,10 +225,9 @@ final class LabPgIntegrationTest {
   assertEquals(clinician.toString(), scalar("SELECT recipient_id::text FROM lab_critical_notifications WHERE result_id=?", crit1));
   assertNull(scalar("SELECT due_at::text FROM lab_critical_notifications WHERE result_id=?", crit1), "no configured timer: none is invented");
   var sweeper = fx.ctx(tech);
-  assertEquals("timer_not_configured", refusal(() -> critical(tech).markAcknowledgedByTimeout(sweeper, UUID.randomUUID(), UUID.fromString(n1), Instant.now().plusSeconds(86400))), "empty timer = refuse acknowledged-by-timeout");
   critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(86400 * 30L));
   assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1), "without a timer the clock never escalates");
-  assertTrue(attempt(sweeper, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED_BY_TIMEOUT', version=version+1, acknowledged_at=now() WHERE notification_id=?", UUID.fromString(n1)).startsWith("23514"), "direct SQL: CHECK also refuses");
+  assertTrue(attempt(sweeper, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED_BY_TIMEOUT', version=version+1, acknowledged_at=now() WHERE notification_id=?", UUID.fromString(n1)).startsWith("23514"), "there is no timeout status: direct SQL cannot close by time");
   assertEquals("not_recipient", refusal(() -> critical(tech).acknowledge(sweeper, UUID.randomUUID(), UUID.fromString(n1), true, null, Instant.now())), "only the addressed recipient before escalation");
   var cca = fx.ctx(clinician);
   assertEquals("read_back_required", refusal(() -> critical(clinician).acknowledge(cca, UUID.randomUUID(), UUID.fromString(n1), false, null, Instant.now())));
@@ -248,20 +247,24 @@ final class LabPgIntegrationTest {
   assertEquals("60", scalar("SELECT timer_seconds::text FROM lab_critical_notifications WHERE result_id=?", crit2));
   critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now());
   assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit2), "not yet due");
-  assertEquals("timer_not_elapsed", refusal(() -> critical(tech).markAcknowledgedByTimeout(sweeper, UUID.randomUUID(), UUID.fromString(n2), Instant.now())));
   critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(120));
-  assertEquals("ESCALATED", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit2));
+  assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit2), "an elapsed timer never changes the status");
+  assertNotNull(scalar("SELECT escalated_at::text FROM lab_critical_notifications WHERE result_id=?", crit2), "the escalation is recorded");
+  assertNull(scalar("SELECT acknowledged_at::text FROM lab_critical_notifications WHERE result_id=?", crit2), "still unacknowledged");
+  critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(300));
+  assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.escalated' AND aggregate_id=?", fx.tenant, UUID.fromString(n2)), "escalation is emitted once");
   assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.escalated' AND payload->>'escalateToRoleCode'='SYNTHETIC_ROLE'", fx.tenant));
   critical(tech).acknowledge(sweeper, UUID.randomUUID(), UUID.fromString(n2), true, null, Instant.now().plusSeconds(130));
   assertEquals("ACKNOWLEDGED", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit2));
   UUID crit3 = enter(tech, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "0.5", "SYN-U");
   verify(verifier, crit3);
   String n3 = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", crit3);
-  critical(tech).markAcknowledgedByTimeout(sweeper, UUID.randomUUID(), UUID.fromString(n3), Instant.now().plusSeconds(200));
-  assertEquals("ACKNOWLEDGED_BY_TIMEOUT", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit3), "distinct from a clinical acknowledgement");
-  assertNull(scalar("SELECT acknowledged_by::text FROM lab_critical_notifications WHERE result_id=?", crit3));
+  critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(200));
+  assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.escalated' AND aggregate_id=?", fx.tenant, UUID.fromString(n3)), "timer elapsed => escalation event emitted");
+  assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit3), "status unchanged: time never acknowledges");
+  assertNull(scalar("SELECT acknowledged_at::text FROM lab_critical_notifications WHERE result_id=?", crit3), "still unacknowledged");
   assertEquals(3, ((List<?>) critical(tech).list(sweeper, false)).size());
-  assertEquals(0, critical(tech).list(sweeper, true).size());
+  assertEquals(1, critical(tech).list(sweeper, true).size(), "the time-escalated notification is still in the open set");
  }
 
  @Test void aVerifiedCriticalResultCannotCommitWithoutItsNotificationEvenThroughDirectSql() throws Exception {

@@ -26,7 +26,7 @@ Denominators: **verified 0 / partial 28 / blocked 8 / total 36.** "partial" = bu
 ## (b) Tests run (exact, local)
 Environment: Windows, JDK 25.0.5, PostgreSQL **18.6** (native build, trust auth, disposable DB `w11_lab` created and dropped by this worker), runtime role `synqoria_clinical_runtime` LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS non-owner, all `V0*.sql` then `R0*.sql` applied with an explicit `-d w11_lab`. Docker (container m26-pg) became unavailable mid-session, so the native 18.6 instance was used instead.
 * `mvn test -Dtest='Lab*'` on the rebased head: **21 tests, 0 failures, 0 errors, 0 skipped** (LabPgIntegrationTest 14, LabHttpPgIntegrationTest 3, LabModuleGateTest 4); `tools/assert_surefire_ran.py --required tools/pg_required/m11-laboratory.txt`: "all 2 named classes executed with no unexplained skips".
-* Full `mvn test` of clinical-core (before rebase): **183 tests, 0 failures, 0 skipped**.
+* Full `mvn test` of clinical-core (before rebase and before the timeout removal): **183 tests, 0 failures, 0 skipped**.
 * `python -m pytest tests/test_m11_laboratory_contract.py tests/test_pg_skip_inventory.py tests/test_mega600_registers.py`: 29 passed. `node --test tests/m11_lab_web.test.mjs` + 3 existing web suites: 15 passed. `tsc` on the lab files: clean. `tools/verify_module_acceptance.py`, `tools/audit_postgres_migrations.py`: pass.
 * Not yet run: exact-head GitHub CI (record in the PR), `tools/refresh_acceptance_status.py --check`, browser/Chromium smoke, screen-reader/a11y audit.
 
@@ -38,7 +38,7 @@ Unblocked (synthetic): everything in section (f). Blocked: label printing, repor
 
 ## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
 Requires on the service: `SYNQORIA_M11_ENABLED=true` and `SYNQORIA_M11_AUTHORIZATION_REF=<non-empty reference, 6-256 chars>`; on the BFF the same two variables plus `SYNQORIA_CLINICAL_API_ORIGIN` (https) and a trusted cell; migrations V090-V093 and R090-R093 on a disposable database; capabilities `lab:*` granted to synthetic test users; at least two synthetic users holding a `LAB_RESULT_VERIFIER` grant in `professional_authority_grants`; and **synthetic** governed configuration entered via maker-checker (test, optional intervals/limits, rejection reason, escalation timer) - none is shipped.
-Flows: order -> accept -> collect -> receive/reject+recollect -> raw result entry -> verification (two people) -> release -> report amendment lineage; critical notification, acknowledgement, sweep and timeout against synthetic limits; inbound submission with a synthetic source; EN/FR screens S01-S09 through `/api/lab/proxy`.
+Flows: order -> accept -> collect -> receive/reject+recollect -> raw result entry -> verification (two people) -> release -> report amendment lineage; critical notification, acknowledgement and the escalation sweep (event only; the notification stays unacknowledged) against synthetic limits; inbound submission with a synthetic source; EN/FR screens S01-S09 through `/api/lab/proxy`.
 
 ## DISABLED / NOT ENABLEABLE
 * Anything with real patients or real reference ranges/critical limits/timers: Issue #71 sign-off and a named clinical content owner are missing; the module refuses by default.

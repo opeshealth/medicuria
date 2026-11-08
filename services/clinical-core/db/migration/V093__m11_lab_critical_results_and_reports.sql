@@ -2,11 +2,13 @@
 -- (FHIR R4 DiagnosticReport shape; the signed rendering is owned by M31 and is linked BY REFERENCE only). Additive, authority-free (R093 carries the grants).
 -- GATED BUILD, disabled by default.
 --
+-- H05 DESIGN DECISION: a critical result NEVER leaves the unacknowledged set by the passage of time. A configured timer can only record an escalation
+-- (escalated_at, plus an outbox event for M37); the status stays OPEN until a human acknowledgement. There is no timeout-close status.
 -- H05 controls in the database:
 --  * a deferred constraint trigger makes it impossible to commit a VERIFIED critical result without its notification row (also through direct SQL);
 --  * the escalation timer is governed configuration (V090 ESCALATION_TIMER). It is COPIED into the notification at creation. With no active timer the
---    notification has no timer: it simply stays OPEN and visible, can never be escalated by the clock and can never be marked acknowledged-by-timeout
---    (CHECKs below require a pinned timer and an elapsed due time). A timeout is never a clinical acknowledgement and is recorded as a distinct status;
+--    notification has no timer: it simply stays OPEN and visible and the clock can never escalate it. A timer only records escalated_at;
+--    it never acknowledges or closes the notification (there is no timeout status).
 --  * a human acknowledgement requires the acknowledging actor and the read-back confirmation;
 --  * delivery itself is M37's: the events are written to the transactional outbox, publication is NOT acceptance.
 
@@ -19,7 +21,7 @@ CREATE TABLE lab_critical_notifications (
  patient_id uuid NOT NULL,
  recipient_id uuid NOT NULL,
  interpretation text NOT NULL CHECK (interpretation IN ('CRITICAL_LOW','CRITICAL_HIGH')),
- status text NOT NULL CHECK (status IN ('OPEN','ESCALATED','ACKNOWLEDGED','ACKNOWLEDGED_BY_TIMEOUT')),
+ status text NOT NULL CHECK (status IN ('OPEN','ACKNOWLEDGED')),
  version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
  created_at timestamptz NOT NULL,
  timer_config_id uuid,
@@ -40,13 +42,11 @@ CREATE TABLE lab_critical_notifications (
  CHECK ((timer_config_id IS NULL) = (timer_seconds IS NULL) AND (timer_seconds IS NULL) = (due_at IS NULL) AND (timer_seconds IS NULL) = (escalate_to_role_code IS NULL)),
  CHECK (due_at IS NULL OR due_at = created_at + make_interval(secs => timer_seconds)),
  CHECK (escalated_at IS NULL OR (timer_seconds IS NOT NULL AND escalated_at >= due_at)),
- CHECK ((status IN ('ESCALATED')) = (escalated_at IS NOT NULL AND acknowledged_at IS NULL) OR status IN ('ACKNOWLEDGED','ACKNOWLEDGED_BY_TIMEOUT')),
- CHECK ((status IN ('ACKNOWLEDGED','ACKNOWLEDGED_BY_TIMEOUT')) = (acknowledged_at IS NOT NULL)),
+ CHECK ((status = 'ACKNOWLEDGED') = (acknowledged_at IS NOT NULL)),
  CHECK (status <> 'ACKNOWLEDGED' OR (acknowledged_by IS NOT NULL AND read_back_confirmed IS TRUE)),
- CHECK (status <> 'ACKNOWLEDGED_BY_TIMEOUT' OR (acknowledged_by IS NULL AND timer_seconds IS NOT NULL AND acknowledged_at >= due_at)),
- CHECK (status IN ('ACKNOWLEDGED') OR (read_back_confirmed IS NULL AND ack_note IS NULL))
+ CHECK (status = 'ACKNOWLEDGED' OR (read_back_confirmed IS NULL AND ack_note IS NULL AND acknowledged_by IS NULL))
 );
-CREATE INDEX lab_critical_open_idx ON lab_critical_notifications(tenant_id, facility_id, created_at) WHERE status IN ('OPEN','ESCALATED');
+CREATE INDEX lab_critical_open_idx ON lab_critical_notifications(tenant_id, facility_id, created_at) WHERE status = 'OPEN';
 CREATE INDEX lab_critical_due_idx ON lab_critical_notifications(tenant_id, facility_id, due_at) WHERE status = 'OPEN' AND due_at IS NOT NULL;
 ALTER TABLE lab_critical_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE lab_critical_notifications FORCE ROW LEVEL SECURITY;
@@ -60,8 +60,11 @@ BEGIN
     ROW(OLD.tenant_id,OLD.facility_id,OLD.notification_id,OLD.result_id,OLD.order_id,OLD.patient_id,OLD.recipient_id,OLD.interpretation,OLD.created_at,OLD.timer_config_id,OLD.timer_seconds,OLD.escalate_to_role_code,OLD.due_at) THEN
   RAISE EXCEPTION 'notification content is immutable' USING ERRCODE = '23514';
  END IF;
- IF NOT ((OLD.status,NEW.status) IN (('OPEN','ESCALATED'),('OPEN','ACKNOWLEDGED'),('OPEN','ACKNOWLEDGED_BY_TIMEOUT'),('ESCALATED','ACKNOWLEDGED'),('ESCALATED','ACKNOWLEDGED_BY_TIMEOUT'))) THEN
+ IF NOT ((OLD.status,NEW.status) IN (('OPEN','OPEN'),('OPEN','ACKNOWLEDGED'))) THEN
   RAISE EXCEPTION 'invalid notification transition % -> %', OLD.status, NEW.status USING ERRCODE = '23514';
+ END IF;
+ IF OLD.status = 'OPEN' AND NEW.status = 'OPEN' AND (OLD.escalated_at IS NOT NULL OR NEW.escalated_at IS NULL) THEN
+  RAISE EXCEPTION 'an OPEN notification may only record its escalation once' USING ERRCODE = '23514';
  END IF;
  IF NEW.version <> OLD.version + 1 THEN RAISE EXCEPTION 'notification version must advance by one' USING ERRCODE = '23514'; END IF;
  IF OLD.escalated_at IS NOT NULL AND NEW.escalated_at IS DISTINCT FROM OLD.escalated_at THEN RAISE EXCEPTION 'escalation facts are final' USING ERRCODE = '23514'; END IF;

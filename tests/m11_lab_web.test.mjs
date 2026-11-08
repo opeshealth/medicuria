@@ -36,7 +36,7 @@ test("the laboratory BFF allows exactly the documented routes", () => {
   assert.equal(lab.upstreamRoute(concrete),path.replaceAll("{id}",ID).replace("{kind}","TEST").replace("{status}","REQUESTED"));
  }
  assert.equal(gets,10);
- assert.equal(posts,20);
+ assert.equal(posts,19);
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
  }
@@ -61,8 +61,8 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  // no clinical vocabulary, unit, range or threshold literal
  for (const word of ["mmol","mg/dL","g/L","potassium","glucose","haemoglobin","hemoglobin","creatinine","sodium","LOINC"]) assert.ok(!ui.toLowerCase().includes(word.toLowerCase()), word);
  assert.ok(ui.includes("NOT EVALUATED")&&ui.includes("NON ÉVALUÉ")&&ui.includes("NOT CONFIGURED")&&ui.includes("NON CONFIGURÉ"));
- // timeouts are never presented as clinical acknowledgement
- assert.ok(ui.includes("A timeout is not a clinical acknowledgement")&&ui.includes("Une expiration n'est pas un accusé clinique"));
+ // time alone never closes a critical result: no timeout action exists in the screens
+ assert.ok(ui.includes("Time alone never closes a critical result")&&ui.includes("Le temps seul ne clôt jamais")&&!ui.includes("/timeout"));
  // label printing and analyzer binding are not faked
  assert.ok(ui.includes("P03")&&!/analyzer\s*:/i.test(ui));
 });

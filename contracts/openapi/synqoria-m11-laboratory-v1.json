@@ -1862,80 +1862,6 @@
     }
    }
   },
-  "/api/v1/clinical/lab/critical/{id}/timeout": {
-   "post": {
-    "operationId": "closeCriticalByTimeout",
-    "summary": "Close as ACKNOWLEDGED_BY_TIMEOUT; refused unless a timer was configured and has elapsed",
-    "x-required-capability": "lab:critical_sweep",
-    "x-outbox-events": [
-     "lab.critical.timed_out"
-    ],
-    "security": [
-     {
-      "bearerAuth": []
-     }
-    ],
-    "responses": {
-     "400": {
-      "description": "Malformed request, unknown or duplicate member, or caller-supplied scope header/field"
-     },
-     "401": {
-      "description": "Authentication required"
-     },
-     "403": {
-      "description": "Missing capability, separation-of-duties or qualification refusal"
-     },
-     "404": {
-      "description": "Not found in the scope of the verified caller"
-     },
-     "409": {
-      "description": "State conflict, lost race, replay with a different body, or maker-checker refusal"
-     },
-     "422": {
-      "description": "Refused by governed configuration (including configuration_empty) or by validation"
-     },
-     "503": {
-      "description": "module_not_authorized (disabled build) or unavailable (fail closed)"
-     },
-     "201": {
-      "description": "Created; 200 with replay=true when the command id was already applied"
-     },
-     "415": {
-      "description": "Content-Type must be application/json"
-     }
-    },
-    "parameters": [
-     {
-      "name": "id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-         "commandId"
-        ],
-        "properties": {
-         "commandId": {
-          "type": "string",
-          "format": "uuid"
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/v1/clinical/lab/orders/{id}/report": {
    "post": {
     "operationId": "releaseLabReport",
@@ -2230,7 +2156,7 @@
   "/api/v1/clinical/lab/critical/sweep": {
    "post": {
     "operationId": "sweepCriticalEscalations",
-    "summary": "Escalate notifications whose configured timer has elapsed (no timer = never)",
+    "summary": "Record the escalation (outbox event) of notifications whose configured timer has elapsed; they stay OPEN and unacknowledged (no timer = never)",
     "x-required-capability": "lab:critical_sweep",
     "x-outbox-events": [
      "lab.critical.escalated"
