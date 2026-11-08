@@ -30,7 +30,7 @@ public class SchedulingApplication {
  }
  public static final Set<String> PERMISSIONS=Set.of("m02:read","m02:resource_write","m02:slot_publish",
   "m02:book","m02:confirm","m02:arrive","m02:fulfil","m02:cancel",
-  "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept");
+  "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept","m02:link");
  public static final class Denied extends RuntimeException{
   public final String code;public Denied(String code){super(code);this.code=code;}
  }

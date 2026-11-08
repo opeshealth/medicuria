@@ -160,6 +160,53 @@ public class SchedulingStore {
    return out;
   });
  }
+
+ public record LinkRequest(UUID encounterRef,UUID referralRef){}
+ /** Open, future, unbooked slots of one ACTIVE resource inside a bounded window, earliest first. */
+ public Map<String,Object> availability(Actor a,UUID resourceId,Instant from,Instant to,int limit){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
+  return scoped(a,()->{
+   var resource=row(a,"resources",resourceId);
+   if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
+   var slots=jdbc.queryForList("SELECT s.id,s.starts_at,s.ends_at FROM synqoria_schedule.slots s WHERE s.cell_id=? AND s.facility_id=? AND s.resource_id=? "+
+    "AND s.status='OPEN' AND s.starts_at>clock_timestamp() AND s.starts_at>=? AND s.starts_at<? "+
+    "AND NOT EXISTS(SELECT 1 FROM synqoria_schedule.appointments p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.slot_id=s.id AND p.status IN('REQUESTED','CONFIRMED','ARRIVED')) "+
+    "ORDER BY s.starts_at,s.id LIMIT ?",a.cell(),a.facility(),resourceId,java.sql.Timestamp.from(from),java.sql.Timestamp.from(to),limit);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var s:slots){Map<String,Object> m=new LinkedHashMap<>();m.put("slotId",str(s.get("id")));m.put("startsAt",((Timestamp)s.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)s.get("ends_at")).toInstant().toString());items.add(m);}
+   Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("resourceCode",str(resource.get("resource_code")));out.put("slots",items);
+   return out;
+  });
+ }
+ /** Binds the appointment once to the encounter created at check-in and/or the originating referral (opaque ids). */
+ public Reply link(Actor a,UUID key,UUID id,LinkRequest req){
+  a.require("m02:link");
+  if(req==null||(req.encounterRef()==null&&req.referralRef()==null))throw new Denied("invalid_link");
+  return command(a,key,"LINK",List.of(id,req),()->{
+   var appointment=row(a,"appointments",id);
+   if(Set.of("CANCELLED","NO_SHOW").contains(str(appointment.get("status"))))throw new Denied("appointment_closed");
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_links WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id).isEmpty())
+    throw new Denied("already_linked");
+   if(req.encounterRef()!=null&&!Set.of("ARRIVED","FULFILLED").contains(str(appointment.get("status"))))throw new Denied("encounter_requires_arrival");
+   jdbc.update("INSERT INTO synqoria_schedule.appointment_links(cell_id,facility_id,appointment_id,encounter_ref,referral_ref,linked_by) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,req.encounterRef(),req.referralRef(),a.id());
+   audit(a,key,"APPOINTMENT",id,"LINKED",((Number)appointment.get("version")).longValue());
+   return new Reply(201,Map.of("id",id.toString(),"linked",true));
+  });
+ }
+ public Map<String,Object> links(Actor a,UUID id){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT encounter_ref,referral_ref,linked_at FROM synqoria_schedule.appointment_links WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   var m=rows.get(0);Map<String,Object> out=new LinkedHashMap<>();
+   out.put("encounterRef",m.get("encounter_ref")==null?null:str(m.get("encounter_ref")));
+   out.put("referralRef",m.get("referral_ref")==null?null:str(m.get("referral_ref")));
+   out.put("linkedAt",str(m.get("linked_at")));
+   return out;
+  });
+ }
  public Reply resource(Actor a,UUID key,Resource req){
   a.require("m02:resource_write");
   if(req==null)throw new Denied("invalid_resource");
