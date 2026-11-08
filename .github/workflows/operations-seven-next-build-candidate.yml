@@ -2,7 +2,12 @@ name: SYNQORIA seven modules actual Next build candidate
 on:
   push:
     branches:
-      - work/seven-operations-real-workflows-2026-11-06
+      - main
+  pull_request:
+    paths:
+      - 'services/operations-core/**'
+      - 'apps/web/**'
+      - '.github/workflows/operations-seven-next-build-candidate.yml'
 permissions:
   contents: read
 jobs:

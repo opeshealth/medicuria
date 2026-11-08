@@ -2,7 +2,7 @@ name: SYNQORIA M24 HR and payroll CI (engineering evidence, not legal or payroll
 on:
   push:
     branches:
-      - work/claude-m24-hr-payroll-2026-11-07
+      - main
     paths:
       - 'services/hr-payroll-core/**'
       - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
@@ -20,6 +20,10 @@ on:
       - 'contracts/openapi/synqoria-m24-hr-v1.yaml'
       - 'apps/web/components/hr/**'
       - 'apps/web/lib/hr/**'
+      - 'apps/web/app/workforce/hr/**'
+      - 'apps/web/app/api/hr/**'
+      - 'tests/test_m24_openapi_contract.py'
+      - 'tools/gen_m24_openapi.py'
       - 'tests/m24_hr_frontend.test.mjs'
       - '.github/workflows/m24-hr-ci.yml'
 permissions:

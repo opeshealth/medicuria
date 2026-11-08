@@ -1,0 +1,27 @@
+name: Operations web contract tests (M22 stock class, M23 detail, M25 dispatch, proxy slots)
+# These four node test files existed on main but were referenced by no workflow.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'tests/m22_stock_class_parity.test.mjs'
+      - 'tests/m23_detail_screens.test.mjs'
+      - 'tests/m25_dispatch_board_frontend.test.mjs'
+      - 'tests/ops_proxy_extension_slots.test.mjs'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/domain/StockClassGuard.java'
+      - '.github/workflows/ops-web-contract-tests.yml'
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: node --test tests/m22_stock_class_parity.test.mjs tests/m23_detail_screens.test.mjs tests/m25_dispatch_board_frontend.test.mjs tests/ops_proxy_extension_slots.test.mjs

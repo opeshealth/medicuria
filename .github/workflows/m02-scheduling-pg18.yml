@@ -2,7 +2,7 @@ name: M02 booking Java25/27 PostgreSQL18.6 integration
 on:
   push:
     branches:
-      - work/chatgpt-m02-appointments-2026-11-07
+      - main
   pull_request:
     paths:
       - 'services/scheduling-core/**'
