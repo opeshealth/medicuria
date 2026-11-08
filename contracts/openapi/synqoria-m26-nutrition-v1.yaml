@@ -151,6 +151,20 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Invalid'}
+  /orders/expiry-sweep:
+    post:
+      tags: [Orders]
+      operationId: sweepExpiredOrders
+      summary: Persist EXPIRED for APPROVED orders whose effective window has ended (m26:order_expire)
+      description: Operations/scheduler identity, not a clinical decision. Fenced (row claims with SKIP LOCKED) and idempotent; every expiry writes one audit event and one outbox event `m26.order.expire` and holds undelivered meals (`ORDER_EXPIRED`). Read-time evaluation (`DIET_EXPIRED`) is unchanged and remains fail-closed whether or not a sweep has run. At most `limit` (default 100, max 500) orders per call; `remaining` reports how many are still due.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: false, properties: {limit: {type: integer, minimum: 1, maximum: 500}}}}}}
+      responses:
+        '200': {description: Sweep result, content: {application/json: {schema: {type: object, required: [expired, orderIds, remaining], properties: {expired: {type: integer}, orderIds: {type: array, items: {type: string, format: uuid}}, remaining: {type: integer}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Invalid'}
   /orders/{orderId}:
     get:
       tags: [Orders]
@@ -218,6 +232,30 @@ paths:
       parameters: [{$ref: '#/components/parameters/OrderId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Transition'}}}}
       responses: *orderTransitionResponses
+  /print/orders/{orderId}:
+    get:
+      tags: [Print]
+      operationId: getOrderPrintModel
+      summary: Data model for print template HT-REH-001 (data only; m26:order_read)
+      description: Never issues a document. The template is BLANK_SPECIMEN_UNAPPROVED, so the model is always `watermark` SAMPLE_ONLY and `issuable` false with explicit blockers; the web issuance gate stays authoritative. Fields M26 does not hold are `value` null, `source` NOT_HELD_BY_M26.
+      parameters: [{$ref: '#/components/parameters/OrderId'}]
+      responses:
+        '200': {description: Print data model, content: {application/json: {schema: {$ref: '#/components/schemas/PrintModel'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /print/trays/{trayId}:
+    get:
+      tags: [Print]
+      operationId: getTrayPrintModel
+      summary: Data model for print template HT-REH-002 (data only; m26:delivery_read)
+      description: As for the order model. Includes the current time-of-use safety result (`SAFETY:` blockers) so a blocked meal is visibly blocked.
+      parameters: [{$ref: '#/components/parameters/TrayId'}]
+      responses:
+        '200': {description: Print data model, content: {application/json: {schema: {$ref: '#/components/schemas/PrintModel'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /batches:
     get:
       tags: [Production]
@@ -555,6 +593,35 @@ components:
         expectedVersion: {type: integer, minimum: 1}
         reason: {type: string, minLength: 1, maxLength: 300}
         content: {$ref: '#/components/schemas/OrderRequest'}
+    PrintModel:
+      type: object
+      required: [templateId, templateStatus, watermark, issuable, blockers, sections]
+      properties:
+        templateId: {type: string, enum: [HT-REH-001, HT-REH-002]}
+        templateName: {type: string}
+        templateStatus: {type: string, enum: [BLANK_SPECIMEN_UNAPPROVED]}
+        watermark: {type: string, enum: [SAMPLE_ONLY]}
+        issuable: {type: boolean, enum: [false]}
+        blockers: {type: array, items: {type: string}}
+        orderId: {type: string, format: uuid}
+        trayId: {type: string, format: uuid}
+        sections:
+          type: array
+          items:
+            type: object
+            required: [id, heading, fields]
+            properties:
+              id: {type: string}
+              heading: {type: string}
+              fields:
+                type: array
+                items:
+                  type: object
+                  required: [label, value, source]
+                  properties:
+                    label: {type: string}
+                    value: {nullable: true}
+                    source: {type: string}
     Transition:
       type: object
       additionalProperties: false
@@ -769,5 +836,5 @@ components:
         resolvedBy: {type: [string, 'null'], format: uuid}
         version: {type: integer, minimum: 1}
 x-permissions:
-  vocabulary: [m26:worklist_read, m26:order_read, m26:order_prescribe, m26:order_amend, m26:order_approve, m26:order_cancel, m26:order_revoke, m26:plan_manage, m26:plan_release, m26:prep_record, m26:dispatch_approve, m26:subst_propose, m26:subst_decide, m26:delivery_read, m26:delivery_record, m26:ack_record, m26:incident_escalate, m26:incident_resolve, m26:clinical_feed]
+  vocabulary: [m26:worklist_read, m26:order_read, m26:order_prescribe, m26:order_amend, m26:order_approve, m26:order_cancel, m26:order_revoke, m26:plan_manage, m26:plan_release, m26:prep_record, m26:dispatch_approve, m26:subst_propose, m26:subst_decide, m26:delivery_read, m26:delivery_record, m26:ack_record, m26:incident_escalate, m26:incident_resolve, m26:clinical_feed, m26:order_expire]
   clinical-only: [m26:order_prescribe, m26:order_amend, m26:order_approve, m26:order_revoke, m26:subst_decide]
