@@ -97,7 +97,7 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","stale_placement_epoch","not_qualified","incompatible_release","evidence_mismatch","verification_failed","irreversible","rollout_stopped","integrity_violation","lag_too_high","route_in_migration","stage_not_open","stage_incomplete","health_gate_failed","qualification_incomplete","migration_in_progress","residency_violation"->HttpStatus.CONFLICT;
+    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","cell_not_configurable","stale_placement_epoch","not_qualified","incompatible_release","evidence_mismatch","verification_failed","irreversible","rollout_stopped","integrity_violation","lag_too_high","route_in_migration","stage_not_open","stage_incomplete","health_gate_failed","qualification_incomplete","migration_in_progress","residency_violation"->HttpStatus.CONFLICT;
     case "route_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;

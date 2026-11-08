@@ -42,7 +42,7 @@ class FleetPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_fleet_runtime') THEN CREATE ROLE synqoria_fleet_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_fleet CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m39_fleet.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){for(String f:List.of("V001__m39_fleet.sql","V002__cell_config_versions.sql"))s.execute(Files.readString(Path.of("db","migration",f)));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_fleet_runtime","UTC");
@@ -392,5 +392,51 @@ class FleetPgIntegrationTest {
   assertTrue(count("SELECT count(*) FROM synqoria_fleet.audit_events")>=10);
   assertEquals(count("SELECT count(*) FROM synqoria_fleet.audit_events"),count("SELECT count(*) FROM synqoria_fleet.outbox"));
   assertEquals(0L,count("SELECT count(*) FROM synqoria_fleet.audit_events WHERE details::text ILIKE '%secret%' OR details::text ILIKE '%password%'"));
+ }
+
+ // ------------------------------------------------------------------ versioned cell configuration
+ @Test void cellConfigurationIsVersionedMakerCheckerAppendOnlyAndTenantIsolated(){
+  UUID[] a=liveCell("acme"),b=liveCell("beta");
+  Actor cm=actor(plane,unit,Set.of(),Perm.CONFIG_MANAGE,Perm.CONFIG_APPROVE,Perm.FLEET_READ);
+  Actor cc=actor(plane,unit,Set.of(),Perm.CONFIG_APPROVE,Perm.FLEET_READ);
+  Map<String,Object> cfg=Map.of("log_level","info","limits",Map.of("max_sessions",200,"strict",true));
+  assertEquals("permission_denied",code(()->fleet.createConfig(ops,k(),a[1],new FleetService.ConfigRequest(cfg,"initial config"))));
+  assertEquals("invalid_config",code(()->fleet.createConfig(cm,k(),a[1],new FleetService.ConfigRequest(Map.of("db_password","x"),"initial config"))),"secrets are references only");
+  assertEquals("invalid_config",code(()->fleet.createConfig(cm,k(),a[1],new FleetService.ConfigRequest(Map.of("list",List.of(1)),"initial config"))));
+  assertEquals("reason_required",code(()->fleet.createConfig(cm,k(),a[1],new FleetService.ConfigRequest(cfg,""))));
+  UUID cmd=k();FleetService.ConfigRequest req=new FleetService.ConfigRequest(cfg,"initial config");
+  final Map<String,Object> v1d=body(ok(fleet.createConfig(cm,cmd,a[1],req)));
+  assertEquals(id(v1d),id(body(fleet.createConfig(cm,cmd,a[1],req))),"idempotent replay");
+  assertEquals(1,((Number)v1d.get("versionNo")).intValue());
+  assertEquals("approver_must_be_independent",code(()->fleet.decideConfig(cm,k(),id(v1d),new FleetService.ConfigDecision(ver(v1d),true,null))));
+  final Map<String,Object> v1=body(ok(fleet.decideConfig(cc,k(),id(v1d),new FleetService.ConfigDecision(ver(v1d),true,null))));
+  assertEquals("APPROVED",v1.get("status"));
+  Map<String,Object> v2=body(ok(fleet.createConfig(cm,k(),a[1],new FleetService.ConfigRequest(Map.of("log_level","debug"),"raise log level"))));
+  v2=body(ok(fleet.decideConfig(cc,k(),id(v2),new FleetService.ConfigDecision(ver(v2),true,null))));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_fleet.cell_configs WHERE target_cell=? AND status='APPROVED'",a[1]));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_fleet.cell_configs WHERE target_cell=? AND status='SUPERSEDED'",a[1]));
+  // rollback is a new version carrying version 1's content; history is never rewritten
+  assertEquals("not_found",code(()->fleet.rollbackConfig(cm,k(),a[1],new FleetService.ConfigRollback(9,"restore the old one"))));
+  Map<String,Object> v3=body(ok(fleet.rollbackConfig(cm,k(),a[1],new FleetService.ConfigRollback(1,"restore the old one"))));
+  assertEquals(3,((Number)v3.get("versionNo")).intValue());assertEquals(1,((Number)v3.get("basedOnVersion")).intValue());
+  assertEquals(v1.get("configHash"),v3.get("configHash"));
+  v3=body(ok(fleet.decideConfig(cc,k(),id(v3),new FleetService.ConfigDecision(ver(v3),true,null))));
+  assertEquals(3,fleet.configs(cm,a[1]).size());
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_fleet.cell_configs SET config='{\"x\":1}'::jsonb WHERE target_cell=? AND version_no=1",a[1]));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_fleet.cell_configs WHERE target_cell=?",a[1]));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_fleet.cell_configs SET status='DRAFT' WHERE target_cell=? AND version_no=1",a[1]));
+  // upgrade fence: no configuration changes while the cell is draining / migrating / fenced
+  Map<String,Object> cellB=fleet.cell(ops,b[1]);
+  ok(fleet.transition(ops,k(),b[1],new FleetService.Transition(ver(cellB),"DRAINING","drain before upgrade")));
+  assertEquals("cell_not_configurable",code(()->fleet.createConfig(cm,k(),b[1],new FleetService.ConfigRequest(cfg,"change during drain"))));
+  // tenant isolation: a tenant-scoped operator cannot read, create or approve another tenant's configuration
+  Actor scoped=actor(plane,unit,Set.of(a[0]),Perm.CONFIG_MANAGE,Perm.CONFIG_APPROVE,Perm.FLEET_READ);
+  assertEquals("not_found",code(()->fleet.configs(scoped,b[1])));
+  assertEquals("not_found",code(()->fleet.createConfig(scoped,k(),b[1],new FleetService.ConfigRequest(cfg,"cross tenant attempt"))));
+  assertEquals(3,fleet.configs(scoped,a[1]).size());
+  Actor otherPlane=actor(UUID.randomUUID(),UUID.randomUUID(),Set.of(),Perm.FLEET_READ);
+  assertEquals("not_found",code(()->fleet.configs(otherPlane,a[1])));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_fleet.audit_events e LEFT JOIN synqoria_fleet.outbox o USING(event_id) WHERE o.event_id IS NULL"));
+  assertEquals(1L,count("SELECT count(*) FROM pg_class WHERE relname='cell_configs' AND relrowsecurity AND relforcerowsecurity"));
  }
 }
