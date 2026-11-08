@@ -503,6 +503,73 @@ public final class MaintenanceService {
    return Map.of("costId",id.toString(),"posted",false);
   }));
  }
+
+ // ---------------------------------------------------------------- spare parts / materials (reference only; M22 owns stock)
+ public record PartUsageRequest(String partRef,String lotRef,java.math.BigDecimal quantity,String unit,String stockMovementRef,UUID commandId){}
+ /** Records parts used on an UNVERIFIED work order. No stock is decremented here; the optional M22 movement ref is stored, not trusted. */
+ public Map<String,Object> addPartUsage(OperationWorkflow.Actor a,UUID workOrderId,PartUsageRequest r){
+  a.require("m23:pm_record");need(workOrderId);
+  String part=MaintenanceRules.requireRef(r.partRef()),lot=r.lotRef()==null?"-":MaintenanceRules.requireRef(r.lotRef());
+  String move=r.stockMovementRef()==null?null:MaintenanceRules.requireRef(r.stockMovementRef());
+  if(r.quantity()==null||r.quantity().signum()<=0||r.quantity().compareTo(java.math.BigDecimal.valueOf(1_000_000))>0||r.quantity().scale()>3)throw new WorkflowViolation("invalid_quantity");
+  if(r.unit()==null||!r.unit().matches("[A-Za-z0-9._-]{1,16}"))throw new WorkflowViolation("invalid_unit");
+  return store.scoped(a,()->command(a,r.commandId(),"PART|"+workOrderId+"|"+part+"|"+lot+"|"+r.quantity().toPlainString()+"|"+r.unit()+"|"+move,()->{
+   Asset wo=workOrderSubject(a,workOrderId);
+   if("WORK_VERIFIED".equals(wo.status()))throw new WorkflowViolation("work_order_closed");
+   UUID id=UUID.randomUUID();
+   try{jdbc.update("INSERT INTO synqoria_operations.pm_parts_usage(usage_id,cell_id,facility_id,work_order_ref,part_ref,lot_ref,quantity,unit,stock_movement_ref,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
+     id,a.cell(),a.facility(),workOrderId,part,lot,r.quantity(),r.unit(),move,a.actor());}
+   catch(DataIntegrityViolationException e){throw new WorkflowViolation("part_already_recorded");}
+   audit(a,wo,"PM_PART_USAGE_RECORDED",r.commandId(),Map.of("usageId",id.toString(),"quantity",r.quantity().toPlainString(),"unit",r.unit(),"stockDecremented",false));
+   return Map.of("usageId",id.toString(),"stockDecremented",false);
+  }));
+ }
+ public List<Map<String,Object>> partsUsed(OperationWorkflow.Actor a,UUID workOrderId,int limit){
+  a.require("m23:read");need(workOrderId);limit(limit,200);
+  return store.scoped(a,()->{
+   requireWorkOrder(a,workOrderId);
+   return jdbc.queryForList("SELECT usage_id,part_ref,lot_ref,quantity,unit,stock_movement_ref,recorded_at FROM synqoria_operations.pm_parts_usage "+
+    "WHERE cell_id=? AND facility_id=? AND work_order_ref=? ORDER BY recorded_at,usage_id LIMIT ?",a.cell(),a.facility(),workOrderId,limit);
+  });
+ }
+
+ // ---------------------------------------------------------------- availability and lifecycle reporting (derived from the audit ledger)
+ /**
+  * Uptime/downtime per asset in [from,to]: time in ACTIVE vs MAINTENANCE, derived only from recorded status audit events.
+  * Other states (not yet commissioned, retired) are excluded from the denominator. An asset with no in-service time reports null availability.
+  */
+ public List<Map<String,Object>> availability(OperationWorkflow.Actor a,Instant from,Instant to,int limit){
+  a.require("m23:read");limit(limit,200);
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>366)throw new WorkflowViolation("invalid_range");
+  Instant end=to.isAfter(clock.instant())?clock.instant():to;
+  if(!end.isAfter(from))throw new WorkflowViolation("invalid_range");
+  java.sql.Timestamp f=java.sql.Timestamp.from(from),e=java.sql.Timestamp.from(end);
+  return store.scoped(a,()->{
+   List<Map<String,Object>> rows=jdbc.queryForList("WITH ev AS (SELECT x.item_id,x.to_status,x.occurred_at AS s,"+
+    "lead(x.occurred_at) OVER (PARTITION BY x.item_id ORDER BY x.occurred_at,x.event_id) AS e FROM synqoria_operations.audit_events x "+
+    "WHERE x.cell_id=? AND x.facility_id=? AND x.module_id='M23' AND x.occurred_at<?), "+
+    "clip AS (SELECT item_id,to_status,greatest(s,?::timestamptz) AS cs,least(coalesce(e,?::timestamptz),?::timestamptz) AS ce FROM ev) "+
+    "SELECT i.id AS asset_id,i.status AS current_status,i.fields->>'title' AS title,i.fields->>'safetyClass' AS safety_class,"+
+    "coalesce(sum(extract(epoch FROM c.ce-c.cs)) FILTER (WHERE c.to_status='ACTIVE' AND c.ce>c.cs),0)::bigint AS uptime_seconds,"+
+    "coalesce(sum(extract(epoch FROM c.ce-c.cs)) FILTER (WHERE c.to_status='MAINTENANCE' AND c.ce>c.cs),0)::bigint AS downtime_seconds "+
+    "FROM synqoria_operations.items i LEFT JOIN clip c ON c.item_id=i.id WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M23' AND i.record_type='ASSET' "+
+    "GROUP BY i.id,i.status,i.fields ORDER BY i.id LIMIT ?",a.cell(),a.facility(),e,f,e,e,a.cell(),a.facility(),limit);
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(Map<String,Object> r:rows){
+    long up=((Number)r.get("uptime_seconds")).longValue(),down=((Number)r.get("downtime_seconds")).longValue();
+    Map<String,Object> m=new LinkedHashMap<>(r);
+    m.put("availability",up+down==0?null:Math.round(10000.0*up/(up+down))/100.0);
+    out.add(m);
+   }
+   return out;
+  });
+ }
+ /** Asset counts by lifecycle state and safety class; bounded and facility-scoped. */
+ public List<Map<String,Object>> lifecycleSummary(OperationWorkflow.Actor a){
+  a.require("m23:read");
+  return store.scoped(a,()->jdbc.queryForList("SELECT status,coalesce(fields->>'safetyClass','UNSPECIFIED') AS safety_class,count(*) AS assets "+
+   "FROM synqoria_operations.items WHERE cell_id=? AND facility_id=? AND module_id='M23' AND record_type='ASSET' GROUP BY 1,2 ORDER BY 1,2",a.cell(),a.facility()));
+ }
  private void requireWorkOrder(OperationWorkflow.Actor a,UUID id){
   Long n=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.items WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M23' AND record_type='WORK_ORDER'",Long.class,a.cell(),a.facility(),id);
   if(n==null||n!=1)throw new WorkflowViolation("not_found");
