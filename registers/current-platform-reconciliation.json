@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:43:05+00:00",
-  "mainShaInspected": "fbdac97d08e6c6330f1c7134fe4a8c1d119bdbd9",
+  "generatedAtUtc": "2026-11-08T02:45:30+00:00",
+  "mainShaInspected": "62822519bfcf23e25b6955a02f313b130c93b2b8",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 4
   },
   "activeWork": {
     "claude": {
@@ -235,18 +235,26 @@
       "draft": false
     },
     {
-      "number": 166,
-      "title": "M01-S02: live provisional registration form",
-      "head": "072176e59c119dc468bee2d5f1ee947e3fabde7e",
-      "branch": "work/claude-m01-register-screen-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 168,
       "title": "M23: spare parts usage and audit-derived availability/lifecycle reports",
       "head": "bf632c31d1557f20a6767cd5832afbdf7ff1a468",
       "branch": "work/claude2-m23-completion-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 169,
+      "title": "Reconcile M23 spare-parts and lifecycle reporting onto main with V018",
+      "head": "49e0338afbcd2efedf8210a8e71450684b954be9",
+      "branch": "integration/recover-m23-parts-pr168-main-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 170,
+      "title": "M05-S03: live diagnosis and problem list",
+      "head": "8bc8547cbac4ca055ead709b935560ef85eec21a",
+      "branch": "work/claude-m05-diagnosis-screen-2026-11-08",
       "base": "main",
       "draft": false
     }
