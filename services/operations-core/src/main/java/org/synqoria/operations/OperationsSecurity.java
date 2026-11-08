@@ -26,6 +26,7 @@ public class OperationsSecurity {
       .authorizeHttpRequests(a->a
        // M37 provider callbacks authenticate by HMAC over the raw body (NotificationDeliveryApi), not by JWT
        .requestMatchers("/api/v1/operations/provider-callbacks/M37/*/*/*").permitAll()
+       .requestMatchers("/api/v1/operations/provider-callbacks/M25/*/*/*").permitAll()
        .anyRequest().authenticated())
       .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
   return http.build();
