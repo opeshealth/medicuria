@@ -21,6 +21,10 @@ public final class OperationalRules {
    case "M22:STOCK_REQUEST:FULFIL_REQUEST" -> new String[]{"issueRef"};
    case "M23:ASSET:COMMISSION" -> new String[]{"serial","locationRef","inspectionRef"};
    case "M23:ASSET:RETURN_TO_SERVICE" -> new String[]{"workOrderRef","inspectionRef"};
+   case "M23:ASSET:RETIRE" -> new String[]{"disposalRef","disposalMethod"};
+   case "M23:FACILITY_REQUEST:TRIAGE_REQUEST" -> new String[]{"requestCategory","locationRef"};
+   case "M23:FACILITY_REQUEST:ASSIGN_REQUEST" -> new String[]{"technicianRef"};
+   case "M23:FACILITY_REQUEST:RESOLVE_REQUEST" -> new String[]{"description"};
    case "M23:WORK_ORDER:OPEN_WORK" -> new String[]{"assetRef","dueAt"};
    case "M23:WORK_ORDER:ASSIGN_WORK" -> new String[]{"technicianRef"};
    case "M23:WORK_ORDER:COMPLETE_WORK" -> new String[]{"inspectionRef"};
@@ -61,6 +65,7 @@ public final class OperationalRules {
     throw new WorkflowViolation("invalid_document_digest");
   }
   if(module.equals("M23")&&type.equals("ASSET"))MaintenanceRules.validateAssetMetadata(values);
+  if(module.equals("M23"))MaintenanceRules.validateFacilityAndDisposal(values);
   if(module.equals("M22")){
    Object qty=values.get("quantity");
    if(qty instanceof Number n && (n.longValue()<1||n.longValue()>1_000_000))
@@ -71,6 +76,7 @@ public final class OperationalRules {
   if(!(fields.get("title") instanceof String title)||title.isBlank())
    throw new WorkflowViolation("title_required");
   if(module.equals("M23")&&type.equals("ASSET"))MaintenanceRules.validateAssetMetadata(fields);
+  if(module.equals("M23"))MaintenanceRules.validateFacilityAndDisposal(fields);
   if(module.equals("M31")&&type.equals("DOCUMENT")&&fields.containsKey("signatureRef"))
    throw new WorkflowViolation("signature_cannot_be_client_declared");
  }
