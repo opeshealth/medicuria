@@ -1,0 +1,22 @@
+server:
+  port: ${SYNQORIA_SPECIALTY_PORT:8117}
+  error:
+    include-message: never
+spring:
+  application:
+    name: synqoria-specialty-core
+  datasource:
+    url: ${SYNQORIA_SPECIALTY_JDBC_URL}
+    username: ${SYNQORIA_SPECIALTY_DB_USERNAME}
+    password: ${SYNQORIA_SPECIALTY_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+  sql:
+    init:
+      mode: never
+synqoria:
+  specialty:
+    issuer: ${SYNQORIA_SPECIALTY_OIDC_ISSUER}
+    audience: ${SYNQORIA_SPECIALTY_OIDC_AUDIENCE}
+    role: ${SYNQORIA_SPECIALTY_DB_RUNTIME_ROLE:synqoria_specialty_runtime}
