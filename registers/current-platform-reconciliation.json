@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:37:04+00:00",
-  "mainShaInspected": "52901abf5e9e135fcec56e790674f4fba9025b2e",
+  "generatedAtUtc": "2026-11-08T10:39:25+00:00",
+  "mainShaInspected": "7cb18464042d3e2c55b31a9525d64256f27f1bba",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 23
+    "openPrs": 20
   },
   "activeWork": {
     "claude": {
@@ -299,14 +299,6 @@
       "draft": false
     },
     {
-      "number": 298,
-      "title": "test(audit): collect M23/M24/M26 contract tests, fix M22 contract drift, wire M21/M22 parity",
-      "head": "c5ea859dc919e08eec28b2e993f96447f4141d8f",
-      "branch": "audit/pr1-contract-tests-collected",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 300,
       "title": "M33: break-glass audit reader + S07 audit panel (stacked on #281)",
       "head": "0554dc75251c79a58c7d01f25b5ff66d17a2d184",
@@ -349,7 +341,7 @@
     {
       "number": 311,
       "title": "ci(browser): restore live 19-screen/57-viewport engineering checks for current PRs and main",
-      "head": "5814c3a69a5f2c7b34634aa92717b78432f1ae07",
+      "head": "9b02a492fdf41e747229518203b32302396345ac",
       "branch": "integration/real-clinical-browser-ci-2026-11-08",
       "base": "main",
       "draft": false
@@ -384,22 +376,6 @@
       "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 318,
-      "title": "ci: fail on duplicate migration version prefixes",
-      "head": "44bc5b527f395d66580d959827e316623b787824",
-      "branch": "w/migration-dup-check",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 319,
-      "title": "integration: reconcile PR #298 OpenAPI contracts and revived CI without overwriting M26 evidence",
-      "head": "7401cfbe7fa8257cc633101e191a4a1110ef68fd",
-      "branch": "integration/reconcile-pr298-contract-parity-2026-11-08",
-      "base": "main",
       "draft": false
     },
     {
