@@ -151,6 +151,10 @@ public class Api {
  public ResponseEntity<Object> activate(@RequestHeader(value=K,required=false)String k,@RequestBody ActivationService.ActivateRequest b,@AuthenticationPrincipal Jwt j){
   return out(activations.activate(actor(j),key(k),req(b)));
  }
+ @PostMapping("/activations/expiry-sweep")
+ public ResponseEntity<Object> expirySweep(@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){
+  return out(activations.expirySweep(actor(j),key(k)));
+ }
  @PostMapping("/activations/{id}/rollback")
  public ResponseEntity<Object> rollback(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody ActivationService.RollbackRequest b,@AuthenticationPrincipal Jwt j){
   return out(activations.rollback(actor(j),key(k),id,req(b)));

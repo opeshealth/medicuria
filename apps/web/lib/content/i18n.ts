@@ -129,6 +129,8 @@ const en = {
  "ap.approvals": "Approvals", "ap.revoke": "Revoke approval", "ap.revokeReason": "Reason for revocation", "ap.expires": "Expires", "ap.revoked": "Revoked", "ap.select": "Select a package.",
  "ap.stepNote": "Approval needs one clinical and one policy sign-off from different people other than the author.", "ap.noReport": "No validation has been run yet.",
  // S05
+ "ap.retire": "Retire package version", "ap.retireReason": "Reason for retirement", "ap.retireConfirm": "Retire this approved version? Any live activation ends and this cannot be undone.", "ap.retiredDone": "Package version retired.",
+ "ac.sweep": "Run expiry sweep", "ac.sweepConfirm": "End live content whose approval has expired? Nothing is approved or re-activated.", "ac.sweepDone": "Expiry sweep complete: {count} activation(s) ended.",
  "ac.title": "Content activation and rollback",
  "ac.intro": "Check the impact, then activate approved content for this facility. Activation is atomic and exclusive; rollback re-pins the previous version, and nothing changes if it is no longer eligible.",
  "ac.active": "In force at this facility", "ac.history": "Activation history", "ac.candidate": "Activate content", "ac.type": "Content type", "ac.subject": "Content version ID",
@@ -259,6 +261,8 @@ const fr: Record<Key, string> = {
  "ap.decision": "Décision", "ap.approve": "Approuver", "ap.reject": "Refuser", "ap.validFor": "Approbation valable (jours)", "ap.record": "Enregistrer la décision",
  "ap.approvals": "Approbations", "ap.revoke": "Révoquer l’approbation", "ap.revokeReason": "Motif de la révocation", "ap.expires": "Expire", "ap.revoked": "Révoquée", "ap.select": "Sélectionnez un paquet.",
  "ap.stepNote": "L’approbation exige une validation clinique et une validation de politique, par deux personnes différentes autres que l’auteur.", "ap.noReport": "Aucune validation n’a encore été lancée.",
+ "ap.retire": "Retirer la version du paquet", "ap.retireReason": "Motif du retrait", "ap.retireConfirm": "Retirer cette version approuvée ? Toute activation en cours prend fin et l’action est irréversible.", "ap.retiredDone": "Version du paquet retirée.",
+ "ac.sweep": "Lancer le balayage des expirations", "ac.sweepConfirm": "Mettre fin au contenu dont l’approbation a expiré ? Rien n’est approuvé ni réactivé.", "ac.sweepDone": "Balayage terminé : {count} activation(s) terminée(s).",
  "ac.title": "Activation et retour arrière du contenu",
  "ac.intro": "Vérifiez l’impact, puis activez le contenu approuvé pour cet établissement. L’activation est atomique et exclusive ; le retour arrière restaure la version précédente, et rien ne change si elle n’est plus éligible.",
  "ac.active": "En vigueur dans cet établissement", "ac.history": "Historique des activations", "ac.candidate": "Activer un contenu", "ac.type": "Type de contenu", "ac.subject": "ID de la version du contenu",

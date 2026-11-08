@@ -161,3 +161,17 @@ test("every control is wired or disabled with a visible reason; no dead links", 
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
 });
+
+test("retire and expiry-sweep are allow-listed only as POST and have EN/FR text and confirmation", () => {
+ assert.equal(policy.isAllowed("POST", `packages/${U}/retire`), true);
+ assert.equal(policy.isAllowed("GET", `packages/${U}/retire`), false);
+ assert.equal(policy.isAllowed("POST", "activations/expiry-sweep"), true);
+ assert.equal(policy.isAllowed("GET", "activations/expiry-sweep"), false);
+ assert.equal(policy.isAllowed("POST", `packages/${U}/approve`), false);
+ for (const k of ["ap.retire", "ap.retireReason", "ap.retireConfirm", "ac.sweep", "ac.sweepConfirm", "ac.sweepDone"]) {
+  assert.ok(i18n.dictionaries.en[k] && i18n.dictionaries.fr[k] && i18n.dictionaries.fr[k] !== i18n.dictionaries.en[k], k);
+ }
+ assert.ok(read("components/content/Approvals.tsx").includes("packages/${p.id}/retire"));
+ assert.ok(read("components/content/Approvals.tsx").includes("ap.retireConfirm"));
+ assert.ok(read("components/content/Activation.tsx").includes("window.confirm"));
+});
