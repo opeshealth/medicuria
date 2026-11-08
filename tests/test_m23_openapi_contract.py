@@ -100,7 +100,13 @@ for banned in ("notification_jobs", "JavaMailSender", "RestClient", "HttpClient"
 if "M23_" not in svc or "INSERT INTO synqoria_operations.outbox" not in svc:
     errors.append("escalation events must be emitted through the outbox")
 
-if errors:
-    print("\n".join("FAIL: " + e for e in errors))
-    sys.exit(1)
-print(f"M23 maintenance contract OK: {len(doc)} operations, permissions {sorted(declared)}")
+def test_contract_parity():
+    """Collected by pytest (previously the file only ran as a script, so pytest collected 0 tests)."""
+    assert not errors, "\n".join(errors)
+
+
+if __name__ == "__main__":
+    if errors:
+        print("\n".join(errors))
+        sys.exit(1)
+    print(f"M23 maintenance contract OK: {len(doc)} operations, permissions {sorted(declared)}")
