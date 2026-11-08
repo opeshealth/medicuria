@@ -59,6 +59,8 @@ public class Api {
  @PostMapping("/shifts/{id}/overtime-authorization") public ResponseEntity<Object> overtime(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){return out(time.authorizeOvertime(actor(j),key(k),id));}
  @PostMapping("/rosters/{id}/submit") public ResponseEntity<Object> rosterSubmit(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Transition b,@AuthenticationPrincipal Jwt j){return out(time.submit(actor(j),key(k),id,req(b)));}
  @PostMapping("/rosters/{id}/review") public ResponseEntity<Object> rosterReview(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Decision b,@AuthenticationPrincipal Jwt j){return out(time.review(actor(j),key(k),id,req(b)));}
+ /** Read-only shift-authority feed for downstream fail-closed consumers (e.g. operations-core WorkforceAdmission). Server clock only. */
+ @GetMapping("/shift-authority") public ResponseEntity<Map<String,Object>> shiftAuthority(@RequestParam(defaultValue="60")int horizonMinutes,@AuthenticationPrincipal Jwt j){return ok(time.shiftAuthority(actor(j),horizonMinutes));}
  @PostMapping("/rosters/{id}/revise") public ResponseEntity<Object> rosterRevise(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.Transition b,@AuthenticationPrincipal Jwt j){return out(time.revise(actor(j),key(k),id,req(b)));}
 
  // ---- S04 attendance and leave
