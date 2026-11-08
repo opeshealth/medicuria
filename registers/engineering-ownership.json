@@ -4,7 +4,7 @@
   "policy": "Ownership is exclusive per path/workstream; every job must query main, open PRs and the reconciliation report before writing. Do not convert code, screens or test counts into module completion or clinical acceptance.",
   "activeWork": {
     "claude": {
-      "status": "MEGA_600_ASSIGNED_NOT_STARTED",
+      "status": "MEGA_600_ACTIVE_20_OPEN_MODULE_PRS",
       "masterIssue": 79,
       "sourceKnownIssues": [
         80,
@@ -127,7 +127,151 @@
           "status": "merged; original post-merge Claude branch has only one old divergent documentation commit, substantively preserved"
         }
       ],
-      "requirements": "Execute #79 and the 20 child issues; one module-scoped PR per module; no self-merge; evidence before implementation, Independent Issue #71 review for 14 unknown modules; no clinical certification claims."
+      "requirements": "Execute #79 and the 20 child issues; one module-scoped PR per module; no self-merge; evidence before implementation, Independent Issue #71 review for 14 unknown modules; no clinical certification claims.",
+      "openModulePrs": [
+        {
+          "module": "M01",
+          "issue": null,
+          "pr": 100,
+          "claimed": 8,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M02",
+          "issue": null,
+          "pr": 102,
+          "claimed": 12,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M04",
+          "issue": null,
+          "pr": 103,
+          "claimed": 6,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M05",
+          "issue": null,
+          "pr": 104,
+          "claimed": 11,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M06",
+          "issue": null,
+          "pr": 105,
+          "claimed": 11,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M07",
+          "issue": null,
+          "pr": 108,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M08",
+          "issue": null,
+          "pr": 109,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M09",
+          "issue": null,
+          "pr": 110,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M10",
+          "issue": null,
+          "pr": 111,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M11",
+          "issue": null,
+          "pr": 112,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M12",
+          "issue": null,
+          "pr": 113,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M13",
+          "issue": null,
+          "pr": 114,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M14",
+          "issue": null,
+          "pr": 115,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M15",
+          "issue": null,
+          "pr": 116,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M16",
+          "issue": null,
+          "pr": 106,
+          "claimed": 9,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M17",
+          "issue": null,
+          "pr": 117,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M18",
+          "issue": null,
+          "pr": 118,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M19",
+          "issue": null,
+          "pr": 119,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M20",
+          "issue": null,
+          "pr": 120,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        },
+        {
+          "module": "M36",
+          "issue": null,
+          "pr": 121,
+          "claimed": 3,
+          "verification": "author_report_only_current_head_ci_and_fence_review_required"
+        }
+      ],
+      "newProgrammeAuthorReportedCheckpoints": 99,
+      "evidenceReminder": "PR title checkpoints are CLAUDE self-reports only; no unmerged PR checkpoint accepted. 14 UNKNOWN module source dossiers are NOT authorization to implement clinical code before independent Issue #71 reviewer."
     },
     "integrationLead": {
       "exclusiveScope": [
@@ -153,16 +297,19 @@
         75,
         76,
         77,
-        78
+        78,
+        101,
+        107,
+        122
       ],
       "futureOrder": [
-        "M39 executable data-plane Java25 edge source merged #77; production deployment/mTLS certs/P03 issuer synqoria_route_key claim/backend atomic placement epoch stream fence and two real disposable HTTPS cells remain UNVERIFIED, no hospital acceptance.",
-        "M40 encrypted artifact source #78 and real disposable PG18.6 PITR #76 are merged. Next: independent live KMS/DEK issuance and recovery, versioned offsite immutable Object Lock provider, ciphertext archive/retention, separate verifier/restore actor and WAL gap alerts. Neither source proves offsite backup readiness.",
-        "Claude M23 PR #73 merged c37a669657e3928337b8bc79ca8d18f8ff072acf after 8/8 green. M23 package #26 remains partial; no M23 rebuild, next Claude assignment requires non-overlapping explicit ownership.",
-        "Issue #71 forensic human review 14 UNKNOWN modules only from evidence, no rebuild from path searches.",
-        "M21/M22/M25/M29/M37 external supplier financial ERP, hardware barcode, GPS, remote cell apply ACK and SMS/email/push delivery not yet integrated with actual providers."
+        "M39 signed edge-to-cell proof and PostgreSQL transaction-held local epoch fence PR #107 merged; next bind into actual clinical backend security chain after mTLS/OIDC, independent signed fence-update worker and two-real-cell/multi-replica epoch switch and drain verification. No hospital production acceptance.",
+        "M40 PG18 real disposable PITR PR #76 + AES256-GCM PR #78 + S3 Object Lock emulator PR #101 + per-backup KMS data-key issue/recover PR #122 merged. Next production integration: REAL scoped IAM identities, live KMS key/rotation provider, locked offsite S3 bucket/retention, sealed receipt authoritative catalogue and authenticated WAL remote restore with witnessed timed RPO/RTO.",
+        "Claude exclusively owns M01/M02/M04/M05/M06/M16 and source-review-gated 14 clinical unknown modules under master #79, new PRs and verified counts must not be overwritten or duplicate generated.",
+        "Issue #71 independent source review remains required before 14 UNKNOWN clinical module implementations.",
+        "M21/M22/M25/M29/M37 external provider integrations remain unverified."
       ],
-      "lastCompleted": "PR #78 M40 AES-256-GCM 50.0.2 streaming authenticated encryption + restricted temp file and catalogue-scoped verified atomic restore, synthetic 12 real AEAD tests and 7 existing independent digest tests, 4/4 required workflows green, merged 48758f07941e87d0b09dc1060b272ac0c595591d. PR #77 executable M39 separate HTTPS edge mode merged 44abeea07717802a634b92c4340ca2b869aa105a, 62 Java25/PG18.6 tests and 3/3 CI passed."
+      "lastCompleted": "M40 PR #122 KMS scoped per-backup DEK GenerateDataKey and independent recovery Decrypt merged 97f4d096948aa8f11a3c2ef9a594d3ed92b9b4de; all 4 current-head CI successful, Moto KMS SDK API + real AES256-GCM synthetic roundtrip (12 new KMS tests + 12 prior AEAD + 7 digest) and existing real disposable PG18 PITR remains green. M39 PR #107 signed edge-to-cell per-request proof and transaction-held PG epoch fence merged d5b9abc6542f3cd143fff0d27de8c38d7f495fe3 (12 pure + 6 PG tests). Actual provider IAM/KMS identities, clinic cell guard install and hospital acceptance remain unverified."
     }
   },
   "verifiedClaims": {
@@ -171,12 +318,12 @@
       "scope": "Claude offline device-client source merged, signed P03 session route and Next proxy E2E CI passed. Partial 30-package claim; no live hospital issuer/deployment or clinical approval."
     },
     "M39": {
-      "pr": 77,
-      "scope": "M39 management plane #51, signed decisions #54, health #58, live fence #64, authenticated mTLS client and trusted cell registry #75; executable mutually isolated Java25 HTTPS edge runtime/controller, P03 JWT route/cell binding, third live fence, mTLS upsteam, bounded JSON 1MiB/2MiB, no redirect/failover in #77. Three required workflows green incl 62 Java25 tests. No deployed certs, IdP route claim issuer, live mTLS two-cell proof, atomic stream epoch switch, real healthcare authorization release."
+      "pr": 107,
+      "scope": "M39 signed route decision, management plane and health #51/#54/#58/#64, bounded mTLS management client + registry #75, executable Java25 edge #77, per-request HMAC256 8s proof, P03 JWT/body/path/cell/facility/epoch binding, duplicate nonce denial, cell-side transactional JDBC18.6 FOR SHARE lease and replay insert #107; new 12 pure crypto + 6 actual PostgreSQL lock/rollback/replay tests, all 3 workflows green. No live mTLS/IdP/cell backend wiring, signed cross-cell epoch worker, regional cutover or clinical acceptance."
     },
     "M40": {
-      "pr": 78,
-      "scope": "M40 reliability/core and catalogue #52, original local SHA-256 artifact integrity #55/#57, real disposable PostgreSQL18.6 physical basebackup/WAL archive/PITR SQL proof #76, streaming AES256-GCM encrypted backup and authenticated catalogue-bound atomic restore #78 (12 crypto + 7 digest tests, 4/4 CI green). No live KMS/HSM, offsite immutable bucket, backup agent identity or real hospital RPO/RTO/clinical approval."
+      "pr": 122,
+      "scope": "M40 real disposable PostgreSQL18 physical basebackup/WAL/PITR #76, authenticated AES256-GCM ciphertext and independently scoped restore #78, versioned S3 COMPLIANCE Object Lock uploader/independent verifier (Moto API) #101, per-backup AWS KMS GenerateDataKey and Decrypt sealed receipt (Moto KMS API) #122; 4/4 current-head CI green, 12 new KMS+12 AES-GCM+7 backup integrity tests. No live cloud IAM, KMS/HSM/bucket, offsite WAL restore, authenticated catalogue integration or hospital DR/RPO/RTO certification."
     },
     "M21": {
       "pr": 67,
