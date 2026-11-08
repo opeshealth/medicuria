@@ -11,7 +11,8 @@
     "M06-S05"
   ],
   "implementationProgress": [
-    "PR #275: M06-S01 capture form, M06-S02 quarantine queue and M06-S03 policy review components with strict fail-closed BFF routes (503 cell_not_integrated until a trusted clinical cell exists). Engineering evidence only: unit tests, no browser run, no live backend, no clinical review. No requirement is claimed verified."
+    "PR #275: M06-S01 capture form, M06-S02 quarantine queue and M06-S03 policy review components with strict fail-closed BFF routes (503 cell_not_integrated until a trusted clinical cell exists). Engineering evidence only: unit tests, no browser run, no live backend, no clinical review. No requirement is claimed verified.",
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): shared closed-body request parser now refuses malformed UTF-8 instead of substituting U+FFFD (PatientRegistryHttpHandler.parse; StrictRequestBodyParserSecurityTest). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
   ],
   "coverageComplete": false,
   "coverageReview": null,

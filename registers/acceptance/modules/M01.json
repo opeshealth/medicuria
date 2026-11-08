@@ -550,6 +550,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
-    "2026-11-08 audit: CI now fails if PatientLookupIndexPgIntegrationTest/PatientIdentity/Registration/RegistryHttp PG classes are skipped (tools/assert_surefire_ran.py). No product code change; statuses remain unverified."
+    "2026-11-08 audit: CI now fails if PatientLookupIndexPgIntegrationTest/PatientIdentity/Registration/RegistryHttp PG classes are skipped (tools/assert_surefire_ran.py). No product code change; statuses remain unverified.",
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): shared closed-body request parser now refuses malformed UTF-8 instead of substituting U+FFFD (PatientRegistryHttpHandler.parse; StrictRequestBodyParserSecurityTest); BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
   ]
 }
