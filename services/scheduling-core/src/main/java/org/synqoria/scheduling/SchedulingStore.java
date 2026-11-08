@@ -128,6 +128,38 @@ public class SchedulingStore {
    " WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",
    a.cell(),a.facility(),limit));
  }
+ /** Keyset (cursor) page over the same scoped collections; ordered like list(): newest first, id ascending as the tie-break. */
+ public Map<String,Object> page(Actor a,String table,int limit,String cursor){
+  a.require("m02:read");
+  if(!Set.of("resources","slots","appointments","waitlist").contains(table)||limit<1||limit>100)throw new Denied("invalid_collection");
+  String order=table.equals("slots")?"starts_at":"created_at";
+  final Timestamp after;final UUID afterId;
+  if(cursor==null||cursor.isEmpty()){after=null;afterId=null;}
+  else{
+   if(!cursor.matches("[A-Za-z0-9_-]{20,120}"))throw new Denied("invalid_cursor");
+   try{
+    String[] parts=new String(Base64.getUrlDecoder().decode(cursor),java.nio.charset.StandardCharsets.UTF_8).split("[|]");
+    if(parts.length!=3||!parts[0].equals(table))throw new Denied("invalid_cursor");
+    after=Timestamp.from(Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
+   }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Denied("invalid_cursor");}
+  }
+  return scoped(a,()->{
+   List<Map<String,Object>> rows=after==null
+    ?jdbc.queryForList("SELECT * FROM synqoria_schedule."+table+" WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",a.cell(),a.facility(),limit+1)
+    :jdbc.queryForList("SELECT * FROM synqoria_schedule."+table+" WHERE cell_id=? AND facility_id=? AND ("+order+"<? OR ("+order+"=? AND id>?)) ORDER BY "+order+" DESC,id LIMIT ?",
+      a.cell(),a.facility(),after,after,afterId,limit+1);
+   boolean more=rows.size()>limit;
+   List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("items",items);
+   if(more){
+    var last=items.get(items.size()-1);
+    String raw=table+"|"+((Timestamp)last.get(order)).toInstant()+"|"+last.get("id");
+    out.put("nextCursor",Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+   }
+   return out;
+  });
+ }
  public Reply resource(Actor a,UUID key,Resource req){
   a.require("m02:resource_write");
   if(req==null)throw new Denied("invalid_resource");

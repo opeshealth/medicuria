@@ -232,13 +232,14 @@
   {
    "id": "M02-23",
    "title": "Verify typed cursor-based scoped read endpoint(s)",
-   "status": "partial",
-   "rationale": "GET /api/v1/scheduling/{collection} is scoped and bounded (limit 1-100, closed collection set, tested) but is not cursor-based",
+   "status": "verified_new",
+   "rationale": "GET /api/v1/scheduling/{collection}/page returns keyset pages (newest first, id tie-break) with an opaque nextCursor; a 7-row walk visits every row exactly once in the same order as the plain list, forged, malformed and cross-collection cursors are refused, a cursor from another cell exposes nothing, permission and bounds are enforced (PostgreSQL tests); the operation is in the contract and its parity test",
    "evidence": [
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java"
-   ],
-   "remaining": "cursor pagination"
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java",
+    "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+   ]
   },
   {
    "id": "M02-24",
@@ -282,10 +283,11 @@
    "id": "M02-28",
    "title": "Run real Java25/Spring Boot4/PostgreSQL18.6 domain/RLS integration suite",
    "status": "verified_new",
-   "rationale": "12 PostgreSQL 18.6 integration tests (5 existing, 7 new) pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR",
+   "rationale": "13 PostgreSQL 18.6 integration tests (5 existing, 8 new) plus 5 admission unit tests pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR",
    "evidence": [
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingAdmissionTest.java",
     ".github/workflows/m02-scheduling-pg18.yml"
    ]
   },
@@ -293,11 +295,12 @@
    "id": "M02-29",
    "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
    "status": "partial",
-   "rationale": "cross-cell IDOR, permission substitution, duplicate and concurrent commands, wrong-patient and foreign proofs, illegal transitions and bounded-read abuse are tested; forged identity at the JWT decoder is not",
+   "rationale": "cross-cell IDOR, permission substitution, duplicate and concurrent commands, wrong-patient and foreign proofs, illegal transitions, bounded-read and cursor abuse are tested on PostgreSQL, and forged or malformed identity CLAIMS (bad subject, cell or facility, unknown, duplicate, empty or oversized grants, missing, expired or over-15-minute grant window, role or scope claims that must not widen grants) are refused before any database access (SchedulingAdmissionTest); token signature, issuer and audience checks belong to the Spring decoder and were not exercised",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingAdmissionTest.java"
    ],
-   "remaining": "decoder-level forged-token tests"
+   "remaining": "decoder-level signature, issuer and audience tests with a signing key"
   },
   {
    "id": "M02-30",
@@ -312,10 +315,10 @@
  ],
  "summary": {
   "gap_confirmed": 4,
-  "partial": 13,
+  "partial": 12,
   "unverified": 1,
-  "verified_new": 9,
+  "verified_new": 10,
   "verified_reused": 3
  },
- "claim": "12 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
 }
