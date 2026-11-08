@@ -70,6 +70,7 @@ final class OperationsDomainEffects {
  private static void procurement(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   switch(action){
    case "SUBMIT" -> ProcurementGuards.onSubmit(jdbc,item);
+   case "APPROVE" -> ProcurementGuards.onApprove(jdbc,item);
    case "ORDER" -> {
     UUID supplier=ref(item,"supplierRef");
     Long qualified=jdbc.queryForObject(

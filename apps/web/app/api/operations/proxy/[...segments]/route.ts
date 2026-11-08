@@ -43,6 +43,11 @@ const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|
 const m21Write=new RegExp("^M21/procurement/"+uuid+"/(?:lines|receipts|invoice)$");
 extraGet.push(m21Read);
 extraPost.push(m21Write);
+// M21 extension: quotations, conflict declarations, returns, supplier documents, reports.
+const m21ExtItem=new RegExp("^M21/procurement/"+uuid+"/(?:quotations|conflict-declarations|returns)$");
+const m21ExtSupplier=new RegExp("^M21/procurement/suppliers/"+uuid+"/documents$");
+extraGet.push(m21ExtItem,m21ExtSupplier,/^M21\/procurement\/reports\/summary$/);
+extraPost.push(m21ExtItem,m21ExtSupplier);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
