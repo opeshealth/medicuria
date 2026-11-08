@@ -42,7 +42,12 @@ const T={
   bgActivate:"Activate policy-approved access",accept:"Record review: accepted",escalate:"Record review: escalate",
   reviewNote:"Review note (required to escalate)",overdue:"OVERDUE",noShift:"No staffed review shift configured",deadline:"Review deadline",
   activeNow:"Active now",revokeBg:"End access now",confirmBgRevoke:"End this emergency access immediately?",reviewStatus:"Review",
-  audit:"Audit trail (hash-chained)",seq:"Seq",kind:"Event",when:"When",entry:"Entry hash"},
+  audit:"Audit trail (hash-chained)",seq:"Seq",kind:"Event",when:"When",entry:"Entry hash",
+  bgAudit:"Emergency access audit (read-only, hash-verified)",bgAuditNote:"Verified in the database over the whole cell chain. Staff identifiers are shortened; reasons and patient references are never shown here.",
+  bgAuditLoading:"Verifying audit chain…",bgAuditForbidden:"Reviewer authority is required to read the emergency access audit.",
+  bgAuditError:"The audit could not be read or verified. Treat it as unverified.",bgAuditEmpty:"No emergency access events recorded.",
+  chainOk:"Chain verified",chainBroken:"CHAIN BROKEN from sequence ",chainLen:"entries in chain",
+  by:"Recorded by",grantRef:"Grant",linkOk:"Link",hashOk:"Hash",pass:"OK",fail:"FAIL"},
  fr:{title:"Administration des accès du personnel",language:"Langue",refresh:"Actualiser",loading:"Chargement…",
   signIn:"Connexion avec l'identité hospitalière",forbidden:"Vous n'êtes pas autorisé pour cette action ou ce périmètre.",
   failed:"Le service d'administration est indisponible ou a renvoyé une erreur.",none:"Aucun enregistrement.",
@@ -68,7 +73,12 @@ const T={
   bgActivate:"Activer l'accès approuvé par la politique",accept:"Enregistrer la revue : acceptée",escalate:"Enregistrer la revue : escalade",
   reviewNote:"Note de revue (obligatoire pour escalader)",overdue:"EN RETARD",noShift:"Aucun quart de revue pourvu configuré",deadline:"Échéance de revue",
   activeNow:"Actif",revokeBg:"Terminer l'accès maintenant",confirmBgRevoke:"Terminer immédiatement cet accès d'urgence ?",reviewStatus:"Revue",
-  audit:"Piste d'audit (chaînée par empreintes)",seq:"N°",kind:"Événement",when:"Date",entry:"Empreinte"}
+  audit:"Piste d'audit (chaînée par empreintes)",seq:"N°",kind:"Événement",when:"Date",entry:"Empreinte",
+  bgAudit:"Audit des accès d'urgence (lecture seule, vérifié)",bgAuditNote:"Vérifié par la base de données sur toute la chaîne de la cellule. Les identifiants sont abrégés ; les motifs et références patient ne sont jamais affichés ici.",
+  bgAuditLoading:"Vérification de la chaîne d'audit…",bgAuditForbidden:"L'autorité de relecture est requise pour lire l'audit des accès d'urgence.",
+  bgAuditError:"L'audit n'a pas pu être lu ni vérifié. Considérez-le comme non vérifié.",bgAuditEmpty:"Aucun événement d'accès d'urgence enregistré.",
+  chainOk:"Chaîne vérifiée",chainBroken:"CHAÎNE ROMPUE à partir du n° ",chainLen:"entrées dans la chaîne",
+  by:"Enregistré par",grantRef:"Accès",linkOk:"Lien",hashOk:"Empreinte",pass:"OK",fail:"ÉCHEC"}
 } as const;
 const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",maker_checker_violation:"séparation des tâches",
  self_onboard_forbidden:"auto-intégration interdite",self_review_forbidden:"auto-revue interdite",unknown_role:"rôle inconnu",
@@ -87,6 +97,8 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const [busy,setBusy]=useState(false);
  const [rows,setRows]=useState<Row[]>([]);
  const [audit,setAudit]=useState<Row[]>([]);
+ const [bga,setBga]=useState<{state:"loading"|"ready"|"forbidden"|"error";chainOk:boolean;firstBad:string;len:string;entries:Row[]}>(
+  {state:"loading",chainOk:true,firstBad:"",len:"0",entries:[]});
  const [options,setOptions]=useState<string[]>([]);
  const [roleCatalog,setRoleCatalog]=useState<string[]>([]);
  const [f,setF]=useState<Record<string,string>>({});
@@ -104,6 +116,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   if(screen==="M33-S02")reqs.push(call<{items:string[]}>("GET","roles",{base:SCREENS}) as never);
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
   if(screen==="M33-S07")reqs.push(call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}) as never);
+  if(screen==="M33-S07"){
+   setBga(b=>({...b,state:"loading"}));
+   void call<{chainOk:boolean;firstBadSeq:string|null;chainLength:string;entries:Row[]}>("GET","break-glass-audit",{base:SCREENS}).then(r=>{
+    if(r.ok)setBga({state:"ready",chainOk:r.data.chainOk,firstBad:s(r.data.firstBadSeq),len:s(r.data.chainLength),entries:r.data.entries});
+    else setBga({state:r.status===403?"forbidden":"error",chainOk:false,firstBad:"",len:"0",entries:[]});
+   });
+  }
   const res=await Promise.all(reqs);
   const bad=res.find(r=>!r.ok);
   if(bad&&!bad.ok){setState(bad.status===401?"signin":bad.status===403?"forbidden":"error");setNotice(bad.code);return;}
@@ -239,6 +258,18 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
        {r.review_status==="PENDING"&&!r.currently_active?<>{btn(t.accept,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:true});setText("");})}{" "}
         {btn(t.escalate,()=>{setDlg({kind:"bgreview",id:s(r.grant_id),approve:false});setText("");})}</>:null}</>,"grant_id")}
      {dialog}</section></>}
+   {screen==="M33-S07"&&<section className={styles.panel} aria-labelledby="bga"><h2 id="bga">{t.bgAudit}</h2>
+    <p role="note">{t.bgAuditNote}</p>
+    {bga.state==="loading"&&<p role="status">{t.bgAuditLoading}</p>}
+    {bga.state==="forbidden"&&<p role="alert">{t.bgAuditForbidden}</p>}
+    {bga.state==="error"&&<p role="alert">{t.bgAuditError}</p>}
+    {bga.state==="ready"&&<>
+     <p role={bga.chainOk?"status":"alert"}>{bga.chainOk?t.chainOk:t.chainBroken+bga.firstBad} — {bga.len} {t.chainLen}</p>
+     {bga.entries.length===0?<p role="note">{t.bgAuditEmpty}</p>:
+      table([["seq",t.seq],["kind",t.kind],["grant_id",t.grantRef],["actor_ref",t.actor],["by_ref",t.by],["occurred_at",t.when],
+       ["entry_hash",t.entry],["link",t.linkOk],["hash",t.hashOk]],
+       bga.entries.map(a=>({...a,grant_id:s(a.grant_id).slice(0,8),entry_hash:s(a.entry_hash).slice(0,16)+"…",
+        link:a.link_ok?t.pass:t.fail,hash:a.hash_ok?t.pass:t.fail})),undefined,"seq")}</>}</section>}
    {screen!=="M33-S07"&&<section className={styles.panel} aria-labelledby="au"><h2 id="au">{t.audit}</h2>
     {table([["seq",t.seq],["kind",t.kind],["actor_id",t.actor],["occurred_at",t.when],["entry_hash",t.entry]],
      audit.map(a=>({...a,entry_hash:s(a.entry_hash).slice(0,16)+"…"})),undefined,"seq")}</section>}

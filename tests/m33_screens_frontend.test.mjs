@@ -21,3 +21,11 @@ test("route is server-side, CSRF/origin guarded, identity only from the verified
   assert.ok(route.includes(s),s);
  assert.ok(!/adminId\s*:\s*body|body\.adminId/.test(route));
 });
+
+test("S07 audit panel: EN/FR states, verified/broken chain, redacted, read-only",()=>{
+ for(const s of ["break-glass-audit","bgAuditLoading","bgAuditForbidden","bgAuditError","bgAuditEmpty","chainOk","chainBroken","linkOk","hashOk"])
+  assert.ok(ui.includes(s),s);
+ assert.equal((ui.match(/bgAuditForbidden:/g)||[]).length,2,"EN and FR");
+ assert.equal((ui.match(/chainBroken:/g)||[]).length,2,"EN and FR");
+ assert.ok(!ui.includes('"POST","break-glass-audit"'));
+});

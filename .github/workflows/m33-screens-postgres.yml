@@ -4,6 +4,7 @@ on:
     paths:
       - services/identity/db/m33_screens_v1.sql
       - services/identity/db/break_glass_v1.sql
+      - services/identity/db/break_glass_audit_reader_v1.sql
       - apps/web/lib/m33/**
       - apps/web/components/m33/**
       - apps/web/app/api/m33/**
