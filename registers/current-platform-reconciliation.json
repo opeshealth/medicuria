@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:34:01+00:00",
-  "mainShaInspected": "50ddadd2a403a7facc7063b919a0454f9ebddb57",
+  "generatedAtUtc": "2026-11-08T02:34:20+00:00",
+  "mainShaInspected": "c62711daa7eb9025bbb8312297ee63da6100bfeb",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 5
+    "openPrs": 4
   },
   "activeWork": {
     "claude": {
@@ -239,14 +239,6 @@
       "title": "Consolidate M16 work missing from main: withdraw, reasons, links, escalations, signed-JWT tests",
       "head": "d416a66428f437eba1caf7722611e899dffe69d3",
       "branch": "work/claude-m16-jwt-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 161,
-      "title": "Reject M24 payroll periods spanning policy changes",
-      "head": "34f0bfa3e25e9b2ced44e1a7be3568ae69ec98ed",
-      "branch": "work/codex-m24-payroll-policy-boundary-2026-11-08",
       "base": "main",
       "draft": false
     },
