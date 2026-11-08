@@ -55,7 +55,7 @@ extraPost.push(m21ExtItem,m21ExtSupplier);
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
-const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
 const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
 const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
 extraGet.push(storesReads);
