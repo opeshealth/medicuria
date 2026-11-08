@@ -110,10 +110,13 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 });
 
 test("the six canonical routes, hub and guarded proxy exist", () => {
- for (const [dir, comp] of [["directory", "Directory"], ["employment", "Employment"], ["roster", "Roster"], ["attendance", "Attendance"], ["preparation", "Preparation"], ["approval", "Approval"]]) {
+ const canonical = read("app/workforce/clinical/[screenId]/page.tsx");
+ for (const [index, [dir, comp]] of [["directory", "Directory"], ["employment", "Employment"], ["roster", "Roster"], ["attendance", "Attendance"], ["preparation", "Preparation"], ["approval", "Approval"]].entries()) {
+  const screenId = `M24-S0${index + 1}`;
   const page = `app/workforce/hr/${dir}/page.tsx`;
   assert.ok(existsSync(join(web, page)), page);
-  assert.match(read(page), new RegExp(`import \\{${comp}\\}`));
+  assert.ok(read(page).includes(`redirect("/workforce/clinical/${screenId}")`));
+  assert.match(canonical, new RegExp(`"${screenId}"\\s*:\\s*${comp}\\b`));
   assert.ok(existsSync(join(web, `components/hr/${comp}.tsx`)));
  }
  assert.ok(existsSync(join(web, "app/workforce/hr/page.tsx")));
