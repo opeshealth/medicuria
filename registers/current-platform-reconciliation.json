@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:58:48+00:00",
-  "mainShaInspected": "ae0f8d296bcfc96a1625490c0bb849e916be52c1",
+  "generatedAtUtc": "2026-11-08T10:00:05+00:00",
+  "mainShaInspected": "254e6a0701b0d0793a53452776b2fca31d599d93",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -299,14 +299,6 @@
       "draft": false
     },
     {
-      "number": 296,
-      "title": "fix(M23): remove duplicate transition controls under dedicated S02/S04/S05 panel",
-      "head": "2c77e9f68704c3e3bf3686468d62dc1a3153b28d",
-      "branch": "w/m23-dedupe",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 297,
       "title": "feat(cert): certification-readiness evidence machinery (traceability, SBOM, audit, standards map)",
       "head": "ee05658633f3574d08dc2b9585c20c21b3b99c9b",
@@ -317,7 +309,7 @@
     {
       "number": 298,
       "title": "test(audit): collect M23/M24/M26 contract tests, fix M22 contract drift, wire M21/M22 parity",
-      "head": "10b8a0156b4bec3ca5707b9cb5be098126b8b294",
+      "head": "778bdb6fc6cdc9887cb93c8e66055929981fbcf8",
       "branch": "audit/pr1-contract-tests-collected",
       "base": "main",
       "draft": false
@@ -357,7 +349,7 @@
     {
       "number": 303,
       "title": "test(audit): fence duplicate clinical-core appointment quarantine slice, record M02 decision",
-      "head": "607a45f15687d13b9f9f0f8d29eb683e1346ded7",
+      "head": "0fbd9dba6657163434c3b1c4056a30ed08865f89",
       "branch": "audit/pr3-m02-quarantine-fence",
       "base": "main",
       "draft": false
@@ -392,6 +384,14 @@
       "head": "f1c7c0b0565cc22a1947b30476a732049489577a",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 310,
+      "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
+      "head": "bcbd8435bffc4f25126de41a9f5983281494c6ac",
+      "branch": "work/claude3-m38-native-adapters-2026-11-08",
+      "base": "main",
       "draft": false
     }
   ],
