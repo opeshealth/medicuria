@@ -6,12 +6,32 @@ on:
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
       - '.github/workflows/m06-observations-ci.yml'
+      - 'contracts/openapi/synqoria-m040506-restricted-v1.json'
+      - 'tools/write_longitudinal_contract.py'
+      - 'tests/test_longitudinal_contract.py'
+      - 'tests/test_m040506_route_parity.py'
+      - 'tests/m06_vitals_trend.test.mjs'
+      - 'tests/longitudinal_read_integration.test.mjs'
+      - 'apps/web/lib/observations/**'
+      - 'apps/web/lib/longitudinal-cell.mjs'
+      - 'apps/web/components/observations/**'
+      - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
   push:
     paths:
       - 'services/clinical-core/**'
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
       - '.github/workflows/m06-observations-ci.yml'
+      - 'contracts/openapi/synqoria-m040506-restricted-v1.json'
+      - 'tools/write_longitudinal_contract.py'
+      - 'tests/test_longitudinal_contract.py'
+      - 'tests/test_m040506_route_parity.py'
+      - 'tests/m06_vitals_trend.test.mjs'
+      - 'tests/longitudinal_read_integration.test.mjs'
+      - 'apps/web/lib/observations/**'
+      - 'apps/web/lib/longitudinal-cell.mjs'
+      - 'apps/web/components/observations/**'
+      - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
 permissions:
   contents: read
 jobs:
@@ -25,6 +45,20 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m unittest tests.test_mega600_registers -v
+  contract-and-web:
+    name: M06 contract generator + route parity + cursor BFF + vitals trend (Node 26)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity -v
+      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs
   java25-pg18:
     name: M06 Java25 + PostgreSQL18.6 longitudinal case store (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest

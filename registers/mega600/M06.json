@@ -125,23 +125,28 @@
   {
    "id": "M06-12",
    "title": "Validate UCUM units, type, category and reference code",
-   "status": "gap_confirmed",
-   "rationale": "numeric values must be finite, but units and codes are free text: a test records that the unit 'banana' is accepted; there is no UCUM or terminology validation",
+   "status": "partial",
+   "rationale": "Worker 6: a fail-closed terminology hook now exists (ObservationAdmissionGuard + ObservationPorts.TerminologySource, wired into the gateway inside the command transaction). It refuses an unknown code or unit ONLY when a terminology source is configured, and refuses with TERMINOLOGY_UNAVAILABLE when that source cannot answer; with no source configured behaviour is unchanged (the existing 'banana' acceptance test still passes). No code list or UCUM table is embedded: meaning stays with M30. 12 in-memory tests.",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationPorts.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationAdmissionTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java"
    ],
-   "remaining": "UCUM and code-system validation (needs the M30 terminology service)"
+   "remaining": "M30 terminology adapter implementing TerminologySource and production wiring of the guard"
   },
   {
    "id": "M06-13",
    "title": "Track reference range source; never silently diagnose",
    "status": "partial",
-   "rationale": "no reference range or critical field exists, and an absurd value raises no flag, escalation or diagnosis (tested), so nothing is diagnosed silently; reference-range sources are not tracked",
+   "rationale": "Worker 6: reference-range, plausibility, critical and staleness POLICY storage exists (V050/R050): versioned per code and unit, source_ref mandatory, maker-checker reviewed activation (reviewer differs from proposer, enforced in Java and by a CHECK), activation retires the previous version atomically, content immutable, never deleted, no seeded rows and no default bounds (tested on PostgreSQL 18.6 as the restricted role). A reference range is stored for readers and never evaluated or used to flag, so nothing is diagnosed. No clinical value was supplied or invented.",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+    "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
+    "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java"
    ],
-   "remaining": "reference-range model after clinical review"
+   "remaining": "clinician-governed content for the policies themselves, an HTTP surface and screen for proposing and reviewing them, and display of the reference-range source next to a measurement"
   },
   {
    "id": "M06-14",
@@ -156,11 +161,15 @@
    "id": "M06-15",
    "title": "Reject invalid/stale/untrusted measurements with quarantine",
    "status": "partial",
-   "rationale": "non-numeric, non-finite, malformed-time, missing-field, extra-field and duplicate-id captures are refused and leave no trace (tested); there is no staleness limit and no quarantine store for suspect values",
+   "rationale": "Worker 6: staleness (max age and max future skew) and plausibility policies quarantine a capture instead of recording it (command refused with 409, nothing written to the case aggregate), and the quarantine store (V050) keeps the measurement only as an envelope-sealed payload plus digest, resolved by a different person, idempotent by command id, cursor-listed, RLS-scoped. Tested in memory (gateway) and on PostgreSQL. Without an active policy nothing is quarantined; no threshold is invented.",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceJdbc.java",
+    "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationAdmissionTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java"
    ],
-   "remaining": "staleness policy and quarantine store"
+   "remaining": "production wiring of the guard, the sealing function (tenant key custody) and the sink in the HTTP bootstrap, an HTTP surface and screen for the quarantine queue, and a re-entry path for a released item"
   },
   {
    "id": "M06-16",
@@ -194,53 +203,65 @@
   {
    "id": "M06-19",
    "title": "Validate pediatric, weight, temperature and pressure units",
-   "status": "gap_confirmed",
-   "rationale": "no unit or range validation of any kind exists, pediatric or otherwise",
+   "status": "partial",
+   "rationale": "Worker 6: the plumbing for unit and plausibility rules exists (reviewed PLAUSIBILITY policies per code and unit; mixed-unit series are never plotted or converted), but no pediatric, weight, temperature or pressure rule is defined because no clinically reviewed source was supplied.",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java"
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
+    "apps/web/lib/observations/vitals-trend.ts",
+    "tests/m06_vitals_trend.test.mjs"
    ],
-   "remaining": "clinical unit and plausibility rules after clinical review"
+   "remaining": "clinically reviewed policy content per population, entered through the maker-checker flow"
   },
   {
    "id": "M06-20",
    "title": "Escalate critical results only through authorized clinician review",
-   "status": "gap_confirmed",
-   "rationale": "no critical-result concept exists; independent verification is the only review step",
+   "status": "partial",
+   "rationale": "Worker 6: the M37 escalation INTERFACE exists (ObservationPorts.CriticalResultEscalation, CriticalResultNotice without measured text) and a breach of a reviewed CRITICAL policy raises it inside the command transaction BEFORE commit, so a critical value is never recorded un-escalated; when the port is unavailable (the default UnavailableEscalation) the command fails with 503 and nothing is recorded. No threshold is built in. Tested in memory.",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationPorts.java",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationAdmissionTest.java"
    ],
-   "remaining": "critical-result escalation workflow (with M37)"
+   "remaining": "M37 adapter implementing CriticalResultEscalation (idempotent per commandId), clinician-reviewed CRITICAL policies, and the acknowledgement and follow-up workflow"
   },
   {
    "id": "M06-21",
    "title": "Define M03 triage and future M36 device bridge contracts",
-   "status": "blocked",
-   "rationale": "M03 is excluded from this assignment and M36 is gated by Issue #71; no contract may be defined without them",
+   "status": "partial",
+   "rationale": "Worker 6: the M36 device-source CONTRACT is defined (ObservationPorts.DeviceSourceRegistry: REGISTERED_ACTIVE, UNKNOWN or REVOKED, fail closed when unavailable) and enforced on observation.attach_device when a registry is configured; no adapter ships because M36 is gated by Issue #71. M03 remains excluded from this assignment.",
    "evidence": [
-    "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationPorts.java",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationAdmissionTest.java"
    ],
-   "remaining": "M03 and M36 contracts after authorization"
+   "remaining": "M36 registry adapter after Issue #71 authorisation, and the M03 triage hand-over contract"
   },
   {
    "id": "M06-22",
    "title": "Verify vitals charts, printables and screen responsiveness",
    "status": "partial",
-   "rationale": "7 approved M06 templates exist (not re-rendered); no chart component was found; screens were not exercised",
+   "rationale": "Worker 6: M06-S04 now renders a vitals trend chart from the real cursor-paged source (verified, plain-numeric, single-unit measurements only; no reference range or interpretation; role=img with an EN/FR text summary; the full table remains). 7 node tests cover the model, the no-threshold guarantee and the migration. The 7 approved printable templates were not re-rendered and the browser lane was not run here.",
    "evidence": [
+    "apps/web/components/observations/VitalsTrendChart.tsx",
+    "apps/web/lib/observations/vitals-trend.ts",
+    "tests/m06_vitals_trend.test.mjs",
     "registers/hospital-document-template-catalog-v1.json"
    ],
-   "remaining": "charts, printable rendering and screens"
+   "remaining": "browser verification, printable rendering and the connected capture screen (M06-S01)"
   },
   {
    "id": "M06-23",
    "title": "Verify typed cursor-based scoped read endpoint(s)",
-   "status": "partial",
-   "rationale": "observations and lineage GETs are specified for one encounter (reused, not re-verified here); the in-memory timeline is bounded but there is no cursor",
+   "status": "verified_new",
+   "rationale": "Worker 6: GET .../observations is now cursor-paged: optional afterId (canonical UUID of the last row, must exist for that code in the same scoped encounter, otherwise 422) and nextCursor in the response, ordered by (measuredAt,id), limit 1-100. Contract regenerated by tools/write_longitudinal_contract.py (which now reproduces the committed file exactly, tested), route-parity and contract tests green, 14 HTTP assertions including foreign and malformed cursors, and the web BFF validates and forwards the cursor and refuses a nextCursor that is not the last row of a full page.",
    "evidence": [
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
-   ],
-   "remaining": "cursor-based observation list"
+    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "tools/write_longitudinal_contract.py",
+    "tests/test_longitudinal_contract.py",
+    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalSupplementalReadsTest.java",
+    "apps/web/lib/longitudinal-cell.mjs",
+    "tests/longitudinal_read_integration.test.mjs"
+   ]
   },
   {
    "id": "M06-24",
@@ -256,11 +277,12 @@
    "id": "M06-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "partial",
-   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested",
+   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler and detects a removed route by mutation; tests/test_longitudinal_contract.py checks security and bounds and now also proves that the generator reproduces the committed contract and that the observation list is cursor-paged with a nullable nextCursor. Field-level DTO parity against all Java request records is still not tested.",
    "evidence": [
     "tests/test_m040506_route_parity.py",
     "tests/test_longitudinal_contract.py",
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "tools/write_longitudinal_contract.py"
    ],
    "remaining": "field-level DTO parity against the Java request/response records"
   },
@@ -268,11 +290,12 @@
    "id": "M06-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "nothing changed",
+   "rationale": "Worker 6: M06-S04 extended in place (trend chart, load-more over the cursor); M06-S02/S03/S05 keep their read subset. M06-S01 (capture) stays unconnected: it needs the longitudinal HTTP adapter with production OIDC and database wiring, which is the integration lead's (see the dependency issue filed for it).",
    "evidence": [
-    "registers/reconciliation/module-evidence.json"
+    "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
+    "apps/web/components/observations/VitalsTrendChart.tsx"
    ],
-   "remaining": "S-screen write wiring"
+   "remaining": "M06-S01 capture and any write wiring after the production adapter exists"
   },
   {
    "id": "M06-27",
@@ -307,7 +330,7 @@
    "id": "M06-30",
    "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
    "status": "partial",
-   "rationale": "scoped PR opened with this matrix; no web change",
+   "rationale": "scoped PR opened with this matrix; the M06 workflow now also runs the contract, route-parity, BFF and trend tests; web build lane not run here",
    "evidence": [
     "docs/program/mega600/M06_OBSERVATIONS_2026-11-07.md"
    ],
@@ -315,11 +338,9 @@
   }
  ],
  "summary": {
-  "blocked": 1,
-  "gap_confirmed": 3,
-  "partial": 12,
+  "partial": 15,
   "unverified": 1,
-  "verified_new": 13
+  "verified_new": 14
  },
- "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "14 of 30 checkpoints verified; 30/30 is not claimed"
 }

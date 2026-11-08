@@ -26,4 +26,23 @@ class TestM040506Contract(unittest.TestCase):
    self.assertEqual(limit['schema']['maximum'],100)
  def test_no_online_production_guarantee(self):
   self.assertIn('no live OIDC',SPEC['info']['description'])
+class TestObservationCursorAndGenerator(unittest.TestCase):
+ def _obs(self):
+  return next(v['get'] for k,v in SPEC['paths'].items() if k.endswith('/observations'))
+ def test_observation_list_is_cursor_paged(self):
+  g=self._obs();after=next(x for x in g['parameters'] if x['name']=='afterId')
+  self.assertEqual(after['in'],'query');self.assertEqual(after['schema']['format'],'uuid');self.assertFalse(after.get('required'))
+  schema=g['responses']['200']['content']['application/json']['schema']
+  self.assertEqual(set(schema['required']),{'observations','nextCursor'});self.assertFalse(schema['additionalProperties'])
+  self.assertTrue(schema['properties']['nextCursor']['nullable']);self.assertEqual(schema['properties']['observations']['maxItems'],100)
+  self.assertIn('afterId',JAVA);self.assertIn('nextCursor',JAVA)
+ def test_generator_reproduces_the_committed_contract(self):
+  import subprocess,sys,tempfile,shutil
+  with tempfile.TemporaryDirectory() as tmp:
+   tools=Path(tmp)/'tools';tools.mkdir();(Path(tmp)/'contracts/openapi').mkdir(parents=True)
+   shutil.copy(ROOT/'tools/write_longitudinal_contract.py',tools/'write_longitudinal_contract.py')
+   subprocess.run([sys.executable,'-I',str(tools/'write_longitudinal_contract.py')],check=True,capture_output=True)
+   generated=json.loads((Path(tmp)/'contracts/openapi/synqoria-m040506-restricted-v1.json').read_text(encoding='utf-8'))
+  committed=json.loads((ROOT/'contracts/openapi/synqoria-m040506-restricted-v1.json').read_text(encoding='utf-8'))
+  self.assertEqual(generated,committed)
 if __name__=='__main__':unittest.main()
