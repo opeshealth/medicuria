@@ -1,0 +1,64 @@
+"""Handler<->contract parity for the M01 patient registry HTTP adapter (MEGA-600 M01-25)."""
+import json, re, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent.parent
+SPEC = json.loads((ROOT / 'contracts/openapi/synqoria-m01-patient-registry-v1.json').read_text(encoding='utf-8'))
+JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java').read_text(encoding='utf-8')
+
+BASE = '/api/v1/clinical/patients'
+HANDLER_ROUTES = {
+    ('POST', BASE), ('GET', BASE), ('GET', BASE + '/{id}'),
+    ('POST', BASE + '/{id}/demographics'), ('POST', BASE + '/{id}/identity-verification'),
+    ('POST', BASE + '/merge-requests'), ('POST', BASE + '/merge-requests/{id}/decision'),
+}
+ALLOW = {
+    'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared'},
+    'changePatientDemographics': {'commandId', 'expectedRevision', 'correction', 'reasonCode', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language'},
+    'verifyPatientIdentity': {'commandId', 'expectedRevision', 'evidenceRef'},
+    'requestPatientMerge': {'commandId', 'sourcePatientId', 'targetPatientId', 'evidenceRef'},
+    'decidePatientMerge': {'commandId', 'approve', 'reasonCode'},
+}
+
+def contract_routes():
+    out = set()
+    for path, ops in SPEC['paths'].items():
+        norm = re.sub(r'\{[A-Za-z]+\}', '{id}', path)
+        for method in ops:
+            out.add((method.upper(), norm))
+    return out
+
+def handler_allow_lists():
+    """Every allow(body,"a","b",...) call in the handler, as a set of frozensets."""
+    return {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', JAVA)}
+
+class Parity(unittest.TestCase):
+    def test_contract_paths_equal_handler_routes(self):
+        self.assertEqual(contract_routes(), HANDLER_ROUTES)
+        for seg in ('merge-requests', 'decision', 'demographics', 'identity-verification'):
+            self.assertIn(seg, JAVA)
+    def test_request_bodies_equal_the_handler_allow_lists(self):
+        in_contract = {}
+        for ops in SPEC['paths'].values():
+            for op in ops.values():
+                if 'requestBody' in op:
+                    in_contract[op['operationId']] = set(op['requestBody']['content']['application/json']['schema']['properties'])
+        self.assertEqual(in_contract, ALLOW)
+        self.assertEqual(handler_allow_lists(), {frozenset(v) for v in ALLOW.values()})
+    def test_security_and_no_client_scope(self):
+        for path, ops in SPEC['paths'].items():
+            for m, op in ops.items():
+                self.assertEqual(op['security'], [{'bearerAuth': []}])
+                for c in ('401', '403', '404', '503'):
+                    self.assertIn(c, op['responses'], (path, m, c))
+                if 'requestBody' in op:
+                    schema = op['requestBody']['content']['application/json']['schema']
+                    self.assertFalse(schema['additionalProperties'])
+                    self.assertFalse({'tenantId', 'facilityId', 'actorId', 'role', 'capabilities'} & set(schema['properties']))
+    def test_handler_drift_is_detected(self):
+        mutated = JAVA.replace('"evidenceRef");', '"evidenceRef","extra");', 1)
+        self.assertNotEqual(mutated, JAVA)
+        drifted = {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', mutated)}
+        self.assertNotEqual(drifted, {frozenset(v) for v in ALLOW.values()})
+
+if __name__ == '__main__':
+    unittest.main()

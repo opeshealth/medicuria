@@ -3,7 +3,7 @@
  "module": "M01",
  "issue": 80,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m01-2026-11-07",
+ "branch": "work/claude-m01-prod-2026-11-08",
  "checkpoints": [
   {
    "id": "M01-01",
@@ -51,13 +51,13 @@
   {
    "id": "M01-05",
    "title": "Map state transitions including expiry, cancellation, correction and failure",
-   "status": "partial",
-   "rationale": "PROVISIONAL, VERIFIED and MERGED are enforced by CHECK (tested); no expiry, cancellation or correction state exists",
+   "status": "verified_new",
+   "rationale": "PROVISIONAL -> VERIFIED (evidence, different person), demographic update and correction with superseded lineage, merge request -> approved/rejected, MERGED terminal; illegal transitions are refused by the database itself (V023 guard) and tested on PostgreSQL. Unmerge is not modelled (recorded in 15)",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java",
-    "services/clinical-core/db/migration/V003__patient_identity_consent_foundation.sql"
-   ],
-   "remaining": "correction (M01-S04) and cancellation states are not modelled"
+    "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java"
+   ]
   },
   {
    "id": "M01-06",
@@ -93,11 +93,11 @@
    "id": "M01-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox semantics",
    "status": "partial",
-   "rationale": "a replayed command id rolls back the whole second attempt; 8 concurrent attempts with one command id commit exactly once; the outbox insert is verified. Inbox consumption and patient revision updates are not exercised",
+   "rationale": "idempotent replay (same command id, same effect), refusal of a reused id with another effect, optimistic revisions and 8-way concurrent updates admitting exactly one are PG-tested, and every lifecycle change writes an event and an outbox row in the same transaction; there is no dispatcher and no inbox",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
    ],
-   "remaining": "inbox semantics; revision updates"
+   "remaining": "outbox dispatcher and inbox semantics"
   },
   {
    "id": "M01-10",
@@ -132,23 +132,24 @@
    "id": "M01-13",
    "title": "Independently reviewed duplicate-candidate queues, never automatic merge",
    "status": "partial",
-   "rationale": "DuplicateReviewGate blocks provisional registration while a duplicate is unresolved and blocks auto-merge (unit-tested with fakes); the candidate lookup table is read-only and scoped for the runtime role (PG-tested); there is no queue API or UI",
+   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); the index population service and a review queue API are not implemented",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/registration/DuplicateReviewGate.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
    ],
-   "remaining": "candidate queue API, population service, review DB policies"
+   "remaining": "index population service and review queue API"
   },
   {
    "id": "M01-14",
    "title": "Guard identity merge with maker-checker and immutable provenance",
-   "status": "partial",
-   "rationale": "review decision, event, audit and outbox tables and fence classes exist (V007-V011) with unit tests; the runtime role cannot UPDATE identity_status or merge (PG-tested); the review transaction has never run against PostgreSQL",
+   "status": "verified_new",
+   "rationale": "merge needs a request with evidence and a DIFFERENT decider (CHECK, application and HTTP tests), is never automatic, is refused when either record changed since the evidence, is terminal, rolls back completely on failure, and the database trigger refuses MERGED without an approved request; history and events are append-only for the runtime role",
    "evidence": [
-    "services/clinical-core/db/migration/V007__registration_review_quarantine.sql",
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
-   ],
-   "remaining": "PostgreSQL execution of the review transaction under its own role"
+    "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
+    "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M01-15",
@@ -233,32 +234,36 @@
   {
    "id": "M01-23",
    "title": "Verify typed cursor-based scoped read endpoint(s)",
-   "status": "partial",
-   "rationale": "patient-lookup and patients/[patientId] read routes exist (reused, not re-verified here); no cursor-based list exists",
+   "status": "verified_new",
+   "rationale": "GET /api/v1/clinical/patients returns keyset pages (patient id order) with an opaque nextCursor; a 7-patient walk visits each exactly once, forged and malformed cursors and bad limits are refused, other facilities and tenants see nothing (PostgreSQL tests, also over HTTP)",
    "evidence": [
-    "apps/web/app/api/clinical/patient-lookup/route.ts"
-   ],
-   "remaining": "cursor-based patient list and tests"
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java",
+    "contracts/openapi/synqoria-m01-patient-registry-v1.json"
+   ]
   },
   {
    "id": "M01-24",
    "title": "Verify typed write/transition endpoint(s) with strict authorization",
-   "status": "gap_confirmed",
-   "rationale": "no registration write endpoint exists: contracts/openapi/synqoria-registration-draft.yaml declares paths: {} and the http package has no registration handler",
+   "status": "verified_new",
+   "rationale": "POST register, demographics (update or correction), identity-verification, merge-requests and merge decision are implemented with per-operation capabilities, strict JSON (closed field set, no scope in the body), envelope checks and typed refusals, and tested over loopback HTTP against the restricted PostgreSQL role. Wiring to the production P03 verified session and roster is the integration lead's (the handler takes the injected BearerAdmission and Posture)",
    "evidence": [
-    "contracts/openapi/synqoria-registration-draft.yaml"
-   ],
-   "remaining": "HTTP gateway handler wired to the P03 verified identity (needs the integration-lead identity contract)"
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M01-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
-   "status": "gap_confirmed",
-   "rationale": "there is nothing to align: no controller and no paths; draft schemas only",
+   "status": "verified_new",
+   "rationale": "contracts/openapi/synqoria-m01-patient-registry-v1.json (OpenAPI 3.1) lists exactly the handler routes and request-field sets; tests/test_m01_registry_contract.py checks route parity, allow-list parity, security on every operation and no client scope, and detects drift by mutation",
    "evidence": [
-    "contracts/openapi/synqoria-registration-draft.yaml"
-   ],
-   "remaining": "contract paths and a parity test once the endpoint exists"
+    "contracts/openapi/synqoria-m01-patient-registry-v1.json",
+    "tests/test_m01_registry_contract.py",
+    "services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java"
+   ]
   },
   {
    "id": "M01-26",
@@ -293,11 +298,12 @@
    "id": "M01-29",
    "title": "Negative tests for IDOR, forged identity, duplicate events, unsafe states",
    "status": "partial",
-   "rationale": "cross-tenant and cross-facility IDOR, forged scope, duplicate command, non-provisional, merged, forged-actor and foreign-event inserts and mutation attempts are PG-tested; forged identity at an HTTP boundary is not (no endpoint)",
+   "rationale": "forged scope headers (X-Tenant-Id etc.), scope-bearing and unknown body fields, malformed JSON, wrong content type, unauthenticated and unknown bearers, read-only actors, cross-facility IDOR, stale revisions, reused command ids and same-person maker-checker are refused over HTTP and on PostgreSQL; token signature, issuer and audience checks belong to the injected verifier and were not exercised",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/RegistrationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientRegistryHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
    ],
-   "remaining": "HTTP-level forged identity tests"
+   "remaining": "decoder-level signature, issuer and audience tests"
   },
   {
    "id": "M01-30",
@@ -312,10 +318,10 @@
  ],
  "summary": {
   "blocked": 1,
-  "gap_confirmed": 5,
-  "partial": 15,
+  "gap_confirmed": 3,
+  "partial": 12,
   "unverified": 1,
-  "verified_new": 8
+  "verified_new": 13
  },
- "claim": "8 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
 }

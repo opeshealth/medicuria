@@ -150,8 +150,8 @@ final class RegistrationPgIntegrationTest {
  @Test void identityStatusCannotBeChangedAndAuditIsAppendOnlyForTheRuntimeRole()throws Exception{
   ready();fixtures();var a=actor(tenantA,facA1);var cmd=command(knownDraft());
   assertEquals(RegistrationJdbc.State.COMMITTED,register(a,cmd).state());
-  for(String sql:List.of("UPDATE patient_master_index SET identity_status='VERIFIED'","UPDATE patient_master_index SET merged_into_patient_id=patient_id","DELETE FROM patient_master_index",
-    "UPDATE patient_registration_audit SET operation=operation","DELETE FROM patient_registration_audit","UPDATE patient_registration_demographics SET legal_name='X'","DELETE FROM patient_registration_demographics",
+  for(String sql:List.of(/* identity-status updates moved to R003 + the V023 transition guard: see PatientIdentityPgIntegrationTest */ "DELETE FROM patient_master_index",
+    "UPDATE patient_registration_audit SET operation=operation","DELETE FROM patient_registration_audit","DELETE FROM patient_registration_demographics",
     "UPDATE patient_registration_command_claim SET patient_id=patient_id","DELETE FROM patient_registration_command_claim","UPDATE clinical_outbox SET delivered_at=now()","DELETE FROM clinical_outbox","SELECT * FROM clinical_outbox",
     "SELECT * FROM patient_identifier_tokens","SELECT * FROM patient_consent_records")){
    try(Connection c=runtime()){
@@ -173,7 +173,7 @@ final class RegistrationPgIntegrationTest {
    new Object[]{tenantA,facA1,UUID.randomUUID(),UUID.randomUUID(),p3,UUID.randomUUID()});
   attempts.put("INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES(?,?,?,'encounter',?,1,'patient.registered.provisional',1,?,'{}'::jsonb)",
    new Object[]{tenantA,facA1,UUID.randomUUID(),p3,UUID.randomUUID()});
-  attempts.put("INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES(?,?,?,'patient',?,1,'patient.merged',1,?,'{}'::jsonb)",
+  attempts.put("INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES(?,?,?,'patient',?,1,'patient.unapproved.event',1,?,'{}'::jsonb)",
    new Object[]{tenantA,facA1,UUID.randomUUID(),p3,UUID.randomUUID()});
   for(var e:attempts.entrySet()){
    try(Connection c=runtime()){
