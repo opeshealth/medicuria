@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const read=x=>readFileSync(x,"utf8");
 const contract=read("contracts/openapi/synqoria-m16-referrals-v1.yaml");
 const java=read("services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java");
-const ids=["listScopedReferrals","pageScopedReferrals","createReferral","getImmutableReferralHistory","transitionReferral"];
+const ids=["listScopedReferrals","pageScopedReferrals","createReferral","getImmutableReferralHistory","transitionReferral","linkReferralEncounterAppointment","getReferralLinks","raiseReferralEscalation","listReferralEscalations","acknowledgeReferralEscalation"];
 test("M16 versioned API-first contract and operation uniqueness",()=>{
  assert.match(contract,/openapi: 3\.1\.0/);
  assert.match(contract,/securitySchemes:/);

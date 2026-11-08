@@ -46,8 +46,7 @@ class ReferralPgIntegrationTest{
    "NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   s.execute(Files.readString(Path.of("db","migration","V001__m16_referral_transition_evidence.sql")));
-   s.execute(Files.readString(Path.of("db","migration","V002__m16_recorded_lifecycle_guards.sql")));
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
   store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -140,7 +139,7 @@ class ReferralPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE synqoria_referral.referrals SET status='AUTHORIZED',version=2,authorized_by=? WHERE id=?",
    AUTHOR,id(first)));
-  assertEquals(6,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  assertEquals(8,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
     "ON n.oid=c.relnamespace WHERE n.nspname='synqoria_referral' AND c.relkind='r' "+
     "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+
