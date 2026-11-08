@@ -92,12 +92,16 @@
   {
    "id": "M01-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox semantics",
-   "status": "partial",
-   "rationale": "idempotent replay (same command id, same effect), refusal of a reused id with another effect, optimistic revisions and 8-way concurrent updates admitting exactly one are PG-tested, and every lifecycle change writes an event and an outbox row in the same transaction; there is no dispatcher and no inbox",
+   "status": "verified_new",
+   "rationale": "idempotent replay (same command id, same effect), refusal of a reused id with another effect, optimistic revisions and 8-way concurrent updates admitting exactly one are PG-tested, and every lifecycle change writes an event and an outbox row in the same transaction; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
-   ],
-   "remaining": "outbox dispatcher and inbox semantics"
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
+    "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M01-10",
@@ -317,11 +321,11 @@
   }
  ],
  "summary": {
-  "blocked": 1,
+  "verified_new": 14,
+  "partial": 11,
   "gap_confirmed": 3,
-  "partial": 12,
-  "unverified": 1,
-  "verified_new": 13
+  "blocked": 1,
+  "unverified": 1
  },
- "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "14 of 30 checkpoints verified; 30/30 is not claimed"
 }
