@@ -110,6 +110,8 @@ const gateMessages:Record<string,{en:string;fr:string}>={
   fr:"Remise bloquée : aucun dossier patient M01 correspondant n'est visible pour cet établissement."},
  patient_identity_unavailable:{en:"Release blocked: the M01 identity check could not be completed. Nothing was recorded; try again later.",
   fr:"Remise bloquée : la vérification d'identité M01 n'a pas pu aboutir. Rien n'a été enregistré ; réessayez plus tard."},
+ patient_identity_stale:{en:"Release blocked: the M01 identity answer was too old by the time it was used. Nothing was recorded; submit again.",
+  fr:"Remise bloquée : la réponse d'identité M01 était trop ancienne au moment de son utilisation. Rien n'a été enregistré ; soumettez à nouveau."},
  patient_identity_gate_not_configured:{en:"Release blocked: the M01 identity check is not configured for this environment.",
   fr:"Remise bloquée : la vérification d'identité M01 n'est pas configurée pour cet environnement."}
 };

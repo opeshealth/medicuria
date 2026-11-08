@@ -5,6 +5,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Supplier;
@@ -33,16 +35,58 @@ public final class MortuaryStore {
  private final TransactionTemplate tx;
  private final JsonMapper json;
  private final PatientIdentityGate patientGate;
+ private final Duration maxIdentityAge;
+ private final Clock clock;
  /** Convenience constructor: no M01 gate is configured, so release-critical transitions are refused (fail closed). */
  public MortuaryStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,String role){
   this(jdbc,manager,json,role,PatientIdentityGate.notConfigured());
  }
+ public MortuaryStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,String role,PatientIdentityGate patientGate){
+  this(jdbc,manager,json,role,patientGate,15);
+ }
  @Autowired
  public MortuaryStore(JdbcTemplate jdbc,PlatformTransactionManager manager,
-  JsonMapper json,@Value("${synqoria.ops.db-runtime-role}")String role,PatientIdentityGate patientGate){
+  JsonMapper json,@Value("${synqoria.ops.db-runtime-role}")String role,PatientIdentityGate patientGate,
+  @Value("${synqoria.ops.mortuary.patient-gate.max-age-seconds:15}")int maxAgeSeconds){
+  this(jdbc,manager,json,role,patientGate,Duration.ofSeconds(maxAgeSeconds),Clock.systemUTC());
+ }
+ MortuaryStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,String role,PatientIdentityGate patientGate,
+  Duration maxIdentityAge,Clock clock){
   if(!ROLE.equals(role))throw new IllegalStateException("mortuary_non_owner_runtime_required");
+  if(maxIdentityAge==null||maxIdentityAge.isNegative()||maxIdentityAge.isZero()||maxIdentityAge.compareTo(Duration.ofMinutes(2))>0)
+   throw new IllegalStateException("mortuary_patient_gate_max_age_invalid");
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
-  this.patientGate=Objects.requireNonNull(patientGate);
+  this.patientGate=Objects.requireNonNull(patientGate);this.maxIdentityAge=maxIdentityAge;this.clock=Objects.requireNonNull(clock);
+ }
+ /** An M01 answer read BEFORE the case transaction (no row lock is held across the network call). */
+ private record IdentityObservation(UUID decedentRef,PatientIdentityGate.Verdict verdict,Instant fetchedAt){}
+ private static boolean releaseCritical(MortuaryWorkflow.Action action){
+  return action==MortuaryWorkflow.Action.REVIEW_RELEASE||action==MortuaryWorkflow.Action.AUTHORIZE_RELEASE||action==MortuaryWorkflow.Action.HANDOVER;
+ }
+ /**
+  * Phase 1 for release-critical steps: a short read-only scoped transaction (no lock) validates permission, scope, state and version with the
+  * same pure decision as the real transaction and skips M01 entirely on an idempotent replay; then, with NO database transaction open, asks M01.
+  * Residual TOCTOU: M01 is a separate service, so its answer can change between this read and the commit; the freshness window bounds it
+  * and the observed status plus fetched-at go into the audit hash, but nothing can make the two services atomic.
+  */
+ private IdentityObservation observeIdentity(OperationWorkflow.Actor actor,UUID caseId,MortuaryWorkflow.Action action,Change req){
+  record Pre(MortuaryWorkflow.Snapshot snapshot,boolean replay){}
+  Pre pre=scoped(actor,()->{
+   Long done=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.mortuary_commands WHERE cell_id=? AND facility_id=? AND actor_id=? "+
+    "AND command_id=? AND case_id IS NOT NULL",Long.class,actor.cell(),actor.facility(),actor.actor(),req.commandId());
+   if(done!=null&&done>0)return new Pre(null,true);
+   var found=snapshots(actor,caseId,false);
+   if(found.size()!=1)return new Pre(null,false);
+   MortuaryWorkflow.decide(found.getFirst(),action,req.expectedVersion(),actor);
+   return new Pre(found.getFirst(),false);
+  });
+  if(pre.replay()||pre.snapshot()==null)return null;
+  UUID ref=pre.snapshot().decedentRef();
+  PatientIdentityGate.Verdict verdict;
+  try{verdict=patientGate.check(ref);}
+  catch(RuntimeException e){verdict=PatientIdentityGate.Verdict.UNAVAILABLE;}
+  if(verdict==null)verdict=PatientIdentityGate.Verdict.UNAVAILABLE;
+  return new IdentityObservation(ref,verdict,clock.instant());
  }
  private <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> operation){
   return Objects.requireNonNull(tx.execute(status->{
@@ -207,13 +251,15 @@ public final class MortuaryStore {
   * M01 identity check at every release-critical transition, after the legal-hold check and before any evidence is consumed.
   * Only a VERIFIED, un-merged identity passes. The call is bounded by the gate's own timeout; the answer is folded into the audit hash.
   */
- private String patientIdentityForRelease(MortuaryWorkflow.Snapshot item){
-  PatientIdentityGate.Verdict verdict;
-  try{verdict=patientGate.check(item.decedentRef());}
-  catch(RuntimeException e){verdict=PatientIdentityGate.Verdict.UNAVAILABLE;}
-  if(verdict==null)verdict=PatientIdentityGate.Verdict.UNAVAILABLE;
+ private String patientIdentityForRelease(MortuaryWorkflow.Snapshot item,IdentityObservation seen){
+  if(seen==null||!seen.decedentRef().equals(item.decedentRef()))throw new WorkflowViolation("patient_identity_unavailable");
+  PatientIdentityGate.Verdict verdict=seen.verdict();
   switch(verdict){
-   case VERIFIED -> {return "|M01_IDENTITY_VERIFIED";}
+   case VERIFIED -> {
+    Duration age=Duration.between(seen.fetchedAt(),clock.instant());
+    if(age.isNegative()||age.compareTo(maxIdentityAge)>0)throw new WorkflowViolation("patient_identity_stale");
+    return "|M01_IDENTITY_"+verdict.name()+"@"+seen.fetchedAt();
+   }
    case PROVISIONAL -> throw new WorkflowViolation("patient_identity_not_verified");
    case MERGED -> throw new WorkflowViolation("patient_identity_merged");
    case ABSENT -> throw new WorkflowViolation("patient_identity_absent");
@@ -305,6 +351,7 @@ public final class MortuaryStore {
    req.recipientRef(),req.authorityRef(),req.sealRef(),req.conditionCode(),
    req.witnessStaffId()==null?null:req.witnessStaffId().toString(),
    req.belongingsReleaseRef());
+  final IdentityObservation seen=releaseCritical(action)?observeIdentity(actor,caseId,action,req):null;
   return scoped(actor,()->{
    UUID prior=start(actor,req.commandId(),hash);
    if(prior!=null){
@@ -316,7 +363,7 @@ public final class MortuaryStore {
    String gateNote="";
    if(decision.releaseSafetyCritical()){
     noLegalHolds(actor,caseId);
-    gateNote=patientIdentityForRelease(before);
+    gateNote=patientIdentityForRelease(before,seen);
     freshIdentityForRelease(actor,before);
    }
    String from=before.state().name();

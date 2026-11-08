@@ -26,7 +26,7 @@ public class OperationsErrors {
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
    case "workforce_grant_source_not_integrated","database_role_denied",
-        "patient_identity_unavailable","patient_identity_gate_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;
+        "patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };
   return ResponseEntity.status(status).body(Map.of("error",code));

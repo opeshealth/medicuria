@@ -98,14 +98,18 @@ final class M01HttpPatientIdentityGateTest {
   assertThrows(IllegalArgumentException.class,()->new M01HttpPatientIdentityGate(URI.create("https://m01.example.org"),()->"t",Duration.ofSeconds(60),json));
   assertDoesNotThrow(()->new M01HttpPatientIdentityGate(URI.create("https://m01.example.org"),()->"t",Duration.ofSeconds(3),json));
  }
+ private static org.springframework.mock.env.MockEnvironment syntheticEnv(){
+  return new org.springframework.mock.env.MockEnvironment().withProperty("SYNQORIA_TEST_DEPLOYMENT","true").withProperty("SYNQORIA_SYNTHETIC_DATA_ACK",MortuaryConfig.ACK_PHRASE)
+   .withProperty("SYNQORIA_PROFILE","test-deployment").withProperty("spring.datasource.url","jdbc:postgresql://127.0.0.1:5432/m27_synthetic_db");
+ }
  @Test void configurationDefaultsToDenyAndRejectsIncompleteOrUnknownModes(){
-  var json=JsonMapper.builder().build();var cfg=new MortuaryConfig();
-  assertEquals(NOT_CONFIGURED,cfg.mortuaryPatientIdentityGate("deny","","",3,json).check(UUID.randomUUID()));
-  assertEquals(VERIFIED,cfg.mortuaryPatientIdentityGate("synthetic-unlinked","","",3,json).check(UUID.randomUUID()));
-  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("m01-http","","",3,json));
-  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("m01-http","https://m01.example.org","",3,json));
-  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("allow","","",3,json));
-  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("","","",3,json),"an empty mode is not a silent default");
-  assertInstanceOf(M01HttpPatientIdentityGate.class,cfg.mortuaryPatientIdentityGate("m01-http","https://m01.example.org","tok",3,json));
+  var json=JsonMapper.builder().build();var cfg=new MortuaryConfig();var env=new org.springframework.mock.env.MockEnvironment();
+  assertEquals(NOT_CONFIGURED,cfg.mortuaryPatientIdentityGate("deny","","",3,json,env).check(UUID.randomUUID()));
+  assertEquals(VERIFIED,cfg.mortuaryPatientIdentityGate("synthetic-unlinked","","",3,json,syntheticEnv()).check(UUID.randomUUID()));
+  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("m01-http","","",3,json,env));
+  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("m01-http","https://m01.example.org","",3,json,env));
+  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("allow","","",3,json,env));
+  assertThrows(IllegalStateException.class,()->cfg.mortuaryPatientIdentityGate("","","",3,json,env),"an empty mode is not a silent default");
+  assertInstanceOf(M01HttpPatientIdentityGate.class,cfg.mortuaryPatientIdentityGate("m01-http","https://m01.example.org","tok",3,json,env));
  }
 }

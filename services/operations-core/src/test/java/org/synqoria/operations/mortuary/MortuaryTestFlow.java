@@ -32,6 +32,10 @@ final class MortuaryTestFlow {
   store=gate==null?new MortuaryStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"synqoria_operations_runtime")
    :new MortuaryStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"synqoria_operations_runtime",gate);
  }
+ MortuaryTestFlow(PatientIdentityGate gate,java.time.Duration maxAge,java.time.Clock clock){
+  var ds=runtime();
+  store=new MortuaryStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),JsonMapper.builder().build(),"synqoria_operations_runtime",gate,maxAge,clock);
+ }
  OperationWorkflow.Actor who(UUID id,String...permissions){return new OperationWorkflow.Actor(id,cell,fac,Set.of(permissions));}
  OperationWorkflow.Actor whoElse(UUID facility,UUID id,String...permissions){return new OperationWorkflow.Actor(id,cell,facility,Set.of(permissions));}
 

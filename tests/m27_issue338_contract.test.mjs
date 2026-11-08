@@ -43,7 +43,7 @@ test("Workbench shows the S01 register fields, the S04 dual-check list and the S
 });
 
 test("every M01 identity gate refusal has an English and a French message and the screen uses the language when reporting", () => {
- for(const code of ["patient_identity_not_verified","patient_identity_merged","patient_identity_absent","patient_identity_unavailable","patient_identity_gate_not_configured"]){
+ for(const code of ["patient_identity_not_verified","patient_identity_merged","patient_identity_absent","patient_identity_unavailable","patient_identity_stale","patient_identity_gate_not_configured"]){
   const at=ui.indexOf(code+":{en:");
   assert.ok(at>0,code);
   const chunk=ui.slice(at,at+400);

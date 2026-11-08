@@ -104,4 +104,51 @@ final class MortuaryReleaseGatePgTest {
   verdict.set(PatientIdentityGate.Verdict.VERIFIED);
   assertEquals("RELEASED",f.store.change(f.who(f.handover,"m27:handover"),c.caseId(),hand).state());
  }
+ /** Clock that moves forward by a fixed step every time it is read, so the gap between the M01 read and the case transaction is deterministic. */
+ private static final class StepClock extends java.time.Clock {
+  private final java.util.concurrent.atomic.AtomicLong ms=new java.util.concurrent.atomic.AtomicLong(1_800_000_000_000L);private final long step;
+  StepClock(long stepMs){step=stepMs;}
+  @Override public java.time.ZoneId getZone(){return java.time.ZoneOffset.UTC;}
+  @Override public java.time.Clock withZone(java.time.ZoneId z){return this;}
+  @Override public java.time.Instant instant(){return java.time.Instant.ofEpochMilli(ms.getAndAdd(step));}
+ }
+ @Test void aStaleM01AnswerIsRefusedAndAFreshOneAccepted(){
+  pgOnly();
+  var slow=new MortuaryTestFlow(ref->PatientIdentityGate.Verdict.VERIFIED,java.time.Duration.ofSeconds(15),new StepClock(20_000));   // 20 s between fetch and use
+  var c=slow.toStored(UUID.randomUUID(),"BAY-"+UUID.randomUUID().toString().substring(0,8));
+  slow.reviewEvidence(c);
+  var change=slow.cmd("REVIEW_RELEASE",c.version(),null,null,null,MortuaryTestFlow.RECIPIENT,MortuaryTestFlow.LEGAL);
+  assertEquals("patient_identity_stale",code(()->slow.store.change(slow.who(slow.reviewer,"m27:review"),c.caseId(),change)));
+  assertEquals("STORED",slow.store.one(slow.who(slow.officer,"m27:read"),c.caseId()).state());
+  var ok=new MortuaryTestFlow(ref->PatientIdentityGate.Verdict.VERIFIED,java.time.Duration.ofSeconds(15),new StepClock(1_000));
+  var c2=ok.toStored(UUID.randomUUID(),"BAY-"+UUID.randomUUID().toString().substring(0,8));
+  assertEquals("RELEASE_REVIEWED",ok.review(c2).state());
+  assertThrows(IllegalStateException.class,()->new MortuaryTestFlow(ref->PatientIdentityGate.Verdict.VERIFIED,java.time.Duration.ZERO,java.time.Clock.systemUTC()));
+  assertThrows(IllegalStateException.class,()->new MortuaryTestFlow(ref->PatientIdentityGate.Verdict.VERIFIED,java.time.Duration.ofMinutes(10),java.time.Clock.systemUTC()));
+ }
+ @Test void m01IsAskedWithNoRowLockAndNeverForRequestsThatCannotSucceed(){
+  pgOnly();
+  var lockFree=new java.util.concurrent.atomic.AtomicReference<Boolean>();
+  var holder=new java.util.concurrent.atomic.AtomicReference<MortuaryTestFlow>();
+  var seenCase=new java.util.concurrent.atomic.AtomicReference<UUID>();
+  var f=new MortuaryTestFlow(ref->{
+   calls.incrementAndGet();
+   try{ // would throw immediately if the case row were locked by the store (NOWAIT)
+    MortuaryTestFlow.admin().queryForObject("SELECT case_id FROM synqoria_operations.mortuary_cases WHERE case_id=? FOR UPDATE NOWAIT",UUID.class,seenCase.get());
+    lockFree.set(true);
+   }catch(RuntimeException e){lockFree.set(false);}
+   return PatientIdentityGate.Verdict.VERIFIED;});
+  holder.set(f);
+  var c=f.toStored(UUID.randomUUID(),"BAY-"+UUID.randomUUID().toString().substring(0,8));
+  seenCase.set(c.caseId());
+  f.reviewEvidence(c);
+  // wrong permission, stale version and wrong state never reach M01
+  assertThrows(WorkflowViolation.class,()->f.store.change(f.who(f.officer,"m27:read"),c.caseId(),f.cmd("REVIEW_RELEASE",c.version(),null,null,null,MortuaryTestFlow.RECIPIENT,MortuaryTestFlow.LEGAL)));
+  assertThrows(WorkflowViolation.class,()->f.store.change(f.who(f.reviewer,"m27:review"),c.caseId(),f.cmd("REVIEW_RELEASE",c.version()+5,null,null,null,MortuaryTestFlow.RECIPIENT,MortuaryTestFlow.LEGAL)));
+  assertThrows(WorkflowViolation.class,()->f.store.change(f.who(f.approver,"m27:authorize"),c.caseId(),f.cmd("AUTHORIZE_RELEASE",c.version(),null,null,null,MortuaryTestFlow.RECIPIENT,MortuaryTestFlow.LEGAL)));
+  assertEquals(0,calls.get());
+  assertEquals("RELEASE_REVIEWED",f.store.change(f.who(f.reviewer,"m27:review"),c.caseId(),f.cmd("REVIEW_RELEASE",c.version(),null,null,null,MortuaryTestFlow.RECIPIENT,MortuaryTestFlow.LEGAL)).state());
+  assertEquals(1,calls.get());
+  assertEquals(Boolean.TRUE,lockFree.get(),"the case row is not locked while M01 is being asked");
+ }
 }
