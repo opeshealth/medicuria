@@ -170,3 +170,13 @@ test("S01 Open staff profile targets the canonical S02 route and keeps the staff
  assert.match(read("app/workforce/hr/employment/page.tsx"), /redirect\("\/workforce\/clinical\/M24-S02"\)/);
  assert.match(read("components/hr/Employment.tsx"), /get\("staffId"\)/);
 });
+
+test("payment-account change routes are allow-listed (list and independent decision) and the vault token is only ever sent, never listed", () => {
+ assert.ok(policy.isAllowed("GET", "payment-account-changes"));
+ assert.ok(policy.isAllowed("POST", `payment-account-changes/${U}/decision`));
+ assert.ok(!policy.isAllowed("POST", "payment-account-changes"));
+ assert.ok(!policy.isAllowed("GET", `payment-account-changes/${U}/decision`));
+ const src = read("components/hr/Employment.tsx");
+ assert.ok(!/c\.accountToken/.test(src), "history shows masks only");
+ for (const k of ["emp.accountRequested", "emp.accountHistory", "enum.acct.REQUESTED"]) for (const l of ["en", "fr"]) assert.ok(i18n.dictionaries[l][k], `${k} ${l}`);
+});

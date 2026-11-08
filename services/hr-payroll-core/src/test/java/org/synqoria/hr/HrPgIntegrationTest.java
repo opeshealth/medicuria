@@ -89,7 +89,8 @@ class HrPgIntegrationTest {
   ok(staff.decideChange(manager,k(),id(ch),new StaffService.Decision(ver(ch),true,null)));
   Map<String,Object> c=body(ok(staff.draftContract(officer,k(),id(s),new ContractRequest(EMP,CTRY,CUR,"MONTHLY",base,pos,HIRE,null))));
   ok(staff.decideContract(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
-  ok(staff.setPaymentAccount(officer,k(),id(s),new AccountRequest("vault:tok:"+number+"00000","****"+number)));
+  Map<String,Object> acc=body(ok(staff.setPaymentAccount(officer,k(),id(s),new AccountRequest("vault:tok:"+number+"00000","****"+number))));
+  ok(staff.decideAccountChange(manager,k(),id(acc),new StaffService.Decision(ver(acc),true,null)));   // an account takes effect only when a different person approves
   return id(s);
  }
  Map<String,Object> synthRules(){
@@ -624,6 +625,67 @@ class HrPgIntegrationTest {
   // another facility sees nothing of it
   Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
   assertEquals("not_found",code(()->payroll.getRun(other,id(r2))));
+ }
+
+ // ---------------------------------------------------------------- V003: payment-account change is maker-checker, append-only, DB-bound
+ @Test void paymentAccountChangeNeedsAnIndependentApprovalKeepsHistoryAndNeverRedirectsARunMidChange(){
+  Map<String,Object> run=approvedRun("400000");
+  UUID s=admin.queryForObject("SELECT id FROM synqoria_hr.staff WHERE staff_number='S1'",UUID.class);
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // request a different account: nothing changes until approved
+  Map<String,Object> req=body(ok(staff.setPaymentAccount(officer,k(),s,new AccountRequest("vault:tok:NEWACCT0001","****9999"))));
+  assertEquals("REQUESTED",req.get("status"));assertFalse(req.containsKey("accountToken"),"the vault token is never returned");
+  assertEquals("duplicate_record",code(()->staff.setPaymentAccount(officer,k(),s,new AccountRequest("vault:tok:OTHER000002","****8888"))),"one open change per employee");
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // a payroll run instructed mid-change pays the CURRENT approved account
+  ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_instructions WHERE staff_id=?",String.class,s));
+  // maker-checker: requester cannot approve; wrong role cannot; the service enforces and PostgreSQL repeats it
+  assertEquals("approver_must_be_independent",code(()->staff.decideAccountChange(a(officerId,Perm.CONTRACT_APPROVE),k(),id(req),new StaffService.Decision(ver(req),true,null))));
+  assertEquals("permission_denied",code(()->staff.decideAccountChange(officer,k(),id(req),new StaffService.Decision(ver(req),true,null))));
+  assertEquals("reason_required",code(()->staff.decideAccountChange(manager,k(),id(req),new StaffService.Decision(ver(req),false,""))));
+  // direct SQL attempts to bypass, as the restricted runtime role
+  UUID stranger=UUID.randomUUID();
+  String set="INSERT INTO synqoria_hr.payment_accounts(cell_id,facility_id,staff_id,account_token,account_mask,set_by) VALUES ('"+cell+"','"+facility+"','"+s+"','vault:tok:NEWACCT0001','****9999','"+officerId+"') ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET account_token=EXCLUDED.account_token,account_mask=EXCLUDED.account_mask,set_by=EXCLUDED.set_by";
+  assertTrue(asRuntime(officerId,set).contains("m24_maker_checker"),"no approved change => the current account cannot be overwritten");
+  assertTrue(asRuntime(null,set).contains("no authenticated actor"));
+  assertTrue(asRuntime(officerId,"UPDATE synqoria_hr.payment_accounts SET account_token='vault:tok:EVIL0000001',account_mask='****6666' WHERE staff_id='"+s+"'").contains("m24_maker_checker"));
+  assertTrue(asRuntime(officerId,"UPDATE synqoria_hr.payment_account_changes SET status='APPROVED',decided_by='"+officerId+"',decided_at=now(),version=version+1 WHERE id='"+id(req)+"'").contains("m24_maker_checker"),"self-approval");
+  assertTrue(asRuntime(stranger,"UPDATE synqoria_hr.payment_account_changes SET status='APPROVED',decided_by='"+managerId+"',decided_at=now(),version=version+1 WHERE id='"+id(req)+"'").contains("m24_maker_checker"),"forged approver id");
+  // approved by the manager, but a DIFFERENT token/mask than requested cannot be applied
+  assertTrue(asRuntime(managerId,"UPDATE synqoria_hr.payment_account_changes SET status='APPROVED',decided_by='"+managerId+"',decided_at=now(),version=version+1 WHERE id='"+id(req)+"';"+
+   "INSERT INTO synqoria_hr.payment_accounts(cell_id,facility_id,staff_id,account_token,account_mask,set_by) VALUES ('"+cell+"','"+facility+"','"+s+"','vault:tok:DIFFERENT01','****0000','"+officerId+"') ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET account_token=EXCLUDED.account_token,account_mask=EXCLUDED.account_mask,set_by=EXCLUDED.set_by").contains("m24_maker_checker"),"applied content must equal the approved request");
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // legitimate approval applies the account and marks the change applied
+  Map<String,Object> ap=body(ok(staff.decideAccountChange(manager,k(),id(req),new StaffService.Decision(ver(req),true,null))));
+  assertEquals("APPROVED",ap.get("status"));assertNotNull(ap.get("appliedAt"));
+  assertEquals("****9999",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // an approved change cannot be re-applied (replaying it later would revert a newer account)
+  assertTrue(asRuntime(managerId,set.replace("****9999","****9999")).contains("m24_maker_checker"),"already applied");
+  // append-only history: the first (fixture) request and this one are both kept; nothing deletable or editable
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_hr.payment_account_changes WHERE staff_id=?",s));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_hr.payment_account_changes"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_hr.payment_account_changes SET account_mask='****0' WHERE id=?",id(req)));
+  assertTrue(asRuntime(managerId,"DELETE FROM synqoria_hr.payment_account_changes").contains("permission denied"));
+  // audit + outbox exist, without the token
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_hr.audit_events e JOIN synqoria_hr.outbox o USING(event_id) WHERE e.aggregate_type='ACCOUNTCHANGE' AND e.action='APPROVE' AND e.aggregate_id=?",id(req)));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_hr.audit_events WHERE details::text LIKE '%NEWACCT%'"));
+  // the list returns masks, never tokens; a payroll reader without comp_read cannot list; another facility sees nothing
+  var page=staff.listAccountChanges(officer,s,null,0,10);
+  assertFalse(page.toString().contains("NEWACCT"));assertEquals(2L,((Number)page.get("total")).longValue());
+  assertEquals("permission_denied",code(()->staff.listAccountChanges(approver,s,null,0,10)));
+  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.COMP_READ,Perm.CONTRACT_APPROVE));
+  assertEquals(0L,((Number)staff.listAccountChanges(other,null,null,0,10).get("total")).longValue());
+  assertEquals("not_found",code(()->staff.decideAccountChange(other,k(),id(req),new StaffService.Decision(1,true,null))));
+  // after approval the NEXT run's instructions use the new account
+  Map<String,Object> cur=payroll.getRun(prep,id(run));
+  ok(payroll.reverse(approver,k(),id(run),new ReverseRequest(ver(cur),"redo")));
+  UUID period=(UUID)cur.get("periodId");
+  Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),period)));
+  Map<String,Object> s2=body(ok(payroll.submit(prep,k(),id(r2),new PayrollService.Transition(ver(r2)))));
+  Map<String,Object> a2=body(ok(payroll.decide(approver,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))));
+  ok(payroll.instruct(instructor,k(),id(a2),new PayrollService.Transition(ver(a2))));
+  assertEquals("****9999",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_instructions WHERE staff_id=? AND status='INSTRUCTED'",String.class,s));
  }
 
  // ---------------------------------------------------------------- tenancy, privileges, idempotency

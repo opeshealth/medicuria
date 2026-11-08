@@ -73,7 +73,7 @@ const en = {
  "emp.toPos": "New position", "emp.requestAction": "Request change", "emp.applyDue": "Apply changes that are due", "emp.contracts": "Contracts", "emp.noContracts": "No contracts.",
  "emp.draftContract": "Draft a contract version", "emp.employer": "Employer code", "emp.country": "Country (2 letters)", "emp.currency": "Currency (3 letters)", "emp.basis": "Pay basis",
  "emp.base": "Base amount (decimal)", "emp.contractFrom": "Effective from", "emp.contractTo": "Effective until (optional)", "emp.draftAction": "Create draft", "emp.account": "Payment account",
- "emp.accountToken": "Vault token reference", "emp.accountMask": "Display mask (for example ****1234)", "emp.accountAction": "Save account reference",
+ "emp.accountToken": "Vault token reference", "emp.accountMask": "Display mask (for example ****1234)", "emp.accountAction": "Request account change", "emp.accountRequested": "Change requested. A different person must approve it before it applies.", "emp.accountApproved": "Account change approved", "emp.accountRejectedNote": "Rejected by approver", "emp.accountHistory": "Account change history (masks only)", "emp.requestedBy": "Requested by", "enum.acct.REQUESTED": "Awaiting approval", "enum.acct.APPROVED": "Approved", "enum.acct.REJECTED": "Rejected",
  "emp.accountHint": "Never type a bank account number. Enter the token issued by the payment vault.", "emp.compHidden": "Compensation is not shown for your role.",
  "emp.pending": "Awaiting approval", "emp.contractVersion": "Version {v}",
  // S03
@@ -185,7 +185,7 @@ const fr: Record<Key, string> = {
  "emp.toPos": "Nouveau poste", "emp.requestAction": "Demander le changement", "emp.applyDue": "Appliquer les changements échus", "emp.contracts": "Contrats", "emp.noContracts": "Aucun contrat.",
  "emp.draftContract": "Rédiger une version de contrat", "emp.employer": "Code employeur", "emp.country": "Pays (2 lettres)", "emp.currency": "Devise (3 lettres)", "emp.basis": "Base de rémunération",
  "emp.base": "Montant de base (décimal)", "emp.contractFrom": "En vigueur à partir du", "emp.contractTo": "En vigueur jusqu’au (facultatif)", "emp.draftAction": "Créer le brouillon", "emp.account": "Compte de paiement",
- "emp.accountToken": "Référence du jeton du coffre", "emp.accountMask": "Masque d’affichage (par exemple ****1234)", "emp.accountAction": "Enregistrer la référence du compte",
+ "emp.accountToken": "Référence du jeton du coffre", "emp.accountMask": "Masque d’affichage (par exemple ****1234)", "emp.accountAction": "Demander le changement de compte", "emp.accountRequested": "Changement demandé. Une autre personne doit l’approuver avant qu’il s’applique.", "emp.accountApproved": "Changement de compte approuvé", "emp.accountRejectedNote": "Refusé par l’approbateur", "emp.accountHistory": "Historique des changements de compte (masques uniquement)", "emp.requestedBy": "Demandé par", "enum.acct.REQUESTED": "En attente d’approbation", "enum.acct.APPROVED": "Approuvé", "enum.acct.REJECTED": "Refusé",
  "emp.accountHint": "Ne saisissez jamais un numéro de compte bancaire. Saisissez le jeton émis par le coffre de paiement.", "emp.compHidden": "La rémunération n’est pas affichée pour votre rôle.",
  "emp.pending": "En attente d’approbation", "emp.contractVersion": "Version {v}",
  "ro.title": "Planning du personnel", "ro.intro": "Construisez un planning, vérifiez repos, chevauchements et couverture, puis publiez-le après une revue indépendante.", "ro.list": "Plannings", "ro.new": "Nouveau planning",
