@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:20:41+00:00",
-  "mainShaInspected": "2699c5ea2cd373e428ced0b33479a7599d3830d8",
+  "generatedAtUtc": "2026-11-08T10:22:14+00:00",
+  "mainShaInspected": "8d1179d936fff76132d045bceb98e8985fb9e6e8",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -339,14 +339,6 @@
       "draft": false
     },
     {
-      "number": 303,
-      "title": "test(audit): fence duplicate clinical-core appointment quarantine slice, record M02 decision",
-      "head": "1071d8ebbf1c5ae496ec4110380b9be03373cdf7",
-      "branch": "audit/pr3-m02-quarantine-fence",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 309,
       "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
       "head": "a3c6e5c5c77d32147e3b088f369be91d833c76f2",
@@ -375,14 +367,6 @@
       "title": "fix(a11y): WCAG 2.2 AA audit runner, report and landmark/lang/tablist/title fixes",
       "head": "3fe5d10986cc8786beb0e8726bc2fa38b0db0ea8",
       "branch": "w11/a11y-wcag",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 313,
-      "title": "feat(M21): DB backstop for procurement segregation of duties (F-07, V022)",
-      "head": "f0851895fb705e08de44f243d25cfb5aedd5f64c",
-      "branch": "w/m21-db-sod",
       "base": "main",
       "draft": false
     },
@@ -653,10 +637,11 @@
     },
     {
       "id": "M21",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
-        "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql"
+        "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql",
+        "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
