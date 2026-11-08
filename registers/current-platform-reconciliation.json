@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T17:25:04+00:00",
-  "mainShaInspected": "1eb017e9f5b5488bd23150fdd4178845530e43d6",
+  "generatedAtUtc": "2026-11-08T17:26:30+00:00",
+  "mainShaInspected": "61b49bf5d16bd39d8bc67badc2f55eaf1f868f7e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 32
+    "openPrs": 23
   },
   "activeWork": {
     "claude": {
@@ -395,82 +395,10 @@
       "draft": false
     },
     {
-      "number": 341,
-      "title": "M22: Issue #338 gap-and-evidence, classification review queue, neutral fixtures",
-      "head": "e5af4f22fd166141dcfdf94a38bb5fa4e8d3627c",
-      "branch": "w8/m22-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 344,
-      "title": "M05: fail-closed signing-authority gate, XSS review and Issue #338 gap-and-evidence",
-      "head": "ac5874e98009be8498c064db06d52640437e1831",
-      "branch": "w5/m05-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 345,
-      "title": "M21 procurement: Issue #338 gap-and-evidence (governed min-quote policy, contracts, RFQ comparison, reports, fail-closed seams)",
-      "head": "d2b009dbe07806d54c2cbd9c79d0fe07c5485e43",
-      "branch": "w/m21-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 346,
-      "title": "M04: Issue #338 gap-and-evidence, test-only synthetic composition root, patient existence gate",
-      "head": "4ea2eedfdcdc4fdf2ae5f56a6377804bf157892e",
-      "branch": "w4/m04-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 347,
       "title": "M03 Issue #338: queue annotations, arrival existence gate, connected triage screens, synthetic PG18.6 flow regression",
       "head": "6895e14a9b30e5340c2c85b2e1456ee480767be5",
       "branch": "w3/m03-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 348,
-      "title": "M06: quarantine re-entry, verification and correction write screens, Issue #338 gap-and-evidence",
-      "head": "df9161ff932910d361a6b7cde1cdc1ad887d13c4",
-      "branch": "w6/m06-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 349,
-      "title": "M26: Issue #338 gap-and-evidence, required-config startup refusal tests, EN/FR browser check",
-      "head": "df0f3531f4b2ed9fa2aaac82468dc7e24ac40753",
-      "branch": "w2/m26-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 350,
-      "title": "M23 Issue #338: asset supplier/warranty/installation, work-order severity, restricted-role negative and concurrency tests, gap-and-evidence",
-      "head": "f7760538b77381a39b6cd417cb684ad2acd0314d",
-      "branch": "w9/m23-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 351,
-      "title": "M25: Issue #338 gap-and-evidence, lifecycle/concurrency/cross-facility PG tests, telemetry seam in OpenAPI",
-      "head": "9ea29b1336cf395ce5c7b0a2c385808a20b57b7b",
-      "branch": "w11/m25-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 352,
-      "title": "M24: Issue #338 gap-and-evidence, DB-bound maker-checker, signed-JWT HTTP tests, S06 variance",
-      "head": "f923c8963dfd5ce4117d4d67d17fd381fd96db9f",
-      "branch": "w4/m24-issue338",
       "base": "main",
       "draft": false
     },
@@ -578,10 +506,12 @@
     },
     {
       "id": "M06",
-      "codeSignals": 2,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
-        "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql"
+        "services/clinical-core/db/migration/V054__m06_quarantine_reentry.sql",
+        "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R054__m06_quarantine_reentry_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -743,11 +673,13 @@
     },
     {
       "id": "M21",
-      "codeSignals": 3,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
         "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql",
-        "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql"
+        "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql",
+        "services/operations-core/db/migration/V023__m21_procurement_policy_minimum_quotations.sql",
+        "services/operations-core/db/migration/V024__m21_supplier_contracts.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -796,9 +728,11 @@
     },
     {
       "id": "M24",
-      "codeSignals": 1,
+      "codeSignals": 3,
       "exampleSourcePaths": [
-        "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql"
+        "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
+        "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
+        "services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
