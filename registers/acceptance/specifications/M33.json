@@ -1,0 +1,405 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M33",
+  "name": "Identity, access and workforce privileges",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M33-S01",
+    "M33-S02",
+    "M33-S03",
+    "M33-S04",
+    "M33-S05",
+    "M33-S06",
+    "M33-S07"
+  ],
+  "requirements": [
+    {
+      "id": "M33-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "invited → verified → credentialed → active → revoked; role/privilege approval and expiry",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 350,
+        "verbatim": "| M33 | Identity, access and workforce privileges | Security / local-capable IAM | A | invited → verified → credentialed → active → revoked; role/privilege approval and expiry |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M33-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Security administrator; credentialing approver**. Navigation icon: **KeyRound**. Screens: **7**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 986,
+        "verbatim": "Eligible personas: **Security administrator; credentialing approver**. Navigation icon: **KeyRound**. Screens: **7**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M33-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Verify workforce, grant scoped and expiring access, review and revoke; privileged access is independently approved.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 988,
+        "verbatim": "Workflow: Verify workforce, grant scoped and expiring access, review and revoke; privileged access is independently approved."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M33-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Workforce accounts: Identity, account status, organization, roles and expiry",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 992,
+        "verbatim": "| M33-S01 | Workforce accounts | L | Identity, account status, organization, roles and expiry | Open workforce account |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S01"
+    },
+    {
+      "id": "M33-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Workforce accounts: Open workforce account",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 992,
+        "verbatim": "| M33-S01 | Workforce accounts | L | Identity, account status, organization, roles and expiry | Open workforce account |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S01"
+    },
+    {
+      "id": "M33-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Account onboarding and verification: Identity evidence, organization, contact, employment reference and verifier",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 993,
+        "verbatim": "| M33-S02 | Account onboarding and verification | F | Identity evidence, organization, contact, employment reference and verifier | Activate verified account |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S02"
+    },
+    {
+      "id": "M33-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Account onboarding and verification: Activate verified account",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 993,
+        "verbatim": "| M33-S02 | Account onboarding and verification | F | Identity evidence, organization, contact, employment reference and verifier | Activate verified account |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S02"
+    },
+    {
+      "id": "M33-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Role and permission policy: Role, actions, tenant scope, department, purpose and restrictions",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 994,
+        "verbatim": "| M33-S03 | Role and permission policy | F | Role, actions, tenant scope, department, purpose and restrictions | Submit policy change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S03"
+    },
+    {
+      "id": "M33-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Role and permission policy: Submit policy change",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 994,
+        "verbatim": "| M33-S03 | Role and permission policy | F | Role, actions, tenant scope, department, purpose and restrictions | Submit policy change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S03"
+    },
+    {
+      "id": "M33-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Clinical privilege review: Credentials, authorized procedures, dates, evidence and approver",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 995,
+        "verbatim": "| M33-S04 | Clinical privilege review | X | Credentials, authorized procedures, dates, evidence and approver | Approve scoped privilege |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S04"
+    },
+    {
+      "id": "M33-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Clinical privilege review: Approve scoped privilege",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 995,
+        "verbatim": "| M33-S04 | Clinical privilege review | X | Credentials, authorized procedures, dates, evidence and approver | Approve scoped privilege |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S04"
+    },
+    {
+      "id": "M33-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Access reviews and revocation: Current grants, usage, reviewer, revocation scope and effective time",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 996,
+        "verbatim": "| M33-S05 | Access reviews and revocation | X | Current grants, usage, reviewer, revocation scope and effective time | Revoke selected access |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S05"
+    },
+    {
+      "id": "M33-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Access reviews and revocation: Revoke selected access",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 996,
+        "verbatim": "| M33-S05 | Access reviews and revocation | X | Current grants, usage, reviewer, revocation scope and effective time | Revoke selected access |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S05"
+    },
+    {
+      "id": "M33-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Sessions and authentication security: Active sessions, authenticators, last activity, local grants and revocation status",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 997,
+        "verbatim": "| M33-S06 | Sessions and authentication security | D | Active sessions, authenticators, last activity, local grants and revocation status | Revoke session |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S06"
+    },
+    {
+      "id": "M33-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Sessions and authentication security: Revoke session",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 997,
+        "verbatim": "| M33-S06 | Sessions and authentication security | D | Active sessions, authenticators, last activity, local grants and revocation status | Revoke session |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S06"
+    },
+    {
+      "id": "M33-S07-FIELDS",
+      "kind": "screen_fields",
+      "description": "Emergency access review: Named actor, patient scope, reason, duration, actions and retrospective reviewer",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 998,
+        "verbatim": "| M33-S07 | Emergency access review | X | Named actor, patient scope, reason, duration, actions and retrospective reviewer | Record emergency access review |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S07"
+    },
+    {
+      "id": "M33-S07-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Emergency access review: Record emergency access review",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 998,
+        "verbatim": "| M33-S07 | Emergency access review | X | Named actor, patient scope, reason, duration, actions and retrospective reviewer | Record emergency access review |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M33-S07"
+    },
+    {
+      "id": "M33-SAFETY-H07",
+      "kind": "hazard_control",
+      "description": "Unauthorized disclosure: M32/M33 patient/purpose policies, export gates; required evidence: Negative access/proxy/revocation cases",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 414,
+        "verbatim": "| H07 Unauthorized disclosure | M32/M33 patient/purpose policies, export gates | Negative access/proxy/revocation cases | Disclosed copies cannot be recalled by revocation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H07"
+    },
+    {
+      "id": "M33-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M33-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M33-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M33-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M33-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M33-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M33-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M33-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M33-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M33-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 28,
+  "sourceAttribution": {
+    "classification": "partially_implemented",
+    "confidence": "low",
+    "candidatePaths": [
+      "apps/web/app/api/auth/logout/route.ts",
+      "apps/web/app/api/auth/oidc/callback/route.ts",
+      "apps/web/app/api/auth/oidc/start/route.ts",
+      "apps/web/app/api/auth/status/route.ts",
+      "apps/web/lib/oidc-code-exchange.mjs",
+      "apps/web/lib/oidc-login-flow.mjs",
+      "apps/web/lib/oidc-staff-verification.mjs",
+      "apps/web/lib/opaque-staff-session.mjs",
+      "apps/web/lib/operations-auth.ts",
+      "apps/web/lib/operations-verified-session.mjs"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}
