@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:17:14+00:00",
-  "mainShaInspected": "b6612aac70c088478e65ee9daa481f38d3644f42",
+  "generatedAtUtc": "2026-11-08T09:27:31+00:00",
+  "mainShaInspected": "0ec4971ff6beac0b3c10e80e9c7a2e893f79cf2e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 7
+    "openPrs": 9
   },
   "activeWork": {
     "claude": {
@@ -245,7 +245,7 @@
     {
       "number": 284,
       "title": "M15: blood bank and transfusion build (V090)",
-      "head": "f4664583097ccc648338b4a67aac40df840510c6",
+      "head": "c07046ddc21b0eb1a44f2288738c196261061679",
       "branch": "work/claude3-m15-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -253,7 +253,7 @@
     {
       "number": 286,
       "title": "M36: device, analyzer and bedside gateway integration (V140, Issue #71 gated)",
-      "head": "6936b8b7965cc763cd5b9f5eca8617e405a0ff15",
+      "head": "55b9abde79c8b7077808c14207ef29982ec5e7ab",
       "branch": "work/claude3-m36-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -269,7 +269,7 @@
     {
       "number": 288,
       "title": "M14: surgery, theatre, anaesthesia and recovery (S01-S06) - built at product owner direction, Issue #71 review pending",
-      "head": "57508a4ded926bb0be1c3072790474c49c7e6cc0",
+      "head": "a4af4b46975e71e0f2c81800a1bfa0a055d3fc2e",
       "branch": "work/claude3-m14-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -277,8 +277,24 @@
     {
       "number": 290,
       "title": "M19: charges, invoices, cashier and payment reconciliation (built at product owner's direction; Issue #71 review pending)",
-      "head": "b8e508d602a3af30b3d90a930a36186f68eee59e",
+      "head": "d7ac6bcc3b5b2f4ed3d14b7874accd821843e934",
       "branch": "work/claude3-m19-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 292,
+      "title": "Mount M18-S07 proxy access workbench (Refs #175)",
+      "head": "53d41534f6e9244e65e3d6ce09427dd571db524f",
+      "branch": "work/claude3-shared-pass2-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 293,
+      "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
+      "head": "561a6456640c6131a613c6029b6ae515b3982244",
+      "branch": "work/claude3-shared-conflicts-2026-11-08",
       "base": "main",
       "draft": false
     }
