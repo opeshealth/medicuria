@@ -95,7 +95,7 @@
     {
       "id": "17",
       "status": "partial",
-      "evidence": "Direct and replayed metric/report results redact suppressed counts and exact watermark. V003 retires legacy CSV artifacts that disclosed that metadata. Domain-gated freshness hides raw counts. Overlapping-window differencing policy and aggregate-only SQL access still require approval."
+      "evidence": "Direct and replayed metric/report results redact suppressed counts and exact watermark. V003 retires legacy CSV artifacts that disclosed that metadata. Domain-gated freshness hides raw counts. Overlapping-window differencing policy and aggregate-only SQL access still require approval. Complementary suppression now also protects published ratio components against subtraction within a reporting window."
     },
     {
       "id": "18",
@@ -104,8 +104,8 @@
     },
     {
       "id": "19",
-      "status": "partial",
-      "evidence": "Financial values are transported as exact decimal strings and grouped by currency. PostgreSQL fixture exercises a sum above the JavaScript safe integer range. Currency-specific minor-unit validation policy is outstanding."
+      "status": "passed",
+      "evidence": "Currency-tagged sums enforce Java ISO 4217 minor-unit precision without rounding. Real PostgreSQL fixtures verify fractional XAF is excluded and counted as unknown, trailing zeros are accepted, and EUR totals remain exact above the JavaScript safe integer range. Existing publications retain their stored results until recomputation."
     },
     {
       "id": "20",
@@ -581,8 +581,12 @@
       "backend": "The Spring service independently validates signed JWT issuer, audience, expiry and M28 grants. Direct workload ingress must be restricted to approved integration paths; any required live revocation outside the browser BFF remains an integration responsibility."
     },
     "outbox": "New event types use m28.*. Historical records with m26.* remain as written. Integration owner to confirm consumer compatibility and inbox delivery evidence before rollout.",
-    "dataGovernance": "Approve currency-specific minor-unit rules, result retention, and query release rules for overlapping reporting periods. Current financial transport preserves exact decimals, and the privacy checks do not establish a general differencing budget."
+    "dataGovernance": "Approve result retention and query release rules for overlapping reporting periods. Current financial transport preserves exact decimals, and the privacy checks do not establish a general differencing budget."
   },
   "previousVerifiedHead": "9ee289cf73dba9b14fc592565b575cb11134b5c7",
-  "previousVerifiedCI": "https://github.com/exerateanalytical/synqoria/actions/runs/42435423932"
+  "previousVerifiedCI": "https://github.com/exerateanalytical/synqoria/actions/runs/42435423932",
+  "currencyMinorUnits": {
+    "authority": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/Currency.html#getDefaultFractionDigits()",
+    "migration": "None. Existing published values and report snapshots are retained. Explicit recomputation applies the new checks."
+  }
 }

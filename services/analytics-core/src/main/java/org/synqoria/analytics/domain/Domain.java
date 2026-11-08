@@ -150,6 +150,15 @@ public final class Domain {
   for(Map<String,Object> c:(List<Map<String,Object>>)term.get("where")){Boolean b=cond(c,data);if(b==null||!b)return false;}
   return true;
  }
+ private static int minorUnits(String currency){
+  try{return Currency.getInstance(currency).getDefaultFractionDigits();}
+  catch(IllegalArgumentException e){return -1;}
+ }
+ private static boolean usableContribution(Map<String,Object> term,Map<String,Object> data,int scale){
+  if(term==null||!"SUM".equals(term.get("agg"))||!matches(term,data))return true;
+  BigDecimal amount=toDecimal(data.get((String)term.get("field")));
+  return amount!=null&&amount.stripTrailingZeros().scale()<=scale;
+ }
  private static BigDecimal contribution(Map<String,Object> term,Map<String,Object> data){
   if("COUNT".equals(term.get("agg")))return BigDecimal.ONE;
   return toDecimal(data.get((String)term.get("field")));
@@ -173,11 +182,15 @@ public final class Domain {
    if(d.isBefore(from)||d.isAfter(to))continue;
    inPeriod++;
    boolean ok=require.stream().noneMatch(r->f.data().get(r)==null)&&(groupBy==null||f.data().get(groupBy)!=null)&&(curField==null||f.data().get(curField)!=null);
-   if(ok&&"SUM".equals(num.get("agg"))&&matches(num,f.data())&&toDecimal(f.data().get((String)num.get("field")))==null)ok=false;
-   if(ok&&den!=null&&"SUM".equals(den.get("agg"))&&matches(den,f.data())&&toDecimal(f.data().get((String)den.get("field")))==null)ok=false;
-   if(!ok){unknown++;continue;}
-   String dim=groupBy==null?"ALL":String.valueOf(f.data().get(groupBy));
    String cur=curField==null?"":String.valueOf(f.data().get(curField));
+   int scale=curField==null?Integer.MAX_VALUE:minorUnits(cur);
+   String dim=groupBy==null?"ALL":String.valueOf(f.data().get(groupBy));
+   // ALL is reserved for the synthesized total. The separator is internal.
+   if(!ok||scale<0||(groupBy!=null&&"ALL".equals(dim))||dim.indexOf(0)>=0
+     ||!usableContribution(num,f.data(),scale)||!usableContribution(den,f.data(),scale)){
+    unknown++;
+    continue;
+   }
    groups.computeIfAbsent(dim+"\u0000"+cur,k->new ArrayList<>()).add(f);
   }
   if(inPeriod==0||groups.isEmpty())return List.of(new GroupResult("ALL",null,"NO_DATA",null,null,null,0,unknown));
@@ -191,7 +204,7 @@ public final class Domain {
   if(groupBy!=null)
    for(var t:totalByCur.entrySet())out.add(result(num,den,t.getValue(),"ALL",t.getKey().isEmpty()?null:t.getKey(),unknown,minCell));
   // complementary suppression within each currency partition: one hidden cell must not be derivable from the total
-  if(groupBy!=null&&den==null){
+  if(groupBy!=null){
    Set<String> curs=new TreeSet<>();out.forEach(r->curs.add(r.currency()==null?"":r.currency()));
    for(String c:curs){
     List<Integer> idx=new ArrayList<>();
