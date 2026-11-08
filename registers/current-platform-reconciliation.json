@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:38:14+00:00",
-  "mainShaInspected": "ce08ac707c71c664899f0e0aafcd2e4a542f1724",
+  "generatedAtUtc": "2026-11-08T04:39:40+00:00",
+  "mainShaInspected": "e1898285d4a3a8debcfd5903ac143cebd5aae29e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 19,
-    "modulesWithoutPathSignals": 21,
+    "modulesWithPathSignals": 23,
+    "modulesWithoutPathSignals": 17,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 22
+    "openPrs": 5
   },
   "activeWork": {
     "claude": {
@@ -227,22 +227,6 @@
   },
   "openPullRequests": [
     {
-      "number": 179,
-      "title": "M16 referrals: scoped detail, status-filtered worklist, readable reasons",
-      "head": "89078a61547c5a4c692fbb491fbc091a8b9a4809",
-      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 185,
-      "title": "M32: retention policies, legal holds, erasure request workflow",
-      "head": "fe8a684b6da2e3663520e997e3cde15957aab891",
-      "branch": "work/claude3-m32-retention-erasure-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 188,
       "title": "M23: safety recall / out-of-service holds (V030)",
       "head": "a7795cb9909968f0c3a21e2e2672fff8b12f4efd",
@@ -251,146 +235,26 @@
       "draft": false
     },
     {
-      "number": 190,
-      "title": "feat(m02): scheduling production extensions (W2)",
-      "head": "3ec0e9bb44cbeebff647b7d2af732efe5e5eb744",
-      "branch": "w2-m02-scheduling",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 194,
-      "title": "M35: event-type registry, fail-closed delivery attempts, dead letters",
-      "head": "476b37934578e26f3017aea638514983442a5aa7",
-      "branch": "work/claude3-m35-interop-hardening-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 196,
-      "title": "M30: governed package retirement + fail-safe formulary withdrawal",
-      "head": "5f5116e728748b6aa06e1491f0fd0f9d77c44f07",
-      "branch": "work/claude3-m30-content-governance-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 198,
-      "title": "M28 Analytics: governed configurable suppression policy",
-      "head": "893714789556431c11abdefbc14a89fc4c9295b5",
-      "branch": "work/claude3-m28-analytics-suppression-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 200,
-      "title": "M31: document lineage integrity, template snapshot, EN/FR+retention, print audit (V040)",
-      "head": "f12181ce8b6be447d57fa7ef98f7665abb67aa4e",
-      "branch": "work/claude3-m31-lineage-print-audit-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 202,
-      "title": "M34 audit: audited manifest reads, main CI triggers, proxy allow-list",
-      "head": "ea4cd33db1cdb9d276c87415a39ee3e3c8015974",
-      "branch": "work/claude3-m34-reads-workflow-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 204,
-      "title": "M37 Notifications: authorized recipient resolution, redrive/settings web wiring, security-chain test, OpenAPI",
-      "head": "6bb450145aaef9507f1767e8c1878c40c161abb6",
-      "branch": "work/claude3-m37-notifications-wiring-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 205,
       "title": "M21 procurement: three-way match, budget commitment, GRN/invoice evidence (Worker 7)",
-      "head": "2c540b6b5235bbbb2439f1fd93d112181ffe405a",
+      "head": "3de61c2a64c0123b4caf75e1f20a583c0a1c54c2",
       "branch": "work/w7-m21-procurement-three-way-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 208,
-      "title": "M03 triage: R035 restricted-role overlay + real PostgreSQL 18.6 tests + microsecond audit-time fix",
-      "head": "3dcab015762f1f524531d667de86cba04309b2b1",
-      "branch": "work/w3-m03-triage-pg-restricted-role-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 209,
-      "title": "M05: HTTP adapter + contract + tests for attachment references and professional authority",
-      "head": "929a8a53a9e7cb7000dcad3a84ad89699ccbef46",
-      "branch": "work/w5-m05-attachment-authority-http-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
       "number": 211,
       "title": "M22 stores controls (V025) + M11 requirement-to-code map (docs)",
-      "head": "b2d1bdcab67fd1314b9adce11d349e8377f7fe3a",
+      "head": "094a6dd8c35750eab78e0a8cb56de39e832eaf52",
       "branch": "work/w8-m22-stores-controls-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 212,
-      "title": "feat(m26): outbox relay, audited feeds, JWT controller tests (W2)",
-      "head": "3ba27baa7b8f73031ac88ff474ff5742c6f676c1",
-      "branch": "w2-m26-nutrition",
       "base": "main",
       "draft": false
     },
     {
       "number": 214,
       "title": "M25: patient-transfer handover proofs, trip timeline, dispatch board panel, shift-feed contract, GPS fail-closed",
-      "head": "a91322f2214b98724d43363d1f1a53a1d341b00c",
+      "head": "512d4c32a3d917ff4e4c3dd31992a6bb4e9117a2",
       "branch": "work/w1c-m25-transfer-proofs-board-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 219,
-      "title": "M29: effective-dated, immutable, rollback-capable facility publications",
-      "head": "8731f280305ee126cae13a85a4dc4a3514ca64c3",
-      "branch": "work/claude3-m29-publication-versioning-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 220,
-      "title": "M40: approved backup objective policies, backup/drill posture, cross-cell restore tests",
-      "head": "8127c4a9839bb81c5efc0061585c1bd3751390e9",
-      "branch": "work/claude3-m40-restore-fence-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 222,
-      "title": "M39 Fleet: versioned governed hospital-cell configuration",
-      "head": "8c9617efb2c1206afdcf9469e873b70376a00e1e",
-      "branch": "work/claude3-m39-fleet-audit-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 223,
-      "title": "M04: ADT workflow, encounter-to-bed seam, census/throughput/LOS, bed event consumer (Worker 4)",
-      "head": "befae9209e12d8e617a7662a5ba83eb44972fb68",
-      "branch": "work/w4-m04-adt-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 226,
-      "title": "M06: cursor list, fail-closed admission hook, reviewed policy + quarantine stores, vitals trend (V050/R050)",
-      "head": "4d96ec2db3f0d3e330c0ce01c7b64d7f9c7f8bb9",
-      "branch": "w6/m06-observations",
       "base": "main",
       "draft": false
     },
@@ -421,12 +285,15 @@
     },
     {
       "id": "M02",
-      "codeSignals": 4,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
         "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql",
-        "services/scheduling-core/db/migration/V004__m02_appointment_links.sql"
+        "services/scheduling-core/db/migration/V004__m02_appointment_links.sql",
+        "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
+        "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
+        "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -436,9 +303,11 @@
     },
     {
       "id": "M03",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/runtime-authority/R035__m03_triage_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -449,10 +318,16 @@
     },
     {
       "id": "M04",
-      "codeSignals": 2,
+      "codeSignals": 8,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
-        "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql"
+        "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
+        "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
+        "services/clinical-core/db/migration/V042__m04_bed_state_projection.sql",
+        "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R041__m04_encounter_outcomes_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R042__m04_bed_state_projection_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -479,9 +354,12 @@
     },
     {
       "id": "M06",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
+        "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -705,9 +583,10 @@
     },
     {
       "id": "M26",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql"
+        "services/nutrition-core/db/migration/V001__m26_nutrition_core.sql",
+        "services/nutrition-core/db/migration/V002__m26_outbox_dispatch_state.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -739,9 +618,11 @@
     },
     {
       "id": "M29",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -752,9 +633,10 @@
     },
     {
       "id": "M30",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/clinical-content-core/db/migration/V001__m30_clinical_content.sql"
+        "services/clinical-content-core/db/migration/V001__m30_clinical_content.sql",
+        "services/clinical-content-core/db/migration/V002__m30_retirement.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -764,9 +646,11 @@
     },
     {
       "id": "M31",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V040__m31_document_lineage_integrity_print_audit.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -774,10 +658,11 @@
     },
     {
       "id": "M32",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/privacy-core/db/migration/V001__m32_consent_privacy_governance.sql",
-        "services/privacy-core/db/migration/V002__m32_evidence_revocation_advisory_fence.sql"
+        "services/privacy-core/db/migration/V002__m32_evidence_revocation_advisory_fence.sql",
+        "services/privacy-core/db/migration/V003__m32_retention_erasure_legal_hold.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -812,12 +697,13 @@
     },
     {
       "id": "M35",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
         "services/integration-management-core/db/migration/V002__m35_immutable_control_transitions.sql",
         "services/integration-management-core/db/migration/V003__m35_replay_status_width.sql",
-        "services/integration-management-core/db/migration/V004__m35_source_event_type_integrity.sql"
+        "services/integration-management-core/db/migration/V004__m35_source_event_type_integrity.sql",
+        "services/integration-management-core/db/migration/V005__m35_event_registry_delivery_dead_letters.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -880,7 +766,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 37,
+      "codeSignals": 39,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Fleet.tsx",
         "apps/web/components/fleet/Hub.tsx",
@@ -906,7 +792,7 @@
     },
     {
       "id": "M40",
-      "codeSignals": 22,
+      "codeSignals": 24,
       "exampleSourcePaths": [
         "apps/web/components/reliability/Backups.tsx",
         "apps/web/components/reliability/Health.tsx",
