@@ -111,4 +111,17 @@ public final class MaintenanceApi {
  }
  @GetMapping("/reports/lifecycle")
  public List<Map<String,Object>> lifecycle(@AuthenticationPrincipal Jwt jwt){return service.lifecycleSummary(admission.requireAuthoritativeGrant(jwt));}
+
+ @GetMapping("/holds")
+ public List<Map<String,Object>> holds(@RequestParam(defaultValue="true") boolean activeOnly,@RequestParam(defaultValue="100") int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.holds(admission.requireAuthoritativeGrant(jwt),activeOnly,limit);
+ }
+ @PostMapping("/assets/{assetId}/holds") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> placeHold(@PathVariable UUID assetId,@RequestBody MaintenanceService.HoldRequest r,@AuthenticationPrincipal Jwt jwt){
+  return service.placeHold(admission.requireAuthoritativeGrant(jwt),assetId,r);
+ }
+ @PostMapping("/holds/{holdId}/release")
+ public Map<String,Object> releaseHold(@PathVariable UUID holdId,@RequestBody MaintenanceService.HoldReleaseRequest r,@AuthenticationPrincipal Jwt jwt){
+  return service.releaseHold(admission.requireAuthoritativeGrant(jwt),holdId,r);
+ }
 }

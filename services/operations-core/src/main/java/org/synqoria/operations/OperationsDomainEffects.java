@@ -51,6 +51,7 @@ final class OperationsDomainEffects {
   String module=after.module(),type=after.recordType();
   if(module.equals("M21")&&type.equals("REQUISITION"))procurement(jdbc,after,action);
   if(module.equals("M23")&&type.equals("WORK_ORDER"))maintenance(jdbc,after,action);
+  if(module.equals("M23")&&type.equals("ASSET")&&(action.equals("RETURN_TO_SERVICE")||action.equals("ACTIVATE")))MaintenanceGuards.requireNoActiveHold(jdbc,after);
   if(module.equals("M23")&&type.equals("ASSET")&&action.equals("RETURN_TO_SERVICE")){
    UUID work=ref(after,"workOrderRef");
    Long verified=jdbc.queryForObject(
