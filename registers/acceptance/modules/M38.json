@@ -83,63 +83,149 @@
       "type": "gate",
       "description": "Authenticated real API behavior and OpenAPI contract parity",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-API",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "node --test packages/offline-device-sdk/tests/live/live.test.mjs (real service jar, real HTTP, RS256 test issuer, all V001-V003 migrations)",
+          "result": "11 of 11 passed",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        },
+        {
+          "requirementId": "M38-GATE-API",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "python tests/test_m38_openapi_contract.py; python tests/test_m38_device_sdk_contract.py",
+          "result": "passed: 33 operations / 11 permissions; 10 SDK routes, contract 1.0.0",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "api"
+      "gate": "api",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-DATABASE",
       "type": "gate",
       "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-DATABASE",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "same live run applies V001-V003 as the restricted synqoria_offline_runtime role (NOBYPASSRLS); includes hospital-isolation and race tests",
+          "result": "passed on PostgreSQL 16.2 only; the required PostgreSQL 18.6 run is pending",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "database"
+      "gate": "database",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-WEB",
       "type": "gate",
       "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-WEB",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "npm run build --workspace packages/ux-core; npm exec --workspace apps/web -- tsc --noEmit; npm run build --workspace apps/web",
+          "result": "strict TypeScript clean; Next production build compiled and generated 1345 of 1345 pages; no browser, responsive, accessibility or EN/FR visual test was run",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "web"
+      "gate": "web",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-NATIVE",
       "type": "gate",
       "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-NATIVE",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "SDK native adapter tests (expo-secure-store / AsyncStorage / AES-GCM seams against doubles and real @noble/ciphers)",
+          "result": "passed against doubles only; nothing was run on a device or emulator, Metro or expo-doctor; key bytes live in JS memory, not hardware-isolated; native cryptography and secure-store settings still need independent review",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "native"
+      "gate": "native",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-SECURITY",
       "type": "gate",
       "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-SECURITY",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "live tests: expired/over-long/missing-permission/wrong-user tokens, revoked device, cross-hospital isolation, binding verification; proxy e2e: cookie auth, CSRF, Origin, allow-list, registrant cannot verify own device",
+          "result": "passed (live 11/11, proxy 7/7); no independent security review",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "security"
+      "gate": "security",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-RELIABILITY",
       "type": "gate",
       "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-RELIABILITY",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "live tests: crash after server applied batch then identical resend, idempotent replay, two devices racing on one base; SDK tests: journaled backend replay after crash at every operation",
+          "result": "passed (live 11/11; SDK suites 88 of 88 with node --test tests/m38_native_adapters_wiring.test.mjs packages/offline-device-sdk/tests/*.test.mjs tests/m38_offline_frontend.test.mjs)",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "reliability"
+      "gate": "reliability",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-INTEGRATION",
       "type": "gate",
       "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M38-GATE-INTEGRATION",
+          "commitSha": "4456411e71ac1a7727789e446a0d1bbd75cccdc5",
+          "command": "node packages/offline-device-sdk/tests/e2e/launch.mjs (Next route handlers to the real service and PostgreSQL)",
+          "result": "7 of 7 passed",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/310",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, Node 24.16, local PostgreSQL 16.2 (NOT 18.6); synthetic data; local test OIDC issuer; GitHub Actions not yet run on this head"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "integration"
+      "gate": "integration",
+      "evidenceNote": "Author-run engineering evidence only; status stays unverified until an independent reviewer verifies it."
     },
     {
       "id": "M38-GATE-REPORTS",
@@ -481,7 +567,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (PR #310): evidence claims were attached to the API, database, security, reliability, integration, web and native gates with their exact tested commit and environment. They are author-run on PostgreSQL 16.2, not independently reviewed, and every requirement remains unverified. No clinical or mobile offline production certification is claimed.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M38.json",
     "extractedItems": 25,
