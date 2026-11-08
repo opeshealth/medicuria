@@ -80,14 +80,92 @@ public class SyncService {
      r.sessionMinutes()<5||r.sessionMinutes()>1440||r.queueLimit()<1||r.queueLimit()>5000)throw new Violation("invalid_device");
   return db.command(a,cmd,"DEVICE_REGISTER",r,()->{
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,queue_limit,registered_by,version) VALUES (?,?,?,?,?,?,'ACTIVE',?,?,?,1)",
-    id,a.cell(),a.facility(),r.deviceKey(),r.label().trim(),r.boundUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.queueLimit(),a.id());
-   db.audit(a,cmd,"DEVICE",id,"REGISTER",null,"ACTIVE",1,m());
-   return new Reply(201,device(id));
+   String code=newCode();
+   db.jdbc.update("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,session_minutes,queue_limit,registered_by,version,enrollment_code_hash,enrollment_expires_at,enrollment_command_id) VALUES (?,?,?,?,?,?,'PENDING',?,?,?,?,1,?,?,?)",
+    id,a.cell(),a.facility(),r.deviceKey(),r.label().trim(),r.boundUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.sessionMinutes(),r.queueLimit(),a.id(),codeHash(id,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd);
+   db.audit(a,cmd,"DEVICE",id,"REGISTER",null,"PENDING",1,m());
+   return new Reply(201,withEnrollment(device(id),code));
+  });
+ }
+
+ // ---- two-step enrolment (maker-checker): the registrant receives a one-time code once; a DIFFERENT actor must present it before it expires.
+ static final Duration ENROLL_TTL=Duration.ofMinutes(15);
+ static final int ENROLL_MAX_ATTEMPTS=5;
+ static final String CODE_ALPHABET="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ static final java.security.SecureRandom RNG=new java.security.SecureRandom();
+ public record EnrollmentVerification(String verificationCode){}
+ public record EnrollmentReissue(long expectedVersion){}
+ static String newCode(){
+  StringBuilder b=new StringBuilder();
+  for(int i=0;i<10;i++)b.append(CODE_ALPHABET.charAt(RNG.nextInt(CODE_ALPHABET.length())));
+  return b.toString();
+ }
+ static String normalizeCode(String c){return c==null?"":c.trim().toUpperCase(Locale.ROOT).replace("-","").replace(" ","");}
+ static String codeHash(UUID device,String code){return Db.sha("m38-enrol|"+device+"|"+normalizeCode(code));}
+ Map<String,Object> withEnrollment(Map<String,Object> device,String code){
+  Map<String,Object> out=new LinkedHashMap<>(device);
+  out.put("enrollment",m("verificationCode",code.substring(0,5)+"-"+code.substring(5),"expiresAt",device.get("enrollmentExpiresAt"),"maxAttempts",ENROLL_MAX_ATTEMPTS));
+  return out;
+ }
+ /** The plaintext code only ever exists in the registrant's one reply; once the challenge is closed the stored idempotent replay is scrubbed. */
+ void scrubChallenge(Actor a,UUID commandId){
+  if(commandId==null)return;
+  db.jdbc.update("UPDATE synqoria_offline.command_idempotency SET response=response #- '{enrollment,verificationCode}' #- '{replacement,enrollment,verificationCode}' "+
+   "WHERE cell_id=? AND facility_id=? AND command_id=? AND response IS NOT NULL",a.cell(),a.facility(),commandId);
+ }
+ static Reply refusal(int status,String code,Object... kv){
+  Map<String,Object> m=m("error",code,"details",List.of());
+  for(int i=0;i<kv.length;i+=2)m.put((String)kv[i],kv[i+1]);
+  return new Reply(status,m);
+ }
+ /** Second actor activates a PENDING device. Wrong code / expired / locked are COMMITTED refusals (the attempt counter must survive). */
+ public Reply verifyEnrollment(Actor a,UUID cmd,UUID id,EnrollmentVerification r){
+  a.require(Perm.DEVICE_MANAGE);req(r);
+  String code=normalizeCode(r.verificationCode());
+  if(code.length()!=10)throw new Violation("invalid_verification_code");
+  return db.command(a,cmd,"DEVICE_VERIFY|"+id,Map.of("id",id.toString(),"codeDigest",Db.sha(code)),()->{
+   Map<String,Object> d=db.rows("SELECT status,version,registered_by,enrollment_code_hash,enrollment_expires_at,enrollment_attempts,enrollment_command_id,session_minutes FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id)
+    .stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(!"PENDING".equals(d.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(d.get("registeredBy")))throw new Violation("enrollment_checker_must_be_independent");
+   Instant now=db.clock.instant();
+   long v=((Number)d.get("version")).longValue();
+   int attempts=((Number)d.get("enrollmentAttempts")).intValue();
+   if(!Instant.parse((String)d.get("enrollmentExpiresAt")).isAfter(now))return refusal(422,"enrollment_expired");
+   if(attempts>=ENROLL_MAX_ATTEMPTS)return refusal(422,"enrollment_locked");
+   boolean match=java.security.MessageDigest.isEqual(codeHash(id,code).getBytes(java.nio.charset.StandardCharsets.UTF_8),String.valueOf(d.get("enrollmentCodeHash")).trim().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   if(!match){
+    db.jdbc.update("UPDATE synqoria_offline.devices SET enrollment_attempts=enrollment_attempts+1,version=version+1 WHERE id=?",id);
+    db.audit(a,cmd,"DEVICE",id,"ENROLLMENT_REJECTED","PENDING","PENDING",v+1,m("attempt",attempts+1));
+    return refusal(422,"enrollment_code_invalid","attemptsRemaining",ENROLL_MAX_ATTEMPTS-attempts-1);
+   }
+   int mins=((Number)d.get("sessionMinutes")).intValue();
+   db.jdbc.update("UPDATE synqoria_offline.devices SET status='ACTIVE',verified_by=?,verified_at=?,enrollment_code_hash=NULL,session_expires_at=?,version=version+1 WHERE id=?",
+    a.id(),ts(now),ts(now.plus(Duration.ofMinutes(mins))),id);
+   db.audit(a,cmd,"DEVICE",id,"ENROLLMENT_VERIFIED","PENDING","ACTIVE",v+1,m("registeredBy",String.valueOf(d.get("registeredBy"))));
+   scrubChallenge(a,(UUID)d.get("enrollmentCommandId"));
+   return new Reply(200,device(id));
+  });
+ }
+ /** The registrant asks for a fresh code (expired or locked challenge). Only while PENDING; resets the attempt counter. */
+ public Reply reissueEnrollment(Actor a,UUID cmd,UUID id,EnrollmentReissue r){
+  a.require(Perm.DEVICE_MANAGE);req(r);
+  return db.command(a,cmd,"DEVICE_REISSUE|"+id,r,()->{
+   Map<String,Object> d=db.rows("SELECT status,version,registered_by,enrollment_command_id FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!"PENDING".equals(d.get("status")))throw new Violation("invalid_transition");
+   if(!a.id().equals(d.get("registeredBy")))throw new Violation("permission_denied");
+   String code=newCode();
+   scrubChallenge(a,(UUID)d.get("enrollmentCommandId"));
+   db.jdbc.update("UPDATE synqoria_offline.devices SET enrollment_code_hash=?,enrollment_expires_at=?,enrollment_attempts=0,enrollment_command_id=?,version=version+1 WHERE id=?",
+    codeHash(id,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd,id);
+   db.audit(a,cmd,"DEVICE",id,"ENROLLMENT_REISSUED","PENDING","PENDING",r.expectedVersion()+1,m());
+   return new Reply(200,withEnrollment(device(id),code));
   });
  }
  Map<String,Object> device(UUID id){return db.one(DEV+" WHERE d.id=?",id);}
  static final String DEV="SELECT d.id,d.device_key,d.label,d.bound_user,d.status,d.session_expires_at,d.queue_limit,d.last_seq,d.last_seen_at,d.revoke_reason,d.erase_requested_at,d.erase_confirmed_at,d.replaces_device_id,d.version,"+
+  "d.registered_by,d.verified_by,d.verified_at,d.enrollment_expires_at,d.enrollment_attempts,"+
   "(SELECT count(*) FROM synqoria_offline.commands c WHERE c.device_id=d.id AND c.status='CONFLICT') AS open_conflicts,"+
   "(SELECT count(*) FROM synqoria_offline.commands c WHERE c.device_id=d.id) AS received FROM synqoria_offline.devices d";
  public Reply revokeDevice(Actor a,UUID cmd,UUID id,Revoke r){
@@ -97,8 +175,11 @@ public class SyncService {
    Map<String,Object> d=db.rows("SELECT status,version FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
    if("REVOKED".equals(d.get("status")))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE synqoria_offline.devices SET status='REVOKED',revoked_by=?,revoke_reason=?,erase_requested_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),r.reason().trim(),id);
-   db.audit(a,cmd,"DEVICE",id,"REVOKE","ACTIVE","REVOKED",r.expectedVersion()+1,m());
+   boolean wasPending="PENDING".equals(d.get("status"));
+   // a device that was never verified held no data, so it has nothing to erase; its challenge is destroyed
+   db.jdbc.update("UPDATE synqoria_offline.devices SET status='REVOKED',revoked_by=?,revoke_reason=?,erase_requested_at="+(wasPending?"NULL":"clock_timestamp()")+",enrollment_code_hash=NULL,version=version+1 WHERE id=?",a.id(),r.reason().trim(),id);
+   if(wasPending)scrubChallenge(a,(UUID)db.one("SELECT enrollment_command_id FROM synqoria_offline.devices WHERE id=?",id).get("enrollmentCommandId"));
+   db.audit(a,cmd,"DEVICE",id,"REVOKE",(String)d.get("status"),"REVOKED",r.expectedVersion()+1,m());
    return new Reply(200,device(id));
   });
  }
@@ -141,15 +222,16 @@ public class SyncService {
   return db.command(a,cmd,"DEVICE_REPLACE|"+id,r,()->{
    Map<String,Object> d=db.rows("SELECT status,version,device_key FROM synqoria_offline.devices WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(((Number)d.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
-   if("REVOKED".equals(d.get("status")))throw new Violation("invalid_transition");
+   if(!"ACTIVE".equals(d.get("status")))throw new Violation("invalid_transition");
    if(r.newDeviceKey().equals(d.get("deviceKey")))throw new Violation("invalid_device");
    db.jdbc.update("UPDATE synqoria_offline.devices SET status='REVOKED',revoked_by=?,revoke_reason=?,erase_requested_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),"Reassigned: "+r.reason().trim(),id);
    db.audit(a,cmd,"DEVICE",id,"REVOKE","ACTIVE","REVOKED",r.expectedVersion()+1,m());
    UUID nid=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,queue_limit,registered_by,replaces_device_id,version) VALUES (?,?,?,?,?,?,'ACTIVE',?,?,?,?,1)",
-    nid,a.cell(),a.facility(),r.newDeviceKey(),r.label().trim(),r.newUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.queueLimit(),a.id(),id);
-   db.audit(a,cmd,"DEVICE",nid,"REGISTER",null,"ACTIVE",1,m());
-   return new Reply(201,m("revoked",device(id),"replacement",device(nid)));
+   String code=newCode();
+   db.jdbc.update("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,session_minutes,queue_limit,registered_by,replaces_device_id,version,enrollment_code_hash,enrollment_expires_at,enrollment_command_id) VALUES (?,?,?,?,?,?,'PENDING',?,?,?,?,?,1,?,?,?)",
+    nid,a.cell(),a.facility(),r.newDeviceKey(),r.label().trim(),r.newUser(),ts(db.clock.instant().plus(Duration.ofMinutes(r.sessionMinutes()))),r.sessionMinutes(),r.queueLimit(),a.id(),id,codeHash(nid,code),ts(db.clock.instant().plus(ENROLL_TTL)),cmd);
+   db.audit(a,cmd,"DEVICE",nid,"REGISTER",null,"PENDING",1,m());
+   return new Reply(201,m("revoked",device(id),"replacement",withEnrollment(device(nid),code)));
   });
  }
  /** The revoked device's own user confirms local data was erased. This is the user's attestation, not hardware proof. */
@@ -225,6 +307,7 @@ public class SyncService {
    Map<String,Object> dev=db.rows("SELECT * FROM synqoria_offline.devices WHERE id=? FOR UPDATE",b.deviceId()).stream().findFirst().orElseThrow(()->new Violation("not_found"));
    if(!a.id().equals(dev.get("boundUser")))throw new Violation("device_user_mismatch");
    if("REVOKED".equals(dev.get("status")))throw new Violation("device_revoked");
+   if("PENDING".equals(dev.get("status")))throw new Violation("device_pending_verification");
    if(!Instant.parse((String)dev.get("sessionExpiresAt")).isAfter(now))throw new Violation("device_session_expired");
    long limit=((Number)dev.get("queueLimit")).longValue();
    long cursor=((Number)dev.get("lastSeq")).longValue();
