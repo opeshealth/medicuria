@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:35:43+00:00",
-  "mainShaInspected": "67e82bd916a0032c9cade8634f3bc0fa3df85f7c",
+  "generatedAtUtc": "2026-11-08T04:38:14+00:00",
+  "mainShaInspected": "ce08ac707c71c664899f0e0aafcd2e4a542f1724",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 35
+    "openPrs": 22
   },
   "activeWork": {
     "claude": {
@@ -235,14 +235,6 @@
       "draft": false
     },
     {
-      "number": 184,
-      "title": "M19 billing: source recovery refresh and requirements mapping (docs only, not completion)",
-      "head": "a2087f4abd574737e510d8fb8545cbf8592e79e2",
-      "branch": "work/claude3-m19-recovery-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 185,
       "title": "M32: retention policies, legal holds, erasure request workflow",
       "head": "fe8a684b6da2e3663520e997e3cde15957aab891",
@@ -259,34 +251,10 @@
       "draft": false
     },
     {
-      "number": 189,
-      "title": "Protect all 140 historical branch heads with complete file-diff evidence",
-      "head": "116ca712742eee8bc878fdf49e99ef5a19ac18f3",
-      "branch": "audit/all-remote-branch-unique-content-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 190,
       "title": "feat(m02): scheduling production extensions (W2)",
       "head": "3ec0e9bb44cbeebff647b7d2af732efe5e5eb744",
       "branch": "w2-m02-scheduling",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 191,
-      "title": "M18: source recovery dossier (Issue #71; docs only, not module completion)",
-      "head": "4d65b8d4230b81a7ce083d4117b39ece97f7737b",
-      "branch": "work/claude3-m18-recovery-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 192,
-      "title": "M17: source recovery dossier refresh (docs only, not completion)",
-      "head": "efbdd00642c639994f383fef9cd1ee5d17cff73c",
-      "branch": "work/claude3-m17-recovery-2026-11-08",
       "base": "main",
       "draft": false
     },
@@ -307,26 +275,10 @@
       "draft": false
     },
     {
-      "number": 197,
-      "title": "audit tool: allow reserved migration ranges (focused test + CI step)",
-      "head": "049f95b96773808b477706e5eda2e94495c9aac8",
-      "branch": "work/w5-audit-tool-reserved-ranges-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 198,
       "title": "M28 Analytics: governed configurable suppression policy",
       "head": "893714789556431c11abdefbc14a89fc4c9295b5",
       "branch": "work/claude3-m28-analytics-suppression-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 199,
-      "title": "Fix M16 Next CI to use canonical current workspace lockfile",
-      "head": "493d7c4d955d37844bbe4f27e7bbac1d71466275",
-      "branch": "integration/fix-m16-next-current-workspace-lock",
       "base": "main",
       "draft": false
     },
@@ -339,26 +291,10 @@
       "draft": false
     },
     {
-      "number": 201,
-      "title": "M15: source recovery dossier refresh (docs only, not completion)",
-      "head": "2a43aae20599eb267ab0d0378cf5c15d90bc47ec",
-      "branch": "work/claude3-m15-recovery-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 202,
       "title": "M34 audit: audited manifest reads, main CI triggers, proxy allow-list",
       "head": "ea4cd33db1cdb9d276c87415a39ee3e3c8015974",
       "branch": "work/claude3-m34-reads-workflow-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 203,
-      "title": "M36: source recovery dossier (Issue #71; docs only, not module completion)",
-      "head": "0c271235947bf88386ebfd725520e6b288ecd23b",
-      "branch": "work/claude3-m36-recovery-2026-11-08",
       "base": "main",
       "draft": false
     },
@@ -395,14 +331,6 @@
       "draft": false
     },
     {
-      "number": 210,
-      "title": "M27 mortuary: HTTP controller PostgreSQL test + OpenAPI/workbench parity test",
-      "head": "47b0efd16d8f683cca2450fbb05e6105c85fd362",
-      "branch": "work/w3-m27-mortuary-http-contract-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 211,
       "title": "M22 stores controls (V025) + M11 requirement-to-code map (docs)",
       "head": "b2d1bdcab67fd1314b9adce11d349e8377f7fe3a",
@@ -427,30 +355,6 @@
       "draft": false
     },
     {
-      "number": 215,
-      "title": "M20 source-recovery dossier (documentation only, not completion)",
-      "head": "ae127ab0c2cecc5a759ad13845ad80361d3c3d64",
-      "branch": "work/claude3-m20-recovery-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 216,
-      "title": "chore: ignore Maven target/ build output",
-      "head": "ccefdc212b9f23e35226a061e86246164d92812b",
-      "branch": "work/claude3-gitignore-target-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 218,
-      "title": "M30: CI trigger on main and repair of failing frontend test",
-      "head": "eba6991d7511dce45355c38ace550802144dc404",
-      "branch": "work/claude3-m30-ci-trigger-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 219,
       "title": "M29: effective-dated, immutable, rollback-capable facility publications",
       "head": "8731f280305ee126cae13a85a4dc4a3514ca64c3",
@@ -463,14 +367,6 @@
       "title": "M40: approved backup objective policies, backup/drill posture, cross-cell restore tests",
       "head": "8127c4a9839bb81c5efc0061585c1bd3751390e9",
       "branch": "work/claude3-m40-restore-fence-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 221,
-      "title": "M14 source-recovery dossier (documentation only, not completion)",
-      "head": "043f50e61afce17e9295ab4be32f694de7120cfa",
-      "branch": "work/claude3-m14-recovery-2026-11-08",
       "base": "main",
       "draft": false
     },
@@ -491,18 +387,18 @@
       "draft": false
     },
     {
-      "number": 225,
-      "title": "M38 offline sync: batch receipts and interrupted-upload recovery",
-      "head": "c25841143f848efa0dceb3d5446475a76929380c",
-      "branch": "work/claude3-m38-sync-receipts-enroll-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 226,
       "title": "M06: cursor list, fail-closed admission hook, reviewed policy + quarantine stores, vitals trend (V050/R050)",
       "head": "4d96ec2db3f0d3e330c0ce01c7b64d7f9c7f8bb9",
       "branch": "w6/m06-observations",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 229,
+      "title": "ops web: extension slots for the shared operations proxy and workbench (no behaviour change)",
+      "head": "9977e7592b9cbf2e50ff357342fe89fa98403fac",
+      "branch": "work/ops-proxy-extension-slots-2026-11-08",
       "base": "main",
       "draft": false
     }
