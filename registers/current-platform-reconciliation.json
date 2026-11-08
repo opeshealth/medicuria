@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T11:53:54+00:00",
-  "mainShaInspected": "ac2c14b943517371330cfaca57f20dbaa113ea50",
+  "generatedAtUtc": "2026-11-08T17:25:04+00:00",
+  "mainShaInspected": "1eb017e9f5b5488bd23150fdd4178845530e43d6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 32
   },
   "activeWork": {
     "claude": {
@@ -365,8 +365,120 @@
     {
       "number": 333,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
-      "head": "e604261c35c1d7f5823d0093d8e4128232f95489",
+      "head": "64897b8e3813ad201978d1fbfc1d209bbbff2d92",
       "branch": "w10/m10-gated",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 337,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M12 imaging, radiology workflow and PACS references (dark)",
+      "head": "d97cc5102ec01f3b1a6713f5f0e067b45f3a42f0",
+      "branch": "gated/m12-imaging",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 339,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
+      "head": "c9addc44164a929b6be8fe5bd209f8e604813054",
+      "branch": "gated/m11-lab",
+      "base": "main",
+      "draft": true
+    },
+    {
+      "number": 340,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Platform patient_safety_state + M07 allergies (dark)",
+      "head": "7d546a0a0ab9d27a7027ebc60aa87251c535f65d",
+      "branch": "w/platform-m07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 341,
+      "title": "M22: Issue #338 gap-and-evidence, classification review queue, neutral fixtures",
+      "head": "e5af4f22fd166141dcfdf94a38bb5fa4e8d3627c",
+      "branch": "w8/m22-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 344,
+      "title": "M05: fail-closed signing-authority gate, XSS review and Issue #338 gap-and-evidence",
+      "head": "ac5874e98009be8498c064db06d52640437e1831",
+      "branch": "w5/m05-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 345,
+      "title": "M21 procurement: Issue #338 gap-and-evidence (governed min-quote policy, contracts, RFQ comparison, reports, fail-closed seams)",
+      "head": "d2b009dbe07806d54c2cbd9c79d0fe07c5485e43",
+      "branch": "w/m21-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 346,
+      "title": "M04: Issue #338 gap-and-evidence, test-only synthetic composition root, patient existence gate",
+      "head": "4ea2eedfdcdc4fdf2ae5f56a6377804bf157892e",
+      "branch": "w4/m04-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 347,
+      "title": "M03 Issue #338: queue annotations, arrival existence gate, connected triage screens, synthetic PG18.6 flow regression",
+      "head": "6895e14a9b30e5340c2c85b2e1456ee480767be5",
+      "branch": "w3/m03-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 348,
+      "title": "M06: quarantine re-entry, verification and correction write screens, Issue #338 gap-and-evidence",
+      "head": "df9161ff932910d361a6b7cde1cdc1ad887d13c4",
+      "branch": "w6/m06-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 349,
+      "title": "M26: Issue #338 gap-and-evidence, required-config startup refusal tests, EN/FR browser check",
+      "head": "df0f3531f4b2ed9fa2aaac82468dc7e24ac40753",
+      "branch": "w2/m26-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 350,
+      "title": "M23 Issue #338: asset supplier/warranty/installation, work-order severity, restricted-role negative and concurrency tests, gap-and-evidence",
+      "head": "f7760538b77381a39b6cd417cb684ad2acd0314d",
+      "branch": "w9/m23-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 351,
+      "title": "M25: Issue #338 gap-and-evidence, lifecycle/concurrency/cross-facility PG tests, telemetry seam in OpenAPI",
+      "head": "9ea29b1336cf395ce5c7b0a2c385808a20b57b7b",
+      "branch": "w11/m25-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 352,
+      "title": "M24: Issue #338 gap-and-evidence, DB-bound maker-checker, signed-JWT HTTP tests, S06 variance",
+      "head": "f923c8963dfd5ce4117d4d67d17fd381fd96db9f",
+      "branch": "w4/m24-issue338",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 353,
+      "title": "M27 Issue #338: M01 identity gate before release, P17 SAMPLE_ONLY record, summary, concurrency tests, synthetic seeds",
+      "head": "9285f3bae05903fe6a8177aacae226c686a9d0c7",
+      "branch": "w3/m27-issue338",
       "base": "main",
       "draft": false
     }
@@ -390,7 +502,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 8,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -399,7 +511,9 @@
         "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
         "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
         "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql",
-        "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql"
+        "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql",
+        "services/scheduling-core/db/migration/V009__m02_imaging_resource_kind.sql",
+        "services/scheduling-core/db/migration/V010__m02_closure_reasons.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
