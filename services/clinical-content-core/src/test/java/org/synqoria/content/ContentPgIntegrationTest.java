@@ -327,6 +327,27 @@ class ContentPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_content.approvals SET decision='REJECT' WHERE id=?",clinApproval));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_content.approvals"));
  }
+ @Test void expirySweepEndsLiveActivationWhenApprovalExpiresAndNeverApproves(){
+  drugVersion();Map<String,Object> ap=reviewed(validPackage("SWEEP"));
+  Map<String,Object> act=activeOf("RULE_PACKAGE",id(ap),null);
+  Actor sweeper=a(UUID.randomUUID(),Perm.EXPIRY_SWEEP);
+  assertEquals("permission_denied",code(()->activations.expirySweep(activator,k())));
+  assertEquals(0,((Number)body(ok(activations.expirySweep(sweeper,k()))).get("count")).intValue(),"approvals still live");
+  assertEquals("ACTIVE",status("activations",id(act)));
+  clock.now=clock.now.plus(Duration.ofDays(31));
+  UUID cmd=k();
+  Reply first=ok(activations.expirySweep(sweeper,cmd));
+  assertEquals(1,((Number)body(first).get("count")).intValue());
+  assertEquals("SUSPENDED",status("activations",id(act)));
+  assertEquals("approval expired",admin.queryForObject("SELECT end_reason FROM synqoria_content.activations WHERE id=?",String.class,id(act)));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_content.activations WHERE status='ACTIVE'",Long.class));
+  assertEquals(body(first).get("ended"),body(ok(activations.expirySweep(sweeper,cmd))).get("ended"),"idempotent replay");
+  assertEquals(0,((Number)body(ok(activations.expirySweep(sweeper,k()))).get("count")).intValue());
+  assertEquals("APPROVED",status("rule_packages",id(ap)),"no auto-approval or status change");
+  assertEquals(2L,admin.queryForObject("SELECT count(*) FROM synqoria_content.approvals",Long.class),"no approval created");
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM synqoria_content.audit_events WHERE action='EXPIRE' AND aggregate_id=?",Long.class,id(act)));
+  assertEquals("approval_expired",code(()->activeOf("RULE_PACKAGE",id(ap),null)),"cannot be re-activated without fresh approvals");
+ }
  @Test void rollbackRepinsPreviousVersionAndFailsSafeWhenItIsNoLongerEligible(){
   drugVersion();
   Map<String,Object> a1=reviewed(validPackage("RB"));
