@@ -8,8 +8,10 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -30,10 +32,17 @@ public final class MortuaryStore {
  private final JdbcTemplate jdbc;
  private final TransactionTemplate tx;
  private final JsonMapper json;
+ private final PatientIdentityGate patientGate;
+ /** Convenience constructor: no M01 gate is configured, so release-critical transitions are refused (fail closed). */
+ public MortuaryStore(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,String role){
+  this(jdbc,manager,json,role,PatientIdentityGate.notConfigured());
+ }
+ @Autowired
  public MortuaryStore(JdbcTemplate jdbc,PlatformTransactionManager manager,
-  JsonMapper json,@Value("${synqoria.ops.db-runtime-role}")String role){
+  JsonMapper json,@Value("${synqoria.ops.db-runtime-role}")String role,PatientIdentityGate patientGate){
   if(!ROLE.equals(role))throw new IllegalStateException("mortuary_non_owner_runtime_required");
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
+  this.patientGate=Objects.requireNonNull(patientGate);
  }
  private <T> T scoped(OperationWorkflow.Actor actor,Supplier<T> operation){
   return Objects.requireNonNull(tx.execute(status->{
@@ -194,6 +203,24 @@ public final class MortuaryStore {
    Long.class,actor.cell(),actor.facility(),id);
   if(active==null||active>0)throw new WorkflowViolation("mortuary_legal_hold_active");
  }
+ /**
+  * M01 identity check at every release-critical transition, after the legal-hold check and before any evidence is consumed.
+  * Only a VERIFIED, un-merged identity passes. The call is bounded by the gate's own timeout; the answer is folded into the audit hash.
+  */
+ private String patientIdentityForRelease(MortuaryWorkflow.Snapshot item){
+  PatientIdentityGate.Verdict verdict;
+  try{verdict=patientGate.check(item.decedentRef());}
+  catch(RuntimeException e){verdict=PatientIdentityGate.Verdict.UNAVAILABLE;}
+  if(verdict==null)verdict=PatientIdentityGate.Verdict.UNAVAILABLE;
+  switch(verdict){
+   case VERIFIED -> {return "|M01_IDENTITY_VERIFIED";}
+   case PROVISIONAL -> throw new WorkflowViolation("patient_identity_not_verified");
+   case MERGED -> throw new WorkflowViolation("patient_identity_merged");
+   case ABSENT -> throw new WorkflowViolation("patient_identity_absent");
+   case NOT_CONFIGURED -> throw new WorkflowViolation("patient_identity_gate_not_configured");
+   default -> throw new WorkflowViolation("patient_identity_unavailable");
+  }
+ }
  private void receiverOnShift(OperationWorkflow.Actor actor,UUID id){
   nonNull(id);
   List<UUID> accepted=jdbc.query(
@@ -286,8 +313,10 @@ public final class MortuaryStore {
    }
    var before=load(actor,caseId,true);
    var decision=MortuaryWorkflow.decide(before,action,req.expectedVersion(),actor);
+   String gateNote="";
    if(decision.releaseSafetyCritical()){
     noLegalHolds(actor,caseId);
+    gateNote=patientIdentityForRelease(before);
     freshIdentityForRelease(actor,before);
    }
    String from=before.state().name();
@@ -405,7 +434,7 @@ public final class MortuaryStore {
    if(action==MortuaryWorkflow.Action.HANDOVER)
     custody(actor,caseId,version,"HANDOVER",before.currentStorage(),null,null,req.evidenceRef(),
       null,null,nonNull(req.witnessStaffId()),code(req.belongingsReleaseRef()));
-   event(actor,req.commandId(),caseId,version,action.name(),from,decision.next().name(),hash);
+   event(actor,req.commandId(),caseId,version,action.name(),from,decision.next().name(),hash+gateNote);
    finish(actor,req.commandId(),caseId,version);
    return caseView(actor,caseId);
   });
@@ -475,6 +504,59 @@ public final class MortuaryStore {
      rs.getString("from_state"),rs.getString("to_state"),
      rs.getObject("actor_id",UUID.class),rs.getTimestamp("occurred_at").toInstant()),
     actor.cell(),actor.facility(),id);
+  });
+ }
+ /** Counts-only register report. Requires m27:review because it includes the number of active legal holds. */
+ public SummaryView summary(OperationWorkflow.Actor actor){
+  actor.require("m27:review");
+  return scoped(actor,()->{
+   Map<String,Long> byState=new LinkedHashMap<>();
+   for(MortuaryWorkflow.State st:MortuaryWorkflow.State.values())byState.put(st.name(),0L);
+   jdbc.query("SELECT state,count(*) n FROM synqoria_operations.mortuary_cases WHERE cell_id=? AND facility_id=? GROUP BY state",
+    (RowCallbackHandler)rs->{byState.put(rs.getString("state"),rs.getLong("n"));},actor.cell(),actor.facility());
+   long total=byState.values().stream().mapToLong(Long::longValue).sum();
+   Long bays=jdbc.queryForObject("SELECT count(DISTINCT current_storage) FROM synqoria_operations.mortuary_cases "+
+    "WHERE cell_id=? AND facility_id=? AND state<>'RELEASED' AND current_storage IS NOT NULL",
+    Long.class,actor.cell(),actor.facility());
+   Long holds=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.mortuary_legal_holds h "+
+    "WHERE h.cell_id=? AND h.facility_id=? AND h.active",Long.class,actor.cell(),actor.facility());
+   var oldest=jdbc.queryForObject("SELECT min(received_at) FROM synqoria_operations.mortuary_cases "+
+    "WHERE cell_id=? AND facility_id=? AND state<>'RELEASED'",java.sql.Timestamp.class,actor.cell(),actor.facility());
+   return new SummaryView(Instant.now(),total,byState,bays==null?0:bays,byState.get("RELEASE_REVIEWED"),
+    holds==null?0:holds,oldest==null?null:oldest.toInstant());
+  });
+ }
+ /**
+  * P17 custody/release record data model (SAMPLE_ONLY, not issuable). Built from the same scoped rows as the case, custody and approval reads;
+  * performs no write, issues no document and signs nothing.
+  */
+ public ReleaseRecordView releaseRecord(OperationWorkflow.Actor actor,UUID caseId){
+  actor.require("m27:review");
+  return scoped(actor,()->{
+   CaseView c=caseView(actor,nonNull(caseId));
+   List<CustodyView> custody=jdbc.query("SELECT * FROM synqoria_operations.mortuary_custody_events "+
+    "WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY case_version",(rs,i)->new CustodyView(rs.getLong("case_version"),
+     rs.getString("event_type"),rs.getString("from_storage"),rs.getString("to_storage"),rs.getObject("actor_id",UUID.class),
+     rs.getObject("receiving_staff_id",UUID.class),rs.getString("evidence_ref"),rs.getTimestamp("occurred_at").toInstant(),
+     rs.getString("seal_ref"),rs.getString("condition_code"),rs.getObject("witness_staff_id",UUID.class),rs.getString("belongings_ref")),
+    actor.cell(),actor.facility(),caseId);
+   List<ApprovalView> approvals=jdbc.query("SELECT * FROM synqoria_operations.mortuary_release_reviews "+
+    "WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY created_at",(rs,i)->new ApprovalView(rs.getString("stage"),
+     rs.getObject("actor_id",UUID.class),rs.getLong("case_version"),rs.getTimestamp("created_at").toInstant()),
+    actor.cell(),actor.facility(),caseId);
+   Long holds=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.mortuary_legal_holds "+
+    "WHERE cell_id=? AND facility_id=? AND case_id=? AND active",Long.class,actor.cell(),actor.facility(),caseId);
+   StringBuilder canon=new StringBuilder();
+   canon.append(c.caseId()).append('|').append(c.decedentRef()).append('|').append(c.state()).append('|').append(c.version()).append('|')
+    .append(c.originatingUnitRef()).append('|').append(c.belongingsSealRef()).append('|').append(c.receivedAt()).append('|').append(c.releasedAt());
+   for(CustodyView e:custody)canon.append("|C").append(e.version()).append(e.eventType()).append(e.fromStorage()).append(e.toStorage())
+    .append(e.actorId()).append(e.receivingStaffId()).append(e.evidenceRef()).append(e.sealRef()).append(e.conditionCode())
+    .append(e.witnessStaffId()).append(e.belongingsRef()).append(e.occurredAt());
+   for(ApprovalView a:approvals)canon.append("|A").append(a.stage()).append(a.actorId()).append(a.caseVersion()).append(a.createdAt());
+   return new ReleaseRecordView("P17","SAMPLE_ONLY","SAMPLE_ONLY",false,
+    List.of("TEMPLATE_SAMPLE_ONLY","LEGAL_REVIEW_PENDING","SIGNATURES_UNVERIFIED","RETENTION_POLICY_REQUIRED"),"UNVERIFIED",
+    c.caseId(),c.decedentRef(),c.state(),c.version(),c.originatingUnitRef(),c.belongingsSealRef(),c.receivedAt(),c.releasedAt(),
+    custody,approvals,holds==null?0:holds,digest(canon.toString()),Instant.now());
   });
  }
  /**
