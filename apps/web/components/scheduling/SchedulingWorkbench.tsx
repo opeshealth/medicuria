@@ -27,7 +27,21 @@ const dict={
   warning:"Appointments require separately issued patient-identity evidence. No patient identity or consent is created by scheduling.",
   details:"Record details",offline:"Offline: commands unavailable.",resources:"Published resources and slots",
   work:"Select a row to inspect permitted actions",guidance:"No mock appointment data are displayed.",
-  notCertified:"Institutional patient identity and scheduling release approval are outstanding."},
+  notCertified:"Institutional patient identity and scheduling release approval are outstanding.",
+  loadMore:"Load more records",extraSlots:"Additional slot UUIDs to co-book (room, ward, equipment; comma separated, optional)",
+  facilityZone:"Facility time zone",facilityZoneHelp:"Times are stored in UTC and shown in the facility time zone.",
+  zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
+  zoneInput:"IANA time zone (for example America/Toronto)",
+  availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
+  windowFrom:"Window start",windowTo:"Window end (at most 31 days)",bookSlot:"Use this slot for booking",
+  recurrence:"Recurring availability",ruleStart:"Local start time (HH:MM)",ruleDuration:"Slot length in minutes",
+  ruleDays:"Weekdays (1 = Monday to 7 = Sunday, comma separated)",ruleFrom:"First date",ruleUntil:"Last date (within 92 days)",
+  expand:"Create recurring slots",created:"slots created",skipped:"skipped (past or overlapping)",
+  rosterRequired:"Requires roster coverage",qualification:"Required qualification code (optional)",yes:"Yes",no:"No",
+  links:"Encounter and referral links",noLinks:"No links recorded yet.",encounterRef:"Encounter UUID (after arrival)",
+  referralRef:"Referral UUID",saveLinks:"Save links (set once)",encounter:"Encounter",referral:"Referral",linkedAt:"Linked at",
+  roster:"Roster coverage is supplied by the workforce feed; this screen never creates shifts.",
+  governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected."},
  fr:{language:"Langue",reload:"Actualiser",subject:"UUID du patient vérifié",proof:"UUID de preuve d'identité indépendante",
   resource:"UUID de la ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"UUID du créneau disponible",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
@@ -41,60 +55,117 @@ const dict={
   warning:"Les rendez-vous exigent une preuve d'identité patient délivrée séparément. Ce module ne crée ni identité ni consentement.",
   details:"Détails",offline:"Hors connexion : modifications indisponibles.",resources:"Ressources et créneaux publiés",
   work:"Choisissez une ligne pour consulter les actions autorisées",guidance:"Aucune donnée fictive n'est affichée.",
-  notCertified:"L'identité patient institutionnelle et l'acceptation opérationnelle restent en attente."}
+  notCertified:"L'identité patient institutionnelle et l'acceptation opérationnelle restent en attente.",
+  loadMore:"Charger plus d'enregistrements",extraSlots:"UUID de créneaux supplémentaires à co-réserver (salle, unité, équipement ; séparés par des virgules, facultatif)",
+  facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:"Les heures sont stockées en UTC et affichées dans le fuseau de l'établissement.",
+  zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
+  zoneInput:"Fuseau horaire IANA (par exemple America/Toronto)",
+  availability:"Créneaux ouverts d'une ressource",checkAvailability:"Afficher les créneaux ouverts",noSlots:"Aucun créneau ouvert dans cette période.",
+  windowFrom:"Début de la période",windowTo:"Fin de la période (31 jours au plus)",bookSlot:"Utiliser ce créneau pour la réservation",
+  recurrence:"Disponibilité récurrente",ruleStart:"Heure locale de début (HH:MM)",ruleDuration:"Durée du créneau en minutes",
+  ruleDays:"Jours (1 = lundi à 7 = dimanche, séparés par des virgules)",ruleFrom:"Première date",ruleUntil:"Dernière date (92 jours au plus)",
+  expand:"Créer les créneaux récurrents",created:"créneaux créés",skipped:"ignorés (passés ou en chevauchement)",
+  rosterRequired:"Exige une couverture de garde",qualification:"Code de qualification exigé (facultatif)",yes:"Oui",no:"Non",
+  links:"Liens vers la consultation et l'orientation",noLinks:"Aucun lien enregistré.",encounterRef:"UUID de la consultation (après l'arrivée)",
+  referralRef:"UUID de l'orientation",saveLinks:"Enregistrer les liens (une seule fois)",encounter:"Consultation",referral:"Orientation",linkedAt:"Lié le",
+  roster:"La couverture de garde provient du flux des ressources humaines ; cet écran ne crée jamais de quarts.",
+  governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés."}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
- resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string};
+ resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
+ qualification:string;encounterRef:string;referralRef:string;availFrom:string;availTo:string;timeZone:string;
+ ruleStart:string;ruleDuration:string;ruleDays:string;ruleFrom:string;ruleUntil:string};
 const initial:Form={patientRef:"",proofId:"",resourceId:"",slotId:"",
- resourceCode:"",resourceType:"ROOM",startsAt:"",endsAt:"",offeredSlotId:""};
+ resourceCode:"",resourceType:"ROOM",startsAt:"",endsAt:"",offeredSlotId:"",extraSlots:"",rosterRequired:"no",
+ qualification:"",encounterRef:"",referralRef:"",availFrom:"",availTo:"",timeZone:"",
+ ruleStart:"09:00",ruleDuration:"30",ruleDays:"1,2,3,4,5",ruleFrom:"",ruleUntil:""};
+type Page={items:Row[];nextCursor?:string};
+type Facility={configured:boolean;timeZone?:string;version?:number};
+type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:string;endsAt:string}[]};
+type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
+type Reply={id?:string;status?:string;version?:number;linked?:boolean;slotsCreated?:number;slotsSkipped?:number};
 function Field({label,value,onChange,type="text"}:{label:string;value:string;
  onChange:(v:string)=>void;type?:string}){
  return <label className={styles.field}>{label}
  <input type={type} value={value} onChange={e=>onChange(e.target.value)}
   autoComplete="off" spellCheck={false}/></label>;
 }
+const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
 export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useState<Locale>("en"),t=dict[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
+ const [cursor,setCursor]=useState<string|undefined>();
  const [appointments,setAppointments]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
  const [busy,setBusy]=useState(false);
+ const [facility,setFacility]=useState<Facility>({configured:false});
+ const [open,setOpen]=useState<Open|null>(null);
+ const [links,setLinks]=useState<LinkView|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"forbidden"|"signin"|"error">("loading");
  const [message,setMessage]=useState("");
  const current=screens.find(s=>s.id===screen)!;
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
   screen==="M02-S03"?"appointments":screen==="M02-S04"?"waitlist":"resources";
  const change=(key:keyof Form)=>(v:string)=>setForm(f=>({...f,[key]:v}));
+ const zone=facility.configured?facility.timeZone:undefined;
+ const when=(iso:string)=>{
+  try{return new Date(iso).toLocaleString(lang,zone?{timeZone:zone}:undefined);}
+  catch{return new Date(iso).toLocaleString(lang);}
+ };
  const refresh=useCallback(async()=>{
-  const reply=await api<Row[]>("GET",table,{query:{limit:50}});
+  const reply=await api<Page>("GET",table+"/page",{query:{limit:50}});
   if(reply.ok){
-   setRows(reply.data);setState("ready");
-   setSelected(previous=>reply.data.find(x=>x.id===previous?.id)||null);
+   setRows(reply.data.items);setCursor(reply.data.nextCursor);setState("ready");
+   setSelected(previous=>reply.data.items.find(x=>x.id===previous?.id)||null);
    if(screen==="M02-S04"){
     const a=await api<Row[]>("GET","appointments",{query:{limit:50}});
     if(a.ok)setAppointments(a.data);
    }
+   const f=await api<Facility>("GET","facility/settings");
+   if(f.ok)setFacility(f.data);
   }else{
-   setRows([]);setSelected(null);setMessage(reply.error);
+   setRows([]);setCursor(undefined);setSelected(null);setMessage(reply.error);
    setState(reply.status===401?"signin":reply.status===403?"forbidden":"error");
   }
  },[table,screen]);
  useEffect(()=>{void refresh();},[refresh]);
- const run=async(route:string,body:object)=>{
+ const loadMore=async()=>{
+  if(busy||!cursor)return;
+  setBusy(true);
+  try{
+   const reply=await api<Page>("GET",table+"/page",{query:{limit:50,after:cursor}});
+   if(reply.ok){setRows(r=>[...r,...reply.data.items]);setCursor(reply.data.nextCursor);}
+   else setMessage(t.error+reply.error.replaceAll("_"," "));
+  }finally{setBusy(false);}
+ };
+ const loadLinks=useCallback(async(id:string)=>{
+  const reply=await api<LinkView>("GET","appointments/"+id+"/links");
+  setLinks(reply.ok?reply.data:null);
+ },[]);
+ useEffect(()=>{
+  if(screen==="M02-S03"&&selected)void loadLinks(selected.id);else setLinks(null);
+ },[screen,selected,loadLinks]);
+ const run=async(route:string,body:object,after?:()=>Promise<void>)=>{
   if(busy)return;
   setBusy(true);setMessage("");
   try{
-   const result=await api<{id:string;status:string;version:number}>("POST",route,{body});
+   const result=await api<Reply>("POST",route,{body});
    if(!result.ok){setMessage(t.error+result.error.replaceAll("_"," "));return;}
-   await refresh();setMessage(t.done+" ["+result.data.status+"]");
+   await refresh();if(after)await after();
+   const d=result.data;
+   const extra=d.slotsCreated!==undefined?" "+d.slotsCreated+" "+t.created+", "+(d.slotsSkipped??0)+" "+t.skipped:"";
+   setMessage(t.done+(d.status?" ["+d.status+"]":"")+extra);
   }finally{setBusy(false);}
  };
  const booking=()=>{
-  if(!uuid.test(form.patientRef)||!uuid.test(form.proofId)||!uuid.test(form.slotId)){
+  const extra=ids(form.extraSlots);
+  if(!uuid.test(form.patientRef)||!uuid.test(form.proofId)||!uuid.test(form.slotId)||
+   extra.length>4||!extra.every(x=>uuid.test(x))){
    setMessage(t.invalid);return;
   }
-  void run("appointments",{patientRef:form.patientRef,proofId:form.proofId,slotId:form.slotId});
+  void run("appointments",{patientRef:form.patientRef,proofId:form.proofId,slotId:form.slotId,
+   ...(extra.length?{additionalSlotIds:extra}:{})});
  };
  const waitlist=()=>{
   if(!uuid.test(form.patientRef)||!uuid.test(form.proofId)||!uuid.test(form.resourceId)){
@@ -103,10 +174,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   void run("waitlist",{patientRef:form.patientRef,proofId:form.proofId,resourceId:form.resourceId});
  };
  const addResource=()=>{
-  if(!code.test(form.resourceCode)||!["CLINIC","ROOM","PROVIDER","EQUIPMENT"].includes(form.resourceType)){
+  if(!code.test(form.resourceCode)||!["CLINIC","ROOM","PROVIDER","EQUIPMENT"].includes(form.resourceType)||
+   (form.qualification&&!code.test(form.qualification))){
    setMessage(t.invalid);return;
   }
-  void run("resources",{resourceCode:form.resourceCode,resourceType:form.resourceType});
+  void run("resources",{resourceCode:form.resourceCode,resourceType:form.resourceType,
+   ...(form.rosterRequired==="yes"?{rosterRequired:true}:{}),
+   ...(form.qualification?{requiredQualification:form.qualification}:{})});
  };
  const publishSlot=()=>{
   if(!uuid.test(form.resourceId)||!form.startsAt||!form.endsAt||
@@ -114,6 +188,44 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    Date.parse(form.endsAt)<=Date.parse(form.startsAt)){setMessage(t.invalid);return;}
   void run("slots",{resourceId:form.resourceId,startsAt:new Date(form.startsAt).toISOString(),
    endsAt:new Date(form.endsAt).toISOString()});
+ };
+ const saveZone=()=>{
+  if(!/^[A-Za-z][A-Za-z0-9_+/-]{1,63}$/.test(form.timeZone)){setMessage(t.invalid);return;}
+  void run("facility/settings",{timeZone:form.timeZone,
+   ...(facility.configured?{expectedVersion:facility.version}:{})});
+ };
+ const expand=()=>{
+  const days=ids(form.ruleDays).map(Number);
+  const minutes=Number(form.ruleDuration);
+  if(!uuid.test(form.resourceId)||!/^[0-2]\d:[0-5]\d$/.test(form.ruleStart)||!Number.isInteger(minutes)||
+   minutes<5||minutes>1440||!days.length||!days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)||
+   new Set(days).size!==days.length||!form.ruleFrom||!form.ruleUntil||form.ruleUntil<form.ruleFrom){
+   setMessage(t.invalid);return;
+  }
+  void run("recurrence-rules",{resourceId:form.resourceId,localStart:form.ruleStart,durationMinutes:minutes,
+   daysOfWeek:days,validFrom:form.ruleFrom,validUntil:form.ruleUntil});
+ };
+ const showOpen=async()=>{
+  if(busy)return;
+  const from=form.availFrom?new Date(form.availFrom):new Date();
+  const to=form.availTo?new Date(form.availTo):new Date(from.getTime()+7*86400000);
+  if(!uuid.test(form.resourceId)||!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime())||
+   to<=from||to.getTime()-from.getTime()>31*86400000){setMessage(t.invalid);return;}
+  setBusy(true);setMessage("");
+  try{
+   const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",
+    {query:{from:from.toISOString(),to:to.toISOString(),limit:50}});
+   if(reply.ok)setOpen(reply.data);else{setOpen(null);setMessage(t.error+reply.error.replaceAll("_"," "));}
+  }finally{setBusy(false);}
+ };
+ const saveLinks=()=>{
+  if(!selected)return;
+  const body:{encounterRef?:string;referralRef?:string}={};
+  if(form.encounterRef){if(!uuid.test(form.encounterRef)){setMessage(t.invalid);return;}body.encounterRef=form.encounterRef;}
+  if(form.referralRef){if(!uuid.test(form.referralRef)){setMessage(t.invalid);return;}body.referralRef=form.referralRef;}
+  if(!body.encounterRef&&!body.referralRef){setMessage(t.invalid);return;}
+  const id=selected.id;
+  void run("appointments/"+id+"/links",body,()=>loadLinks(id));
  };
  const action=(name:string,slot=false)=>{
   if(!selected){setMessage(t.invalid);return;}
@@ -144,6 +256,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="error"&&<p role="alert">{t.unavailable} ({message})</p>}
   {state==="ready"&&<div className={styles.panel}>
    <p className={styles.muted}>{t.work}</p>
+   <p className={styles.muted}>{t.facilityZone}: {zone||t.zoneNotSet}. {zone&&t.facilityZoneHelp}</p>
    {!rows.length?<p role="status">{t.empty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
@@ -151,8 +264,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <td><button type="button" aria-pressed={selected?.id===row.id}
        onClick={()=>{setSelected(row);change("slotId")(row.id);if(row.resource_id)change("resourceId")(row.resource_id);}}>
        {row.id.slice(0,8)}</button></td><td>{row.status}</td>
-      <td>{new Date(row.starts_at||row.created_at).toLocaleString(lang)}</td>
+      <td>{when(row.starts_at||row.created_at)}</td>
      </tr>)}</tbody></table></div>}
+   {cursor&&<div className={styles.actions}><button type="button" disabled={busy}
+    onClick={()=>void loadMore()}>{t.loadMore}</button></div>}
    {selected&&<details className={styles.details}><summary>{t.details}: {selected.id}</summary>
     <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt>
      <dd>{String(v??"—")}</dd></div>)}</dl></details>}
@@ -165,6 +280,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <Field label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
      <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
      <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
+     <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
     </div><button type="submit" disabled={busy}>{t.book}</button></form>}
    {screen==="M02-S03"&&selected&&<div>
     <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({selected.status})</p>
@@ -178,7 +294,23 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       onClick={()=>action("fulfil")}>{t.fulfil}</button>}
      {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
       <button type="button" disabled={busy} onClick={()=>action("cancel")}>{t.cancel}</button>}
-    </div></div>}
+    </div>
+    <h2>{t.links}</h2>
+    {links?<dl>
+      <div><dt>{t.encounter}</dt><dd>{links.encounterRef||"—"}</dd></div>
+      <div><dt>{t.referral}</dt><dd>{links.referralRef||"—"}</dd></div>
+      <div><dt>{t.linkedAt}</dt><dd>{when(links.linkedAt)}</dd></div></dl>:
+     <>
+      <p className={styles.muted}>{t.noLinks}</p>
+      {["REQUESTED","CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&
+       <form onSubmit={e=>{e.preventDefault();saveLinks();}}>
+        <div className={styles.grid}>
+         <Field label={t.encounterRef} value={form.encounterRef} onChange={change("encounterRef")}/>
+         <Field label={t.referralRef} value={form.referralRef} onChange={change("referralRef")}/>
+        </div><button type="submit" disabled={busy}>{t.saveLinks}</button></form>}
+     </>}
+    <p className={styles.muted}>{t.governance}</p>
+   </div>}
    {screen==="M02-S04"&&<>
     <h2>{t.createWait}</h2>
     <form onSubmit={e=>{e.preventDefault();waitlist();}}>
@@ -201,10 +333,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
       <tr key={x.id}><td><button type="button" disabled={busy} onClick={()=>move(x.id,x.version)}>
        {x.id.slice(0,8)}</button></td><td>{x.status}</td>
-       <td>{new Date(x.created_at).toLocaleString(lang)}</td></tr>)}</tbody>
+       <td>{when(x.created_at)}</td></tr>)}</tbody>
     </table></div>
    </>}
    {screen==="M02-S05"&&<>
+    <h2>{t.facilityZone}</h2>
+    <form onSubmit={e=>{e.preventDefault();saveZone();}}>
+     <div className={styles.grid}>
+      <Field label={t.zoneInput} value={form.timeZone} onChange={change("timeZone")}/>
+     </div><button disabled={busy} type="submit">{t.setZone}</button></form>
     <h2>{t.addResource}</h2>
     <form onSubmit={e=>{e.preventDefault();addResource();}}>
      <div className={styles.grid}>
@@ -212,7 +349,12 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <label className={styles.field}>{t.resourceType}<select value={form.resourceType}
        onChange={e=>change("resourceType")(e.target.value)}>
        {["CLINIC","ROOM","PROVIDER","EQUIPMENT"].map(v=><option key={v}>{v}</option>)}</select></label>
-     </div><button disabled={busy} type="submit">{t.addResource}</button></form>
+      <label className={styles.field}>{t.rosterRequired}<select value={form.rosterRequired}
+       onChange={e=>change("rosterRequired")(e.target.value)}>
+       <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></label>
+      <Field label={t.qualification} value={form.qualification} onChange={change("qualification")}/>
+     </div><p className={styles.muted}>{t.roster}</p>
+     <button disabled={busy} type="submit">{t.addResource}</button></form>
     <h2>{t.publish}</h2>
     <form onSubmit={e=>{e.preventDefault();publishSlot();}}>
      <div className={styles.grid}>
@@ -220,6 +362,30 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.start} type="datetime-local" value={form.startsAt} onChange={change("startsAt")}/>
       <Field label={t.end} type="datetime-local" value={form.endsAt} onChange={change("endsAt")}/>
      </div><button disabled={busy} type="submit">{t.publish}</button></form>
+    <h2>{t.recurrence}</h2>
+    <form onSubmit={e=>{e.preventDefault();expand();}}>
+     <div className={styles.grid}>
+      <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
+      <Field label={t.ruleStart} value={form.ruleStart} onChange={change("ruleStart")}/>
+      <Field label={t.ruleDuration} value={form.ruleDuration} onChange={change("ruleDuration")}/>
+      <Field label={t.ruleDays} value={form.ruleDays} onChange={change("ruleDays")}/>
+      <Field label={t.ruleFrom} type="date" value={form.ruleFrom} onChange={change("ruleFrom")}/>
+      <Field label={t.ruleUntil} type="date" value={form.ruleUntil} onChange={change("ruleUntil")}/>
+     </div><button disabled={busy} type="submit">{t.expand}</button></form>
+    <h2>{t.availability}</h2>
+    <form onSubmit={e=>{e.preventDefault();void showOpen();}}>
+     <div className={styles.grid}>
+      <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
+      <Field label={t.windowFrom} type="datetime-local" value={form.availFrom} onChange={change("availFrom")}/>
+      <Field label={t.windowTo} type="datetime-local" value={form.availTo} onChange={change("availTo")}/>
+     </div><button disabled={busy} type="submit">{t.checkAvailability}</button></form>
+    {open&&(open.slots.length?<div className={styles.tableWrap}><table className={styles.table}>
+     <thead><tr><th>{t.select}</th><th>{t.start}</th><th>{t.end}</th></tr></thead>
+     <tbody>{open.slots.map(s=><tr key={s.slotId}>
+      <td><Link href="/workforce/clinical/M02-S02" onClick={()=>change("slotId")(s.slotId)}>
+       {t.bookSlot} {s.slotId.slice(0,8)}</Link></td>
+      <td>{when(s.startsAt)}</td><td>{when(s.endsAt)}</td></tr>)}</tbody></table></div>:
+     <p role="status">{t.noSlots}</p>)}
    </>}
   </div>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
