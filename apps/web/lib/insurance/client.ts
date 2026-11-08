@@ -1,0 +1,55 @@
+export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+export const hex=/^[0-9a-f]{64}$/;
+export const ident=/^[A-Za-z0-9_.-]{1,64}$/;
+export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
+export type Row=Record<string,unknown>&{id:string;status?:string;version?:number};
+export type ServiceInput={codeSystem:string;serviceCode:string;quantity:number;estimatedMinor:number};
+/** "system,code,quantity,estimatedMinor" per line; returns null when any line is malformed (nothing is guessed). */
+export function parseServices(text:string):ServiceInput[]|null{
+ const lines=text.split("\n").map(x=>x.trim()).filter(Boolean);
+ if(!lines.length||lines.length>100)return null;
+ const out:ServiceInput[]=[];
+ for(const line of lines){
+  const p=line.split(",").map(x=>x.trim());
+  if(p.length!==4||!ident.test(p[0])||!ident.test(p[1])||!/^\d{1,6}$/.test(p[2])||!/^\d{1,15}$/.test(p[3])||Number(p[2])<1)return null;
+  out.push({codeSystem:p[0],serviceCode:p[1],quantity:Number(p[2]),estimatedMinor:Number(p[3])});
+ }
+ return out;
+}
+/** "reference,sha256" per line. */
+export function parseEvidence(text:string):{ref:string;sha256:string}[]|null{
+ const lines=text.split("\n").map(x=>x.trim()).filter(Boolean);
+ if(lines.length>50)return null;
+ const out:{ref:string;sha256:string}[]=[];
+ for(const line of lines){
+  const p=line.split(",").map(x=>x.trim());
+  if(p.length!==2||!p[0]||p[0].length>160||!hex.test(p[1]))return null;
+  out.push({ref:p[0],sha256:p[1]});
+ }
+ return out;
+}
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
+}
+export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
+ const qs=new URLSearchParams();
+ Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
+ const endpoint="/api/insurance/proxy/"+route+(qs.size?"?"+qs.toString():"");
+ const headers:Record<string,string>={"Accept":"application/json"};
+ if(method==="POST"){
+  headers["Content-Type"]="application/json";
+  headers["Idempotency-Key"]=crypto.randomUUID();
+  headers["x-synq-ops-csrf"]=csrf();
+ }
+ try{
+  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+  let value:unknown;
+  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  if(res.ok)return {ok:true,data:value as T,status:res.status};
+  const err=value as {error?:unknown};
+  return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
+ }catch{return {ok:false,error:"insurance_unavailable",status:0};}
+}
