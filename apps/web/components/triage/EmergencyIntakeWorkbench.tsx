@@ -1,0 +1,94 @@
+"use client";
+import {useState} from "react";
+import Link from "next/link";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+type Locale="en"|"fr";
+/** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else. */
+const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
+const BIRTH=["UNKNOWN","ESTIMATED_AGE","KNOWN"] as const;
+type Arrival=typeof ARRIVAL[number];type Birth=typeof BIRTH[number];
+type Done={patientId:string;caseId:string;revision:number;replay:boolean};
+const dict={
+ en:{title:"Emergency intake",language:"Language",warning:"Creates a PROVISIONAL patient and an arrival triage case in one step. Unknown name or birth date is stored as unknown, never invented. No acuity or priority is assigned here; a different person verifies or merges the identity later.",
+  arrival:"Arrival mode",arrivalNames:{WALK_IN:"Walk-in",APPOINTMENT:"Appointment",REFERRAL:"Referral",TRANSFER:"Transfer"} as Record<Arrival,string>,
+  birth:"Birth information",birthNames:{UNKNOWN:"Unknown",ESTIMATED_AGE:"Estimated age",KNOWN:"Known date of birth"} as Record<Birth,string>,
+  name:"Legal name (leave empty if unknown)",dob:"Date of birth (YYYY-MM-DD)",age:"Estimated age (years)",lang2:"Preferred language",
+  submit:"Register provisional patient and open triage case",dispo:"Immediate disposition",openEncounter:"Open emergency encounter",
+  blocked:"Unavailable: the encounter command service (M04) is not integrated yet, so no emergency encounter or disposition can be recorded from this screen.",
+  invalid:"Check the entered values.",ok:"Provisional patient and triage case created.",replay:"This request was already processed; the original result is shown.",
+  patient:"Patient (PROVISIONAL)",kase:"Triage case",revision:"Revision",toQueue:"Go to the triage queue",
+  e401:"Hospital sign-in required.",e404:"Your role or scope cannot perform emergency intake.",e503:"The clinical service is not connected or is unavailable. Nothing was recorded.",
+  notCertified:"Not clinically certified; synthetic engineering evidence only."},
+ fr:{title:"Admission en urgence",language:"Langue",warning:"Crée un patient PROVISOIRE et un dossier de triage d'arrivée en une seule étape. Un nom ou une date de naissance inconnus sont enregistrés comme inconnus, jamais inventés. Aucune acuité ni priorité n'est attribuée ici ; une autre personne vérifiera ou fusionnera l'identité ensuite.",
+  arrival:"Mode d'arrivée",arrivalNames:{WALK_IN:"Sans rendez-vous",APPOINTMENT:"Rendez-vous",REFERRAL:"Référence",TRANSFER:"Transfert"} as Record<Arrival,string>,
+  birth:"Information de naissance",birthNames:{UNKNOWN:"Inconnue",ESTIMATED_AGE:"Âge estimé",KNOWN:"Date de naissance connue"} as Record<Birth,string>,
+  name:"Nom légal (laisser vide si inconnu)",dob:"Date de naissance (AAAA-MM-JJ)",age:"Âge estimé (années)",lang2:"Langue préférée",
+  submit:"Enregistrer le patient provisoire et ouvrir le dossier de triage",dispo:"Orientation immédiate",openEncounter:"Ouvrir le séjour d'urgence",
+  blocked:"Indisponible : le service de commandes de séjour (M04) n'est pas encore intégré ; aucun séjour d'urgence ni orientation ne peut être enregistré depuis cet écran.",
+  invalid:"Vérifiez les valeurs saisies.",ok:"Patient provisoire et dossier de triage créés.",replay:"Cette demande a déjà été traitée ; le résultat initial est affiché.",
+  patient:"Patient (PROVISOIRE)",kase:"Dossier de triage",revision:"Révision",toQueue:"Aller à la file de triage",
+  e401:"Connexion hospitalière requise.",e404:"Votre rôle ou périmètre ne permet pas l'admission en urgence.",e503:"Le service clinique n'est pas connecté ou est indisponible. Rien n'a été enregistré.",
+  notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
+} as const;
+export function EmergencyIntakeWorkbench(){
+ const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [f,setF]=useState({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
+ // One command id per submission attempt: a retry after a network failure replays instead of creating a second patient.
+ const [commandId,setCommandId]=useState<string|null>(null);
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[done,setDone]=useState<Done|null>(null);
+ const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{setF(s=>({...s,[k]:v}));setCommandId(null);};
+ const body=()=>{
+  const name=f.name.trim();const out:Record<string,unknown>={commandId:commandId??crypto.randomUUID(),arrivalMode:f.arrival,birthInformation:f.birth,language:f.lang};
+  if(name)out.legalName=name;
+  if(f.birth==="KNOWN")out.dateOfBirth=f.dob.trim();
+  if(f.birth==="ESTIMATED_AGE")out.estimatedAgeYears=Number(f.age);
+  return out;
+ };
+ const valid=()=>{
+  if(f.name.length>200)return false;
+  if(f.birth==="KNOWN")return /^\d{4}-\d\d-\d\d$/.test(f.dob.trim())&&Number.isFinite(Date.parse(f.dob.trim()+"T00:00:00Z"));
+  if(f.birth==="ESTIMATED_AGE")return /^\d{1,3}$/.test(f.age.trim())&&Number(f.age)<=130;
+  return true;
+ };
+ const submit=async()=>{
+  if(busy)return;
+  if(!valid()){setNotice(t.invalid);return;}
+  const payload=body();setCommandId(payload.commandId as string);setBusy(true);setNotice("");setDone(null);
+  try{
+   const res=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(payload)});
+   let value:Record<string,unknown>|null=null;
+   try{value=await res.json();}catch{value=null;}
+   if(res.status===200&&value&&typeof value.patientId==="string"&&typeof value.caseId==="string"&&typeof value.revision==="number"){
+    setDone({patientId:value.patientId,caseId:value.caseId,revision:value.revision,replay:value.replay===true});
+    setNotice(value.replay===true?t.replay:t.ok);setCommandId(null);
+   }else setNotice(res.status===401?t.e401:res.status===403||res.status===404?t.e404:t.e503);
+  }catch{setNotice(t.e503);}
+  finally{setBusy(false);}
+ };
+ return <main className={styles.root} lang={lang}>
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M03 · M03-S02</p><h1>{t.title}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.warning} role="note">{t.warning}</p>
+  <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate>
+   <div className={styles.grid}>
+    <label className={styles.field} htmlFor="ei-arrival">{t.arrival}<select id="ei-arrival" value={f.arrival} onChange={e=>set("arrival")(e.target.value as Arrival)}>{ARRIVAL.map(x=><option key={x} value={x}>{t.arrivalNames[x]}</option>)}</select></label>
+    <label className={styles.field} htmlFor="ei-birth">{t.birth}<select id="ei-birth" value={f.birth} onChange={e=>set("birth")(e.target.value as Birth)}>{BIRTH.map(x=><option key={x} value={x}>{t.birthNames[x]}</option>)}</select></label>
+    <label className={styles.field} htmlFor="ei-name">{t.name}<input id="ei-name" value={f.name} maxLength={200} spellCheck={false} autoComplete="off" onChange={e=>set("name")(e.target.value)}/></label>
+    {f.birth==="KNOWN"&&<label className={styles.field} htmlFor="ei-dob">{t.dob}<input id="ei-dob" value={f.dob} inputMode="numeric" autoComplete="off" onChange={e=>set("dob")(e.target.value)}/></label>}
+    {f.birth==="ESTIMATED_AGE"&&<label className={styles.field} htmlFor="ei-age">{t.age}<input id="ei-age" value={f.age} inputMode="numeric" autoComplete="off" onChange={e=>set("age")(e.target.value)}/></label>}
+    <label className={styles.field} htmlFor="ei-lang">{t.lang2}<select id="ei-lang" value={f.lang} onChange={e=>set("lang")(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
+    <label className={styles.field} htmlFor="ei-disp">{t.dispo}<select id="ei-disp" disabled aria-describedby="ei-blocked"><option value="">-</option></select></label>
+   </div>
+   <div className={styles.actions}>
+    <button type="submit" disabled={busy}>{t.submit}</button>
+    <button type="button" disabled aria-disabled="true" aria-describedby="ei-blocked">{t.openEncounter}</button>
+   </div>
+   <p id="ei-blocked" className={styles.footer}>{t.blocked}</p>
+  </form>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {done&&<div className={styles.panel}><dl>
+   <dt>{t.patient}</dt><dd>{done.patientId}</dd><dt>{t.kase}</dt><dd>{done.caseId}</dd><dt>{t.revision}</dt><dd>{done.revision}</dd></dl>
+   <p><Link href="/workforce/clinical/M03-S01">{t.toQueue}</Link></p></div>}
+  <p className={styles.footer}>{t.notCertified}</p>
+ </main>;
+}

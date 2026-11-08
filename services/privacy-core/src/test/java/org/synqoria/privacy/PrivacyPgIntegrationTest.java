@@ -259,4 +259,44 @@ class PrivacyPgIntegrationTest {
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+
    "'synqoria_privacy_runtime','synqoria_privacy.authority_evidence','INSERT')",Boolean.class));
  }
+ @Test void disclosureAccountingIsSubjectScopedRedactedAuditedAndPaginated(){
+  var granted=authorized();UUID consent=rid(granted);
+  for(int i=0;i<3;i++){
+   var r=store.requestDisclosure(request,key(),new Disclosure(SUBJECT,consent,"CARE","HOSPITAL","READ","SUMMARY"+i));
+   if(i==0)store.reviewDisclosure(review,key(),rid(r),new Decision(1,true,"AUTHORIZED"));
+  }
+  Actor acct=a(CHECKER,"m32:disclosure_account");
+  int before=admin.queryForObject("SELECT count(*) FROM synqoria_privacy.audit_events",Integer.class);
+  var report=store.disclosureAccounting(acct,SUBJECT,2,0);
+  assertEquals(3L,((Number)report.get("total")).longValue());
+  @SuppressWarnings("unchecked")var items=(List<Map<String,Object>>)report.get("disclosures");
+  assertEquals(2,items.size());
+  Set<String> allowed=Set.of("id","purpose","recipient","operation","recordClass","status","requestedAt","decidedAt");
+  for(var item:items)assertEquals(allowed,item.keySet());
+  assertFalse(report.toString().contains(CREATOR.toString()));
+  assertFalse(report.toString().contains(CHECKER.toString()));
+  assertEquals(Boolean.FALSE,report.get("clinicalDataIncluded"));
+  @SuppressWarnings("unchecked")var page2=(List<Map<String,Object>>)store.disclosureAccounting(acct,SUBJECT,2,2).get("disclosures");
+  assertEquals(1,page2.size());
+  assertEquals(before+2,admin.queryForObject("SELECT count(*) FROM synqoria_privacy.audit_events",Integer.class));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM synqoria_privacy.audit_events WHERE action='READ' AND aggregate_type='disclosure_accounting'",Integer.class));
+  assertEquals(0L,((Number)store.disclosureAccounting(acct,UUID.randomUUID(),10,0).get("total")).longValue());
+  var other=new Actor(CHECKER,CELL,UUID.randomUUID(),Set.of("m32:disclosure_account"));
+  assertEquals(0L,((Number)store.disclosureAccounting(other,SUBJECT,10,0).get("total")).longValue());
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.disclosureAccounting(a(CHECKER,"m32:read"),SUBJECT,10,0)).code());
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->store.disclosureAccounting(acct,SUBJECT,0,0)).code());
+  assertEquals("invalid_offset",assertThrows(Problem.class,()->store.disclosureAccounting(acct,SUBJECT,10,-1)).code());
+ }
+ @Test void listingsSupportStatusFilterAndOffset(){
+  for(int i=0;i<3;i++)store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"ACCESS","REASON"+i));
+  var open=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"COMPLAINT","PRIVACY_REVIEW"));
+  store.closeCase(reviewCase,key(),rid(open),new Decision(1,true,"RESOLVED"));
+  assertEquals(4,store.listing(read,"privacy_cases",50,0,null).size());
+  assertEquals(1,store.listing(read,"privacy_cases",50,0,"CLOSED").size());
+  assertEquals(3,store.listing(read,"privacy_cases",50,0,"OPEN").size());
+  assertEquals(2,store.listing(read,"privacy_cases",50,2,null).size());
+  assertEquals("invalid_code",assertThrows(Problem.class,()->store.listing(read,"privacy_cases",5,0,"open'; --")).code());
+  assertEquals("invalid_offset",assertThrows(Problem.class,()->store.listing(read,"privacy_cases",5,-1,null)).code());
+ }
 }

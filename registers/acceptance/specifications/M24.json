@@ -1,0 +1,367 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M24",
+  "name": "Human resources, staffing and payroll",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M24-S01",
+    "M24-S02",
+    "M24-S03",
+    "M24-S04",
+    "M24-S05",
+    "M24-S06"
+  ],
+  "requirements": [
+    {
+      "id": "M24-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "employed → rostered → attendance-approved → payroll-approved → paid; clinical privileges separate",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 341,
+        "verbatim": "| M24 | Human resources, staffing and payroll | HR / service | C | employed → rostered → attendance-approved → payroll-approved → paid; clinical privileges separate |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M24-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **HR officer; rostering lead; payroll approver**. Navigation icon: **BriefcaseBusiness**. Screens: **6**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 860,
+        "verbatim": "Eligible personas: **HR officer; rostering lead; payroll approver**. Navigation icon: **BriefcaseBusiness**. Screens: **6**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M24-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Maintain employment, roster, approve attendance, calculate and approve payroll; clinical privilege approval remains M33.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 862,
+        "verbatim": "Workflow: Maintain employment, roster, approve attendance, calculate and approve payroll; clinical privilege approval remains M33."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M24-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Staff directory: Staff ID, department, role, employment status and contacts",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 866,
+        "verbatim": "| M24-S01 | Staff directory | L | Staff ID, department, role, employment status and contacts | Open staff profile |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S01"
+    },
+    {
+      "id": "M24-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Staff directory: Open staff profile",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 866,
+        "verbatim": "| M24-S01 | Staff directory | L | Staff ID, department, role, employment status and contacts | Open staff profile |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S01"
+    },
+    {
+      "id": "M24-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Employment record: Contract, assignment, dates, confidential documents and HR access scope",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 867,
+        "verbatim": "| M24-S02 | Employment record | F | Contract, assignment, dates, confidential documents and HR access scope | Save employment change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S02"
+    },
+    {
+      "id": "M24-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Employment record: Save employment change",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 867,
+        "verbatim": "| M24-S02 | Employment record | F | Contract, assignment, dates, confidential documents and HR access scope | Save employment change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S02"
+    },
+    {
+      "id": "M24-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Staff roster: Shift, staff, coverage, leave and conflicts",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 868,
+        "verbatim": "| M24-S03 | Staff roster | B | Shift, staff, coverage, leave and conflicts | Publish reviewed roster |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S03"
+    },
+    {
+      "id": "M24-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Staff roster: Publish reviewed roster",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 868,
+        "verbatim": "| M24-S03 | Staff roster | B | Shift, staff, coverage, leave and conflicts | Publish reviewed roster |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S03"
+    },
+    {
+      "id": "M24-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Attendance and leave review: Recorded time, leave, exceptions, corrections and approver",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 869,
+        "verbatim": "| M24-S04 | Attendance and leave review | X | Recorded time, leave, exceptions, corrections and approver | Approve attendance |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S04"
+    },
+    {
+      "id": "M24-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Attendance and leave review: Approve attendance",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 869,
+        "verbatim": "| M24-S04 | Attendance and leave review | X | Recorded time, leave, exceptions, corrections and approver | Approve attendance |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S04"
+    },
+    {
+      "id": "M24-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Payroll preparation: Period, approved inputs, earnings, deductions, currency and exceptions",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 870,
+        "verbatim": "| M24-S05 | Payroll preparation | F | Period, approved inputs, earnings, deductions, currency and exceptions | Submit payroll batch |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S05"
+    },
+    {
+      "id": "M24-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Payroll preparation: Submit payroll batch",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 870,
+        "verbatim": "| M24-S05 | Payroll preparation | F | Period, approved inputs, earnings, deductions, currency and exceptions | Submit payroll batch |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S05"
+    },
+    {
+      "id": "M24-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Payroll approval and payment reconciliation: Totals, variances, authorizations, payment references and failures",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 871,
+        "verbatim": "| M24-S06 | Payroll approval and payment reconciliation | X | Totals, variances, authorizations, payment references and failures | Approve payroll release |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S06"
+    },
+    {
+      "id": "M24-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Payroll approval and payment reconciliation: Approve payroll release",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 871,
+        "verbatim": "| M24-S06 | Payroll approval and payment reconciliation | X | Totals, variances, authorizations, payment references and failures | Approve payroll release |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M24-S06"
+    },
+    {
+      "id": "M24-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M24-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M24-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M24-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M24-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M24-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M24-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M24-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M24-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M24-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 25,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/hr/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/hr/approval/page.tsx",
+      "apps/web/app/workforce/hr/attendance/page.tsx",
+      "apps/web/app/workforce/hr/directory/page.tsx",
+      "apps/web/app/workforce/hr/employment/page.tsx",
+      "apps/web/app/workforce/hr/page.tsx",
+      "apps/web/app/workforce/hr/preparation/page.tsx",
+      "apps/web/app/workforce/hr/roster/page.tsx",
+      "apps/web/components/hr/Approval.tsx",
+      "apps/web/components/hr/Attendance.tsx",
+      "apps/web/components/hr/Directory.tsx",
+      "apps/web/components/hr/Employment.tsx"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

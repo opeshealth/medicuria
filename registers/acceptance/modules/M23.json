@@ -40,7 +40,17 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-screens.json",
-      "screenId": "M23-S02"
+      "screenId": "M23-S02",
+      "implementationProgress": {
+        "status": "engineering_implemented_not_verified",
+        "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
+        "tests": [
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
+        ],
+        "absent": "supplier, warranty and installation date are not in the asset contract (S02)",
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+      }
     },
     {
       "id": "M23-S03",
@@ -58,7 +68,16 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-screens.json",
-      "screenId": "M23-S04"
+      "screenId": "M23-S04",
+      "implementationProgress": {
+        "status": "engineering_implemented_not_verified",
+        "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
+        "tests": [
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
+        ],
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+      }
     },
     {
       "id": "M23-S05",
@@ -67,7 +86,16 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-screens.json",
-      "screenId": "M23-S05"
+      "screenId": "M23-S05",
+      "implementationProgress": {
+        "status": "engineering_implemented_not_verified",
+        "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
+        "tests": [
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
+        ],
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+      }
     },
     {
       "id": "M23-GATE-FUNCTIONAL",
@@ -167,8 +195,307 @@
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
       "gate": "clinical"
+    },
+    {
+      "id": "M23-SPEC-LIFECYCLE",
+      "type": "domain_lifecycle",
+      "description": "registered → commissioned → active → maintenance → returned/retired; unsafe devices unavailable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+      "sourceLine": 340,
+      "sourceVerbatim": "| M23 | Assets, biomedical maintenance and facilities | Engineering / service | B | registered → commissioned → active → maintenance → returned/retired; unsafe devices unavailable |",
+      "specificationId": "M23-SPEC-LIFECYCLE",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX-PERSONAS",
+      "type": "role_scope",
+      "description": "Eligible personas: **Biomedical engineer; facilities officer**. Navigation icon: **Wrench**. Screens: **5**.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 846,
+      "sourceVerbatim": "Eligible personas: **Biomedical engineer; facilities officer**. Navigation icon: **Wrench**. Screens: **5**.",
+      "specificationId": "M23-UX-PERSONAS",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX-WORKFLOW",
+      "type": "workflow",
+      "description": "Workflow: Register, commission, maintain and release asset; unsafe equipment is blocked from allocation.",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 848,
+      "sourceVerbatim": "Workflow: Register, commission, maintain and release asset; unsafe equipment is blocked from allocation.",
+      "specificationId": "M23-UX-WORKFLOW",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-S01-FIELDS",
+      "type": "screen_fields",
+      "description": "Asset register: Asset ID, type, location, operational status and next maintenance",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 852,
+      "sourceVerbatim": "| M23-S01 | Asset register | L | Asset ID, type, location, operational status and next maintenance | Open asset |",
+      "specificationId": "M23-S01-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M23-S01"
+    },
+    {
+      "id": "M23-S01-ACTION",
+      "type": "screen_primary_action",
+      "description": "Asset register: Open asset",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 852,
+      "sourceVerbatim": "| M23-S01 | Asset register | L | Asset ID, type, location, operational status and next maintenance | Open asset |",
+      "specificationId": "M23-S01-ACTION",
+      "sourceDerived": true,
+      "screenId": "M23-S01"
+    },
+    {
+      "id": "M23-S02-FIELDS",
+      "type": "screen_fields",
+      "description": "Asset detail and commissioning: Serial, supplier, warranty, installation, commissioning evidence and safety status",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 853,
+      "sourceVerbatim": "| M23-S02 | Asset detail and commissioning | D | Serial, supplier, warranty, installation, commissioning evidence and safety status | Record commissioning decision |",
+      "specificationId": "M23-S02-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M23-S02"
+    },
+    {
+      "id": "M23-S02-ACTION",
+      "type": "screen_primary_action",
+      "description": "Asset detail and commissioning: Record commissioning decision",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 853,
+      "sourceVerbatim": "| M23-S02 | Asset detail and commissioning | D | Serial, supplier, warranty, installation, commissioning evidence and safety status | Record commissioning decision |",
+      "specificationId": "M23-S02-ACTION",
+      "sourceDerived": true,
+      "screenId": "M23-S02"
+    },
+    {
+      "id": "M23-S03-FIELDS",
+      "type": "screen_fields",
+      "description": "Maintenance work orders: Asset, fault, severity, technician, due time and downtime",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 854,
+      "sourceVerbatim": "| M23-S03 | Maintenance work orders | L | Asset, fault, severity, technician, due time and downtime | Open work order |",
+      "specificationId": "M23-S03-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M23-S03"
+    },
+    {
+      "id": "M23-S03-ACTION",
+      "type": "screen_primary_action",
+      "description": "Maintenance work orders: Open work order",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 854,
+      "sourceVerbatim": "| M23-S03 | Maintenance work orders | L | Asset, fault, severity, technician, due time and downtime | Open work order |",
+      "specificationId": "M23-S03-ACTION",
+      "sourceDerived": true,
+      "screenId": "M23-S03"
+    },
+    {
+      "id": "M23-S04-FIELDS",
+      "type": "screen_fields",
+      "description": "Maintenance execution: Findings, work, parts, calibration, tests and technician",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 855,
+      "sourceVerbatim": "| M23-S04 | Maintenance execution | F | Findings, work, parts, calibration, tests and technician | Submit maintenance record |",
+      "specificationId": "M23-S04-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M23-S04"
+    },
+    {
+      "id": "M23-S04-ACTION",
+      "type": "screen_primary_action",
+      "description": "Maintenance execution: Submit maintenance record",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 855,
+      "sourceVerbatim": "| M23-S04 | Maintenance execution | F | Findings, work, parts, calibration, tests and technician | Submit maintenance record |",
+      "specificationId": "M23-S04-ACTION",
+      "sourceDerived": true,
+      "screenId": "M23-S04"
+    },
+    {
+      "id": "M23-S05-FIELDS",
+      "type": "screen_fields",
+      "description": "Asset return to service or retirement: Safety tests, reviewer, restrictions, disposal evidence and status",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 856,
+      "sourceVerbatim": "| M23-S05 | Asset return to service or retirement | X | Safety tests, reviewer, restrictions, disposal evidence and status | Approve asset disposition |",
+      "specificationId": "M23-S05-FIELDS",
+      "sourceDerived": true,
+      "screenId": "M23-S05"
+    },
+    {
+      "id": "M23-S05-ACTION",
+      "type": "screen_primary_action",
+      "description": "Asset return to service or retirement: Approve asset disposition",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 856,
+      "sourceVerbatim": "| M23-S05 | Asset return to service or retirement | X | Safety tests, reviewer, restrictions, disposal evidence and status | Approve asset disposition |",
+      "specificationId": "M23-S05-ACTION",
+      "sourceDerived": true,
+      "screenId": "M23-S05"
+    },
+    {
+      "id": "M23-UX01",
+      "type": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1193,
+      "sourceVerbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |",
+      "specificationId": "M23-UX01",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX02",
+      "type": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1194,
+      "sourceVerbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |",
+      "specificationId": "M23-UX02",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX03",
+      "type": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1195,
+      "sourceVerbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |",
+      "specificationId": "M23-UX03",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX04",
+      "type": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1196,
+      "sourceVerbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |",
+      "specificationId": "M23-UX04",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX05",
+      "type": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1197,
+      "sourceVerbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |",
+      "specificationId": "M23-UX05",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX06",
+      "type": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1198,
+      "sourceVerbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |",
+      "specificationId": "M23-UX06",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX07",
+      "type": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1199,
+      "sourceVerbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |",
+      "specificationId": "M23-UX07",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX08",
+      "type": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1200,
+      "sourceVerbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |",
+      "specificationId": "M23-UX08",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX09",
+      "type": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1201,
+      "sourceVerbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |",
+      "specificationId": "M23-UX09",
+      "sourceDerived": true
+    },
+    {
+      "id": "M23-UX10",
+      "type": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "sourceLine": 1202,
+      "sourceVerbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |",
+      "specificationId": "M23-UX10",
+      "sourceDerived": true
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "extractedSpecCrosswalk": {
+    "specification": "registers/acceptance/specifications/M23.json",
+    "extractedItems": 23,
+    "sourceMappedItems": 23,
+    "wholeSpecReview": "pending",
+    "runtimeVerification": "pending"
+  },
+  "implementationProgress": [
+    "2026-11-08 audit correction: tests/test_m23_openapi_contract.py now defines a collected pytest test (it ran only as a script and pytest collected 0 tests); workflow step uses pytest. Test wiring only; statuses remain unverified.",
+    "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): Shared OperationsWorkbench root changed section -> main (landmark); per-screen document titles. Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified.",
+    "2026-11-08 WCAG follow-up PR (depends on #312): OperationsWorkbench gains an EN/FR switch (synq_lang, html lang, detectLang) using only FR strings already inline (screen name, Records/Dossiers, stock-class hint); all other text falls back to EN visibly (lang=en, dotted underline) and is listed in the PR for native-speaker review. No workflow, API or clinical behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no native-speaker or clinical review); all requirement statuses remain unverified.",
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
+  ]
 }

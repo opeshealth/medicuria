@@ -1,0 +1,76 @@
+openapi: 3.0.3
+info:
+  title: SYNQORIA M03-S02 emergency intake contract
+  version: 0.1.0
+  description: Internal evidence-only, additive contract (does not extend synqoria-m03-triage-restricted-v1.yaml). Creates a PROVISIONAL M01 patient and the M03 triage case in one
+    transaction. Tenant, facility and actor come only from the verified bearer. No acuity, priority, presenting-concern or disposition exists in this API; opening an M04 emergency
+    encounter is not part of it. Requires verified production OIDC/RLS/clinical review before deployment. No clinical approval is implied.
+servers:
+- url: https://{cellHost}
+  variables:
+    cellHost:
+      default: hospital.example.invalid
+tags:
+- name: M03 Emergency intake
+paths:
+  /api/v1/triage/emergency-intake:
+    post:
+      operationId: createEmergencyIntake
+      summary: Provisional patient plus triage case, atomically; idempotent by commandId (scoped to the bearer tenant and facility)
+      description: Requires capabilities triage:emergency-intake, triage:intake, patient:register and patient:identity-review. Scope headers (X-Tenant-Id, X-Facility-Id, X-Actor-Id,
+        X-Patient-Id, X-Capabilities, X-Role, X-Clinical-Evidence, X-Forwarded-User), Origin and Cookie are refused with 400.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmergencyIntakeRequest'}
+      responses:
+        '200':
+          description: Replay of the same command; nothing was written
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmergencyIntakeResult'}
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EmergencyIntakeResult'}
+        '400': {description: Malformed body, unknown field (including any scope or clinical field), invalid arrival mode, or forged scope header}
+        '401': {description: Session not verified}
+        '403': {description: Capability, facility, shift or grant posture refuses the request}
+        '405': {description: Method not allowed}
+        '406': {description: Not acceptable}
+        '409': {description: commandId reused with a different request}
+        '413': {description: Body too large}
+        '415': {description: Unsupported media type}
+        '503': {description: Service unavailable; fail closed}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  schemas:
+    EmergencyIntakeRequest:
+      type: object
+      additionalProperties: false
+      required: [commandId, arrivalMode, birthInformation, language]
+      properties:
+        commandId: {type: string, format: uuid}
+        arrivalMode: {type: string, enum: [WALK_IN, APPOINTMENT, REFERRAL, TRANSFER]}
+        birthInformation: {type: string, description: Existing M01 RegistrationDraft.BirthInformation value (for example UNKNOWN or ESTIMATED_AGE)}
+        language: {type: string}
+        legalName: {type: string, nullable: true}
+        dateOfBirth: {type: string, format: date, nullable: true}
+        estimatedAgeYears: {type: integer, nullable: true}
+    EmergencyIntakeResult:
+      type: object
+      additionalProperties: false
+      required: [patientId, caseId, identityStatus, stage, revision, eventDigest, replay]
+      properties:
+        patientId: {type: string, format: uuid}
+        caseId: {type: string, format: uuid}
+        identityStatus: {type: string, enum: [PROVISIONAL]}
+        stage: {type: string, enum: [ARRIVED]}
+        revision: {type: integer}
+        eventDigest: {type: string}
+        replay: {type: boolean}

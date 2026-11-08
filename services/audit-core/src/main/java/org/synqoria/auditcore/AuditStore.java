@@ -185,8 +185,10 @@ public class AuditStore{
   actor.require("m34:timeline");
   return scoped(actor,()->verifyChain(actor,streamId));
  }
- public List<Map<String,Object>> list(Actor actor,String table,int limit){
+ public List<Map<String,Object>> list(Actor actor,String table,int limit){return list(actor,table,limit,0);}
+ public List<Map<String,Object>> list(Actor actor,String table,int limit,int offset){
   if(limit<1||limit>100)throw new Problem("invalid_limit");
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
   if(!Set.of("evidence_events","export_requests","retention_reviews","retention_holds").contains(table))
    throw new Problem("invalid_collection");
   actor.require(switch(table){
@@ -198,8 +200,8 @@ public class AuditStore{
   return scoped(actor,()->jdbc.queryForList("SELECT * FROM synqoria_audit."+table+
    " WHERE cell_id=? AND facility_id=? ORDER BY "+
    (table.equals("evidence_events")?"recorded_at":
-     table.equals("retention_holds")?"issued_at":"created_at")+" DESC LIMIT ?",
-   actor.cell(),actor.facility(),limit));
+     table.equals("retention_holds")?"issued_at":"created_at")+" DESC,1 LIMIT ? OFFSET ?",
+   actor.cell(),actor.facility(),limit,offset));
  }
  public Map<String,Object> detail(Actor actor,UUID id){
   actor.require("m34:read");
@@ -283,14 +285,16 @@ public class AuditStore{
     "validUntil",((Timestamp)x.get("expires_at")).toInstant().toString());
   });
  }
- public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit){
+ public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit){return provenance(actor,subjectRef,limit,0);}
+ public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit,int offset){
   actor.require("m34:search");
+  if(offset<0||offset>100000)throw new Problem("invalid_offset");
   if(subjectRef==null)throw new Problem("invalid_subject");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(actor,()->jdbc.queryForList("SELECT id,stream_id,sequence,source_id,source_actor,"+
    "action,outcome,payload_sha256,event_sha256,occurred_at FROM synqoria_audit.evidence_events "+
-   "WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY occurred_at DESC,id LIMIT ?",
-   actor.cell(),actor.facility(),subjectRef,limit));
+   "WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY occurred_at DESC,id LIMIT ? OFFSET ?",
+   actor.cell(),actor.facility(),subjectRef,limit,offset));
  }
  public Reply placeHold(Actor actor,UUID key,PlaceHold request){
   actor.require("m34:hold_place");

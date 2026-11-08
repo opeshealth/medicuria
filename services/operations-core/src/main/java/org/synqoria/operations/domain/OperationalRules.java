@@ -89,6 +89,7 @@ public final class OperationalRules {
  public static void validateNew(String module,String type,Map<String,Object>fields){
   if(!(fields.get("title") instanceof String title)||title.isBlank())
    throw new WorkflowViolation("title_required");
+  if(module.equals("M22")&&type.equals("STOCK_ITEM"))StockClassGuard.check(fields,true);
   if(module.equals("M23")&&type.equals("ASSET"))MaintenanceRules.validateAssetMetadata(fields);
   if(module.equals("M23"))MaintenanceRules.validateFacilityAndDisposal(fields);
   if(module.equals("M31")&&type.equals("DOCUMENT")&&fields.containsKey("signatureRef"))

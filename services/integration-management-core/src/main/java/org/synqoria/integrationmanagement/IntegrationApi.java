@@ -106,6 +106,16 @@ public class IntegrationApi{
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Dispatch req){
   return reply(store.dispatch(a(jwt),key(key),req));
  }
+ @PostMapping("/deliveries/schedule")
+ public ResponseEntity<Object> schedule(@AuthenticationPrincipal Jwt jwt,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ScheduleRequest req){
+  return reply(store.schedule(a(jwt),key(key),req));
+ }
+ /** Explicit worker tick: leases due schedules, calls adapters, records fenced results. */
+ @PostMapping("/deliveries/run-due")
+ public ResponseEntity<Object> runDue(@AuthenticationPrincipal Jwt jwt,@RequestBody(required=false) RunRequest req){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.runDue(a(jwt),req));
+ }
  @PostMapping("/dead_letters/{id}/resolve")
  public ResponseEntity<Object> resolveDeadLetter(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody DeadLetterDecision req){

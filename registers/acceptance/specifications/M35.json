@@ -1,0 +1,375 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M35",
+  "name": "Interoperability and API developer product",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M35-S01",
+    "M35-S02",
+    "M35-S03",
+    "M35-S04",
+    "M35-S05",
+    "M35-S06"
+  ],
+  "requirements": [
+    {
+      "id": "M35-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 352,
+        "verbatim": "| M35 | Interoperability and API developer product | Integration / service | A | partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M35-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Integration operator; authorized partner developer**. Navigation icon: **Plug**. Screens: **6**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1016,
+        "verbatim": "Eligible personas: **Integration operator; authorized partner developer**. Navigation icon: **Plug**. Screens: **6**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M35-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Onboard partner, scope credentials, test contracts, enable traffic; failed messages quarantine and replay requires effect-aware review.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1018,
+        "verbatim": "Workflow: Onboard partner, scope credentials, test contracts, enable traffic; failed messages quarantine and replay requires effect-aware review."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M35-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Partner integration directory: Partner, contracts, scopes, environment, status and owner",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1022,
+        "verbatim": "| M35-S01 | Partner integration directory | L | Partner, contracts, scopes, environment, status and owner | Open partner integration |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S01"
+    },
+    {
+      "id": "M35-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Partner integration directory: Open partner integration",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1022,
+        "verbatim": "| M35-S01 | Partner integration directory | L | Partner, contracts, scopes, environment, status and owner | Open partner integration |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S01"
+    },
+    {
+      "id": "M35-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Developer API catalogue: Versioned contracts, examples, authentication, quotas, changelog and deprecation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1023,
+        "verbatim": "| M35-S02 | Developer API catalogue | D | Versioned contracts, examples, authentication, quotas, changelog and deprecation | Open endpoint documentation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S02"
+    },
+    {
+      "id": "M35-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Developer API catalogue: Open endpoint documentation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1023,
+        "verbatim": "| M35-S02 | Developer API catalogue | D | Versioned contracts, examples, authentication, quotas, changelog and deprecation | Open endpoint documentation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S02"
+    },
+    {
+      "id": "M35-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Developer application and credentials: Application, environment, approved scopes, credential expiry and callback domains",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1024,
+        "verbatim": "| M35-S03 | Developer application and credentials | F | Application, environment, approved scopes, credential expiry and callback domains | Request scoped credentials |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S03"
+    },
+    {
+      "id": "M35-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Developer application and credentials: Request scoped credentials",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1024,
+        "verbatim": "| M35-S03 | Developer application and credentials | F | Application, environment, approved scopes, credential expiry and callback domains | Request scoped credentials |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S03"
+    },
+    {
+      "id": "M35-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Integration message monitor: Correlation ID, source, destination, contract, processing status and redacted error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1025,
+        "verbatim": "| M35-S04 | Integration message monitor | L | Correlation ID, source, destination, contract, processing status and redacted error | Open message trace |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S04"
+    },
+    {
+      "id": "M35-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Integration message monitor: Open message trace",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1025,
+        "verbatim": "| M35-S04 | Integration message monitor | L | Correlation ID, source, destination, contract, processing status and redacted error | Open message trace |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S04"
+    },
+    {
+      "id": "M35-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Mapping and contract validation: Source fields, target fields, terminology mappings, fixture results and version",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1026,
+        "verbatim": "| M35-S05 | Mapping and contract validation | X | Source fields, target fields, terminology mappings, fixture results and version | Approve mapping version |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S05"
+    },
+    {
+      "id": "M35-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Mapping and contract validation: Approve mapping version",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1026,
+        "verbatim": "| M35-S05 | Mapping and contract validation | X | Source fields, target fields, terminology mappings, fixture results and version | Approve mapping version |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S05"
+    },
+    {
+      "id": "M35-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Quarantine and replay review: Failure, original event, deduplication, external effects, proposed replay scope",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1027,
+        "verbatim": "| M35-S06 | Quarantine and replay review | X | Failure, original event, deduplication, external effects, proposed replay scope | Authorize controlled replay |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S06"
+    },
+    {
+      "id": "M35-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Quarantine and replay review: Authorize controlled replay",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1027,
+        "verbatim": "| M35-S06 | Quarantine and replay review | X | Failure, original event, deduplication, external effects, proposed replay scope | Authorize controlled replay |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M35-S06"
+    },
+    {
+      "id": "M35-SAFETY-H10",
+      "kind": "hazard_control",
+      "description": "Post-restore repeated external action: M35/M40 quarantine/reconcile before resuming; required evidence: Restore older state against newer external ledger",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 417,
+        "verbatim": "| H10 Post-restore repeated external action | M35/M40 quarantine/reconcile before resuming | Restore older state against newer external ledger | Some partners require manual reconciliation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H10"
+    },
+    {
+      "id": "M35-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M35-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M35-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M35-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M35-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M35-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M35-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M35-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M35-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M35-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 26,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/integrations/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/integrations/[screen]/page.tsx",
+      "apps/web/app/workforce/integrations/integrations.module.css",
+      "apps/web/app/workforce/integrations/page.tsx",
+      "apps/web/components/integrations/IntegrationWorkbench.tsx",
+      "apps/web/lib/integrations/client.ts",
+      "apps/web/lib/integrations/proxy-policy.ts"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}
