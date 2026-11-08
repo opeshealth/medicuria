@@ -1,0 +1,98 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 56,
+  "end": 64,
+  "results": [
+    {
+      "branch": "work/claude-m06-prod-2026-11-08",
+      "sha": "41bf6903dfc2a6fd4d926ccdd96df0bf33a2945e",
+      "ahead": 1,
+      "behind": 113,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m16-jwt-2026-11-08",
+      "sha": "d416a66428f437eba1caf7722611e899dffe69d3",
+      "ahead": 3,
+      "behind": 117,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 16
+    },
+    {
+      "branch": "work/claude-m16-prod-2026-11-08",
+      "sha": "27e7d4ca11ec3e5d05694327ac3efe5a3284861a",
+      "ahead": 4,
+      "behind": 117,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 16
+    },
+    {
+      "branch": "work/claude-m23-preventive-maintenance-2026-11-07",
+      "sha": "ebcee1066e3a952035f1fa71a2bc16fa5798a852",
+      "ahead": 0,
+      "behind": 208,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m24-hr-payroll-2026-11-07",
+      "sha": "c7fc72e6e0e3c1eec0986e40c03904f421aa5546",
+      "ahead": 0,
+      "behind": 1105,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m25-telemetry-2026-11-08",
+      "sha": "eb161a9de7f981a69c8ceb260d389c04ec1b39b1",
+      "ahead": 1,
+      "behind": 75,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/five-operational-integrations-ci.yml",
+          "status": "modified",
+          "branchBlob": "fff684ac276841816d24565ed52c8c6b1137c33d",
+          "mainBlob": "8f14ac2504966e63cf392053a5f1b29ddf49c016"
+        },
+        {
+          "path": "services/operations-core/db/migration/V016__m25_vehicle_positions.sql",
+          "status": "added",
+          "branchBlob": "7f15f9e74b4c33d47e7d753ad41d4f32fed517c8",
+          "mainBlob": null
+        },
+        {
+          "path": "services/operations-core/docs/M25_VEHICLE_TELEMETRY.md",
+          "status": "added",
+          "branchBlob": "07feafdccfc18a8ccee0c9c37b89cd30b6fcdb99",
+          "mainBlob": "9559310dcd081925c8eb6e7eb50a284172186c19"
+        }
+      ],
+      "identicalCount": 5
+    },
+    {
+      "branch": "work/claude-m26-nutrition-2026-11-07",
+      "sha": "ee0ecccf64d4aad5d2d69b2c0ed742037ae57d6a",
+      "ahead": 0,
+      "behind": 1105,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m28-analytics-bi-2026-11-07",
+      "sha": "e7a9ff7d65d243eea6e4990bb44508f7fdcad602",
+      "ahead": 0,
+      "behind": 1105,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 112,
+  "end": 120,
+  "results": [
+    {
+      "branch": "work/longitudinal-inbox-operations-v066",
+      "sha": "002e1fa99b4efa5d867d9c090dfcd3f3b72f0b25",
+      "ahead": 0,
+      "behind": 1152,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/longitudinal-inbox-v064",
+      "sha": "6f2711e4f230c97ff9637211e063c0c4c33c95af",
+      "ahead": 0,
+      "behind": 1168,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/longitudinal-outbox-v063",
+      "sha": "3caa48e16239907f45374db01f7ade5f4aa98908",
+      "ahead": 0,
+      "behind": 1171,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/longitudinal-secure-persistence-v062",
+      "sha": "3fe8289829946a531f6e398a3a8e229d3c8882a7",
+      "ahead": 0,
+      "behind": 1172,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/m04-m06-read-operations-consolidation-2026-11-05",
+      "sha": "31ddc403d92046ab94326e649c150c94ecc26a63",
+      "ahead": 0,
+      "behind": 920,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/operations-seven-module-service-2026-11-06",
+      "sha": "4ab24efb9eb159732ebe7d339831a2a1cddb69e9",
+      "ahead": 0,
+      "behind": 1147,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/ops001-shared-auth-patient-read-2026-11-06",
+      "sha": "f2226ab48f941a88657664b2daa413d06001c54c",
+      "ahead": 0,
+      "behind": 693,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-audited-authorization-hardening-2026-11-05",
+      "sha": "cfd298616f5e4d54d449f91d9aa884af6b7e0274",
+      "ahead": 0,
+      "behind": 790,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

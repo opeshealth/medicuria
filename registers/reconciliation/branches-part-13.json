@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 96,
+  "end": 104,
+  "results": [
+    {
+      "branch": "work/clinical-encounter-documentation-v060",
+      "sha": "492000765aebfe602fbcfc49fa885f71601be524",
+      "ahead": 0,
+      "behind": 1174,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/clinical-http-integration-v061",
+      "sha": "ddc924a3911ead1de2a786f88b22e3398752ecbf",
+      "ahead": 0,
+      "behind": 1173,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/clinical-identity-triage-read-integrations-2026-11-05",
+      "sha": "1b702e4fbd39c7efac579360fd916b8f009c13a9",
+      "ahead": 0,
+      "behind": 940,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/codex-m24-payroll-policy-boundary-2026-11-08",
+      "sha": "34f0bfa3e25e9b2ced44e1a7be3568ae69ec98ed",
+      "ahead": 0,
+      "behind": 90,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/codex-m28-production-analytics-2026-11-08",
+      "sha": "3ea01d62158a4231340201ff5f986c30ac1d3081",
+      "ahead": 0,
+      "behind": 90,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/hospital-document-library-2026-11-05",
+      "sha": "d962a50af0863e9766519bdd28704916468fd037",
+      "ahead": 0,
+      "behind": 1060,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/hospital-document-templates-2026-11-05",
+      "sha": "17a6406253eb769544fd97949aa8edad99f91fb5",
+      "ahead": 0,
+      "behind": 1084,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/hospital-documents-unified-2026-11-05",
+      "sha": "46e335af606ae35603839926c5fd23b3250bce67",
+      "ahead": 0,
+      "behind": 1021,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}
