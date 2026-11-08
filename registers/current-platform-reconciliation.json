@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:41:19+00:00",
-  "mainShaInspected": "f143ac3ea5b84a2cc66ce592d48594464ed8e374",
+  "generatedAtUtc": "2026-11-08T02:43:05+00:00",
+  "mainShaInspected": "fbdac97d08e6c6330f1c7134fe4a8c1d119bdbd9",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 18,
-    "modulesWithoutPathSignals": 22,
+    "modulesWithPathSignals": 19,
+    "modulesWithoutPathSignals": 21,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 5
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -235,26 +235,10 @@
       "draft": false
     },
     {
-      "number": 164,
-      "title": "M25: signed vehicle position telemetry and dispatch-board read",
-      "head": "eb161a9de7f981a69c8ceb260d389c04ec1b39b1",
-      "branch": "work/claude-m25-telemetry-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 166,
       "title": "M01-S02: live provisional registration form",
-      "head": "c477c2a7b1bf1ab52df5816bf914d544e84d379d",
+      "head": "072176e59c119dc468bee2d5f1ee947e3fabde7e",
       "branch": "work/claude-m01-register-screen-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 167,
-      "title": "Recover M25 signed vehicle telemetry onto main without M37 migration collision",
-      "head": "f797b271641dac1b6a04682f1b0a6815c2d47959",
-      "branch": "integration/recover-m25-telemetry-pr164-main-2026-11-08",
       "base": "main",
       "draft": false
     },
@@ -547,9 +531,11 @@
     },
     {
       "id": "M25",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V017__m25_vehicle_positions.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
