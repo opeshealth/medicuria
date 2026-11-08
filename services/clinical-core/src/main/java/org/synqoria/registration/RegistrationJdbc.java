@@ -2,7 +2,7 @@ package org.synqoria.registration;
 import org.synqoria.security.TrustedAccessContext;
 import java.sql.*;import java.time.*;import java.util.*;
 /** P05-B0005/P05-B0006. One explicit DB transaction: patient, demographics, audit, outbox and command claim. TEST seam, not deployed. */
-final class RegistrationJdbc {
+public final class RegistrationJdbc {
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
  public enum State { COMMITTED, REJECTED, UNAVAILABLE }
  public record Result(State state, UUID patientId){public Result{if((state==State.COMMITTED)!=(patientId!=null))throw new IllegalArgumentException("State mismatch");}}
