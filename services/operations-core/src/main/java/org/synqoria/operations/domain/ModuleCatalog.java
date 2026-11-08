@@ -59,7 +59,7 @@ public final class ModuleCatalog {
     check("SUPPLIER_QUALIFIED","SUSPEND","SUPPLIER_SUSPENDED","m21:qualify"),
     checkedProof("SUPPLIER_SUSPENDED","REQUALIFY","SUPPLIER_QUALIFIED","m21:qualify","supplier_qualified"))));
   add(all,new Module("M22","Non-medication Stores","QUARANTINED",screens("M22",5),
-   Set.of("STOCK_ITEM","STOCK_REQUEST"),Set.of("title","sku","lot","bin","unit","quantity","adjustmentReason","description","receiptRef","issueRef","warehouseRef","requestedByRef"),
+   Set.of("STOCK_ITEM","STOCK_REQUEST"),Set.of("title","sku","lot","bin","unit","quantity","adjustmentReason","description","receiptRef","issueRef","warehouseRef","requestedByRef","stockClass","medication"),
    List.of(checkedProof("QUARANTINED","RELEASE","AVAILABLE","m22:release","stock_qc"),
     s("AVAILABLE","RESERVE","RESERVED","m22:reserve"),s("RESERVED","ISSUE","ISSUED","m22:issue"),
     s("ISSUED","RETURN","RETURNED","m22:return"),s("AVAILABLE","START_COUNT","COUNT_PENDING","m22:count"),
@@ -96,6 +96,10 @@ public final class ModuleCatalog {
     s("REQUESTED","CANCEL","CANCELLED","m25:cancel"),
     s("ASSIGNED","CANCEL","CANCELLED","m25:cancel"),
     s("DISPATCHED","ESCALATE","ESCALATED","m25:escalate"),
+    s("ESCALATED","RESUME","DISPATCHED","m25:resolve"),
+    s("DISPATCHED","CANCEL","CANCELLED","m25:cancel"),
+    s("ARRIVED","CANCEL","CANCELLED","m25:cancel"),
+    s("ESCALATED","CANCEL","CANCELLED","m25:cancel"),
     proof("VEHICLE_REGISTERED","QUALIFY_VEHICLE","VEHICLE_AVAILABLE","m25:assign","vehicle_driver_qualified"),
     s("VEHICLE_AVAILABLE","OFFLINE_VEHICLE","VEHICLE_OFFLINE","m25:dispatch"),
     proof("VEHICLE_OFFLINE","RESTORE_VEHICLE","VEHICLE_AVAILABLE","m25:assign","vehicle_driver_qualified"))));

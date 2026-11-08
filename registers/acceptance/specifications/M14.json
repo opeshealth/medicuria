@@ -1,0 +1,380 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M14",
+  "name": "Surgery, theatre, anesthesia and recovery",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M14-S01",
+    "M14-S02",
+    "M14-S03",
+    "M14-S04",
+    "M14-S05",
+    "M14-S06"
+  ],
+  "requirements": [
+    {
+      "id": "M14-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "proposed → booked → pre-op verified → in-procedure → recovery → completed; checklists and consent gates",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 331,
+        "verbatim": "| M14 | Surgery, theatre, anesthesia and recovery | Perioperative care / core extension | B | proposed → booked → pre-op verified → in-procedure → recovery → completed; checklists and consent gates |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M14-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Surgeon; anesthetist; theatre nurse**. Navigation icon: **Scissors**. Screens: **6**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 687,
+        "verbatim": "Eligible personas: **Surgeon; anesthetist; theatre nurse**. Navigation icon: **Scissors**. Screens: **6**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M14-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Book, assess, verify consent and checklist, perform, recover and hand over; emergency exceptions require approved recording paths.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 689,
+        "verbatim": "Workflow: Book, assess, verify consent and checklist, perform, recover and hand over; emergency exceptions require approved recording paths."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M14-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Theatre schedule: Procedure, patient, team, room, readiness and time",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 693,
+        "verbatim": "| M14-S01 | Theatre schedule | B | Procedure, patient, team, room, readiness and time | Open theatre case |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S01"
+    },
+    {
+      "id": "M14-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Theatre schedule: Open theatre case",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 693,
+        "verbatim": "| M14-S01 | Theatre schedule | B | Procedure, patient, team, room, readiness and time | Open theatre case |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S01"
+    },
+    {
+      "id": "M14-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Surgical booking: Procedure, laterality, surgeon, resource needs and priority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 694,
+        "verbatim": "| M14-S02 | Surgical booking | F | Procedure, laterality, surgeon, resource needs and priority | Submit booking |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S02"
+    },
+    {
+      "id": "M14-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Surgical booking: Submit booking",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 694,
+        "verbatim": "| M14-S02 | Surgical booking | F | Procedure, laterality, surgeon, resource needs and priority | Submit booking |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S02"
+    },
+    {
+      "id": "M14-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Preoperative readiness: Identity, procedure, site, consent, investigations, equipment and required checklist",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 695,
+        "verbatim": "| M14-S03 | Preoperative readiness | X | Identity, procedure, site, consent, investigations, equipment and required checklist | Confirm readiness review |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S03"
+    },
+    {
+      "id": "M14-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Preoperative readiness: Confirm readiness review",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 695,
+        "verbatim": "| M14-S03 | Preoperative readiness | X | Identity, procedure, site, consent, investigations, equipment and required checklist | Confirm readiness review |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S03"
+    },
+    {
+      "id": "M14-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Anesthesia assessment and record: Assessment, approved monitoring fields, medications, times and clinician",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 696,
+        "verbatim": "| M14-S04 | Anesthesia assessment and record | F | Assessment, approved monitoring fields, medications, times and clinician | Record anesthesia entry |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S04"
+    },
+    {
+      "id": "M14-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Anesthesia assessment and record: Record anesthesia entry",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 696,
+        "verbatim": "| M14-S04 | Anesthesia assessment and record | F | Assessment, approved monitoring fields, medications, times and clinician | Record anesthesia entry |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S04"
+    },
+    {
+      "id": "M14-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Intraoperative record: Procedure, team, counts, specimens, events and completion time",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 697,
+        "verbatim": "| M14-S05 | Intraoperative record | F | Procedure, team, counts, specimens, events and completion time | Record operative outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S05"
+    },
+    {
+      "id": "M14-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Intraoperative record: Record operative outcome",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 697,
+        "verbatim": "| M14-S05 | Intraoperative record | F | Procedure, team, counts, specimens, events and completion time | Record operative outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S05"
+    },
+    {
+      "id": "M14-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Recovery and handover: Recovery observations, approved discharge criteria, destination and receiver",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 698,
+        "verbatim": "| M14-S06 | Recovery and handover | X | Recovery observations, approved discharge criteria, destination and receiver | Complete recovery handover |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S06"
+    },
+    {
+      "id": "M14-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Recovery and handover: Complete recovery handover",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 698,
+        "verbatim": "| M14-S06 | Recovery and handover | X | Recovery observations, approved discharge criteria, destination and receiver | Complete recovery handover |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M14-S06"
+    },
+    {
+      "id": "M14-FLOW-W10",
+      "kind": "cross_module_journey",
+      "description": "Surgery | normal: M14-S02 → M14-S01 → M14-S03 → M14-S04/S05 → M14-S06 | exceptions: Missing consent/checklist uses approved emergency exception or blocks; cancelled case preserves preparation records",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1114,
+        "verbatim": "| W10 Surgery | M14-S02 → M14-S01 → M14-S03 → M14-S04/S05 → M14-S06 | Missing consent/checklist uses approved emergency exception or blocks; cancelled case preserves preparation records |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W10"
+    },
+    {
+      "id": "M14-PRINT-P13",
+      "kind": "print_output",
+      "description": "operative summary",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1134,
+        "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
+      },
+      "status": "unverified",
+      "evidence": [],
+      "printId": "P13"
+    },
+    {
+      "id": "M14-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M14-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M14-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M14-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M14-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M14-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M14-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M14-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M14-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M14-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 27,
+  "sourceAttribution": {
+    "classification": "unknown_insufficient_evidence",
+    "confidence": "low",
+    "candidatePaths": [],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

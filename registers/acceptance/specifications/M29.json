@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M29",
+  "name": "Facility, department, location and service configuration",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M29-S01",
+    "M29-S02",
+    "M29-S03",
+    "M29-S04"
+  ],
+  "requirements": [
+    {
+      "id": "M29-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "draft → reviewed → published → superseded; versioned impact analysis",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 346,
+        "verbatim": "| M29 | Facility, department, location and service configuration | Administration / management plane + local copies | A | draft → reviewed → published → superseded; versioned impact analysis |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M29-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Facility administrator; configuration approver**. Navigation icon: **Building2**. Screens: **4**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 930,
+        "verbatim": "Eligible personas: **Facility administrator; configuration approver**. Navigation icon: **Building2**. Screens: **4**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M29-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Draft configuration, validate dependencies, review impact and publish version; cannot silently invalidate active care.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 932,
+        "verbatim": "Workflow: Draft configuration, validate dependencies, review impact and publish version; cannot silently invalidate active care."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M29-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Facility hierarchy: Organization, sites, departments, locations and ownership",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 936,
+        "verbatim": "| M29-S01 | Facility hierarchy | D | Organization, sites, departments, locations and ownership | Open configuration node |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S01"
+    },
+    {
+      "id": "M29-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Facility hierarchy: Open configuration node",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 936,
+        "verbatim": "| M29-S01 | Facility hierarchy | D | Organization, sites, departments, locations and ownership | Open configuration node |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S01"
+    },
+    {
+      "id": "M29-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Location and service editor: Code, name, parent, service type, availability and effective dates",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 937,
+        "verbatim": "| M29-S02 | Location and service editor | F | Code, name, parent, service type, availability and effective dates | Submit configuration draft |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S02"
+    },
+    {
+      "id": "M29-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Location and service editor: Submit configuration draft",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 937,
+        "verbatim": "| M29-S02 | Location and service editor | F | Code, name, parent, service type, availability and effective dates | Submit configuration draft |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S02"
+    },
+    {
+      "id": "M29-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Service catalogue: Services, departments, eligible resources, status and effective version",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 938,
+        "verbatim": "| M29-S03 | Service catalogue | L | Services, departments, eligible resources, status and effective version | Open service configuration |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S03"
+    },
+    {
+      "id": "M29-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Service catalogue: Open service configuration",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 938,
+        "verbatim": "| M29-S03 | Service catalogue | L | Services, departments, eligible resources, status and effective version | Open service configuration |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S03"
+    },
+    {
+      "id": "M29-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Configuration impact and publication: Changed values, dependent workflows, effective time, approvals and rollback",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 939,
+        "verbatim": "| M29-S04 | Configuration impact and publication | X | Changed values, dependent workflows, effective time, approvals and rollback | Publish reviewed configuration |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S04"
+    },
+    {
+      "id": "M29-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Configuration impact and publication: Publish reviewed configuration",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 939,
+        "verbatim": "| M29-S04 | Configuration impact and publication | X | Changed values, dependent workflows, effective time, approvals and rollback | Publish reviewed configuration |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M29-S04"
+    },
+    {
+      "id": "M29-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M29-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M29-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M29-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M29-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M29-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M29-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M29-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M29-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M29-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 21,
+  "sourceAttribution": {
+    "classification": "partially_implemented",
+    "confidence": "low",
+    "candidatePaths": [
+      "apps/web/app/api/operations/auth/callback/route.ts",
+      "apps/web/app/api/operations/auth/logout/route.ts",
+      "apps/web/app/api/operations/auth/start/route.ts",
+      "apps/web/app/api/operations/auth/verified-session/route.ts",
+      "apps/web/app/api/operations/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/operations/[module]/[screen]/page.tsx",
+      "apps/web/app/workforce/operations/operations.module.css"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

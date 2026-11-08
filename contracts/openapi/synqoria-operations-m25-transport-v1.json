@@ -1,0 +1,705 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "SYNQORIA operations M25 transport",
+  "version": "1.0.0",
+  "description": "Dispatch board, trip timeline, driver dispatch response, trip event log, cost references, utilization and trip exceptions with independent resolution. Engineering contract, not hospital acceptance; no GPS provider connectivity is claimed."
+ },
+ "servers": [
+  {
+   "url": "https://operations.invalid"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "hospitalWorkforceBearer": {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT",
+    "description": "Live issuer/audience and independently provisioned facility, shift and role grants."
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/operations/M25/transport/trips/{tripId}/dispatch-response": {
+   "post": {
+    "operationId": "TransportApi_post_trips_dispatch_response",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:respond",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "tripId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "accept": {
+          "type": "boolean"
+         },
+         "reason": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/trips/{tripId}/events": {
+   "post": {
+    "operationId": "TransportApi_post_trips_events",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:track",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "tripId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string"
+         },
+         "occurredAt": {
+          "type": "string"
+         },
+         "latitude": {
+          "type": "number"
+         },
+         "longitude": {
+          "type": "number"
+         },
+         "source": {
+          "type": "string"
+         },
+         "sourceEventId": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   },
+   "get": {
+    "operationId": "TransportApi_get_trips_events",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "tripId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/trips/{tripId}/costs": {
+   "post": {
+    "operationId": "TransportApi_post_trips_costs",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:cost",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "tripId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "amountMinor": {
+          "type": "integer"
+         },
+         "currency": {
+          "type": "string"
+         },
+         "costCentreRef": {
+          "type": "string"
+         },
+         "noteRef": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/trips/{tripId}/exceptions": {
+   "post": {
+    "operationId": "TransportApi_post_trips_exceptions",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:track",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "tripId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string"
+         },
+         "delayMinutes": {
+          "type": "integer"
+         },
+         "detail": {
+          "type": "string"
+         },
+         "idempotencyKey": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/exceptions/{exceptionId}/resolve": {
+   "post": {
+    "operationId": "TransportApi_post_exceptions_resolve",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:resolve",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "exceptionId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "outcome": {
+          "type": "string"
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/exceptions": {
+   "get": {
+    "operationId": "TransportApi_get_exceptions",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "tripId",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/reports/utilization": {
+   "get": {
+    "operationId": "TransportApi_get_reports_utilization",
+    "tags": [
+     "TransportApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportApi",
+    "x-required-permission": "m25:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/board": {
+   "get": {
+    "operationId": "TransportBoardApi_get_board",
+    "tags": [
+     "TransportBoardApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportBoardApi",
+    "x-required-permission": "m25:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "staleAfterMinutes",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  },
+  "/api/v1/operations/M25/transport/trips/{tripId}/timeline": {
+   "get": {
+    "operationId": "TransportBoardApi_get_trips_timeline",
+    "tags": [
+     "TransportBoardApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "TransportBoardApi",
+    "x-required-permission": "m25:read",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods, permissions and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "parameters": [
+     {
+      "name": "tripId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Authorized response."
+     },
+     "400": {
+      "description": "Malformed request or invalid input."
+     },
+     "401": {
+      "description": "Missing or invalid bearer token."
+     },
+     "403": {
+      "description": "No current workforce grant or missing permission."
+     },
+     "404": {
+      "description": "Not found in the caller facility."
+     },
+     "409": {
+      "description": "State, version or idempotency conflict."
+     },
+     "422": {
+      "description": "Workflow rule violated."
+     }
+    }
+   }
+  }
+ }
+}

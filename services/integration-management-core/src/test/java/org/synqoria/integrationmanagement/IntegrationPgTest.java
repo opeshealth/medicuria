@@ -45,6 +45,7 @@ class IntegrationPgTest{
    s.execute(Files.readString(Path.of("db","migration","V003__m35_replay_status_width.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m35_source_event_type_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V005__m35_event_registry_delivery_dead_letters.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));
   }
   var runtime=ds("synqoria_integration_runtime","m35-ci-only");
   store=storeWith(runtime,List.of());
@@ -119,7 +120,7 @@ class IntegrationPgTest{
    "UPDATE synqoria_integration.partners SET partner_code='IMPERSONATOR' WHERE id=?",id));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM synqoria_integration.audit_events"));
-  assertEquals(13,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  assertEquals(14,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
    "ON n.oid=c.relnamespace WHERE n.nspname='synqoria_integration' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
  }
@@ -337,5 +338,214 @@ class IntegrationPgTest{
    store.dispatch(other,key(),new Dispatch(ids[1]))).code);
   assertEquals("NOT_CONFIGURED",body(store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),
    new Dispatch(ids[1]))).get("status"));
+ }
+
+ // ---- V006 retry scheduler ----
+ private static final class TestClock extends java.time.Clock{
+  private final java.util.concurrent.atomic.AtomicReference<java.time.Instant> now=
+   new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.now());
+  void advance(long seconds){now.updateAndGet(x->x.plusSeconds(seconds));}
+  public java.time.ZoneId getZone(){return java.time.ZoneOffset.UTC;}
+  public java.time.Clock withZone(java.time.ZoneId z){return this;}
+  public java.time.Instant instant(){return now.get();}
+ }
+ private final TestClock clock=new TestClock();
+ private static final UUID W1=UUID.fromString("35000000-0000-4000-8000-0000000000a1");
+ private static final UUID W2=UUID.fromString("35000000-0000-4000-8000-0000000000a2");
+ private Actor worker(UUID id){return new Actor(id,CELL,FAC,Set.of("m35:delivery_worker"));}
+ private IntegrationStore scheduled(List<OutboundAdapter> adapters){
+  var rt=ds("synqoria_integration_runtime","m35-ci-only");
+  store=new IntegrationStore(new JdbcTemplate(rt),JsonMapper.builder().build(),
+   new DataSourceTransactionManager(rt),"synqoria_integration_runtime",adapters,clock,
+   new IntegrationStore.Retry(30,900,60,3600),()->1.0);
+  return store;
+ }
+ private UUID schedule(UUID replay,Long deadline){
+  return id(store.schedule(actor(CHECKER,"m35:replay_dispatch"),key(),new ScheduleRequest(replay,deadline)));
+ }
+ @SuppressWarnings("unchecked")
+ private List<Map<String,Object>> results(Map<String,Object> run){return (List<Map<String,Object>>)run.get("results");}
+ private int attempts(UUID replay){
+  return admin.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_attempts WHERE replay_id=?",
+   Integer.class,replay);
+ }
+ @Test void backoffIsExponentialCappedAndJittered(){
+  var rt=ds("synqoria_integration_runtime","m35-ci-only");
+  double[] j={0.0};
+  var st=new IntegrationStore(new JdbcTemplate(rt),JsonMapper.builder().build(),
+   new DataSourceTransactionManager(rt),"synqoria_integration_runtime",List.of(),clock,
+   new IntegrationStore.Retry(30,100,60,3600),()->j[0]);
+  assertEquals(15,st.backoffSeconds(1));assertEquals(30,st.backoffSeconds(2));
+  j[0]=1.0;
+  assertEquals(30,st.backoffSeconds(1));assertEquals(60,st.backoffSeconds(2));
+  assertEquals(100,st.backoffSeconds(3));assertEquals(100,st.backoffSeconds(9));
+  assertThrows(IllegalArgumentException.class,()->new IntegrationStore.Retry(30,10,60,3600));
+  assertThrows(IllegalArgumentException.class,()->new IntegrationStore.Retry(30,100,60,86401));
+ }
+ @Test void transientFailuresRetryWithBackoffUntilDelivered(){
+  var calls=new int[1];
+  scheduled(List.of(adapter("RETRY_ADAPTER",()->++calls[0]<3
+   ?new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"PARTNER_BUSY")
+   :new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"ACK:9",null))));
+  UUID[] ids=approvedReplay("LAB_R1","RETRY_ADAPTER",null);
+  schedule(ids[1],null);
+  var w=worker(W1);
+  var r1=results(store.runDue(w,new RunRequest(5))).get(0);
+  assertEquals("PENDING",r1.get("result"));assertEquals(1,r1.get("attemptNo"));
+  assertEquals(0,store.runDue(w,null).get("claimed"));
+  clock.advance(29);
+  assertEquals(0,store.runDue(w,null).get("claimed"));
+  clock.advance(2);
+  assertEquals("PENDING",results(store.runDue(w,null)).get(0).get("result"));
+  clock.advance(59);
+  assertEquals(0,store.runDue(w,null).get("claimed"));
+  clock.advance(2);
+  var r3=results(store.runDue(w,null)).get(0);
+  assertEquals("COMPLETED",r3.get("result"));assertEquals(3,calls[0]);assertEquals(3,attempts(ids[1]));
+  assertEquals(0,store.runDue(w,null).get("claimed"));
+  assertEquals("COMPLETED",admin.queryForObject(
+   "SELECT status FROM synqoria_integration.delivery_schedules WHERE replay_id=?",String.class,ids[1]));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_integration.dead_letters",Integer.class));
+ }
+ @Test void exhaustionDeadLettersAtCapThreeAndBlocksManualDispatch(){
+  scheduled(List.of(adapter("DOWN_ADAPTER",()->
+   new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"PARTNER_DOWN"))));
+  UUID[] ids=approvedReplay("LAB_R2","DOWN_ADAPTER",null);
+  schedule(ids[1],null);
+  var w=worker(W1);
+  String last=null;
+  for(int i=0;i<3;i++){last=(String)results(store.runDue(w,null)).get(0).get("result");clock.advance(120);}
+  assertEquals("DEAD_LETTERED",last);
+  assertEquals(3,attempts(ids[1]));
+  assertEquals(3,admin.queryForObject("SELECT attempt_count FROM synqoria_integration.dead_letters",Integer.class));
+  clock.advance(3000);
+  assertEquals(0,store.runDue(w,null).get("claimed"));
+  assertEquals(3,attempts(ids[1]));
+  assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->
+   store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]))).code);
+ }
+ @Test void deadlineStopsRetriesAndDeadLettersWithDeadlineReason(){
+  scheduled(List.of(adapter("DOWN2_ADAPTER",()->
+   new OutboundAdapter.Result(OutboundAdapter.Outcome.TRANSIENT_FAILURE,null,"PARTNER_DOWN"))));
+  UUID[] ids=approvedReplay("LAB_R3","DOWN2_ADAPTER",null);
+  schedule(ids[1],70L);
+  var w=worker(W1);
+  assertEquals("PENDING",results(store.runDue(w,null)).get(0).get("result"));
+  clock.advance(31);
+  assertEquals("DEAD_LETTERED",results(store.runDue(w,null)).get(0).get("result"));
+  assertEquals(2,attempts(ids[1]));
+  assertEquals("DEADLINE_EXCEEDED",admin.queryForObject(
+   "SELECT reason_code FROM synqoria_integration.dead_letters",String.class));
+  assertEquals(2,admin.queryForObject("SELECT attempt_count FROM synqoria_integration.dead_letters",Integer.class));
+ }
+ @Test void deadlineBeforeFirstAttemptExpiresWithoutDispatch(){
+  var calls=new int[1];
+  scheduled(List.of(adapter("NEVER_ADAPTER",()->{calls[0]++;
+   return new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"A1",null);})));
+  UUID[] ids=approvedReplay("LAB_R4","NEVER_ADAPTER",null);
+  schedule(ids[1],10L);
+  clock.advance(20);
+  assertEquals("EXPIRED",results(store.runDue(worker(W1),null)).get(0).get("result"));
+  assertEquals(0,calls[0]);assertEquals(0,attempts(ids[1]));
+  assertEquals("invalid_deadline",assertThrows(Problem.class,()->
+   store.schedule(actor(CHECKER,"m35:replay_dispatch"),key(),new ScheduleRequest(ids[1],86401L))).code);
+ }
+ @Test void blockedPreconditionsFailClosedWithoutConsumingAnAttempt(){
+  var calls=new int[1];
+  scheduled(List.of(adapter("BLK_ADAPTER",()->{calls[0]++;
+   return new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"A2",null);})));
+  UUID[] ids=approvedReplay("LAB_R5","BLK_ADAPTER",null);
+  schedule(ids[1],3000L);
+  UUID reg=UUID.fromString(admin.queryForObject("SELECT id::text FROM synqoria_integration.event_types",String.class));
+  store.eventTypeAction(actor(CHECKER,"m35:event_type_activate"),key(),reg,"retire",new Version(2,null));
+  var r=results(store.runDue(worker(W1),null)).get(0);
+  assertEquals("BLOCKED",r.get("result"));assertEquals(0,calls[0]);assertEquals(0,attempts(ids[1]));
+ }
+ @Test void staleLeaseHolderCannotRecordAndCrashedClaimIsTakenOver(){
+  var calls=new int[1];
+  scheduled(List.of(adapter("LEASE_ADAPTER",()->{calls[0]++;
+   return new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"A"+calls[0],null);})));
+  UUID[] ids=approvedReplay("LAB_R6","LEASE_ADAPTER",null);
+  schedule(ids[1],null);
+  var c1=store.claimDue(worker(W1),5);
+  assertEquals(1,c1.size());
+  assertEquals(0,store.claimDue(worker(W2),5).size());
+  clock.advance(61);
+  var c2=store.claimDue(worker(W2),5);
+  assertEquals(1,c2.size());assertEquals(c1.get(0).fence()+1,c2.get(0).fence());
+  assertEquals("LEASE_LOST",store.process(worker(W1),c1.get(0),UUID.randomUUID()).get("result"));
+  assertEquals(0,calls[0]);assertEquals(0,attempts(ids[1]));
+  assertEquals("COMPLETED",store.process(worker(W2),c2.get(0),UUID.randomUUID()).get("result"));
+  assertEquals(1,attempts(ids[1]));
+ }
+ @Test void leaseStolenDuringAdapterCallDiscardsTheLateResult(){
+  var first=new boolean[]{true};
+  scheduled(List.of(adapter("SLOW_ADAPTER",()->{
+   if(first[0]){
+    first[0]=false;
+    clock.advance(61);
+    store.claimDue(worker(W2),5);
+   }
+   return new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"ACK:SLOW",null);})));
+  UUID[] ids=approvedReplay("LAB_R7","SLOW_ADAPTER",null);
+  schedule(ids[1],null);
+  var r=results(store.runDue(worker(W1),null)).get(0);
+  assertEquals("LEASE_LOST",r.get("result"));
+  assertEquals(0,attempts(ids[1]));
+  assertEquals(2,admin.queryForObject("SELECT fence FROM synqoria_integration.delivery_schedules",Integer.class));
+ }
+ @Test void twoConcurrentWorkersDispatchAScheduleExactlyOnce() throws Exception{
+  var entered=new java.util.concurrent.CountDownLatch(1);
+  var release=new java.util.concurrent.CountDownLatch(1);
+  var calls=new java.util.concurrent.atomic.AtomicInteger();
+  scheduled(List.of(adapter("CONC_ADAPTER",()->{
+   calls.incrementAndGet();entered.countDown();
+   try{release.await(20,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException e){}
+   return new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"ACK:C",null);})));
+  UUID[] ids=approvedReplay("LAB_R8","CONC_ADAPTER",null);
+  schedule(ids[1],null);
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+  try{
+   var f1=pool.submit(()->store.runDue(worker(W1),null));
+   assertTrue(entered.await(20,java.util.concurrent.TimeUnit.SECONDS));
+   var second=pool.submit(()->store.runDue(worker(W2),null)).get(20,java.util.concurrent.TimeUnit.SECONDS);
+   assertEquals(0,second.get("claimed"));
+   release.countDown();
+   assertEquals("COMPLETED",results(f1.get(20,java.util.concurrent.TimeUnit.SECONDS)).get(0).get("result"));
+  }finally{pool.shutdownNow();}
+  assertEquals(1,calls.get());assertEquals(1,attempts(ids[1]));
+ }
+ @Test void scheduleGuardsPermissionsAndScope(){
+  scheduled(List.of());
+  UUID[] ids=approvedReplay("LAB_R9","NONE_ADAPTER",null);
+  UUID sched=schedule(ids[1],null);
+  assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->schedule(ids[1],null)).code);
+  assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->
+   store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]))).code);
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.runDue(actor(CHECKER,"m35:replay_dispatch"),null)).code);
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.schedule(worker(W1),key(),new ScheduleRequest(ids[1],null))).code);
+  assertEquals("invalid_limit",assertThrows(Problem.class,()->store.runDue(worker(W1),new RunRequest(51))).code);
+  assertEquals(0,store.runDue(new Actor(W1,CELL,key(),Set.of("m35:delivery_worker")),null).get("claimed"));
+  assertEquals(1,store.list(actor(CHECKER,"m35:read"),"delivery_schedules",10).size());
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_integration.delivery_schedules SET fence=fence+2,version=version+1"));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_integration.delivery_schedules SET status='COMPLETED',version=version+1"));
+  assertThrows(DataAccessException.class,()->admin.update(
+   "UPDATE synqoria_integration.delivery_schedules SET deadline_at=deadline_at+interval '1 hour',version=version+1"));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_integration.delivery_schedules"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_integration.delivery_schedules WHERE id=?",
+   Integer.class,sched));
+ }
+ @Test void mappingDigestAndSchemaVersionAreValidatedAtTheBoundary(){
+  var a=actor(CREATOR,"m35:mapping_create");
+  assertEquals("invalid_sha256",assertThrows(Problem.class,()->store.mapping(a,key(),
+   new Mapping("MAPX","V1","ABC","LIS","FHIR"))).code);
+  assertEquals("invalid_mapping_version",assertThrows(Problem.class,()->store.mapping(a,key(),
+   new Mapping("MAPX","v 1","c".repeat(64),"LIS","FHIR"))).code);
+  assertEquals("invalid_sha256",assertThrows(Problem.class,()->store.ingest(
+   actor(CREATOR,"m35:message_ingest"),key(),new Ingest(key(),key(),"LAB_RESULT","xyz",key()))).code);
  }
 }

@@ -97,6 +97,19 @@ const m25Reads=new RegExp("^M25/transport/(?:board|trips/"+uuid+"/timeline)$");
 extraGet.push(m25Reads);
 extraLimited.push(m25Reads);
 extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
+// M25 execution and exceptions: driver dispatch response, trip event log, exception raise/resolve/list. Costs, utilization and the GPS callback are NOT proxied.
+const m25Trip="^M25/transport/trips/"+uuid+"/";
+const m25Writes=new RegExp(m25Trip+"(?:dispatch-response|events|exceptions)$|^M25/transport/exceptions/"+uuid+"/resolve$");
+const m25ExtraReads=new RegExp(m25Trip+"events$|^M25/transport/exceptions$");
+extraGet.push(m25ExtraReads);
+extraLimited.push(m25ExtraReads);
+extraPost.push(m25Writes);
+extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],validate:(sp,url)=>{
+ const st=sp.get("state"),trip=sp.get("tripId");
+ if(st!==null){if(!/^(?:OPEN|CLOSED|ALL)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ if(trip!==null){if(!new RegExp("^"+uuid+"$").test(trip))return "invalid_filter";url.searchParams.set("tripId",trip);}
+ return null;
+}});
 // ===== proxy slot M25 end =====
 // ===== proxy slot M29 begin =====
 // M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).

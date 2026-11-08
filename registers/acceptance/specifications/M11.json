@@ -1,0 +1,499 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M11",
+  "name": "Laboratory, specimens and result verification",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M11-S01",
+    "M11-S02",
+    "M11-S03",
+    "M11-S04",
+    "M11-S05",
+    "M11-S06",
+    "M11-S07",
+    "M11-S08",
+    "M11-S09"
+  ],
+  "requirements": [
+    {
+      "id": "M11-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "requested → accepted → collected → received → processed → verified; reject/recollect/amend branches",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 328,
+        "verbatim": "| M11 | Laboratory, specimens and result verification | Laboratory / service | A | requested → accepted → collected → received → processed → verified; reject/recollect/amend branches |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M11-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Laboratory staff; verifier; ordering clinician**. Navigation icon: **FlaskConical**. Screens: **9**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 637,
+        "verbatim": "Eligible personas: **Laboratory staff; verifier; ordering clinician**. Navigation icon: **FlaskConical**. Screens: **9**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M11-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Order, accept, collect, receive, process, verify and release; rejected specimens require explicit recollection; critical results require acknowledgement tracking.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 639,
+        "verbatim": "Workflow: Order, accept, collect, receive, process, verify and release; rejected specimens require explicit recollection; critical results require acknowledgement tracking."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M11-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Laboratory orders: Patient, tests, priority, specimen requirements and order status",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 643,
+        "verbatim": "| M11-S01 | Laboratory orders | L | Patient, tests, priority, specimen requirements and order status | Open laboratory request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S01"
+    },
+    {
+      "id": "M11-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Laboratory orders: Open laboratory request",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 643,
+        "verbatim": "| M11-S01 | Laboratory orders | L | Patient, tests, priority, specimen requirements and order status | Open laboratory request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S01"
+    },
+    {
+      "id": "M11-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Laboratory request: Tests, indication, collection constraints, ordering clinician and priority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 644,
+        "verbatim": "| M11-S02 | Laboratory request | F | Tests, indication, collection constraints, ordering clinician and priority | Submit laboratory request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S02"
+    },
+    {
+      "id": "M11-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Laboratory request: Submit laboratory request",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 644,
+        "verbatim": "| M11-S02 | Laboratory request | F | Tests, indication, collection constraints, ordering clinician and priority | Submit laboratory request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S02"
+    },
+    {
+      "id": "M11-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Specimen collection: Patient verification, specimen ID, type, container, collector and collection time",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 645,
+        "verbatim": "| M11-S03 | Specimen collection | F | Patient verification, specimen ID, type, container, collector and collection time | Confirm collection and print label |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S03"
+    },
+    {
+      "id": "M11-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Specimen collection: Confirm collection and print label",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 645,
+        "verbatim": "| M11-S03 | Specimen collection | F | Patient verification, specimen ID, type, container, collector and collection time | Confirm collection and print label |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S03"
+    },
+    {
+      "id": "M11-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Specimen receipt and rejection: Specimen ID, condition, transport time, acceptance or rejection reason",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 646,
+        "verbatim": "| M11-S04 | Specimen receipt and rejection | X | Specimen ID, condition, transport time, acceptance or rejection reason | Record receipt decision |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S04"
+    },
+    {
+      "id": "M11-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Specimen receipt and rejection: Record receipt decision",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 646,
+        "verbatim": "| M11-S04 | Specimen receipt and rejection | X | Specimen ID, condition, transport time, acceptance or rejection reason | Record receipt decision |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S04"
+    },
+    {
+      "id": "M11-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Laboratory bench worklist: Accepted specimens, tests, analyzer, processing and quality flags",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 647,
+        "verbatim": "| M11-S05 | Laboratory bench worklist | L | Accepted specimens, tests, analyzer, processing and quality flags | Open result entry |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S05"
+    },
+    {
+      "id": "M11-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Laboratory bench worklist: Open result entry",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 647,
+        "verbatim": "| M11-S05 | Laboratory bench worklist | L | Accepted specimens, tests, analyzer, processing and quality flags | Open result entry |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S05"
+    },
+    {
+      "id": "M11-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Result entry: Analyte, value, unit, reference interval, method, flags and source",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 648,
+        "verbatim": "| M11-S06 | Result entry | F | Analyte, value, unit, reference interval, method, flags and source | Submit for verification |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S06"
+    },
+    {
+      "id": "M11-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Result entry: Submit for verification",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 648,
+        "verbatim": "| M11-S06 | Result entry | F | Analyte, value, unit, reference interval, method, flags and source | Submit for verification |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S06"
+    },
+    {
+      "id": "M11-S07-FIELDS",
+      "kind": "screen_fields",
+      "description": "Result verification and release: Results, specimen provenance, quality checks, delta flags and verifier",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 649,
+        "verbatim": "| M11-S07 | Result verification and release | X | Results, specimen provenance, quality checks, delta flags and verifier | Verify and release report |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S07"
+    },
+    {
+      "id": "M11-S07-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Result verification and release: Verify and release report",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 649,
+        "verbatim": "| M11-S07 | Result verification and release | X | Results, specimen provenance, quality checks, delta flags and verifier | Verify and release report |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S07"
+    },
+    {
+      "id": "M11-S08-FIELDS",
+      "kind": "screen_fields",
+      "description": "Critical result acknowledgement: Critical finding, recipient, notification attempts, acknowledgement and escalation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 650,
+        "verbatim": "| M11-S08 | Critical result acknowledgement | L | Critical finding, recipient, notification attempts, acknowledgement and escalation | Record clinical acknowledgement |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S08"
+    },
+    {
+      "id": "M11-S08-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Critical result acknowledgement: Record clinical acknowledgement",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 650,
+        "verbatim": "| M11-S08 | Critical result acknowledgement | L | Critical finding, recipient, notification attempts, acknowledgement and escalation | Record clinical acknowledgement |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S08"
+    },
+    {
+      "id": "M11-S09-FIELDS",
+      "kind": "screen_fields",
+      "description": "Laboratory report and amendment: Released report, signature, corrected results and amendment lineage",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 651,
+        "verbatim": "| M11-S09 | Laboratory report and amendment | D | Released report, signature, corrected results and amendment lineage | Create report amendment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S09"
+    },
+    {
+      "id": "M11-S09-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Laboratory report and amendment: Create report amendment",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 651,
+        "verbatim": "| M11-S09 | Laboratory report and amendment | D | Released report, signature, corrected results and amendment lineage | Create report amendment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M11-S09"
+    },
+    {
+      "id": "M11-FLOW-W03",
+      "kind": "cross_module_journey",
+      "description": "Laboratory | normal: M11-S02 → M11-S01 → M11-S03 → M11-S04 → M11-S05/S06 → M11-S07 → M11-S09 | exceptions: Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1107,
+        "verbatim": "| W03 Laboratory | M11-S02 → M11-S01 → M11-S03 → M11-S04 → M11-S05/S06 → M11-S07 → M11-S09 | Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W03"
+    },
+    {
+      "id": "M11-PRINT-P03",
+      "kind": "print_output",
+      "description": "specimen label",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1134,
+        "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
+      },
+      "status": "unverified",
+      "evidence": [],
+      "printId": "P03"
+    },
+    {
+      "id": "M11-PRINT-P04",
+      "kind": "print_output",
+      "description": "laboratory report",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1134,
+        "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
+      },
+      "status": "unverified",
+      "evidence": [],
+      "printId": "P04"
+    },
+    {
+      "id": "M11-SAFETY-H05",
+      "kind": "hazard_control",
+      "description": "Missed critical result: M11/M37 acknowledgement owner and escalation; required evidence: Delivery failure, shift change and non-response drills",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 412,
+        "verbatim": "| H05 Missed critical result | M11/M37 acknowledgement owner and escalation | Delivery failure, shift change and non-response drills | Escalation recipients must remain staffed |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H05"
+    },
+    {
+      "id": "M11-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M11-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M11-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M11-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M11-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M11-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M11-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M11-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M11-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M11-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    },
+    {
+      "id": "M11-ARCH-001",
+      "kind": "architecture_rule",
+      "description": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 381,
+        "verbatim": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata."
+      },
+      "status": "unverified",
+      "evidence": []
+    }
+  ],
+  "requirementsCount": 36,
+  "sourceAttribution": {
+    "classification": "unknown_insufficient_evidence",
+    "confidence": "low",
+    "candidatePaths": [],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

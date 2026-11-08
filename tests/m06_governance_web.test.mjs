@@ -1,0 +1,175 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {randomBytes} from "node:crypto";
+import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
+import {parseObservationCommand,writeObservationCommand,OBSERVATION_COMMANDS} from "../apps/web/lib/longitudinal-observation-commands.mjs";
+import {parsePolicyProposal,parsePolicyDecision,parseResolution,listPolicies,proposePolicy,decidePolicy,listQuarantine,resolveQuarantine} from "../apps/web/lib/observation-governance.mjs";
+const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
+ facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
+ encounter="55555555-5555-4555-8555-555555555555",obsId="66666666-6666-4666-8666-666666666666",
+ cmdId="77777777-7777-4777-8777-777777777777",policyId="88888888-8888-4888-8888-888888888888",quarId="99999999-9999-4999-8999-999999999999";
+const env={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:"https://clinical.examplehospital.cm/",SYNQORIA_WEB_PUBLIC_ORIGIN:"https://staff.examplehospital.cm"};
+const web="https://staff.examplehospital.cm",stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
+const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
+const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+const mk=(url,{method="POST",body,caps,origin=web,type="application/json"}={})=>{
+ const headers={cookie:STAFF_COOKIE+"="+cookie(caps)};
+ if(origin&&method==="POST")headers.origin=origin;
+ if(method==="POST")headers["Content-Type"]=type;
+ return new Request(url,{method,headers,...(body===undefined?{}:{body:typeof body==="string"?body:JSON.stringify(body)})});
+};
+const policy={policyId,kind:"CRITICAL",code:"X-CODE",unit:"u",version:1,lower:"1",upper:null,maxAgeSeconds:null,maxFutureSkewSeconds:null,sourceRef:"Local guideline ref",status:"PROPOSED",proposedBy:actor,reviewedBy:null};
+const held={quarantineId:quarId,patientId:patient,encounterId:null,operation:"observation.capture_numeric",code:"X-CODE",unit:"u",reason:"IMPLAUSIBLE_VALUE",status:"OPEN",at:"2026-11-08T10:00:00Z"};
+function upstream(calls,route){
+ return async(url,init)=>{
+  calls.push({url,init});
+  if(url.endsWith("/api/v1/facility/context"))return json({facilityId:facility,revision:2});
+  if(url.endsWith("/api/v1/patients/"+patient))return json({patientId:patient,identityStatus:"verified",revision:1});
+  return route(url,init);
+ };
+}
+const writes=calls=>calls.filter(c=>c.init.method==="POST");
+const obs=(operation="observation.capture_numeric",inputs={observationId:obsId,code:"X-CODE",unit:"u",value:"1.5",measuredAt:"2026-11-08T10:00:00Z"})=>({commandId:cmdId,expectedRevision:3,operation,inputs});
+const obsUrl=web+"/api/clinical/longitudinal/"+patient+"/"+encounter+"/observation-commands";
+const ocaps=["patient:view","observation.write"];
+
+test("observation allow-list matches ObservationActions argument lists for each exposed operation",()=>{
+ const java=readFileSync("services/clinical-core/src/main/java/org/synqoria/longitudinal/ObservationActions.java","utf8");
+ for(const [op,spec] of Object.entries(OBSERVATION_COMMANDS)){
+  const m=java.match(new RegExp('case "'+op.replace(".","\\.")+'" -> validateExact\\(args((?:,"[A-Za-z]+")*)\\)'));
+  assert.ok(m,op);
+  assert.deepEqual([...spec.in].sort(),[...m[1].matchAll(/"([A-Za-z]+)"/g)].map(x=>x[1]).sort(),op);
+ }
+ assert.ok(!("observation.verify" in OBSERVATION_COMMANDS),"verification is not a capture-screen operation");
+});
+test("parseObservationCommand refuses scope fields, extras, bad ids/times, oversize and unknown operations",()=>{
+ assert.ok(parseObservationCommand(obs()));
+ assert.equal(parseObservationCommand({...obs(),tenantId:tenant}),null);
+ assert.equal(parseObservationCommand({...obs(),facilityId:facility}),null);
+ assert.equal(parseObservationCommand(obs("observation.capture_numeric",{observationId:obsId,code:"c",unit:"u",value:"1",measuredAt:"2026-11-08T10:00:00Z",authorId:actor})),null);
+ assert.equal(parseObservationCommand(obs("observation.capture_numeric",{observationId:obsId,code:"c",unit:"u",value:"1",measuredAt:"yesterday"})),null);
+ assert.equal(parseObservationCommand(obs("observation.capture_numeric",{observationId:"nope",code:"c",unit:"u",value:"1",measuredAt:"2026-11-08T10:00:00Z"})),null);
+ assert.equal(parseObservationCommand(obs("observation.capture_text",{observationId:obsId,code:"c",unit:"u",value:"x".repeat(257),measuredAt:"2026-11-08T10:00:00Z"})),null);
+ assert.equal(parseObservationCommand(obs("observation.verify",{observationId:obsId})),null);
+ assert.equal(parseObservationCommand(obs("constructor",{})),null);
+ assert.equal(parseObservationCommand({...obs(),expectedRevision:-1}),null);
+ assert.equal(parseObservationCommand([]),null);
+});
+test("observation command fails closed without a cell, enforces origin, type and capability before any write",async()=>{
+ const noCell=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}});
+ assert.equal(noCell.status,503);assert.equal((await noCell.json()).code,"cell_not_integrated");
+ const calls=[],o={env,fetcher:upstream(calls,()=>json({revision:4,auditDigest:"a".repeat(64),replay:false}))};
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps,origin:null}),patient,encounter,o)).status,403);
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps,origin:"https://evil.example"}),patient,encounter,o)).status,403);
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps,type:"text/plain"}),patient,encounter,o)).status,415);
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:"{bad",caps:ocaps}),patient,encounter,o)).status,400);
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),"bad",encounter,o)).status,400);
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:["patient:view"]}),patient,encounter,o)).status,404);
+ assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:["observation.write"]}),patient,encounter,o)).status,404);
+ const noAuth=new Request(obsUrl,{method:"POST",headers:{origin:web,"Content-Type":"application/json"},body:JSON.stringify(obs())});
+ assert.equal((await writeObservationCommand(noAuth,patient,encounter,o)).status,401);
+ assert.equal(writes(calls).length,0);
+});
+test("a valid capture is forwarded with only the whitelisted body; quarantine/refusal surface as 409/422 without detail",async()=>{
+ const calls=[];
+ const r=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream(calls,()=>json({revision:4,auditDigest:"a".repeat(64),replay:false}))});
+ assert.equal(r.status,200);assert.equal((await r.json()).revision,4);
+ const post=writes(calls)[0];
+ assert.equal(post.url,"https://clinical.examplehospital.cm/api/v1/clinical/patients/"+patient+"/encounters/"+encounter+"/commands");
+ assert.equal(post.init.headers.Authorization,"Bearer "+token);
+ assert.deepEqual(Object.keys(JSON.parse(post.init.body)).sort(),["commandId","expectedRevision","inputs","operation"]);
+ for(const [up,want] of [[409,409],[422,422],[500,503]]){
+  const x=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream([],()=>json({status:up,code:"secret_detail"},up))});
+  assert.equal(x.status,want);assert.ok(!(await x.text()).includes("secret_detail"));
+ }
+ const bad=await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),patient,encounter,{env,fetcher:upstream([],()=>json({revision:0,auditDigest:"zz",replay:false}))});
+ assert.equal(bad.status,503);
+});
+
+const pUrl=web+"/api/clinical/observation-governance/policies";
+const proposal=(over={})=>({commandId:cmdId,kind:"CRITICAL",code:"X-CODE",unit:"u",lower:"1.5",sourceRef:"Local guideline ref",...over});
+test("policy proposal parser: typed decimals as strings, no defaults, no scope, exact kinds",()=>{
+ assert.ok(parsePolicyProposal(proposal()));
+ assert.ok(parsePolicyProposal(JSON.parse(JSON.stringify(proposal({kind:"STALENESS",lower:undefined,maxAgeSeconds:60,maxFutureSkewSeconds:5})))));
+ for(const bad of [proposal({lower:1.5}),proposal({lower:"1e3"}),proposal({kind:"CUSTOM"}),proposal({tenantId:tenant}),proposal({actorId:actor}),proposal({sourceRef:"x"}),
+   proposal({code:"a b"}),proposal({maxAgeSeconds:-1}),proposal({populationNote:"y".repeat(201)}),proposal({unit:" u"}),{...proposal(),commandId:"x"},{kind:"CRITICAL"},[]])
+  assert.equal(parsePolicyProposal(bad),null,JSON.stringify(bad));
+ assert.equal(parsePolicyDecision("activate",{}) !== null,true);
+ assert.equal(parsePolicyDecision("reject",{}),null);
+ assert.ok(parsePolicyDecision("reject",{note:"reason text"}));
+ assert.equal(parsePolicyDecision("retire",{note:"x"}),null);
+ assert.equal(parsePolicyDecision("delete",{}),null);
+ assert.equal(parsePolicyDecision("constructor",{}),null);
+ assert.ok(parseResolution({release:true,resolutionCode:"REVIEWED_OK"}));
+ for(const bad of [{release:"true",resolutionCode:"REVIEWED_OK"},{release:true,resolutionCode:"lower"},{release:true},{release:true,resolutionCode:"ABC",extra:1}])assert.equal(parseResolution(bad),null);
+});
+test("policy and quarantine routes: fail closed, origin/type/size, role denial, no upstream write before checks",async()=>{
+ const none={env:{...env,SYNQORIA_TRUSTED_CELL_ORIGIN:undefined},fetcher:async()=>{throw new Error("must not fetch");}};
+ const caps=["observation:policy_propose","observation:policy_review","observation:policy_read","observation:quarantine_read","observation:quarantine_resolve"];
+ for(const r of [await proposePolicy(mk(pUrl,{body:proposal(),caps}),none),await listPolicies(mk(pUrl+"?code=X-CODE",{method:"GET",caps}),none),
+   await listQuarantine(mk(web+"/q",{method:"GET",caps}),none),await resolveQuarantine(mk(web+"/q",{body:{release:true,resolutionCode:"ABC"},caps}),quarId,none),
+   await decidePolicy(mk(web+"/p",{body:{},caps}),policyId,"activate",none)]){
+  assert.equal(r.status,503);assert.equal((await r.json()).code,"cell_not_integrated");
+ }
+ const calls=[],o={env,fetcher:upstream(calls,()=>json({policyId,status:"PROPOSED",replay:false}))};
+ assert.equal((await proposePolicy(mk(pUrl,{body:proposal(),caps,origin:null}),o)).status,403);
+ assert.equal((await proposePolicy(mk(pUrl,{body:proposal(),caps,origin:"https://evil.example"}),o)).status,403);
+ assert.equal((await proposePolicy(mk(pUrl,{body:proposal(),caps,type:"text/plain"}),o)).status,415);
+ assert.equal((await proposePolicy(mk(pUrl,{body:"{bad",caps}),o)).status,400);
+ assert.equal((await proposePolicy(mk(pUrl,{body:proposal({sourceRef:"z".repeat(5000)}),caps}),o)).status,400);
+ assert.equal((await proposePolicy(mk(pUrl,{body:proposal(),caps:["observation:policy_review"]}),o)).status,404,"reviewer-only role cannot propose");
+ assert.equal((await decidePolicy(mk(web+"/p",{body:{},caps:["observation:policy_propose"]}),policyId,"activate",o)).status,404,"proposer-only role cannot activate");
+ assert.equal((await resolveQuarantine(mk(web+"/q",{body:{release:true,resolutionCode:"ABC"},caps:["observation:quarantine_read"]}),quarId,o)).status,404);
+ assert.equal((await listQuarantine(mk(web+"/q",{method:"GET",caps:["observation:policy_read"]}),o)).status,404);
+ assert.equal((await decidePolicy(mk(web+"/p",{body:{},caps}),"nope","activate",o)).status,400);
+ assert.equal((await decidePolicy(mk(web+"/p",{body:{},caps}),policyId,"purge",o)).status,400);
+ assert.equal((await listPolicies(mk(pUrl+"?code=a%20b",{method:"GET",caps}),o)).status,400);
+ assert.equal((await listPolicies(mk(pUrl+"?code=ok&x=1",{method:"GET",caps}),o)).status,400);
+ assert.equal((await listQuarantine(mk(web+"/q?limit=500",{method:"GET",caps}),o)).status,400);
+ assert.equal((await listQuarantine(mk(web+"/q?afterId=nope",{method:"GET",caps}),o)).status,400);
+ assert.equal(writes(calls).length,0);
+});
+test("policy and quarantine happy paths forward only whitelisted bodies; maker-checker refusals map to 409",async()=>{
+ const caps=["observation:policy_propose","observation:policy_review","observation:policy_read","observation:quarantine_read","observation:quarantine_resolve"];
+ let calls=[];
+ let r=await proposePolicy(mk(pUrl,{body:proposal(),caps}),{env,fetcher:upstream(calls,()=>json({policyId,status:"PROPOSED",replay:false},201))});
+ assert.equal(r.status,200);assert.equal((await r.json()).policyId,policyId);
+ const post=writes(calls)[0];
+ assert.equal(post.url,"https://clinical.examplehospital.cm/api/v1/clinical/observation-policies");
+ assert.deepEqual(JSON.parse(post.init.body),proposal());
+ calls=[];
+ r=await decidePolicy(mk(web+"/p",{body:{note:"approved by second reader"},caps}),policyId,"activate",{env,fetcher:upstream(calls,()=>json({status:"ACTIVE"}))});
+ assert.equal(r.status,200);assert.equal(writes(calls)[0].url.endsWith("/observation-policies/"+policyId+"/activate"),true);
+ r=await decidePolicy(mk(web+"/p",{body:{},caps}),policyId,"activate",{env,fetcher:upstream([],()=>json({status:409,code:"maker_checker"},409))});
+ assert.equal(r.status,409);assert.ok(!(await r.text()).includes("maker_checker"));
+ r=await decidePolicy(mk(web+"/p",{body:{},caps}),policyId,"retire",{env,fetcher:upstream([],()=>json({status:"ACTIVE"}))});
+ assert.equal(r.status,503,"a status that does not match the action is refused");
+ r=await listPolicies(mk(pUrl+"?code=X-CODE",{method:"GET",caps}),{env,fetcher:upstream([],()=>json({policies:[{...policy,lower:"1E+1"}]}))});
+ assert.equal(r.status,200);assert.equal((await r.json()).policies.length,1);
+ r=await listPolicies(mk(pUrl+"?code=X-CODE",{method:"GET",caps}),{env,fetcher:upstream([],()=>json({policies:[{...policy,extra:1}]}))});
+ assert.equal(r.status,503);
+ r=await listQuarantine(mk(web+"/q?limit=10",{method:"GET",caps}),{env,fetcher:upstream(calls=[],()=>json({items:[held],nextCursor:null}))});
+ assert.equal(r.status,200);assert.equal((await r.json()).items[0].quarantineId,quarId);
+ assert.ok(calls.at(-1).url.endsWith("/observation-quarantine?limit=10"));
+ r=await listQuarantine(mk(web+"/q",{method:"GET",caps}),{env,fetcher:upstream([],()=>json({items:[{...held,payload:"sealed"}],nextCursor:null}))});
+ assert.equal(r.status,503,"unexpected fields (for example a payload) are refused");
+ r=await resolveQuarantine(mk(web+"/q",{body:{release:false,resolutionCode:"DISCARD_REVIEWED"},caps}),quarId,{env,fetcher:upstream(calls=[],()=>json({status:"DISCARDED"}))});
+ assert.equal(r.status,200);assert.deepEqual(JSON.parse(writes(calls)[0].init.body),{release:false,resolutionCode:"DISCARD_REVIEWED"});
+ r=await resolveQuarantine(mk(web+"/q",{body:{release:true,resolutionCode:"ABC"},caps}),quarId,{env,fetcher:upstream([],()=>json({status:422,code:"x"},422))});
+ assert.equal(r.status,422);
+});
+test("screens M06-S01/S02/S03 use the existing canonical routes with live regions, EN/FR, and no thresholds or scope",()=>{
+ const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
+ assert.ok(page.includes('screenId==="M06-S01"')&&page.includes("<ObservationCapture/>")&&page.includes("<QuarantineQueue/>")&&page.includes("<PolicyReview/>"));
+ const cap=readFileSync("apps/web/components/observations/ObservationCapture.tsx","utf8");
+ const gov=readFileSync("apps/web/components/observations/ObservationGovernance.tsx","utf8");
+ for(const src of [cap,gov]){
+  for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","crypto.randomUUID()"])assert.ok(src.includes(m),m);
+  assert.ok(!/tenantId|facilityId|actorId|localStorage|sessionStorage/.test(src));
+  assert.ok(!/(?:lower|upper|min|max|threshold)\s*[:=]\s*-?\d/i.test(src.replace(/maxLength=\{\d+\}/g,"")),"no hardcoded numeric clinical bound");
+ }
+ assert.ok(cap.includes("expectedRevision:rev")&&cap.includes("denied"));
+ assert.ok(gov.includes("denied")&&gov.includes("conflict"));
+ assert.ok(readFileSync("apps/web/lib/clinical-cell.mjs","utf8").includes("passthroughStatuses"));
+});

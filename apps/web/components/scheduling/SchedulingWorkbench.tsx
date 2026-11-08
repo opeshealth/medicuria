@@ -41,6 +41,12 @@ const dict={
   links:"Encounter and referral links",noLinks:"No links recorded yet.",encounterRef:"Encounter UUID (after arrival)",
   referralRef:"Referral UUID",saveLinks:"Save links (set once)",encounter:"Encounter",referral:"Referral",linkedAt:"Linked at",
   roster:"Roster coverage is supplied by the workforce feed; this screen never creates shifts.",
+  priority:"Priority (1 = served first, 9 = last)",prefFrom:"Preferred from (optional)",prefUntil:"Preferred until (optional)",
+  offerExpiry:"Offer expires at (optional, within 30 days)",expire:"Return expired offer to queue",
+  expiresAt:"Offer expires",preferredWindow:"Preferred window",blockSlot:"Block slot",unblockSlot:"Reopen slot",
+  blockReason:"Block reason code (UPPER_SNAKE_CASE, for example MAINTENANCE)",blockedWith:"Blocked with reason",
+  historyTitle:"Appointment history",historyEmpty:"No audit events recorded.",historyAction:"Action",historyVersion:"Version",
+  historyTime:"Time",historyActor:"Staff identifier",
   governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected."},
  fr:{language:"Langue",reload:"Actualiser",subject:"UUID du patient vérifié",proof:"UUID de preuve d'identité indépendante",
   resource:"UUID de la ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"UUID du créneau disponible",
@@ -69,20 +75,29 @@ const dict={
   links:"Liens vers la consultation et l'orientation",noLinks:"Aucun lien enregistré.",encounterRef:"UUID de la consultation (après l'arrivée)",
   referralRef:"UUID de l'orientation",saveLinks:"Enregistrer les liens (une seule fois)",encounter:"Consultation",referral:"Orientation",linkedAt:"Lié le",
   roster:"La couverture de garde provient du flux des ressources humaines ; cet écran ne crée jamais de quarts.",
+  priority:"Priorité (1 = servi en premier, 9 = en dernier)",prefFrom:"Souhaité à partir de (facultatif)",prefUntil:"Souhaité jusqu'à (facultatif)",
+  offerExpiry:"Expiration de l'offre (facultatif, 30 jours au plus)",expire:"Remettre l'offre expirée dans la file",
+  expiresAt:"Expiration de l'offre",preferredWindow:"Plage souhaitée",blockSlot:"Bloquer le créneau",unblockSlot:"Rouvrir le créneau",
+  blockReason:"Code du motif de blocage (MAJUSCULES_SOULIGNÉES, par exemple MAINTENANCE)",blockedWith:"Bloqué pour le motif",
+  historyTitle:"Historique du rendez-vous",historyEmpty:"Aucun événement d'audit enregistré.",historyAction:"Action",historyVersion:"Version",
+  historyTime:"Heure",historyActor:"Identifiant du personnel",
   governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés."}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
  qualification:string;encounterRef:string;referralRef:string;availFrom:string;availTo:string;timeZone:string;
- ruleStart:string;ruleDuration:string;ruleDays:string;ruleFrom:string;ruleUntil:string};
+ ruleStart:string;ruleDuration:string;ruleDays:string;ruleFrom:string;ruleUntil:string;
+ priority:string;prefFrom:string;prefUntil:string;offerExpiry:string;blockReason:string};
 const initial:Form={patientRef:"",proofId:"",resourceId:"",slotId:"",
  resourceCode:"",resourceType:"ROOM",startsAt:"",endsAt:"",offeredSlotId:"",extraSlots:"",rosterRequired:"no",
  qualification:"",encounterRef:"",referralRef:"",availFrom:"",availTo:"",timeZone:"",
- ruleStart:"09:00",ruleDuration:"30",ruleDays:"1,2,3,4,5",ruleFrom:"",ruleUntil:""};
+ ruleStart:"09:00",ruleDuration:"30",ruleDays:"1,2,3,4,5",ruleFrom:"",ruleUntil:"",
+ priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:""};
 type Page={items:Row[];nextCursor?:string};
 type Facility={configured:boolean;timeZone?:string;version?:number};
 type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:string;endsAt:string}[]};
 type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
+type HistoryEvent={action:string;version:number;created_at:string;actor_id?:string};
 type Reply={id?:string;status?:string;version?:number;linked?:boolean;slotsCreated?:number;slotsSkipped?:number};
 function Field({label,value,onChange,type="text"}:{label:string;value:string;
  onChange:(v:string)=>void;type?:string}){
@@ -103,6 +118,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [open,setOpen]=useState<Open|null>(null);
  const [links,setLinks]=useState<LinkView|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"forbidden"|"signin"|"error">("loading");
+ const [history,setHistory]=useState<HistoryEvent[]|null>(null);
  const [message,setMessage]=useState("");
  const current=screens.find(s=>s.id===screen)!;
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
@@ -146,6 +162,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{
   if(screen==="M02-S03"&&selected)void loadLinks(selected.id);else setLinks(null);
  },[screen,selected,loadLinks]);
+ const loadHistory=useCallback(async(id:string)=>{
+  const reply=await api<{events:HistoryEvent[]}>("GET","appointments/"+id+"/history",{query:{limit:50}});
+  setHistory(reply.ok?reply.data.events:null);
+ },[]);
+ useEffect(()=>{
+  if(screen==="M02-S03"&&selected)void loadHistory(selected.id);else setHistory(null);
+ },[screen,selected,loadHistory]);
  const run=async(route:string,body:object,after?:()=>Promise<void>)=>{
   if(busy)return;
   setBusy(true);setMessage("");
@@ -153,6 +176,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    const result=await api<Reply>("POST",route,{body});
    if(!result.ok){setMessage(t.error+result.error.replaceAll("_"," "));return;}
    await refresh();if(after)await after();
+   if(screen==="M02-S03"&&route.startsWith("appointments/")&&selected)void loadHistory(selected.id);
    const d=result.data;
    const extra=d.slotsCreated!==undefined?" "+d.slotsCreated+" "+t.created+", "+(d.slotsSkipped??0)+" "+t.skipped:"";
    setMessage(t.done+(d.status?" ["+d.status+"]":"")+extra);
@@ -171,7 +195,15 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.patientRef)||!uuid.test(form.proofId)||!uuid.test(form.resourceId)){
    setMessage(t.invalid);return;
   }
-  void run("waitlist",{patientRef:form.patientRef,proofId:form.proofId,resourceId:form.resourceId});
+  const priority=Number(form.priority);
+  const from=form.prefFrom?Date.parse(form.prefFrom):undefined,until=form.prefUntil?Date.parse(form.prefUntil):undefined;
+  if(!Number.isInteger(priority)||priority<1||priority>9||(from!==undefined&&!Number.isFinite(from))||
+   (until!==undefined&&!Number.isFinite(until))||(from!==undefined&&until!==undefined&&until<=from)){
+   setMessage(t.invalid);return;
+  }
+  void run("waitlist",{patientRef:form.patientRef,proofId:form.proofId,resourceId:form.resourceId,priority,
+   ...(from!==undefined?{preferredFrom:new Date(from).toISOString()}:{}),
+   ...(until!==undefined?{preferredUntil:new Date(until).toISOString()}:{})});
  };
  const addResource=()=>{
   if(!code.test(form.resourceCode)||!["CLINIC","ROOM","PROVIDER","EQUIPMENT"].includes(form.resourceType)||
@@ -231,8 +263,21 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!selected){setMessage(t.invalid);return;}
   if(slot&&!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
   const base=table+"/"+selected.id+"/"+name;
-  void run(base,slot?{expectedVersion:selected.version,slotId:form.offeredSlotId}:
+  let expiresAt:string|undefined;
+  if(slot&&form.offerExpiry){
+   const ms=Date.parse(form.offerExpiry);
+   if(!Number.isFinite(ms)||ms<=Date.now()||ms>Date.now()+30*86400000){setMessage(t.invalid);return;}
+   expiresAt=new Date(ms).toISOString();
+  }
+  void run(base,slot?{expectedVersion:selected.version,slotId:form.offeredSlotId,
+   ...(expiresAt?{expiresAt}:{})}:
    {expectedVersion:selected.version});
+ };
+ const blockAction=(name:"block"|"unblock")=>{
+  if(!selected){setMessage(t.invalid);return;}
+  if(name==="block"&&!code.test(form.blockReason)){setMessage(t.invalid);return;}
+  void run("slots/"+selected.id+"/"+name,name==="block"?
+   {expectedVersion:selected.version,reasonCode:form.blockReason}:{expectedVersion:selected.version});
  };
  const move=(id:string,version:number)=>{
   if(!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
@@ -273,6 +318,16 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <dd>{String(v??"—")}</dd></div>)}</dl></details>}
    {screen==="M02-S01"&&selected&&<Link href="/workforce/clinical/M02-S02">
     {t.book} — {selected.id.slice(0,8)}</Link>}
+   {screen==="M02-S01"&&<div>
+    <h2>{t.blockSlot}</h2>
+    {selected?.block_reason&&<p>{t.blockedWith}: {selected.block_reason}</p>}
+    <form onSubmit={e=>{e.preventDefault();blockAction("block");}}>
+     <div className={styles.grid}>
+      <Field label={t.blockReason} value={form.blockReason} onChange={change("blockReason")}/>
+     </div><div className={styles.actions}>
+      <button disabled={busy||!selected||selected.status!=="OPEN"} type="submit">{t.blockSlot}</button>
+      <button type="button" disabled={busy||!selected||selected.status!=="BLOCKED"}
+       onClick={()=>blockAction("unblock")}>{t.unblockSlot}</button></div></form></div>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M02-S02"&&<form onSubmit={e=>{e.preventDefault();booking();}}>
@@ -295,6 +350,13 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
       <button type="button" disabled={busy} onClick={()=>action("cancel")}>{t.cancel}</button>}
     </div>
+    <h2>{t.historyTitle}</h2>
+    {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>
+     <thead><tr><th>{t.historyAction}</th><th>{t.historyVersion}</th><th>{t.historyTime}</th>
+      {history.some(h=>h.actor_id)&&<th>{t.historyActor}</th>}</tr></thead>
+     <tbody>{history.map((h,i)=><tr key={i}><td>{h.action}</td><td>{h.version}</td><td>{when(h.created_at)}</td>
+      {history.some(x=>x.actor_id)&&<td>{h.actor_id||"—"}</td>}</tr>)}</tbody></table></div>:
+     <p className={styles.muted} role="status">{t.historyEmpty}</p>}
     <h2>{t.links}</h2>
     {links?<dl>
       <div><dt>{t.encounter}</dt><dd>{links.encounterRef||"—"}</dd></div>
@@ -318,14 +380,27 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
       <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
+      <label className={styles.field}>{t.priority}<select value={form.priority}
+       onChange={e=>change("priority")(e.target.value)}>
+       {[1,2,3,4,5,6,7,8,9].map(v=><option key={v} value={String(v)}>{v}</option>)}</select></label>
+      <Field label={t.prefFrom} type="datetime-local" value={form.prefFrom} onChange={change("prefFrom")}/>
+      <Field label={t.prefUntil} type="datetime-local" value={form.prefUntil} onChange={change("prefUntil")}/>
      </div><button disabled={busy} type="submit">{t.createWait}</button></form>
     <h2>{t.offer}</h2><div className={styles.grid}>
-     <Field label={t.slot} value={form.offeredSlotId} onChange={change("offeredSlotId")}/></div>
+     <Field label={t.slot} value={form.offeredSlotId} onChange={change("offeredSlotId")}/>
+     <Field label={t.offerExpiry} type="datetime-local" value={form.offerExpiry} onChange={change("offerExpiry")}/></div>
+    {selected&&<dl>
+     <div><dt>{t.priority}</dt><dd>{selected.priority??"—"}</dd></div>
+     <div><dt>{t.preferredWindow}</dt><dd>{selected.preferred_from||selected.preferred_until?
+      (selected.preferred_from?when(selected.preferred_from):"…")+" → "+(selected.preferred_until?when(selected.preferred_until):"…"):"—"}</dd></div>
+     <div><dt>{t.expiresAt}</dt><dd>{selected.offer_expires_at?when(selected.offer_expires_at):"—"}</dd></div></dl>}
     <div className={styles.actions}>
      {selected?.status==="WAITING"&&<button type="button" disabled={busy}
       onClick={()=>action("offer",true)}>{t.offer}</button>}
      {selected?.status==="OFFERED"&&<button type="button" disabled={busy}
       onClick={()=>action("accept")}>{t.accept}</button>}
+     {selected?.status==="OFFERED"&&selected.offer_expires_at&&Date.parse(selected.offer_expires_at)<=Date.now()&&
+      <button type="button" disabled={busy} onClick={()=>action("expire")}>{t.expire}</button>}
     </div>
     <h2>{t.move}</h2><p className={styles.muted}>{t.work}</p>
     <div className={styles.tableWrap}><table className={styles.table}>
