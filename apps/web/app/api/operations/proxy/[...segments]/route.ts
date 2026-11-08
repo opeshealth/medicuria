@@ -73,6 +73,17 @@ extraGet.push(m25Reads);
 extraLimited.push(m25Reads);
 extraQuery.push({test:p=>p==="M25/transport/board",keys:["staleAfterMinutes"]});
 // ===== proxy slot M25 end =====
+// ===== proxy slot M29 begin =====
+// M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
+const m29InForce=/^M29\/publications\/in-force$/;
+extraGet.push(m29InForce);
+// ===== proxy slot M29 end =====
+// ===== proxy slot M31 begin =====
+// M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
+const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
+extraGet.push(m31Retention);
+extraLimited.push(m31Retention);
+// ===== proxy slot M31 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
