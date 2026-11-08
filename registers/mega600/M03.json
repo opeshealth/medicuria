@@ -8,30 +8,33 @@
   {
    "id": "M03-01",
    "title": "Record fresh main SHA, owner and open PRs",
-   "status": "verified_new",
-   "rationale": "main 976325009555ca6c219f61a9bc0a1b5d76a06b80 at start; open PRs scanned (none touch M03 or V037-V039); owner is the original Claude per Issue #338",
+   "status": "partial",
+   "rationale": "main 976325009555ca6c219f61a9bc0a1b5d76a06b80 at start; open PRs scanned (none touch M03 or V037-V039); owner is the original Claude per Issue #338 | DOWNGRADED on re-audit: process record only; no test",
    "evidence": [
     "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
-   ]
+   ],
+   "remaining": "process record only; no test"
   },
   {
    "id": "M03-02",
    "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
-   "status": "verified_new",
-   "rationale": "recovered source map: 45 triage Java classes, V035/V036 with R035-R037, 4 PG ITs, 3 web files plus emergency intake; prior PRs #208 #238 #268 #277 inspected, nothing reimplemented",
+   "status": "partial",
+   "rationale": "recovered source map: 45 triage Java classes, V035/V036 with R035-R037, 4 PG ITs, 3 web files plus emergency intake; prior PRs #208 #238 #268 #277 inspected, nothing reimplemented | DOWNGRADED on re-audit: process record only; no test",
    "evidence": [
     "docs/program/mega600/M03_GAP_TABLE_2026-11-08.md",
     "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
-   ]
+   ],
+   "remaining": "process record only; no test"
   },
   {
    "id": "M03-03",
    "title": "Map scope to canonical screens, forms, actions, reports, printables",
-   "status": "verified_new",
-   "rationale": "all 24 specification ids mapped to source and tests with denominators; no M03 printable is catalogued",
+   "status": "partial",
+   "rationale": "all 24 specification ids mapped to source and tests with denominators; no M03 printable is catalogued | DOWNGRADED on re-audit: documentation mapping only; no test",
    "evidence": [
     "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
-   ]
+   ],
+   "remaining": "documentation mapping only; no test"
   },
   {
    "id": "M03-04",
@@ -47,12 +50,13 @@
   {
    "id": "M03-05",
    "title": "Map state transitions including expiry, cancellation, correction and failure",
-   "status": "verified_new",
-   "rationale": "full ARRIVED..CLOSED path plus pause, hold, escalation, reassessment exercised over HTTP on PG18.6",
+   "status": "partial",
+   "rationale": "full ARRIVED..CLOSED path plus pause, hold, escalation, reassessment exercised over HTTP on PG18.6 | DOWNGRADED on re-audit: the synthetic flow covers the main path, pause and overdue; expiry, cancellation and correction paths are not exercised in it",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/synqoria/triage/TriagePgIntegrationTest.java"
-   ]
+   ],
+   "remaining": "the synthetic flow covers the main path, pause and overdue; expiry, cancellation and correction paths are not exercised in it"
   },
   {
    "id": "M03-06",
@@ -77,21 +81,23 @@
   {
    "id": "M03-08",
    "title": "Add only source-proven additive migrations; preserve schemas",
-   "status": "verified_new",
-   "rationale": "this PR adds no migration; V035/V036 and R035-R037 are unchanged",
+   "status": "partial",
+   "rationale": "this PR adds no migration; V035/V036 and R035-R037 are unchanged | DOWNGRADED on re-audit: negative property (no migration in this PR) with no test that asserts it",
    "evidence": [
     "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
     "services/clinical-core/db/migration/V036__m03_emergency_intake.sql"
-   ]
+   ],
+   "remaining": "negative property (no migration in this PR) with no test that asserts it"
   },
   {
    "id": "M03-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox semantics",
-   "status": "verified_new",
-   "rationale": "replay, six-way same-revision race (exactly one writer) and outbox row counts verified on PG18.6",
+   "status": "partial",
+   "rationale": "replay, six-way same-revision race (exactly one writer) and outbox row counts verified on PG18.6 | DOWNGRADED on re-audit: outbox and replay and race are exercised; the inbox side is not exercised by M03 tests",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
-   ]
+   ],
+   "remaining": "outbox and replay and race are exercised; the inbox side is not exercised by M03 tests"
   },
   {
    "id": "M03-10",
@@ -107,12 +113,13 @@
   {
    "id": "M03-11",
    "title": "Verify demographic registration and safe emergency unidentified patient records",
-   "status": "verified_reused",
-   "rationale": "emergency intake creates a PROVISIONAL patient and case in one idempotent transaction (PRs #268/#277)",
+   "status": "partial",
+   "rationale": "emergency intake creates a PROVISIONAL patient and case in one idempotent transaction (PRs #268/#277) | DOWNGRADED on re-audit: demographic registration itself is M01 evidence; M03 evidence covers only the provisional-identity emergency path",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java",
     "services/clinical-core/src/it/java/org/synqoria/triage/EmergencyIntakeHttpPgIntegrationTest.java"
-   ]
+   ],
+   "remaining": "demographic registration itself is M01 evidence; M03 evidence covers only the provisional-identity emergency path"
   },
   {
    "id": "M03-12",
@@ -128,10 +135,11 @@
    "id": "M03-13",
    "title": "Existence gate on new arrivals (merged, foreign-scope, unknown patients refused)",
    "status": "verified_new",
-   "rationale": "TriagePatientGate over M01 PatientExistence refuses with one non-leaking error; cross-facility and merge-target non-disclosure tested on PG18.6",
+   "rationale": "TriagePatientGate over M01 PatientExistence refuses with one non-leaking error; the coordinator has no constructor without a gate (TriageCoordinatorGateMandatoryTest); cross-facility and merge-target non-disclosure tested on PG18.6",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/triage/TriagePatientGate.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageCoordinatorGateMandatoryTest.java"
    ]
   },
   {
@@ -148,12 +156,13 @@
   {
    "id": "M03-15",
    "title": "Reassessment request, start, document, complete and manual escalation",
-   "status": "verified_reused",
-   "rationale": "commands verified on main; reassessment cycle re-run in the synthetic flow",
+   "status": "partial",
+   "rationale": "commands verified on main; reassessment cycle re-run in the synthetic flow | DOWNGRADED on re-audit: manual escalation raise, acknowledge and resolve are covered only by the javac-lane unit tests, not by a PG test on this head",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
     "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
-   ]
+   ],
+   "remaining": "manual escalation raise, acknowledge and resolve are covered only by the javac-lane unit tests, not by a PG test on this head"
   },
   {
    "id": "M03-16",
@@ -219,21 +228,23 @@
   {
    "id": "M03-22",
    "title": "Test cross-facility lookup and minimum-necessary disclosure",
-   "status": "verified_new",
-   "rationale": "other-facility actor with the patient granted gets 404 on commands and an empty or 404 annotation answer; annotation rows carry no scope fields",
+   "status": "partial",
+   "rationale": "other-facility actor with the patient granted gets 404 on commands and an empty or 404 annotation answer; annotation rows carry no scope fields | DOWNGRADED on re-audit: cross-facility command and annotation denial is tested, but no patient lookup or minimum-necessary disclosure test exists",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
-   ]
+   ],
+   "remaining": "cross-facility command and annotation denial is tested, but no patient lookup or minimum-necessary disclosure test exists"
   },
   {
    "id": "M03-23",
    "title": "Verify typed cursor-based scoped read endpoint(s)",
-   "status": "verified_new",
-   "rationale": "explicit-case bounded reads (max 50) with strict members; no facility-wide listing",
+   "status": "partial",
+   "rationale": "explicit-case bounded reads (max 50) with strict members; no facility-wide listing | DOWNGRADED on re-audit: reads are explicit-case bounded lists, not cursor-based, and no browser or load check was run",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
     "services/clinical-core/src/main/java/org/synqoria/triage/TriageWorklistHttpHandler.java"
-   ]
+   ],
+   "remaining": "reads are explicit-case bounded lists, not cursor-based, and no browser or load check was run"
   },
   {
    "id": "M03-24",
@@ -311,10 +322,10 @@
  "summary": {
   "blocked": 2,
   "gap_confirmed": 1,
-  "partial": 5,
+  "partial": 15,
   "unverified": 1,
-  "verified_new": 17,
-  "verified_reused": 4
+  "verified_new": 9,
+  "verified_reused": 2
  },
- "claim": "21 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "11 of 30 checkpoints verified; 30/30 is not claimed"
 }

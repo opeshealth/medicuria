@@ -39,7 +39,7 @@ final class TriagePgIntegrationTest {
 
  private final UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),patient=UUID.randomUUID(),actor=UUID.randomUUID(),station=UUID.randomUUID();
  private final TriageJdbcPersistence port=new TriageJdbcPersistence(runtimeSource(),KEYS);
- private final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(port);
+ private final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL);
  private final TriageAuthenticatedCommandGateway gateway=new TriageAuthenticatedCommandGateway(coordinator);
  private HttpServer server;
 
@@ -162,7 +162,7 @@ final class TriagePgIntegrationTest {
   ready();
   var privileged=new TriageJdbcPersistence(adminSource(),KEYS);
   var me=who(tenant,facility,actor,patient,CAPS);
-  assertThrows(SecurityException.class,()->new TriageCommandCoordinator(privileged).arrive(me,proof(me,patient),scope(UUID.randomUUID()),cmd(0),null),"superuser/owner connection refused");
+  assertThrows(SecurityException.class,()->new TriageCommandCoordinator(privileged,TestPatientGates.ALLOW_ALL).arrive(me,proof(me,patient),scope(UUID.randomUUID()),cmd(0),null),"superuser/owner connection refused");
   var reader=who(tenant,facility,actor,patient,Set.of("triage:read"));UUID id=UUID.randomUUID();arrive(id);
   assertThrows(SecurityException.class,()->gateway.execute(reader,proof(reader,patient),scope(id),cmd(1),TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN")),"read-only role cannot mutate");
   assertThrows(SecurityException.class,()->coordinator.arrive(reader,proof(reader,patient),scope(UUID.randomUUID()),cmd(0),null));

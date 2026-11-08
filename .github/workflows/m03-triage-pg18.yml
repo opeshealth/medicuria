@@ -92,7 +92,7 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           SYNQORIA_CC_TEST_ADMIN_USER: postgres
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
-        run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest
+        run: mvn -B -ntp test -Dtest=TriagePgIntegrationTest,TriageAcuityPolicyPgIntegrationTest,EmergencyIntakePgIntegrationTest,EmergencyIntakeHttpPgIntegrationTest,TriageSyntheticFlowPgIntegrationTest,TriageArrivalGatePgIntegrationTest,TriageCoordinatorGateMandatoryTest
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m03-triage.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence

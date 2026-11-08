@@ -77,7 +77,7 @@ final class TriageSyntheticFlowPgIntegrationTest {
   TriageCommandHttpHandler.ClinicalEvidenceSource ev=(a,p,cap,n)->Optional.of(new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),p,n.minusSeconds(60),n.plusSeconds(600),true,true,true,true,true,true,true,a.capabilities()));
   var clock=Clock.systemUTC();
   var port=new TriageJdbcPersistence(runtimeSource(),KEYS);
-  var coordinator=new TriageCommandCoordinator(port);
+  var coordinator=new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL);
   var enforcing=new TriageAuthenticatedCommandGateway(coordinator,store());
   var reader=new TriageAuthenticatedReadGateway(port);
   var posture=new PatientRegistryHttpHandler.Posture(){

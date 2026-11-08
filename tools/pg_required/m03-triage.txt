@@ -6,3 +6,4 @@ TriageSyntheticFlowPgIntegrationTest
 TriageAcuityPolicyPgIntegrationTest
 EmergencyIntakePgIntegrationTest
 EmergencyIntakeHttpPgIntegrationTest
+TriageCoordinatorGateMandatoryTest

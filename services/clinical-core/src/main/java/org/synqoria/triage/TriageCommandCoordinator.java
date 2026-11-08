@@ -16,9 +16,8 @@ public final class TriageCommandCoordinator {
  private final PatientGate gate;
  /** Fail-closed patient existence gate for new arrivals (M01 PatientExistence). Must throw for merged, foreign-scope and unknown patients with one non-leaking error. */
  @FunctionalInterface public interface PatientGate { void requireActive(TrustedAccessContext identity,UUID patient); }
- /** No gate: historical behaviour used by unit tests. The production wiring must use the two-argument constructor. */
- public TriageCommandCoordinator(TriagePersistencePort database){this(database,null);}
- public TriageCommandCoordinator(TriagePersistencePort database,PatientGate gate){this.database=Objects.requireNonNull(database);this.gate=gate;}
+ /** The patient gate is mandatory: there is deliberately no constructor without one, so production cannot omit it. */
+ public TriageCommandCoordinator(TriagePersistencePort database,PatientGate gate){this.database=Objects.requireNonNull(database);this.gate=Objects.requireNonNull(gate,"patient gate required");}
  private static String digest(String input){return TriageAudit.hash(input);}
  private static String fingerprint(TriagePersistencePort.Scope s,TriageCommand q,String operation,String canonicalPayload){
   if(!TriageCase.safe(operation,80)||canonicalPayload==null||canonicalPayload.length()>10000)throw new IllegalArgumentException("invalid command fingerprint data");
@@ -59,7 +58,7 @@ public final class TriageCommandCoordinator {
  public Result arrive(TrustedAccessContext identity,TrustedClinicalAccessEvidence evidence,TriagePersistencePort.Scope scope,TriageCommand command,UUID appointment){
   if(identity==null||scope==null||command==null||command.expectedRevision()!=0||!identity.actorId().equals(command.actor())||!identity.tenantId().equals(scope.tenant())||!identity.facilityId().equals(scope.facility()))throw new SecurityException("triage intake unavailable");
   TriageAuthorization.require(identity,evidence,scope.tenant(),scope.facility(),scope.patient(),"triage:intake",command.trustedNow());
-  if(gate!=null)gate.requireActive(identity,scope.patient());
+  gate.requireActive(identity,scope.patient());
   return database.transaction(tx->arriveIn(tx,scope,command,String.valueOf(appointment),()->new TriageIntakeService().register(identity,evidence,scope.caseId(),scope.patient(),appointment,command.trustedNow())));
  }
  /** Idempotent first-arrival creation inside a caller-owned persistence unit (same logic for plain intake and M03 emergency intake). The caller has already authorized and supplies the new aggregate. */
