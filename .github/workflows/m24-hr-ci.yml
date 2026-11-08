@@ -58,6 +58,8 @@ jobs:
           SYNQORIA_HR_TEST_ADMIN_USER: postgres
           SYNQORIA_HR_TEST_ADMIN_PASSWORD: m24-ci-admin
         run: mvn -B -ntp verify
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/hr-payroll-core/target/surefire-reports --required tools/pg_required/hr-payroll-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/hr-payroll-core/target/surefire-reports/*.txt || true

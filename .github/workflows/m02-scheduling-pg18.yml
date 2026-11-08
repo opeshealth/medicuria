@@ -71,6 +71,8 @@ jobs:
           SYNQORIA_M02_TEST_ADMIN_USER: postgres
           SYNQORIA_M02_TEST_ADMIN_PASSWORD: m02-admin-ci
         run: mvn -B -ntp -Dtest=SchedulingPgIntegrationTest,SchedulingConcurrencyIsolationIntegrationTest,SchedulingAdmissionTest,SchedulingLinksAvailabilityIntegrationTest,SchedulingJwtHttpIntegrationTest,SchedulingProductionExtensionsIntegrationTest,SchedulingWaitlistExpiryBlockIntegrationTest test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/scheduling-core/target/surefire-reports --required tools/pg_required/scheduling-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Release gate
         if: always()
         run: echo 'Synthetic patient proofs only. Hospital booking admission and patient ID integration not accepted.'

@@ -45,6 +45,8 @@ jobs:
           SYNQORIA_OPS_TEST_ADMIN_USER: postgres
           SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ops-ci-admin
         run: mvn -B -ntp -Dtest=OperationsStorePgIntegrationTest,OperationsAuthorityPgIntegrationTest,OperationsBusinessPgIntegrationTest test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/ops-jdbc.txt --allow tools/pg_skip_allowlist.txt
       - name: Explicitly deny deployment implication
         if: always()
         run: echo "Disposable PG18.6-JDBC synthetic verification; clinical release DENIED."

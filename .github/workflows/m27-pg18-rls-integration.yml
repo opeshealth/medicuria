@@ -68,6 +68,8 @@ jobs:
           SYNQORIA_OPS_TEST_ADMIN_USER: postgres
           SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ci-only
         run: mvn -B -ntp -Dtest='MortuaryStorePgIntegrationTest,MortuaryApiPgTest' test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/ops-m27-mortuary.txt --allow tools/pg_skip_allowlist.txt
       - name: Never infer clinical production from synthetic evidence
         if: always()
         run: echo "No real decedent, staff identity, hospital document or legal authority used in this isolated CI."
