@@ -6,7 +6,7 @@ import java.sql.*;
 import java.util.*;
 import java.util.function.Function;
 
-/** JDBC implementation against *quarantined* V016 schema. No deployment claims: DB roles intentionally have no grants. */
+/** JDBC implementation against the encrypted V017-V019 secure schema. Runs only as a restricted non-owner NOBYPASSRLS role with the R035 runtime-authority overlay and installs transaction-local RLS scope. No clinical or deployment approval is implied. */
 public final class TriageJdbcPersistence implements TriagePersistencePort {
  public interface KeyResolver { SecretKey activeKey(); SecretKey resolve(String keyId); String activeId(); }
  private final DataSource source;
@@ -20,10 +20,18 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
     timeout.execute("SET LOCAL lock_timeout = '3000ms'");
     timeout.execute("SET LOCAL statement_timeout = '10000ms'");
    }
+   requireRestricted(c);
    try{T result=work.apply(new JdbcUnit(c));c.commit();return result;}
    catch(RuntimeException | Error failure){try{c.rollback();}catch(SQLException rollback){failure.addSuppressed(rollback);}throw failure;}
    finally{try{c.setAutoCommit(true);}catch(SQLException ignored){ /* Connection closes; never reuse failed transaction. */ }}
   }catch(SQLException e){throw new IllegalStateException("triage transaction unavailable",e);}
+ }
+ /** Fail closed unless this connection is a restricted, non-owner, non-BYPASSRLS role and FORCE RLS is active on all four secure tables. */
+ private static void requireRestricted(Connection c)throws SQLException{
+  String sql="SELECT (r.rolsuper OR r.rolbypassrls), (SELECT count(*) FROM pg_class k WHERE k.relname IN ('synqoria_triage_secure_cases_quarantine','synqoria_triage_secure_events_quarantine','synqoria_triage_secure_outbox_quarantine','synqoria_triage_secure_receipts_quarantine') AND k.relrowsecurity AND k.relforcerowsecurity), (SELECT count(*) FROM pg_class k WHERE k.relname LIKE 'synqoria_triage_secure_%_quarantine' AND k.relowner=r.oid) FROM pg_roles r WHERE r.rolname=current_user";
+  try(var ps=c.prepareStatement(sql);var rs=ps.executeQuery()){
+   if(!rs.next()||rs.getBoolean(1)||rs.getInt(2)!=4||rs.getInt(3)!=0||rs.next())throw new SecurityException("triage database role is not restricted");
+  }
  }
  private static void scope(PreparedStatement s,TriagePersistencePort.Scope sc,int start)throws SQLException{
   s.setObject(start,sc.tenant());s.setObject(start+1,sc.facility());s.setObject(start+2,sc.patient());s.setObject(start+3,sc.caseId());
@@ -35,8 +43,19 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  private final class JdbcUnit implements Unit {
   private final Connection db;
   JdbcUnit(Connection db){this.db=db;}
+  private TriagePersistencePort.Scope bound;
+  /** Installs the backend-derived tenant/facility/patient as transaction-local RLS scope; a transaction can never span two patients. */
+  private void bind(TriagePersistencePort.Scope sc){
+   if(bound!=null){if(!bound.tenant().equals(sc.tenant())||!bound.facility().equals(sc.facility())||!bound.patient().equals(sc.patient()))throw new SecurityException("triage transaction crosses patient scope");return;}
+   try(var ps=db.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)")){
+    ps.setString(1,sc.tenant().toString());ps.setString(2,sc.facility().toString());ps.setString(3,sc.patient().toString());
+    try(var rs=ps.executeQuery()){if(!rs.next()||!sc.patient().toString().equals(rs.getString(3)))throw new SecurityException("triage scope echo mismatch");}
+   }catch(SQLException e){throw new IllegalStateException("triage scope unavailable",e);}
+   bound=sc;
+  }
   private TriageEnvelopeCrypto.Envelope encrypt(TriageCase c){return TriageEnvelopeCrypto.seal(new TriageEnvelopeCrypto.Scope(c.tenant(),c.facility(),c.patient(),c.id(),c.revision()),keys.activeId(),keys.activeKey(),TriageSnapshotCodec.encode(c));}
   @Override public TriageCase loadLocked(TriagePersistencePort.Scope sc){
+   bind(sc);
    String sql="SELECT revision,encryption_key_id,encrypted_snapshot,state_digest FROM synqoria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? FOR UPDATE";
    try(var ps=db.prepareStatement(sql)){
     ps.setQueryTimeout(10);scope(ps,sc,1);
@@ -77,18 +96,21 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    }catch(SQLException|IllegalArgumentException ex){throw new SecurityException("triage ledger verification unavailable",ex);}
   }
   @Override public Receipt receipt(TriagePersistencePort.Scope sc,UUID command){
+   bind(sc);
    String sql="SELECT request_digest,revision,event_digest,committed_at FROM synqoria_triage_secure_receipts_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND command_id=?";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,sc,1);ps.setObject(5,command);
     try(var rs=ps.executeQuery()){if(!rs.next())return null;var r=new Receipt(command,rs.getString(1),rs.getInt(2),rs.getString(3),rs.getTimestamp(4).toInstant());if(rs.next())throw new SecurityException("ambiguous receipt");return r;}
    }catch(SQLException e){throw new IllegalStateException("idempotency read unavailable",e);}
   }
   @Override public void create(TriageCase c){
+   bind(of(c));
    String sql="INSERT INTO synqoria_triage_secure_cases_quarantine (tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at) VALUES (?,?,?,?,?,?,?,?,?)";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(c),1);ps.setInt(5,c.revision());updated(ps,c,encrypt(c),6);if(ps.executeUpdate()!=1)throw new IllegalStateException("triage intake was not persisted");}
    catch(SQLException e){throw new IllegalStateException("triage creation unavailable",e);}
   }
   @Override public void update(TriageCase before,TriageCase after){
    if(!of(before).equals(of(after))||before.revision()+1!=after.revision())throw new SecurityException("invalid persisted triage transition");
+   bind(of(before));
    String sql="UPDATE synqoria_triage_secure_cases_quarantine SET revision=?,encryption_key_id=?,encrypted_snapshot=?,state_digest=?,updated_at=? WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? AND revision=?";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);ps.setInt(1,after.revision());updated(ps,after,encrypt(after),2);scope(ps,of(before),6);ps.setInt(10,before.revision());if(ps.executeUpdate()!=1)throw new IllegalStateException("triage optimistic revision conflict");}
    catch(SQLException e){throw new IllegalStateException("triage update unavailable",e);}
@@ -102,6 +124,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
        !event.digest().equals(TriageAudit.eventDigest(updated,event.previousDigest(),state,"ARRIVAL",event.actor(),event.commandId(),event.at(),1)))
        throw new SecurityException("triage genesis event integrity invalid");
    }else if(updated.changes().isEmpty()||!updated.changes().get(updated.changes().size()-1).equals(event))throw new SecurityException("triage event chain mismatch");
+   bind(of(updated));
    String sql="INSERT INTO synqoria_triage_secure_events_quarantine (tenant_id,facility_id,patient_id,case_id,revision,command_id,actor_digest,operation,previous_digest,state_digest,event_digest,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,of(updated),1);ps.setLong(5,event.revision());ps.setObject(6,event.commandId());ps.setString(7,TriageAudit.hash("triage-actor-v1|"+event.actor()));ps.setString(8,event.operation());ps.setString(9,event.previousDigest());ps.setString(10,event.stateDigest());ps.setString(11,event.digest());ps.setTimestamp(12,Timestamp.from(event.at()));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage audit not appended");}
    catch(SQLException e){throw new IllegalStateException("triage audit write unavailable",e);}
@@ -110,6 +133,7 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
    catch(SQLException e){throw new IllegalStateException("triage outbox unavailable",e);}
   }
   @Override public void saveReceipt(TriagePersistencePort.Scope sc,Receipt receipt){
+   bind(sc);
    String sql="INSERT INTO synqoria_triage_secure_receipts_quarantine (tenant_id,facility_id,patient_id,case_id,command_id,request_digest,revision,event_digest,committed_at) VALUES (?,?,?,?,?,?,?,?,?)";
    try(var ps=db.prepareStatement(sql)){ps.setQueryTimeout(10);scope(ps,sc,1);ps.setObject(5,receipt.commandId());ps.setString(6,receipt.fingerprint());ps.setInt(7,receipt.revision());ps.setString(8,receipt.eventDigest());ps.setTimestamp(9,Timestamp.from(receipt.committedAt()));if(ps.executeUpdate()!=1)throw new IllegalStateException("triage idempotency receipt not persisted");}
    catch(SQLException e){throw new IllegalStateException("triage receipt unavailable",e);}

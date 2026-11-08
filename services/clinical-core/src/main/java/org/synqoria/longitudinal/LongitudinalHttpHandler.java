@@ -58,7 +58,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
           int i=item.indexOf('=');if(i<1||i!=item.lastIndexOf('='))return null;
           String key=item.substring(0,i),value=item.substring(i+1);
           if(!(resource.equals("audit")&&Set.of("afterRevision","limit").contains(key))&&
-             !(resource.equals("observations")&&Set.of("code","limit").contains(key))&&
+             !(resource.equals("observations")&&Set.of("code","limit","afterId").contains(key))&&
              !(resource.equals("note-index")&&Set.of("afterId","limit").contains(key)))return null;
           if(options.containsKey(key)||value.length()>180||value.isEmpty())return null;
           if(resource.equals("observations")&&key.equals("code")){
@@ -69,7 +69,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         }
       }
       if(resource.equals("observations")&&!options.containsKey("code"))return null;
-      if(resource.equals("note-index")&&options.containsKey("afterId"))canonicalUuid(options.get("afterId"));
+      if((resource.equals("note-index")||resource.equals("observations"))&&options.containsKey("afterId"))canonicalUuid(options.get("afterId"));
       return new Route(patient,encounter,resource,member,Map.copyOf(options));
     }catch(RuntimeException e){return null;}
   }
@@ -181,11 +181,13 @@ public final class LongitudinalHttpHandler implements HttpHandler {
           ",\"body\":"+json(n.body())+",\"confidential\":"+n.confidential()+"}";
       }else{
         String code=route.query().get("code");int limit=(int)boundedLong(route.query(),"limit",50,100);
-        var rows=gateway.observationTimeline(identity.get(),proof.get(),scope,code,limit,now);
-        response="{\"observations\":["+String.join(",",rows.stream().map(o->"{\"id\":"+json(o.id().toString())+
+        UUID cursor=route.query().containsKey("afterId")?canonicalUuid(route.query().get("afterId")):null;
+        var page=gateway.observationPage(identity.get(),proof.get(),scope,code,cursor,limit,now);
+        response="{\"observations\":["+String.join(",",page.rows().stream().map(o->"{\"id\":"+json(o.id().toString())+
           ",\"code\":"+json(o.code())+",\"value\":"+json(o.value())+
           ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
-          ",\"status\":"+json(o.status().name())+"}").toList())+"]}";
+          ",\"status\":"+json(o.status().name())+"}").toList())+"],\"nextCursor\":"+
+          (page.nextCursor()==null?"null":json(page.nextCursor().toString()))+"}";
       }
       ClinicalResponse.send(x,200,response,requestId);
     }catch(SecurityException ex){reject(x,404,"not_found",requestId);}

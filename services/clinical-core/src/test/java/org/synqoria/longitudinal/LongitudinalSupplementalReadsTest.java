@@ -47,10 +47,45 @@ public final class LongitudinalSupplementalReadsTest {
    status(f.getWith(null,URI.create(f.base+"/observations/"+OBS+"/lineage")),401);
   }
  }
+ /** Cursor-paged observation list: stable (measuredAt,id) order, nextCursor chaining, forged/foreign cursors refused. */
+ static void cursor()throws Exception{
+  try(F f=new F()){
+   f.active();
+   UUID[] ids=new UUID[5];
+   // captured deliberately out of measurement order
+   String[] times={"10:44","10:40","10:42","10:41","10:43"};
+   for(int i=0;i<5;i++){
+    ids[i]=UUID.fromString("20000000-0000-0000-0000-00000000000"+i);
+    status(f.write(TOKEN_A,"observation.capture_numeric",Map.of("observationId",ids[i].toString(),"code","local:pulse","unit","/min",
+      "value",String.valueOf(70+i),"measuredAt","2026-10-31T"+times[i]+":00Z")),200);
+   }
+   status(f.write(TOKEN_A,"observation.capture_numeric",Map.of("observationId","20000000-0000-0000-0000-0000000000ff","code","local:temp","unit","Cel",
+     "value","37","measuredAt","2026-10-31T10:30:00Z")),200);
+   var first=f.get("/observations?code=local%3Apulse&limit=2");status(first,200);
+   ok(first.body().contains(ids[1].toString())&&first.body().contains(ids[3].toString())&&!first.body().contains(ids[2].toString()));
+   ok(first.body().contains("\"nextCursor\":\""+ids[3]+"\""));
+   var second=f.get("/observations?code=local%3Apulse&limit=2&afterId="+ids[3]);status(second,200);
+   ok(second.body().contains(ids[2].toString())&&second.body().contains(ids[4].toString())&&!second.body().contains(ids[3].toString()));
+   ok(second.body().contains("\"nextCursor\":\""+ids[4]+"\""));
+   var last=f.get("/observations?code=local%3Apulse&limit=2&afterId="+ids[4]);status(last,200);
+   ok(last.body().contains(ids[0].toString())&&last.body().contains("\"nextCursor\":null"));
+   var all=f.get("/observations?code=local%3Apulse&limit=100");status(all,200);
+   ok(all.body().contains("\"nextCursor\":null")&&!all.body().contains("local:temp"));
+   // cursor must be a canonical UUID, must exist for THIS code, and must not repeat
+   status(f.get("/observations?code=local%3Apulse&afterId=12345"),404);
+   status(f.get("/observations?code=local%3Apulse&afterId=20000000-0000-0000-0000-0000000000ff"),422); // another code's observation
+   status(f.get("/observations?code=local%3Apulse&afterId=99999999-9999-9999-9999-999999999999"),422);
+   status(f.get("/observations?code=local%3Apulse&afterId="+ids[0]+"&afterId="+ids[1]),404);
+   status(f.get("/observations?code=local%3Apulse&limit=101"),422);
+   status(f.getWith(null,URI.create(f.base+"/observations?code=local%3Apulse&afterId="+ids[0])),401);
+   f.allowProof=false;status(f.get("/observations?code=local%3Apulse&afterId="+ids[0]),404);
+  }
+ }
  public static void main(String[] args)throws Exception{
-  if(args.length!=1)throw new IllegalArgumentException("note-index, lineage, all");
+  if(args.length!=1)throw new IllegalArgumentException("note-index, lineage, cursor, all");
   if(args[0].equals("note-index")||args[0].equals("all"))noteIndex();
   if(args[0].equals("lineage")||args[0].equals("all"))lineage();
+  if(args[0].equals("cursor")||args[0].equals("all"))cursor();
   System.out.println("PASS supplemental reads "+args[0]+" ("+checks+" focused assertions)");
  }
 }

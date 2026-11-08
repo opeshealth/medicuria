@@ -6,6 +6,9 @@ on:
       - 'apps/web/app/api/operations/**'
       - 'apps/web/app/workforce/clinical/**'
       - 'tests/m37_notifications_web.test.mjs'
+      - 'tests/test_m37_notification_openapi_parity.py'
+      - 'contracts/openapi/synqoria-m37-notification-delivery-v1.json'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryApi.java'
       - '.github/workflows/m37-notifications-web.yml'
 permissions:
   contents: read
@@ -20,6 +23,11 @@ jobs:
           node-version: '26'
       - name: Proxy allow-list, screen wiring and honesty contract tests
         run: node --test tests/m37_notifications_web.test.mjs tests/m23_maintenance_frontend.test.mjs tests/mortuary_screen_contract.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: M37 OpenAPI route/schema parity against the Java controller
+        run: python tests/test_m37_notification_openapi_parity.py
       - name: Boundary of this evidence
         if: always()
         run: echo 'Contract tests only; no browser run, no live provider. No clinical acceptance is implied.'

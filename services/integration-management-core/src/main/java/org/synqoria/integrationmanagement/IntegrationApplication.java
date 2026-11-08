@@ -37,7 +37,8 @@ public class IntegrationApplication{
  "m35:partner_enable","m35:partner_suspend","m35:api_create","m35:api_publish",
  "m35:app_request","m35:app_review","m35:mapping_create","m35:mapping_validate",
  "m35:mapping_approve","m35:message_ingest","m35:message_review","m35:replay_request",
- "m35:replay_review");
+ "m35:replay_review","m35:event_type_create","m35:event_type_activate",
+ "m35:replay_dispatch","m35:dead_letter_resolve");
  public static final class Problem extends RuntimeException{
   public final String code;public Problem(String c){super(c);code=c;}
  }
@@ -86,7 +87,8 @@ public class IntegrationApplication{
     case "grant_denied","permission_denied","independent_checker_required"->403;
     case "not_found"->404;
     case "stale_version","invalid_transition","proof_unavailable","partner_not_enabled",
-      "api_not_published","idempotency_collision","message_not_quarantined"->409;
+      "api_not_published","idempotency_collision","message_not_quarantined",
+      "event_type_not_registered","delivery_not_allowed","mapping_not_approved"->409;
     case "db_role_denied"->503;
     default->422;
    };

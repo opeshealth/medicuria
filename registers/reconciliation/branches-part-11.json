@@ -1,0 +1,104 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 80,
+  "end": 88,
+  "results": [
+    {
+      "branch": "work/claude-mega-m09-2026-11-07",
+      "sha": "8ab57a8e36ead31f5d6f71cf946a15e4a3fc0255",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m10-2026-11-07",
+      "sha": "70e2775987003c02001e465bb6dbc9cce0327089",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m11-2026-11-07",
+      "sha": "c3aa4852d77d56ae251d27a391dd0441d52b66c1",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m12-2026-11-07",
+      "sha": "6e367334dda7beadaff73b37f4c3212be73b31a8",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m13-2026-11-07",
+      "sha": "12b317e3ade63e6b62c61c6bb9350e418134f674",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m14-2026-11-07",
+      "sha": "7e641d7f29a9cea218341db254f8612abce34f4e",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m15-2026-11-07",
+      "sha": "9224eb220540551b8af67dbd6ec5f92a9d54e756",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m16-2026-11-07",
+      "sha": "ffba97aecbb106579e6e5da8e714c2802208a201",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/m16-referrals-pg18.yml",
+          "status": "modified",
+          "branchBlob": "54fb3c971afb2e20f7e94569d80c5ba4db683cce",
+          "mainBlob": "92a9292f6cdaf0e2327f38614e02d4ec185c2437"
+        },
+        {
+          "path": "docs/program/mega600/M16_REFERRALS_2026-11-07.md",
+          "status": "added",
+          "branchBlob": "34638dc6e9d4ca51e1e27f45a5d04ce543207877",
+          "mainBlob": "602865036f0d6559d100d7eb96822b2e01c69cd7"
+        },
+        {
+          "path": "registers/mega600/M16.json",
+          "status": "added",
+          "branchBlob": "0fad66298ef939f7181dc250c3e34d9f6395168d",
+          "mainBlob": "ee9efcf3f4ddb3bd106e82c6a08ab9a5ec5b19b2"
+        },
+        {
+          "path": "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
+          "status": "added",
+          "branchBlob": "ff2691b5d75b710df1e57c5549373c072ce32bfe",
+          "mainBlob": "853c3f369bb7e87c935c3dd002ddcc67dc178fe9"
+        }
+      ],
+      "identicalCount": 1
+    }
+  ]
+}

@@ -4,7 +4,7 @@ export interface ClinicalCommandAck {readonly revision:number;readonly auditDige
 export interface ClinicalCaseView {readonly encounterId:string;readonly revision:number;readonly stage:'PLANNED'|'ACTIVE'|'DISCHARGE_PLANNED'|'DISCHARGED';readonly onLeave:boolean;readonly notes:number;readonly observations:number;readonly auditHead:string;}
 export interface ClinicalAuditView {readonly history:readonly {readonly revision:number;readonly operation:string;readonly at:string;readonly digest:string;}[];readonly nextRevision:number|null;}
 export interface ClinicalNoteView {readonly id:string;readonly author:string;readonly title:string;readonly body:string;readonly status:string;readonly confidential:boolean;}
-export interface ClinicalObservationView {readonly observations:readonly {readonly id:string;readonly code:string;readonly value:string;readonly unit:string;readonly measuredAt:string;readonly status:string;}[];}
+export interface ClinicalObservationView {readonly nextCursor?:string|null;readonly observations:readonly {readonly id:string;readonly code:string;readonly value:string;readonly unit:string;readonly measuredAt:string;readonly status:string;}[];}
 export interface ClinicalNoteIndex {readonly notes:readonly {readonly id:string;readonly status:string;readonly title:string;readonly confidential:boolean;}[];readonly nextId:string|null;}
 export interface ClinicalObservationLineage {readonly lineage:readonly {readonly id:string;readonly code:string;readonly value:string;readonly unit:string;readonly measuredAt:string;readonly status:string;readonly replaces:string|null;}[];}
 
@@ -55,7 +55,10 @@ export function clinicalNoteView(raw:unknown,id:string):ClinicalNoteView {
  return x as unknown as ClinicalNoteView;
 }
 export function clinicalObservationView(raw:unknown):ClinicalObservationView {
- const x=keys(raw,['observations']);if(!Array.isArray(x.observations)||x.observations.length>100)return fail();
+ // nextCursor is optional for older backends; when present it is null or the id of the last returned row
+ const x=obj(raw);const hasCursor=Object.hasOwn(x,'nextCursor');keys(raw,hasCursor?['observations','nextCursor']:['observations']);
+ if(!Array.isArray(x.observations)||x.observations.length>100)return fail();
+ if(hasCursor&&x.nextCursor!==null&&(typeof x.nextCursor!=='string'||!UUID.test(x.nextCursor)||x.observations.length===0||(x.observations[x.observations.length-1] as {id?:unknown}).id!==x.nextCursor))return fail();
  for(const row of x.observations){const o=keys(row,['id','code','value','unit','measuredAt','status']);
   if(typeof o.id!=='string'||!UUID.test(o.id)||typeof o.code!=='string'||o.code.length>128||
      typeof o.value!=='string'||o.value.length>256||typeof o.unit!=='string'||o.unit.length>64||!iso(o.measuredAt)||
@@ -146,10 +149,10 @@ export function longitudinalClient(origin:string,transport:ClinicalTransport){
   },
   observationLineage:async(scope:ClinicalScope,id:string,signal?:AbortSignal,isCurrent?:()=>boolean)=>
     clinicalObservationLineage(await send(base(scope)+`/observations/${safeId(id)}/lineage`,'GET',signal,isCurrent),id),
-  observations:async(scope:ClinicalScope,code:string,limit=50,signal?:AbortSignal,isCurrent?:()=>boolean)=>{
+  observations:async(scope:ClinicalScope,code:string,limit=50,signal?:AbortSignal,isCurrent?:()=>boolean,afterId?:string)=>{
     if(typeof code!=='string'||!code.trim()||code.length>128||/[\x00-\x1f]/.test(code)||
        !Number.isSafeInteger(limit)||limit<1||limit>100)throw new ClinicalClientError('invalid',0);
-    return clinicalObservationView(await send(base(scope)+`/observations?code=${encodeURIComponent(code)}&limit=${limit}`,'GET',signal,isCurrent));
+    return clinicalObservationView(await send(base(scope)+`/observations?code=${encodeURIComponent(code)}&limit=${limit}${afterId?`&afterId=${safeId(afterId)}`:''}`,'GET',signal,isCurrent));
   }
  };
 }

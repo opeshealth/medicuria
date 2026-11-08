@@ -226,7 +226,7 @@ public final class OperationsConnectorService {
   final Instant cutoff=since;final UUID prior=id;
   return store.scoped(actor,()->{
    var rows=jdbc.queryForList("SELECT publication_id,item_id,config_key,schema_version,"+
-    "item_version,content_digest,published_at,superseded_at "+
+    "item_version,content_digest,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at "+
     "FROM synqoria_operations.facility_publications WHERE cell_id=? AND facility_id=? "+
     "AND (published_at>? OR (published_at=? AND publication_id>?)) "+
     "ORDER BY published_at,publication_id LIMIT ?",

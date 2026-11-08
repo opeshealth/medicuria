@@ -1,0 +1,255 @@
+package org.synqoria.triage;
+
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;
+import java.net.http.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
+import org.synqoria.http.BearerAdmission;
+import org.synqoria.security.TrustedAccessContext;
+import org.synqoria.security.TrustedClinicalAccessEvidence;
+import org.synqoria.security.TrustedSessionAdmission;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * M03 triage (V017-V019 secure schema + R035 overlay) on a REAL PostgreSQL 18.6 as the restricted NON-OWNER NOBYPASSRLS runtime role,
+ * driven through the real coordinator / gateway / HTTP handlers. Synthetic identities and synthetic free text only; the priority code is an
+ * opaque clinician-entered string (no triage scale or threshold is encoded anywhere). Not a clinical or hospital acceptance test.
+ */
+final class TriagePgIntegrationTest {
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
+ private static String env(String k){return System.getenv(k);}
+ private static Connection admin()throws SQLException{return DriverManager.getConnection(env("SYNQORIA_CC_TEST_ADMIN_JDBC_URL"),env("SYNQORIA_CC_TEST_ADMIN_USER"),env("SYNQORIA_CC_TEST_ADMIN_PASSWORD"));}
+ private static Connection runtime()throws SQLException{return DriverManager.getConnection(env("SYNQORIA_CC_TEST_JDBC_URL"),env("SYNQORIA_CC_TEST_DB_USER"),env("SYNQORIA_CC_TEST_DB_PASSWORD"));}
+ private static PGSimpleDataSource runtimeSource(){var d=new PGSimpleDataSource();d.setUrl(env("SYNQORIA_CC_TEST_JDBC_URL"));d.setUser(env("SYNQORIA_CC_TEST_DB_USER"));d.setPassword(env("SYNQORIA_CC_TEST_DB_PASSWORD"));return d;}
+ private static PGSimpleDataSource adminSource(){var d=new PGSimpleDataSource();d.setUrl(env("SYNQORIA_CC_TEST_ADMIN_JDBC_URL"));d.setUser(env("SYNQORIA_CC_TEST_ADMIN_USER"));d.setPassword(env("SYNQORIA_CC_TEST_ADMIN_PASSWORD"));return d;}
+ private static final SecretKey KEY=new SecretKeySpec(new byte[]{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32},"AES");
+ private static final TriageJdbcPersistence.KeyResolver KEYS=new TriageJdbcPersistence.KeyResolver(){
+  public SecretKey activeKey(){return KEY;} public SecretKey resolve(String id){if(!"kms-dev-test-01".equals(id))throw new SecurityException("unknown key");return KEY;} public String activeId(){return "kms-dev-test-01";}};
+ private static final Set<String> CAPS=Set.of("triage:intake","triage:queue","triage:manage","triage:assess","triage:sign","triage:prioritize","triage:handover","triage:receive","triage:read");
+ private static final String MARKER="SYNTHETIC-PRIORITY-MARKER-7431";
+
+ private final UUID tenant=UUID.randomUUID(),facility=UUID.randomUUID(),patient=UUID.randomUUID(),actor=UUID.randomUUID(),station=UUID.randomUUID();
+ private final TriageJdbcPersistence port=new TriageJdbcPersistence(runtimeSource(),KEYS);
+ private final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(port);
+ private final TriageAuthenticatedCommandGateway gateway=new TriageAuthenticatedCommandGateway(coordinator);
+ private HttpServer server;
+
+ private TrustedAccessContext who(UUID t,UUID f,UUID a,UUID p,Set<String> caps){return new TrustedAccessContext(t,f,a,caps,Set.of(p));}
+ private TrustedClinicalAccessEvidence proof(TrustedAccessContext c,UUID p){Instant n=Instant.now();return new TrustedClinicalAccessEvidence(c.tenantId(),c.facilityId(),c.actorId(),p,n.minusSeconds(600),n.plusSeconds(600),true,true,true,true,true,true,true,c.capabilities());}
+ private TriageCommand cmd(int expected){return new TriageCommand(UUID.randomUUID(),actor,Instant.now(),expected,"Reviewed rationale");}
+ private TriagePersistencePort.Scope scope(UUID c){return new TriagePersistencePort.Scope(tenant,facility,patient,c);}
+ private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
+ private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
+ private TriageCommandCoordinator.Result arrive(UUID caseId)throws Exception{var me=who(tenant,facility,actor,patient,CAPS);return coordinator.arrive(me,proof(me,patient),scope(caseId),cmd(0),null);}
+ private TriageCommandCoordinator.Result step(UUID caseId,int rev,TriageAuthenticatedCommandGateway.Input in){var me=who(tenant,facility,actor,patient,CAPS);return gateway.execute(me,proof(me,patient),scope(caseId),cmd(rev),in);}
+ private int journey(UUID caseId){
+  int r=arrive0(caseId);
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","APPOINTMENT")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("QUEUE_ENQUEUE",station)).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("QUEUE_CALL")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_BEGIN")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.observation("OBSERVATION_RECORD",new TriageCase.Observation(UUID.randomUUID(),"pulse","72","/min",Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),actor,null))).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("ASSESSMENT_ATTEST")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("CLINICIAN_PRIORITY_SET",MARKER)).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.reference("CLINICIAN_ASSIGNMENT",actor)).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("HANDOVER_REQUEST")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("HANDOVER_ACCEPT")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.text("HANDOVER_NOTE","Receiving team aware of current observations")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("RECEIVER_ACKNOWLEDGEMENT")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("HANDOVER_FINALIZED")).revision();
+  r=step(caseId,r,TriageAuthenticatedCommandGateway.Input.simple("TRIAGE_CLOSED")).revision();
+  return r;
+ }
+ private int arrive0(UUID caseId){try{return arrive(caseId).revision();}catch(Exception e){throw new RuntimeException(e);}}
+
+ @AfterEach void stop(){if(server!=null){server.stop(0);server=null;}}
+
+ @Test void fullStateMachineCommitsEncryptedSnapshotLedgerOutboxAndReceiptsAtomically()throws Exception{
+  ready();UUID id=UUID.randomUUID();
+  int last=journey(id);assertEquals(15,last);
+  assertEquals(15L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+  assertEquals(15L,count("SELECT count(*) FROM synqoria_triage_secure_outbox_quarantine WHERE case_id=? AND published_at IS NULL",id));
+  assertEquals(15L,count("SELECT count(*) FROM synqoria_triage_secure_receipts_quarantine WHERE case_id=?",id));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_triage_secure_cases_quarantine WHERE case_id=? AND revision=15",id));
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT encrypted_snapshot FROM synqoria_triage_secure_cases_quarantine WHERE case_id=?")){
+   s.setObject(1,id);try(ResultSet r=s.executeQuery()){r.next();String raw=new String(r.getBytes(1),java.nio.charset.StandardCharsets.ISO_8859_1);assertFalse(raw.contains(MARKER),"snapshot is ciphertext, no plaintext clinical content");assertFalse(raw.contains("pulse"));}
+  }
+  // The read path re-opens, re-verifies the whole hash chain against events/receipts/outbox and returns the history.
+  var me=who(tenant,facility,actor,patient,CAPS);
+  var reader=new TriageAuthenticatedReadGateway(port);
+  var hist=reader.read(me,proof(me,patient),patient,List.of(id),TriageAuthenticatedReadGateway.View.CASE_HISTORY,Instant.now(),null,null);
+  assertEquals(15,hist.history().size());
+  var summary=reader.read(me,proof(me,patient),patient,List.of(id),TriageAuthenticatedReadGateway.View.CASE_SUMMARY,Instant.now(),null,null);
+  assertEquals(TriageCase.Stage.CLOSED,summary.summaries().get(0).stage());
+  // terminal state: no further command is accepted and nothing is written
+  assertThrows(TriageCommandConflict.class,()->step(id,15,TriageAuthenticatedCommandGateway.Input.simple("TRIAGE_CLOSED")));
+  assertEquals(15L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+ }
+
+ @Test void replayIsIdempotentAndReusedCommandIdWithDifferentPayloadIsRefused()throws Exception{
+  ready();UUID id=UUID.randomUUID();var me=who(tenant,facility,actor,patient,CAPS);var p=proof(me,patient);
+  var intake=cmd(0);var a=coordinator.arrive(me,p,scope(id),intake,null);assertFalse(a.replay());
+  var again=coordinator.arrive(me,p,scope(id),intake,null);assertTrue(again.replay());assertEquals(a.auditDigest(),again.auditDigest());
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+  var c1=cmd(1);var in=TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN");
+  var first=gateway.execute(me,p,scope(id),c1,in);assertFalse(first.replay());
+  var rep=gateway.execute(me,p,scope(id),c1,in);assertTrue(rep.replay());assertEquals(first.auditDigest(),rep.auditDigest());
+  assertThrows(SecurityException.class,()->gateway.execute(me,p,scope(id),c1,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","REFERRAL")));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_receipts_quarantine WHERE case_id=?",id));
+  assertThrows(TriageCommandConflict.class,()->gateway.execute(me,p,scope(id),cmd(1),TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","TRANSFER")),"stale revision");
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+ }
+
+ @Test void concurrentCommandsAtOneRevisionAdmitExactlyOneAndSameCommandIdAdmitsOneEffect()throws Exception{
+  ready();UUID id=UUID.randomUUID();arrive(id);
+  var pool=Executors.newFixedThreadPool(8);var go=new CountDownLatch(1);List<Future<Integer>> fs=new ArrayList<>();
+  for(int i=0;i<8;i++){final String ch=i%2==0?"WALK_IN":"REFERRAL";fs.add(pool.submit(()->{go.await();try{step(id,1,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL",ch));return 1;}catch(TriageCommandConflict e){return e.staleRevision()?0:-1;}}));}
+  go.countDown();int won=0,stale=0;for(var f:fs){int v=f.get(60,TimeUnit.SECONDS);if(v==1)won++;else if(v==0)stale++;}pool.shutdown();
+  assertEquals(1,won);assertEquals(7,stale);
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_outbox_quarantine WHERE case_id=?",id));
+  // one command id raced by 8 retries: one effect, the rest replay
+  UUID id2=UUID.randomUUID();arrive(id2);var one=cmd(1);var me=who(tenant,facility,actor,patient,CAPS);var p=proof(me,patient);
+  var pool2=Executors.newFixedThreadPool(8);var go2=new CountDownLatch(1);List<Future<Boolean>> rs=new ArrayList<>();
+  for(int i=0;i<8;i++)rs.add(pool2.submit(()->{go2.await();return gateway.execute(me,p,scope(id2),one,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN")).replay();}));
+  go2.countDown();int fresh=0;for(var f:rs)if(!f.get(60,TimeUnit.SECONDS))fresh++;pool2.shutdown();
+  assertEquals(1,fresh);assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id2));
+ }
+
+ @Test void rlsHidesRowsOutsideTheBoundScopeAndDeniesForgedWritesAndAuditMutation()throws Exception{
+  ready();UUID id=UUID.randomUUID();arrive(id);
+  try(Connection c=runtime()){
+   c.setAutoCommit(false);
+   assertEquals(0L,scalar(c,"SELECT count(*) FROM synqoria_triage_secure_cases_quarantine"),"no scope set -> zero rows");
+   bind(c,UUID.randomUUID(),facility,patient);assertEquals(0L,scalar(c,"SELECT count(*) FROM synqoria_triage_secure_cases_quarantine"),"other tenant");
+   bind(c,tenant,UUID.randomUUID(),patient);assertEquals(0L,scalar(c,"SELECT count(*) FROM synqoria_triage_secure_cases_quarantine"),"other facility");
+   bind(c,tenant,facility,UUID.randomUUID());assertEquals(0L,scalar(c,"SELECT count(*) FROM synqoria_triage_secure_cases_quarantine"),"other patient");
+   bind(c,tenant,facility,patient);assertEquals(1L,scalar(c,"SELECT count(*) FROM synqoria_triage_secure_cases_quarantine WHERE case_id='"+id+"'"));
+   c.rollback();
+  }
+  // forged insert for another tenant is refused by the WITH CHECK policy
+  try(Connection c=runtime()){
+   c.setAutoCommit(false);bind(c,tenant,facility,patient);
+   var e=assertThrows(SQLException.class,()->exec(c,"INSERT INTO synqoria_triage_secure_cases_quarantine(tenant_id,facility_id,patient_id,case_id,revision,encryption_key_id,encrypted_snapshot,state_digest,updated_at) VALUES(?,?,?,?,1,'k',?,?,now())",UUID.randomUUID(),facility,patient,UUID.randomUUID(),new byte[40],"a".repeat(64)));
+   assertEquals("42501",e.getSQLState());c.rollback();
+  }
+  // no DELETE, no event/receipt/outbox UPDATE, no content update of the outbox, no TRUNCATE for the runtime role
+  for(String sql:List.of("DELETE FROM synqoria_triage_secure_cases_quarantine","UPDATE synqoria_triage_secure_events_quarantine SET operation='X'","DELETE FROM synqoria_triage_secure_events_quarantine","UPDATE synqoria_triage_secure_receipts_quarantine SET revision=9","UPDATE synqoria_triage_secure_outbox_quarantine SET published_at=now()","DELETE FROM synqoria_triage_secure_outbox_quarantine","TRUNCATE synqoria_triage_secure_events_quarantine","UPDATE synqoria_triage_secure_cases_quarantine SET tenant_id=tenant_id")){
+   try(Connection c=runtime()){c.setAutoCommit(false);bind(c,tenant,facility,patient);var e=assertThrows(SQLException.class,()->exec(c,sql),sql);assertEquals("42501",e.getSQLState(),sql);c.rollback();}
+  }
+  // even the owner cannot rewrite audit evidence (append-only triggers)
+  try(Connection c=admin()){assertThrows(SQLException.class,()->exec(c,"UPDATE synqoria_triage_secure_events_quarantine SET operation='X' WHERE case_id=?",id));assertThrows(SQLException.class,()->exec(c,"DELETE FROM synqoria_triage_secure_receipts_quarantine WHERE case_id=?",id));}
+  // a tenant/facility/patient mismatch through the port yields "unavailable", never another scope's case
+  var other=who(UUID.randomUUID(),facility,actor,patient,CAPS);
+  var foreign=new TriagePersistencePort.Scope(other.tenantId(),facility,patient,id);
+  assertThrows(SecurityException.class,()->gateway.execute(other,proof(other,patient),foreign,new TriageCommand(UUID.randomUUID(),actor,Instant.now(),1,"r"),TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN")));
+  UUID otherPatient=UUID.randomUUID();var op=who(tenant,facility,actor,otherPatient,CAPS);
+  assertThrows(SecurityException.class,()->gateway.execute(op,proof(op,otherPatient),new TriagePersistencePort.Scope(tenant,facility,otherPatient,id),cmd(1),TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN")),"IDOR: right case id, wrong patient");
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+ }
+
+ @Test void failsClosedForPrivilegedConnectionsAndMissingCapability()throws Exception{
+  ready();
+  var privileged=new TriageJdbcPersistence(adminSource(),KEYS);
+  var me=who(tenant,facility,actor,patient,CAPS);
+  assertThrows(SecurityException.class,()->new TriageCommandCoordinator(privileged).arrive(me,proof(me,patient),scope(UUID.randomUUID()),cmd(0),null),"superuser/owner connection refused");
+  var reader=who(tenant,facility,actor,patient,Set.of("triage:read"));UUID id=UUID.randomUUID();arrive(id);
+  assertThrows(SecurityException.class,()->gateway.execute(reader,proof(reader,patient),scope(id),cmd(1),TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN")),"read-only role cannot mutate");
+  assertThrows(SecurityException.class,()->coordinator.arrive(reader,proof(reader,patient),scope(UUID.randomUUID()),cmd(0),null));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+ }
+
+ @Test void tamperedSnapshotOrLedgerFailsClosedOnRead()throws Exception{
+  ready();UUID id=UUID.randomUUID();arrive(id);step(id,1,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN"));
+  var me=who(tenant,facility,actor,patient,CAPS);var reader=new TriageAuthenticatedReadGateway(port);
+  try(Connection c=admin()){exec(c,"UPDATE synqoria_triage_secure_cases_quarantine SET encrypted_snapshot=set_byte(encrypted_snapshot,40,get_byte(encrypted_snapshot,40)#1) WHERE case_id=?",id);}
+  assertThrows(SecurityException.class,()->reader.read(me,proof(me,patient),patient,List.of(id),TriageAuthenticatedReadGateway.View.CASE_SUMMARY,Instant.now(),null,null));
+  assertThrows(SecurityException.class,()->step(id,2,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","REFERRAL")),"no write on an unreadable case");
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+ }
+
+ @Test void outboxDispatcherMayOnlyStampPublishedAtOnPendingRows()throws Exception{
+  ready();UUID id=UUID.randomUUID();arrive(id);
+  var d=new PGSimpleDataSource();d.setUrl(env("SYNQORIA_CC_TEST_JDBC_URL"));d.setUser("synqoria_outbox_dispatcher");d.setPassword(env("SYNQORIA_CC_TEST_DB_PASSWORD"));
+  try(Connection c=d.getConnection()){
+   c.setAutoCommit(false);
+   assertTrue(scalar(c,"SELECT count(*) FROM synqoria_triage_secure_outbox_quarantine WHERE case_id='"+id+"' AND published_at IS NULL")>=1);
+   assertEquals("42501",assertThrows(SQLException.class,()->exec(c,"UPDATE synqoria_triage_secure_outbox_quarantine SET event_digest=repeat('a',64) WHERE case_id=?",id)).getSQLState());
+   c.rollback();c.setAutoCommit(false);
+   assertEquals("42501",assertThrows(SQLException.class,()->scalar(c,"SELECT count(*) FROM synqoria_triage_secure_cases_quarantine")).getSQLState(),"dispatcher cannot read clinical snapshots");
+   c.rollback();c.setAutoCommit(false);
+   exec(c,"UPDATE synqoria_triage_secure_outbox_quarantine SET published_at=now() WHERE case_id=?",id);c.commit();
+  }
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_triage_secure_outbox_quarantine WHERE case_id=? AND published_at IS NULL",id));
+ }
+
+ private static long scalar(Connection c,String sql)throws SQLException{try(Statement s=c.createStatement();ResultSet r=s.executeQuery(sql)){r.next();return r.getLong(1);}}
+ private static void bind(Connection c,UUID t,UUID f,UUID p)throws SQLException{try(PreparedStatement s=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)")){s.setString(1,t.toString());s.setString(2,f.toString());s.setString(3,p.toString());s.executeQuery().close();}}
+
+ // ---- HTTP boundary over loopback: bearer admission -> handlers -> JDBC -> PostgreSQL ----
+ private static String tok(String n){return "SYNQORIA_TRIAGE_TEST_TOKEN_"+n+"_0123456789";}
+ private HttpClient client=HttpClient.newHttpClient();private URI base;
+ private void start(Map<String,TrustedAccessContext> people)throws Exception{
+  Instant now=Instant.now();
+  var session=new TrustedSessionAdmission(t->{var a=people.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a.actorId(),a.tenantId(),a.facilityId(),now.minusSeconds(60),now.plusSeconds(900),true,false));},
+   id->people.values().stream().filter(a->a.actorId().equals(id.actor())).findFirst().map(a->new TrustedSessionAdmission.Privileges(a.capabilities(),a.permittedPatientIds(),true,true)),"synthetic-issuer","synqoria-tests");
+  var bearer=new BearerAdmission(session);
+  TriageCommandHttpHandler.ClinicalEvidenceSource ev=(a,p,cap,n)->Optional.of(new TrustedClinicalAccessEvidence(a.tenantId(),a.facilityId(),a.actorId(),p,n.minusSeconds(60),n.plusSeconds(600),true,true,true,true,true,true,true,a.capabilities()));
+  var clock=Clock.systemUTC();
+  var intake=new TriageIntakeHttpHandler(bearer,ev,coordinator,clock);var cmds=new TriageCommandHttpHandler(bearer,ev,gateway,clock);
+  var reads=new TriageReadHttpHandler(bearer,ev,new TriageAuthenticatedReadGateway(port),clock);var lists=new TriageWorklistHttpHandler(bearer,ev,new TriageAuthenticatedReadGateway(port),clock);
+  server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
+  server.createContext("/",x->{String p=x.getRequestURI().getRawPath();if(p.endsWith("/intake"))intake.handle(x);else if(p.endsWith("/commands"))cmds.handle(x);else if(p.contains("/views/"))lists.handle(x);else reads.handle(x);});
+  server.start();base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+ }
+ private HttpResponse<String> call(String method,String path,String token,String body,String...headers)throws Exception{
+  var b=HttpRequest.newBuilder(base.resolve(path));if(token!=null)b.header("Authorization","Bearer "+token);
+  for(int i=0;i<headers.length;i+=2)b.header(headers[i],headers[i+1]);
+  if(body==null)b.method(method,HttpRequest.BodyPublishers.noBody());else b.header("Content-Type","application/json").method(method,HttpRequest.BodyPublishers.ofString(body));
+  return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
+ }
+ private String cmdJson(int rev,String action,String extra){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":"+rev+",\"action\":\""+action+"\""+extra+"}";}
+
+ @Test void httpIntakeCommandsWorklistAndHistoryRunAgainstRealPostgresWithNegativeSecurityCases()throws Exception{
+  ready();UUID clerk=UUID.randomUUID(),readOnly=UUID.randomUUID(),stranger=UUID.randomUUID(),otherPatientUser=UUID.randomUUID();UUID otherFacility=UUID.randomUUID();
+  var people=new HashMap<String,TrustedAccessContext>();
+  people.put(tok("CLERK"),who(tenant,facility,clerk,patient,Set.of("triage:intake","triage:queue","triage:read")));
+  people.put(tok("READ"),who(tenant,facility,readOnly,patient,Set.of("triage:read")));
+  people.put(tok("ELSE"),who(tenant,otherFacility,stranger,patient,CAPS));
+  people.put(tok("NOPAT"),who(tenant,facility,otherPatientUser,UUID.randomUUID(),CAPS));
+  start(people);UUID id=UUID.randomUUID();String root="/api/v1/triage/patients/"+patient+"/cases/"+id;
+  assertEquals(401,call("POST",root+"/intake",null,"{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0}").statusCode());
+  assertEquals(404,call("POST",root+"/intake",tok("READ"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0}").statusCode(),"wrong capability");
+  assertEquals(404,call("POST",root+"/intake",tok("NOPAT"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0}").statusCode(),"patient not in session scope");
+  assertEquals(400,call("POST",root+"/intake",tok("CLERK"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0}","X-Tenant-Id",UUID.randomUUID().toString()).statusCode(),"forged scope header");
+  assertEquals(422,call("POST",root+"/intake",tok("CLERK"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0,\"tenantId\":\""+UUID.randomUUID()+"\"}").statusCode(),"forged scope field");
+  String intakeBody="{\"commandId\":\""+UUID.randomUUID()+"\",\"expectedRevision\":0}";
+  var created=call("POST",root+"/intake",tok("CLERK"),intakeBody);assertEquals(201,created.statusCode(),created.body());
+  var replay=call("POST",root+"/intake",tok("CLERK"),intakeBody);assertEquals(200,replay.statusCode());assertTrue(replay.body().contains("\"replay\":true"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+  var enq=cmdJson(1,"QUEUE_ENQUEUE",",\"reference\":\""+station+"\"");
+  assertEquals(404,call("POST",root+"/commands",tok("ELSE"),enq).statusCode(),"other facility cannot see the case");
+  assertEquals(404,call("POST",root+"/commands",tok("READ"),enq).statusCode(),"read-only role cannot queue");
+  assertEquals(404,call("POST","/api/v1/triage/patients/"+UUID.randomUUID()+"/cases/"+id+"/commands",tok("CLERK"),enq).statusCode(),"unpermitted patient");
+  var ok=call("POST",root+"/commands",tok("CLERK"),enq);assertEquals(200,ok.statusCode(),ok.body());
+  assertEquals(412,call("POST",root+"/commands",tok("CLERK"),cmdJson(1,"QUEUE_CALL","")).statusCode(),"stale revision");
+  assertEquals(409,call("POST",root+"/commands",tok("CLERK"),cmdJson(2,"QUEUE_ENQUEUE",",\"reference\":\""+station+"\"")).statusCode(),"illegal transition");
+  assertEquals(422,call("POST",root+"/commands",tok("CLERK"),cmdJson(2,"QUEUE_CALL",",\"appointment\":\""+UUID.randomUUID()+"\"")).statusCode());
+  var list=call("POST","/api/v1/triage/patients/"+patient+"/views/FACILITY_QUEUE",tok("READ"),"{\"caseIds\":[\""+id+"\"]}");
+  assertEquals(200,list.statusCode(),list.body());assertTrue(list.body().contains(id.toString())&&list.body().contains("WAITING"));
+  var foreign=call("POST","/api/v1/triage/patients/"+patient+"/views/FACILITY_QUEUE",tok("ELSE"),"{\"caseIds\":[\""+id+"\"]}");assertTrue(foreign.statusCode()==404||foreign.statusCode()==200&&!foreign.body().contains(id.toString()),"other facility never sees the case");
+  var hist=call("GET",root+"/history?afterRevision=0",tok("READ"),null);assertEquals(200,hist.statusCode(),hist.body());
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_events_quarantine WHERE case_id=?",id));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_triage_secure_outbox_quarantine WHERE case_id=?",id));
+ }
+}

@@ -209,7 +209,8 @@ final class OperationsBusinessPgIntegrationTest {
   template=next(s,"M31",template,"APPROVE",reviewer,Map.of());
   template=next(s,"M31",template,"PUBLISH",reviewer,Map.of());
   var doc=create(s,"M31","DOCUMENT",maker,data("title","Verified document specimen",
-   "templateRef",template.id().toString(),"contentDigest",digestA,"storageRef","s3-doc-v1"));
+   "templateRef",template.id().toString(),"contentDigest",digestA,"storageRef","s3-doc-v1",
+   "retentionCode","RET-CLINICAL-A","language","fr"));
   evidence(doc.id(),"SIGN",1,"verified_signature","SIG-041");
   doc=next(s,"M31",doc,"SIGN",reviewer,Map.of("signatureRef","SIG-041"));
   evidence(doc.id(),"AMEND",2,"document_lineage","SIGNED-041");
@@ -220,9 +221,61 @@ final class OperationsBusinessPgIntegrationTest {
   doc=next(s,"M31",doc,"RESIGN",reviewer,Map.of("signatureRef","SIG-042"));
   assertEquals("DOCUMENT_SIGNED",doc.status());
   assertEquals(3,count("document_versions",doc.id()));
+  assertEquals(3,admin().queryForObject("SELECT count(*) FROM synqoria_operations.document_versions "+
+   "WHERE item_id=? AND language='fr' AND retention_code='RET-CLINICAL-A' "+
+   "AND (disposition='AMENDMENT' OR (template_schema_version='3.0' AND template_content_digest=?))",
+   Integer.class,doc.id(),digestA));
+  var printer=actor(B,"m31:print");
+  doc=next(s,"M31",doc,"PRINT",printer,Map.of("printPurpose","Chart copy"));
+  doc=next(s,"M31",doc,"PRINT",printer,Map.of("printPurpose","Chart copy 2"));
+  assertEquals(2,count("document_print_events",doc.id()));
+  assertEquals(digestB,admin().queryForObject("SELECT content_digest FROM synqoria_operations.document_print_events "+
+   "WHERE item_id=? AND print_sequence=2",String.class,doc.id()));
+  var printed=doc;
+  assertThrows(Exception.class,()->admin().update(
+   "UPDATE synqoria_operations.document_print_events SET purpose='x' WHERE item_id=?",printed.id()));
+  assertThrows(Exception.class,()->admin().update(
+   "DELETE FROM synqoria_operations.document_versions WHERE item_id=?",printed.id()));
+  assertThrows(Exception.class,()->admin().update(
+   "UPDATE synqoria_operations.document_versions SET content_digest=repeat('c',64) WHERE item_id=?",printed.id()));
+  assertThrows(Exception.class,()->admin().update("TRUNCATE synqoria_operations.document_print_events"));
+  assertThrows(Exception.class,()->admin().update(
+   "INSERT INTO synqoria_operations.document_versions (version_id,cell_id,facility_id,item_id,document_version,"+
+   "disposition,content_digest,storage_ref,signature_ref,actor_id) VALUES(?,?,?,?,99,'RESIGNED',?,'x','SIG-NEW',?)",
+   UUID.randomUUID(),CELL,FAC,printed.id(),digestB,B));
+  assertThrows(Exception.class,()->admin().update(
+   "INSERT INTO synqoria_operations.document_versions (version_id,cell_id,facility_id,item_id,document_version,"+
+   "disposition,content_digest,storage_ref,previous_ref,actor_id) VALUES(?,?,?,?,99,'AMENDMENT',?,'x','SIG-042',?)",
+   UUID.randomUUID(),CELL,FAC,printed.id(),digestB,B));
   var completedDocument=doc;
   assertThrows(Exception.class,()->new JdbcTemplate(runtime()).update(
    "DELETE FROM synqoria_operations.document_versions WHERE item_id=?",completedDocument.id()));
+ }
+ @Test void m31UnsignedDocumentsCannotBePrintedAndAmendmentMustChangeContent(){
+  ready();var s=store();var maker=actor(A,"m31:create");
+  var reviewer=actor(B,"m31:approve","m31:publish","m31:sign","m31:amend","m31:print");
+  String digestA="a".repeat(64);
+  var template=create(s,"M31","TEMPLATE",maker,data("title","Referral template",
+   "schemaVersion","1.0","contentDigest",digestA,"storageRef","s3-template-042"));
+  template=next(s,"M31",template,"APPROVE",reviewer,Map.of());
+  template=next(s,"M31",template,"PUBLISH",reviewer,Map.of());
+  var doc=create(s,"M31","DOCUMENT",maker,data("title","Referral","templateRef",template.id().toString(),
+   "contentDigest",digestA,"storageRef","s3-doc-w1","retentionCode","RET-A","language","en"));
+  var draft=doc;
+  assertThrows(WorkflowViolation.class,()->next(s,"M31",draft,"PRINT",reviewer,Map.of("printPurpose","x")));
+  var noLang=create(s,"M31","DOCUMENT",maker,data("title","No language","templateRef",template.id().toString(),
+   "contentDigest",digestA,"storageRef","s3-doc-w2","retentionCode","RET-A"));
+  evidence(noLang.id(),"SIGN",1,"verified_signature","SIG-050");
+  assertThrows(WorkflowViolation.class,()->next(s,"M31",noLang,"SIGN",reviewer,Map.of("signatureRef","SIG-050")));
+  var badLang=doc;
+  assertThrows(WorkflowViolation.class,()->next(s,"M31",badLang,"SIGN",reviewer,Map.of("signatureRef","SIG-051","language","de")));
+  evidence(doc.id(),"SIGN",1,"verified_signature","SIG-052");
+  doc=next(s,"M31",doc,"SIGN",reviewer,Map.of("signatureRef","SIG-052"));
+  evidence(doc.id(),"AMEND",2,"document_lineage","SIG-052");
+  var signed=doc;
+  assertThrows(WorkflowViolation.class,()->next(s,"M31",signed,"AMEND",reviewer,
+   Map.of("previousRef","SIG-052","amendmentReason","same content","storageRef","s3-doc-w1b")));
+  assertEquals(1,count("document_versions",doc.id()));
  }
  @Test void m37DeliveryReceiptIsNotAcknowledgementAndOnlyNamedRecipientCanAccept(){
   ready();var s=store();var maker=actor(A,"m37:create","m37:acknowledge");

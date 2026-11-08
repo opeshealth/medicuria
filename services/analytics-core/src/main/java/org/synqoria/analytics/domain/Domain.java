@@ -25,13 +25,13 @@ public final class Domain {
  public static final class Perm {
   private Perm(){}
   public static final String SOURCE_MANAGE="m28:source_manage", SOURCE_VERIFY="m28:source_verify", INGEST="m28:ingest", QUARANTINE_MANAGE="m28:quarantine_manage",
-   METRIC_MANAGE="m28:metric_manage", METRIC_APPROVE="m28:metric_approve", COMPUTE="m28:compute", REBUILD="m28:rebuild",
+   METRIC_MANAGE="m28:metric_manage", METRIC_APPROVE="m28:metric_approve", POLICY_MANAGE="m28:policy_manage", POLICY_APPROVE="m28:policy_approve", COMPUTE="m28:compute", REBUILD="m28:rebuild",
    READ_OPERATIONS="m28:read_operations", READ_CLINICAL="m28:read_clinical", READ_FINANCIAL="m28:read_financial", CELL_AGGREGATE_READ="m28:cell_aggregate_read",
    REPORT_MANAGE="m28:report_manage", REPORT_APPROVE="m28:report_approve", REPORT_RUN="m28:report_run", REPORT_READ="m28:report_read", SCHEDULE_MANAGE="m28:schedule_manage",
    EXPORT_REQUEST="m28:export_request", EXPORT_APPROVE="m28:export_approve", EXPORT_DOWNLOAD="m28:export_download";
-  public static final Set<String> ALL=Set.of(SOURCE_MANAGE,SOURCE_VERIFY,INGEST,QUARANTINE_MANAGE,METRIC_MANAGE,METRIC_APPROVE,COMPUTE,REBUILD,READ_OPERATIONS,READ_CLINICAL,READ_FINANCIAL,
+  public static final Set<String> ALL=Set.of(SOURCE_MANAGE,SOURCE_VERIFY,INGEST,QUARANTINE_MANAGE,METRIC_MANAGE,METRIC_APPROVE,POLICY_MANAGE,POLICY_APPROVE,COMPUTE,REBUILD,READ_OPERATIONS,READ_CLINICAL,READ_FINANCIAL,
    CELL_AGGREGATE_READ,REPORT_MANAGE,REPORT_APPROVE,REPORT_RUN,REPORT_READ,SCHEDULE_MANAGE,EXPORT_REQUEST,EXPORT_APPROVE,EXPORT_DOWNLOAD);
-  public static final Set<String> CHECKER=Set.of(SOURCE_VERIFY,METRIC_APPROVE,REPORT_APPROVE,EXPORT_APPROVE);
+  public static final Set<String> CHECKER=Set.of(SOURCE_VERIFY,METRIC_APPROVE,POLICY_APPROVE,REPORT_APPROVE,EXPORT_APPROVE);
   public static String readFor(String domain){
    return switch(domain){case "OPERATIONS"->READ_OPERATIONS;case "CLINICAL"->READ_CLINICAL;case "FINANCIAL"->READ_FINANCIAL;default->throw new Violation("invalid_domain");};
   }
@@ -83,11 +83,17 @@ public final class Domain {
  /** Declarative metric formula check; returns every problem. */
  @SuppressWarnings("unchecked")
  public static List<String> validateMetric(Map<String,Object> def,String domain,String unit,int minCell){
+  return validateMetric(def,domain,unit,minCell,defaultMinCellFloor(domain));
+ }
+ /** Conservative fallback used only while no approved suppression policy exists for the domain. Not a regulatory value. */
+ public static int defaultMinCellFloor(String domain){return "FINANCIAL".equals(domain)?1:5;}
+ public static final int DEFAULT_MIN_FACILITIES=3;
+ public static List<String> validateMetric(Map<String,Object> def,String domain,String unit,int minCell,int floor){
   TreeSet<String> e=new TreeSet<>();
   if(def==null)return List.of("MISSING_DEFINITION");
   if(!(def.get("schemaVersion") instanceof Number n)||n.intValue()!=1)e.add("UNSUPPORTED_SCHEMA_VERSION");
   if(!List.of("OPERATIONS","CLINICAL","FINANCIAL").contains(domain))e.add("INVALID_DOMAIN");
-  if(!"FINANCIAL".equals(domain)&&minCell<5)e.add("MIN_CELL_TOO_SMALL");
+  if(minCell<Math.max(1,floor))e.add("MIN_CELL_TOO_SMALL");
   if(!List.of("COUNT","RATIO","PERCENT","AMOUNT","MINUTES").contains(unit))e.add("INVALID_UNIT");
   Map<String,Object> num=mapOf(def.get("numerator")),den=mapOf(def.get("denominator"));
   if(num==null)e.add("MISSING_NUMERATOR");else checkTerm(num,"NUMERATOR",e);

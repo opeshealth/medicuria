@@ -30,7 +30,8 @@ public class SchedulingApplication {
  }
  public static final Set<String> PERMISSIONS=Set.of("m02:read","m02:resource_write","m02:slot_publish",
   "m02:book","m02:confirm","m02:arrive","m02:fulfil","m02:cancel",
-  "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept","m02:link");
+  "m02:no_show","m02:waitlist","m02:offer","m02:waitlist_accept","m02:link",
+  "m02:read_patient","m02:facility_settings","m02:roster_ingest","m02:override_request","m02:remind");
  public static final class Denied extends RuntimeException{
   public final String code;public Denied(String code){super(code);this.code=code;}
  }
@@ -84,7 +85,8 @@ public class SchedulingApplication {
     case "permission_denied","grant_denied"->403;
     case "not_found"->404;
     case "stale_version","booking_conflict","invalid_transition","evidence_unavailable",
-     "idempotency_collision","slot_not_open","resource_not_active"->409;
+     "idempotency_collision","slot_not_open","resource_not_active","roster_unavailable"->409;
+    case "override_governance_unavailable","reminder_channel_unavailable","proxy_consent_unavailable"->503;
     default->422;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",e.code));

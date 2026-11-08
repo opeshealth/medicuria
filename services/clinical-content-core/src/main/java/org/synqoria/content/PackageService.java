@@ -24,6 +24,7 @@ public class PackageService {
  public record Transition(long expectedVersion){}
  public record ReviewRequest(long expectedVersion,String role,boolean approve,String reason,int validForDays){}
  public record RevokeRequest(String reason){}
+ public record RetireRequest(long expectedVersion,String reason){}
  public record EvaluateRequest(Map<String,Object> facts){}
 
  /** Canonical JSON (sorted keys) so equal definitions always hash equally. */
@@ -218,6 +219,24 @@ public class PackageService {
     }
    }
    return new Reply(200,pkg(pid));
+  });
+ }
+
+ /** Governed retirement of an APPROVED package version: records who/why, ends any live activation as RETIRED. */
+ public Reply retire(Actor a,UUID cmd,UUID id,RetireRequest r){
+  a.require(Perm.PKG_RETIRE);
+  return db.command(a,cmd,"PKG_RETIRE|"+id,r,()->{
+   if(r.reason()==null||r.reason().isBlank()||r.reason().length()>500)throw new Violation("reason_required");
+   Map<String,Object> p=lock(id,r.expectedVersion());
+   if(!PackageStatus.valueOf((String)p.get("status")).canMoveTo(PackageStatus.RETIRED))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE synqoria_content.rule_packages SET status='RETIRED',retired_by=?,retired_at=clock_timestamp(),retire_reason=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",
+    a.id(),r.reason().strip(),id);
+   db.audit(a,cmd,"PACKAGE",id,"RETIRE","APPROVED","RETIRED",r.expectedVersion()+1,m("reason",r.reason().strip()));
+   for(Map<String,Object> act:db.rows("SELECT id,version FROM synqoria_content.activations WHERE subject_type='RULE_PACKAGE' AND subject_id=? AND status='ACTIVE' FOR UPDATE",id)){
+    db.jdbc.update("UPDATE synqoria_content.activations SET status='RETIRED',end_reason='package retired',version=version+1 WHERE id=?",act.get("id"));
+    db.audit(a,cmd,"ACTIVATION",(UUID)act.get("id"),"RETIRE","ACTIVE","RETIRED",((Number)act.get("version")).longValue()+1,m("reason","package retired"));
+   }
+   return new Reply(200,pkg(id));
   });
  }
 
