@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:06:50+00:00",
-  "mainShaInspected": "670cb123bd936fc676b659f9ce007ca94e0c1696",
+  "generatedAtUtc": "2026-11-08T03:09:46+00:00",
+  "mainShaInspected": "e8d841cfbaebe41ce6a54c0c5a43611a642f9676",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,24 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 162,
-      "title": "M38: device logout/renewal/replacement and remote-erase tracking",
-      "head": "8cab92a0a81dce8b42c2bead6cc28e70b4467580",
-      "branch": "work/claude2-m38-offline-completion-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 172,
-      "title": "M25: dispatch response, trip events, costs, utilization report",
-      "head": "eb2090a3b00a6e52036327a81d308530ce067b1b",
-      "branch": "work/claude2-m25-completion-2026-11-08",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
@@ -688,7 +671,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 53,
+      "codeSignals": 54,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/DevicePanel.tsx",
