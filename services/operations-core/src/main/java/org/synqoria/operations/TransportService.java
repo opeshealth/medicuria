@@ -122,6 +122,77 @@ public final class TransportService {
   });
  }
 
+ // ---------------------------------------------------------------- trip exceptions (delay / vehicle issue / cancellation request / escalation)
+ private static final Set<String> EXCEPTION_KINDS=Set.of("DELAY","VEHICLE_ISSUE","CANCELLATION_REQUEST","ESCALATION","OTHER");
+ public record ExceptionRequest(String kind,Integer delayMinutes,String detail,String idempotencyKey){}
+ private static String text(String v,int min,int max,String code){
+  if(v==null)throw new WorkflowViolation(code);
+  String s=v.strip();
+  if(s.length()<min||s.length()>max||s.chars().anyMatch(c->c<32))throw new WorkflowViolation(code);
+  return s;
+ }
+ /**
+  * Records an operational exception against an active trip. The assigned driver or a dispatcher raises it; it is pinned to the trip version it was
+  * raised against and never changes trip state by itself. Replays of the same idempotency key return the original exception.
+  */
+ public Map<String,Object> raiseException(OperationWorkflow.Actor a,UUID tripId,ExceptionRequest r){
+  a.require("m25:track");
+  if(r==null||r.kind()==null||!EXCEPTION_KINDS.contains(r.kind()))throw new WorkflowViolation("invalid_exception");
+  String detail=text(r.detail(),5,300,"invalid_detail");
+  if(r.idempotencyKey()==null||!r.idempotencyKey().matches("[A-Za-z0-9._:-]{8,80}"))throw new WorkflowViolation("invalid_idempotency_key");
+  if("DELAY".equals(r.kind())){if(r.delayMinutes()==null||r.delayMinutes()<1||r.delayMinutes()>1440)throw new WorkflowViolation("invalid_delay");}
+  else if(r.delayMinutes()!=null)throw new WorkflowViolation("invalid_delay");
+  return store.scoped(a,()->{
+   Trip t=trip(a,tripId);
+   if(!t.active()||!Set.of("ASSIGNED","DISPATCHED","ARRIVED","HANDED_OVER","ESCALATED").contains(t.status()))throw new WorkflowViolation("trip_not_trackable");
+   if(!a.actor().toString().equals(t.driver())&&!a.permissions().contains("m25:dispatch"))throw new WorkflowViolation("not_assigned_driver");
+   if("ESCALATION".equals(r.kind())&&!"ESCALATED".equals(t.status()))throw new WorkflowViolation("trip_not_escalated");
+   if("CANCELLATION_REQUEST".equals(r.kind())&&!Set.of("DISPATCHED","ARRIVED","ESCALATED").contains(t.status()))throw new WorkflowViolation("trip_not_cancellable_by_exception");
+   UUID id=UUID.randomUUID();
+   int n=jdbc.update("INSERT INTO synqoria_operations.transport_exceptions(exception_id,cell_id,facility_id,trip_ref,kind,delay_minutes,detail,idempotency_key,item_version,raised_by) VALUES(?,?,?,?,?,?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,trip_ref,idempotency_key) DO NOTHING",id,a.cell(),a.facility(),tripId,r.kind(),r.delayMinutes(),detail,r.idempotencyKey(),t.version(),a.actor());
+   if(n==0){
+    List<Map<String,Object>> prior=jdbc.queryForList("SELECT exception_id,kind,detail,raised_by FROM synqoria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND trip_ref=? AND idempotency_key=?",
+     a.cell(),a.facility(),tripId,r.idempotencyKey());
+    if(prior.size()==1&&r.kind().equals(prior.getFirst().get("kind"))&&detail.equals(prior.getFirst().get("detail"))&&a.actor().equals(prior.getFirst().get("raised_by")))
+     return Map.of("exceptionId",prior.getFirst().get("exception_id").toString(),"duplicate",true);
+    throw new WorkflowViolation("idempotency_key_reused");
+   }
+   audit(a,t,"EXCEPTION_RAISED",Map.of("exceptionId",id.toString(),"kind",r.kind()));
+   return Map.of("exceptionId",id.toString(),"duplicate",false);
+  });
+ }
+ /** An independent actor (never the one who raised it) resolves or dismisses an exception once. Resolving does not move the trip; the dispatcher then performs the guarded RESUME/CANCEL. */
+ public Map<String,Object> resolveException(OperationWorkflow.Actor a,UUID exceptionId,String outcome,String note){
+  a.require("m25:resolve");
+  if(exceptionId==null)throw new WorkflowViolation("invalid_reference");
+  if(!"RESOLVED".equals(outcome)&&!"DISMISSED".equals(outcome))throw new WorkflowViolation("invalid_outcome");
+  String n=text(note,5,300,"invalid_note");
+  return store.scoped(a,()->{
+   List<Map<String,Object>> ex=jdbc.queryForList("SELECT trip_ref,raised_by FROM synqoria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND exception_id=?",a.cell(),a.facility(),exceptionId);
+   if(ex.size()!=1)throw new WorkflowViolation("not_found");
+   if(a.actor().equals(ex.getFirst().get("raised_by")))throw new WorkflowViolation("maker_checker_denied");
+   Trip t=trip(a,(UUID)ex.getFirst().get("trip_ref"));
+   int ins=jdbc.update("INSERT INTO synqoria_operations.transport_exception_resolutions(exception_id,cell_id,facility_id,outcome,note,resolved_by) VALUES(?,?,?,?,?,?) ON CONFLICT(exception_id) DO NOTHING",
+    exceptionId,a.cell(),a.facility(),outcome,n,a.actor());
+   if(ins==0)throw new WorkflowViolation("already_resolved");
+   audit(a,t,"EXCEPTION_"+outcome,Map.of("exceptionId",exceptionId.toString(),"outcome",outcome));
+   return Map.of("exceptionId",exceptionId.toString(),"outcome",outcome);
+  });
+ }
+ /** Exceptions of the actor's facility, newest first. state: OPEN (unresolved), CLOSED (resolved or dismissed) or ALL. Optionally for one trip. */
+ public List<Map<String,Object>> exceptions(OperationWorkflow.Actor a,UUID tripId,String state,int limit){
+  a.require("m25:read");limit(limit,200);
+  if(state==null||!Set.of("OPEN","CLOSED","ALL").contains(state))throw new WorkflowViolation("invalid_state");
+  return store.scoped(a,()->{
+   if(tripId!=null)trip(a,tripId);
+   return jdbc.queryForList("SELECT e.exception_id,e.trip_ref,e.kind,e.delay_minutes,e.detail,e.item_version,e.raised_by,e.raised_at,r.outcome,r.note AS resolution_note,r.resolved_by,r.resolved_at "+
+    "FROM synqoria_operations.transport_exceptions e LEFT JOIN synqoria_operations.transport_exception_resolutions r ON r.exception_id=e.exception_id "+
+    "WHERE e.cell_id=? AND e.facility_id=? AND (?::uuid IS NULL OR e.trip_ref=?::uuid) AND (?='ALL' OR (?='OPEN' AND r.exception_id IS NULL) OR (?='CLOSED' AND r.exception_id IS NOT NULL)) "+
+    "ORDER BY e.raised_at DESC,e.exception_id LIMIT ?",a.cell(),a.facility(),tripId,tripId,state,state,state,limit);
+  });
+ }
+
  // ---------------------------------------------------------------- cost references (administrative only)
  public record CostRequest(Long amountMinor,String currency,String costCentreRef,String noteRef){}
  public Map<String,Object> addCost(OperationWorkflow.Actor a,UUID tripId,CostRequest r){

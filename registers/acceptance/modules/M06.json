@@ -10,6 +10,9 @@
     "M06-S04",
     "M06-S05"
   ],
+  "implementationProgress": [
+    "PR #275: M06-S01 capture form, M06-S02 quarantine queue and M06-S03 policy review components with strict fail-closed BFF routes (503 cell_not_integrated until a trusted clinical cell exists). Engineering evidence only: unit tests, no browser run, no live backend, no clinical review. No requirement is claimed verified."
+  ],
   "coverageComplete": false,
   "coverageReview": null,
   "engineeringAccepted": false,

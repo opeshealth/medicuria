@@ -10,8 +10,8 @@ const GET_ROUTES = [
 const POST_ROUTES = [
  "code-systems", `code-systems/${uuid}/imports`, "mappings", `mappings/${uuid}/decision`,
  "formulary", `formulary/${uuid}/(?:update|submit|withdraw|decision)`,
- "packages", `packages/${uuid}/(?:validate|submit|review|evaluate)`, `approvals/${uuid}/revoke`,
- "activations", `activations/${uuid}/rollback`
+ "packages", `packages/${uuid}/(?:validate|submit|review|evaluate|retire)`, `approvals/${uuid}/revoke`,
+ "activations", "activations/expiry-sweep", `activations/${uuid}/rollback`
 ].map(re);
 export function isAllowed(method: string, path: string): boolean {
  if (method === "GET") return GET_ROUTES.some(r => r.test(path));

@@ -26,8 +26,8 @@ public class AuditApi{
  }
  @GetMapping("/events")
  public ResponseEntity<List<Map<String,Object>>> events(@AuthenticationPrincipal Jwt jwt,
-    @RequestParam(defaultValue="25")int limit){
-  return ok(store.list(actor(jwt),"evidence_events",limit));
+    @RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){
+  return ok(store.list(actor(jwt),"evidence_events",limit,offset));
  }
  @GetMapping("/events/{id}")
  public ResponseEntity<Map<String,Object>> event(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
@@ -50,8 +50,8 @@ public class AuditApi{
  }
  @GetMapping("/exports")
  public ResponseEntity<List<Map<String,Object>>> exports(@AuthenticationPrincipal Jwt jwt,
-    @RequestParam(defaultValue="25")int limit){
-  return ok(store.list(actor(jwt),"export_requests",limit));
+    @RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){
+  return ok(store.list(actor(jwt),"export_requests",limit,offset));
  }
  @PostMapping("/exports")
  public ResponseEntity<Object> requestExport(@AuthenticationPrincipal Jwt jwt,
@@ -71,8 +71,9 @@ public class AuditApi{
  }
  @GetMapping("/subjects/{id}/provenance")
  public ResponseEntity<List<Map<String,Object>>> provenance(@AuthenticationPrincipal Jwt jwt,
-    @PathVariable UUID id,@RequestParam(defaultValue="25")int limit){
-  return ok(store.provenance(actor(jwt),id,limit));
+    @PathVariable UUID id,@RequestParam(defaultValue="25")int limit,
+    @RequestParam(defaultValue="0")int offset){
+  return ok(store.provenance(actor(jwt),id,limit,offset));
  }
  public record RescindBody(String reason){}
  @PostMapping("/retention/holds")
@@ -89,13 +90,13 @@ public class AuditApi{
  }
  @GetMapping("/retention/holds")
  public ResponseEntity<List<Map<String,Object>>> holds(@AuthenticationPrincipal Jwt jwt,
-    @RequestParam(defaultValue="25")int limit){
-  return ok(store.list(actor(jwt),"retention_holds",limit));
+    @RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){
+  return ok(store.list(actor(jwt),"retention_holds",limit,offset));
  }
  @GetMapping("/retention/reviews")
  public ResponseEntity<List<Map<String,Object>>> retention(@AuthenticationPrincipal Jwt jwt,
-    @RequestParam(defaultValue="25")int limit){
-  return ok(store.list(actor(jwt),"retention_reviews",limit));
+    @RequestParam(defaultValue="25")int limit,@RequestParam(defaultValue="0")int offset){
+  return ok(store.list(actor(jwt),"retention_reviews",limit,offset));
  }
  @PostMapping("/retention/reviews")
  public ResponseEntity<Object> requestRetention(@AuthenticationPrincipal Jwt jwt,

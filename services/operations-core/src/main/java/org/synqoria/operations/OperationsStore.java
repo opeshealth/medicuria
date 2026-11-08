@@ -297,6 +297,7 @@ public final class OperationsStore {
    }
    OperationWorkflow.Item item=getLocked("M22",stockItem,true);
    if(!"STOCK_ITEM".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
+   org.synqoria.operations.domain.StockClassGuard.check(item.fields(),false);
    if(item.version()!=req.expectedVersion())throw new WorkflowViolation("stale_version");
    if(movement==StockLedger.Movement.RESERVE||movement==StockLedger.Movement.ISSUE){
     if(!Set.of("AVAILABLE","RESERVED").contains(item.status()))

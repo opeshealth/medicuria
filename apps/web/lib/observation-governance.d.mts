@@ -1,0 +1,11 @@
+type Opt={env?:Record<string,string|undefined>;fetcher?:typeof fetch};
+export const POLICY_KINDS:readonly string[];
+export const POLICY_ACTIONS:Readonly<Record<string,{cap:string;optional:string[];required:string[]}>>;
+export function parsePolicyProposal(v:unknown):Readonly<Record<string,string|number>>|null;
+export function parsePolicyDecision(action:string,v:unknown):Readonly<{note?:string}>|null;
+export function parseResolution(v:unknown):Readonly<{release:boolean;resolutionCode:string}>|null;
+export function listPolicies(r:Request,o?:Opt):Promise<Response>;
+export function proposePolicy(r:Request,o?:Opt):Promise<Response>;
+export function decidePolicy(r:Request,policyId:string,action:string,o?:Opt):Promise<Response>;
+export function listQuarantine(r:Request,o?:Opt):Promise<Response>;
+export function resolveQuarantine(r:Request,quarantineId:string,o?:Opt):Promise<Response>;
