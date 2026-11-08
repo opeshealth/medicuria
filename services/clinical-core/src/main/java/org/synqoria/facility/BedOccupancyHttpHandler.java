@@ -26,9 +26,13 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
- private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;
+ private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;
+ /** Historical constructor: bed exclusivity only (no ward privilege / consent / encounter-binding checks). Production wiring should use the guarded one. */
  public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){
-  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
+  this(bearer,connections,clock,BedOccupancyJdbc.PlacementGuard.NONE);
+ }
+ public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,BedOccupancyJdbc.PlacementGuard guard){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.guard=Objects.requireNonNull(guard);
  }
  private static String json(String s){
   if(s==null)return "null";StringBuilder b=new StringBuilder("\"");
@@ -48,8 +52,8 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static void allow(Map<String,Object> b,String... keys){if(!Set.of(keys).equals(b.keySet()))throw new IllegalArgumentException("fields");}
  private static int statusFor(String code){
   return switch(code){
-   case "permission_denied"->403;case "not_found"->404;
-   case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_out_of_service","ward_closed","not_placed","same_bed","no_change"->409;
+   case "permission_denied","ward_privilege_required"->403;case "not_found"->404;
+   case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation"->422;
    default->503;
   };
@@ -91,7 +95,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new BedOccupancyJdbc(connections.forActor(a));
+   var svc=new BedOccupancyJdbc(connections.forActor(a),guard);
    try{
     switch(kind){
      case "occupancy"->send(x,200,"{\"wards\":"+render(svc.occupancy(a))+"}",rid);
