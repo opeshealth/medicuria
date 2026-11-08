@@ -18,9 +18,10 @@ public class Api {
  private final ProductionService production;
  private final DeliveryService delivery;
  private final WorklistService worklist;
+ private final PrintService printing;
 
- public Api(Clock clock,OrderService orders,ProductionService production,DeliveryService delivery,WorklistService worklist){
-  this.clock=clock;this.orders=orders;this.production=production;this.delivery=delivery;this.worklist=worklist;
+ public Api(Clock clock,OrderService orders,ProductionService production,DeliveryService delivery,WorklistService worklist,PrintService printing){
+  this.clock=clock;this.orders=orders;this.production=production;this.delivery=delivery;this.worklist=worklist;this.printing=printing;
  }
  private Actor actor(Jwt jwt){return org.synqoria.nutrition.Platform.actorFrom(jwt,clock.instant());}
  private static UUID key(String header){
@@ -153,4 +154,18 @@ public class Api {
  @PostMapping("/incidents/{id}/resolve")
  public ResponseEntity<Object> resolve(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String k,
    @RequestBody DeliveryService.ResolveRequest b,@AuthenticationPrincipal Jwt jwt){return out(delivery.resolve(actor(jwt),key(k),id,req(b)));}
+ // ----------------------------------------------------------------- persisted expiry sweep (scheduler / operations identity)
+ @PostMapping("/orders/expiry-sweep")
+ public ResponseEntity<Object> expirySweep(@RequestHeader(value="Idempotency-Key",required=false)String k,
+   @RequestBody(required=false) OrderService.SweepRequest b,@AuthenticationPrincipal Jwt jwt){return out(orders.expireDue(actor(jwt),key(k),b));}
+
+ // ----------------------------------------------------------------- print data models (data only; the issuance gate stays authoritative)
+ @GetMapping("/print/orders/{id}")
+ public ResponseEntity<Map<String,Object>> printOrder(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){
+  return ok(printing.dietOrder(actor(jwt),id));
+ }
+ @GetMapping("/print/trays/{id}")
+ public ResponseEntity<Map<String,Object>> printTray(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){
+  return ok(printing.trayVerification(actor(jwt),id));
+ }
 }
