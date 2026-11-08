@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:02:55+00:00",
-  "mainShaInspected": "1285e89cb95682d7237a1ec1d7197221e2ee9642",
+  "generatedAtUtc": "2026-11-08T09:09:22+00:00",
+  "mainShaInspected": "2651ed94745263f1e7e33963ba6b5f21efc04f7f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 8
   },
   "activeWork": {
     "claude": {
@@ -245,8 +245,48 @@
     {
       "number": 283,
       "title": "fix(web): invalid UTF-8 byte in OperationsWorkbench.tsx breaks the web build",
-      "head": "e02094d4210e7aef84c94391c1bc21589f6eba4e",
+      "head": "958c2d851ca32a2d0177999dbfe072faef2a4911",
       "branch": "work/fix-workbench-utf8-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 284,
+      "title": "M15: blood bank and transfusion build (V090)",
+      "head": "f4664583097ccc648338b4a67aac40df840510c6",
+      "branch": "work/claude3-m15-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 286,
+      "title": "M36: device, analyzer and bedside gateway integration (V140, Issue #71 gated)",
+      "head": "6936b8b7965cc763cd5b9f5eca8617e405a0ff15",
+      "branch": "work/claude3-m36-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 287,
+      "title": "M20 Insurance, payer authorization and claims: gated build (DO NOT MERGE before Issue #71 review)",
+      "head": "20d19a0939501eaf6131ad1904681124af19fa22",
+      "branch": "work/claude3-m20-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 288,
+      "title": "M14: surgery, theatre, anaesthesia and recovery (S01-S06) - built at product owner direction, Issue #71 review pending",
+      "head": "57508a4ded926bb0be1c3072790474c49c7e6cc0",
+      "branch": "work/claude3-m14-build-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 289,
+      "title": "fix(web): UTF-8 re-encode of OperationsWorkbench.tsx (build break from #273), workbench h1, privacy CSS purity",
+      "head": "214e434c9ae95b69ac0b72672e877a847e1dd14f",
+      "branch": "w8/ops-workbench-h1",
       "base": "main",
       "draft": false
     }
