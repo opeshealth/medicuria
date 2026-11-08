@@ -30,5 +30,16 @@ jobs:
         run: python3 tools/verify_module_acceptance.py
       - name: Check derived acceptance status for drift
         run: python3 tools/refresh_acceptance_status.py --check
+      - name: Audit current-commit module source presence (never a readiness claim)
+        run: |
+          python3 tools/audit_acceptance_source_presence.py --self-test
+          python3 tools/audit_acceptance_source_presence.py --out evidence/acceptance/source-presence.json
+      - name: Preserve module source attribution for independent reviewers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synqoria-source-presence-evidence
+          path: evidence/acceptance/source-presence.json
+          if-no-files-found: warn
       - name: Negative tests for unsupported acceptance claims
         run: python3 tools/verify_module_acceptance.py --self-test
