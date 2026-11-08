@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
+import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 
 type CaseView={
  caseId:string;decedentRef:string;originatingUnitRef:string;belongingsSealRef:string;
@@ -110,7 +111,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){
  const screen=screenId as Screen;
- const [language,setLanguage]=useState<"en"|"fr">("en");
+ const {lang:language,change:setLanguage}=useOpsLang();
  const [state,setState]=useState<State>("loading");
  const [records,setRecords]=useState<CaseView[]>([]);
  const [selectedId,setSelectedId]=useState("");
@@ -237,8 +238,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     </p>
    </div>
    <div className={styles.controls}>
-    <button type="button" onClick={()=>setLanguage(v=>v==="en"?"fr":"en")}
-     className={styles.quiet}>{language==="en"?"Français":"English"}</button>
+    <OpsLangSwitch lang={language} change={setLanguage}/>
     <button type="button" onClick={()=>load().catch(err=>setNotice(message(err)))}
      disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
    </div>
