@@ -15,6 +15,9 @@
   "engineeringAccepted": false,
   "productionAuthorized": false,
   "requiredIndependentAuthorization": false,
+  "implementationProgress": [
+    "2026-11-08 UI follow-up to #270: EN/FR stockClass selector and localized m22_* refusal messages on the M22 workbench; class list shared via apps/web/lib/m22-stock-classes.json with a parity test against StockClassGuard.java. Local node tests and tsc only; no browser or hosted evidence; all requirement statuses remain unverified."
+  ],
   "requirements": [
     {
       "id": "M22-LIFECYCLE",
