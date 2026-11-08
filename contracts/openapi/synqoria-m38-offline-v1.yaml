@@ -177,6 +177,151 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Revoke'
+  /devices/{id}/session-renewal:
+    post:
+      operationId: deviceRenew
+      summary: Device renew
+      description: Requires `m38:device_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:device_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Renew'
+  /devices/{id}/logout:
+    post:
+      operationId: deviceLogout
+      summary: Device logout
+      description: Requires `m38:sync_submit`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:sync_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /devices/{id}/replacement:
+    post:
+      operationId: deviceReplace
+      summary: Device replace
+      description: Requires `m38:device_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:device_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Replace'
+  /devices/{id}/erase-confirmation:
+    post:
+      operationId: deviceErase
+      summary: Device erase
+      description: Requires `m38:sync_submit`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:sync_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /devices/pending-erasures:
+    get:
+      operationId: pendingErasures
+      summary: Pending erasures
+      description: Requires `m38:sync_read`.
+      x-permission: m38:sync_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /devices/{id}/cursor:
     get:
       operationId: deviceCursor
@@ -1001,6 +1146,40 @@ components:
       required:
       - expectedVersion
       - expectedHeadVersion
+    Renew:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        sessionMinutes:
+          type: integer
+      required:
+      - expectedVersion
+      - sessionMinutes
+    Replace:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        newDeviceKey:
+          type: string
+        newUser:
+          type: string
+          format: uuid
+        label:
+          type: string
+        sessionMinutes:
+          type: integer
+        queueLimit:
+          type: integer
+        reason:
+          type: string
+      required:
+      - expectedVersion
+      - sessionMinutes
+      - queueLimit
     Propose:
       type: object
       additionalProperties: false
