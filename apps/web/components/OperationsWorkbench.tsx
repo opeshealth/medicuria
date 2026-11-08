@@ -219,7 +219,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      <option value="">Select a class / Choisir une classe</option>
      {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{c.en} / {c.fr}</option>)}
     </select>
-    <small id={id+"-hint"} className={styles.caption}>Non-medication stores only. / Magasins non m�dicaux uniquement.</small>
+    <small id={id+"-hint"} className={styles.caption}>Non-medication stores only. / Magasins non médicaux uniquement.</small>
    </label>;
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
@@ -237,7 +237,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   <div className={styles.opsHeader}>
    <div>
     <p className={styles.eyebrow}>{moduleId} · {screenId}</p>
-    <h2 id="workbench-heading">{name}</h2>
+    <h1 id="workbench-heading">{name}</h1>
     <p lang="fr" className={styles.fr}>{nameFr}</p>
     <p className={styles.caption}>Canonical action: {action}. Required information: {inputGroups}.</p>
     <p className={styles.caption}>Workflow gate: {flow.safety.replaceAll("_"," ")}. Server-side role and independent evidence controls apply.</p>

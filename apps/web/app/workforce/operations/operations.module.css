@@ -29,7 +29,7 @@
 .opsWorkbench{margin-top:24px;max-width:1320px;min-width:0}
 .opsHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .opsHeader>div:first-child{flex:1 1 300px;min-width:0}
-.opsHeader h2{font-size:clamp(21px,3vw,28px);line-height:1.25}
+.opsHeader h1,.opsHeader h2{font-size:clamp(21px,3vw,28px);line-height:1.25}
 .opsHeader p{max-width:85ch}
 .opsToolbar{display:flex;gap:8px;flex-wrap:wrap}
 .opsToolbar button,.opsWorkbench button{cursor:pointer;min-height:44px}
