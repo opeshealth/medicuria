@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:09:22+00:00",
-  "mainShaInspected": "2651ed94745263f1e7e33963ba6b5f21efc04f7f",
+  "generatedAtUtc": "2026-11-08T09:16:59+00:00",
+  "mainShaInspected": "0350d84ac285208207a8baf019ff7b9e55d311c2",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 8
+    "openPrs": 7
   },
   "activeWork": {
     "claude": {
@@ -243,14 +243,6 @@
       "draft": false
     },
     {
-      "number": 283,
-      "title": "fix(web): invalid UTF-8 byte in OperationsWorkbench.tsx breaks the web build",
-      "head": "958c2d851ca32a2d0177999dbfe072faef2a4911",
-      "branch": "work/fix-workbench-utf8-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 284,
       "title": "M15: blood bank and transfusion build (V090)",
       "head": "f4664583097ccc648338b4a67aac40df840510c6",
@@ -283,10 +275,10 @@
       "draft": false
     },
     {
-      "number": 289,
-      "title": "fix(web): UTF-8 re-encode of OperationsWorkbench.tsx (build break from #273), workbench h1, privacy CSS purity",
-      "head": "214e434c9ae95b69ac0b72672e877a847e1dd14f",
-      "branch": "w8/ops-workbench-h1",
+      "number": 290,
+      "title": "M19: charges, invoices, cashier and payment reconciliation (built at product owner's direction; Issue #71 review pending)",
+      "head": "b8e508d602a3af30b3d90a930a36186f68eee59e",
+      "branch": "work/claude3-m19-build-2026-11-08",
       "base": "main",
       "draft": false
     }
