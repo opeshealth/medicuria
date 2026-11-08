@@ -24,6 +24,12 @@ public final class ProcurementGovernanceApi {
  public Map<String,Object> setPolicy(@RequestBody ProcurementGovernanceService.PolicyRequest request,@AuthenticationPrincipal Jwt jwt){
   return service.setPolicy(admission.requireAuthoritativeGrant(jwt),request);
  }
+ @PostMapping("/policy/{version}/activate")
+ @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> activatePolicy(@PathVariable int version,@RequestBody ProcurementGovernanceService.ActivationRequest request,
+   @AuthenticationPrincipal Jwt jwt){
+  return service.activatePolicy(admission.requireAuthoritativeGrant(jwt),version,request);
+ }
  @GetMapping("/{itemId}/quotation-comparison")
  public Map<String,Object> compare(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){
   return service.compare(admission.requireAuthoritativeGrant(jwt),itemId);

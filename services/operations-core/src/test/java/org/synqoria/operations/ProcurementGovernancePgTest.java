@@ -42,6 +42,14 @@ final class ProcurementGovernancePgTest {
  private OperationWorkflow.Actor officer(){return actor(officer,cell,facility,"m21:create","m21:submit","m21:order","m21:receive","m21:close","m21:read");}
  private OperationWorkflow.Actor approver(){return actor(approver,cell,facility,"m21:qualify","m21:approve","m21:match","m21:read");}
  private OperationWorkflow.Actor configurer(){return actor(admin,cell,facility,"m21:configure","m21:read");}
+ private final UUID checker=UUID.randomUUID();
+ private OperationWorkflow.Actor checker(){return actor(checker,cell,facility,"m21:configure","m21:read");}
+ /** maker proposes, a different checker activates. */
+ private void setActive(ProcurementGovernanceService g,Integer min,String reason){
+  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(min,reason,UUID.randomUUID()));
+  int v=((Number)((List<Map<String,Object>>)g.policy(configurer()).get("versions")).getFirst().get("version")).intValue();
+  g.activatePolicy(checker(),v,new ProcurementGovernanceService.ActivationRequest("Synthetic activation",UUID.randomUUID()));
+ }
  private OperationWorkflow.Actor foreign(String...perms){return actor(officer,UUID.randomUUID(),UUID.randomUUID(),perms);}
  private static Map<String,Object> data(Object...kv){
   Map<String,Object> m=new LinkedHashMap<>();
@@ -95,42 +103,92 @@ final class ProcurementGovernancePgTest {
   return admin().queryForObject("SELECT count(*) FROM synqoria_operations."+table+" WHERE cell_id=? AND facility_id=?",Long.class,cell,facility);
  }
 
- @Test void policyIsGovernedConfigurationEmptyMeansNotEnforcedAndIsVersionedAppendOnly() throws Exception{
+ @Test void policyIsMakerCheckerEmptyMeansNotEnforcedAndImmutableWithAuditTrail() throws Exception{
   ready();var s=store();var g=new ProcurementGovernanceService(s,new JdbcTemplate(ds),new ProcurementService(s,new JdbcTemplate(ds)));
   var v0=g.policy(configurer());
   assertNull(v0.get("minQuotes"));assertEquals(Boolean.FALSE,v0.get("minQuotesEnforced"));
-  assertTrue(((List<?>)v0.get("history")).isEmpty());
+  assertTrue(((List<?>)v0.get("versions")).isEmpty());
   denied("capability_denied",()->g.setPolicy(officer(),new ProcurementGovernanceService.PolicyRequest(2,"x",UUID.randomUUID())));
   denied("capability_denied",()->g.setPolicy(approver(),new ProcurementGovernanceService.PolicyRequest(2,"x",UUID.randomUUID())));
   denied("invalid_policy",()->g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(0,"reason",UUID.randomUUID())));
   denied("invalid_policy",()->g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(21,"reason",UUID.randomUUID())));
   denied("invalid_policy",()->g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(2,"  ",UUID.randomUUID())));
   denied("invalid_policy",()->g.setPolicy(configurer(),null));
+  // maker proposes: nothing changes yet
   var r1=new ProcurementGovernanceService.PolicyRequest(2,"Synthetic test policy",UUID.randomUUID());
-  var v1=g.setPolicy(configurer(),r1);
-  assertEquals(2,v1.get("minQuotes"));assertEquals(Boolean.TRUE,v1.get("minQuotesEnforced"));
-  assertEquals(1,((List<?>)g.setPolicy(configurer(),r1).get("history")).size()); // replay is idempotent
-  var v2=g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(null,"Synthetic: clear policy",UUID.randomUUID()));
-  assertNull(v2.get("minQuotes"));assertEquals(2,((List<?>)v2.get("history")).size());
-  // tenant isolation: another cell/facility sees no policy
+  var proposed=g.setPolicy(configurer(),r1);
+  assertNull(proposed.get("minQuotes"));assertEquals(Boolean.FALSE,proposed.get("minQuotesEnforced"));
+  assertEquals(1,((List<?>)g.setPolicy(configurer(),r1).get("versions")).size()); // replay idempotent
+  // maker cannot activate own proposal (service), nor wrong role, nor unknown version
+  var act=new ProcurementGovernanceService.ActivationRequest("Synthetic activation",UUID.randomUUID());
+  denied("maker_checker_denied",()->g.activatePolicy(configurer(),1,act));
+  denied("capability_denied",()->g.activatePolicy(officer(),1,act));
+  denied("not_found",()->g.activatePolicy(checker(),9,act));
+  denied("invalid_policy",()->g.activatePolicy(checker(),1,new ProcurementGovernanceService.ActivationRequest(" ",null)));
+  denied("not_found",()->g.activatePolicy(actor(checker,UUID.randomUUID(),UUID.randomUUID(),"m21:configure"),1,act)); // cross-scope
+  var v1=g.activatePolicy(checker(),1,act);
+  assertEquals(2,v1.get("minQuotes"));assertEquals(1,v1.get("activeVersion"));assertEquals(Boolean.TRUE,v1.get("minQuotesEnforced"));
+  assertEquals(2,((List<?>)g.activatePolicy(checker(),1,act).get("audit")).size()); // replay writes no extra audit
+  denied("policy_already_activated",()->g.activatePolicy(actor(UUID.randomUUID(),cell,facility,"m21:configure"),1,act));
+  // clearing = another maker-checked version; empty means not enforced again
+  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(null,"Synthetic: clear policy",UUID.randomUUID()));
+  var v2=g.activatePolicy(checker(),2,act);
+  assertNull(v2.get("minQuotes"));assertEquals(2,v2.get("activeVersion"));
+  denied("policy_already_activated",()->g.activatePolicy(actor(UUID.randomUUID(),cell,facility,"m21:configure"),1,act));
+  // audit trail: actor, reason, version, for both steps
+  var audit=(List<Map<String,Object>>)v2.get("audit");
+  assertEquals(4,audit.size());
+  assertTrue(audit.stream().anyMatch(a->"PROPOSED".equals(a.get("event"))&&a.get("actor_id").equals(admin)&&Integer.valueOf(1).equals(a.get("version"))&&"Synthetic test policy".equals(a.get("reason"))));
+  assertTrue(audit.stream().anyMatch(a->"ACTIVATED".equals(a.get("event"))&&a.get("actor_id").equals(checker)&&Integer.valueOf(2).equals(a.get("version"))&&"Synthetic activation".equals(a.get("reason"))));
+  // tenant isolation
   assertNull(g.policy(foreign("m21:read")).get("minQuotes"));
-  assertTrue(((List<?>)g.policy(foreign("m21:read")).get("history")).isEmpty());
-  // direct SQL as the restricted runtime role: append-only and scope-bound
-  assertEquals("42501",assertThrows(SQLException.class,()->{
-   try(Connection k=runtimeConn(cell,facility);PreparedStatement p=k.prepareStatement("UPDATE synqoria_operations.procurement_policy SET min_quotes=1")){p.executeUpdate();}
-  }).getSQLState());
-  assertEquals("42501",assertThrows(SQLException.class,()->{
-   try(Connection k=runtimeConn(cell,facility);PreparedStatement p=k.prepareStatement("DELETE FROM synqoria_operations.procurement_policy")){p.executeUpdate();}
-  }).getSQLState());
-  try(Connection k=runtimeConn(null,null);PreparedStatement p=k.prepareStatement("SELECT count(*) FROM synqoria_operations.procurement_policy");ResultSet rs=p.executeQuery()){
-   rs.next();assertEquals(0L,rs.getLong(1)); // no scope set -> RLS hides every row
+  assertTrue(((List<?>)g.policy(foreign("m21:read")).get("versions")).isEmpty());
+  assertTrue(((List<?>)g.policy(foreign("m21:read")).get("audit")).isEmpty());
+
+  // ---- direct SQL as the restricted runtime role ----
+  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(3,"Synthetic v3",UUID.randomUUID()));
+  UUID p3=admin().queryForObject("SELECT policy_id FROM synqoria_operations.procurement_policy WHERE cell_id=? AND version=3",UUID.class,cell);
+  // DB maker-checker: proposer cannot activate even bypassing the service
+  var mc=assertThrows(SQLException.class,()->sql(cell,facility,"INSERT INTO synqoria_operations.procurement_policy_activations(policy_id,cell_id,facility_id,version,activated_by,reason) VALUES(?,?,?,3,?,'x')",p3,cell,facility,admin));
+  assertEquals("23514",mc.getSQLState());assertTrue(mc.getMessage().contains("m21_policy_maker_checker"));
+  // a different actor may (positive control), and it writes the audit row in the same statement transaction
+  long before=admin().queryForObject("SELECT count(*) FROM synqoria_operations.procurement_policy_audit WHERE cell_id=?",Long.class,cell);
+  sql(cell,facility,"INSERT INTO synqoria_operations.procurement_policy_activations(policy_id,cell_id,facility_id,version,activated_by,reason) VALUES(?,?,?,3,?,'direct')",p3,cell,facility,checker);
+  assertEquals(before+1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.procurement_policy_audit WHERE cell_id=?",Long.class,cell));
+  // activated versions are immutable and cannot be deleted; same for proposals and audit rows
+  for(String stmt:List.of("UPDATE synqoria_operations.procurement_policy SET min_quotes=9","DELETE FROM synqoria_operations.procurement_policy",
+    "UPDATE synqoria_operations.procurement_policy_activations SET reason='y'","DELETE FROM synqoria_operations.procurement_policy_activations",
+    "UPDATE synqoria_operations.procurement_policy_audit SET reason='y'","DELETE FROM synqoria_operations.procurement_policy_audit"))
+   assertEquals("42501",assertThrows(SQLException.class,()->sql(cell,facility,stmt)).getSQLState(),stmt);
+  // not even the table owner can rewrite them (immutability trigger)
+  assertTrue(assertThrows(Exception.class,()->admin().update("UPDATE synqoria_operations.procurement_policy SET min_quotes=9 WHERE cell_id=?",cell)).getMessage().contains("m21_policy_immutable"));
+  assertTrue(assertThrows(Exception.class,()->admin().update("DELETE FROM synqoria_operations.procurement_policy_audit WHERE cell_id=?",cell)).getMessage().contains("m21_policy_immutable"));
+  // activations move forward only (an older proposal cannot be activated after a newer one)
+  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(4,"Synthetic v4",UUID.randomUUID()));
+  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(5,"Synthetic v5",UUID.randomUUID()));
+  UUID p4=admin().queryForObject("SELECT policy_id FROM synqoria_operations.procurement_policy WHERE cell_id=? AND version=4",UUID.class,cell);
+  UUID p5=admin().queryForObject("SELECT policy_id FROM synqoria_operations.procurement_policy WHERE cell_id=? AND version=5",UUID.class,cell);
+  sql(cell,facility,"INSERT INTO synqoria_operations.procurement_policy_activations(policy_id,cell_id,facility_id,version,activated_by,reason) VALUES(?,?,?,5,?,'v5')",p5,cell,facility,checker);
+  var order=assertThrows(SQLException.class,()->sql(cell,facility,"INSERT INTO synqoria_operations.procurement_policy_activations(policy_id,cell_id,facility_id,version,activated_by,reason) VALUES(?,?,?,4,?,'old')",p4,cell,facility,checker));
+  assertEquals("23514",order.getSQLState());assertTrue(order.getMessage().contains("m21_policy_version_order"),order.getMessage());
+  denied("policy_version_superseded",()->g.activatePolicy(checker(),4,act));
+  // no scope -> no rows; forged scope -> RLS WITH CHECK refuses
+  try(Connection k=runtimeConn(null,null)){
+   for(String t:List.of("procurement_policy","procurement_policy_activations","procurement_policy_audit"))
+    try(PreparedStatement q=k.prepareStatement("SELECT count(*) FROM synqoria_operations."+t);ResultSet rs=q.executeQuery()){rs.next();assertEquals(0L,rs.getLong(1),t);}
   }
-  var forged=assertThrows(SQLException.class,()->{
-   try(Connection k=runtimeConn(UUID.randomUUID(),UUID.randomUUID());PreparedStatement p=k.prepareStatement(
-    "INSERT INTO synqoria_operations.procurement_policy(policy_id,cell_id,facility_id,version,min_quotes,reason,set_by) VALUES(?,?,?,99,1,'x',?)")){
-    p.setObject(1,UUID.randomUUID());p.setObject(2,cell);p.setObject(3,facility);p.setObject(4,admin);p.executeUpdate();}
-  });
-  assertEquals("42501",forged.getSQLState()); // RLS WITH CHECK rejects writing into another scope
+  assertEquals("42501",assertThrows(SQLException.class,()->sql(UUID.randomUUID(),UUID.randomUUID(),
+   "INSERT INTO synqoria_operations.procurement_policy(policy_id,cell_id,facility_id,version,min_quotes,reason,set_by) VALUES(?,?,?,99,1,'x',?)",
+   UUID.randomUUID(),cell,facility,admin)).getSQLState());
+  assertEquals("42501",assertThrows(SQLException.class,()->sql(UUID.randomUUID(),UUID.randomUUID(),
+   "INSERT INTO synqoria_operations.procurement_policy_audit(audit_id,cell_id,facility_id,policy_id,version,event,reason,actor_id) VALUES(?,?,?,?,1,'ACTIVATED','forged',?)",
+   UUID.randomUUID(),cell,facility,UUID.randomUUID(),admin)).getSQLState());
+ }
+ private void sql(UUID c,UUID f,String statement,Object...args) throws SQLException{
+  try(Connection k=runtimeConn(c,f);PreparedStatement q=k.prepareStatement(statement)){
+   for(int i=0;i<args.length;i++)q.setObject(i+1,args[i]);
+   q.executeUpdate();
+  }
  }
 
  @Test void minimumQuotationPolicyIsEnforcedAtOrderOnlyWhenConfigured(){
@@ -143,7 +201,7 @@ final class ProcurementGovernancePgTest {
   var free=approved(s,p,sup,centre);
   assertEquals("ORDERED",next(s,free,"ORDER",officer(),Map.of("purchaseRef",ref("PO"))).status());
   // configured: 2 comparable quotations needed
-  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(2,"Synthetic policy for test",UUID.randomUUID()));
+  setActive(g,2,"Synthetic policy for test");
   var r=approved(s,p,sup,centre);
   denied("insufficient_quotations",()->next(s,r,"ORDER",officer(),Map.of("purchaseRef",ref("PO"))));
   x.recordQuotation(officer(),r.id(),new ProcurementExtService.QuotationRequest(sup.id(),ref("Q"),1000,"XAF",valid,UUID.randomUUID()));
@@ -164,7 +222,7 @@ final class ProcurementGovernancePgTest {
   assertEquals("APPROVER_DECISION_NOT_AUTOMATED",cmp.get("awardDecision"));
   assertEquals("ORDERED",next(s,r,"ORDER",officer(),Map.of("purchaseRef",ref("PO"))).status());
   // clearing the policy turns the rule off again (governed, versioned, reversible)
-  g.setPolicy(configurer(),new ProcurementGovernanceService.PolicyRequest(null,"Synthetic: clear",UUID.randomUUID()));
+  setActive(g,null,"Synthetic: clear");
   var again=approved(s,p,sup,centre);
   assertEquals("ORDERED",next(s,again,"ORDER",officer(),Map.of("purchaseRef",ref("PO"))).status());
  }

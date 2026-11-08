@@ -32,7 +32,7 @@ class ProcurementGovernanceOpenApiParity(unittest.TestCase):
         doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
         actual = {(m, p) for p, ops in doc["paths"].items() for m in ops}
         self.assertEqual(java_routes(), actual)
-        self.assertEqual(9, len(actual))
+        self.assertEqual(10, len(actual))
 
     def test_security_and_overstatement_guards(self):
         doc = json.loads(CONTRACT.read_text(encoding="utf-8"))
@@ -69,7 +69,10 @@ class ProcurementGovernanceOpenApiParity(unittest.TestCase):
             self.assertRegex(code, r"FORCE ROW LEVEL SECURITY")
             self.assertNotRegex(code, r"(?i)\bDROP\s+TABLE\b|\bALTER\s+ROLE\b|GRANT\s+(UPDATE|DELETE|ALL)")
             self.assertRegex(code, r"GRANT SELECT,INSERT ON")
+        self.assertIn("policy/{version}/activate", CONTRACT.read_text(encoding="utf-8"))
         policy = (MIGRATIONS / "V023__m21_procurement_policy_minimum_quotations.sql").read_text(encoding="utf-8")
+        for needle in ("m21_policy_maker_checker", "m21_policy_immutable", "procurement_policy_audit", "m21_policy_audit_activated"):
+            self.assertIn(needle, policy)
         self.assertNotRegex(re.sub(r"--[^\n]*", "", policy), r"(?i)DEFAULT\s+\d")  # no shipped policy value
 
 

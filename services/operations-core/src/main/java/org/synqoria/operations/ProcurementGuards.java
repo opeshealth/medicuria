@@ -74,13 +74,14 @@ final class ProcurementGuards {
   if(ok==null||ok!=1)throw new WorkflowViolation("quotation_mismatch");
  }
  /**
-  * Hospital policy (governed configuration, V023): when a minimum quotation count is configured for the
+  * Hospital policy (governed configuration, V023; only an ACTIVATED version counts): when a minimum quotation count is configured for the
   * facility, at least that many distinct, unexpired quotations in the requisition currency must exist before
   * ORDER. No configured value (no row, or min_quotes NULL) means the rule is NOT enforced; no default exists.
   */
  static void requireMinimumQuotations(JdbcTemplate jdbc,OperationWorkflow.Item item){
-  var policy=jdbc.queryForList("SELECT min_quotes FROM synqoria_operations.procurement_policy "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",item.cell(),item.facility());
+  var policy=jdbc.queryForList("SELECT p.min_quotes FROM synqoria_operations.procurement_policy p JOIN synqoria_operations.procurement_policy_activations a "+
+   "ON a.policy_id=p.policy_id AND a.cell_id=p.cell_id AND a.facility_id=p.facility_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.version DESC LIMIT 1",item.cell(),item.facility());
   if(policy.isEmpty()||policy.getFirst().get("min_quotes")==null)return;
   int min=((Number)policy.getFirst().get("min_quotes")).intValue();
   Long have=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.procurement_quotations "+

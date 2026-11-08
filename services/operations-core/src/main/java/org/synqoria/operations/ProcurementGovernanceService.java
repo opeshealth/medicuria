@@ -37,22 +37,31 @@ public final class ProcurementGovernanceService {
   try{return LocalDate.parse(s);}catch(RuntimeException e){throw new WorkflowViolation("invalid_date");}
  }
 
- // ---- governed policy -------------------------------------------------------------------------
+ // ---- governed policy (maker-checker) ----------------------------------------------------------
+ private static final String EFFECTIVE="SELECT p.version,p.min_quotes FROM synqoria_operations.procurement_policy p "+
+  "JOIN synqoria_operations.procurement_policy_activations a ON a.policy_id=p.policy_id AND a.cell_id=p.cell_id "+
+  "AND a.facility_id=p.facility_id WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.version DESC LIMIT 1";
  public Map<String,Object> policy(OperationWorkflow.Actor actor){
   actor.require("m21:read");
   return store.scoped(actor,()->policyView(actor));
  }
  private Map<String,Object> policyView(OperationWorkflow.Actor a){
-  var rows=jdbc.queryForList("SELECT version,min_quotes,reason,set_by,set_at FROM synqoria_operations.procurement_policy "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 50",a.cell(),a.facility());
+  var eff=jdbc.queryForList(EFFECTIVE,a.cell(),a.facility());
   Map<String,Object> out=new LinkedHashMap<>();
-  Object min=rows.isEmpty()?null:rows.getFirst().get("min_quotes");
+  Object min=eff.isEmpty()?null:eff.getFirst().get("min_quotes");
   out.put("minQuotes",min);
+  out.put("activeVersion",eff.isEmpty()?null:eff.getFirst().get("version"));
   out.put("minQuotesEnforced",min!=null);
-  out.put("note","Minimum quotation count is a hospital policy. Empty means not enforced; no default is shipped.");
-  out.put("history",rows);
+  out.put("note","Minimum quotation count is a hospital policy. Empty means not enforced; no default is shipped. A proposal takes effect only after a different actor activates it.");
+  out.put("versions",jdbc.queryForList("SELECT p.version,p.min_quotes,p.reason,p.set_by AS proposed_by,p.set_at AS proposed_at,"+
+   "a.activated_by,a.activated_at,(a.policy_id IS NOT NULL) AS activated FROM synqoria_operations.procurement_policy p "+
+   "LEFT JOIN synqoria_operations.procurement_policy_activations a ON a.policy_id=p.policy_id AND a.cell_id=p.cell_id AND a.facility_id=p.facility_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? ORDER BY p.version DESC LIMIT 50",a.cell(),a.facility()));
+  out.put("audit",jdbc.queryForList("SELECT version,event,min_quotes,reason,actor_id,occurred_at FROM synqoria_operations.procurement_policy_audit "+
+   "WHERE cell_id=? AND facility_id=? ORDER BY occurred_at DESC,event LIMIT 100",a.cell(),a.facility()));
   return out;
  }
+ /** Maker step: records a PROPOSED version. It does not change the rule in force. */
  public Map<String,Object> setPolicy(OperationWorkflow.Actor actor,PolicyRequest r){
   try{return setPolicyOnce(actor,r);}
   catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
@@ -77,6 +86,35 @@ public final class ProcurementGovernanceService {
    }
    jdbc.update("INSERT INTO synqoria_operations.procurement_policy (policy_id,cell_id,facility_id,version,min_quotes,reason,set_by) "+
     "VALUES (?,?,?,?,?,?,?)",UUID.randomUUID(),actor.cell(),actor.facility(),next,r.minQuotes(),reason,actor.actor());
+   return policyView(actor);
+  });
+ }
+ public record ActivationRequest(String reason,UUID commandId){}
+ /** Checker step: a DIFFERENT actor activates a proposed version (also enforced by trigger m21_policy_activation_check). */
+ public Map<String,Object> activatePolicy(OperationWorkflow.Actor actor,int version,ActivationRequest r){
+  try{return activateOnce(actor,version,r);}
+  catch(DataIntegrityViolationException e){throw new WorkflowViolation("concurrent_conflict");}
+ }
+ private Map<String,Object> activateOnce(OperationWorkflow.Actor actor,int version,ActivationRequest r){
+  actor.require("m21:configure");
+  String reason=r==null||r.reason()==null?"":r.reason().trim();
+  if(reason.isEmpty()||reason.length()>500||reason.chars().anyMatch(c->c<32))throw new WorkflowViolation("invalid_policy");
+  return store.scoped(actor,()->{
+   var p=jdbc.queryForList("SELECT policy_id,set_by FROM synqoria_operations.procurement_policy WHERE cell_id=? AND facility_id=? AND version=?",
+    actor.cell(),actor.facility(),version);
+   if(p.isEmpty())throw new WorkflowViolation("not_found");
+   UUID policyId=(UUID)p.getFirst().get("policy_id");
+   var done=jdbc.queryForList("SELECT activated_by FROM synqoria_operations.procurement_policy_activations WHERE policy_id=?",policyId);
+   if(!done.isEmpty()){
+    if(actor.actor().equals(done.getFirst().get("activated_by")))return policyView(actor); // idempotent replay
+    throw new WorkflowViolation("policy_already_activated");
+   }
+   if(actor.actor().equals(p.getFirst().get("set_by")))throw new WorkflowViolation("maker_checker_denied");
+   Long newer=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.procurement_policy_activations WHERE cell_id=? AND facility_id=? AND version>=?",
+    Long.class,actor.cell(),actor.facility(),version);
+   if(newer!=null&&newer>0)throw new WorkflowViolation("policy_version_superseded");
+   jdbc.update("INSERT INTO synqoria_operations.procurement_policy_activations (policy_id,cell_id,facility_id,version,activated_by,reason) VALUES (?,?,?,?,?,?)",
+    policyId,actor.cell(),actor.facility(),version,actor.actor(),reason);
    return policyView(actor);
   });
  }
@@ -123,8 +161,7 @@ public final class ProcurementGovernanceService {
    out.put("requisitionAmountMinor",item.get("amt"));
    out.put("quotations",rows);
    out.put("comparableQuotationCount",validCount);
-   var pol=jdbc.queryForList("SELECT min_quotes FROM synqoria_operations.procurement_policy WHERE cell_id=? AND facility_id=? "+
-    "ORDER BY version DESC LIMIT 1",actor.cell(),actor.facility());
+   var pol=jdbc.queryForList(EFFECTIVE,actor.cell(),actor.facility());
    Object min=pol.isEmpty()?null:pol.getFirst().get("min_quotes");
    out.put("policyMinQuotes",min);
    out.put("policyEnforced",min!=null);

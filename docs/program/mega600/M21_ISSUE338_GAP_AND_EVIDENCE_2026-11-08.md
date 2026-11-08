@@ -20,7 +20,7 @@ This is ENGINEERING evidence only. No clinical, security, financial, regulatory 
 
 | Gap | Decision | Where | Notes |
 |---|---|---|---|
-| Minimum quote count | Governed configuration, NOT a constant | V023 `procurement_policy`, `ProcurementGuards.requireMinimumQuotations`, `POST/GET /policy` | Empty / no row / `min_quotes NULL` = not enforced (documented, tested). No default shipped (parity test forbids a numeric DEFAULT). Range when set is 1..20. Append-only versions with `set_by`/`set_at`/reason. Requires permission `m21:configure`. Counts only unexpired quotations in the requisition currency. A second-person approval of a policy change is NOT built. |
+| Minimum quote count | Governed configuration, NOT a constant | V023 `procurement_policy`, `ProcurementGuards.requireMinimumQuotations`, `POST/GET /policy` | Empty / no row / `min_quotes NULL` = not enforced (documented, tested). No default shipped (parity test forbids a numeric DEFAULT). Range when set is 1..20. MAKER-CHECKER (coordinator decision on #345): `POST /policy` only PROPOSES a version; a different actor must `POST /policy/{version}/activate`. Enforced in the service AND by DB trigger `m21_policy_activation_check` (activator <> proposer, activations move forward only). Proposals, activations and audit rows are immutable (no UPDATE/DELETE grant, plus trigger that also stops the table owner). Every proposal and activation writes a row (actor, reason, version, min_quotes) to append-only `procurement_policy_audit` via AFTER INSERT triggers in the same transaction, so direct SQL cannot skip it. Permission `m21:configure` is only a name here; it is granted to no one. Counts only unexpired quotations in the requisition currency. |
 | Contracts | Implemented as an evidence register only | V024 `procurement_supplier_contracts`, `POST/GET /suppliers/{id}/contracts` | Records reference, currency, optional ceiling, validity window; flags expired / not-yet-valid. Deliberately NOT enforced at ORDER (no approved hospital rule exists to enforce). |
 | RFQ comparison | Implemented (read-only) | `GET /{itemId}/quotation-comparison` | Facts and rank among comparable quotes (same currency, unexpired); `awardDecision: APPROVER_DECISION_NOT_AUTOMATED`. Recommends nothing. |
 | Budget commitment report | Implemented (read-only) | `GET /reports/budget-commitments` | Per cost centre limit / committed / remaining plus commitment rows and a `reconciled` flag that exposes drift between `committed_minor` and the commitment ledger. |
@@ -71,8 +71,8 @@ Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, PostgreSQL 18.6 (Docker `m2
 | Command (cwd) | Result at `ae23b98a` |
 |---|---|
 | `mvn -o test -Dtest='Procurement*'` before changes (services/operations-core) | ProcurementPgTest 6, ProcurementExtPgTest 1, ProcurementSodDbPgTest 7: 14 run, 0 failures (baseline) |
-| `mvn -o test -Dtest=ProcurementGovernancePgTest` | 7 run, 0 failures, 0 skipped |
-| `mvn -o test` (whole operations-core) | 207 run, 0 failures, 0 errors, 0 skipped |
+| `mvn -o test -Dtest=ProcurementGovernancePgTest` (re-run after the maker-checker change; the policy test now also covers proposer!=activator in service and by direct SQL, immutability for runtime role and owner, forward-only activations, audit rows, forged scope) | 7 run, 0 failures, 0 skipped |
+| `mvn -o test` (whole operations-core, after maker-checker change) | 207 run, 0 failures, 0 errors, 0 skipped |
 | `python -m unittest tests/test_m21_procurement_governance_openapi_parity.py tests/test_m21_procurement_ext_openapi_parity.py tests/test_m21_procurement_openapi_parity.py tests/test_operations_openapi_parity.py` | 20 run, OK |
 | `python -m pytest -q tests/test_mega600_registers.py` | 11 passed |
 | `node --test tests/ops_proxy_extension_slots.test.mjs tests/operations_screen_catalog.test.mjs` | 4 pass, 0 fail |
@@ -86,6 +86,7 @@ Not run by this worker: browser/Chromium smoke, axe, screenshots, hosted CI (see
 
 ## 4. Dependencies
 
+* Two distinct workforce actors holding `m21:configure` are needed to change the policy (none granted by this PR).
 * Workforce grants table `synqoria_operations.workforce_grants` must contain the `m21:*` permissions per actor (new: `m21:configure` for the policy). Its provisioning feed is outside this PR.
 * OIDC issuer/audience for operations-core (`SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_AUDIENCE`) and the web BFF variables (`SYNQORIA_OPS_OIDC_*`, `SYNQORIA_OPS_WEB_ORIGIN`, `SYNQORIA_OPS_API_ORIGIN`).
 * Hospital decisions still needed: minimum quotation count (if any), urgency and delivery-need vocabularies, payment terms, PO / GRN template approval, any ERP / e-invoice / credit-note provider and legal basis.
@@ -103,7 +104,7 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 |---|---|
 | Requisition lifecycle, lines, GRN, invoice, three-way match, close | Apply V001-V024; runtime role as above; operations-core with `SYNQORIA_OPS_JDBC_URL`, `SYNQORIA_OPS_DB_USERNAME`, `SYNQORIA_OPS_DB_PASSWORD`, `SYNQORIA_OPS_OIDC_ISSUER`, `SYNQORIA_OPS_OIDC_AUDIENCE`; synthetic workforce grants with `m21:create/submit/approve/order/receive/match/close/qualify/read`; a row in `procurement_budgets` per cost centre and currency (missing budget fails closed at ORDER); a QUALIFIED synthetic supplier with its evidence row |
 | Quotations, conflict declarations, comparison | Same; permission `m21:create` to record, `m21:approve` to declare, `m21:read` to compare |
-| Minimum-quotation policy | OFF by default. To exercise: grant a synthetic actor `m21:configure`, `POST /api/v1/operations/M21/procurement/policy {"minQuotes":N,"reason":"..."}` with N synthetic; clear with `{"minQuotes":null,...}`. Do not treat any N as a hospital rule |
+| Minimum-quotation policy | OFF by default. To exercise: grant two different synthetic actors `m21:configure`; one `POST /api/v1/operations/M21/procurement/policy {"minQuotes":N,"reason":"..."}` (N synthetic), the other `POST .../policy/{version}/activate {"reason":"..."}`; clear with a proposal of `{"minQuotes":null,...}` activated the same way. Do not treat any N as a hospital rule |
 | Returns, supplier documents, contracts (`m21:qualify`), summary / budget / performance reports | Same base configuration |
 | P15 / P16 data models | Same; output carries `templateStatus: BLANK_SPECIMEN_UNAPPROVED`; use for layout checks only |
 | Fail-closed seams (`/integrations/status`, `/dispatch`) | Same; expect `NOT_CONNECTED_FAIL_CLOSED` and 503 |
@@ -129,7 +130,7 @@ All flows run against synthetic data on a disposable database. Nothing here cont
 3. That `requireMinimumQuotations` cannot be bypassed by the order of operations (it runs inside the ORDER transaction after the existing quotation match) and that clearing the policy requires `m21:configure`.
 4. That reports apply no thresholds or scores and that the comparison never selects or recommends a supplier.
 5. That `dispatch` writes nothing and no client or adapter code exists on that path (also guarded by the Python parity test).
-6. Whether `m21:configure` should require a second-person approval and whether policy changes need an audit_events row (currently `set_by`/`set_at`/reason in the append-only table only).
+6. Maker-checker and audit for policy changes (added per coordinator decision): confirm trigger `m21_policy_activation_check`, immutability triggers and the `procurement_policy_audit` trail; confirm `m21:configure` is granted to nobody until the hospital designates roles (the same permission is used for propose and activate; separation is by actor).
 7. The UI gaps in section 2 against the UX master, then run browser, axe and EN/FR native review (none done here).
 8. Hosted CI on the exact PR head.
 
