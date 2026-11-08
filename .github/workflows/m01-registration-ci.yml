@@ -71,8 +71,8 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_USER: postgres
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
         run: mvn -B -ntp test
-      - name: Fail on silently skipped PostgreSQL integration classes
-        run: python tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports PatientLookupIndexPgIntegrationTest PatientIdentityPgIntegrationTest RegistrationPgIntegrationTest PatientRegistryHttpPgIntegrationTest
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/clinical-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
