@@ -19,4 +19,4 @@ scheduling-core 21/21 (3 new: availability, links, concurrent links + isolation)
 * Recurrence and facility time zone, multi-resource booking, shift/qualification linkage (needs the roster feed), override workflow (needs a clinical-governance decision), reminders (M37), proxy/consent (M18, gated), the quarantined clinical-core scheduling slice, screens.
 * Controller-level signed-JWT tests and P03 wiring.
 
-Checkpoints verified for M02: 13 of 30 + availability = see register. 30/30 is not claimed.
+Checkpoints verified for M02: 14 of 30 (was 13). 30/30 is not claimed.
