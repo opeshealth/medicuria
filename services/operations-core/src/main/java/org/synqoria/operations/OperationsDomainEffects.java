@@ -62,7 +62,7 @@ final class OperationsDomainEffects {
   }
   if(module.equals("M25")&&type.equals("TRIP"))transport(jdbc,after,action);
   if(module.equals("M29"))configuration(jdbc,after,action);
-  if(module.equals("M31")&&type.equals("DOCUMENT"))document(jdbc,after,action);
+  if(module.equals("M31")&&type.equals("DOCUMENT"))document(jdbc,before,after,action);
   if(module.equals("M37")&&type.equals("MESSAGE"))notification(jdbc,after,action);
  }
  private static void procurement(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
@@ -215,8 +215,30 @@ final class OperationsDomainEffects {
    return HexFormat.of().formatHex(value);
   }catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable");}
  }
- private static void document(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
+ private static void printEvent(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  var latest=jdbc.queryForList("SELECT document_version,content_digest,language FROM "+
+   "synqoria_operations.document_versions WHERE cell_id=? AND facility_id=? AND item_id=? "+
+   "AND disposition IN('SIGNED','RESIGNED') ORDER BY document_version DESC LIMIT 1",
+   item.cell(),item.facility(),item.id());
+  if(latest.isEmpty()||latest.get(0).get("language")==null)
+   throw new WorkflowViolation("document_not_printable");
+  Long sequence=jdbc.queryForObject("SELECT coalesce(max(print_sequence),0)+1 FROM "+
+   "synqoria_operations.document_print_events WHERE cell_id=? AND facility_id=? AND item_id=?",
+   Long.class,item.cell(),item.facility(),item.id());
+  update(jdbc,"INSERT INTO synqoria_operations.document_print_events "+
+   "(print_id,cell_id,facility_id,item_id,document_version,content_digest,language,purpose,"+
+   "print_sequence,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+   UUID.randomUUID(),item.cell(),item.facility(),item.id(),latest.get(0).get("document_version"),
+   latest.get(0).get("content_digest"),latest.get(0).get("language"),str(item,"printPurpose"),
+   sequence,item.lastActor());
+ }
+ private static void document(JdbcTemplate jdbc,OperationWorkflow.Item before,
+                              OperationWorkflow.Item item,String action){
+  if(action.equals("PRINT")){printEvent(jdbc,item);return;}
   if(!Set.of("SIGN","AMEND","RESIGN").contains(action))return;
+  if(action.equals("AMEND")&&java.util.Objects.equals(before.fields().get("contentDigest"),
+    item.fields().get("contentDigest")))
+   throw new WorkflowViolation("amendment_must_change_content");
   if(action.equals("SIGN")){
    UUID template=ref(item,"templateRef");
    Long approved=jdbc.queryForObject(
@@ -225,15 +247,26 @@ final class OperationsDomainEffects {
     Long.class,item.cell(),item.facility(),template);
    if(approved==null||approved!=1)throw new WorkflowViolation("document_template_not_published");
   }
+  String templateVersion=null,templateDigest=null;UUID templateId=null;
+  if(!action.equals("AMEND")){
+   templateId=ref(item,"templateRef");
+   var t=jdbc.queryForList("SELECT fields->>'schemaVersion' v,fields->>'contentDigest' d FROM "+
+    "synqoria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",
+    item.cell(),item.facility(),templateId);
+   if(t.isEmpty())throw new WorkflowViolation("document_template_not_published");
+   templateVersion=(String)t.get(0).get("v");templateDigest=(String)t.get(0).get("d");
+  }
   String disposition=action.equals("SIGN")?"SIGNED":action.equals("AMEND")?"AMENDMENT":"RESIGNED";
   String digest=str(item,"contentDigest");
   String signature=action.equals("AMEND")?null:str(item,"signatureRef");
   String previous=action.equals("AMEND")?str(item,"previousRef"):null;
   update(jdbc,"INSERT INTO synqoria_operations.document_versions "+
    "(version_id,cell_id,facility_id,item_id,document_version,disposition,content_digest," +
-   "storage_ref,signature_ref,previous_ref,actor_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+   "storage_ref,signature_ref,previous_ref,actor_id,template_ref,template_schema_version,"+
+   "template_content_digest,language,retention_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
    UUID.randomUUID(),item.cell(),item.facility(),item.id(),item.version(),disposition,
-   digest,str(item,"storageRef"),signature,previous,item.lastActor());
+   digest,str(item,"storageRef"),signature,previous,item.lastActor(),templateId,templateVersion,
+   templateDigest,str(item,"language"),str(item,"retentionCode"));
  }
  private static void notification(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   String state=switch(action){
