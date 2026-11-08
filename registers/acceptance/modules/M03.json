@@ -10,6 +10,7 @@
     "M03-S04",
     "M03-S05"
   ],
+  "implementationProgress": [{"date": "2026-11-08", "note": "M03-S02 emergency intake: HTTP route, additive OpenAPI contract, fail-closed BFF (503 cell_not_integrated) and EN/FR screen added; open-emergency-encounter and disposition stay disabled (M04 wiring blocked). Local PG18.6 and unit evidence only; no hosted evidence, status remains unverified."}],
   "coverageComplete": false,
   "coverageReview": null,
   "engineeringAccepted": false,
