@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:32:41+00:00",
-  "mainShaInspected": "05f57d77456bde30503de5671360f16eba68188c",
+  "generatedAtUtc": "2026-11-08T02:33:34+00:00",
+  "mainShaInspected": "a8759dc7455c4fff3d086d20f21948aee93c9409",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 7
+    "openPrs": 6
   },
   "activeWork": {
     "claude": {
@@ -243,22 +243,6 @@
       "draft": false
     },
     {
-      "number": 158,
-      "title": "Consolidate M02 work missing from main: availability, appointment links, signed-JWT tests",
-      "head": "3ff530f6c34f056c36056f0e41c2b6ee95060e70",
-      "branch": "work/claude-m02-jwt-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 159,
-      "title": "M37: live notification workstations M37-S01..S04",
-      "head": "adca367a24bef86c801f789d817fc195d0ae3fa0",
-      "branch": "work/claude-m37-ui-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 160,
       "title": "M37: hospital settings, scheduling, authorized redrive, recipient-bound ack",
       "head": "759a69d75a83a5d26e8e4f0a3483554746d4d952",
@@ -281,6 +265,14 @@
       "branch": "work/claude2-m38-offline-completion-2026-11-08",
       "base": "main",
       "draft": false
+    },
+    {
+      "number": 163,
+      "title": "Enforce report grants for M28 scheduling",
+      "head": "3ea01d62158a4231340201ff5f986c30ac1d3081",
+      "branch": "work/codex-m28-production-analytics-2026-11-08",
+      "base": "main",
+      "draft": false
     }
   ],
   "modules": [
@@ -300,11 +292,12 @@
     },
     {
       "id": "M02",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
-        "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql"
+        "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql",
+        "services/scheduling-core/db/migration/V004__m02_appointment_links.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
