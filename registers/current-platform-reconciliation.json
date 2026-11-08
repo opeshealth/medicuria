@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:55:58+00:00",
-  "mainShaInspected": "d7b007df6eab81a217099c6714b6abe8d9abb23a",
+  "generatedAtUtc": "2026-11-08T11:04:59+00:00",
+  "mainShaInspected": "c28479bfe0cf6a8bf07818469a3e84517e2424c6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 16
   },
   "activeWork": {
     "claude": {
@@ -307,14 +307,6 @@
       "draft": false
     },
     {
-      "number": 301,
-      "title": "security: ASVS L2 review + strict UTF-8 parser + bounded BFF write bodies",
-      "head": "ff32d1c2b741bb8a1376913e17de18b422af559e",
-      "branch": "sec-review-asvs",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 302,
       "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
       "head": "a8b431115484ee9e4689853233f68702f17e06ef",
@@ -355,18 +347,10 @@
       "draft": false
     },
     {
-      "number": 322,
-      "title": "integration(security): reconcile PR #301 strict UTF-8 and bounded BFF bodies without overwriting new code",
-      "head": "be7c9c0033431a58ed646c7990bc122848062325",
-      "branch": "integration/pr301-security-preserved-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 324,
-      "title": "integration: preserve PR #301 strict UTF-8 and bounded BFF body security on current main",
-      "head": "97afe2fae30be14ef88248d636fb01be1c03ad9b",
-      "branch": "integration/pr301-security-safe-reconciliation-2026-11-08",
+      "number": 327,
+      "title": "integration(M33): preserve #281/#300 identity screens and break-glass audit without reverting corrected API",
+      "head": "64b562f7b3862e11548cde75a816b6a2b4e2fa37",
+      "branch": "integration/m33-grants-screens-preserved-2026-11-08",
       "base": "main",
       "draft": false
     }
