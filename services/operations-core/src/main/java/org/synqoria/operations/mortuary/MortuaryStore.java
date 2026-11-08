@@ -477,4 +477,38 @@ public final class MortuaryStore {
     actor.cell(),actor.facility(),id);
   });
  }
+ /**
+  * Read-only mortality reference for M01. Scope comes from the verified grant only. Reports
+  * that M27 holds a case for the pseudonymous decedent reference and whether the independently
+  * issued death and identity proofs are still unrevoked and unexpired. It does NOT confirm death
+  * (adt:outcome:confirm-death is a separate authority) and fails closed: no case, other facility
+  * or missing proof all yield not_found / false, never an inferred value.
+  */
+ public MortalityReferenceView mortalityReference(OperationWorkflow.Actor actor,UUID decedentRef){
+  actor.require("m27:mortality_reference");
+  nonNull(decedentRef);
+  return scoped(actor,()->{
+   var found=jdbc.query("SELECT case_id,decedent_ref,state,version,received_at,released_at,"+
+    "death_ref,intake_ref FROM synqoria_operations.mortuary_cases "+
+    "WHERE cell_id=? AND facility_id=? AND decedent_ref=?",
+    (rs,i)->{
+     var end=rs.getTimestamp("released_at");
+     UUID id=rs.getObject("case_id",UUID.class);
+     boolean death=currentProof(actor,decedentRef,"DEATH_CONFIRMED",rs.getString("death_ref"));
+     boolean identity=currentProof(actor,decedentRef,"IDENTITY_ATTESTED",rs.getString("intake_ref"));
+     return new MortalityReferenceView(decedentRef,id,rs.getString("state"),rs.getLong("version"),
+      rs.getTimestamp("received_at").toInstant(),end==null?null:end.toInstant(),death,identity);
+    },actor.cell(),actor.facility(),decedentRef);
+   if(found.size()!=1)throw new WorkflowViolation("not_found");
+   return found.getFirst();
+  });
+ }
+ private boolean currentProof(OperationWorkflow.Actor actor,UUID decedent,String kind,String ref){
+  Long n=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.mortuary_authority_evidence "+
+   "WHERE cell_id=? AND facility_id=? AND decedent_ref=? AND for_action='RECEIVE' "+
+   "AND proof_kind=? AND external_ref=? AND revoked_at IS NULL "+
+   "AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",
+   Long.class,actor.cell(),actor.facility(),decedent,kind,ref);
+  return n!=null&&n>0;
+ }
 }

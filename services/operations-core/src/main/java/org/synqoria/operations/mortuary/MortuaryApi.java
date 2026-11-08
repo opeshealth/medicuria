@@ -52,6 +52,11 @@ public final class MortuaryApi {
  public List<ApprovalView> approvals(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){
   return store.approvals(admission.requireAuthoritativeGrant(jwt),id);
  }
+ @GetMapping("/decedents/{decedentRef}/mortality-reference")
+ public MortalityReferenceView mortalityReference(@PathVariable UUID decedentRef,
+                                                   @AuthenticationPrincipal Jwt jwt){
+  return store.mortalityReference(admission.requireAuthoritativeGrant(jwt),decedentRef);
+ }
  @GetMapping("/cases/{id}/audit")
  public List<AuditView> audit(@PathVariable UUID id,@AuthenticationPrincipal Jwt jwt){
   return store.audit(admission.requireAuthoritativeGrant(jwt),id);
