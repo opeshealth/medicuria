@@ -1,0 +1,89 @@
+name: M10 nursing (GATED BUILD, Issue #71, disabled by default) - Java25 / PostgreSQL18.6 / FORCE RLS / contract parity (engineering, not clinical acceptance)
+on:
+  pull_request:
+    paths:
+      - 'services/clinical-core/src/main/java/org/synqoria/nursing/**'
+      - 'services/clinical-core/src/it/java/org/synqoria/nursing/**'
+      - 'services/clinical-core/db/**'
+      - 'services/clinical-core/pom.xml'
+      - 'contracts/openapi/synqoria-m10-nursing-v1.json'
+      - 'tests/test_m10_nursing_contract.py'
+      - 'tests/m10_nursing_web.test.mjs'
+      - 'tests/test_mega600_registers.py'
+      - 'registers/mega600/M10.json'
+      - 'registers/acceptance/modules/M10.json'
+      - 'apps/web/lib/nursing/**'
+      - 'apps/web/components/nursing/**'
+      - 'apps/web/app/api/nursing/**'
+      - 'tools/pg_required/m10-nursing.txt'
+      - '.github/workflows/m10-nursing-gated-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/clinical-core/src/main/java/org/synqoria/nursing/**'
+      - 'services/clinical-core/src/it/java/org/synqoria/nursing/**'
+      - 'services/clinical-core/db/**'
+      - 'contracts/openapi/synqoria-m10-nursing-v1.json'
+      - '.github/workflows/m10-nursing-gated-ci.yml'
+permissions:
+  contents: read
+jobs:
+  contract-and-web:
+    name: M10 contract parity, gated-build guarantees, register honesty, BFF policy (Node 26)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: python -m unittest tests.test_m10_nursing_contract tests.test_mega600_registers -v
+      - run: node --test tests/m10_nursing_web.test.mjs
+  java25-pg18:
+    name: M10 Java25 + PostgreSQL18.6 nursing (restricted runtime role, FORCE RLS, races, IDOR, module gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/clinical-core/pom.xml
+      - name: Disposable PostgreSQL18.6, restricted non-owner runtime roles, V001-V083 then every R overlay
+        run: |
+          set -euo pipefail
+          docker run -d --name synqoria-m10-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
+          for i in $(seq 1 60); do
+            docker exec synqoria-m10-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            sleep 1
+          done
+          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
+            docker exec synqoria-m10-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          done
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+            docker exec -i synqoria-m10-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
+          done
+      - name: M10 nursing tests against the real database (no database test may skip)
+        working-directory: services/clinical-core
+        env:
+          SYNQORIA_CC_PG_TEST: '1'
+          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
+          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          SYNQORIA_CC_TEST_ADMIN_USER: postgres
+          SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+        run: mvn -B -ntp test -Dtest='NursingFoundationTest,NursingCarePlanPgIntegrationTest,NursingTaskPgIntegrationTest,NursingHandoverPgIntegrationTest,NursingHttpPgIntegrationTest'
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m10-nursing.txt --allow tools/pg_skip_allowlist.txt
+      - name: Print exact test evidence
+        if: always()
+        run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
+      - name: Evidence boundary
+        if: always()
+        run: echo 'GATED BUILD: synthetic fixtures on a disposable database. The module is disabled by default; no clinical content, role provisioning, key custody, consent policy or clinical acceptance is implied.'

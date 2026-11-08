@@ -25,6 +25,7 @@ import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../compo
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
+import {NursingWorkbench,type Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
@@ -102,6 +103,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
+ // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
+ if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
