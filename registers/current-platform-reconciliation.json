@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T08:22:50+00:00",
-  "mainShaInspected": "263b595e5d20a3770bcf5d92015fa680eb4a148e",
+  "generatedAtUtc": "2026-11-08T08:37:23+00:00",
+  "mainShaInspected": "97c450140d3e1873ae6f6f6263566aa823a87fe0",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 13
   },
   "activeWork": {
     "claude": {
@@ -247,6 +247,86 @@
       "title": "M38 mobile: sealed offline queue runtime, fail-closed identity seam, status/queue panel",
       "head": "48862fd6d8c71e278fdf1f27df8a55caaf1eb191",
       "branch": "work/claude3-m38-mobile-offline-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 260,
+      "title": "M32: retention/hold/erasure screens + disclosure accounting report",
+      "head": "d557d201b895da09e642a4d10f73a0e1a3ba7b9e",
+      "branch": "work/claude3-m32-privacy-ui-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 261,
+      "title": "M35: bounded lease-fenced retry/backoff delivery scheduler, registry and dead-letter panel",
+      "head": "f2973d6732cd343db1f49e09d84edb039079d87e",
+      "branch": "work/claude3-m35-retry-scheduler-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 262,
+      "title": "feat(m02): scheduling UI for waitlist expiry/priority, slot block, appointment history (contains #233; merge after)",
+      "head": "f460ceb26071d3cd95e72a71caf124be1696c60e",
+      "branch": "work/w2-m02-ui-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 263,
+      "title": "M25: trip exceptions, guarded RESUME/post-dispatch cancel, S03-S05 actions, transport OpenAPI (batch 2)",
+      "head": "716a9288bc6196435c6f718aee6c80ede6da3038",
+      "branch": "work/w1b2-m25-exceptions-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 264,
+      "title": "M03: fix flaky acuity policy IT clock ordering (follow-up to #238)",
+      "head": "0e6cac15a70430be9954ee24eba549a6d5bfd2e0",
+      "branch": "work/w3-m03-acuity-test-fix-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 265,
+      "title": "M30: scheduled approval-expiry sweep and Retire action (EN/FR)",
+      "head": "f828d434b5450dd3b5ff74e30f10165440451e31",
+      "branch": "work/claude3-m30-expiry-sweep-retire-ui-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 266,
+      "title": "M34: hold place/rescind UI, provenance search, honest NOT_CONNECTED manifest",
+      "head": "fdbdee40874a12ea588dd33d0162a56eedecbd99",
+      "branch": "work/claude3-m34-audit-ui-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 267,
+      "title": "M01: fail-closed M27 mortality-reference client, patient existence check, review FK",
+      "head": "2433562bfc709d8877ea85d6fa9a07454232f6da",
+      "branch": "work/w1b3-m01-followups-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 268,
+      "title": "M03-S02: emergency intake with provisional M01 identity (backend composition)",
+      "head": "1ffd7218c60a508d046161cff2d3a6115f60245e",
+      "branch": "work/w3-m03-emergency-intake-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 270,
+      "title": "M22: fail-closed medication boundary guard (class closed list + V027)",
+      "head": "e57b96e5987ecfcede39f180f26a07e3438e072a",
+      "branch": "w8/m22-medication-guard",
       "base": "main",
       "draft": false
     }
