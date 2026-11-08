@@ -43,8 +43,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
    "THEN CREATE ROLE synqoria_referral_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   s.execute(Files.readString(Path.of("db","migration","V001__m16_referral_transition_evidence.sql")));
-   s.execute(Files.readString(Path.of("db","migration","V002__m16_recorded_lifecycle_guards.sql")));
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
   store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime");
@@ -97,7 +96,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
   problem("permission_denied",()->store.list(actor(CREATOR,"m16:create"),10));
   problem("permission_denied",()->store.transitions(actor(CREATOR,"m16:create"),id,10));
   problem("invalid_action",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"reopen",new Action(1,null)));
-  problem("invalid_action",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"withdraw",new Action(1,null)));
+  problem("permission_denied",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"withdraw",new Action(1,null,"SENT_IN_ERROR")));
   problem("invalid_version",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(0,null)));
   problem("invalid_limit",()->store.list(actor(CREATOR,"m16:read"),0));
   problem("invalid_limit",()->store.list(actor(CREATOR,"m16:read"),101));
@@ -163,7 +162,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
   assertEquals(2L,count("SELECT count(*) FROM synqoria_referral.referrals WHERE patient_ref=? AND recipient_facility=? AND status='DRAFT'",PATIENT,DEST));
   var row=store.list(actor(CREATOR,"m16:read"),10).get(0);
   assertTrue(row.containsKey("patient_ref")&&row.containsKey("recipient_facility"),"the staff list returns raw patient and recipient identifiers; no masked patient-safe view exists");
-  assertTrue(admin.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema='synqoria_referral' AND table_name='transition_events'",String.class).stream().noneMatch(c->c.contains("reason")),"the transition history stores no decline or cancel reason");
+  assertTrue(admin.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema='synqoria_referral' AND table_name='transition_events'",String.class).stream().anyMatch(c->c.equals("reason_code")),"V003 closes the reason gap: the transition history can store a reason code (optional for decline and cancel, required for withdraw)");
   assertTrue(admin.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema='synqoria_referral' AND table_name='referrals'",String.class).stream().noneMatch(c->c.contains("encounter")||c.contains("appointment")),"a referral carries no encounter or appointment link");
  }
 }

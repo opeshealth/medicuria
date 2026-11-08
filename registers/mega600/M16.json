@@ -3,7 +3,7 @@
  "module": "M16",
  "issue": 85,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m16-2026-11-07",
+ "branch": "work/claude-m16-prod-2026-11-08",
  "checkpoints": [
   {
    "id": "M16-01",
@@ -127,11 +127,13 @@
    "id": "M16-12",
    "title": "Preserve signed accept, decline, cancel, withdraw, reopen states",
    "status": "partial",
-   "rationale": "accept, reject and cancel exist, each decision bound to an independently issued receiving-decision proof (an external proof, not a cryptographic signature); 'withdraw' and 'reopen' are refused as unknown actions (tested)",
+   "rationale": "WITHDRAWN is implemented (sender retracts an authorized or sent referral before any decision; reason required in the app and enforced by a deferred database trigger; terminal; PG-tested). Accept, reject and cancel existed. Reopen is deliberately not implemented (it needs a governance policy for re-consent and re-authorization) and decisions are bound to external proofs, not cryptographic signatures",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
-   "remaining": "withdraw and reopen states; signatures"
+   "remaining": "reopen state (policy needed) and cryptographic signatures"
   },
   {
    "id": "M16-13",
@@ -146,12 +148,14 @@
   {
    "id": "M16-14",
    "title": "Link transition and consultation result to existing encounter",
-   "status": "gap_confirmed",
-   "rationale": "a referral carries no encounter or appointment reference (schema check in a test); no consultation result exists",
+   "status": "partial",
+   "rationale": "a set-once, immutable link from the referral to the sender-side encounter and/or appointment is implemented (opaque ids, FORCE RLS, PG-tested incl. concurrency and refusal on terminal referrals); the ids are not verified against M04/M02 (other services) and no consultation result exists",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
-   "remaining": "M04 encounter link and consultation result"
+   "remaining": "existence check against the M04 encounter and a consultation result"
   },
   {
    "id": "M16-15",
@@ -188,12 +192,14 @@
   {
    "id": "M16-18",
    "title": "Audit emergency transfer overrides with explicit authorization",
-   "status": "gap_confirmed",
-   "rationale": "there is no emergency or override path of any kind",
+   "status": "partial",
+   "rationale": "an audited escalation (URGENT or EMERGENCY with a closed-form reason code) is implemented: it changes neither status nor version, publishes an outbox event, and needs an independent acknowledgement by a different person (CHECK + app + tests). No safeguard is bypassable by an escalation: a true emergency override that waives maker-checker is intentionally NOT implemented because it needs a clinical-governance decision",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
-   "remaining": "override workflow after clinical-governance review"
+   "remaining": "a governed emergency override that waives a safeguard (clinical-governance decision)"
   },
   {
    "id": "M16-19",
@@ -208,23 +214,26 @@
   {
    "id": "M16-20",
    "title": "Bind referral to existing M02 scheduling and M04 encounter",
-   "status": "gap_confirmed",
-   "rationale": "no binding exists in either direction",
+   "status": "partial",
+   "rationale": "referrals can be bound once to an M04 encounter id and an M02 appointment id (see 14); neither side verifies the other and M02/M04 do not yet read the link",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
-   "remaining": "M02 and M04 contracts"
+   "remaining": "bidirectional contracts with M02 and M04"
   },
   {
    "id": "M16-21",
    "title": "Keep declined/reopened reasons and complete historical lineage",
    "status": "partial",
-   "rationale": "every transition is recorded immutably with actor, version and proof (tested); the history stores no decline, cancel or reopen reason text",
+   "rationale": "transition history now has a reason_code column: optional on reject and cancel, required on withdraw, validated against a closed pattern, immutable (PG-tested); there is no reopen and no free-text reason",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java",
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralPgIntegrationTest.java"
+    "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+    "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
-   "remaining": "reason capture"
+   "remaining": "reopen reasons and lineage once reopen exists"
   },
   {
    "id": "M16-22",
@@ -251,9 +260,9 @@
    "id": "M16-24",
    "title": "Verify typed write/transition endpoint(s) with strict authorization",
    "status": "partial",
-   "rationale": "every write action requires its own permission (new store-level matrix) and an Idempotency-Key; controller-level tests with signed JWTs are absent",
+   "rationale": "new endpoints (links, escalations, acknowledge, withdraw) have per-operation permissions and idempotency keys and are covered at store level on PostgreSQL; controller-level tests with signed JWTs are still absent",
    "evidence": [
-    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralConcurrencyIsolationIntegrationTest.java"
+    "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralLifecycleExtensionsIntegrationTest.java"
    ],
    "remaining": "controller-level tests with signed JWTs"
   },
@@ -261,7 +270,7 @@
    "id": "M16-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "verified_reused",
-   "rationale": "tests/m16_referrals_openapi.test.mjs passes (5/5 with the m16 web test) with repository line endings as on CI",
+   "rationale": "tests/m16_referrals_openapi.test.mjs passes with repository line endings as on CI and now also lists the five new operations in the contract; it is unchanged in kind from the earlier verification",
    "evidence": [
     "tests/m16_referrals_openapi.test.mjs",
     "contracts/openapi/synqoria-m16-referrals-v1.yaml"
@@ -318,8 +327,8 @@
   }
  ],
  "summary": {
-  "gap_confirmed": 4,
-  "partial": 16,
+  "gap_confirmed": 1,
+  "partial": 19,
   "unverified": 1,
   "verified_new": 6,
   "verified_reused": 3

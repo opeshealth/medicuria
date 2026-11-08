@@ -36,6 +36,29 @@ public class ReferralApi{
    @RequestBody Request req){
   return reply(store.create(a(jwt),key(key),req));
  }
+ @PostMapping("/{id}/links")
+ public ResponseEntity<Object> link(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody LinkRequest req){
+  return reply(store.link(a(jwt),key(key),id,req));
+ }
+ @GetMapping("/{id}/links")
+ public ResponseEntity<Map<String,Object>> links(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.links(a(jwt),id));
+ }
+ @PostMapping("/{id}/escalations")
+ public ResponseEntity<Object> escalate(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody EscalationRequest req){
+  return reply(store.escalate(a(jwt),key(key),id,req));
+ }
+ @GetMapping("/{id}/escalations")
+ public ResponseEntity<List<Map<String,Object>>> escalations(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.escalations(a(jwt),id));
+ }
+ @PostMapping("/escalations/{escalationId}/acknowledge")
+ public ResponseEntity<Object> acknowledge(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID escalationId,
+   @RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(store.acknowledgeEscalation(a(jwt),key(key),escalationId));
+ }
  @PostMapping("/{id}/{action}")
  public ResponseEntity<Object> action(@AuthenticationPrincipal Jwt jwt,
    @PathVariable UUID id,@PathVariable String action,
