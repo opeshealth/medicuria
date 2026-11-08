@@ -132,6 +132,31 @@ class SchedulingConcurrencyIsolationIntegrationTest{
   assertEquals("REQUESTED",admin.queryForObject("SELECT status FROM synqoria_schedule.appointments WHERE id=?",String.class,a));
  }
 
+ @Test void cursorPagesWalkEveryRowOnceInStableOrderAndRefuseForgedCursors(){
+  UUID res=resource();List<UUID> slots=new ArrayList<>();
+  for(int i=0;i<7;i++)slots.add(slot(res,3600+i*3600));
+  List<String> seen=new ArrayList<>();String cursor=null;int pages=0;
+  do{
+   var page=store.page(actor("m02:read"),"slots",3,cursor);
+   @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)page.get("items");
+   assertTrue(items.size()<=3);items.forEach(r->seen.add(String.valueOf(r.get("id"))));
+   cursor=(String)page.get("nextCursor");pages++;
+  }while(cursor!=null&&pages<10);
+  assertEquals(3,pages);assertEquals(7,seen.size());assertEquals(7,new HashSet<>(seen).size(),"no row twice");
+  assertEquals(seen,store.list(actor("m02:read"),"slots",100).stream().map(r->String.valueOf(r.get("id"))).toList(),"same order as the plain list");
+  // a cursor is only a position: another cell reading with it sees none of this cell's rows
+  var first=store.page(actor("m02:read"),"slots",3,null);String foreignCursor=(String)first.get("nextCursor");
+  @SuppressWarnings("unchecked") var strangerItems=(List<Map<String,Object>>)store.page(stranger("m02:read"),"slots",3,foreignCursor).get("items");
+  assertTrue(strangerItems.isEmpty());
+  code("invalid_cursor",()->store.page(actor("m02:read"),"slots",3,"%%%not-base64%%%"));
+  code("invalid_cursor",()->store.page(actor("m02:read"),"slots",3,"AAAAAAAAAAAAAAAAAAAAAAAA"));
+  code("invalid_cursor",()->store.page(actor("m02:read"),"appointments",3,foreignCursor));
+  code("permission_denied",()->store.page(actor("m02:book"),"slots",3,null));
+  code("invalid_collection",()->store.page(actor("m02:read"),"audit_events",3,null));
+  code("invalid_collection",()->store.page(actor("m02:read"),"slots",101,null));
+  assertNull(store.page(actor("m02:read"),"resources",50,null).get("nextCursor"),"the last page carries no cursor");
+ }
+
  @Test void boundedListsRejectUnknownCollectionsAndOversizedLimits(){
   code("invalid_collection",()->store.list(actor("m02:read"),"patient_proofs",10));
   code("invalid_collection",()->store.list(actor("m02:read"),"audit_events",10));

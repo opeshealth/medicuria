@@ -27,6 +27,11 @@ public class SchedulingApi {
    @PathVariable String collection,@RequestParam(defaultValue="25") int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(a(jwt),collection,limit));
  }
+ @GetMapping("/{collection}/page")
+ public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,@PathVariable String collection,
+   @RequestParam(defaultValue="25") int limit,@RequestParam(required=false) String after){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.page(a(jwt),collection,limit,after));
+ }
  @PostMapping("/resources")
  public ResponseEntity<Object> resource(@AuthenticationPrincipal Jwt jwt,
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Resource request){

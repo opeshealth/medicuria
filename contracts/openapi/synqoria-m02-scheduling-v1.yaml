@@ -84,6 +84,29 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Conflict, stale version, or external proof missing}
+  /api/v1/scheduling/{collection}/page:
+    get:
+      operationId: pageScopedScheduling
+      description: Keyset (cursor) page over the same scoped collections; opaque nextCursor is returned while more rows exist.
+      parameters:
+        - name: collection
+          in: path
+          required: true
+          schema: {type: string}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+        - name: after
+          in: query
+          required: false
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{20,120}$'}
+      responses:
+        '200':
+          description: Authorized scoped page with optional nextCursor
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '422': {description: Invalid collection, limit or cursor}
   /api/v1/scheduling/resources:
     post:
       operationId: registerSchedulingResource
