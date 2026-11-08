@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "synqoria.module-acceptance.v1",
+  "moduleId": "M29",
+  "name": "Facility, department, location and service configuration",
+  "owner": "claude_newest",
+  "canonicalScreenIds": [
+    "M29-S01",
+    "M29-S02",
+    "M29-S03",
+    "M29-S04"
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": false,
+  "requirements": [
+    {
+      "id": "M29-LIFECYCLE",
+      "type": "invariant",
+      "description": "draft → reviewed → published → superseded; versioned impact analysis",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M29-S01",
+      "type": "screen",
+      "description": "Facility hierarchy: inputs [Organization, sites, departments, locations and ownership]; primary action [Open configuration node]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M29-S01"
+    },
+    {
+      "id": "M29-S02",
+      "type": "screen",
+      "description": "Location and service editor: inputs [Code, name, parent, service type, availability and effective dates]; primary action [Submit configuration draft]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M29-S02"
+    },
+    {
+      "id": "M29-S03",
+      "type": "screen",
+      "description": "Service catalogue: inputs [Services, departments, eligible resources, status and effective version]; primary action [Open service configuration]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M29-S03"
+    },
+    {
+      "id": "M29-S04",
+      "type": "screen",
+      "description": "Configuration impact and publication: inputs [Changed values, dependent workflows, effective time, approvals and rollback]; primary action [Publish reviewed configuration]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M29-S04"
+    },
+    {
+      "id": "M29-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M29-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api"
+    },
+    {
+      "id": "M29-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database"
+    },
+    {
+      "id": "M29-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web"
+    },
+    {
+      "id": "M29-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native"
+    },
+    {
+      "id": "M29-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security"
+    },
+    {
+      "id": "M29-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability"
+    },
+    {
+      "id": "M29-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration"
+    },
+    {
+      "id": "M29-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M29-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M29-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+}

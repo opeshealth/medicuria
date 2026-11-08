@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "synqoria.module-acceptance.v1",
+  "moduleId": "M14",
+  "name": "Surgery, theatre, anesthesia and recovery",
+  "owner": "claude_newest",
+  "canonicalScreenIds": [
+    "M14-S01",
+    "M14-S02",
+    "M14-S03",
+    "M14-S04",
+    "M14-S05",
+    "M14-S06"
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": true,
+  "requirements": [
+    {
+      "id": "M14-LIFECYCLE",
+      "type": "invariant",
+      "description": "proposed → booked → pre-op verified → in-procedure → recovery → completed; checklists and consent gates",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M14-S01",
+      "type": "screen",
+      "description": "Theatre schedule: inputs [Procedure, patient, team, room, readiness and time]; primary action [Open theatre case]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M14-S01"
+    },
+    {
+      "id": "M14-S02",
+      "type": "screen",
+      "description": "Surgical booking: inputs [Procedure, laterality, surgeon, resource needs and priority]; primary action [Submit booking]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M14-S02"
+    },
+    {
+      "id": "M14-S03",
+      "type": "screen",
+      "description": "Preoperative readiness: inputs [Identity, procedure, site, consent, investigations, equipment and required checklist]; primary action [Confirm readiness review]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M14-S03"
+    },
+    {
+      "id": "M14-S04",
+      "type": "screen",
+      "description": "Anesthesia assessment and record: inputs [Assessment, approved monitoring fields, medications, times and clinician]; primary action [Record anesthesia entry]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M14-S04"
+    },
+    {
+      "id": "M14-S05",
+      "type": "screen",
+      "description": "Intraoperative record: inputs [Procedure, team, counts, specimens, events and completion time]; primary action [Record operative outcome]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M14-S05"
+    },
+    {
+      "id": "M14-S06",
+      "type": "screen",
+      "description": "Recovery and handover: inputs [Recovery observations, approved discharge criteria, destination and receiver]; primary action [Complete recovery handover]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M14-S06"
+    },
+    {
+      "id": "M14-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M14-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api"
+    },
+    {
+      "id": "M14-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database"
+    },
+    {
+      "id": "M14-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web"
+    },
+    {
+      "id": "M14-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native"
+    },
+    {
+      "id": "M14-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security"
+    },
+    {
+      "id": "M14-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability"
+    },
+    {
+      "id": "M14-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration"
+    },
+    {
+      "id": "M14-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M14-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M14-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+}

@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "synqoria.module-acceptance.v1",
+  "moduleId": "M33",
+  "name": "Identity, access and workforce privileges",
+  "owner": "claude_newest",
+  "canonicalScreenIds": [
+    "M33-S01",
+    "M33-S02",
+    "M33-S03",
+    "M33-S04",
+    "M33-S05",
+    "M33-S06",
+    "M33-S07"
+  ],
+  "coverageComplete": false,
+  "coverageReview": null,
+  "engineeringAccepted": false,
+  "productionAuthorized": false,
+  "requiredIndependentAuthorization": false,
+  "requirements": [
+    {
+      "id": "M33-LIFECYCLE",
+      "type": "invariant",
+      "description": "invited → verified → credentialed → active → revoked; role/privilege approval and expiry",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-modules.json"
+    },
+    {
+      "id": "M33-S01",
+      "type": "screen",
+      "description": "Workforce accounts: inputs [Identity, account status, organization, roles and expiry]; primary action [Open workforce account]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S01"
+    },
+    {
+      "id": "M33-S02",
+      "type": "screen",
+      "description": "Account onboarding and verification: inputs [Identity evidence, organization, contact, employment reference and verifier]; primary action [Activate verified account]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S02"
+    },
+    {
+      "id": "M33-S03",
+      "type": "screen",
+      "description": "Role and permission policy: inputs [Role, actions, tenant scope, department, purpose and restrictions]; primary action [Submit policy change]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S03"
+    },
+    {
+      "id": "M33-S04",
+      "type": "screen",
+      "description": "Clinical privilege review: inputs [Credentials, authorized procedures, dates, evidence and approver]; primary action [Approve scoped privilege]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S04"
+    },
+    {
+      "id": "M33-S05",
+      "type": "screen",
+      "description": "Access reviews and revocation: inputs [Current grants, usage, reviewer, revocation scope and effective time]; primary action [Revoke selected access]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S05"
+    },
+    {
+      "id": "M33-S06",
+      "type": "screen",
+      "description": "Sessions and authentication security: inputs [Active sessions, authenticators, last activity, local grants and revocation status]; primary action [Revoke session]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S06"
+    },
+    {
+      "id": "M33-S07",
+      "type": "screen",
+      "description": "Emergency access review: inputs [Named actor, patient scope, reason, duration, actions and retrospective reviewer]; primary action [Record emergency access review]",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/canonical-screens.json",
+      "screenId": "M33-S07"
+    },
+    {
+      "id": "M33-GATE-FUNCTIONAL",
+      "type": "gate",
+      "description": "Full requirement-to-source traceability, lifecycle invariants and exception handling",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "functional"
+    },
+    {
+      "id": "M33-GATE-API",
+      "type": "gate",
+      "description": "Authenticated real API behavior and OpenAPI contract parity",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "api"
+    },
+    {
+      "id": "M33-GATE-DATABASE",
+      "type": "gate",
+      "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "database"
+    },
+    {
+      "id": "M33-GATE-WEB",
+      "type": "gate",
+      "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "web"
+    },
+    {
+      "id": "M33-GATE-NATIVE",
+      "type": "gate",
+      "description": "Applicable staff/patient mobile workflow verification or explicit not-applicable review",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "native"
+    },
+    {
+      "id": "M33-GATE-SECURITY",
+      "type": "gate",
+      "description": "OIDC/RBAC/ABAC, patient consent, privacy, audit and negative permission tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "security"
+    },
+    {
+      "id": "M33-GATE-RELIABILITY",
+      "type": "gate",
+      "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reliability"
+    },
+    {
+      "id": "M33-GATE-INTEGRATION",
+      "type": "gate",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "integration"
+    },
+    {
+      "id": "M33-GATE-REPORTS",
+      "type": "gate",
+      "description": "Applicable reports, printouts, signatures, templates and traceable output",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "reports"
+    },
+    {
+      "id": "M33-GATE-OPERATIONS",
+      "type": "gate",
+      "description": "Exact-head reproducible builds, staging, telemetry, rollback and backup/restore",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "operations"
+    },
+    {
+      "id": "M33-GATE-CLINICAL",
+      "type": "gate",
+      "description": "Independent clinical, security, legal or regulatory acceptance where applicable",
+      "status": "unverified",
+      "evidence": [],
+      "source": "registers/production-completion-ownership-40-v1.json",
+      "gate": "clinical"
+    }
+  ],
+  "missingFullSpecExtraction": true,
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached."
+}

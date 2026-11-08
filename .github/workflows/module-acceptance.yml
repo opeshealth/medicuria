@@ -1,0 +1,31 @@
+name: Module acceptance evidence integrity (not production certification)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'registers/acceptance/**'
+      - 'registers/canonical-modules.json'
+      - 'registers/canonical-screens.json'
+      - 'tools/verify_module_acceptance.py'
+      - '.github/workflows/module-acceptance.yml'
+  pull_request:
+    paths:
+      - 'registers/acceptance/**'
+      - 'registers/canonical-modules.json'
+      - 'registers/canonical-screens.json'
+      - 'tools/verify_module_acceptance.py'
+      - '.github/workflows/module-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate every module, screen, baseline and evidence reference
+        run: python3 tools/verify_module_acceptance.py
+      - name: Negative regression tests for fabricated acceptance
+        run: python3 tools/verify_module_acceptance.py --self-test
