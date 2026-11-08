@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:46:15+00:00",
-  "mainShaInspected": "56398c62d2fe2b905105ec505cce6c16fb96a677",
+  "generatedAtUtc": "2026-11-08T03:47:22+00:00",
+  "mainShaInspected": "af0a855f85f5c2cd3ad5204e46c3da363e18c6c3",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 11
+    "openPrs": 10
   },
   "activeWork": {
     "claude": {
@@ -235,22 +235,6 @@
       "draft": false
     },
     {
-      "number": 181,
-      "title": "M34 audit: subject provenance query, legal-hold place/rescind, tamper tests",
-      "head": "6c53a1d5edd6d61a6a84a54e0352f97e9ae45d46",
-      "branch": "work/claude3-m34-audit-hardening-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 182,
-      "title": "M33: maker-checker workforce grant administration, revocation, audit chain",
-      "head": "14dcda1d55fc9fc8a104772ce5fcc6eba4ad91c3",
-      "branch": "work/claude3-m33-grant-admin-maker-checker-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 184,
       "title": "M19 billing: source recovery refresh and requirements mapping (docs only, not completion)",
       "head": "a2087f4abd574737e510d8fb8545cbf8592e79e2",
@@ -311,6 +295,14 @@
       "title": "M18: source recovery dossier (Issue #71; docs only, not module completion)",
       "head": "4d65b8d4230b81a7ce083d4117b39ece97f7737b",
       "branch": "work/claude3-m18-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 192,
+      "title": "M17: source recovery dossier refresh (docs only, not completion)",
+      "head": "efbdd00642c639994f383fef9cd1ee5d17cff73c",
+      "branch": "work/claude3-m17-recovery-2026-11-08",
       "base": "main",
       "draft": false
     }
@@ -705,11 +697,12 @@
     },
     {
       "id": "M34",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
-        "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql"
+        "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
+        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
