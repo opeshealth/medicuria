@@ -7,7 +7,7 @@ const folder=process.env.SYNQORIA_REAL_UI_EVIDENCE||"/tmp/synqoria-real-screen-e
 mkdirSync(folder,{recursive:true});
 const screens=["G-S03","G-S06","G-S10","G-S11","G-S12","M01-S01","M01-S03","M03-S01","M03-S03","M03-S04","M03-S05","M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"];
 const errors=[],samples=[],views=[];
-const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"],...(process.env.SYNQORIA_CHROMIUM_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROMIUM_EXECUTABLE}:{})});
 const patient="44444444-4444-4444-8444-444444444444",caseId="55555555-5555-4555-8555-555555555555";
 try{
  const api=[
