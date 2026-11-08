@@ -68,7 +68,7 @@ test("canonical screens are routed to the live workstations, bilingual and acces
  const page = read(root + "app/workforce/clinical/[screenId]/page.tsx");
  const canon = JSON.parse(read("registers/canonical-screens.json")).screen_register;
  const ids = new Set(canon.map(s => s.id));
- for (const id of ["M01-S04", "M01-S05", "M01-S06", "M04-S04", "M04-S05"]) { assert.ok(ids.has(id), id); assert.ok(page.includes('"' + id + '"'), id); }
+ for (const id of ["M01-S02", "M01-S04", "M01-S05", "M01-S06", "M04-S04", "M04-S05"]) { assert.ok(ids.has(id), id); assert.ok(page.includes('"' + id + '"'), id); }
  assert.ok(page.includes("<RegistryWorkbench") && page.includes("<BedBoard"));
  for (const file of ["components/registry/RegistryWorkbench.tsx", "components/beds/BedBoard.tsx"]) {
   const ui = read(root + file);
@@ -84,7 +84,10 @@ test("browser clients cannot reach other routes or fabricate records", () => {
  assert.ok(client.includes('credentials:"same-origin"') && client.includes('cache:"no-store"') && client.includes("x-synq-ops-csrf"));
  assert.ok(client.includes("/api/\"+base+\"/proxy/"));
  const registryUi = read(root + "components/registry/RegistryWorkbench.tsx");
- assert.ok(registryUi.includes('bff<Page>("registry","GET","page"') && registryUi.includes('"verify/"') && registryUi.includes('"merge-decision/"'));
+ assert.ok(registryUi.includes('bff<Page>("registry","GET","page"') && registryUi.includes('"verify/"') && registryUi.includes('"merge-decision/"') && registryUi.includes('"POST","register"'));
+ const unknownNeverInvented = registryUi.includes('legalName:f.name.trim()||null') && registryUi.includes('dateOfBirth:f.birth==="KNOWN"?f.dob:null');
+ assert.ok(unknownNeverInvented, 'unknown demographics are sent as null, never invented');
+ assert.ok(registryUi.includes('disabled={busy||!f.cleared}'), 'registration needs the duplicate-review confirmation');
  const bedUi = read(root + "components/beds/BedBoard.tsx");
  assert.ok(bedUi.includes('"occupancy"') && bedUi.includes('"board/"') && bedUi.includes('"transfer/"'));
 });

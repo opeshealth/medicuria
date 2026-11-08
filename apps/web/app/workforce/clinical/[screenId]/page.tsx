@@ -58,7 +58,7 @@ export const dynamic="force-dynamic";
 const allScreens=canonical.screen_register as CanonicalRouteSpec[];
 const operational=new Set(implementation.rows.map(x=>x.id));
 const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]);
-const registryScreens=new Set(["M01-S04","M01-S05","M01-S06"]);
+const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
 const longitudinal=new Set(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"]);
 // Resolve module display text from the authoritative 40-module register, not stale UI aliases.
