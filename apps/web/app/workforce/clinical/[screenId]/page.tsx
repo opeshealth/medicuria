@@ -18,6 +18,7 @@ import documents from "../../../../../../registers/hospital-document-template-ca
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
 import {DOCUMENT_CATALOG} from "../../../ui/printables/registry";
 import modules from "../../../../../../registers/canonical-modules.json";
+import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
@@ -95,6 +96,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screenId==="M28-S03")return <Analytics domain="FINANCIAL"/>;
  if(screen.module==="M32")return <PrivacyWorkbench screen={screenId as PrivacyScreen}/>;
  if(screen.module==="M34")return <AuditWorkbench screen={screenId as AuditScreen}/>;
+ // M37: live delivery inbox, detail/ack, templates and consent, failures and escalation through the allow-listed operations proxy.
+ if(screen.module==="M37")return <NotificationWorkbench screen={screenId as NotificationScreen}/>;
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){
