@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:00:05+00:00",
-  "mainShaInspected": "254e6a0701b0d0793a53452776b2fca31d599d93",
+  "generatedAtUtc": "2026-11-08T10:00:48+00:00",
+  "mainShaInspected": "96439076396d780d9d6ee2373804f55a683dbb80",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 20
   },
   "activeWork": {
     "claude": {
@@ -351,14 +351,6 @@
       "title": "test(audit): fence duplicate clinical-core appointment quarantine slice, record M02 decision",
       "head": "0fbd9dba6657163434c3b1c4056a30ed08865f89",
       "branch": "audit/pr3-m02-quarantine-fence",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 305,
-      "title": "test(browser): repair real_clinical_screen_browser.mjs (M06 locator, M31 race) and add M23 fail-closed screens",
-      "head": "7aa4abcbde9cf8d3058fdaf33aa63e5c70cb8f31",
-      "branch": "w/real-browser-fix",
       "base": "main",
       "draft": false
     },
