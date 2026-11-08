@@ -5,8 +5,8 @@ SPEC=json.loads((ROOT/'contracts/openapi/synqoria-m040506-restricted-v1.json').r
 JAVA=(ROOT/'services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java').read_text()
 class TestM040506Contract(unittest.TestCase):
  def test_route_parity(self):
-  p=SPEC['paths'];self.assertEqual(len(p),5)
-  for suffix in ('commands','summary','audit','notes/{noteId}','observations'):
+  p=SPEC['paths'];self.assertEqual(len(p),7)
+  for suffix in ('commands','summary','audit','notes/{noteId}','observations','note-index','observations/{observationId}/lineage'):
    self.assertTrue(any(k.endswith('/'+suffix) for k in p))
    self.assertIn(suffix.split('/')[0],JAVA)
  def test_command_has_no_actor_provenance_or_client_scope(self):
