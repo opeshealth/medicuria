@@ -1,0 +1,886 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "SYNQORIA M06 observation governance HTTP",
+  "version": "0.1.0",
+  "description": "Reviewed-policy maker-checker and quarantine resolution (ObservationGovernanceHttpHandler). Implementation contract only; no live OIDC/PostgreSQL qualification, no default policy, no clinical threshold, no clinical certification. Decimal bounds are JSON strings."
+ },
+ "paths": {
+  "/api/v1/clinical/observation-policies": {
+   "get": {
+    "operationId": "observationPolicyHistory",
+    "summary": "Full version history for a code (every status)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:policy_read",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9._:\\-]{1,128}$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "History",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "policies"
+         ],
+         "properties": {
+          "policies": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Policy"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "observationPolicyPropose",
+    "summary": "Propose a policy version (no effect until a different person activates)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:policy_propose",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicyProposal"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Replay of an earlier identical command"
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "conflict (command_id_reused, proposal_pending, active_exists, maker_checker, policy_not_pending, policy_not_active, quarantine_resolved, patient_merged)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "201": {
+      "description": "Proposal recorded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProposalResult"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-policies/{policyId}/activate": {
+   "post": {
+    "operationId": "observationPolicyActivate",
+    "summary": "Activate (a different person than the proposer)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:policy_review",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "note": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "ACTIVE"
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "conflict (command_id_reused, proposal_pending, active_exists, maker_checker, policy_not_pending, policy_not_active, quarantine_resolved, patient_merged)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "policyId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-policies/{policyId}/reject": {
+   "post": {
+    "operationId": "observationPolicyReject",
+    "summary": "Reject a proposal (note required)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:policy_review",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "note"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "REJECTED"
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "conflict (command_id_reused, proposal_pending, active_exists, maker_checker, policy_not_pending, policy_not_active, quarantine_resolved, patient_merged)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "policyId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-policies/{policyId}/retire": {
+   "post": {
+    "operationId": "observationPolicyRetire",
+    "summary": "Retire an ACTIVE policy",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:policy_review",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "RETIRED"
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "conflict (command_id_reused, proposal_pending, active_exists, maker_checker, policy_not_pending, policy_not_active, quarantine_resolved, patient_merged)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "policyId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-quarantine": {
+   "get": {
+    "operationId": "observationQuarantineList",
+    "summary": "Open quarantine items; sealed payload never returned",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:quarantine_read",
+    "parameters": [
+     {
+      "name": "afterId",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Page",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/QuarantineItem"
+           }
+          },
+          "nextCursor": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/observation-quarantine/{quarantineId}/resolve": {
+   "post": {
+    "operationId": "observationQuarantineResolve",
+    "summary": "Resolve (a different person than the quarantiner)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:quarantine_resolve",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "release",
+         "resolutionCode"
+        ],
+        "properties": {
+         "release": {
+          "type": "boolean"
+         },
+         "resolutionCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "RELEASED or DISCARDED"
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "conflict (command_id_reused, proposal_pending, active_exists, maker_checker, policy_not_pending, policy_not_active, quarantine_resolved, patient_merged)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "invalid_policy, invalid_quarantine, invalid_resolution, review_note_required, invalid_page, constraint_violation",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "quarantineId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "Problem": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "string"
+     }
+    }
+   },
+   "PolicyProposal": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "commandId",
+     "kind",
+     "code",
+     "unit",
+     "sourceRef"
+    ],
+    "properties": {
+     "commandId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "REFERENCE_RANGE",
+       "PLAUSIBILITY",
+       "CRITICAL",
+       "STALENESS"
+      ]
+     },
+     "code": {
+      "type": "string"
+     },
+     "unit": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "sourceRef": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+     },
+     "lower": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]{0,17})(\\.[0-9]{1,12})?$"
+     },
+     "upper": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]{0,17})(\\.[0-9]{1,12})?$"
+     },
+     "maxAgeSeconds": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "maxFutureSkewSeconds": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "populationNote": {
+      "type": "string",
+      "maxLength": 200
+     }
+    }
+   },
+   "ProposalResult": {
+    "type": "object",
+    "required": [
+     "policyId",
+     "status",
+     "replay"
+    ],
+    "properties": {
+     "policyId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "PROPOSED"
+      ]
+     },
+     "replay": {
+      "type": "boolean"
+     }
+    }
+   },
+   "Policy": {
+    "type": "object",
+    "required": [
+     "policyId",
+     "kind",
+     "code",
+     "unit",
+     "version",
+     "lower",
+     "upper",
+     "maxAgeSeconds",
+     "maxFutureSkewSeconds",
+     "sourceRef",
+     "status",
+     "proposedBy",
+     "reviewedBy"
+    ],
+    "properties": {
+     "policyId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     },
+     "version": {
+      "type": "integer"
+     },
+     "lower": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "upper": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "maxAgeSeconds": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "maxFutureSkewSeconds": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "sourceRef": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "proposedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "reviewedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     }
+    }
+   },
+   "QuarantineItem": {
+    "type": "object",
+    "required": [
+     "quarantineId",
+     "patientId",
+     "encounterId",
+     "operation",
+     "code",
+     "unit",
+     "reason",
+     "status",
+     "at"
+    ],
+    "properties": {
+     "quarantineId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "patientId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "encounterId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "operation": {
+      "type": "string"
+     },
+     "code": {
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   }
+  }
+ }
+}

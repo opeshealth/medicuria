@@ -1,0 +1,340 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M10",
+  "name": "Nursing care plans, inpatient tasks and handovers",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M10-S01",
+    "M10-S02",
+    "M10-S03",
+    "M10-S04",
+    "M10-S05"
+  ],
+  "requirements": [
+    {
+      "id": "M10-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "planned → assigned → performed → reviewed; handover acknowledged; overdue work visible",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 327,
+        "verbatim": "| M10 | Nursing care plans, inpatient tasks and handovers | Nursing / core | B | planned → assigned → performed → reviewed; handover acknowledged; overdue work visible |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M10-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Nurse; ward lead**. Navigation icon: **ClipboardList**. Screens: **5**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 623,
+        "verbatim": "Eligible personas: **Nurse; ward lead**. Navigation icon: **ClipboardList**. Screens: **5**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M10-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Assess, plan, assign, perform and review; handover is complete only after receiver acknowledgement.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 625,
+        "verbatim": "Workflow: Assess, plan, assign, perform and review; handover is complete only after receiver acknowledgement."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M10-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Ward nursing worklist: Patients, assigned nurse, acuity, tasks, overdue care and precautions",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 629,
+        "verbatim": "| M10-S01 | Ward nursing worklist | L | Patients, assigned nurse, acuity, tasks, overdue care and precautions | Open care plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S01"
+    },
+    {
+      "id": "M10-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Ward nursing worklist: Open care plan",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 629,
+        "verbatim": "| M10-S01 | Ward nursing worklist | L | Patients, assigned nurse, acuity, tasks, overdue care and precautions | Open care plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S01"
+    },
+    {
+      "id": "M10-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Nursing care plan: Needs, goals, interventions, frequency, responsible staff and review date",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 630,
+        "verbatim": "| M10-S02 | Nursing care plan | F | Needs, goals, interventions, frequency, responsible staff and review date | Publish care plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S02"
+    },
+    {
+      "id": "M10-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Nursing care plan: Publish care plan",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 630,
+        "verbatim": "| M10-S02 | Nursing care plan | F | Needs, goals, interventions, frequency, responsible staff and review date | Publish care plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S02"
+    },
+    {
+      "id": "M10-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Nursing task execution: Task, observations, completion or exception, time and escalation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 631,
+        "verbatim": "| M10-S03 | Nursing task execution | F | Task, observations, completion or exception, time and escalation | Record task outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S03"
+    },
+    {
+      "id": "M10-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Nursing task execution: Record task outcome",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 631,
+        "verbatim": "| M10-S03 | Nursing task execution | F | Task, observations, completion or exception, time and escalation | Record task outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S03"
+    },
+    {
+      "id": "M10-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Shift handover: Patient summary, outstanding risks, tasks, receiver and acknowledgement",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 632,
+        "verbatim": "| M10-S04 | Shift handover | X | Patient summary, outstanding risks, tasks, receiver and acknowledgement | Submit handover |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S04"
+    },
+    {
+      "id": "M10-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Shift handover: Submit handover",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 632,
+        "verbatim": "| M10-S04 | Shift handover | X | Patient summary, outstanding risks, tasks, receiver and acknowledgement | Submit handover |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S04"
+    },
+    {
+      "id": "M10-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Care plan review: Progress, unmet goals, changes and approving nurse",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 633,
+        "verbatim": "| M10-S05 | Care plan review | X | Progress, unmet goals, changes and approving nurse | Approve revised plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S05"
+    },
+    {
+      "id": "M10-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Care plan review: Approve revised plan",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 633,
+        "verbatim": "| M10-S05 | Care plan review | X | Progress, unmet goals, changes and approving nurse | Approve revised plan |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M10-S05"
+    },
+    {
+      "id": "M10-FLOW-W06",
+      "kind": "cross_module_journey",
+      "description": "Admission to discharge | normal: M04-S03 → M04-S04 → M04-S02 → M10-S02/S03 → M04-S06 → M04-S07 | exceptions: Transfer M04-S05 requires acceptance; bed conflict returns board; pending results remain assigned after discharge; discharge cancellation is versioned",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1110,
+        "verbatim": "| W06 Admission to discharge | M04-S03 → M04-S04 → M04-S02 → M10-S02/S03 → M04-S06 → M04-S07 | Transfer M04-S05 requires acceptance; bed conflict returns board; pending results remain assigned after discharge; discharge cancellation is versioned |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W06"
+    },
+    {
+      "id": "M10-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M10-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M10-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M10-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M10-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M10-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M10-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M10-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M10-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M10-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 24,
+  "sourceAttribution": {
+    "classification": "unknown_insufficient_evidence",
+    "confidence": "low",
+    "candidatePaths": [],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

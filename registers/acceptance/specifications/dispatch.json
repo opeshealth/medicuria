@@ -1,0 +1,371 @@
+{
+  "schemaVersion": "synqoria.acceptance-40-dispatch.v1",
+  "branch": "main",
+  "moduleSpecsPathPattern": "registers/acceptance/specifications/MXX.json",
+  "acceptanceMatrixPathPattern": "registers/acceptance/modules/MXX.json",
+  "maxConcurrentWorkersAcrossCoordinators": 20,
+  "coordinators": [
+    {
+      "id": "claude_original",
+      "maxConcurrentWorkers": 10,
+      "slots": [
+        {
+          "slot": 1,
+          "modulesInOrder": [
+            {
+              "id": "M01",
+              "sourceReviewGated": false,
+              "requirementsToReview": 29,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M25",
+              "sourceReviewGated": false,
+              "requirementsToReview": 23,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 2,
+          "modulesInOrder": [
+            {
+              "id": "M02",
+              "sourceReviewGated": false,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M26",
+              "sourceReviewGated": false,
+              "requirementsToReview": 21,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "modulesInOrder": [
+            {
+              "id": "M03",
+              "sourceReviewGated": false,
+              "requirementsToReview": 24,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M27",
+              "sourceReviewGated": false,
+              "requirementsToReview": 24,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "modulesInOrder": [
+            {
+              "id": "M04",
+              "sourceReviewGated": false,
+              "requirementsToReview": 31,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M07",
+              "sourceReviewGated": true,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 5,
+          "modulesInOrder": [
+            {
+              "id": "M05",
+              "sourceReviewGated": false,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M08",
+              "sourceReviewGated": true,
+              "requirementsToReview": 32,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 6,
+          "modulesInOrder": [
+            {
+              "id": "M06",
+              "sourceReviewGated": false,
+              "requirementsToReview": 24,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M09",
+              "sourceReviewGated": true,
+              "requirementsToReview": 27,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 7,
+          "modulesInOrder": [
+            {
+              "id": "M21",
+              "sourceReviewGated": false,
+              "requirementsToReview": 27,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M10",
+              "sourceReviewGated": true,
+              "requirementsToReview": 24,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 8,
+          "modulesInOrder": [
+            {
+              "id": "M22",
+              "sourceReviewGated": false,
+              "requirementsToReview": 24,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M11",
+              "sourceReviewGated": true,
+              "requirementsToReview": 36,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "modulesInOrder": [
+            {
+              "id": "M23",
+              "sourceReviewGated": false,
+              "requirementsToReview": 23,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M12",
+              "sourceReviewGated": true,
+              "requirementsToReview": 30,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "modulesInOrder": [
+            {
+              "id": "M24",
+              "sourceReviewGated": false,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M13",
+              "sourceReviewGated": true,
+              "requirementsToReview": 31,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "claude_newest",
+      "maxConcurrentWorkers": 10,
+      "slots": [
+        {
+          "slot": 1,
+          "modulesInOrder": [
+            {
+              "id": "M16",
+              "sourceReviewGated": false,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M38",
+              "sourceReviewGated": false,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 2,
+          "modulesInOrder": [
+            {
+              "id": "M28",
+              "sourceReviewGated": false,
+              "requirementsToReview": 23,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M39",
+              "sourceReviewGated": false,
+              "requirementsToReview": 23,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 3,
+          "modulesInOrder": [
+            {
+              "id": "M29",
+              "sourceReviewGated": false,
+              "requirementsToReview": 21,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M40",
+              "sourceReviewGated": false,
+              "requirementsToReview": 28,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 4,
+          "modulesInOrder": [
+            {
+              "id": "M30",
+              "sourceReviewGated": false,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M14",
+              "sourceReviewGated": true,
+              "requirementsToReview": 27,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 5,
+          "modulesInOrder": [
+            {
+              "id": "M31",
+              "sourceReviewGated": false,
+              "requirementsToReview": 27,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M15",
+              "sourceReviewGated": true,
+              "requirementsToReview": 27,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 6,
+          "modulesInOrder": [
+            {
+              "id": "M32",
+              "sourceReviewGated": false,
+              "requirementsToReview": 26,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M17",
+              "sourceReviewGated": true,
+              "requirementsToReview": 69,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 7,
+          "modulesInOrder": [
+            {
+              "id": "M33",
+              "sourceReviewGated": false,
+              "requirementsToReview": 28,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M18",
+              "sourceReviewGated": true,
+              "requirementsToReview": 32,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 8,
+          "modulesInOrder": [
+            {
+              "id": "M34",
+              "sourceReviewGated": false,
+              "requirementsToReview": 24,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M19",
+              "sourceReviewGated": true,
+              "requirementsToReview": 31,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 9,
+          "modulesInOrder": [
+            {
+              "id": "M35",
+              "sourceReviewGated": false,
+              "requirementsToReview": 26,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M20",
+              "sourceReviewGated": true,
+              "requirementsToReview": 26,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        },
+        {
+          "slot": 10,
+          "modulesInOrder": [
+            {
+              "id": "M37",
+              "sourceReviewGated": false,
+              "requirementsToReview": 22,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            },
+            {
+              "id": "M36",
+              "sourceReviewGated": true,
+              "requirementsToReview": 25,
+              "verificationRequired": "Exact requirement-to-source/test traceability; do not infer verified from PR/CI/source path."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    "Fetch latest main, AGENTS.md, complete architecture v2.1, UIUX v1.1 and module baseline/extraction before edits",
+    "Review extracted source lines AND paragraphs not explicitly attributed; mark newly discovered clauses; never claim automated extraction complete",
+    "For each requirement identify canonical code and tests, run real tests, record environment/head SHA/command/artifact and reviewer; no fabricated proof",
+    "Reconcile shared-file leases and module ownership; preserve existing code; do not duplicate domains",
+    "Clinical modules flagged by Issue #71: documentation/source forensics only until independent approval",
+    "Update canonical acceptance matrix and refresh status within each changed-code PR",
+    "Integration lead runs acceptance and exact-head CI after merge, screens and cross-module journeys",
+    "External clinical/regulatory/hospital operational signoff remains a separate human gate"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+ "schema": "synqoria.m22.stock-classes.v1",
+ "authority": "services/operations-core/src/main/java/org/synqoria/operations/domain/StockClassGuard.java (NON_MEDICATION_CLASSES and refusal codes); tests/m22_stock_class_parity.test.mjs fails if this file drifts. Provisional closed list; medication, IV fluids, gases and sterile clinical consumables belong to M13 and are never selectable.",
+ "classes": [
+  {"id": "GENERAL_SUPPLIES", "en": "General supplies", "fr": "Fournitures générales"},
+  {"id": "HOUSEKEEPING", "en": "Housekeeping", "fr": "Entretien ménager"},
+  {"id": "LINEN", "en": "Linen", "fr": "Linge"},
+  {"id": "STATIONERY", "en": "Stationery", "fr": "Papeterie"},
+  {"id": "MAINTENANCE_SPARES", "en": "Maintenance spares", "fr": "Pièces de maintenance"}
+ ],
+ "refusalCodes": {
+  "m22_medication_item_refused": {"en": "Medication and clinical consumables cannot be held in general stores (M22).", "fr": "Les médicaments et consommables cliniques ne peuvent pas être gérés dans les magasins généraux (M22)."},
+  "m22_stock_class_not_allowed": {"en": "This stock class is not allowed for general stores. Choose a class from the list.", "fr": "Cette classe de stock n'est pas autorisée pour les magasins généraux. Choisissez une classe dans la liste."},
+  "m22_stock_class_required": {"en": "A stock class is required for a new stock item.", "fr": "Une classe de stock est obligatoire pour un nouvel article."}
+ }
+}

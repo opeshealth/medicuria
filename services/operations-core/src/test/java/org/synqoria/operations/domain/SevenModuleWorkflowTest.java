@@ -28,7 +28,7 @@ final class SevenModuleWorkflowTest {
   for(var spec:ModuleCatalog.all().values()){
    String type=spec.recordTypes().iterator().next();
    var item=OperationWorkflow.create(spec.id(),type,UUID.randomUUID(),
-    actor(A,spec.id().toLowerCase(Locale.ROOT)+":create"),Map.of("title",spec.name()));
+    actor(A,spec.id().toLowerCase(Locale.ROOT)+":create"),spec.id().equals("M22")?Map.of("title",spec.name(),"stockClass","GENERAL_SUPPLIES"):Map.of("title",spec.name()));
    assertEquals(spec.initial(type),item.status());
    assertEquals(1,item.version());
    assertEquals(CELL,item.cell());assertEquals(FAC,item.facility());
@@ -56,7 +56,7 @@ final class SevenModuleWorkflowTest {
  }
  @Test void inventoryQuarantineRequiresIndependentQualityEvidence(){
   var item=OperationWorkflow.create("M22","STOCK_ITEM",UUID.randomUUID(),
-   actor(A,"m22:create"),Map.of("title","Sterile stock cabinets","quantity",3,"sku","CAB-001","lot","LOT-001","bin","MAIN","unit","piece","receiptRef","GRN-001"));
+   actor(A,"m22:create"),Map.of("title","Sterile stock cabinets","quantity",3,"sku","CAB-001","lot","LOT-001","bin","MAIN","unit","piece","receiptRef","GRN-001","stockClass","GENERAL_SUPPLIES"));
   var gate=item;
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(gate,"RELEASE",1,
    actor(B,"m22:release"),OperationWorkflow.TrustedEvidence.none(),Map.of()));

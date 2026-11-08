@@ -9,8 +9,10 @@ import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from 
 // ===== import slot M21 end =====
 // ===== import slot M22 begin =====
 import {StoresControlPanel} from "./StoresControlPanel";
+import {STOCK_CLASSES,m22RefusalMessage} from "../lib/m22-stock-class";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
+import {M23DetailScreens} from "./maintenance/AssetDetailScreens";
 // ===== import slot M23 end =====
 // ===== import slot M25 begin =====
 // ===== import slot M25 end =====
@@ -32,7 +34,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("taxRef","Tax identification"),D("qualificationRef","Qualification certificate"),
   D("phone","Contact phone"),D("email","Supplier email","email"),D("address","Supplier address"),D("description","Details")]},
  M22:{recordTypes:["STOCK_ITEM","STOCK_REQUEST"],fields:[
-  D("title","Item or request title","text",true),D("sku","SKU"),D("lot","Lot/batch code"),
+  D("title","Item or request title","text",true),D("stockClass","Stock class / Classe de stock"),D("sku","SKU"),D("lot","Lot/batch code"),
   D("bin","Storage bin"),D("unit","Stock unit"),D("quantity","Requested quantity","number"),
   D("receiptRef","Verified goods receipt"),D("issueRef","Stock issue reference"),D("warehouseRef","Warehouse reference"),
   D("requestedByRef","Requester reference"),D("adjustmentReason","Count adjustment reason"),D("description","Details")]},
@@ -120,7 +122,7 @@ function readForm(values:Record<string,string>,fields:Field[]){
  return typed;
 }
 function friendly(error:unknown){
- if(error instanceof Error)return error.message.replaceAll("_"," ");
+ if(error instanceof Error)return m22RefusalMessage(error.message)||error.message.replaceAll("_"," ");
  return "Request failed";
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string};
@@ -209,6 +211,17 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
  },[selected?.id,selected?.version,state,moduleId,moduleRoute]);
  const printField=(field:Field,value:string,handler:(key:string,v:string)=>void,prefix:string)=>{
   const id=prefix+"-"+moduleId+"-"+field.key;
+  if(field.key==="stockClass"){
+   return <label className={styles.opsField} htmlFor={id} key={field.key}>
+    <span>{field.label}{prefix==="create"&&recordType==="STOCK_ITEM"?" *":""}</span>
+    <select id={id} name={field.key} value={value} required={prefix==="create"&&recordType==="STOCK_ITEM"}
+     aria-describedby={id+"-hint"} onChange={e=>handler(field.key,e.target.value)}>
+     <option value="">Select a class / Choisir une classe</option>
+     {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{c.en} / {c.fr}</option>)}
+    </select>
+    <small id={id+"-hint"} className={styles.caption}>Non-medication stores only. / Magasins non médicaux uniquement.</small>
+   </label>;
+  }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
    <span>{field.label}</span>
    <input id={id} name={field.key} type={field.kind==="number"?"number":
@@ -224,7 +237,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   <div className={styles.opsHeader}>
    <div>
     <p className={styles.eyebrow}>{moduleId} · {screenId}</p>
-    <h2 id="workbench-heading">{name}</h2>
+    <h1 id="workbench-heading">{name}</h1>
     <p lang="fr" className={styles.fr}>{nameFr}</p>
     <p className={styles.caption}>Canonical action: {action}. Required information: {inputGroups}.</p>
     <p className={styles.caption}>Workflow gate: {flow.safety.replaceAll("_"," ")}. Server-side role and independent evidence controls apply.</p>
@@ -284,10 +297,10 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
       setSelected(created);
      },"Record created. Audit and outbox transaction recorded.");}}>
       <div className={styles.opsFields}>
-       {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef"))
+       {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}
       </div>
-      <button type="submit" disabled={busy||!newValues.title?.trim()} className={styles.opsPrimary}>
+      <button type="submit" disabled={busy||!newValues.title?.trim()||(moduleId==="M22"&&recordType==="STOCK_ITEM"&&!newValues.stockClass)} className={styles.opsPrimary}>
        {busy?"Processing…":"Create record"}
       </button>
      </form>
@@ -320,10 +333,12 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<RequisitionExtPanel call={call} itemId={selected.id}
      status={selected.status} screenId={screenId}/>}
     {moduleId==="M21"&&selected.recordType==="SUPPLIER"&&<SupplierDocumentsPanel call={call} supplierId={selected.id} screenId={screenId}/>}
+    {moduleId==="M23"&&<M23DetailScreens screenId={screenId} item={selected} steps={actions}
+     call={call} onChanged={()=>{refresh().catch(()=>undefined);}}/>}
     <h4>Update details for the next authorized action</h4>
     <p className={styles.caption}>Provide additional evidence references or values; unchanged fields are preserved.</p>
     <div className={styles.opsFields}>
-     {fields.filter(f=>f.key!=="title"||selected.status.endsWith("DRAFT"))
+     {fields.filter(f=>(f.key!=="title"||selected.status.endsWith("DRAFT"))&&f.key!=="stockClass")
       .map(f=>printField(f,changeValues[f.key]||"",(k,v)=>setField(k,v,true),"change"))}
     </div>
     <h4>Available lifecycle transitions</h4>

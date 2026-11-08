@@ -53,7 +53,7 @@ test("the panel is mounted only for the existing M23 screens and no screen route
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
  assert.deepEqual(Object.keys(flows).filter(k=>k.startsWith("M23")),["M23-S01","M23-S02","M23-S03","M23-S04","M23-S05"]);
  const created=readdirSync(new URL("apps/web/components/maintenance/",root));
- assert.deepEqual(created,["MaintenancePanel.tsx"],"one component, no duplicate screens");
+ assert.deepEqual(created.sort(),["AssetDetailScreens.tsx","MaintenancePanel.tsx"],"two components (S01/S03/S05 read panel, S02/S04/S05 detail), no duplicate screens");
  assert.ok(!existsSync(new URL("apps/web/app/workforce/maintenance",root)),"no parallel module URL");
 });
 test("the technician field now states it is a workforce member, matching the server-side shift check",()=>{

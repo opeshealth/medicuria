@@ -21,6 +21,7 @@ function Inner(){
  const [status,setStatus]=useState("IN_REVIEW");const [page,setPage]=useState(0);
  const [sel,setSel]=useState<string|null>(null);
  const [rv,setRv]=useState({role:"CLINICAL",approve:true,reason:"",days:30});
+ const [retiring,setRetiring]=useState(false);const [retireReason,setRetireReason]=useState("");
  const [revokeFor,setRevokeFor]=useState<string|null>(null);const [revokeReason,setRevokeReason]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const list=useLoad<Page<Pkg>>(s=>call("GET","packages",{signal:s,query:{status:status||undefined,page,size:25}}),[status,page]);
@@ -49,7 +50,7 @@ function Inner(){
     {list.data&&list.data.items.length===0&&list.phase!=="failed"&&<Empty/>}
     {list.data&&list.data.items.length>0&&list.phase!=="failed"&&<>
      <ul className={styles.list}>{list.data.items.map(x=><li key={x.id}>
-      <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);setDone(null);setRevokeFor(null);}}>
+      <button type="button" className={styles.row} aria-pressed={sel===x.id} onClick={()=>{setSel(x.id);setFailure(null);setDone(null);setRevokeFor(null);setRetiring(false);}}>
        <span><Badge tone={toneFor(x.status)}>{enumLabel(lang,"package",x.status)}</Badge> <strong>{x.packageKey}</strong> v{x.versionNo}</span>
        <span className={styles.hint}>{t("common.updated")} {fmtTime(lang,x.updatedAt)}</span></button></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
@@ -75,6 +76,16 @@ function Inner(){
      <div className={styles.actions}>
       <ActionButton label={t("ap.submit")} reason={why(["VALIDATED"])} busy={busy} onClick={()=>void run(()=>call("POST",`packages/${p.id}/submit`,{body:{expectedVersion:p.version}}),()=>setDone(t("ap.submit")))}/>
      </div>
+     {p.status==="APPROVED"&&<section aria-label={t("ap.retire")}>
+      <h3>{t("ap.retire")}</h3>
+      {!retiring?<div className={styles.actions}><ActionButton label={t("ap.retire")} tone="danger" busy={busy} onClick={()=>{setRetiring(true);setRetireReason("");}}/></div>
+       :<form onSubmit={e=>e.preventDefault()} noValidate>
+        <p className={styles.hint} role="alert">{t("ap.retireConfirm")}</p>
+        <Field id="rt-why" label={t("ap.retireReason")} wide><input id="rt-why" className={styles.input} autoFocus maxLength={500} value={retireReason} onChange={e=>setRetireReason(e.target.value)}/></Field>
+        <div className={styles.actions}><ActionButton label={t("ap.retire")} tone="danger" busy={busy} reason={retireReason.trim()?null:t("err.reason_required")}
+          onClick={()=>void run(()=>call("POST",`packages/${p.id}/retire`,{body:{expectedVersion:p.version,reason:retireReason.trim()}}),()=>{setRetiring(false);setRetireReason("");setDone(t("ap.retiredDone"));})}/>
+         <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setRetiring(false)}>{t("common.cancel")}</button></div></form>}
+     </section>}
      <h3>{t("ap.decision")}</h3>
      <form onSubmit={e=>e.preventDefault()} noValidate>
       <div className={styles.formGrid}>

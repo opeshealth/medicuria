@@ -1,0 +1,35 @@
+{
+  "module": "M26",
+  "note": "Data binding only. Templates stay BLANK_SPECIMEN_UNAPPROVED; issuance-gate.ts remains authoritative and nothing here approves a template. Labels equal the catalog-reh.json field names.",
+  "bindings": [
+    {
+      "templateId": "HT-REH-001",
+      "endpoint": "GET /api/v1/nutrition/print/orders/{orderId}",
+      "permission": "m26:order_read",
+      "fields": {
+        "Approved diet code": "dietary_orders",
+        "Indication and duration": "dietary_orders",
+        "Allergy and swallowing assessment": "dietary_orders",
+        "Religious/cultural preferences": "NOT_HELD_BY_M26",
+        "Kitchen notification and clinician": "dietary_orders"
+      }
+    },
+    {
+      "templateId": "HT-REH-002",
+      "endpoint": "GET /api/v1/nutrition/print/trays/{trayId}",
+      "permission": "m26:delivery_read",
+      "fields": {
+        "Date and ward": "meal_services",
+        "Prescribed diet": "dietary_orders",
+        "Patient and tray matching": "trays",
+        "Restrictions": "dietary_orders",
+        "Time": "trays",
+        "Staff and unserved tray": "trays"
+      }
+    }
+  ],
+  "unbound": {
+    "HT-REH-003..HT-REH-010": "assessments, referrals and therapy notes are not M26 dietary-order data",
+    "HT-REH-011": "ingredient lots and temperatures are not held by M26"
+  }
+}

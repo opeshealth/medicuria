@@ -1,0 +1,350 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M06",
+  "name": "Observations, vitals and longitudinal clinical measurements",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M06-S01",
+    "M06-S02",
+    "M06-S03",
+    "M06-S04",
+    "M06-S05"
+  ],
+  "requirements": [
+    {
+      "id": "M06-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 323,
+        "verbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured → verified → corrected; invalidated branch; units/time/source retained |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M06-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Nurse; clinician; verified device reviewer**. Navigation icon: **HeartPulse**. Screens: **5**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 565,
+        "verbatim": "Eligible personas: **Nurse; clinician; verified device reviewer**. Navigation icon: **HeartPulse**. Screens: **5**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M06-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Capture measurement and provenance, verify, then publish; suspect device values need review; corrections retain original values.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 567,
+        "verbatim": "Workflow: Capture measurement and provenance, verify, then publish; suspect device values need review; corrections retain original values."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M06-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Observation capture: Type, value, unit, measurement time, method, source, patient and encounter",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 571,
+        "verbatim": "| M06-S01 | Observation capture | F | Type, value, unit, measurement time, method, source, patient and encounter | Record observation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S01"
+    },
+    {
+      "id": "M06-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Observation capture: Record observation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 571,
+        "verbatim": "| M06-S01 | Observation capture | F | Type, value, unit, measurement time, method, source, patient and encounter | Record observation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S01"
+    },
+    {
+      "id": "M06-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Observation verification queue: Unverified values, source, unit mismatch and plausibility flags",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 572,
+        "verbatim": "| M06-S02 | Observation verification queue | L | Unverified values, source, unit mismatch and plausibility flags | Review measurement |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S02"
+    },
+    {
+      "id": "M06-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Observation verification queue: Review measurement",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 572,
+        "verbatim": "| M06-S02 | Observation verification queue | L | Unverified values, source, unit mismatch and plausibility flags | Review measurement |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S02"
+    },
+    {
+      "id": "M06-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Observation verification: Raw and normalized value, device association, source time, reviewer",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 573,
+        "verbatim": "| M06-S03 | Observation verification | X | Raw and normalized value, device association, source time, reviewer | Verify observation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S03"
+    },
+    {
+      "id": "M06-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Observation verification: Verify observation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 573,
+        "verbatim": "| M06-S03 | Observation verification | X | Raw and normalized value, device association, source time, reviewer | Verify observation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S03"
+    },
+    {
+      "id": "M06-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Longitudinal measurements: Values, units, reference intervals, gaps, corrections and time range",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 574,
+        "verbatim": "| M06-S04 | Longitudinal measurements | T | Values, units, reference intervals, gaps, corrections and time range | Inspect selected measurement |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S04"
+    },
+    {
+      "id": "M06-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Longitudinal measurements: Inspect selected measurement",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 574,
+        "verbatim": "| M06-S04 | Longitudinal measurements | T | Values, units, reference intervals, gaps, corrections and time range | Inspect selected measurement |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S04"
+    },
+    {
+      "id": "M06-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Observation correction: Original value, corrected value, reason and verification",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 575,
+        "verbatim": "| M06-S05 | Observation correction | F | Original value, corrected value, reason and verification | Submit correction |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S05"
+    },
+    {
+      "id": "M06-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Observation correction: Submit correction",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 575,
+        "verbatim": "| M06-S05 | Observation correction | F | Original value, corrected value, reason and verification | Submit correction |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M06-S05"
+    },
+    {
+      "id": "M06-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M06-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M06-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M06-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M06-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M06-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M06-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M06-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M06-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M06-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    },
+    {
+      "id": "M06-ARCH-001",
+      "kind": "architecture_rule",
+      "description": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 381,
+        "verbatim": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata."
+      },
+      "status": "unverified",
+      "evidence": []
+    }
+  ],
+  "requirementsCount": 24,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
+      "apps/web/lib/longitudinal-cell.mjs",
+      "contracts/openapi/synqoria-m040506-restricted-v1.json",
+      "services/clinical-core/db/migration/V020__longitudinal_secure_quarantine.sql",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalActionInput.java",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/ClinicalCaseCore.java",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalAuthenticatedGateway.java",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalClinicalWiring.java",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalEnvelopeCrypto.java"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

@@ -24,3 +24,14 @@ Engineering verification percentage = verified applicable requirements / all app
 
 ## Current limitations
 This validation is an evidence-integrity and specification-accounting gate. It does **not** execute real PostgreSQL, browser, device, staging, provider, or clinical tests. Separate workflows must prove those; the platform remains release-denied until all gates independently pass.
+
+## Enforced source PR accounting
+The acceptance CI workflow now runs on every PR. Any changes to application source under services/, apps/, packages/ or contracts/openapi/ must be accompanied by updates to the relevant module acceptance JSON. Reviewers must independently check that every affected module and requirement is accounted for, including shared files. Run `python3 tools/refresh_acceptance_status.py --write` in the same PR and commit the output. CI rejects stale counts. This is an evidence-integrity rule, not a clinical certification or a claim of full-spec completeness.
+
+## Authoritative source-extracted acceptance specification
+
+The complementary specification package lives in `registers/acceptance/specifications/M01.json` through `M40.json`, with `platform.json`, `status.json`, and `dispatch.json`. Each item has an immutable requirement ID and a line-specific verbatim reference to architecture v2.1 or UI/UX v1.1. `python3 tools/verify_spec_extraction.py` enforces that source text remains aligned, all 249 module screens have a field contract and primary-action contract, and no automated extraction claims certification.
+
+The sourced inventory comprises 1,090 module-specific entries and 72 platform-level entries. It covers explicit module workflows, eligible personas, fields/actions, cross-module journeys, hazards, prints and UX acceptance gates. **It is NOT a claim of exhaustive semantic extraction.** Implicit clauses, complete per-field validation dictionaries, clinical protocols, specialty approval and exact API/DB implementation still need accountable whole-spec review and evidence. Where no source attribution was verified for current HEAD, retain `unverified` and flag that module. Do not invent clinical thresholds, business data, source ownership or negative tests.
+
+All workers MUST read both the seeded canonical acceptance matrix and the additional source-extracted specification before modifying a module; cross-map IDs without duplicating controls. The full source-extracted inventory shall remain additive and preserved during agent deliveries. Acceptance percentages come only from independently supported verified requirements in the canonical matrix—not extracted item counts. After new source/schema/screen work, regenerate status using `python3 tools/refresh_acceptance_status.py --write`, run module and spec validation and attach explicit current-head CI and real test evidence. Gate Issue #71 modules until review.

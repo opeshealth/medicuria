@@ -60,3 +60,26 @@ test("M02 workbench is wired to the new endpoints, paging and bilingual labels w
  assert.ok(!ui.includes("mockData"));assert.ok(!ui.includes("fakePatient"));
  assert.ok(!ui.includes("override\"")&&!ui.includes("/reminders"),"fail-closed governance routes have no browser entry point");
 });
+
+test("M02 round-2 BFF: expire, slot block/unblock and history are allow-listed, nothing wider",()=>{
+ for(const r of ["waitlist/"+id+"/expire","slots/"+id+"/block","slots/"+id+"/unblock"])
+  assert.ok(policy.allowed("POST",r),"POST "+r);
+ assert.ok(policy.allowed("GET","appointments/"+id+"/history"));
+ for(const r of ["waitlist/"+id+"/delete","slots/"+id+"/purge","slots/"+id+"/block/x","appointments/"+id+"/history"])
+  assert.ok(!policy.allowed("POST",r),"POST denied "+r);
+ for(const r of ["slots/"+id+"/block","slots/"+id+"/unblock","waitlist/"+id+"/expire","appointments/nope/history"])
+  assert.ok(!policy.allowed("GET",r),"GET denied "+r);
+ const route="appointments/"+id+"/history";
+ assert.equal(policy.scopedQuery(route,q("limit=50")).toString(),"limit=50");
+ assert.equal(policy.scopedQuery(route,q("")).toString(),"");
+ assert.equal(policy.scopedQuery(route,q("limit=101")),null);
+ assert.equal(policy.scopedQuery(route,q("cell=forged")),null,"scope is never client-supplied");
+ assert.equal(policy.scopedQuery(route,q("actor=x")),null);
+});
+
+test("M02 round-2 workbench exposes waitlist fields, expire, block/unblock with coded reason and history, EN/FR",()=>{
+ for(const needle of ["priority","preferredFrom","preferredUntil","expiresAt","action(\"expire\")","slots/\"+selected.id+\"/\"+name",
+   "reasonCode","code.test(form.blockReason)","/history","historyTitle","offer_expires_at","block_reason"])
+  assert.ok(ui.includes(needle),needle);
+ assert.ok(!ui.includes("scope")||!/cell[_A-Za-z]*:|facility[_A-Za-z]*:/.test(ui.slice(ui.indexOf("const run="))),"no scope fields sent by browser");
+});

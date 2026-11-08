@@ -30,6 +30,20 @@ public final class TransportApi {
  public List<Map<String,Object>> events(@PathVariable UUID tripId,@RequestParam(defaultValue="200")int limit,@AuthenticationPrincipal Jwt jwt){
   return service.events(admission.requireAuthoritativeGrant(jwt),tripId,limit);
  }
+ @PostMapping("/trips/{tripId}/exceptions") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> raiseException(@PathVariable UUID tripId,@RequestBody TransportService.ExceptionRequest r,@AuthenticationPrincipal Jwt jwt){
+  return service.raiseException(admission.requireAuthoritativeGrant(jwt),tripId,r);
+ }
+ public record ExceptionResolution(String outcome,String note){}
+ @PostMapping("/exceptions/{exceptionId}/resolve") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> resolveException(@PathVariable UUID exceptionId,@RequestBody ExceptionResolution r,@AuthenticationPrincipal Jwt jwt){
+  return service.resolveException(admission.requireAuthoritativeGrant(jwt),exceptionId,r.outcome(),r.note());
+ }
+ @GetMapping("/exceptions")
+ public List<Map<String,Object>> exceptions(@RequestParam(defaultValue="OPEN")String state,@RequestParam(required=false)UUID tripId,@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.exceptions(admission.requireAuthoritativeGrant(jwt),tripId,state,limit);
+ }
+
  @PostMapping("/trips/{tripId}/costs") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> cost(@PathVariable UUID tripId,@RequestBody TransportService.CostRequest r,@AuthenticationPrincipal Jwt jwt){
   return service.addCost(admission.requireAuthoritativeGrant(jwt),tripId,r);

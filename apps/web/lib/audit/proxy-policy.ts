@@ -20,13 +20,21 @@ export function allowed(method:"GET"|"POST",route:string):boolean{
  return writers.includes(route)||reviewExport.test(route)||reviewRetention.test(route)||rescindHold.test(route);
 }
 export function query(route:string,source:URLSearchParams):URLSearchParams|null{
- if([...source.keys()].some(k=>k!=="limit")||[...source.keys()].length>1)return null;
+ const keys=[...source.keys()];
+ if(new Set(keys).size!==keys.length||keys.some(k=>k!=="limit"&&k!=="offset"))return null;
  const out=new URLSearchParams();
- if(source.has("limit")){
+ if(keys.length){
   if(!(getters.includes(route)||/\/timeline$/.test(route)||provenance.test(route)))return null;
-  const value=source.get("limit")!;
-  if(!/^\d{1,3}$/.test(value)||Number(value)<1||Number(value)>100)return null;
-  out.set("limit",value);
+  if(source.has("limit")){
+   const value=source.get("limit")!;
+   if(!/^\d{1,3}$/.test(value)||Number(value)<1||Number(value)>100)return null;
+   out.set("limit",value);
+  }
+  if(source.has("offset")){
+   const value=source.get("offset")!;
+   if(!/^\d{1,6}$/.test(value)||Number(value)>100000||/\/timeline$/.test(route))return null;
+   out.set("offset",value);
+  }
  }
  return out;
 }

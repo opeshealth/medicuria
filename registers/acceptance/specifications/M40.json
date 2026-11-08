@@ -1,0 +1,406 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M40",
+  "name": "Reliability, backup, recovery and operational telemetry",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M40-S01",
+    "M40-S02",
+    "M40-S03",
+    "M40-S04",
+    "M40-S05",
+    "M40-S06"
+  ],
+  "requirements": [
+    {
+      "id": "M40-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "protected → monitored → incident → recovered → verified; independent restore evidence",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 357,
+        "verbatim": "| M40 | Reliability, backup, recovery and operational telemetry | SRE / per-cell agents and operations tools | A | protected → monitored → incident → recovered → verified; independent restore evidence |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M40-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **SRE; incident commander; recovery approver**. Navigation icon: **Database**. Screens: **6**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1086,
+        "verbatim": "Eligible personas: **SRE; incident commander; recovery approver**. Navigation icon: **Database**. Screens: **6**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M40-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Monitor, respond, restore in isolation, reconcile and verify before reopening writes or external effects.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1088,
+        "verbatim": "Workflow: Monitor, respond, restore in isolation, reconcile and verify before reopening writes or external effects."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M40-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Service health and capacity: Critical workflow SLIs, dependencies, saturation, backlog and cell scope",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1092,
+        "verbatim": "| M40-S01 | Service health and capacity | H | Critical workflow SLIs, dependencies, saturation, backlog and cell scope | Open incident investigation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S01"
+    },
+    {
+      "id": "M40-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Service health and capacity: Open incident investigation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1092,
+        "verbatim": "| M40-S01 | Service health and capacity | H | Critical workflow SLIs, dependencies, saturation, backlog and cell scope | Open incident investigation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S01"
+    },
+    {
+      "id": "M40-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Incident workspace: Timeline, impact, owner, actions, communication and recovery criteria",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1093,
+        "verbatim": "| M40-S02 | Incident workspace | D | Timeline, impact, owner, actions, communication and recovery criteria | Record incident action |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S02"
+    },
+    {
+      "id": "M40-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Incident workspace: Record incident action",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1093,
+        "verbatim": "| M40-S02 | Incident workspace | D | Timeline, impact, owner, actions, communication and recovery criteria | Record incident action |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S02"
+    },
+    {
+      "id": "M40-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Backup catalogue and verification: Backup time, WAL coverage, keys, objects, integrity and restore evidence",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1094,
+        "verbatim": "| M40-S03 | Backup catalogue and verification | L | Backup time, WAL coverage, keys, objects, integrity and restore evidence | Open backup set |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S03"
+    },
+    {
+      "id": "M40-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Backup catalogue and verification: Open backup set",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1094,
+        "verbatim": "| M40-S03 | Backup catalogue and verification | L | Backup time, WAL coverage, keys, objects, integrity and restore evidence | Open backup set |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S03"
+    },
+    {
+      "id": "M40-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Recovery plan and execution: Target point, fencing, database, objects, audit, external effects, checks and approvals",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1095,
+        "verbatim": "| M40-S04 | Recovery plan and execution | X | Target point, fencing, database, objects, audit, external effects, checks and approvals | Advance verified recovery step |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S04"
+    },
+    {
+      "id": "M40-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Recovery plan and execution: Advance verified recovery step",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1095,
+        "verbatim": "| M40-S04 | Recovery plan and execution | X | Target point, fencing, database, objects, audit, external effects, checks and approvals | Advance verified recovery step |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S04"
+    },
+    {
+      "id": "M40-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Recovery validation and reopening: Reconciliation results, smoke tests, residual risks, egress status and approvals",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1096,
+        "verbatim": "| M40-S05 | Recovery validation and reopening | X | Reconciliation results, smoke tests, residual risks, egress status and approvals | Authorize scoped reopening |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S05"
+    },
+    {
+      "id": "M40-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Recovery validation and reopening: Authorize scoped reopening",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1096,
+        "verbatim": "| M40-S05 | Recovery validation and reopening | X | Reconciliation results, smoke tests, residual risks, egress status and approvals | Authorize scoped reopening |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S05"
+    },
+    {
+      "id": "M40-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Operational telemetry explorer: Metrics, traces, redacted logs, correlation, time range and access scope",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1097,
+        "verbatim": "| M40-S06 | Operational telemetry explorer | T | Metrics, traces, redacted logs, correlation, time range and access scope | Inspect failure trace |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S06"
+    },
+    {
+      "id": "M40-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Operational telemetry explorer: Inspect failure trace",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1097,
+        "verbatim": "| M40-S06 | Operational telemetry explorer | T | Metrics, traces, redacted logs, correlation, time range and access scope | Inspect failure trace |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M40-S06"
+    },
+    {
+      "id": "M40-FLOW-W14",
+      "kind": "cross_module_journey",
+      "description": "Platform recovery | normal: M40-S01/S02 → M40-S03/S04 → M40-S05 | exceptions: External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1118,
+        "verbatim": "| W14 Platform recovery | M40-S01/S02 → M40-S03/S04 → M40-S05 | External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W14"
+    },
+    {
+      "id": "M40-SAFETY-H08",
+      "kind": "hazard_control",
+      "description": "Loss/corruption after recovery: M40 independent backup and reconciliation; required evidence: Full restore with orphan/missing-object detection",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 415,
+        "verbatim": "| H08 Loss/corruption after recovery | M40 independent backup and reconciliation | Full restore with orphan/missing-object detection | Site-loss RPO depends on replicated evidence |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H08"
+    },
+    {
+      "id": "M40-SAFETY-H10",
+      "kind": "hazard_control",
+      "description": "Post-restore repeated external action: M35/M40 quarantine/reconcile before resuming; required evidence: Restore older state against newer external ledger",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 417,
+        "verbatim": "| H10 Post-restore repeated external action | M35/M40 quarantine/reconcile before resuming | Restore older state against newer external ledger | Some partners require manual reconciliation |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H10"
+    },
+    {
+      "id": "M40-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M40-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M40-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M40-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M40-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M40-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M40-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M40-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M40-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M40-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 28,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/reliability/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/reliability/backups/page.tsx",
+      "apps/web/app/workforce/reliability/health/page.tsx",
+      "apps/web/app/workforce/reliability/incidents/page.tsx",
+      "apps/web/app/workforce/reliability/page.tsx",
+      "apps/web/app/workforce/reliability/recovery/page.tsx",
+      "apps/web/app/workforce/reliability/telemetry/page.tsx",
+      "apps/web/app/workforce/reliability/validation/page.tsx",
+      "apps/web/components/reliability/Backups.tsx",
+      "apps/web/components/reliability/Health.tsx",
+      "apps/web/components/reliability/Hub.tsx",
+      "apps/web/components/reliability/Incidents.tsx"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

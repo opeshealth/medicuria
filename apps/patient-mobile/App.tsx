@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { mobileShellTabs, MobileVisibilityFence, MobilePrivacyLatch, nativeTextSafety, mobileScopeDisclosure, nativeLockedAnnouncement, nativeOfflineAction, lockedNavigationAccessibility, PatientProxyContext, NativePrivacyCurtain, nativePrivacyAnnouncement, nativeAccessStatus, nativeProxyGrantStatus, nativeDeepLinkGate, NativeResponseEpoch, NativeOfflineWriteQueue, nativeMoreItems, nativeMoreCanOpen } from '@synqoria/ux-core';
 import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, AppState, KeyboardAvoidingView, Platform } from 'react-native';
+import OfflinePanel from './OfflinePanel';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 /** Native presentation-only foundation; verified API authentication is not connected. */
 const colors={navy:'#073656',canvas:'#F7F5F0',surface:'#FFFFFF',text:'#172B4D',muted:'#475569',border:'#DEDCD5',blue:'#1664D4',subtle:'#F0EEE7'};
@@ -57,6 +58,7 @@ export default function App(){
   </View>}
 
    {!proxyStatus.allowed&&<Text style={s.prototype}>{locale==='fr'?'Accès par représentant indisponible.':'Proxy access unavailable.'}</Text>}
+   <OfflinePanel locale={locale}/>
    <Text accessibilityRole={privateStatus.accessibilityRole} accessibilityLiveRegion={privateStatus.accessibilityLiveRegion} allowFontScaling={privateStatus.allowFontScaling} maxFontSizeMultiplier={privateStatus.maxFontSizeMultiplier} style={s.prototype}>{privateStatus.text}</Text>
    <Text accessibilityRole={lockedAnnouncement.accessibilityRole} accessibilityLiveRegion={lockedAnnouncement.accessibilityLiveRegion} allowFontScaling={lockedAnnouncement.allowFontScaling} maxFontSizeMultiplier={lockedAnnouncement.maxFontSizeMultiplier} style={s.prototype}>{lockedAnnouncement.text}</Text><Text style={s.prototype}>{t.prototype} · {clinicalAction.reason} · {queueStatus.reason} · {deepLink.allowed?"":"NAVIGATION_LOCKED"}</Text>
   </ScrollView>
