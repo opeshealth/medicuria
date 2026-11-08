@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:31:26+00:00",
-  "mainShaInspected": "237e5f3bf989e4a3998a441b45af348b755cc63b",
+  "generatedAtUtc": "2026-11-08T10:37:04+00:00",
+  "mainShaInspected": "52901abf5e9e135fcec56e790674f4fba9025b2e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 23
   },
   "activeWork": {
     "claude": {
@@ -349,7 +349,7 @@
     {
       "number": 311,
       "title": "ci(browser): restore live 19-screen/57-viewport engineering checks for current PRs and main",
-      "head": "eb0f92ecf1f5dd077549cedcac460846930d00c1",
+      "head": "5814c3a69a5f2c7b34634aa92717b78432f1ae07",
       "branch": "integration/real-clinical-browser-ci-2026-11-08",
       "base": "main",
       "draft": false
@@ -371,14 +371,6 @@
       "draft": false
     },
     {
-      "number": 315,
-      "title": "security(M37): keep scheduling API-only; deny browser proxy route",
-      "head": "a8b15e7ef48d050fac692f96ca6fc566052593c8",
-      "branch": "integration/m37-browser-schedule-deny-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 316,
       "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
       "head": "16426efc75e522092f450b7cebb56924d77648ab",
@@ -392,6 +384,30 @@
       "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 318,
+      "title": "ci: fail on duplicate migration version prefixes",
+      "head": "44bc5b527f395d66580d959827e316623b787824",
+      "branch": "w/migration-dup-check",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 319,
+      "title": "integration: reconcile PR #298 OpenAPI contracts and revived CI without overwriting M26 evidence",
+      "head": "7401cfbe7fa8257cc633101e191a4a1110ef68fd",
+      "branch": "integration/reconcile-pr298-contract-parity-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 320,
+      "title": "ci: repair dormant screens + next-build lanes, remove hard-coded table counts",
+      "head": "ef1a7ceb959a3c734f3b9c50dd5edb4a4461130c",
+      "branch": "w/ci-lanes",
+      "base": "main",
       "draft": false
     }
   ],
