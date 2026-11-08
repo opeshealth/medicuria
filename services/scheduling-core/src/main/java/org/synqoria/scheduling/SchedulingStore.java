@@ -18,9 +18,17 @@ import static org.synqoria.scheduling.SchedulingApplication.*;
 @Component
 public class SchedulingStore {
  public record Reply(int status,Object body){}
- public record Resource(String resourceCode,String resourceType){}
+ public record Resource(String resourceCode,String resourceType,Boolean rosterRequired,String requiredQualification){
+  public Resource(String resourceCode,String resourceType){this(resourceCode,resourceType,null,null);}
+ }
  public record Slot(UUID resourceId,Instant startsAt,Instant endsAt){}
- public record Booking(UUID patientRef,UUID proofId,UUID slotId){}
+ public record Booking(UUID patientRef,UUID proofId,UUID slotId,List<UUID> additionalSlotIds,UUID proxyRef){
+  public Booking(UUID patientRef,UUID proofId,UUID slotId){this(patientRef,proofId,slotId,null,null);}
+ }
+ public record FacilitySettings(String timeZone,Long expectedVersion){}
+ public record Recurrence(UUID resourceId,String localStart,int durationMinutes,List<Integer> daysOfWeek,java.time.LocalDate validFrom,java.time.LocalDate validUntil){}
+ public record RosterShift(UUID resourceId,UUID staffRef,Instant startsAt,Instant endsAt,List<String> qualifications,String source,UUID sourceEventId){}
+ public record OverrideRequest(String reasonCode,long expectedVersion){}
  public record Wait(UUID patientRef,UUID proofId,UUID resourceId){}
  public record Offer(long expectedVersion,UUID slotId){}
  public record Move(long expectedVersion,UUID slotId){}
@@ -30,10 +38,27 @@ public class SchedulingStore {
  private final Clock clock;
  private final TransactionTemplate transaction;
  private final String role;
+ private final SchedulingPorts.OverrideGovernance override;
+ private final SchedulingPorts.ReminderChannel reminders;
+ private final SchedulingPorts.ConsentPort consent;
+ /** Production constructor: optional integration beans; any that are absent stay fail-closed. */
+ @org.springframework.beans.factory.annotation.Autowired
  public SchedulingStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
-       Clock clock,@Value("${synqoria.scheduling.db-role}")String role){
+       Clock clock,@Value("${synqoria.scheduling.db-role}")String role,
+       org.springframework.beans.factory.ObjectProvider<SchedulingPorts.OverrideGovernance> override,
+       org.springframework.beans.factory.ObjectProvider<SchedulingPorts.ReminderChannel> reminders,
+       org.springframework.beans.factory.ObjectProvider<SchedulingPorts.ConsentPort> consent){
+  this(jdbc,json,manager,clock,role,override.getIfAvailable(()->SchedulingPorts.DENY_OVERRIDE),
+   reminders.getIfAvailable(()->SchedulingPorts.NO_REMINDER_CHANNEL),consent.getIfAvailable(()->SchedulingPorts.DENY_PROXY));
+ }
+ public SchedulingStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role){
+  this(jdbc,json,manager,clock,role,SchedulingPorts.DENY_OVERRIDE,SchedulingPorts.NO_REMINDER_CHANNEL,SchedulingPorts.DENY_PROXY);
+ }
+ public SchedulingStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,String role,
+       SchedulingPorts.OverrideGovernance override,SchedulingPorts.ReminderChannel reminders,SchedulingPorts.ConsentPort consent){
   if(!"synqoria_schedule_runtime".equals(role))throw new IllegalStateException("m02_restricted_role_required");
   this.jdbc=jdbc;this.json=json;this.clock=clock;this.role=role;
+  this.override=Objects.requireNonNull(override);this.reminders=Objects.requireNonNull(reminders);this.consent=Objects.requireNonNull(consent);
   transaction=new TransactionTemplate(manager);
  }
  public static String sha(String value){
@@ -117,16 +142,47 @@ public class SchedulingStore {
    throw new Denied("slot_not_open");
   var resource=row(a,"resources",(UUID)slot.get("resource_id"));
   if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
+  if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND slot_id=? AND released_at IS NULL",
+    a.cell(),a.facility(),id).isEmpty())throw new Denied("slot_not_open");
+  rosterCover(a,slot,resource);
   return slot;
+ }
+ /** Fail closed: a roster_required resource is only bookable while an unrevoked, qualified shift from the roster feed covers the whole slot. */
+ private void rosterCover(Actor a,Map<String,Object> slot,Map<String,Object> resource){
+  if(!Boolean.TRUE.equals(resource.get("roster_required")))return;
+  String qualification=resource.get("required_qualification")==null?null:str(resource.get("required_qualification"));
+  var covering=jdbc.queryForList("SELECT 1 FROM synqoria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND resource_id=? AND revoked_at IS NULL "+
+   "AND starts_at<=? AND ends_at>=? AND (?::text IS NULL OR ?::text=ANY(qualifications)) LIMIT 1",
+   a.cell(),a.facility(),resource.get("id"),slot.get("starts_at"),slot.get("ends_at"),qualification,qualification);
+  if(covering.isEmpty())throw new Denied("roster_unavailable");
+ }
+ private static final Set<String> RESTRICTED=Set.of("patient_ref","proof_id","creator_id","last_actor","created_by","updated_by");
+ /** Minimum-necessary projection: patient linkage and staff identifiers are returned only to holders of m02:read_patient. */
+ private static Map<String,Object> project(Actor a,Map<String,Object> row){
+  if(a.grants().contains("m02:read_patient"))return row;
+  Map<String,Object> out=new LinkedHashMap<>(row);
+  RESTRICTED.forEach(out::remove);
+  return out;
+ }
+ private static List<Map<String,Object>> project(Actor a,List<Map<String,Object>> rows){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(var r:rows)out.add(project(a,r));
+  return out;
+ }
+ /** Locks every slot of a multi-resource booking in one global order so concurrent bookings cannot deadlock. */
+ private void lockSlots(Actor a,UUID primary,List<UUID> extra){
+  if(extra.isEmpty()||primary==null)return;
+  List<UUID> ids=new ArrayList<>(extra);ids.add(primary);Collections.sort(ids);
+  for(UUID id:ids)row(a,"slots",id);
  }
  public List<Map<String,Object>> list(Actor a,String table,int limit){
   a.require("m02:read");
   if(!Set.of("resources","slots","appointments","waitlist").contains(table)||limit<1||limit>100)
    throw new Denied("invalid_collection");
   String order=table.equals("slots")?"starts_at":"created_at";
-  return scoped(a,()->jdbc.queryForList("SELECT * FROM synqoria_schedule."+table+
+  return scoped(a,()->project(a,jdbc.queryForList("SELECT * FROM synqoria_schedule."+table+
    " WHERE cell_id=? AND facility_id=? ORDER BY "+order+" DESC,id LIMIT ?",
-   a.cell(),a.facility(),limit));
+   a.cell(),a.facility(),limit)));
  }
  /** Keyset (cursor) page over the same scoped collections; ordered like list(): newest first, id ascending as the tie-break. */
  public Map<String,Object> page(Actor a,String table,int limit,String cursor){
@@ -151,7 +207,7 @@ public class SchedulingStore {
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
    Map<String,Object> out=new LinkedHashMap<>();
-   out.put("items",items);
+   out.put("items",project(a,items));
    if(more){
     var last=items.get(items.size()-1);
     String raw=table+"|"+((Timestamp)last.get(order)).toInstant()+"|"+last.get("id");
@@ -169,10 +225,18 @@ public class SchedulingStore {
   return scoped(a,()->{
    var resource=row(a,"resources",resourceId);
    if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
+   boolean rosterRequired=Boolean.TRUE.equals(resource.get("roster_required"));
+   String qualification=resource.get("required_qualification")==null?null:str(resource.get("required_qualification"));
+   String extraClause="AND NOT EXISTS(SELECT 1 FROM synqoria_schedule.appointment_extra_slots x WHERE x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.slot_id=s.id AND x.released_at IS NULL) "+
+    (rosterRequired?"AND EXISTS(SELECT 1 FROM synqoria_schedule.roster_shifts r WHERE r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.resource_id=s.resource_id AND r.revoked_at IS NULL "+
+     "AND r.starts_at<=s.starts_at AND r.ends_at>=s.ends_at AND (?::text IS NULL OR ?::text=ANY(r.qualifications))) ":"");
+   List<Object> args=new ArrayList<>(List.of(a.cell(),a.facility(),resourceId,java.sql.Timestamp.from(from),java.sql.Timestamp.from(to)));
+   if(rosterRequired){args.add(qualification);args.add(qualification);}
+   args.add(limit);
    var slots=jdbc.queryForList("SELECT s.id,s.starts_at,s.ends_at FROM synqoria_schedule.slots s WHERE s.cell_id=? AND s.facility_id=? AND s.resource_id=? "+
     "AND s.status='OPEN' AND s.starts_at>clock_timestamp() AND s.starts_at>=? AND s.starts_at<? "+
     "AND NOT EXISTS(SELECT 1 FROM synqoria_schedule.appointments p WHERE p.cell_id=s.cell_id AND p.facility_id=s.facility_id AND p.slot_id=s.id AND p.status IN('REQUESTED','CONFIRMED','ARRIVED')) "+
-    "ORDER BY s.starts_at,s.id LIMIT ?",a.cell(),a.facility(),resourceId,java.sql.Timestamp.from(from),java.sql.Timestamp.from(to),limit);
+    extraClause+"ORDER BY s.starts_at,s.id LIMIT ?",args.toArray());
    List<Map<String,Object>> items=new ArrayList<>();
    for(var s:slots){Map<String,Object> m=new LinkedHashMap<>();m.put("slotId",str(s.get("id")));m.put("startsAt",((Timestamp)s.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)s.get("ends_at")).toInstant().toString());items.add(m);}
    Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("resourceCode",str(resource.get("resource_code")));out.put("slots",items);
@@ -214,8 +278,11 @@ public class SchedulingStore {
    String type=code(req.resourceType()),resource=code(req.resourceCode());
    if(!Set.of("CLINIC","ROOM","PROVIDER","EQUIPMENT").contains(type))throw new Denied("invalid_resource");
    UUID uuid=UUID.randomUUID();
-   jdbc.update("INSERT INTO synqoria_schedule.resources(id,cell_id,facility_id,resource_code,resource_type,created_by) "+
-    "VALUES(?,?,?,?,?,?)",uuid,a.cell(),a.facility(),resource,type,a.id());
+   String qualification=req.requiredQualification();
+   if(qualification!=null&&!qualification.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_resource");
+   boolean roster=Boolean.TRUE.equals(req.rosterRequired())||qualification!=null;
+   jdbc.update("INSERT INTO synqoria_schedule.resources(id,cell_id,facility_id,resource_code,resource_type,created_by,roster_required,required_qualification) "+
+    "VALUES(?,?,?,?,?,?,?,?)",uuid,a.cell(),a.facility(),resource,type,a.id(),roster,qualification);
    audit(a,key,"resource",uuid,"CREATE",1);
    return result(201,uuid,"ACTIVE",1);
   });
@@ -245,11 +312,27 @@ public class SchedulingStore {
   if(req==null)throw new Denied("invalid_booking");
   return command(a,key,"BOOK",req,()->{
    patient(a,req.proofId(),req.patientRef());
-   checkSlot(a,req.slotId());
+   if(req.proxyRef()!=null)consent.requireProxyConsent(a,req.patientRef(),req.proxyRef());
+   List<UUID> extra=req.additionalSlotIds()==null?List.of():req.additionalSlotIds();
+   for(UUID e:extra)if(e==null)throw new Denied("invalid_booking");
+   if(extra.size()>4||new HashSet<>(extra).size()!=extra.size()||extra.contains(req.slotId()))throw new Denied("invalid_booking");
+   lockSlots(a,req.slotId(),extra);
+   var primary=checkSlot(a,req.slotId());
+   Set<Object> resources=new HashSet<>();resources.add(primary.get("resource_id"));
+   for(UUID e:extra){
+    var held=checkSlot(a,e);
+    if(!resources.add(held.get("resource_id")))throw new Denied("invalid_booking");
+    if(((Timestamp)held.get("starts_at")).after((Timestamp)primary.get("starts_at"))||((Timestamp)held.get("ends_at")).before((Timestamp)primary.get("ends_at")))
+     throw new Denied("invalid_booking");
+    if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointments WHERE cell_id=? AND facility_id=? AND slot_id=? AND status IN('REQUESTED','CONFIRMED','ARRIVED')",
+      a.cell(),a.facility(),e).isEmpty())throw new Denied("slot_not_open");
+   }
    UUID uuid=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_schedule.appointments(id,cell_id,facility_id,patient_ref,proof_id,"+
     "slot_id,creator_id,last_actor) VALUES(?,?,?,?,?,?,?,?)",
     uuid,a.cell(),a.facility(),req.patientRef(),req.proofId(),req.slotId(),a.id(),a.id());
+   for(UUID e:extra)jdbc.update("INSERT INTO synqoria_schedule.appointment_extra_slots(cell_id,facility_id,appointment_id,slot_id,held_by) VALUES(?,?,?,?,?)",
+    a.cell(),a.facility(),uuid,e,a.id());
    audit(a,key,"appointment",uuid,"REQUEST",1);
    return result(201,uuid,"REQUESTED",1);
   });
@@ -277,6 +360,9 @@ public class SchedulingStore {
    jdbc.update("UPDATE synqoria_schedule.appointments SET status=?,version=version+1,"+
     "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     next,a.id(),a.cell(),a.facility(),id);
+   if(Set.of("CANCELLED","NO_SHOW","FULFILLED").contains(next))
+    jdbc.update("UPDATE synqoria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id);
    audit(a,key,"appointment",id,next,request.expectedVersion()+1);
    return result(200,id,next,request.expectedVersion()+1);
   });
@@ -289,6 +375,8 @@ public class SchedulingStore {
    if(!Set.of("REQUESTED","CONFIRMED").contains(str(appt.get("status"))))
     throw new Denied("invalid_transition");
    if(move.slotId().equals(appt.get("slot_id")))throw new Denied("invalid_slot");
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_schedule.appointment_extra_slots WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",
+     a.cell(),a.facility(),id).isEmpty())throw new Denied("multi_resource_reschedule_unsupported");
    patient(a,(UUID)appt.get("proof_id"),(UUID)appt.get("patient_ref"));
    checkSlot(a,move.slotId());
    jdbc.update("UPDATE synqoria_schedule.appointments SET slot_id=?,version=version+1,"+
@@ -347,6 +435,173 @@ public class SchedulingStore {
    audit(a,key,"appointment",appt,"REQUEST",1);
    audit(a,key,"waitlist",id,"BOOKED",request.expectedVersion()+1);
    return result(200,id,"BOOKED",request.expectedVersion()+1);
+  });
+ }
+
+ private static String zone(String tz){
+  if(tz==null||!ZoneId.getAvailableZoneIds().contains(tz))throw new Denied("invalid_time_zone");
+  return tz;
+ }
+ public Map<String,Object> facility(Actor a){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT time_zone,version FROM synqoria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   Map<String,Object> out=new LinkedHashMap<>();
+   if(rows.isEmpty()){out.put("configured",false);return out;}
+   out.put("configured",true);out.put("timeZone",str(rows.get(0).get("time_zone")));
+   out.put("version",((Number)rows.get(0).get("version")).longValue());
+   return out;
+  });
+ }
+ /** Sets the facility IANA zone (rule expansion and display only; all instants stay UTC). Optimistic: expectedVersion must match once configured. */
+ public Reply setFacility(Actor a,UUID key,FacilitySettings req){
+  a.require("m02:facility_settings");
+  if(req==null)throw new Denied("invalid_time_zone");
+  return command(a,key,"FACILITY_SETTINGS",req,()->{
+   String tz=zone(req.timeZone());
+   var rows=jdbc.queryForList("SELECT version FROM synqoria_schedule.facility_settings WHERE cell_id=? AND facility_id=? FOR UPDATE",a.cell(),a.facility());
+   if(rows.isEmpty()){
+    if(req.expectedVersion()!=null&&req.expectedVersion()!=0)throw new Denied("stale_version");
+    if(jdbc.update("INSERT INTO synqoria_schedule.facility_settings(cell_id,facility_id,time_zone,updated_by) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+      a.cell(),a.facility(),tz,a.id())!=1)throw new Denied("stale_version");
+    audit(a,key,"facility",a.facility(),"TIME_ZONE_SET",1);
+    return result(201,a.facility(),"CONFIGURED",1);
+   }
+   long version=((Number)rows.get(0).get("version")).longValue();
+   if(req.expectedVersion()==null||req.expectedVersion()!=version)throw new Denied("stale_version");
+   jdbc.update("UPDATE synqoria_schedule.facility_settings SET time_zone=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=?",
+    tz,a.id(),a.cell(),a.facility());
+   audit(a,key,"facility",a.facility(),"TIME_ZONE_SET",version+1);
+   return result(200,a.facility(),"CONFIGURED",version+1);
+  });
+ }
+ /** Expands a weekly rule (local wall-clock time in the facility zone, DST-correct) into UTC slots. Slots in the past or overlapping existing ones are skipped and counted. */
+ public Reply recurrence(Actor a,UUID key,Recurrence req){
+  a.require("m02:slot_publish");
+  if(req==null||req.resourceId()==null||req.validFrom()==null||req.validUntil()==null||req.daysOfWeek()==null||req.localStart()==null)
+   throw new Denied("invalid_recurrence");
+  return command(a,key,"RECURRENCE",req,()->{
+   final LocalTime start;
+   try{start=LocalTime.parse(req.localStart());}catch(java.time.format.DateTimeParseException e){throw new Denied("invalid_recurrence");}
+   long span=java.time.temporal.ChronoUnit.DAYS.between(req.validFrom(),req.validUntil());
+   Set<Integer> days=new TreeSet<>();
+   for(Integer d:req.daysOfWeek()){if(d==null||d<1||d>7)throw new Denied("invalid_recurrence");days.add(d);}
+   if(span<0||span>92||req.durationMinutes()<5||req.durationMinutes()>1440||days.isEmpty()||days.size()!=req.daysOfWeek().size())
+    throw new Denied("invalid_recurrence");
+   var settings=jdbc.queryForList("SELECT time_zone FROM synqoria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   if(settings.isEmpty())throw new Denied("facility_time_zone_required");
+   ZoneId zoneId=ZoneId.of(str(settings.get(0).get("time_zone")));
+   if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))throw new Denied("resource_not_active");
+   List<Instant[]> windows=new ArrayList<>();
+   for(java.time.LocalDate d=req.validFrom();!d.isAfter(req.validUntil());d=d.plusDays(1)){
+    if(!days.contains(d.getDayOfWeek().getValue()))continue;
+    Instant startsAt=ZonedDateTime.of(d,start,zoneId).toInstant();
+    windows.add(new Instant[]{startsAt,startsAt.plus(Duration.ofMinutes(req.durationMinutes()))});
+   }
+   if(windows.size()>200)throw new Denied("invalid_recurrence");
+   UUID rule=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_schedule.recurrence_rules(id,cell_id,facility_id,resource_id,time_zone,local_start,duration_minutes,days_of_week,valid_from,valid_until,created_by) "+
+    "VALUES(?,?,?,?,?,?::time,?,?::smallint[],?::date,?::date,?)",rule,a.cell(),a.facility(),req.resourceId(),zoneId.getId(),start.toString(),
+    req.durationMinutes(),"{"+String.join(",",days.stream().map(String::valueOf).toList())+"}",req.validFrom().toString(),req.validUntil().toString(),a.id());
+   int created=0,skipped=0;
+   for(Instant[] w:windows){
+    if(!w[0].isAfter(clock.instant())){skipped++;continue;}
+    UUID slot=UUID.randomUUID();
+    int n=jdbc.update("INSERT INTO synqoria_schedule.slots(id,cell_id,facility_id,resource_id,starts_at,ends_at,created_by,recurrence_rule_id) "+
+     "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",slot,a.cell(),a.facility(),req.resourceId(),Timestamp.from(w[0]),Timestamp.from(w[1]),a.id(),rule);
+    if(n==0){skipped++;continue;}
+    created++;audit(a,key,"slot",slot,"PUBLISH",1);
+   }
+   audit(a,key,"rule",rule,"EXPAND",1);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("id",rule.toString());out.put("status","ACTIVE");out.put("version",1);
+   out.put("timeZone",zoneId.getId());out.put("slotsCreated",created);out.put("slotsSkipped",skipped);
+   return new Reply(201,out);
+  });
+ }
+ private static final java.util.regex.Pattern QUALIFICATION=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,63}");
+ private static final java.util.regex.Pattern SOURCE=java.util.regex.Pattern.compile("[a-z][a-z0-9_.-]{1,39}");
+ /** Roster feed contract (inbox): idempotent on (source,sourceEventId). The feed owns the truth; nothing here invents a shift. */
+ public Reply ingestShift(Actor a,UUID key,RosterShift req){
+  a.require("m02:roster_ingest");
+  if(req==null||req.resourceId()==null||req.staffRef()==null||req.startsAt()==null||req.endsAt()==null||req.sourceEventId()==null||req.source()==null
+    ||!SOURCE.matcher(req.source()).matches()||!req.endsAt().isAfter(req.startsAt())||req.endsAt().isAfter(req.startsAt().plusSeconds(86400)))
+   throw new Denied("invalid_shift");
+  List<String> qualifications=req.qualifications()==null?List.of():req.qualifications();
+  if(qualifications.size()>16)throw new Denied("invalid_shift");
+  for(String q:qualifications)if(q==null||!QUALIFICATION.matcher(q).matches())throw new Denied("invalid_shift");
+  return command(a,key,"ROSTER_SHIFT",req,()->{
+   row(a,"resources",req.resourceId());
+   if(jdbc.update("INSERT INTO synqoria_schedule.inbox_messages(cell_id,facility_id,source,message_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+     a.cell(),a.facility(),req.source(),req.sourceEventId())==0){
+    var existing=jdbc.queryForList("SELECT id FROM synqoria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND source=? AND source_event_id=?",
+     a.cell(),a.facility(),req.source(),req.sourceEventId());
+    UUID known=existing.isEmpty()?req.sourceEventId():(UUID)existing.get(0).get("id");
+    return result(200,known,"DUPLICATE",1);
+   }
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_schedule.roster_shifts(id,cell_id,facility_id,resource_id,staff_ref,starts_at,ends_at,qualifications,source,source_event_id,ingested_by) "+
+    "VALUES(?,?,?,?,?,?,?,?::text[],?,?,?)",id,a.cell(),a.facility(),req.resourceId(),req.staffRef(),Timestamp.from(req.startsAt()),Timestamp.from(req.endsAt()),
+    "{"+String.join(",",qualifications)+"}",req.source(),req.sourceEventId(),a.id());
+   audit(a,key,"roster",id,"INGEST",1);
+   return result(201,id,"ACTIVE",1);
+  });
+ }
+ public Reply revokeShift(Actor a,UUID key,UUID id){
+  a.require("m02:roster_ingest");
+  return command(a,key,"ROSTER_REVOKE",id,()->{
+   var rows=jdbc.queryForList("SELECT revoked_at FROM synqoria_schedule.roster_shifts WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   if(rows.get(0).get("revoked_at")!=null)throw new Denied("invalid_transition");
+   jdbc.update("UPDATE synqoria_schedule.roster_shifts SET revoked_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   audit(a,key,"roster",id,"REVOKE",1);
+   return result(200,id,"REVOKED",1);
+  });
+ }
+ public Map<String,Object> shifts(Actor a,UUID resourceId,Instant from,Instant to,int limit){
+  a.require("m02:read");
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
+  return scoped(a,()->{
+   row(a,"resources",resourceId);
+   var rows=jdbc.queryForList("SELECT id,staff_ref,starts_at,ends_at,array_to_string(qualifications,',') AS quals,source FROM synqoria_schedule.roster_shifts "+
+    "WHERE cell_id=? AND facility_id=? AND resource_id=? AND revoked_at IS NULL AND starts_at<? AND ends_at>? ORDER BY starts_at,id LIMIT ?",
+    a.cell(),a.facility(),resourceId,Timestamp.from(to),Timestamp.from(from),limit);
+   List<Map<String,Object>> items=new ArrayList<>();
+   for(var r:rows){
+    Map<String,Object> m=new LinkedHashMap<>();
+    m.put("id",str(r.get("id")));m.put("staffRef",str(r.get("staff_ref")));
+    m.put("startsAt",((Timestamp)r.get("starts_at")).toInstant().toString());m.put("endsAt",((Timestamp)r.get("ends_at")).toInstant().toString());
+    String q=str(r.get("quals"));m.put("qualifications",q.isEmpty()||q.equals("null")?List.of():List.of(q.split(",")));
+    m.put("source",str(r.get("source")));items.add(m);
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("resourceId",resourceId.toString());out.put("shifts",items);
+   return out;
+  });
+ }
+ /** Appointment override: a clinical-governance decision. Without a configured OverrideGovernance bean every request is refused (fail closed). */
+ public Reply override(Actor a,UUID key,UUID id,OverrideRequest req){
+  a.require("m02:override_request");
+  if(req==null||req.reasonCode()==null||!req.reasonCode().matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_override");
+  return command(a,key,"OVERRIDE",List.of(id,req),()->{
+   var appt=row(a,"appointments",id);v(appt,req.expectedVersion());
+   override.authorize(a,id,req.reasonCode());
+   audit(a,key,"appointment",id,"OVERRIDE_AUTHORIZED",req.expectedVersion());
+   return result(200,id,str(appt.get("status")),req.expectedVersion());
+  });
+ }
+ /** M37 reminder contract: hands a minimum-necessary request (no patient identity) to the ReminderChannel; refused until a channel is connected. */
+ public Reply reminder(Actor a,UUID key,UUID id){
+  a.require("m02:remind");
+  return command(a,key,"REMINDER",id,()->{
+   var appt=row(a,"appointments",id);
+   if(!"CONFIRMED".equals(str(appt.get("status"))))throw new Denied("invalid_transition");
+   var slot=row(a,"slots",(UUID)appt.get("slot_id"));
+   var tz=jdbc.queryForList("SELECT time_zone FROM synqoria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
+   reminders.request(a,new SchedulingPorts.ReminderRequest(id,((Timestamp)slot.get("starts_at")).toInstant(),
+    tz.isEmpty()?null:str(tz.get(0).get("time_zone")),a.cell(),a.facility()));
+   long version=((Number)appt.get("version")).longValue();
+   audit(a,key,"appointment",id,"REMINDER_REQUESTED",version);
+   return result(200,id,"CONFIRMED",version);
   });
  }
 }

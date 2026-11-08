@@ -3,7 +3,8 @@ export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export type Result<T>={ok:true;status:number;data:T}|{ok:false;status:number;error:string};
 export type Row={id:string;status:string;version:number;created_at:string;starts_at?:string;ends_at?:string;
  patient_ref?:string;resource_id?:string;resource_code?:string;resource_type?:string;slot_id?:string;
- proof_id?:string;offered_slot_id?:string;appointment_id?:string};
+ proof_id?:string;offered_slot_id?:string;appointment_id?:string;recurrence_rule_id?:string;
+ roster_required?:boolean;required_qualification?:string};
 function csrf(){
  if(typeof document==="undefined")return "";
  const part=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));

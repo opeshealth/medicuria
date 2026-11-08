@@ -36,6 +36,45 @@ public class SchedulingApi {
  public ResponseEntity<Map<String,Object>> links(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.links(a(jwt),id));
  }
+ @GetMapping("/facility/settings")
+ public ResponseEntity<Map<String,Object>> facility(@AuthenticationPrincipal Jwt jwt){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.facility(a(jwt)));
+ }
+ @PostMapping("/facility/settings")
+ public ResponseEntity<Object> setFacility(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody FacilitySettings request){
+  return reply(store.setFacility(a(jwt),key(key),request));
+ }
+ @PostMapping("/recurrence-rules")
+ public ResponseEntity<Object> recurrence(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody Recurrence request){
+  return reply(store.recurrence(a(jwt),key(key),request));
+ }
+ @PostMapping("/roster/shifts")
+ public ResponseEntity<Object> ingestShift(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody RosterShift request){
+  return reply(store.ingestShift(a(jwt),key(key),request));
+ }
+ @PostMapping("/roster/shifts/{id}/revoke")
+ public ResponseEntity<Object> revokeShift(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false) String key){
+  return reply(store.revokeShift(a(jwt),key(key),id));
+ }
+ @GetMapping("/roster/shifts")
+ public ResponseEntity<Map<String,Object>> shifts(@AuthenticationPrincipal Jwt jwt,@RequestParam UUID resourceId,
+   @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.shifts(a(jwt),resourceId,from,to,limit));
+ }
+ @PostMapping("/appointments/{id}/override")
+ public ResponseEntity<Object> override(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody OverrideRequest request){
+  return reply(store.override(a(jwt),key(key),id,request));
+ }
+ @PostMapping("/appointments/{id}/reminders")
+ public ResponseEntity<Object> reminder(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+   @RequestHeader(value="Idempotency-Key",required=false) String key){
+  return reply(store.reminder(a(jwt),key(key),id));
+ }
  @GetMapping("/{collection}")
  public ResponseEntity<List<Map<String,Object>>> list(@AuthenticationPrincipal Jwt jwt,
    @PathVariable String collection,@RequestParam(defaultValue="25") int limit){
