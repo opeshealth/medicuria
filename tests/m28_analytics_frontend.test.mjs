@@ -276,3 +276,16 @@ test("M28 denies revoked, expired, changed, mis-scoped and unavailable P03 autho
   await assert.rejects(()=>fixture.staff.bearerFor(fixture.request),/m28_staff_authorization_denied/);
  }
 });
+
+test("maker-checker suppression-policy admin form: wired to the policy routes, confirmations, no suggested values, EN/FR", () => {
+ const src = read("components/analytics/SuppressionPolicies.tsx");
+ assert.ok(/"GET","suppression-policies"/.test(src) && /"POST","suppression-policies"/.test(src) && /suppression-policies\/\$\{p\.id\}\/decision/.test(src));
+ assert.ok(/expectedVersion:p\.version/.test(src) && /minCellFloor:Number\(cellFloor\)/.test(src) && /minFacilities:Number\(facilities\)/.test(src) && /governanceRef:gov\.trim\(\)/.test(src));
+ assert.ok(/role="alertdialog"/.test(src) && /sp\.confirmApprove/.test(src) && /sp\.confirmReject/.test(src), "approve/reject need confirmation");
+ assert.ok(/useState\(""\)/.test(src) && !/useState\("\d/.test(src), "no threshold is pre-filled or suggested");
+ assert.ok(/intIn\(cellFloor,1,1000\)/.test(src) && /intIn\(facilities,2,1000\)/.test(src), "client bounds mirror the service");
+ assert.ok(/<SuppressionPolicies\/>/.test(read("components/analytics/Exports.tsx")), "form is reachable from the exports workstation");
+ assert.notEqual(i18n.dictionaries.fr["sp.title"], i18n.dictionaries.en["sp.title"]);
+ for (const d of ["OPERATIONS", "CLINICAL", "FINANCIAL"]) assert.notEqual(i18n.enumLabel("fr", "domain", d), d);
+ assert.notEqual(i18n.errorKey("invalid_policy"), "err.generic");
+});
