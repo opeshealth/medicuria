@@ -21,9 +21,6 @@ const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
 const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
 const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
 const m37Preferences=/^connectors\/M37\/preferences$/;
-// M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
-const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
-const m21Write=new RegExp("^M21/procurement/"+uuid+"/(?:lines|receipts|invoice)$");
 const mortuaryList=/^M27\/cases$/;
 const mortuaryCase=new RegExp("^M27/cases/"+uuid+"$");
 const mortuaryActions=new RegExp("^M27/cases/"+uuid+"/actions$");
@@ -31,10 +28,29 @@ const mortuaryCustody=new RegExp("^M27/cases/"+uuid+"/custody$");
 const mortuaryApprovals=new RegExp("^M27/cases/"+uuid+"/approvals$");
 const mortuaryHolds=new RegExp("^M27/cases/"+uuid+"/holds$");
 const mortuaryAudit=new RegExp("^M27/cases/"+uuid+"/audit$");
+// ----- extension points: a module PR adds code ONLY between its own slot markers (keeps parallel PRs conflict-free) -----
+type ExtraQuery={test:(path:string)=>boolean;keys:string[];validate?:(params:URLSearchParams,url:URL)=>string|null};
+const extraGet:RegExp[]=[];
+const extraPost:RegExp[]=[];
+const extraLimited:RegExp[]=[];
+const extraQuery:ExtraQuery[]=[];
+// ===== proxy slot M21 begin =====
+// M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
+const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
+const m21Write=new RegExp("^M21/procurement/"+uuid+"/(?:lines|receipts|invoice)$");
+extraGet.push(m21Read);
+extraPost.push(m21Write);
+// ===== proxy slot M21 end =====
+// ===== proxy slot M22 begin =====
+// ===== proxy slot M22 end =====
+// ===== proxy slot M23 begin =====
+// ===== proxy slot M23 end =====
+// ===== proxy slot M25 begin =====
+// ===== proxy slot M25 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path);
- if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||m21Read.test(path);
- return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path)||m21Write.test(path);
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
+ return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
@@ -53,11 +69,11 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(method==="GET"){
   const limit=request.nextUrl.searchParams.get("limit");
   if(limit!==null){
-   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
+   if((!listing.test(path)&&!mortuaryList.test(path)&&!m23Limited.test(path)&&!m37Queue.test(path)&&!m37Item.test(path)&&!extraLimited.some(r=>r.test(path)))||!/^\d{1,3}$/.test(limit)||Number(limit)>100||Number(limit)<1)
     return send("invalid_limit",400);
    url.searchParams.set("limit",limit);
   }
-  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:[];
+  const extra=path==="M23/maintenance/calendar"?["from","to"]:path==="M23/maintenance/planner/health"?["staleAfterMinutes"]:m37Queue.test(path)?["state","afterAt","afterId"]:(extraQuery.find(q=>q.test(path))?.keys??[]);
   if([...request.nextUrl.searchParams.keys()].some(k=>k!=="limit"&&!extra.includes(k)))
    return send("unsupported_filter",400);
   if(path==="M23/maintenance/calendar"){
@@ -74,6 +90,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
     url.searchParams.set("afterAt",afterAt);url.searchParams.set("afterId",afterId);
    }
   }
+  for(const q of extraQuery){if(q.test(path)&&q.validate){const bad=q.validate(request.nextUrl.searchParams,url);if(bad)return send(bad,400);}}
   const stale=request.nextUrl.searchParams.get("staleAfterMinutes");
   if(stale!==null){
    if(!/^\d{1,4}$/.test(stale)||Number(stale)<1||Number(stale)>1440)return send("invalid_threshold",400);
