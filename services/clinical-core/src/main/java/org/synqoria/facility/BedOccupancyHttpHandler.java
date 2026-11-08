@@ -52,7 +52,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static void allow(Map<String,Object> b,String... keys){if(!Set.of(keys).equals(b.keySet()))throw new IllegalArgumentException("fields");}
  private static int statusFor(String code){
   return switch(code){
-   case "permission_denied","ward_privilege_required"->403;case "not_found"->404;
+   case "permission_denied","ward_privilege_required"->403;case "not_found","patient_not_found"->404;
    case "bed_occupied","encounter_already_placed","command_id_reused","conflict","stale_revision","already_released","patient_merged","bed_out_of_service","ward_closed","not_placed","same_bed","no_change","consent_required","encounter_unverified","encounter_patient_mismatch","admission_not_approved","bed_not_proposed","encounter_not_active"->409;
    case "invalid_input","invalid_reason","constraint_violation"->422;
    default->503;
