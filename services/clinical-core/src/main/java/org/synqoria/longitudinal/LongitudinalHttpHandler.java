@@ -34,7 +34,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   public LongitudinalHttpHandler(BearerAdmission bearer,ClinicalEvidenceSource evidence,
                                   LongitudinalAuthenticatedGateway gateway,Clock clock){
     this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);
-    this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);
+    // The ledger re-reads event times from PostgreSQL timestamptz (microseconds) and compares them for integrity, so command times must be exact to the microsecond.
+    this.gateway=Objects.requireNonNull(gateway);this.clock=java.time.Clock.tick(Objects.requireNonNull(clock),java.time.Duration.ofNanos(1000));
   }
   private static UUID canonicalUuid(String text){
     UUID v=UUID.fromString(text);if(!v.toString().equals(text))throw new IllegalArgumentException("noncanonical id");return v;
