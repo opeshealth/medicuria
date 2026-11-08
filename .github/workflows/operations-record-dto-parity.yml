@@ -1,0 +1,29 @@
+name: Operations Java record DTO OpenAPI parity (engineering only)
+on:
+  pull_request:
+    paths:
+      - 'services/operations-core/src/main/java/org/synqoria/operations/**'
+      - 'contracts/openapi/synqoria-operations-record-dtos-v1.json'
+      - 'tests/test_operations_record_dto_parity.py'
+      - '.github/workflows/operations-record-dto-parity.yml'
+  push:
+    paths:
+      - 'services/operations-core/src/main/java/org/synqoria/operations/**'
+      - 'contracts/openapi/synqoria-operations-record-dtos-v1.json'
+      - 'tests/test_operations_record_dto_parity.py'
+      - '.github/workflows/operations-record-dto-parity.yml'
+permissions:
+  contents: read
+jobs:
+  dto-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify 16 Java record field and type schemas
+        run: python -m unittest tests.test_operations_record_dto_parity -v
+      - name: Limit evidence claim to record-level parity
+        run: echo 'DTO structure only; binding to operations, serializer tests, live PostgreSQL RLS and clinical release remain separate gates.'
