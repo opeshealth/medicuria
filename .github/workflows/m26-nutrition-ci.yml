@@ -2,7 +2,7 @@ name: SYNQORIA M26 nutrition CI (engineering evidence, not clinical certificatio
 on:
   push:
     branches:
-      - work/claude-m26-nutrition-2026-11-07
+      - main
     paths:
       - 'services/nutrition-core/**'
       - 'contracts/openapi/synqoria-m26-nutrition-v1.yaml'
@@ -23,6 +23,9 @@ on:
       - 'contracts/openapi/synqoria-m26-nutrition-v1.yaml'
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'
+      - 'apps/web/app/workforce/nutrition/**'
+      - 'apps/web/app/api/nutrition/**'
+      - 'tests/test_m26_openapi_contract.py'
       - 'tests/m26_nutrition_frontend.test.mjs'
       - 'tests/m26_print_binding.test.mjs'
       - 'apps/web/app/ui/printables/data-bindings-m26.json'

@@ -1,8 +1,8 @@
 name: SYNQORIA 35 operations screen contract previews
+# Audit 2026-11-08: this lane was bound to a dead work branch and has bit-rotted (tests/operations_delivery_ledger.test.mjs asserts text ("seven administrative modules") that no longer exists).
+# Kept manual-only (not silently dead) until its owner repairs it; see docs/program/mega600/CORRECTIONS_AUDIT_2026-11-08.md.
 on:
-  push:
-    branches:
-      - work/seven-operations-real-workflows-2026-11-06
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

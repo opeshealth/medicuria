@@ -1,8 +1,8 @@
 name: SYNQORIA seven modules actual Next build candidate
+# Audit 2026-11-08: this lane was bound to a dead work branch and has bit-rotted (npm install --package-lock-only fails with E404 for a package in the candidate graph).
+# Kept manual-only (not silently dead) until its owner repairs it; see docs/program/mega600/CORRECTIONS_AUDIT_2026-11-08.md.
 on:
-  push:
-    branches:
-      - work/seven-operations-real-workflows-2026-11-06
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
