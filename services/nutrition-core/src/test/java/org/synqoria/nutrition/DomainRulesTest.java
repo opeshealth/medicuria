@@ -19,7 +19,7 @@ class DomainRulesTest {
  static SafetyInput input(OrderStatus s,boolean current,Long reconciled,Long allergyV,List<String> allergens,Instant verified,List<Fasting> f){
   return new SafetyInput(s,current,NOW.minusSeconds(3600),null,reconciled,List.of("PEANUT"),List.of(MealType.LUNCH),List.of(),
    DietCategory.REGULAR,Texture.NORMAL,allergyV,allergens,verified,f,List.of(),MealType.LUNCH,
-   Instant.parse("2026-11-07T12:00:00Z"),NOW,Duration.ofHours(24));
+   Instant.parse("2026-11-07T12:00:00Z"),NOW,Duration.ofHours(24),Duration.ofMinutes(120));
  }
  static SafetyInput safe(){return input(OrderStatus.APPROVED,true,3L,3L,List.of("PEANUT"),NOW.minusSeconds(600),List.of());}
 
@@ -58,11 +58,26 @@ class DomainRulesTest {
    List.of(new Fasting("ACTIVE",noon.plus(Duration.ofHours(3)),null)))).contains("FASTING_ACTIVE"));
  }
 
+ /** The overlap window comes from configuration (SafetyInput.mealWindow), not from a built-in clinical constant. */
+ @Test void fastingOverlapUsesTheConfiguredMealWindow(){
+  SafetyInput b=safe();
+  Instant start=b.mealStart().plus(Duration.ofMinutes(90));
+  List<Fasting> f=List.of(new Fasting("ACTIVE",start,null));
+  SafetyInput wide=new SafetyInput(b.orderStatus(),true,b.orderEffectiveFrom(),null,3L,b.orderExcludedAllergens(),
+   b.orderMealTiming(),b.orderRestrictions(),b.diet(),b.texture(),3L,List.of("PEANUT"),NOW.minusSeconds(600),f,List.of(),
+   MealType.LUNCH,b.mealStart(),NOW,Duration.ofHours(24),Duration.ofMinutes(120));
+  assertTrue(Domain.evaluate(wide).contains("FASTING_ACTIVE"));
+  SafetyInput narrow=new SafetyInput(wide.orderStatus(),true,wide.orderEffectiveFrom(),null,3L,wide.orderExcludedAllergens(),
+   wide.orderMealTiming(),wide.orderRestrictions(),wide.diet(),wide.texture(),3L,List.of("PEANUT"),NOW.minusSeconds(600),f,List.of(),
+   MealType.LUNCH,wide.mealStart(),NOW,Duration.ofHours(24),Duration.ofMinutes(60));
+  assertFalse(Domain.evaluate(narrow).contains("FASTING_ACTIVE"));
+ }
+
  @Test void substituteAllergenAgainstPatientOrOrderExclusionIsBlocked(){
   SafetyInput base=safe();
   SafetyInput withSubst=new SafetyInput(base.orderStatus(),true,base.orderEffectiveFrom(),null,3L,base.orderExcludedAllergens(),
    base.orderMealTiming(),base.orderRestrictions(),base.diet(),base.texture(),3L,List.of("PEANUT"),NOW,List.of(),
-   List.of("PEANUT"),MealType.LUNCH,base.mealStart(),NOW,Duration.ofHours(24));
+   List.of("PEANUT"),MealType.LUNCH,base.mealStart(),NOW,Duration.ofHours(24),Duration.ofMinutes(120));
   assertTrue(Domain.evaluate(withSubst).contains("ALLERGEN_CONFLICT"));
  }
 
@@ -70,7 +85,7 @@ class DomainRulesTest {
   SafetyInput b=safe();
   SafetyInput dinner=new SafetyInput(b.orderStatus(),true,b.orderEffectiveFrom(),null,3L,b.orderExcludedAllergens(),
    List.of(MealType.BREAKFAST),b.orderRestrictions(),b.diet(),b.texture(),3L,List.of("PEANUT"),NOW,List.of(),List.of(),
-   MealType.LUNCH,b.mealStart(),NOW,Duration.ofHours(24));
+   MealType.LUNCH,b.mealStart(),NOW,Duration.ofHours(24),Duration.ofMinutes(120));
   assertEquals(List.of("MEAL_NOT_ORDERED"),Domain.evaluate(dinner));
  }
 
