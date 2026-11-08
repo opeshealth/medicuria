@@ -1,0 +1,40 @@
+package org.synqoria.operations;
+
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+
+/**
+ * M31 retention read models. REVIEW ONLY: reports signed documents whose retention period, as configured in the
+ * facility's maker-checker retention-code catalogue, has elapsed. It never deletes, archives or disposes anything,
+ * and no jurisdictional period is built in (periods exist only as approved catalogue data).
+ */
+@Service
+public final class DocumentRetentionService {
+ private final OperationsStore store;
+ private final JdbcTemplate jdbc;
+ public DocumentRetentionService(OperationsStore store,JdbcTemplate jdbc){
+  this.store=Objects.requireNonNull(store);this.jdbc=Objects.requireNonNull(jdbc);
+ }
+ public List<Map<String,Object>> reviewDue(OperationWorkflow.Actor actor,int limit){
+  actor.require("m31:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return store.scoped(actor,()->jdbc.queryForList(
+   "SELECT item_id::text AS \"itemId\",document_version AS \"documentVersion\",retention_code AS \"retentionCode\","+
+   "retention_period_months AS \"retentionPeriodMonths\",review_basis_ref AS \"reviewBasisRef\","+
+   "code_status AS \"codeStatus\",signed_at AS \"signedAt\",review_due_at AS \"reviewDueAt\" "+
+   "FROM synqoria_operations.document_retention_review_due WHERE cell_id=? AND facility_id=? "+
+   "ORDER BY review_due_at,item_id LIMIT ?",actor.cell(),actor.facility(),limit));
+ }
+ public List<Map<String,Object>> catalogue(OperationWorkflow.Actor actor,int limit){
+  actor.require("m31:read");
+  if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
+  return store.scoped(actor,()->jdbc.queryForList(
+   "SELECT retention_code AS \"retentionCode\",retention_period_months AS \"retentionPeriodMonths\","+
+   "review_basis_ref AS \"reviewBasisRef\",status,activated_at AS \"activatedAt\",retired_at AS \"retiredAt\" "+
+   "FROM synqoria_operations.document_retention_catalogue WHERE cell_id=? AND facility_id=? "+
+   "ORDER BY retention_code LIMIT ?",actor.cell(),actor.facility(),limit));
+ }
+}

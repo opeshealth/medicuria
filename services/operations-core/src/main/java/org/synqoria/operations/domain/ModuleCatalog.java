@@ -109,7 +109,7 @@ public final class ModuleCatalog {
     checkedProof("SERVICE_REVIEWED","PUBLISH_SERVICE","SERVICE_PUBLISHED","m29:publish","impact_approved"),
     s("SERVICE_PUBLISHED","DEPRECATE_SERVICE","SERVICE_RETIRED","m29:supersede"))));
   add(all,new Module("M31","Documents & Templates","DRAFT",screens("M31",6),
-   Set.of("TEMPLATE","DOCUMENT"),Set.of("title","templateRef","schemaVersion","documentRef","contentDigest","signatureRef","description","storageRef","retentionCode","language","amendmentReason","previousRef","printPurpose"),
+   Set.of("TEMPLATE","DOCUMENT","RETENTION_CODE"),Set.of("title","templateRef","schemaVersion","documentRef","contentDigest","signatureRef","description","storageRef","retentionCode","language","amendmentReason","previousRef","printPurpose","supersedesTemplateRef","renderVersion","fieldSchemaDigest","retentionPeriodMonths","reviewBasisRef"),
    List.of(check("DRAFT","APPROVE","APPROVED","m31:approve"),
     s("APPROVED","PUBLISH","PUBLISHED","m31:publish"),
     check("PUBLISHED","RETIRE","RETIRED","m31:retire"),
