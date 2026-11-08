@@ -42,7 +42,7 @@ class OfflinePgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_offline_runtime","UTC");
@@ -324,5 +324,52 @@ class OfflinePgIntegrationTest {
   assertEquals("invalid_pagination",code(()->sync.history(resolver,null,-1,10)));
   assertTrue(count("SELECT count(*) FROM synqoria_offline.audit_events")>=4);
   assertEquals(count("SELECT count(*) FROM synqoria_offline.audit_events"),count("SELECT count(*) FROM synqoria_offline.outbox"));
+ }
+
+ @Test void logoutRenewalReplacementAndRemoteEraseFormAnAuditedDeviceLifecycle(){
+  baseline();head("n1",ownerA);UUID dev=device(nurse);
+  ok(submit(nurse,dev,cmd("note.add","n1",1,1)));
+  // logout: only the bound user; the session ends now, evidence stays, device must be renewed by an administrator
+  assertEquals("device_user_mismatch",code(()->sync.logout(nurse2,k(),dev)));
+  Map<String,Object> afterLogout=body(ok(sync.logout(nurse,k(),dev)));
+  assertEquals("ACTIVE",afterLogout.get("status"));
+  assertEquals("device_session_expired",code(()->submit(nurse,dev,cmd("note.add","n1",2,1))));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.commands"));
+  assertEquals("stale_version",code(()->sync.renewSession(maker,k(),dev,new Renew(ver(afterLogout)+5,60))));
+  assertEquals("invalid_device",code(()->sync.renewSession(maker,k(),dev,new Renew(ver(afterLogout),2))));
+  assertEquals("permission_denied",code(()->sync.renewSession(nurse,k(),dev,new Renew(ver(afterLogout),60))));
+  Map<String,Object> renewed=body(ok(sync.renewSession(maker,k(),dev,new Renew(ver(afterLogout),60))));
+  ok(submit(nurse,dev,cmd("note.add","n1",1,1)));                    // works again after renewal
+  // replacement: revoke + new device for another user; bound_user never mutates
+  String newKey="dev-"+UUID.randomUUID().toString().substring(0,8);
+  assertEquals("reason_required",code(()->sync.replaceDevice(maker,k(),dev,new Replace(ver(renewed),newKey,nurse2.id(),"Spare",60,50,"x"))));
+  assertEquals("stale_version",code(()->sync.replaceDevice(maker,k(),dev,new Replace(1,newKey,nurse2.id(),"Spare",60,50,"Staff reassigned"))));
+  Map<String,Object> cur=sync.devices(maker).stream().filter(x->id(x).equals(dev)).findFirst().orElseThrow();
+  Map<String,Object> rep=body(ok(sync.replaceDevice(maker,k(),dev,new Replace(ver(cur),newKey,nurse2.id(),"Spare",60,50,"Staff reassigned"))));
+  @SuppressWarnings("unchecked") Map<String,Object> oldD=(Map<String,Object>)rep.get("revoked"),newD=(Map<String,Object>)rep.get("replacement");
+  assertEquals("REVOKED",oldD.get("status"));assertNotNull(oldD.get("eraseRequestedAt"));assertNull(oldD.get("eraseConfirmedAt"));
+  assertEquals("ACTIVE",newD.get("status"));assertEquals(nurse2.id().toString(),String.valueOf(newD.get("boundUser")));assertEquals(dev.toString(),String.valueOf(newD.get("replacesDeviceId")));
+  assertEquals("device_revoked",code(()->submit(nurse,dev,cmd("note.add","n1",1,1))));
+  assertEquals("invalid_transition",code(()->sync.replaceDevice(maker,k(),dev,new Replace(ver(oldD),"dev-"+UUID.randomUUID().toString().substring(0,8),nurse2.id(),"Spare",60,50,"Again please"))));
+  // remote erase: pending until the device's own user confirms; confirmation is idempotent and write-once
+  assertEquals(1,sync.pendingErasures(maker).size());
+  assertEquals("device_user_mismatch",code(()->sync.confirmErase(nurse2,k(),dev)));
+  assertEquals("invalid_transition",code(()->sync.confirmErase(nurse2,k(),id(newD))));      // active device has no erase request
+  Map<String,Object> erased=body(ok(sync.confirmErase(nurse,k(),dev)));
+  assertNotNull(erased.get("eraseConfirmedAt"));
+  ok(sync.confirmErase(nurse,k(),dev));
+  assertTrue(sync.pendingErasures(maker).isEmpty());
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET erase_confirmed_at=NULL,erase_confirmed_by=NULL WHERE id=?",dev));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET bound_user=? WHERE id=?",nurse2.id(),dev));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.devices SET erase_requested_at=clock_timestamp() WHERE id=?",id(newD)));   // only a revoked device can be erased
+  List<String> actions=admin.queryForList("SELECT action FROM synqoria_offline.audit_events WHERE aggregate_id=? ORDER BY occurred_at,event_id",String.class,dev);
+  assertTrue(actions.containsAll(List.of("LOGOUT","RENEW_SESSION","REVOKE","ERASE_CONFIRMED")),actions.toString());
+ }
+ @Test void plainRevocationAlsoRequestsErasureAndOtherCellsSeeNone(){
+  baseline();UUID dev=device(nurse);Map<String,Object> dv=sync.devices(maker).getFirst();
+  ok(sync.revokeDevice(maker,k(),dev,new Revoke(ver(dv),"Lost device reported by ward")));
+  assertEquals(1,sync.pendingErasures(maker).size());
+  Actor other=actor(UUID.randomUUID(),UUID.randomUUID(),Perm.SYNC_READ);
+  assertTrue(sync.pendingErasures(other).isEmpty());
  }
 }
