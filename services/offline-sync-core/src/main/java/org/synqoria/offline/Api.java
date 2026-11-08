@@ -47,6 +47,7 @@ public class Api {
  @PostMapping("/heads/{id}/revisions") public ResponseEntity<Object> headRevision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody SyncService.RevisionRequest b,@AuthenticationPrincipal Jwt j){return out(sync.publishRevision(actor(j),key(k),id,req(b)));}
  // ---- sync protocol and queue
  @PostMapping("/sync/batches") public ResponseEntity<Object> batch(@RequestHeader(value=K,required=false)String k,@RequestBody SyncService.BatchRequest b,@AuthenticationPrincipal Jwt j){return out(sync.submitBatch(actor(j),key(k),req(b)));}
+ @GetMapping("/sync/batches/{id}/receipt") public ResponseEntity<Map<String,Object>> batchReceipt(@PathVariable("id") UUID batchKey,@AuthenticationPrincipal Jwt j){return ok(sync.batchReceipt(actor(j),batchKey));}
  @GetMapping("/status") public ResponseEntity<Map<String,Object>> status(@AuthenticationPrincipal Jwt j){return ok(sync.status(actor(j)));}
  @GetMapping("/commands") public ResponseEntity<Map<String,Object>> commands(@RequestParam(required=false)String status,@RequestParam(required=false)UUID deviceId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(sync.commands(actor(j),status,deviceId,page,size));}
  @GetMapping("/commands/{id}") public ResponseEntity<Map<String,Object>> command(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(sync.command(actor(j),id));}

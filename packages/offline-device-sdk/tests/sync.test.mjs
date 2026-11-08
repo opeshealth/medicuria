@@ -37,7 +37,9 @@ test("crash after the server processed but before the client recorded: the ident
  assert.equal(s.applied.length, 2, "the server did apply them");
  const firstKey = s.requests.at(-1).headers["Idempotency-Key"];
  const r2 = await c.engine.syncOnce();
- assert.equal(s.requests.at(-1).headers["Idempotency-Key"], firstKey, "same batch key");
+ const last = s.requests.at(-1);
+ assert.equal(last.method, "GET", "the lost reply is recovered from the committed receipt, not by resending");
+ assert.equal(last.path, "/sync/batches/" + firstKey + "/receipt", "receipt of the same batch key");
  assert.equal(r2.applied, 2); assert.equal(s.applied.length, 2, "no double application");
  assert.deepEqual(await states(c), ["APPLIED", "APPLIED"]);
 });
@@ -257,4 +259,17 @@ test("idle probe: a revoked or unknown device wipes itself even with nothing to 
  const t = new FakeServer(), d = await ready(t);
  t.devices.clear();                                                           // the server does not know this device any more (or never in this hospital)
  assert.equal((await d.engine.syncOnce()).status, "WIPED");
+});
+
+test("no committed receipt (404): the identical batch is resent under the same key", async () => {
+ const s = new FakeServer(), c = await ready(s);
+ await c.engine.submit(input());
+ s.faults.push({at: s.callCount + 1, kind: "drop"});          // the request never reached the server
+ await c.engine.syncOnce();
+ const posts = () => s.requests.filter(r => r.method === "POST");
+ const firstKey = JSON.parse(await c.enc.get("sync/state")).inflight.batchKey;
+ const r2 = await c.engine.syncOnce();
+ assert.equal(s.requests.some(r => r.path === "/sync/batches/" + firstKey + "/receipt"), true, "receipt asked first");
+ assert.equal(posts().at(-1).headers["Idempotency-Key"], firstKey, "then resent with the same key");
+ assert.equal(r2.applied, 1); assert.equal(s.applied.length, 1);
 });

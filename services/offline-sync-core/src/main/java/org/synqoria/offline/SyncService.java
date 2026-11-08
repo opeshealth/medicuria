@@ -316,6 +316,20 @@ public class SyncService {
   return db.scoped(a,()->{Map<String,Object> d=db.one(DEV+" WHERE d.id=?",deviceId);return m("deviceId",deviceId.toString(),"cursor",d.get("lastSeq"),"status",d.get("status"));});
  }
 
+
+ // ------------------------------------------------------------------ sync receipts (interrupted-upload recovery)
+ /** Re-reads the committed receipt of a batch this actor submitted. Lets a device whose response was lost learn the outcome without resubmitting. */
+ public Map<String,Object> batchReceipt(Actor a,UUID batchKey){
+  a.require(Perm.SYNC_SUBMIT);
+  if(batchKey==null)throw new Violation("idempotency_key_required");
+  return db.scoped(a,()->{
+   List<Map<String,Object>> r=db.rows("SELECT response FROM synqoria_offline.command_idempotency WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? AND http_status IS NOT NULL",
+    a.cell(),a.facility(),a.id(),batchKey);
+   if(r.isEmpty()||!(r.get(0).get("response") instanceof Map<?,?> resp)||!resp.containsKey("results"))throw new Violation("not_found");
+   return m("batchKey",batchKey.toString(),"receipt",resp);
+  });
+ }
+
  // ------------------------------------------------------------------ queue views (S02)
  static final String CMD="SELECT c.id,c.device_id,d.label AS device_label,c.command_id AS client_command_id,c.device_seq,c.operation_type,c.record_type,c.record_key,c.base_version,c.base_epoch,c.fields,c.payload_hash,"+
   "c.created_local_at,c.expires_at,c.received_at,c.author_id,c.status,c.outcome_code,c.applied_version,c.version FROM synqoria_offline.commands c JOIN synqoria_offline.devices d ON d.id=c.device_id";

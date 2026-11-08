@@ -54,5 +54,7 @@ export class Transport {
   if (commands.length < 1 || commands.length > MAX_BATCH) return Promise.resolve<Failure>({ ok: false, kind: "invalid", status: 0, code: "invalid_batch" });
   return this.call<unknown>(ROUTES.submitBatch.method, ROUTES.submitBatch.path, { body: { deviceId, commands }, key: batchKey });
  }
+ /** Read-only recovery of a committed batch reply after a lost response. A 404 means the server never committed it, so the caller resends the same batch with the same key. */
+ batchReceipt(batchKey: string) { return this.call<{ batchKey: string; receipt: unknown }>("GET", ROUTES.batchReceipt.path.replace("{id}", batchKey)); }
  cursor(deviceId: string) { return this.call<{ deviceId: string; cursor: number; status: string }>("GET", ROUTES.cursor.path.replace("{id}", deviceId)); }
 }

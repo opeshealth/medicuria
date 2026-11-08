@@ -114,6 +114,18 @@ class OfflinePgIntegrationTest {
   assertEquals(2L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE id=?",h));
   assertEquals("idempotency_collision",code(()->sync.submitBatch(nurse,key,new BatchRequest(dev,List.of(cmd("note.add","n1",2,1))))));
  }
+ @Test void lostResponseIsRecoverableFromBatchAndCommandReceipts(){
+  baseline();head("n1",ownerA);UUID dev=device(nurse);
+  UUID key=k();CommandIn c=cmd("note.add","n1",1,1);
+  Reply sent=sync.submitBatch(nurse,key,new BatchRequest(dev,List.of(c)));           // the device never saw this reply
+  @SuppressWarnings("unchecked") Map<String,Object> rec=(Map<String,Object>)sync.batchReceipt(nurse,key).get("receipt");
+  assertEquals(((Number)body(sent).get("cursor")).longValue(),((Number)rec.get("cursor")).longValue());
+  assertEquals("APPLIED",((Map<?,?>)((List<?>)rec.get("results")).get(0)).get("status"));
+  assertEquals("not_found",code(()->sync.batchReceipt(nurse,UUID.randomUUID())));
+  assertEquals("not_found",code(()->sync.batchReceipt(nurse2,key)),"another actor cannot read this receipt");
+  assertEquals("permission_denied",code(()->sync.batchReceipt(new Actor(nurse.id(),cell,facility,Set.of(Perm.SYNC_READ)),key)));
+  assertEquals("not_found",code(()->sync.batchReceipt(actor(UUID.randomUUID(),UUID.randomUUID(),Perm.SYNC_SUBMIT),key)),"foreign cell/facility sees nothing");
+ }
  @Test void batchBoundsCursorAndResume(){
   baseline();head("n1",ownerA);UUID dev=device(nurse);
   List<CommandIn> over=new ArrayList<>();for(int i=0;i<51;i++)over.add(cmd("note.add","n1",1,1));
