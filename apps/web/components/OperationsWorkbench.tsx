@@ -219,7 +219,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      <option value="">Select a class / Choisir une classe</option>
      {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{c.en} / {c.fr}</option>)}
     </select>
-    <small id={id+"-hint"} className={styles.caption}>Non-medication stores only. / Magasins non médicaux uniquement.</small>
+    <small id={id+"-hint"} className={styles.caption}>Non-medication stores only. / Magasins non mÃ©dicaux uniquement.</small>
    </label>;
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
