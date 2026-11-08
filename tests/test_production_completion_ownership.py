@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "registers/production-completion-ownership-40-v1.json"
 CANON = ROOT / "registers/canonical-modules.json"
 UNKNOWN = {f"M{x:02d}" for x in range(7, 16)} | {f"M{x:02d}" for x in range(17, 21)} | {"M36"}
-ALLOWED = {"claude1", "claude2", "codex", "integration"}
+ALLOWED = {"claude2", "codex", "integration"}
 GATES = {
     "full_requirement_traceability",
     "real_functional_API_DB_UI_integration",
