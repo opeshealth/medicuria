@@ -6,6 +6,8 @@ on:
       - 'registers/mega600/**'
       - 'tests/test_mega600_registers.py'
       - 'tests/test_m01_registry_contract.py'
+      - 'tools/assert_surefire_ran.py'
+      - 'tests/test_assert_surefire_ran.py'
       - 'contracts/openapi/synqoria-m01-patient-registry-v1.json'
       - '.github/workflows/m01-registration-ci.yml'
   push:
@@ -29,6 +31,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m unittest tests.test_mega600_registers tests.test_m01_registry_contract -v
+      - run: python -m pip install 'pytest==9.0.2' && python -m pytest -q tests/test_assert_surefire_ran.py
   java25-pg18:
     name: M01 Java25 + PostgreSQL18.6 registration integration (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest
@@ -68,6 +71,8 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_USER: postgres
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
         run: mvn -B -ntp test
+      - name: Fail on silently skipped PostgreSQL integration classes
+        run: python tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports PatientLookupIndexPgIntegrationTest PatientIdentityPgIntegrationTest RegistrationPgIntegrationTest PatientRegistryHttpPgIntegrationTest
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
