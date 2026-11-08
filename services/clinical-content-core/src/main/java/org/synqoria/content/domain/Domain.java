@@ -29,11 +29,11 @@ public final class Domain {
    FORM_READ="m30:formulary_read", FORM_EDIT="m30:formulary_edit", FORM_APPROVE="m30:formulary_approve",
    PKG_READ="m30:package_read", PKG_AUTHOR="m30:package_author", PKG_VALIDATE="m30:package_validate",
    REVIEW_CLINICAL="m30:review_clinical", REVIEW_POLICY="m30:review_policy", APPROVAL_REVOKE="m30:approval_revoke",
-   ACT_READ="m30:activation_read", ACT_MANAGE="m30:activation_manage", ROLLBACK="m30:rollback";
+   ACT_READ="m30:activation_read", ACT_MANAGE="m30:activation_manage", ROLLBACK="m30:rollback", PKG_RETIRE="m30:package_retire";
   public static final Set<String> ALL=Set.of(TERM_READ,TERM_IMPORT,MAP_PROPOSE,MAP_APPROVE,FORM_READ,FORM_EDIT,FORM_APPROVE,
-   PKG_READ,PKG_AUTHOR,PKG_VALIDATE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,ACT_READ,ACT_MANAGE,ROLLBACK);
+   PKG_READ,PKG_AUTHOR,PKG_VALIDATE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,ACT_READ,ACT_MANAGE,ROLLBACK,PKG_RETIRE);
   /** Institutional clinical authority only; content editors and importers must never hold these. */
-  public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE);
+  public static final Set<String> CLINICAL_ONLY=Set.of(MAP_APPROVE,FORM_APPROVE,REVIEW_CLINICAL,REVIEW_POLICY,APPROVAL_REVOKE,PKG_RETIRE);
  }
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
   public Actor{grants=Set.copyOf(grants);}

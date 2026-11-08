@@ -49,14 +49,14 @@ class ContentPgIntegrationTest {
   admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_content_runtime') THEN CREATE ROLE synqoria_content_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_content CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m30_clinical_content.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m30_retirement.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_content_runtime","UTC");
   terms=new TerminologyService(db);formulary=new FormularyService(db);packages=new PackageService(db);activations=new ActivationService(db);
   importer=a(importerId,Perm.TERM_IMPORT,Perm.TERM_READ,Perm.MAP_PROPOSE);
   author=a(authorId,Perm.PKG_AUTHOR,Perm.PKG_VALIDATE,Perm.PKG_READ,Perm.FORM_EDIT,Perm.FORM_READ,Perm.TERM_READ,Perm.ACT_READ,Perm.MAP_PROPOSE);
-  clinician=a(clinId,Perm.REVIEW_CLINICAL,Perm.FORM_APPROVE,Perm.MAP_APPROVE,Perm.APPROVAL_REVOKE,Perm.PKG_READ,Perm.FORM_READ,Perm.TERM_READ);
+  clinician=a(clinId,Perm.REVIEW_CLINICAL,Perm.FORM_APPROVE,Perm.MAP_APPROVE,Perm.APPROVAL_REVOKE,Perm.PKG_RETIRE,Perm.PKG_READ,Perm.FORM_READ,Perm.TERM_READ);
   policy=a(policyId,Perm.REVIEW_POLICY,Perm.PKG_READ);
   activator=a(activatorId,Perm.ACT_MANAGE,Perm.ACT_READ,Perm.PKG_READ);
   roller=a(activatorId,Perm.ROLLBACK,Perm.ACT_MANAGE,Perm.ACT_READ);
@@ -370,6 +370,39 @@ class ContentPgIntegrationTest {
   assertEquals(SYS,cs.get("subjectKey"));
   assertEquals("invalid_subject_type",code(()->activations.impact(activator,"PRESCRIPTION",v)));
   assertEquals(2,((List<?>)activations.active(activator).get("items")).size());
+ }
+
+ @Test void retirementIsGovernedEndsLiveActivationAndCannotBeRolledBackTo(){
+  drugVersion();
+  Map<String,Object> v1=reviewed(validPackage("RET"));
+  Map<String,Object> act=activeOf("RULE_PACKAGE",id(v1),null);
+  assertEquals("permission_denied",code(()->packages.retire(author,k(),id(v1),new RetireRequest(ver(v1),"obsolete"))));
+  assertEquals("reason_required",code(()->packages.retire(clinician,k(),id(v1),new RetireRequest(ver(v1)," "))));
+  assertEquals("stale_version",code(()->packages.retire(clinician,k(),id(v1),new RetireRequest(ver(v1)+5,"obsolete"))));
+  Map<String,Object> r=body(ok(packages.retire(clinician,k(),id(v1),new RetireRequest(ver(v1),"superseded by guideline update"))));
+  assertEquals("RETIRED",r.get("status"));
+  assertEquals(clinId.toString(),String.valueOf(r.get("retiredBy")));
+  assertEquals("RETIRED",status("activations",id(act)));
+  assertEquals(0,((List<?>)activations.active(activator).get("items")).size());
+  assertEquals("invalid_transition",code(()->packages.retire(clinician,k(),id(v1),new RetireRequest(ver(r),"again"))));
+  assertNotEquals("NO_ERROR",code(()->activeOf("RULE_PACKAGE",id(v1),null)));
+  assertTrue(admin.queryForList("SELECT action FROM synqoria_content.audit_events WHERE aggregate_id=?",String.class,id(v1)).contains("RETIRE"));
+  assertTrue(admin.queryForList("SELECT action FROM synqoria_content.audit_events WHERE aggregate_id=?",String.class,id(act)).contains("RETIRE"));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_content.audit_events e LEFT JOIN synqoria_content.outbox o USING(event_id) WHERE o.event_id IS NULL",Long.class));
+  Map<String,Object> v2=validPackage("RET2");
+  assertEquals("invalid_transition",code(()->packages.retire(clinician,k(),id(v2),new RetireRequest(ver(v2),"x"))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_content.rule_packages SET retire_reason=NULL WHERE id=?",id(r)));
+ }
+ @Test void withdrawingAnApprovedFormularyEntryEndsItsLiveActivation(){
+  UUID v=drugVersion();
+  Map<String,Object> e=body(ok(formulary.create(author,k(),new FormularyService.EntryRequest("WD-F",v,"D1A","tablet","ORAL","analgesia",List.of()))));
+  Map<String,Object> s=body(ok(formulary.submit(author,k(),id(e),new FormularyService.Transition(ver(e)))));
+  Map<String,Object> ap=body(ok(formulary.decide(clinician,k(),id(s),new FormularyService.Decision(ver(s),true,null))));
+  Map<String,Object> act=activeOf("FORMULARY",id(ap),null);
+  Map<String,Object> w=body(ok(formulary.withdraw(author,k(),id(ap),new FormularyService.Transition(ver(ap)))));
+  assertEquals("WITHDRAWN",w.get("status"));
+  assertEquals("RETIRED",status("activations",id(act)));
+  assertEquals(0,((List<?>)activations.active(activator).get("items")).size());
  }
 
  // ------------------------------------------------------------- security

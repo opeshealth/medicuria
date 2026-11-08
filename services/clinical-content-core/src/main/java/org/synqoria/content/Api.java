@@ -127,6 +127,10 @@ public class Api {
  public ResponseEntity<Map<String,Object>> evaluate(@PathVariable UUID id,@RequestBody PackageService.EvaluateRequest b,@AuthenticationPrincipal Jwt j){
   return ok(packages.evaluate(actor(j),id,req(b)));
  }
+ @PostMapping("/packages/{id}/retire")
+ public ResponseEntity<Object> retirePackage(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PackageService.RetireRequest b,@AuthenticationPrincipal Jwt j){
+  return out(packages.retire(actor(j),key(k),id,req(b)));
+ }
  @PostMapping("/approvals/{id}/revoke")
  public ResponseEntity<Object> revokeApproval(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody PackageService.RevokeRequest b,@AuthenticationPrincipal Jwt j){
   return out(packages.revoke(actor(j),key(k),id,req(b)));
