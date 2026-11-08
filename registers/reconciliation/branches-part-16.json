@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 120,
+  "end": 128,
+  "results": [
+    {
+      "branch": "work/p03-authoritative-staff-grants-2026-11-05",
+      "sha": "9a5b1ec67e6991b4ebb0c26e0436b8b5bb1ead43",
+      "ahead": 0,
+      "behind": 825,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-b0052-runtime-recovery-2026-11-06",
+      "sha": "e975629d46c6bd5f0931e6e86c63521b97cb7c4b",
+      "ahead": 0,
+      "behind": 781,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-b0054-b0063-deployment-guards-2026-11-06",
+      "sha": "36e0186d0305e5432f9baba3ba30ea3504024b6c",
+      "ahead": 0,
+      "behind": 728,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-b0064-b0093-identity-route-engineering-2026-11-06",
+      "sha": "0fb7beccd89f1e2421144c7827d48453fb0a6ad7",
+      "ahead": 0,
+      "behind": 696,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-b0094-b0123-runtime-build-2026-11-06",
+      "sha": "e143745a9025ddb0f37d982f7e3e47f3e429346a",
+      "ahead": 0,
+      "behind": 670,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-b0124-b0153-contract-guard-engineering-2026-11-06",
+      "sha": "c89b23a3826998fbf45cf79d93bf66d3229d3d2c",
+      "ahead": 0,
+      "behind": 660,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-oidc-assertion-verifier-2026-11-05",
+      "sha": "da4f596b263d5ed96280bcb709dbdd84969482be",
+      "ahead": 0,
+      "behind": 901,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/p03-oidc-one-time-replay-2026-11-05",
+      "sha": "c638e686bf403e5270d4b708fa34c49e21a6bf03",
+      "ahead": 0,
+      "behind": 892,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

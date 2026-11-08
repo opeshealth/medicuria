@@ -148,7 +148,7 @@ public final class OperationsIntegrationService {
   catch(DateTimeParseException e){throw new WorkflowViolation("invalid_cursor");}
   return store.scoped(actor,()->jdbc.queryForList(
    "SELECT publication_id,item_id,config_key,schema_version,item_version,content_digest,"+
-   "published_by,published_at,superseded_at FROM synqoria_operations.facility_publications "+
+   "published_by,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at FROM synqoria_operations.facility_publications "+
    "WHERE cell_id=? AND facility_id=? AND published_at>? "+
    "ORDER BY published_at,publication_id LIMIT ?",
    actor.cell(),actor.facility(),java.sql.Timestamp.from(since),limit));

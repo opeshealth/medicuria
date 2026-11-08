@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 128,
+  "end": 136,
+  "results": [
+    {
+      "branch": "work/p03-oidc-replay-postgres-integration-2026-11-05",
+      "sha": "499f25cab50bc8d6338e73061e757b4a5ecdf49d",
+      "ahead": 0,
+      "behind": 882,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/postmerge-reconciliation-gates-2026-11-07",
+      "sha": "f1ded5b6d80c75ae9f59e56a91f7dfd5edce927b",
+      "ahead": 0,
+      "behind": 375,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/real-clinical-screens-first-slice-2026-11-05",
+      "sha": "524bedef6bd6f33bead75524207c6c3f7433aee8",
+      "ahead": 0,
+      "behind": 973,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/real-next-expo-build-corrections-2026-11-05",
+      "sha": "45a158660e5473597654f89664e394cbf2ac1ab9",
+      "ahead": 0,
+      "behind": 893,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/reproducible-npm-lock-candidate-2026-11-05",
+      "sha": "a18a322ba4e7d2b5a0194ca6a0a2d174b8b85420",
+      "ahead": 0,
+      "behind": 900,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/seven-operations-real-workflows-2026-11-06",
+      "sha": "e14f589c449e6c65520db36dd1fe620ee71b3b0f",
+      "ahead": 0,
+      "behind": 1107,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/triage-safe-command-recovery-v059",
+      "sha": "abd2c64646087a36477f6a55bc1f988ef5552f99",
+      "ahead": 0,
+      "behind": 1175,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/triage-scoped-workflows-v058",
+      "sha": "b7aeba143f4da105ce8c728faffdbeda160f4d63",
+      "ahead": 0,
+      "behind": 1176,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

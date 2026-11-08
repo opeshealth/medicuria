@@ -52,9 +52,10 @@ const validMeasurement=(x,withLineage)=>keys(x,withLineage?
  validUuid(x.id)&&validText(x.code,128,false)&&validText(x.value,256,false)&&
  validText(x.unit,64,false)&&validTime(x.measuredAt)&&measurementStatuses.has(x.status)&&
  (!withLineage||(x.replaces===null||validUuid(x.replaces)));
-const validObservations=(b,limit,code)=>keys(b,["observations"])&&Array.isArray(b.observations)&&b.observations.length<=limit&&
+const validObservations=(b,limit,code)=>keys(b,["observations","nextCursor"])&&Array.isArray(b.observations)&&b.observations.length<=limit&&
  b.observations.every(x=>validMeasurement(x,false)&&x.code===code)&&
- new Set(b.observations.map(x=>x.id)).size===b.observations.length;
+ new Set(b.observations.map(x=>x.id)).size===b.observations.length&&
+ (b.nextCursor===null||validUuid(b.nextCursor)&&b.observations.length===limit&&b.observations.at(-1)?.id===b.nextCursor);
 const validLineage=(b,requested)=>keys(b,["lineage"])&&Array.isArray(b.lineage)&&b.lineage.length>0&&b.lineage.length<=100&&
  b.lineage.every(x=>validMeasurement(x,true))&&
  new Set(b.lineage.map(x=>x.id)).size===b.lineage.length&&b.lineage.some(x=>x.id===requested)&&
@@ -65,7 +66,7 @@ export function parseLongitudinalParams(resource,query){
  if(!fixedResources.has(resource)||!query||typeof query!=="object"||Array.isArray(query))return null;
  const allowed={
   summary:[],audit:["afterRevision","limit"],"note-index":["afterId","limit"],
-  observations:["code","limit"],note:[],lineage:[]
+  observations:["code","limit","afterId"],note:[],lineage:[]
  }[resource];
  if(Object.keys(query).some(k=>!allowed.includes(k))||
   Object.entries(query).some(([,value])=>typeof value!=="string"))return null;
@@ -78,7 +79,7 @@ export function parseLongitudinalParams(resource,query){
   if(query.afterRevision!==undefined&&(!numeric.test(query.afterRevision)||Number(query.afterRevision)>2147483647))return null;
   result.afterRevision=query.afterRevision===undefined?0:Number(query.afterRevision);
  }
- if(resource==="note-index"&&query.afterId!==undefined){
+ if((resource==="note-index"||resource==="observations")&&query.afterId!==undefined){
   if(!validUuid(query.afterId))return null;
   result.afterId=query.afterId;
  }
@@ -133,7 +134,7 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
  const suffix=resource==="note"?"/notes/"+memberId:resource==="lineage"?"/observations/"+memberId+"/lineage":"/"+resource;
  const q=resource==="audit"?"?afterRevision="+query.afterRevision+"&limit="+query.limit:
   resource==="note-index"?"?limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):
-  resource==="observations"?"?code="+encodeURIComponent(query.code)+"&limit="+query.limit:"";
+  resource==="observations"?"?code="+encodeURIComponent(query.code)+"&limit="+query.limit+(query.afterId?"&afterId="+query.afterId:""):"";
  const source=await safeFetch(scope.origin,base+suffix+q,scope.staff.bearer,scope.fetcher,{maxBytes:maxRead});
  if(source.status!==200)return reject(source.status===401?401:source.status===404?404:503,"clinical_resource_unavailable");
  if(!validateLongitudinalSource(resource,source.body,query,{patientId,encounterId,memberId}))

@@ -2,7 +2,10 @@ name: M34 audit Java25/27 and PostgreSQL18.6 evidence integrity
 on:
   push:
     branches:
-      - work/chatgpt-m34-audit-provenance-2026-11-07
+      - main
+    paths:
+      - 'services/audit-core/**'
+      - '.github/workflows/m34-audit-pg18.yml'
   pull_request:
     paths:
       - 'services/audit-core/**'

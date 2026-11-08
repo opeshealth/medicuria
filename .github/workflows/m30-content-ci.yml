@@ -2,7 +2,7 @@ name: SYNQORIA M30 clinical content CI (engineering evidence, not clinical appro
 on:
   push:
     branches:
-      - work/claude-m30-clinical-content-2026-11-07
+      - main
     paths:
       - 'services/clinical-content-core/**'
       - 'contracts/openapi/synqoria-m30-content-v1.yaml'
@@ -19,6 +19,9 @@ on:
       - 'contracts/openapi/synqoria-m30-content-v1.yaml'
       - 'apps/web/components/content/**'
       - 'apps/web/lib/content/**'
+      - 'apps/web/app/workforce/content/**'
+      - 'apps/web/app/api/content/**'
+      - 'tests/test_m30_openapi_contract.py'
       - 'tests/m30_content_frontend.test.mjs'
       - '.github/workflows/m30-content-ci.yml'
 permissions:

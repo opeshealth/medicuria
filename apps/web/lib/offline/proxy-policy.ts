@@ -5,7 +5,7 @@
 // m38:device_manage, hospital scope, idempotency and the audit trail, and the UI offers it only after a verified identity.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
-const GET_ROUTES = [`devices/${uuid}/cursor`, "status", "devices", "heads", "contracts", "commands", `commands/${uuid}`, "conflicts", `conflicts/${uuid}`, "transfers", "reconciliations"].map(re);
+const GET_ROUTES = [`devices/${uuid}/cursor`, `sync/batches/${uuid}/receipt`, "status", "devices", "heads", "contracts", "commands", `commands/${uuid}`, "conflicts", `conflicts/${uuid}`, "transfers", "reconciliations"].map(re);
 const POST_ROUTES = [
  "devices", "sync/batches", `devices/${uuid}/revocation`, `conflicts/${uuid}/resolution`, "transfers", `transfers/${uuid}/freeze`, `transfers/${uuid}/fence`,
  `transfers/${uuid}/decision`, `transfers/${uuid}/completion`, `transfers/${uuid}/abort`

@@ -470,6 +470,23 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/BatchRequest'
+  /sync/batches/{id}/receipt:
+    get:
+      operationId: batchReceipt
+      summary: Batch receipt
+      description: Requires `m38:sync_submit`.
+      x-permission: m38:sync_submit
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /status:
     get:
       operationId: status

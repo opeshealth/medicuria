@@ -71,7 +71,8 @@ class AnalyticsPgIntegrationTest {
   url=System.getenv("SYNQORIA_ANALYTICS_TEST_JDBC_URL");adminUrl=System.getenv().getOrDefault("SYNQORIA_ANALYTICS_TEST_ADMIN_JDBC_URL",url);
   adminUser=System.getenv("SYNQORIA_ANALYTICS_TEST_ADMIN_USER");adminPassword=System.getenv("SYNQORIA_ANALYTICS_TEST_ADMIN_PASSWORD");
   JdbcTemplate fixtureAdmin=new JdbcTemplate(new DriverManagerDataSource(adminUrl,adminUser,adminPassword));
-  assertEquals("180006",fixtureAdmin.queryForObject("SHOW server_version_num",String.class),
+  // CI pins 18.6. A developer machine may name another version explicitly; that run is then NOT 18.6 acceptance evidence.
+  assertEquals(System.getenv().getOrDefault("SYNQORIA_ANALYTICS_TEST_EXPECT_PG_NUM","180006"),fixtureAdmin.queryForObject("SHOW server_version_num",String.class),
    "M28 acceptance requires PostgreSQL 18.6");
 
  }
@@ -741,5 +742,95 @@ class AnalyticsPgIntegrationTest {
   Future<String> y=pool.submit(()->{g2.await();try{return "OK"+metrics.decide(c2,k(),id(m),new MetricService.Decision(ver(m),true,null)).status();}catch(Violation v){return v.code();}});
   List<String> res=List.of(x.get(30,TimeUnit.SECONDS),y.get(30,TimeUnit.SECONDS));pool.shutdown();
   assertEquals(1,res.stream().filter(r->r.equals("OK200")).count(),res.toString());
+ }
+
+ // ------------------------------------------------------------------ configurable, governed suppression policy
+ Actor policyChecker(Fac f){return new Actor(UUID.randomUUID(),cell,f.facility,Set.of(Perm.POLICY_APPROVE,Perm.REPORT_READ));}
+ Map<String,Object> approvedPolicy(Fac f,String domain,int floor,int facilities){
+  Actor maker=new Actor(UUID.randomUUID(),cell,f.facility,Set.of(Perm.POLICY_MANAGE));
+  Map<String,Object> p=body(ok(metrics.createPolicy(maker,k(),new PolicyRequest(domain,floor,facilities,"SYNTHETIC-GOV-REF-1"))));
+  return body(ok(metrics.decidePolicy(policyChecker(f),k(),id(p),new PolicyDecision(ver(p),true,null))));
+ }
+ @Test void suppressionPolicyIsGovernedAndReplacesTheHardCodedMinimumCellFloor(){
+  source(f1,"beds","OPERATIONS","ward","status");
+  Map<String,Object> def=occupancyDef();
+  // no approved policy: the conservative legacy floor (5) still applies
+  assertEquals("invalid_metric",code(()->metrics.create(f1.maker,k(),new MetricRequest("bed.small","a","b","OPERATIONS","PERCENT",def,3,DAY))));
+  Actor pm=new Actor(UUID.randomUUID(),cell,f1.facility,Set.of(Perm.POLICY_MANAGE,Perm.POLICY_APPROVE,Perm.REPORT_READ));
+  assertEquals("permission_denied",code(()->metrics.createPolicy(f1.maker,k(),new PolicyRequest("OPERATIONS",3,2,"REF"))));
+  assertEquals("invalid_policy",code(()->metrics.createPolicy(pm,k(),new PolicyRequest("OPERATIONS",3,1,"REF"))),"one facility is not an aggregate");
+  assertEquals("invalid_policy",code(()->metrics.createPolicy(pm,k(),new PolicyRequest("OPERATIONS",0,2,"REF"))));
+  assertEquals("invalid_policy",code(()->metrics.createPolicy(pm,k(),new PolicyRequest("OPERATIONS",3,2," "))),"a governance reference is mandatory");
+  assertEquals("invalid_policy",code(()->metrics.createPolicy(pm,k(),new PolicyRequest("HR",3,2,"REF"))));
+  UUID cmd=k();PolicyRequest req=new PolicyRequest("OPERATIONS",3,2,"SYNTHETIC-GOV-REF-1");
+  Map<String,Object> draft=body(ok(metrics.createPolicy(pm,cmd,req)));
+  assertEquals(id(draft),id(body(metrics.createPolicy(pm,cmd,req))),"idempotent replay");
+  assertEquals("DRAFT",draft.get("status"));
+  assertEquals("approver_must_be_independent",code(()->metrics.decidePolicy(pm,k(),id(draft),new PolicyDecision(ver(draft),true,null))));
+  assertEquals("permission_denied",code(()->metrics.decidePolicy(f1.maker,k(),id(draft),new PolicyDecision(ver(draft),true,null))));
+  Actor pc=policyChecker(f1);
+  assertEquals("reason_required",code(()->metrics.decidePolicy(pc,k(),id(draft),new PolicyDecision(ver(draft),false,null))));
+  assertEquals("stale_version",code(()->metrics.decidePolicy(pc,k(),id(draft),new PolicyDecision(ver(draft)+5,true,null))));
+  // still not approved: the floor has not moved
+  assertEquals("invalid_metric",code(()->metrics.create(f1.maker,k(),new MetricRequest("bed.small","a","b","OPERATIONS","PERCENT",def,3,DAY))));
+  Map<String,Object> approved=body(ok(metrics.decidePolicy(pc,k(),id(draft),new PolicyDecision(ver(draft),true,null))));
+  assertEquals("APPROVED",approved.get("status"));
+  assertEquals("invalid_transition",code(()->metrics.decidePolicy(pc,k(),id(draft),new PolicyDecision(ver(approved),true,null))));
+  ok(metrics.create(f1.maker,k(),new MetricRequest("bed.small","a","b","OPERATIONS","PERCENT",def,3,DAY)));
+  assertEquals("invalid_metric",code(()->metrics.create(f1.maker,k(),new MetricRequest("bed.tiny","a","b","OPERATIONS","PERCENT",def,2,DAY))));
+  // a stricter replacement retires the previous version; approved content is immutable
+  Map<String,Object> strict=approvedPolicy(f1,"OPERATIONS",9,2);
+  assertEquals(2,((Number)strict.get("versionNo")).intValue());
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_analytics.suppression_policies WHERE domain='OPERATIONS' AND status='APPROVED'"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_analytics.suppression_policies WHERE domain='OPERATIONS' AND status='RETIRED'"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_analytics.suppression_policies SET min_cell_floor=1 WHERE id=?::uuid",strict.get("id")));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_analytics.suppression_policies WHERE id=?::uuid",strict.get("id")));
+  // the database refuses a metric below the approved floor even if the service were bypassed
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO synqoria_analytics.metric_definitions(id,cell_id,facility_id,metric_key,version_no,name_en,name_fr,domain,unit,source_key,definition,definition_hash,min_cell,effective_from,status,created_by,version) "+
+   "VALUES (?,?,?,'bed.raw',1,'a','b','OPERATIONS','PERCENT','beds','{}'::jsonb,?,6,'2026-01-01','DRAFT',?,1)",UUID.randomUUID(),cell,f1.facility,"0".repeat(64),UUID.randomUUID()));
+  // listing is scoped to the facility and cell
+  assertEquals(2L,metrics.listPolicies(pc,"OPERATIONS",null,0,10).get("total"));
+  Fac other=new Fac(cell,UUID.randomUUID());
+  assertEquals(0L,metrics.listPolicies(policyChecker(other),null,null,0,10).get("total"));
+  assertEquals(0L,metrics.listPolicies(new Actor(UUID.randomUUID(),UUID.randomUUID(),f1.facility,Set.of(Perm.REPORT_READ)),null,null,0,10).get("total"));
+  assertEquals("permission_denied",code(()->metrics.listPolicies(f1.clinicalReader,null,null,0,10)));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_analytics.audit_events e LEFT JOIN synqoria_analytics.outbox o USING(event_id) WHERE o.event_id IS NULL"));
+  assertTrue(count("SELECT count(*) FROM synqoria_analytics.audit_events WHERE aggregate_type='POLICY'")>=5);
+  assertEquals(1L,count("SELECT count(*) FROM pg_class WHERE relname='suppression_policies' AND relrowsecurity AND relforcerowsecurity"));
+ }
+ @Test void approvedPolicyTightensComputationOfAlreadyApprovedMetricsAndIsAudited(){
+  UUID m=bedsAndMetric(f1);                                   // metric minCell 5; ward A has 10 beds, ward B 8
+  List<Map<String,Object>> before=values(ok(metrics.compute(f1.maker,k(),m,new ComputeRequest(DAY,DAY))));
+  assertEquals("OK",v(before,"A").get("state"));assertEquals("OK",v(before,"B").get("state"));
+  approvedPolicy(f1,"OPERATIONS",9,2);
+  List<Map<String,Object>> after=values(ok(metrics.compute(f1.maker,k(),m,new ComputeRequest(DAY,DAY))));
+  assertEquals("SUPPRESSED",v(after,"B").get("state"),"8 beds is below the approved floor of 9");
+  assertNull(v(after,"B").get("value"));assertNull(v(after,"B").get("numerator"));
+  assertEquals("SUPPRESSED",v(after,"A").get("state"),"complementary suppression stops B being derived from the total");
+  assertEquals("OK",v(after,"ALL").get("state"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_analytics.audit_events WHERE action='COMPUTE' AND details->>'thresholdSource'='APPROVED_POLICY' AND (details->>'effectiveMinCell')::int=9"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_analytics.audit_events WHERE action='COMPUTE' AND details->>'thresholdSource'='LEGACY_DEFAULT' AND (details->>'effectiveMinCell')::int=5"));
+  // a looser policy never lowers an approved metric's own minimum
+  approvedPolicy(f1,"OPERATIONS",1,2);
+  List<Map<String,Object>> loose=values(ok(metrics.compute(f1.maker,k(),m,new ComputeRequest(DAY,DAY))));
+  assertEquals("OK",v(loose,"A").get("state"));assertEquals("OK",v(loose,"B").get("state"));
+ }
+ @Test void minimumContributingFacilitiesComesFromTheApprovedPolicyAndDefaultsToLegacyThree()throws Exception{
+  Fac f2=new Fac(cell,UUID.randomUUID());
+  UUID m1=bedsAndMetric(f1),m2=bedsAndMetric(f2);
+  ok(metrics.compute(f1.maker,k(),m1,new ComputeRequest(DAY,DAY)));ok(metrics.compute(f2.maker,k(),m2,new ComputeRequest(DAY,DAY)));
+  Map<String,Object> legacy=metrics.cellAggregate(f1.aggregator,"bed.occupancy",DAY,DAY);
+  assertEquals("LEGACY_DEFAULT",legacy.get("thresholdSource"));assertEquals(3,legacy.get("minFacilities"));
+  assertTrue(legacy.toString().contains("SUPPRESSED"),"two facilities are below the legacy default");
+  approvedPolicy(f1,"OPERATIONS",5,2);
+  Map<String,Object> two=metrics.cellAggregate(f1.aggregator,"bed.occupancy",DAY,DAY);
+  assertEquals("APPROVED_POLICY",two.get("thresholdSource"));assertEquals(2,two.get("minFacilities"));
+  @SuppressWarnings("unchecked") var items=(List<Map<String,Object>>)two.get("items");
+  assertEquals("OK",items.stream().filter(x->"ALL".equals(x.get("dimension"))).findFirst().orElseThrow().get("state"));
+  // raising the requirement suppresses again, still without revealing a facility
+  approvedPolicy(f1,"OPERATIONS",5,4);
+  Map<String,Object> four=metrics.cellAggregate(f1.aggregator,"bed.occupancy",DAY,DAY);
+  assertEquals(4,four.get("minFacilities"));assertTrue(four.toString().contains("SUPPRESSED"));assertFalse(four.toString().contains("0.7"));
+  assertEquals("NO_DATA",metrics.cellAggregate(new Fac(UUID.randomUUID(),UUID.randomUUID()).aggregator,"bed.occupancy",DAY,DAY).get("state"));
  }
 }

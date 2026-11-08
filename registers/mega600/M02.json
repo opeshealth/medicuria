@@ -63,11 +63,12 @@
    "id": "M02-06",
    "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
    "status": "partial",
-   "rationale": "admission validates the OIDC JWT (issuer, audience, 15-minute grant, closed permission vocabulary) but does not consult a live workforce grant or shift roster, unlike operations-core WorkforceAdmission; wiring to the P03 verified session is the integration lead's",
+   "rationale": "admission still validates only the OIDC JWT; V006 adds a roster read model and a fail-closed coverage rule (a roster_required resource is unbookable without an unrevoked qualified shift, PG-tested). The roster feed producer and the P03 verified session are external",
    "evidence": [
-    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApplication.java"
+    "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "live roster/shift check and P03 verified-session wiring"
+   "remaining": "workforce roster feed producer and P03 verified-session wiring"
   },
   {
    "id": "M02-07",
@@ -93,32 +94,34 @@
    "id": "M02-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
    "status": "partial",
-   "rationale": "idempotent replay and payload-bound collision, optimistic versions and audit-equals-outbox are PG-tested, now also under 12-way concurrency; there is no inbox consumer",
+   "rationale": "V007 adds a fenced, leased outbox dispatcher (separate dispatch-state table, dispatcher role with state-only privileges, retry/backoff/dead-letter, concurrent SKIP LOCKED claims, stale-fence refusal; PG-tested) and an idempotent inbox marker used by the roster feed. No broker sink or scheduled runner is deployed",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql",
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingOutboxDispatcher.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "inbox semantics (not applicable until a consumer exists)"
+   "remaining": "deployed dispatcher runner with a real sink (M37 or broker) and provisioning of synqoria_schedule_dispatcher"
   },
   {
    "id": "M02-10",
    "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
    "status": "partial",
-   "rationale": "audit rows cannot be altered or truncated; patient proof is external, revocable and must be approved by someone other than the booking actor (tested); no redaction layer and list reads return patient references to any m02:read holder",
+   "rationale": "audit immutability, external revocable patient proof and maker-checker on the proof are tested; list and page reads now use a minimum-necessary projection that omits patient, proof and staff identifiers unless m02:read_patient is granted (PG and signed-JWT HTTP tested)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingJwtHttpIntegrationTest.java"
    ],
-   "remaining": "minimum-necessary list projection; redaction"
+   "remaining": "consent-gated disclosure decision (M18) and reviewer maker-checker for overrides"
   },
   {
    "id": "M02-11",
    "title": "Verify clinician, ward, room and service booking capacity",
-   "status": "partial",
-   "rationale": "a database exclusion constraint forbids overlapping slots on one resource (tested); multi-resource combinations (clinician plus room plus ward) are not modelled",
+   "status": "verified_new",
+   "rationale": "one appointment can atomically hold up to four co-booked slots on other resources (clinician plus room, ward or equipment) that must cover the primary window; held slots are unbookable and hidden from availability, released on cancel, no-show or fulfil, reschedule of a multi-resource booking is refused, and 6-way concurrent co-booking admits exactly one (PG tested)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
-   ],
-   "remaining": "multi-resource booking model"
+    "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+   ]
   },
   {
    "id": "M02-12",
@@ -133,11 +136,12 @@
    "id": "M02-13",
    "title": "Verify patient/proxy privacy and consent before appointment disclosure",
    "status": "partial",
-   "rationale": "booking requires a valid external patient proof and a proof of another patient or facility is refused (tested); proxy accounts and consent-gated disclosure of appointment data are not implemented",
+   "rationale": "booking on behalf of a patient (proxyRef) is refused with 503 proxy_consent_unavailable until a ConsentPort bean is connected (fail closed, tested at service and signed-JWT HTTP level); the proxy account and consent model itself belongs to the gated M18",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java"
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingPorts.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "proxy and consent model (M18 gated)"
+   "remaining": "proxy and consent decision service (M18 gated)"
   },
   {
    "id": "M02-14",
@@ -152,22 +156,23 @@
   {
    "id": "M02-15",
    "title": "Model recurrence and timezone handling with UTC persistence",
-   "status": "partial",
-   "rationale": "slots are timestamptz UTC instants (tested via the API); no recurrence rules or facility time-zone model exist",
+   "status": "verified_new",
+   "rationale": "facility IANA time zone (versioned) and weekly recurrence rules expanded into UTC slots with DST-correct local times (verified across the March 2027 change), idempotent re-expansion that skips overlaps, bounded to 92 days and 200 slots (PG tested); all instants stay UTC",
    "evidence": [
-    "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql"
-   ],
-   "remaining": "recurrence and facility time zone"
+    "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
+   ]
   },
   {
    "id": "M02-16",
    "title": "Prevent booking unqualified or unavailable staff shifts",
-   "status": "gap_confirmed",
-   "rationale": "resources have a PROVIDER type but no link to workforce shifts or qualifications; nothing prevents booking against an unrostered provider",
+   "status": "partial",
+   "rationale": "shift and qualification linkage is built as a fail-closed read model with an idempotent feed contract (ingest, revoke, list) and enforced at booking, offer, accept and availability (PG and HTTP tested); no shift data is invented and the producer of the feed is external",
    "evidence": [
-    "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql"
+    "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "shift and qualification linkage (needs the roster feed)"
+   "remaining": "adapter from the M24 shift-authority feed (merged on main, PR 177) into POST /roster/shifts; not built or tested here"
   },
   {
    "id": "M02-17",
@@ -205,12 +210,13 @@
   {
    "id": "M02-20",
    "title": "Log appointment overrides, clinical reason and reviewer authorization",
-   "status": "gap_confirmed",
-   "rationale": "there is no override action, reason code or reviewer step",
+   "status": "partial",
+   "rationale": "an override endpoint and OverrideGovernance port exist and are fail closed: every request is refused with 503 override_governance_unavailable until clinical governance supplies a policy bean; when one approves, the decision is audited and published to the outbox (tested with a stub). No approval policy or reviewer step is invented",
    "evidence": [
-    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md"
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingPorts.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "override workflow after clinical-governance review"
+   "remaining": "clinical-governance override policy and reviewer authorization"
   },
   {
    "id": "M02-21",
@@ -225,12 +231,13 @@
    "id": "M02-22",
    "title": "Verify calendar, booking, reminder and printable appointment screens",
    "status": "partial",
-   "rationale": "the scheduling workbench and its web guard tests exist and pass; reminders and printable appointment documents were not verified",
+   "rationale": "the workbench is extended to the new endpoints: cursor paging, resource availability, set-once encounter and referral links, co-booking, recurrence and facility time zone, EN/FR (guard tests pass; TypeScript checked); the reminder contract to M37 is a fail-closed port with a minimum-necessary request. Not browser-verified and no printable rendering",
    "evidence": [
     "apps/web/components/scheduling/SchedulingWorkbench.tsx",
-    "tests/m02_scheduling_web.test.mjs"
+    "tests/m02_scheduling_extensions_web.test.mjs",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingProductionExtensionsIntegrationTest.java"
    ],
-   "remaining": "reminder delivery (M37) and printable rendering"
+   "remaining": "M37 channel connection, printable rendering and browser verification"
   },
   {
    "id": "M02-23",
@@ -317,11 +324,10 @@
   }
  ],
  "summary": {
-  "gap_confirmed": 2,
   "partial": 11,
   "unverified": 1,
-  "verified_new": 13,
+  "verified_new": 15,
   "verified_reused": 3
  },
- "claim": "16 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "18 of 30 checkpoints verified; 30/30 is not claimed"
 }

@@ -1,0 +1,149 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 72,
+  "end": 80,
+  "results": [
+    {
+      "branch": "work/claude-mega-m02-2026-11-07",
+      "sha": "55a87fe3e0117564173f650617626002304eb1f0",
+      "ahead": 3,
+      "behind": 136,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": "contracts/openapi/synqoria-m02-scheduling-v1.yaml",
+          "status": "modified",
+          "branchBlob": "7906d72cb06212462046071192adf6adb38146dc",
+          "mainBlob": "25d1932b9270dcd2fe612d2f33e768ad78870d9b"
+        },
+        {
+          "path": "registers/mega600/M02.json",
+          "status": "modified",
+          "branchBlob": "51d83ae99042f53d6ea47e57a1d91b7a7e445be9",
+          "mainBlob": "d3ef8231dccffc08156808fb7d86c9f9157a4eb4"
+        },
+        {
+          "path": "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingApi.java",
+          "status": "modified",
+          "branchBlob": "9cbb8a59786dfed5207690363013796b84aa9c3e",
+          "mainBlob": "9b433b2c6a980f4094b58f73bba8e77dc4ec6544"
+        },
+        {
+          "path": "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
+          "status": "modified",
+          "branchBlob": "f1b0ea49b8c6bc4e648153029c358ab5f88e2be1",
+          "mainBlob": "60b0040237d180aefdb8d58b4184a7942ead6239"
+        },
+        {
+          "path": "tests/m02_scheduling_openapi.test.mjs",
+          "status": "modified",
+          "branchBlob": "ae90b41a2b4722fb38a9e08192094796748687e3",
+          "mainBlob": "1fe0bafef52ae5d8fa4da30c8e4d1c2111b97e8c"
+        }
+      ],
+      "identicalCount": 3
+    },
+    {
+      "branch": "work/claude-mega-m02-wave2-2026-11-07",
+      "sha": "4e99b96dcee8931fa211e926e9a1449089e8bb38",
+      "ahead": 1,
+      "behind": 118,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-mega-m04-2026-11-07",
+      "sha": "4d2ecb9c0f7cce9736019733d99eb248eb377865",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/m04-longitudinal-ci.yml",
+          "status": "added",
+          "branchBlob": "705e2cb7ff34e07b075424f08a8ae0f088743d51",
+          "mainBlob": "39083b518a7b239fa9c9cc266afe9d81d9e6a3b0"
+        },
+        {
+          "path": "registers/mega600/M04.json",
+          "status": "added",
+          "branchBlob": "cff454d7191b863a24dca597a3c7c45aedfaa386",
+          "mainBlob": "7998265295fcb15c248aea18105f46af3fc8ca9d"
+        }
+      ],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m04-wave2-2026-11-07",
+      "sha": "109b0ec7a2b67d3ba93d8f3d507e3c52559a9468",
+      "ahead": 0,
+      "behind": 119,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-mega-m05-2026-11-07",
+      "sha": "7c5c899fcc733c455e7ffa2df9e5bbcc71f2f9c4",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/m05-documentation-ci.yml",
+          "status": "added",
+          "branchBlob": "80a12deef9163fbccd367fe4d39adf77a276e036",
+          "mainBlob": "9f23e145601d9a49f5bc00b3dbee53cec0ebfce6"
+        },
+        {
+          "path": "registers/mega600/M05.json",
+          "status": "added",
+          "branchBlob": "34afa4f13a33be84c96b07868af960ac3b6511dd",
+          "mainBlob": "c0a336c11b4ace97e10e96ce1474eec7b5edb5e3"
+        }
+      ],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m06-2026-11-07",
+      "sha": "2307290e1087a336744364c5963e3127d7801fa1",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/m06-observations-ci.yml",
+          "status": "added",
+          "branchBlob": "fa5c26a40d226c0af3eb009957e210f2f92553df",
+          "mainBlob": "742678511b6eae5132c0a645434aff653dc9bb36"
+        },
+        {
+          "path": "registers/mega600/M06.json",
+          "status": "added",
+          "branchBlob": "ebc4f48c3cd5362d3720f1bd0e12abf652b48a03",
+          "mainBlob": "b2b71775967b069db853c1372fc643cf667d96c2"
+        }
+      ],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m07-2026-11-07",
+      "sha": "ceeb0b048a1e9b3de05ba261e7b4fa4092ea7b47",
+      "ahead": 2,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m08-2026-11-07",
+      "sha": "af3afc73f2b6434ca5bc45618cab238b57258bea",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    }
+  ]
+}

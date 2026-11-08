@@ -19,6 +19,11 @@ public final class ObservationActions {
  );
  public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,
                          String action,Map<String,String> args){
+  return run(core,scope,actor,cmd,action,args,in->{});
+ }
+ /** @param admission runs inside the command transaction after input validation and before any mutation (never on an idempotent replay); it may refuse by throwing. */
+ public static Result run(ClinicalCaseCore core,Scope scope,Actor actor,Command cmd,
+                         String action,Map<String,String> args,java.util.function.Consumer<Map<String,String>> admission){
   if(!OPERATIONS.contains(action)||action.equals("observation.timeline")||action.equals("observation.correction_lineage"))
    throw new IllegalArgumentException("write operation unavailable");
   Map<String,String> in=switch(action) {
@@ -42,7 +47,7 @@ public final class ObservationActions {
             case "observation.complete_set" -> validateExact(args,"setId");
             default -> throw new IllegalArgumentException("unknown action");
         };
-  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->apply(s,actor,cmd,action,in));
+  return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->{admission.accept(in);apply(s,actor,cmd,action,in);});
  }
  public static final Set<String> SOURCE_TYPES=Set.of("DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED");
  /** The typed source of a recorded source string, or UNTYPED for legacy free text. */
@@ -129,6 +134,23 @@ public final class ObservationActions {
   return source.observations.values().stream().filter(o->o.code.equals(sought))
     .sorted(Comparator.comparing((Observation o)->o.measuredAt).thenComparing(o->o.id))
     .limit(limit).map(Observation::new).toList();
+ }
+ public record TimelinePage(List<Observation> rows,UUID next){}
+ /** Cursor-paged timeline: ordered by (measuredAt,id); afterId is the last row of the previous page and must exist for this code. */
+ public static TimelinePage timelinePage(State source,Scope scope,Actor actor,String code,UUID afterId,int limit){
+  actor.require("observation.read");if(!scope.equals(source.scope))throw new SecurityException("clinical resource unavailable");
+  if(limit<1||limit>500)throw new IllegalArgumentException("page limit");String sought=text(code,128);
+  List<Observation> ordered=source.observations.values().stream().filter(o->o.code.equals(sought))
+    .sorted(Comparator.comparing((Observation o)->o.measuredAt).thenComparing(o->o.id)).toList();
+  int start=0;
+  if(afterId!=null){
+   int at=-1;for(int i=0;i<ordered.size();i++)if(ordered.get(i).id.equals(afterId)){at=i;break;}
+   if(at<0)throw new IllegalArgumentException("unknown cursor");
+   start=at+1;
+  }
+  int end=(int)Math.min((long)ordered.size(),(long)start+limit);
+  var shown=ordered.subList(start,end).stream().map(Observation::new).toList();
+  return new TimelinePage(shown,end<ordered.size()?shown.get(shown.size()-1).id:null);
  }
  public static List<Observation> correctionLineage(State source,Scope scope,Actor actor,UUID selected){
   actor.require("observation.read");if(!scope.equals(source.scope))throw new SecurityException("clinical resource unavailable");

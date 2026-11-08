@@ -10,7 +10,7 @@ function patterns(){
  const start=proxy.indexOf("const m37Queue="),end=proxy.indexOf("const mortuaryList=");
  assert.ok(start>0&&end>start,"M37 route patterns present");
  const uuid=proxy.match(/const uuid="([^"]+)";/)[1];
- return new Function("uuid",proxy.slice(start,end)+";return {m37Queue,m37Item,m37Ack,m37Writes,m37Preferences};")(uuid);
+ return new Function("uuid",proxy.slice(start,end)+";return {m37Queue,m37Item,m37Ack,m37Writes,m37Preferences,m37Redrive,m37Settings};")(uuid);
 }
 
 test("the operations proxy allows exactly the documented M37 connector routes", () => {
@@ -20,14 +20,18 @@ test("the operations proxy allows exactly the documented M37 connector routes", 
  assert.ok(p.m37Ack.test("connectors/M37/"+ID+"/acknowledge"));
  for (const w of ["templates","templates/activate","escalations/sweep","unconfirmed/sweep","dispatch"]) assert.ok(p.m37Writes.test("connectors/M37/"+w), w);
  assert.ok(p.m37Preferences.test("connectors/M37/preferences"));
+ assert.ok(p.m37Redrive.test("connectors/M37/"+ID+"/redrive")&&p.m37Settings.test("connectors/M37/settings"));
  // the HMAC-authenticated provider callback and anything else must never be reachable from the browser
- for (const bad of ["provider-callbacks/M37/p/c/f","connectors/M37/","connectors/M37/queue/x","connectors/M38/queue","connectors/M37/"+ID,"connectors/M37/not-a-uuid/attempts","connectors/M37/templates/../x","connectors/M37/preferences/x"]) {
+ for (const bad of ["provider-callbacks/M37/p/c/f","connectors/M37/","connectors/M37/queue/x","connectors/M38/queue","connectors/M37/"+ID,"connectors/M37/not-a-uuid/attempts","connectors/M37/templates/../x","connectors/M37/preferences/x","connectors/M37/"+ID+"/schedule","connectors/M37/settings/x","connectors/M37/"+ID+"/redrive/x","connectors/M37/not-a-uuid/redrive"]) {
   for (const re of Object.values(p)) assert.ok(!re.test(bad), bad);
  }
 });
 
 test("methods are bound to the routes: PUT only for preferences, 204 handled, CSRF and origin on every write", () => {
- assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path);'));
+ assert.ok(proxy.includes('if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);'));
+ // redrive is POST only, settings are GET/PUT only; neither is reachable by the wrong verb
+ const p=patterns();
+ assert.ok(proxy.includes("m37Redrive.test(path)||m37Writes.test(path)")&&!/if\(method==="GET"\)return[^\n]*m37Redrive/.test(proxy));
  assert.ok(proxy.includes("export async function PUT"));
  assert.ok(proxy.includes('method!=="GET"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request))'));
  assert.ok(proxy.includes("upstream.status===204"));
@@ -47,7 +51,7 @@ test("all four canonical M37 screens render the live bilingual workstation", () 
  assert.ok(page.includes('screen.module==="M37"')&&page.includes("<NotificationWorkbench"));
  assert.ok(page.indexOf('screen.module==="M37"')<page.indexOf("opsCatalog.modules.find"),"M37 is routed before the generic workbench");
  for (const marker of ["Français","aria-current",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","Loading / Chargement"]) assert.ok(ui.includes(marker), marker);
- for (const call of ['"connectors/M37/queue"',"/attempts","/receipts","/acknowledge",'"connectors/M37/templates"','"connectors/M37/templates/activate"','"connectors/M37/preferences"','"connectors/M37/escalations/sweep"','"connectors/M37/unconfirmed/sweep"','"connectors/M37/dispatch"']) assert.ok(ui.includes(call), call);
+ for (const call of ['"connectors/M37/queue"',"/attempts","/receipts","/acknowledge",'"connectors/M37/templates"','"connectors/M37/templates/activate"','"connectors/M37/preferences"','"connectors/M37/escalations/sweep"','"connectors/M37/unconfirmed/sweep"','"connectors/M37/dispatch"','"connectors/M37/settings"',"/redrive"]) assert.ok(ui.includes(call), call);
 });
 
 test("the UI keeps delivery states honest and sends no scope or clinical content", () => {

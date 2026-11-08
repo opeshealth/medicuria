@@ -90,4 +90,25 @@ public class IntegrationApi{
   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Decision req){
   return reply(store.reviewReplay(a(jwt),key(key),id,req));
  }
+ @PostMapping("/event_types")
+ public ResponseEntity<Object> eventType(@AuthenticationPrincipal Jwt jwt,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody EventType req){
+  return reply(store.eventType(a(jwt),key(key),req));
+ }
+ @PostMapping("/event_types/{id}/{action}")
+ public ResponseEntity<Object> eventTypeAction(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @PathVariable String action,@RequestHeader(value="Idempotency-Key",required=false)String key,
+  @RequestBody Version req){
+  return reply(store.eventTypeAction(a(jwt),key(key),id,action,req));
+ }
+ @PostMapping("/deliveries/dispatch")
+ public ResponseEntity<Object> dispatch(@AuthenticationPrincipal Jwt jwt,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Dispatch req){
+  return reply(store.dispatch(a(jwt),key(key),req));
+ }
+ @PostMapping("/dead_letters/{id}/resolve")
+ public ResponseEntity<Object> resolveDeadLetter(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+  @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody DeadLetterDecision req){
+  return reply(store.resolveDeadLetter(a(jwt),key(key),id,req));
+ }
 }
