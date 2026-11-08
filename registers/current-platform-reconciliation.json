@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:47:22+00:00",
-  "mainShaInspected": "af0a855f85f5c2cd3ad5204e46c3da363e18c6c3",
+  "generatedAtUtc": "2026-11-08T03:48:14+00:00",
+  "mainShaInspected": "68f5c01e64ce59591503a76a68876f31a083f96a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 10
+    "openPrs": 11
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 179,
       "title": "M16 referrals: scoped detail, status-filtered worklist, readable reasons",
-      "head": "4fb4a0829f9ed9316fdcb74c4f1fdfb9853f87ac",
+      "head": "89078a61547c5a4c692fbb491fbc091a8b9a4809",
       "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
       "base": "main",
       "draft": false
@@ -247,22 +247,6 @@
       "title": "M32: retention policies, legal holds, erasure request workflow",
       "head": "fe8a684b6da2e3663520e997e3cde15957aab891",
       "branch": "work/claude3-m32-retention-erasure-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 186,
-      "title": "M05: fail-closed attachment references + professional-authority registry; M08 requirement map (docs)",
-      "head": "822d0e3351149ad358177d16870523cd87614e61",
-      "branch": "work/w5-m05-attachments-authority-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 187,
-      "title": "feat(m01): S01 patient search and S03 identity profile via registry BFF",
-      "head": "81187b8742fe8a7ccb295210ad2e4c84df49d4db",
-      "branch": "w1b/m01-s01-s03-screens",
       "base": "main",
       "draft": false
     },
@@ -303,6 +287,30 @@
       "title": "M17: source recovery dossier refresh (docs only, not completion)",
       "head": "efbdd00642c639994f383fef9cd1ee5d17cff73c",
       "branch": "work/claude3-m17-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 193,
+      "title": "docs(m01): fail-closed identity extension specs",
+      "head": "89c7fa6fb726e4e0809969ed15d4e34bde96358d",
+      "branch": "w1b/m01-identity-extensions",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 194,
+      "title": "M35: event-type registry, fail-closed delivery attempts, dead letters",
+      "head": "476b37934578e26f3017aea638514983442a5aa7",
+      "branch": "work/claude3-m35-interop-hardening-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 195,
+      "title": "test(m01): pin M01 printables as sample-only with no QR",
+      "head": "4b91e358ee67428c14cd6c3feb45d70cf0fc8103",
+      "branch": "w1b/m01-doc-catalog-verify",
       "base": "main",
       "draft": false
     }
@@ -366,10 +374,14 @@
     },
     {
       "id": "M05",
-      "codeSignals": 2,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
-        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql"
+        "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
+        "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
+        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
