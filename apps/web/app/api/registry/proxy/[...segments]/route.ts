@@ -27,7 +27,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);
- const search=scopedQuery(method,request.nextUrl.searchParams);
+ const search=scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/"));
  if(!search)return fail("unsupported_filter",400);
  const endpoint=new URL(path,source);
  search.forEach((value,key)=>endpoint.searchParams.set(key,value));

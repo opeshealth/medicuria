@@ -10,6 +10,11 @@ const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 test("M01 registry BFF allows exactly the documented routes", () => {
  for (const r of ["page", "read/" + ID]) assert.ok(registry.policy("GET", r), r);
  for (const r of ["register", "merge-request", "demographics/" + ID, "verify/" + ID, "merge-decision/" + ID]) assert.ok(registry.policy("POST", r), r);
+ assert.ok(registry.policy("GET", "candidates/" + ID));
+ assert.ok(!registry.policy("POST", "candidates/" + ID));
+ assert.ok(!registry.policy("GET", "candidates/x") && !registry.policy("GET", "candidates"));
+ assert.equal(registry.upstreamRoute("candidates/" + ID), "/api/v1/clinical/patients/" + ID + "/duplicate-candidates");
+ assert.ok(registry.scopedQuery("GET", new URLSearchParams(), true) && !registry.scopedQuery("GET", new URLSearchParams("limit=5"), true));
  for (const r of ["register", "demographics/" + ID, "anything", "read/not-a-uuid", "../x"]) assert.ok(!registry.policy("GET", r), "GET " + r);
  for (const r of ["page", "read/" + ID, "demographics/x", "merge-decision/", "delete/" + ID, "admin"]) assert.ok(!registry.policy("POST", r), "POST " + r);
  assert.equal(registry.upstreamRoute("page"), "/api/v1/clinical/patients");

@@ -136,12 +136,14 @@
    "id": "M01-13",
    "title": "Independently reviewed duplicate-candidate queues, never automatic merge",
    "status": "partial",
-   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); a keyed-HMAC (name+date of birth, NFKD-normalised) index population service (PatientLookupIndexer, separate synqoria_lookup_indexer role via R030, key-gated fail closed) and a reviewer-only GET /patients/{id}/duplicate-candidates queue are PG-tested (scope, authority, stale-token replacement, runtime role cannot write the index); the HTTP route for the indexer, key custody/rotation, a UI queue screen and any retention decision remain open",
+   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); a keyed-HMAC (name+date of birth, NFKD-normalised) index population service (PatientLookupIndexer, separate synqoria_lookup_indexer role via R030, key-gated fail closed) and a reviewer-only GET /patients/{id}/duplicate-candidates queue are PG-tested (scope, authority, stale-token replacement, runtime role cannot write the index); the HTTP route for the indexer, key custody/rotation, a UI queue screen and any retention decision remain open; round 2: the reviewer-only candidate queue is now reachable from the BFF (GET /api/registry/proxy/candidates/{id}, no query) and shown on M01-S05 EN/FR with a use-as-target action that only pre-fills the merge form",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java",
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "tests/m01_m04_web.test.mjs"
    ],
-   "remaining": "indexer trigger/scheduling and key custody, review queue UI, retention decision"
+   "remaining": "indexer trigger/scheduling and key custody, retention decision (candidate queue UI now exists; browser verification pending)"
   },
   {
    "id": "M01-14",
@@ -273,7 +275,7 @@
    "id": "M01-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "M01-S04 (demographic correction with lineage), S05 (duplicate review: propose merge and verify identity) and S06 (merge decision) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (registry proxy) with EN/FR, labelled controls, live regions and fresh command ids; the BFF policy and client are covered by node tests and type-checked. M01-S02 now renders the provisional registration form (unknown name or birth date sent as null, duplicate-review confirmation required) through the same BFF; S01 search and S03 profile keep their earlier read-only workspaces and are not wired to the new endpoints, there is no duplicate-candidate queue yet, and no browser run was made",
+   "rationale": "M01-S04 (demographic correction with lineage), S05 (duplicate review: propose merge and verify identity) and S06 (merge decision) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (registry proxy) with EN/FR, labelled controls, live regions and fresh command ids; the BFF policy and client are covered by node tests and type-checked. M01-S02 now renders the provisional registration form (unknown name or birth date sent as null, duplicate-review confirmation required) through the same BFF; S01 search and S03 profile keep their earlier read-only workspaces and are not wired to the new endpoints, there is no duplicate-candidate queue yet, and no browser run was made; round 2: S05 duplicate-candidate queue wired through the registry BFF",
    "evidence": [
     "apps/web/components/registry/RegistryWorkbench.tsx",
     "apps/web/components/beds/BedBoard.tsx",
@@ -281,7 +283,7 @@
     "apps/web/lib/registry/proxy-policy.ts",
     "apps/web/app/api/registry/proxy/[...segments]/route.ts"
    ],
-   "remaining": "S01/S03 wiring to the new endpoints, duplicate-candidate queue, browser verification"
+   "remaining": "S01/S03 wiring to the new endpoints, browser verification"
   },
   {
    "id": "M01-27",
