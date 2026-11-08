@@ -1,0 +1,87 @@
+package org.synqoria.operations;
+
+import java.time.Instant;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+
+/**
+ * M37 delivery reliability endpoints. Staff routes require the validated JWT AND a current workforce grant
+ * (same admission as every other operations API). The provider callback is NOT JWT based: it is accepted only
+ * with a valid HMAC over the raw body bound to the cell/facility in the path (see OperationsSecurity).
+ */
+@RestController
+public final class NotificationDeliveryApi {
+ private final WorkforceAdmission admission;
+ private final NotificationDeliveryService service;
+ private final ProviderSignatures signature;
+ public NotificationDeliveryApi(WorkforceAdmission admission,NotificationDeliveryService service,
+  ProviderSignatures signature){
+  this.admission=admission;this.service=service;this.signature=signature;
+ }
+ private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
+ public record PreferenceRequest(String recipientRef,String channel,boolean optedIn,boolean allowRestricted,
+  String consentScope,String locale){}
+ public record TemplateRequest(String templateRef,String locale,String body){}
+ public record ActivateRequest(String templateRef,String locale,int version){}
+
+ @PostMapping("/api/v1/operations/connectors/M37/dispatch")
+ public NotificationDeliveryService.BatchResult dispatch(@RequestParam(defaultValue="10")int limit,
+  @AuthenticationPrincipal Jwt jwt){return service.dispatchBatch(actor(jwt),limit);}
+ @GetMapping("/api/v1/operations/connectors/M37/queue")
+ public List<Map<String,Object>> queue(@RequestParam(required=false)String state,
+  @RequestParam(required=false)String afterAt,@RequestParam(required=false)UUID afterId,
+  @RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.queue(actor(jwt),state,afterAt,afterId,limit);}
+ @GetMapping("/api/v1/operations/connectors/M37/{itemId}/attempts")
+ public List<Map<String,Object>> attempts(@PathVariable UUID itemId,@RequestParam(defaultValue="50")int limit,
+  @AuthenticationPrincipal Jwt jwt){return service.attempts(actor(jwt),itemId,limit);}
+ @GetMapping("/api/v1/operations/connectors/M37/{itemId}/receipts")
+ public List<Map<String,Object>> receipts(@PathVariable UUID itemId,@RequestParam(defaultValue="50")int limit,
+  @AuthenticationPrincipal Jwt jwt){return service.receipts(actor(jwt),itemId,limit);}
+ @PostMapping("/api/v1/operations/connectors/M37/{itemId}/acknowledge")
+ public ResponseEntity<Void> acknowledge(@PathVariable UUID itemId,@AuthenticationPrincipal Jwt jwt){
+  service.acknowledge(actor(jwt),itemId);return ResponseEntity.noContent().build();}
+ @PostMapping("/api/v1/operations/connectors/M37/escalations/sweep")
+ public Map<String,Integer> escalate(@RequestParam(defaultValue="25")int limit,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("escalated",service.escalateOverdue(actor(jwt),limit));}
+ @PostMapping("/api/v1/operations/connectors/M37/unconfirmed/sweep")
+ public Map<String,Integer> unconfirmed(@RequestParam(defaultValue="25")int limit,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("retried",service.expireUnconfirmed(actor(jwt),limit));}
+ @PutMapping("/api/v1/operations/connectors/M37/preferences")
+ public ResponseEntity<Void> preference(@RequestBody PreferenceRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.setPreference(actor(jwt),r.recipientRef(),r.channel(),r.optedIn(),r.allowRestricted(),r.consentScope(),r.locale());
+  return ResponseEntity.noContent().build();}
+ @PostMapping("/api/v1/operations/connectors/M37/templates")
+ public Map<String,Integer> template(@RequestBody TemplateRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("version",service.registerTemplate(actor(jwt),r.templateRef(),r.locale(),r.body()));}
+ @PostMapping("/api/v1/operations/connectors/M37/templates/activate")
+ public ResponseEntity<Void> activate(@RequestBody ActivateRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.activateTemplate(actor(jwt),r.templateRef(),r.locale(),r.version());return ResponseEntity.noContent().build();}
+
+ /** Authenticated by HMAC only. Every rejection looks identical (401) so nothing is revealed to forgers. */
+ @PostMapping("/api/v1/operations/provider-callbacks/M37/{provider}/{cell}/{facility}")
+ public ResponseEntity<Map<String,String>> callback(@PathVariable String provider,@PathVariable UUID cell,
+  @PathVariable UUID facility,@RequestHeader(value="X-Synqoria-Key-Id",required=false)String keyId,
+  @RequestHeader(value="X-Synqoria-Timestamp",required=false)String timestamp,
+  @RequestHeader(value="X-Synqoria-Signature",required=false)String sig,jakarta.servlet.http.HttpServletRequest request){
+  try{
+   if(request.getContentLengthLong()>ProviderSignature.MAX_BODY)throw new WorkflowViolation("callback_rejected");
+   byte[] body;
+   try{body=request.getInputStream().readNBytes(ProviderSignature.MAX_BODY+1);}
+   catch(java.io.IOException e){throw new WorkflowViolation("callback_rejected");}
+   if(signature.value().isEmpty()||!provider.matches("[a-z0-9_-]{1,40}"))throw new WorkflowViolation("callback_rejected");
+   signature.value().get().verify(provider,cell,facility,keyId,timestamp,sig,body,Instant.now());
+   var status=service.applyReceipt(cell,facility,provider,keyId,body);
+   return ResponseEntity.ok(Map.of("status",status.name()));
+  }catch(WorkflowViolation e){
+   if("receipt_conflict".equals(e.getMessage()))return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error","conflict"));
+   return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error","rejected"));
+  }
+ }
+}

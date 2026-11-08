@@ -1,0 +1,52 @@
+package org.synqoria.operations;
+
+import java.net.*;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Wiring only. Without synqoria.ops.notify.provider-url the dispatcher is FailClosed (explicit integration gate)
+ * and without callback-keys the signed-receipt endpoint rejects everything.
+ */
+@Configuration(proxyBeanMethods=false)
+public class NotificationConfig {
+ @Bean NotificationDispatcher notificationDispatcher(
+  @Value("${synqoria.ops.notify.provider-name:provider}")String name,
+  @Value("${synqoria.ops.notify.provider-url:}")String url,
+  @Value("${synqoria.ops.notify.allowed-hosts:}")String hosts,
+  @Value("${synqoria.ops.notify.bearer:}")String bearer,JsonMapper json){
+  if(url.isBlank())return new NotificationDispatcher.FailClosed();
+  Set<String> allowed=new HashSet<>();
+  for(String h:hosts.split(","))if(!h.isBlank())allowed.add(h.trim().toLowerCase(Locale.ROOT));
+  return new HttpsNotificationDispatcher(name,URI.create(url),allowed,bearer,Duration.ofSeconds(3),Duration.ofSeconds(10),
+   host->{try{return List.of(InetAddress.getAllByName(host));}catch(UnknownHostException e){throw new IllegalStateException("provider_endpoint_rejected");}},json);
+ }
+ @Bean NotificationRetryPolicy notificationRetryPolicy(){return NotificationRetryPolicy.standard();}
+ @Bean NotificationRateLimiter notificationRateLimiter(){return new NotificationRateLimiter(Clock.systemUTC(),10_000);}
+ /** Format: keyId=base64secret(>=32 bytes),keyId2=... ; empty means callbacks are disabled (fail closed). */
+ @Bean ProviderSignatures providerSignature(@Value("${synqoria.ops.notify.callback-keys:}")String spec){
+  if(spec.isBlank())return new ProviderSignatures(Optional.empty());
+  Map<String,byte[]> keys=new HashMap<>();
+  for(String part:spec.split(",")){
+   String[] kv=part.trim().split("=",2);
+   if(kv.length!=2)throw new IllegalStateException("callback_keys_invalid");
+   keys.put(kv[0],Base64.getDecoder().decode(kv[1]));
+  }
+  return new ProviderSignatures(Optional.of(new ProviderSignature(keys,Duration.ofMinutes(5))));
+ }
+ @Bean NotificationDeliveryService notificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,
+  OperationsConnectorService connector,NotificationDispatcher dispatcher,NotificationRetryPolicy retry,
+  NotificationRateLimiter limiter,JsonMapper json,
+  @Value("${synqoria.ops.notify.provider-per-minute:120}")int provider,
+  @Value("${synqoria.ops.notify.tenant-per-minute:300}")int tenant,
+  @Value("${synqoria.ops.notify.recipient-per-minute:6}")int recipient){
+  return new NotificationDeliveryService(store,jdbc,connector,dispatcher,retry,limiter,json,Clock.systemUTC(),
+   provider,tenant,recipient);
+ }
+}

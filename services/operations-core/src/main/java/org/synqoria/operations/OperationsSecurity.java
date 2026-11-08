@@ -23,7 +23,10 @@ public class OperationsSecurity {
  SecurityFilterChain operationsChain(HttpSecurity http)throws Exception{
   http.csrf(AbstractHttpConfigurer::disable)
       .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-      .authorizeHttpRequests(a->a.anyRequest().authenticated())
+      .authorizeHttpRequests(a->a
+       // M37 provider callbacks authenticate by HMAC over the raw body (NotificationDeliveryApi), not by JWT
+       .requestMatchers("/api/v1/operations/provider-callbacks/M37/*/*/*").permitAll()
+       .anyRequest().authenticated())
       .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
   return http.build();
  }
