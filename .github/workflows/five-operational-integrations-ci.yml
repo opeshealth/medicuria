@@ -32,7 +32,7 @@ jobs:
             sleep 1
           done
           docker exec synqoria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_operations_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-only'"
-          for migration in services/operations-core/db/migration/V0*.sql; do
+          for migration in services/operations-core/db/migration/V[01]*.sql; do
             echo "Applying $migration"
             docker exec -i synqoria-ops-five psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
