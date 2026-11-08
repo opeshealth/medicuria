@@ -77,6 +77,10 @@ public class PolicyService {
  /** Read-only posture for this cell. OK requires an active policy, fresh verified backup, fresh drill and no objective breach. */
  public Map<String,Object> posture(Actor a){
   a.require(Perm.BACKUP_READ);
+  return postureInternal(a);
+ }
+ /** Same posture without the read check; callers (the evaluator) enforce their own permission. */
+ Map<String,Object> postureInternal(Actor a){
   return db.scoped(a,()->{
    Instant now=db.clock.instant();
    Optional<Map<String,Object>> pol=db.rows(SEL+" WHERE status='ACTIVE'").stream().findFirst();

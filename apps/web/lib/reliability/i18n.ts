@@ -75,7 +75,21 @@ const en = {
  // S06
  "tl.title": "Operational telemetry explorer", "tl.intro": "Logs and traces are redacted before they are stored. Every search you run here is itself recorded.",
  "tl.filters": "Search", "tl.correlation": "Correlation id", "tl.level": "Level", "tl.search": "Search", "tl.results": "Events", "tl.none": "No events.", "tl.redactions": "{n} redactions", "tl.trace": "Trace", "tl.access": "Who searched what",
- "tl.accessNone": "No searches recorded.", "tl.returned": "{n} returned", "tl.attributes": "Attributes", "tl.message": "Message", "tl.event": "Event"
+ "tl.accessNone": "No searches recorded.", "tl.returned": "{n} returned", "tl.attributes": "Attributes", "tl.message": "Message", "tl.event": "Event",
+ "nav.posture": "Backup policy and posture", "po.title": "Backup policy and posture", "po.intro": "Objectives are supplied by the facility and approved by a second person; nothing here is assumed. With no approved policy the posture is Unknown. Evaluating the posture opens or links an incident for every failing condition.",
+ "po.posture": "Current posture", "po.overall": "Overall", "po.backup": "Verified full backup", "po.drill": "Restore exercise", "po.measure": "Latest measurement", "po.lastAt": "Last evidence", "po.noEvidence": "No evidence recorded.",
+ "po.rto": "Recovery time objective breached", "po.rpo": "Recovery point objective breached", "po.yes": "Yes", "po.no": "No", "po.noPolicyReason": "No approved policy is active for this cell, so the posture cannot be assessed.",
+ "po.policies": "Policies", "po.noPolicies": "No policies.", "po.basis": "Basis reference", "po.rpoSec": "RPO objective (seconds)", "po.rtoSec": "RTO objective (seconds)", "po.maxAge": "Maximum verified backup age (seconds)", "po.drillInt": "Restore exercise interval (seconds)",
+ "po.create": "Propose policy", "po.createHint": "A draft has no effect until a different person approves it.", "po.created": "Draft policy recorded.", "po.approve": "Approve policy", "po.retire": "Retire policy", "po.approved": "Policy approved and active.", "po.retired": "Policy retired.",
+ "po.confirmApprove": "Approve this policy? It becomes the active objective for this cell; only one policy can be active.", "po.confirmRetire": "Retire this policy? The posture becomes Unknown until another policy is approved.", "po.confirmYes": "Confirm",
+ "po.evaluate": "Evaluate posture now", "po.evalHelp": "Records an alarm per failing condition (once per window) and opens or links an incident.", "po.severity": "Incident severity", "po.window": "Window (seconds, at least 60)", "po.confirmEval": "Evaluate now and open incidents for failing conditions?",
+ "po.evaluated": "Evaluation recorded.", "po.alarms": "Posture alarms", "po.noAlarms": "No alarms recorded.", "po.condition": "Condition", "po.outcome": "Outcome", "po.incident": "Incident", "po.windowStart": "Window",
+ "po.createdBy": "Proposed by", "po.needSecond": "Approval needs a person other than the proposer.",
+ "enum.policy.DRAFT": "Draft", "enum.policy.ACTIVE": "Active", "enum.policy.RETIRED": "Retired",
+ "enum.posture.OK": "OK", "enum.posture.ATTENTION": "Needs attention", "enum.posture.UNKNOWN": "Unknown", "enum.pstate.FRESH": "Fresh", "enum.pstate.STALE": "Stale", "enum.pstate.NONE": "None recorded",
+ "enum.cond.NO_ACTIVE_POLICY": "No active policy", "enum.cond.BACKUP_NONE": "No verified backup", "enum.cond.BACKUP_STALE": "Backup too old", "enum.cond.DRILL_NONE": "No restore exercise", "enum.cond.DRILL_STALE": "Restore exercise overdue", "enum.cond.RTO_BREACHED": "RTO breached", "enum.cond.RPO_BREACHED": "RPO breached",
+ "enum.outcome.RAISED": "Incident opened", "enum.outcome.LINKED": "Linked to open incident", "enum.outcome.ALREADY_RECORDED": "Already recorded this window",
+ "err.invalid_policy": "The policy is not valid: every objective must be a positive number.", "err.invalid_evaluation": "The evaluation request is not valid (severity SEV1 to SEV4, window of at least 60 seconds)."
 } as const;
 
 export type Key = keyof typeof en;
@@ -148,7 +162,21 @@ const fr: Record<Key, string> = {
  "va.noGuarantee": "Ce sont des mesures de reprises précises, pas des garanties.", "va.recorded": "Validation enregistrée.", "va.reopened": "Services rouverts.", "va.minutes": "{n} min", "va.history": "Mesures",
  "tl.title": "Explorateur de télémétrie opérationnelle", "tl.intro": "Les journaux et traces sont masqués avant d’être stockés. Chaque recherche faite ici est elle-même enregistrée.",
  "tl.filters": "Recherche", "tl.correlation": "Identifiant de corrélation", "tl.level": "Niveau", "tl.search": "Rechercher", "tl.results": "Événements", "tl.none": "Aucun événement.", "tl.redactions": "{n} masquages", "tl.trace": "Trace", "tl.access": "Qui a cherché quoi",
- "tl.accessNone": "Aucune recherche enregistrée.", "tl.returned": "{n} renvoyés", "tl.attributes": "Attributs", "tl.message": "Message", "tl.event": "Événement"
+ "tl.accessNone": "Aucune recherche enregistrée.", "tl.returned": "{n} renvoyés", "tl.attributes": "Attributs", "tl.message": "Message", "tl.event": "Événement",
+ "nav.posture": "Politique de sauvegarde et posture", "po.title": "Politique de sauvegarde et posture", "po.intro": "Les objectifs sont fournis par l’établissement et approuvés par une seconde personne ; rien n’est supposé. Sans politique approuvée, la posture est Inconnue. Évaluer la posture ouvre ou rattache un incident pour chaque condition en défaut.",
+ "po.posture": "Posture actuelle", "po.overall": "Global", "po.backup": "Sauvegarde complète vérifiée", "po.drill": "Exercice de restauration", "po.measure": "Dernière mesure", "po.lastAt": "Dernière preuve", "po.noEvidence": "Aucune preuve enregistrée.",
+ "po.rto": "Objectif de temps de reprise dépassé", "po.rpo": "Objectif de point de reprise dépassé", "po.yes": "Oui", "po.no": "Non", "po.noPolicyReason": "Aucune politique approuvée n’est active pour cette cellule : la posture ne peut pas être évaluée.",
+ "po.policies": "Politiques", "po.noPolicies": "Aucune politique.", "po.basis": "Référence de fondement", "po.rpoSec": "Objectif RPO (secondes)", "po.rtoSec": "Objectif RTO (secondes)", "po.maxAge": "Âge maximal d’une sauvegarde vérifiée (secondes)", "po.drillInt": "Intervalle d’exercice de restauration (secondes)",
+ "po.create": "Proposer une politique", "po.createHint": "Un brouillon n’a aucun effet tant qu’une autre personne ne l’a pas approuvé.", "po.created": "Politique en brouillon enregistrée.", "po.approve": "Approuver la politique", "po.retire": "Retirer la politique", "po.approved": "Politique approuvée et active.", "po.retired": "Politique retirée.",
+ "po.confirmApprove": "Approuver cette politique ? Elle devient l’objectif actif de cette cellule ; une seule politique peut être active.", "po.confirmRetire": "Retirer cette politique ? La posture devient Inconnue tant qu’une autre politique n’est pas approuvée.", "po.confirmYes": "Confirmer",
+ "po.evaluate": "Évaluer la posture maintenant", "po.evalHelp": "Enregistre une alarme par condition en défaut (une fois par fenêtre) et ouvre ou rattache un incident.", "po.severity": "Gravité de l’incident", "po.window": "Fenêtre (secondes, au moins 60)", "po.confirmEval": "Évaluer maintenant et ouvrir des incidents pour les conditions en défaut ?",
+ "po.evaluated": "Évaluation enregistrée.", "po.alarms": "Alarmes de posture", "po.noAlarms": "Aucune alarme enregistrée.", "po.condition": "Condition", "po.outcome": "Résultat", "po.incident": "Incident", "po.windowStart": "Fenêtre",
+ "po.createdBy": "Proposée par", "po.needSecond": "L’approbation exige une personne autre que le proposant.",
+ "enum.policy.DRAFT": "Brouillon", "enum.policy.ACTIVE": "Active", "enum.policy.RETIRED": "Retirée",
+ "enum.posture.OK": "Conforme", "enum.posture.ATTENTION": "À surveiller", "enum.posture.UNKNOWN": "Inconnue", "enum.pstate.FRESH": "À jour", "enum.pstate.STALE": "Périmée", "enum.pstate.NONE": "Aucune enregistrée",
+ "enum.cond.NO_ACTIVE_POLICY": "Aucune politique active", "enum.cond.BACKUP_NONE": "Aucune sauvegarde vérifiée", "enum.cond.BACKUP_STALE": "Sauvegarde trop ancienne", "enum.cond.DRILL_NONE": "Aucun exercice de restauration", "enum.cond.DRILL_STALE": "Exercice de restauration en retard", "enum.cond.RTO_BREACHED": "RTO dépassé", "enum.cond.RPO_BREACHED": "RPO dépassé",
+ "enum.outcome.RAISED": "Incident ouvert", "enum.outcome.LINKED": "Rattachée à un incident ouvert", "enum.outcome.ALREADY_RECORDED": "Déjà enregistrée dans cette fenêtre",
+ "err.invalid_policy": "La politique n’est pas valide : chaque objectif doit être un nombre positif.", "err.invalid_evaluation": "La demande d’évaluation n’est pas valide (gravité SEV1 à SEV4, fenêtre d’au moins 60 secondes)."
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };
