@@ -92,12 +92,16 @@
   {
    "id": "M06-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
-   "status": "partial",
-   "rationale": "every accepted observation command writes one event, receipt and outbox row and refused ones leave none (tested here); replay, stale and concurrency behaviour is proven on the same aggregate in the M04 PR; the inbox consumer was not exercised",
+   "status": "verified_new",
+   "rationale": "every accepted observation command writes one event, receipt and outbox row and refused ones leave none (tested here); replay, stale and concurrency behaviour is proven on the same aggregate in the M04 PR; the inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java"
-   ],
-   "remaining": "inbox consumer on PostgreSQL"
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/ObservationPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
+    "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
+    "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
+    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+   ]
   },
   {
    "id": "M06-10",
@@ -311,9 +315,9 @@
  "summary": {
   "blocked": 1,
   "gap_confirmed": 3,
-  "partial": 13,
+  "partial": 12,
   "unverified": 1,
-  "verified_new": 12
+  "verified_new": 13
  },
- "claim": "12 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
 }
