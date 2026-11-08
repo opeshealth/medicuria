@@ -14,6 +14,7 @@ def load(path):
         return json.load(f)
 
 def validate_item(item, seen, errors, prefix):
+    error_count_before = len(errors)
     rid = item.get("id")
     if not isinstance(rid, str) or not rid:
         errors.append(f"{prefix}: missing requirement id")
@@ -44,7 +45,7 @@ def validate_item(item, seen, errors, prefix):
             errors.append(f"{prefix}:{rid}: not_applicable requires reviewer and rationale")
     if state == "blocked" and (not item.get("blocker") or not item.get("owner") or not item.get("nextAction")):
         errors.append(f"{prefix}:{rid}: blocked requires blocker, owner and nextAction")
-    return state == "verified"
+    return state == "verified" and len(errors) == error_count_before
 
 def audit(root=ROOT):
     errors = []
