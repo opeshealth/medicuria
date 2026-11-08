@@ -37,7 +37,7 @@ public class Db {
 
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${synqoria.hr.db-runtime-role}")String role,
-   @Value("${synqoria.hr.facility-zone:UTC}")String zone){
+   @Value("${synqoria.hr.facility-zone}")String zone){
   if(!"synqoria_hr_runtime".equals(role))throw new IllegalStateException("hr_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
   this.zone=ZoneId.of(zone);
@@ -51,6 +51,8 @@ public class Db {
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
    jdbc.queryForObject("SELECT set_config('synqoria.cell',?,true)",String.class,actor.cell().toString());
    jdbc.queryForObject("SELECT set_config('synqoria.facility',?,true)",String.class,actor.facility().toString());
+   // authenticated actor for the database-level maker-checker triggers (V002); transaction-local like the scope
+   jdbc.queryForObject("SELECT set_config('synqoria.actor',?,true)",String.class,actor.id().toString());
    jdbc.queryForObject("SELECT set_config('synqoria.hr_conf',?,true)",String.class,actor.grants().contains("m24:confidential_read")?"on":"off");
    return op.get();
   }));
@@ -96,7 +98,7 @@ public class Db {
    id,actor.cell(),actor.facility(),aggregateType,aggregateId,action,from,to,version,actor.id(),command,d,
    sha(aggregateType+aggregateId+action+version+d));
   jdbc.update("INSERT INTO synqoria_hr.outbox(event_id,cell_id,facility_id,event_type,aggregate_id,payload) "+
-   "VALUES (?,?,?,?,?,?::jsonb)",id,actor.cell(),actor.facility(),"m26."+aggregateType.toLowerCase()+"."+action.toLowerCase(),
+   "VALUES (?,?,?,?,?,?::jsonb)",id,actor.cell(),actor.facility(),"m24."+aggregateType.toLowerCase()+"."+action.toLowerCase(),
    aggregateId,encode(Map.of("aggregateId",aggregateId.toString(),"type",aggregateType,"action",action,
    "status",to,"version",version)));
  }

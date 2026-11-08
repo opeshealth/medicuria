@@ -150,3 +150,23 @@ test("every control is wired or disabled with a visible reason; no dead links", 
  assert.ok(/aria-describedby=\{why\?id:undefined\}/.test(ui) && /disabled=\{!!why\|\|busy\}/.test(ui));
  assert.ok(/role="alert"/.test(ui) && /role="status"/.test(ui) && /htmlFor=\{id\}/.test(ui));
 });
+
+test("S06 shows authorizations and plain variance in EN and FR, with no tolerance or threshold wording and a dynamic key that always resolves", () => {
+ const src = read("components/hr/Approval.tsx");
+ for (const k of ["pa.auth.title", "pa.auth.preparedBy", "pa.auth.submittedBy", "pa.auth.decidedBy", "pa.var.title", "pa.var.none", "pa.var.currencyChanged", "pa.var.truncated"])
+  assert.ok(src.includes(`t("${k}")`), `Approval.tsx must render ${k}`);
+ for (const kind of ["NEW", "DROPPED", "CHANGED"]) for (const l of ["en", "fr"]) assert.ok(i18n.dictionaries[l][`pa.var.${kind}`], `pa.var.${kind} ${l}`);
+ assert.ok(/pa\.var\."\+v\.kind/.test(src), "variance rows use the closed server kinds");
+ assert.match(i18n.dictionaries.en["pa.var.intro"], /No tolerance/);
+ assert.match(i18n.dictionaries.fr["pa.var.intro"], /Aucune tolérance/);
+ assert.ok(!/threshold|seuil|tolerance:\s*\d/i.test(src), "no invented variance threshold in the screen");
+ assert.match(i18n.dictionaries.en["pa.mustDiffer"], /prepared or submitted/);
+});
+
+test("S01 Open staff profile targets the canonical S02 route and keeps the staff id (the legacy redirect drops the query string)", () => {
+ const src = read("components/hr/Directory.tsx");
+ assert.ok(!src.includes("/workforce/hr/employment?"), "must not link through the legacy redirect, which discards ?staffId=");
+ assert.equal((src.match(/\/workforce\/clinical\/M24-S02\?staffId=\$\{r\.id\}/g) ?? []).length, 2, "table and card layouts");
+ assert.match(read("app/workforce/hr/employment/page.tsx"), /redirect\("\/workforce\/clinical\/M24-S02"\)/);
+ assert.match(read("components/hr/Employment.tsx"), /get\("staffId"\)/);
+});
