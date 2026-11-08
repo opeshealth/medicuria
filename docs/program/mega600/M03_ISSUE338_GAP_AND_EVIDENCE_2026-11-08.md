@@ -2,7 +2,7 @@
 
 Worker 3 (original Claude), branch `w3/m03-issue338`, started from origin/main `976325009555ca6c219f61a9bc0a1b5d76a06b80`. Engineering evidence only. No clinical, security, privacy or operational acceptance is claimed, and nothing here says the module is ready for production or for patients. The independent reviewer section (g) lists what remains to be checked by someone else.
 
-PR and head SHA: recorded in the PR body (`PR_LINK_PLACEHOLDER`, head `HEAD_PLACEHOLDER`). CI on that exact head is read and reported in the PR, not here.
+PR and head SHA: recorded in the PR body (https://github.com/exerateanalytical/synqoria/pull/347, source SHA 1b6a0d0be5c510252b539a0a0e501a57775473d7 (a docs-only follow-up commit may sit on top)). CI on that exact head is read and reported in the PR, not here.
 
 ## (a) Requirement to source to test to status
 
