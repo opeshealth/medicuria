@@ -252,4 +252,36 @@ final class StockControlPgTest {
   assertEquals(2,pos.size());
   assertTrue(((List<?>)s.lotTrace(other,"N1",50).get("movements")).isEmpty());
  }
+
+ @Test void issueDestinationAndReturnConditionAreAppendOnlyScopeBoundAndFlagUnserviceableReturns(){
+  ready();var s=svc();var st=store();UUID item=stock("CUS-1");balance(item,"C1","B1",20,0);
+  var w=actor(maker,"m22:reserve","m22:issue","m22:return","m22:read");
+  st.moveStock(w,item,new OperationsStore.StockMovementRequest("RESERVE","C1","B1",5,"ISSUE-CUS-1",1,UUID.randomUUID()));
+  st.moveStock(w,item,new OperationsStore.StockMovementRequest("ISSUE","C1","B1",5,"ISSUE-CUS-1",2,UUID.randomUUID()));
+  UUID issueMv=admin().queryForObject("SELECT movement_id FROM synqoria_operations.stock_movements WHERE item_id=? AND movement='ISSUE'",UUID.class,item);
+  UUID cmd=UUID.randomUUID();
+  var rec=s.recordCustody(w,issueMv,new StockControlService.CustodyRequest("WARD-3",null,"to ward store",cmd));
+  assertEquals("ISSUE",rec.get("kind"));assertEquals("NONE",rec.get("disposition"));
+  assertEquals(rec.get("custodyId"),s.recordCustody(w,issueMv,new StockControlService.CustodyRequest("WARD-3",null,"to ward store",cmd)).get("custodyId"));
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(w,issueMv,new StockControlService.CustodyRequest("WARD-4",null,null,cmd)));
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(w,issueMv,new StockControlService.CustodyRequest("WARD-4",null,null,UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(w,issueMv,new StockControlService.CustodyRequest("WARD-4","DAMAGED",null,UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(actor(maker,"m22:read"),issueMv,new StockControlService.CustodyRequest("W",null,null,UUID.randomUUID())));
+  var other=new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m22:issue","m22:return","m22:read"));
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(other,issueMv,new StockControlService.CustodyRequest("W",null,null,UUID.randomUUID())));
+  @SuppressWarnings("unchecked") var lines=(List<Map<String,Object>>)s.issueNote(w,"ISSUE-CUS-1").get("lines");
+  assertEquals("WARD-3",lines.getFirst().get("destinationUnit"));
+  // returns: ledger row inserted as the evidence-gated flow would (synthetic), then annotated with condition
+  UUID retMv=UUID.randomUUID();
+  admin().update("UPDATE synqoria_operations.stock_balances SET on_hand=on_hand+2,version=version+1 WHERE item_id=?",item);
+  admin().update("INSERT INTO synqoria_operations.stock_movements (movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code) "+
+   "VALUES(?,?,?,?,'C1','B1','RETURN',2,?,?,'RET-CUS-1')",retMv,cell,facility,item,maker,UUID.randomUUID());
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(w,retMv,new StockControlService.CustodyRequest("WARD-3",null,null,UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.recordCustody(w,retMv,new StockControlService.CustodyRequest("WARD-3","PRISTINE",null,UUID.randomUUID())));
+  var ret=s.recordCustody(w,retMv,new StockControlService.CustodyRequest("WARD-3","DAMAGED","seal broken",UUID.randomUUID()));
+  assertEquals("REVIEW_REQUIRED",ret.get("disposition"));
+  assertEquals(1,s.returnsNeedingReview(w,50).size());
+  assertEquals(0,s.returnsNeedingReview(new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m22:read")),50).size());
+  assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs()).update("UPDATE synqoria_operations.stock_custody_records SET unit_ref='X'"));
+ }
 }

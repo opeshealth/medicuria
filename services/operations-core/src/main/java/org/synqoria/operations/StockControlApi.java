@@ -67,4 +67,13 @@ public final class StockControlApi {
  public Map<String,Object> trace(@PathVariable String lot,@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
   return service.lotTrace(admission.requireAuthoritativeGrant(jwt),lot,limit);
  }
+
+ @PostMapping("/movements/{movementId}/custody") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> custody(@PathVariable UUID movementId,@RequestBody StockControlService.CustodyRequest r,@AuthenticationPrincipal Jwt jwt){
+  return service.recordCustody(admission.requireAuthoritativeGrant(jwt),movementId,r);
+ }
+ @GetMapping("/reports/returns-review")
+ public List<Map<String,Object>> returnsReview(@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.returnsNeedingReview(admission.requireAuthoritativeGrant(jwt),limit);
+ }
 }

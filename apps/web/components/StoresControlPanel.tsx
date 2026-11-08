@@ -44,6 +44,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  const [reorder,setReorder]=useState<Row[]>([]);
  const [expiry,setExpiry]=useState<Row[]>([]);
  const [pending,setPending]=useState<Row[]>([]);
+ const [returns,setReturns]=useState<Row[]>([]);
  const [note,setNote]=useState<{referenceCode:string;totalQuantity:number;provenance:string;lines:Row[]}|null>(null);
  const [v,setV]=useState<Record<string,string>>({});
  const set=(k:string)=>(e:{target:{value:string}})=>setV(o=>({...o,[k]:e.target.value}));
@@ -105,6 +106,10 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    {note&&<div aria-label="Stock issue note">
     <p><strong>Reference:</strong> {note.referenceCode} · <strong>Total:</strong> {note.totalQuantity}</p>
     <Table rows={note.lines} label="Issue note lines"/>
+    <h4>Record destination unit / Unité destinataire</h4>
+    <div className={styles.opsFields}>{field("movementId","Issue line movement ID")}{field("unitRef","Destination unit")}</div>
+    <button type="button" disabled={busy||!uuid.test(v.movementId||"")||!v.unitRef} onClick={()=>run(()=>call("M22/stores/movements/"+v.movementId+"/custody",{method:"POST",
+      body:{unitRef:v.unitRef,conditionCode:null,note:null,commandId:crypto.randomUUID()}}),"Destination recorded.")}>Record destination</button>
     <p className={styles.caption}>{note.provenance}</p>
     <p>Received by (name, signature, date): ______________________</p>
     <button type="button" onClick={()=>window.print()}>Print issue note</button>
@@ -118,6 +123,17 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    <div className={styles.opsFields}>{field("lot","Lot")}{field("fromBin","From bin")}{field("toBin","To bin")}{field("quantity","Quantity","number")}{field("referenceCode","Reference")}</div>
    <button type="submit" disabled={busy||!selectedItemId||!v.lot||!v.fromBin||!v.toBin||!(Number(v.quantity)>0)||!v.referenceCode}>Record transfer</button>
   </form>}
+  {screenId==="M22-S04"&&<form onSubmit={e=>{e.preventDefault();run(async()=>{setReturns(await call<Row[]>("M22/stores/reports/returns-review?limit=100"));
+    },"Returns needing review loaded.");}}>
+   <h4>Return condition and custody / Condition du retour</h4>
+   <div className={styles.opsFields}>{field("rMovementId","Return movement ID")}{field("rUnit","Returning unit")}
+    <label className={styles.opsField}><span>Condition / État</span><select name="rCond" value={v.rCond||""} onChange={e=>setV(o=>({...o,rCond:e.target.value}))}>
+     <option value="">Select</option>{["SERVICEABLE","DAMAGED","EXPIRED","OPENED_OR_USED","QUARANTINE_REVIEW"].map(c=><option key={c} value={c}>{c.replaceAll("_"," ")}</option>)}</select></label></div>
+   <button type="button" disabled={busy||!uuid.test(v.rMovementId||"")||!v.rUnit||!v.rCond} onClick={()=>run(()=>call("M22/stores/movements/"+v.rMovementId+"/custody",{method:"POST",
+     body:{unitRef:v.rUnit,conditionCode:v.rCond,note:null,commandId:crypto.randomUUID()}}),"Return condition recorded; non-serviceable returns need review.")}>Record return condition</button>
+   <button type="submit" disabled={busy}>List returns needing review</button>
+   <Table rows={returns} label="Returns needing review"/>
+  </form>}
 
   {screenId==="M22-S05"&&<>
    <form onSubmit={e=>{e.preventDefault();run(async()=>{
