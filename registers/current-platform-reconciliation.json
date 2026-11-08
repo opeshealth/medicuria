@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:00:48+00:00",
-  "mainShaInspected": "96439076396d780d9d6ee2373804f55a683dbb80",
+  "generatedAtUtc": "2026-11-08T10:20:41+00:00",
+  "mainShaInspected": "2699c5ea2cd373e428ced0b33479a7599d3830d8",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 20
+    "openPrs": 21
   },
   "activeWork": {
     "claude": {
@@ -299,17 +299,9 @@
       "draft": false
     },
     {
-      "number": 297,
-      "title": "feat(cert): certification-readiness evidence machinery (traceability, SBOM, audit, standards map)",
-      "head": "ee05658633f3574d08dc2b9585c20c21b3b99c9b",
-      "branch": "cert/readiness-build",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 298,
       "title": "test(audit): collect M23/M24/M26 contract tests, fix M22 contract drift, wire M21/M22 parity",
-      "head": "778bdb6fc6cdc9887cb93c8e66055929981fbcf8",
+      "head": "c5ea859dc919e08eec28b2e993f96447f4141d8f",
       "branch": "audit/pr1-contract-tests-collected",
       "base": "main",
       "draft": false
@@ -341,7 +333,7 @@
     {
       "number": 302,
       "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
-      "head": "6df61bae94fa8c774b8544ef8ffad002255048c9",
+      "head": "a8b431115484ee9e4689853233f68702f17e06ef",
       "branch": "work/claude3-m18-patient-screens-2026-11-08",
       "base": "main",
       "draft": false
@@ -349,31 +341,15 @@
     {
       "number": 303,
       "title": "test(audit): fence duplicate clinical-core appointment quarantine slice, record M02 decision",
-      "head": "0fbd9dba6657163434c3b1c4056a30ed08865f89",
+      "head": "1071d8ebbf1c5ae496ec4110380b9be03373cdf7",
       "branch": "audit/pr3-m02-quarantine-fence",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 306,
-      "title": "fix(m26): require config for meal window and allergy freshness instead of built-in clinical defaults",
-      "head": "aeb14d598bae983e486915c4faa2ffc9ee5f51e4",
-      "branch": "audit/pr5-m26-config-no-clinical-defaults",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 308,
-      "title": "docs(audit): corrections audit 2026-11-08",
-      "head": "79e38f9835cded612a3862866f0f898f2e7f2ea9",
-      "branch": "audit/pr6-corrections-audit-doc",
       "base": "main",
       "draft": false
     },
     {
       "number": 309,
       "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
-      "head": "f1c7c0b0565cc22a1947b30476a732049489577a",
+      "head": "a3c6e5c5c77d32147e3b088f369be91d833c76f2",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
       "draft": false
@@ -383,6 +359,38 @@
       "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
       "head": "bcbd8435bffc4f25126de41a9f5983281494c6ac",
       "branch": "work/claude3-m38-native-adapters-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 311,
+      "title": "ci(browser): restore live 19-screen/57-viewport engineering checks for current PRs and main",
+      "head": "eb0f92ecf1f5dd077549cedcac460846930d00c1",
+      "branch": "integration/real-clinical-browser-ci-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 312,
+      "title": "fix(a11y): WCAG 2.2 AA audit runner, report and landmark/lang/tablist/title fixes",
+      "head": "3fe5d10986cc8786beb0e8726bc2fa38b0db0ea8",
+      "branch": "w11/a11y-wcag",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 313,
+      "title": "feat(M21): DB backstop for procurement segregation of duties (F-07, V022)",
+      "head": "f0851895fb705e08de44f243d25cfb5aedd5f64c",
+      "branch": "w/m21-db-sod",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 314,
+      "title": "feat(a11y): root route titles and EN/FR switch on ops, mortuary, clinical directory (follow-up to #312)",
+      "head": "e95e4c765cdbe04301e163ea3fae7e18d229aadb",
+      "branch": "w11/a11y-followup",
       "base": "main",
       "draft": false
     }
