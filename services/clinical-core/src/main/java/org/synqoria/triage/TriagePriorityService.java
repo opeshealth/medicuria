@@ -3,11 +3,14 @@ import org.synqoria.security.*;
 import java.util.*;
 /** Only an explicitly authorized clinician may assign or change urgency. No algorithmic medical rules. */
 public final class TriagePriorityService {
- public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority){
-  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_SET",d->{d.require(TriageCase.Stage.ASSESSED);if(!d.signed||!TriageCase.safe(priority,64))throw new IllegalStateException("signed assessment and explicit priority required");d.priority=priority;d.stage=TriageCase.Stage.PRIORITIZED;d.metadata("prioritySetBy",a.actorId().toString(),64);});
+ public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority){return setClinicianPriority(a,e,c,q,priority,null);}
+ /** @param policyTag acuity policy version the label was validated against (audit traceability), or null when unenforced */
+ public TriageCase setClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String priority,String policyTag){
+  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_SET",d->{d.require(TriageCase.Stage.ASSESSED);if(!d.signed||!TriageCase.safe(priority,64))throw new IllegalStateException("signed assessment and explicit priority required");d.priority=priority;d.stage=TriageCase.Stage.PRIORITIZED;if(policyTag!=null)d.metadata("priorityPolicy",policyTag,128);d.metadata("prioritySetBy",a.actorId().toString(),64);});
  }
- public TriageCase reviseClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String newPriority){
-  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_REVISED",d->{d.require(TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);TriageMutation.requireRationale(q);if(!TriageCase.safe(newPriority,64)||newPriority.equals(d.priority))throw new IllegalArgumentException("new priority required");d.priority=newPriority;d.metadata("priorityRevisionReason",q.rationale(),500);});
+ public TriageCase reviseClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String newPriority){return reviseClinicianPriority(a,e,c,q,newPriority,null);}
+ public TriageCase reviseClinicianPriority(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q,String newPriority,String policyTag){
+  return TriageMutation.change(a,e,c,q,"triage:prioritize","CLINICIAN_PRIORITY_REVISED",d->{d.require(TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);TriageMutation.requireRationale(q);if(!TriageCase.safe(newPriority,64)||newPriority.equals(d.priority))throw new IllegalArgumentException("new priority required");d.priority=newPriority;if(policyTag!=null)d.metadata("priorityPolicy",policyTag,128);d.metadata("priorityRevisionReason",q.rationale(),500);});
  }
  public TriageCase requestReassessment(TrustedAccessContext a,TrustedClinicalAccessEvidence e,TriageCase c,TriageCommand q){
   return TriageMutation.change(a,e,c,q,"triage:prioritize","REASSESSMENT_REQUESTED",d->{d.require(TriageCase.Stage.ASSESSED,TriageCase.Stage.PRIORITIZED,TriageCase.Stage.ASSIGNED);TriageMutation.requireRationale(q);if(d.metadata.containsKey("reassessmentRequestedAt"))throw new IllegalStateException("request pending");d.metadata("reassessmentRequestedAt",q.trustedNow().toString(),64);d.metadata("reassessmentRequestReason",q.rationale(),500);});

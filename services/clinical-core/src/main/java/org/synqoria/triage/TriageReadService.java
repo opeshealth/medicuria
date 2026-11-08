@@ -22,6 +22,14 @@ public final class TriageReadService {
  public List<Summary> pendingHandovers(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.metadata().containsKey("handoverRequestedAt")&&!c.metadata().containsKey("receiverAcknowledgedAt")&&c.stage()!=TriageCase.Stage.CLOSED);}
  public List<Summary> manualEscalations(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.escalationReason()!=null);}
  public List<Summary> pendingReassessments(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,c->c.metadata().containsKey("reassessmentRequestedAt"));}
+ /** Cases whose reassessment interval, defined by the ACTIVE acuity policy for the case priority, has elapsed. Cases without a defined interval are never reported (no interval is assumed). */
+ public List<Summary> overdueReassessments(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,TriageAcuityPolicy policy){
+  if(policy==null)throw new IllegalArgumentException("acuity policy required");
+  return filter(a,e,rows,now,c->{
+   if(c.stage()==TriageCase.Stage.CLOSED||c.stage()==TriageCase.Stage.HANDED_OVER||c.clinicianPriority()==null)return false;
+   return TriageAcuityPolicy.reassessmentBasis(c).flatMap(b->policy.reassessmentDueAt(c.clinicianPriority(),b)).map(due->!due.isAfter(now)).orElse(false);
+  });
+ }
  public List<Summary> safetyHolds(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,TriageCase::safetyHold);}
  public List<Summary> clinicianWorklist(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,UUID clinician){if(clinician==null)throw new IllegalArgumentException("clinician required");return filter(a,e,rows,now,c->clinician.equals(c.assignee())&&c.stage()!=TriageCase.Stage.CLOSED);}
  public List<Summary> arrivalsSince(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,Instant from){if(from==null||from.isAfter(now))throw new IllegalArgumentException("window invalid");return filter(a,e,rows,now,c->!c.arrivedAt().isBefore(from));}

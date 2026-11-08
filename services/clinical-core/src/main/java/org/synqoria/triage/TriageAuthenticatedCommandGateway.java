@@ -20,11 +20,22 @@ public final class TriageAuthenticatedCommandGateway {
  private final TriageAssessmentService assessment=new TriageAssessmentService();
  private final TriagePriorityService priority=new TriagePriorityService();
  private final TriageHandoverService handover=new TriageHandoverService();
- public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator){this.coordinator=Objects.requireNonNull(coordinator);}
+ private final TriageAcuityPolicy.Source acuity;
+ /** Historical constructor: priority is an opaque clinician-entered label (no policy enforcement). Production wiring should use the policy-enforcing one. */
+ public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator){this(coordinator,null);}
+ /** Policy-enforcing constructor: a priority is accepted only if it is a label of the facility ACTIVE reviewed acuity policy; with no ACTIVE policy (or an unreachable store) the command fails closed. */
+ public TriageAuthenticatedCommandGateway(TriageCommandCoordinator coordinator,TriageAcuityPolicy.Source acuity){this.coordinator=Objects.requireNonNull(coordinator);this.acuity=acuity;}
+ private TriageAcuityPolicy activePolicy(TrustedAccessContext actor){
+  return acuity.active(actor).orElseThrow(()->new IllegalArgumentException("no active acuity policy for this facility"));
+ }
  public TriageCommandCoordinator.Result execute(TrustedAccessContext actor,TrustedClinicalAccessEvidence proof,TriagePersistencePort.Scope scope,TriageCommand command,Input input){
   if(input==null)throw new IllegalArgumentException("triage input required");
   validateInput(input);
   String cap=capability(input.action());
+  boolean priorityAction=input.action().equals("CLINICIAN_PRIORITY_SET")||input.action().equals("CLINICIAN_PRIORITY_REVISED");
+  final TriageAcuityPolicy policy=acuity!=null&&priorityAction?activePolicy(actor):null;
+  if(policy!=null)policy.require(input.text());
+  final String policyTag=policy==null?null:policy.policyId()+"@v"+policy.version();
   UnaryOperator<TriageCase> action=switch(input.action()) {
    case "ARRIVAL_REASON" -> c->intake.recordArrivalReason(actor,proof,c,command,input.text());
    case "LANGUAGE" -> c->intake.recordPreferredLanguage(actor,proof,c,command,input.text());
@@ -55,8 +66,8 @@ public final class TriageAuthenticatedCommandGateway {
    case "ASSESSMENT_ATTEST" -> c->assessment.attestAssessment(actor,proof,c,command);
    case "ASSESSMENT_ADDENDUM" -> c->assessment.recordAssessmentAddendum(actor,proof,c,command,input.text());
    case "MEASUREMENT_DECLINED" -> c->assessment.recordDeclinedMeasurement(actor,proof,c,command,input.text());
-   case "CLINICIAN_PRIORITY_SET" -> c->priority.setClinicianPriority(actor,proof,c,command,input.text());
-   case "CLINICIAN_PRIORITY_REVISED" -> c->priority.reviseClinicianPriority(actor,proof,c,command,input.text());
+   case "CLINICIAN_PRIORITY_SET" -> c->priority.setClinicianPriority(actor,proof,c,command,input.text(),policyTag);
+   case "CLINICIAN_PRIORITY_REVISED" -> c->priority.reviseClinicianPriority(actor,proof,c,command,input.text(),policyTag);
    case "REASSESSMENT_REQUESTED" -> c->priority.requestReassessment(actor,proof,c,command);
    case "REASSESSMENT_STARTED" -> c->priority.beginReassessment(actor,proof,c,command);
    case "REASSESSMENT_DOCUMENTED" -> c->priority.recordReassessment(actor,proof,c,command,input.text());
