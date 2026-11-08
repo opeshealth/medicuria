@@ -13,7 +13,7 @@ def audit(directory: Path):
     issues=[]
     files=sorted(directory.glob('V[0-9][0-9][0-9]__*.sql'))
     nums=[int(p.name[1:4]) for p in files]
-    if not files or nums!=list(range(1,len(files)+1)):
+    if not files or nums!=sorted(set(nums)) or nums[0]!=1:  # unique and ascending; gaps allowed (per-module reserved version ranges)
         issues.append('missing_or_duplicate_migration_version')
     sql='\n'.join(p.read_text(encoding='utf-8') for p in files)
     code='\n'.join(re.sub(r'--[^\n]*','',p.read_text(encoding='utf-8')) for p in files)

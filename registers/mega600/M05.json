@@ -137,11 +137,15 @@
    "id": "M05-13",
    "title": "Enforce signing privileges and professional authority",
    "status": "partial",
-   "rationale": "signing needs the note.sign capability and the author (tested); professional authority (licence, specialty) is not modelled",
+   "rationale": "signing needs the note.sign capability and the author (tested); professional authority (licence, specialty) is not modelled; V046 adds an EMPTY, append-only professional_authority_grants registry (evidence reference required, self-grant refused, one-way revocation, FORCE RLS) and ProfessionalAuthorityJdbc implements the fail-closed SigningAuthorityGate (no row, expiry, revocation, unknown privilege and database errors all deny), tested on PostgreSQL as the restricted role. The gate is NOT yet called from NoteActions (the encrypted aggregate behind the unwired LongitudinalHttpHandler) and no privilege vocabulary is defined: both are hospital/integration decisions",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
+    "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/ProfessionalAuthorityJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AttachmentAndAuthorityPgIntegrationTest.java"
    ],
-   "remaining": "professional-authority registry"
+   "remaining": "call SigningAuthorityGate from NoteActions sign/co-sign once the longitudinal adapter has production wiring; hospital-supplied privilege codes and a credentialing feed"
   },
   {
    "id": "M05-14",
@@ -194,12 +198,16 @@
   {
    "id": "M05-19",
    "title": "Secure attachment references, malware gate and consent",
-   "status": "gap_confirmed",
-   "rationale": "attach_reference stores a free string up to 128 characters; there is no attachment store, malware gate or consent check",
+   "status": "partial",
+   "rationale": "V045 adds a fail-closed attachment REFERENCE contract (not a file store): pending by default, only an independent scanner identity holding attachment:scan-result can record CLEAN/INFECTED/SCAN_FAILED with engine and report digest, a self-scan and any change after the first verdict are refused by the database, consent is a required reference and its withdrawal permanently blocks release, isReleasable is true only for CLEAN with consent intact, storage pointers are never listed (tested on PostgreSQL as the restricted role). No bytes are stored or scanned here and no file is ever marked clean without an external scanner result. The older NoteActions attach_reference free string is unchanged",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java"
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteActions.java",
+    "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
+    "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/AttachmentReferenceJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AttachmentAndAuthorityPgIntegrationTest.java"
    ],
-   "remaining": "attachment service (needs storage and scanning decisions)"
+   "remaining": "external object store and malware scanner decisions and integration, HTTP handler and contract for the reference API, link from NoteActions attach_reference, consent service (M32) meaning"
   },
   {
    "id": "M05-20",
@@ -316,8 +324,7 @@
   }
  ],
  "summary": {
-  "gap_confirmed": 1,
-  "partial": 14,
+  "partial": 15,
   "unverified": 2,
   "verified_new": 13
  },
