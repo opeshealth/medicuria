@@ -1,8 +1,8 @@
 {
   "schemaVersion": "synqoria.acceptance-status.v1",
   "state": "BASELINE_UNVERIFIED",
-  "sourceMainSha": "abb2390bb8d5ff45b731ada62f0dc965800dc2d3",
-  "generatedBy": "source-spec crosswalk bootstrap; all newly linked requirements unverified; run refresh_acceptance_status and independent tests",
+  "sourceMainSha": null,
+  "generatedBy": "Source-extraction crosswalk + deterministic refresh; no production or clinical acceptance",
   "fullyEngineeringAccepted": 0,
   "clinicallyProductionAuthorized": 0,
   "completeSpecAudited": 0,
@@ -368,5 +368,19 @@
       "productionAuthorized": false
     }
   ],
-  "note": "Initial acceptance state; not a measure of how much code has been implemented."
+  "note": "Initial acceptance state; not a measure of how much code has been implemented.",
+  "platformRequirements": {
+    "tracked": 72,
+    "verified": 0,
+    "verifiedPercent": 0,
+    "accepted": false
+  },
+  "sharedScreenRequirements": {
+    "tracked": 12,
+    "verified": 0,
+    "verifiedPercent": 0,
+    "accepted": false
+  },
+  "totalTrackedAcceptanceItems": 1903,
+  "evidenceScope": "source-traceability-only, not exact deployed runtime evidence"
 }
