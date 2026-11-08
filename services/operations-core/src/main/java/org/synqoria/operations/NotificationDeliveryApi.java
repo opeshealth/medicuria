@@ -64,6 +64,25 @@ public final class NotificationDeliveryApi {
  public ResponseEntity<Void> activate(@RequestBody ActivateRequest r,@AuthenticationPrincipal Jwt jwt){
   service.activateTemplate(actor(jwt),r.templateRef(),r.locale(),r.version());return ResponseEntity.noContent().build();}
 
+
+ public record RedriveRequest(String reason){}
+ public record ScheduleRequest(String at){}
+ public record SettingsRequest(boolean internalEnabled,boolean emailEnabled,boolean smsEnabled,boolean pushEnabled,
+  String defaultLocale,int ackWindowMinutes,int receiptWaitMinutes,long expectedRevision){}
+ @PostMapping("/api/v1/operations/connectors/M37/{itemId}/redrive")
+ public ResponseEntity<Void> redrive(@PathVariable UUID itemId,@RequestBody RedriveRequest r,@AuthenticationPrincipal Jwt jwt){
+  service.redrive(actor(jwt),itemId,r.reason());return ResponseEntity.noContent().build();}
+ @PostMapping("/api/v1/operations/connectors/M37/{itemId}/schedule")
+ public ResponseEntity<Void> schedule(@PathVariable UUID itemId,@RequestBody ScheduleRequest r,@AuthenticationPrincipal Jwt jwt){
+  Instant at;try{at=Instant.parse(r.at());}catch(RuntimeException e){throw new WorkflowViolation("invalid_schedule");}
+  service.schedule(actor(jwt),itemId,at);return ResponseEntity.noContent().build();}
+ @GetMapping("/api/v1/operations/connectors/M37/settings")
+ public NotificationDeliveryService.Settings settings(@AuthenticationPrincipal Jwt jwt){return service.getSettings(actor(jwt));}
+ @PutMapping("/api/v1/operations/connectors/M37/settings")
+ public Map<String,Long> putSettings(@RequestBody SettingsRequest r,@AuthenticationPrincipal Jwt jwt){
+  return Map.of("revision",service.putSettings(actor(jwt),r.internalEnabled(),r.emailEnabled(),r.smsEnabled(),r.pushEnabled(),
+   r.defaultLocale(),r.ackWindowMinutes(),r.receiptWaitMinutes(),r.expectedRevision()));}
+
  /** Authenticated by HMAC only. Every rejection looks identical (401) so nothing is revealed to forgers. */
  @PostMapping("/api/v1/operations/provider-callbacks/M37/{provider}/{cell}/{facility}")
  public ResponseEntity<Map<String,String>> callback(@PathVariable String provider,@PathVariable UUID cell,
