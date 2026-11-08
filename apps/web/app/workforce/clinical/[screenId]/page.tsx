@@ -25,6 +25,7 @@ import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../compo
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
+import {ImagingWorkbench,type Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
@@ -105,6 +106,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
+ // M12 imaging (GATED BUILD, Issue #71): dark by default; the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
+ if(screen.module==="M12")return <ImagingWorkbench screen={screenId as ImagingScreen}/>;
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
  const ordinary=sourceScreenComponents[screenId as keyof typeof sourceScreenComponents];
