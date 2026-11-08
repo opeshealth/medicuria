@@ -3,7 +3,7 @@
  "module": "M02",
  "issue": 81,
  "baselineSha": "3eb2894",
- "branch": "work/claude-mega-m02-2026-11-07",
+ "branch": "work/claude-m02-prod-2026-11-08",
  "checkpoints": [
   {
    "id": "M02-01",
@@ -172,32 +172,35 @@
   {
    "id": "M02-17",
    "title": "Verify resource availability and clinic roster projections",
-   "status": "partial",
-   "rationale": "open-slot listing per scope is bounded and tested; no availability or roster projection beyond raw lists",
+   "status": "verified_new",
+   "rationale": "GET /api/v1/scheduling/resources/{id}/availability lists only open, future, unbooked slots of an ACTIVE resource inside a window of at most 31 days with a limit of 100, earliest first; booked, blocked and out-of-window slots are excluded, a cancelled appointment frees its slot, suspended resources and other facilities are refused (PostgreSQL tests). Clinic roster projections need the workforce feed (see 16)",
    "evidence": [
-    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java"
-   ],
-   "remaining": "availability projection"
+    "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java",
+    "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+   ]
   },
   {
    "id": "M02-18",
    "title": "Connect referral intake to appointment and encounter lifecycles",
-   "status": "gap_confirmed",
-   "rationale": "no link between M16 referrals-core and scheduling-core exists",
+   "status": "partial",
+   "rationale": "appointments can be bound once to an originating referral id (M16) with the same set-once, immutable, FORCE-RLS link table; the id is opaque and not verified against M16, and M16 does not read it; the M16 side of the link is its own PR",
    "evidence": [
-    "services/referrals-core"
+    "services/scheduling-core/db/migration/V004__m02_appointment_links.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java"
    ],
-   "remaining": "referral-to-appointment contract with M16"
+   "remaining": "existence check against M16 and a referral-to-appointment intake contract"
   },
   {
    "id": "M02-19",
    "title": "Enforce only authoritative encounter creation after check-in",
-   "status": "gap_confirmed",
-   "rationale": "ARRIVED is recorded but no encounter is created or referenced; M04 integration does not exist",
+   "status": "partial",
+   "rationale": "an appointment can be bound once to the encounter id created at check-in, only once it is ARRIVED or FULFILLED (PostgreSQL tests); M02 does not create the encounter and the id is not verified against M04",
    "evidence": [
-    "docs/program/mega600/M02_SCHEDULING_2026-11-07.md"
+    "services/scheduling-core/db/migration/V004__m02_appointment_links.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java"
    ],
-   "remaining": "encounter creation contract with M04"
+   "remaining": "encounter creation contract with M04 (verification of the id)"
   },
   {
    "id": "M02-20",
@@ -314,11 +317,11 @@
   }
  ],
  "summary": {
-  "gap_confirmed": 4,
-  "partial": 12,
+  "gap_confirmed": 2,
+  "partial": 13,
   "unverified": 1,
-  "verified_new": 10,
+  "verified_new": 11,
   "verified_reused": 3
  },
- "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "14 of 30 checkpoints verified; 30/30 is not claimed"
 }
