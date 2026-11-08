@@ -19,7 +19,11 @@ public class ReferralStore{
  public record Reply(int status,Object body){}
  public record Request(UUID patientRef,UUID recipientFacility,String reasonCode,
                        String summarySha256,UUID consentProofId){}
- public record Action(long expectedVersion,UUID proofId){}
+ public record Action(long expectedVersion,UUID proofId,String reasonCode){
+  public Action(long expectedVersion,UUID proofId){this(expectedVersion,proofId,null);}
+ }
+ public record LinkRequest(UUID encounterRef,UUID appointmentRef){}
+ public record EscalationRequest(String level,String reasonCode){}
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
  private final TransactionTemplate transaction;private final String expectedRole;
  public ReferralStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
@@ -93,12 +97,13 @@ public class ReferralStore{
     "cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),id);
   }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
  }
- private void history(Actor actor,UUID key,UUID id,String before,String after,long version,UUID proof){
+ private void history(Actor actor,UUID key,UUID id,String before,String after,long version,UUID proof){history(actor,key,id,before,after,version,proof,null);}
+ private void history(Actor actor,UUID key,UUID id,String before,String after,long version,UUID proof,String reason){
   UUID event=UUID.randomUUID(),transition=UUID.randomUUID();
   jdbc.update("INSERT INTO synqoria_referral.transition_events(id,cell_id,facility_id,"+
-   "referral_id,from_status,to_status,actor_id,version,proof_id) "+
-   "VALUES(?,?,?,?,?,?,?,?,?)",
-   transition,actor.cell(),actor.facility(),id,before,after,actor.id(),version,proof);
+   "referral_id,from_status,to_status,actor_id,version,proof_id,reason_code) "+
+   "VALUES(?,?,?,?,?,?,?,?,?,?)",
+   transition,actor.cell(),actor.facility(),id,before,after,actor.id(),version,proof,reason);
   jdbc.update("INSERT INTO synqoria_referral.audit_events(id,cell_id,facility_id,aggregate_id,"+
    "action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
    event,actor.cell(),actor.facility(),id,after,version,actor.id(),key);
@@ -183,10 +188,12 @@ public class ReferralStore{
    case "authorize"->"m16:authorize";case "send"->"m16:send";
    case "accept","reject"->"m16:receiving_review";
    case "transfer"->"m16:transfer";case "attend"->"m16:attend";
-   case "close"->"m16:close";case "cancel"->"m16:cancel";
+   case "close"->"m16:close";case "cancel"->"m16:cancel";case "withdraw"->"m16:withdraw";
    default->throw new Problem("invalid_action");
   };
   a.require(permission);
+  if(action!=null&&action.reasonCode()!=null)code(action.reasonCode());
+  if("withdraw".equals(operation)&&(action==null||action.reasonCode()==null))throw new Problem("reason_required");
   if(action==null||action.expectedVersion()<1)throw new Problem("invalid_version");
   return command(a,key,"ACTION_"+operation,List.of(id,action),()->{
    var r=row(a,id);
@@ -197,13 +204,13 @@ public class ReferralStore{
     case "authorize"->"AUTHORIZED";case "send"->"SENT";
     case "accept"->"ACCEPTED";case "reject"->"REJECTED";
     case "transfer"->"TRANSFERRED";case "attend"->"ATTENDED";
-    case "close"->"CLOSED";case "cancel"->"CANCELLED";
+    case "close"->"CLOSED";case "cancel"->"CANCELLED";case "withdraw"->"WITHDRAWN";
     default->throw new Problem("invalid_action");
    };
    boolean allowed=switch(previous){
     case "DRAFT"->Set.of("AUTHORIZED","CANCELLED").contains(target);
-    case "AUTHORIZED"->Set.of("SENT","CANCELLED").contains(target);
-    case "SENT"->Set.of("ACCEPTED","REJECTED").contains(target);
+    case "AUTHORIZED"->Set.of("SENT","CANCELLED","WITHDRAWN").contains(target);
+    case "SENT"->Set.of("ACCEPTED","REJECTED","WITHDRAWN").contains(target);
     case "ACCEPTED"->"TRANSFERRED".equals(target);
     case "TRANSFERRED"->"ATTENDED".equals(target);
     case "ATTENDED"->"CLOSED".equals(target);
@@ -237,7 +244,7 @@ public class ReferralStore{
     case "CLOSED"->"closed_by=?";
     default->"updated_at=clock_timestamp()";
    };
-   if(target.equals("CANCELLED")){
+   if(target.equals("CANCELLED")||target.equals("WITHDRAWN")){
     jdbc.update("UPDATE synqoria_referral.referrals SET status=?,version=version+1,"+
      "updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
      target,id,a.cell(),a.facility());
@@ -250,9 +257,79 @@ public class ReferralStore{
      "updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
      params(target,a,id,evidence));
    }
-   history(a,key,id,previous,target,action.expectedVersion()+1,evidence);
+   history(a,key,id,previous,target,action.expectedVersion()+1,evidence,action.reasonCode());
    return result(200,id,target,action.expectedVersion()+1);
   });
+ }
+
+ private static final Set<String> TERMINAL=Set.of("CLOSED","CANCELLED","REJECTED","WITHDRAWN");
+ /** Binds the referral once to the sender-side encounter and/or appointment (opaque ids). Immutable afterwards. */
+ public Reply link(Actor a,UUID key,UUID id,LinkRequest req){
+  a.require("m16:link");
+  if(req==null||(req.encounterRef()==null&&req.appointmentRef()==null))throw new Problem("invalid_link");
+  return command(a,key,"LINK",List.of(id,req),()->{
+   var r=row(a,id);
+   if(TERMINAL.contains((String)r.get("status")))throw new Problem("referral_terminal");
+   if(!jdbc.queryForList("SELECT 1 FROM synqoria_referral.referral_links WHERE cell_id=? AND facility_id=? AND referral_id=?",a.cell(),a.facility(),id).isEmpty())
+    throw new Problem("already_linked");
+   jdbc.update("INSERT INTO synqoria_referral.referral_links(cell_id,facility_id,referral_id,encounter_ref,appointment_ref,linked_by) VALUES(?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,req.encounterRef(),req.appointmentRef(),a.id());
+   return new Reply(201,Map.of("id",id.toString(),"linked",true));
+  });
+ }
+ public Map<String,Object> links(Actor a,UUID id){
+  a.require("m16:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT encounter_ref,appointment_ref,linked_at FROM synqoria_referral.referral_links WHERE cell_id=? AND facility_id=? AND referral_id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Problem("not_found");
+   Map<String,Object> out=new LinkedHashMap<>();var m=rows.get(0);
+   out.put("encounterRef",m.get("encounter_ref")==null?null:m.get("encounter_ref").toString());
+   out.put("appointmentRef",m.get("appointment_ref")==null?null:m.get("appointment_ref").toString());
+   out.put("linkedAt",String.valueOf(m.get("linked_at")));
+   return out;
+  });
+ }
+ /** Raises an audited escalation flag on a live referral. Bypasses no safeguard; needs an independent acknowledgement. */
+ public Reply escalate(Actor a,UUID key,UUID id,EscalationRequest req){
+  a.require("m16:escalate");
+  if(req==null||!Set.of("URGENT","EMERGENCY").contains(req.level()))throw new Problem("invalid_escalation");
+  return command(a,key,"ESCALATE",List.of(id,req),()->{
+   code(req.reasonCode());
+   var r=row(a,id);
+   if(TERMINAL.contains((String)r.get("status")))throw new Problem("referral_terminal");
+   UUID eid=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_referral.referral_escalations(id,cell_id,facility_id,referral_id,level,reason_code,raised_by) VALUES(?,?,?,?,?,?,?)",
+    eid,a.cell(),a.facility(),id,req.level(),req.reasonCode(),a.id());
+   UUID event=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+    event,a.cell(),a.facility(),id,"ESCALATED",((Number)r.get("version")).longValue(),a.id(),key);
+   jdbc.update("INSERT INTO synqoria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
+    event,a.cell(),a.facility(),id,"m16.referral.escalated",encode(Map.of("id",id.toString(),"escalationId",eid.toString(),"level",req.level())));
+   return new Reply(201,Map.of("escalationId",eid.toString(),"referralId",id.toString(),"level",req.level()));
+  });
+ }
+ public Reply acknowledgeEscalation(Actor a,UUID key,UUID escalationId){
+  a.require("m16:escalation_ack");
+  return command(a,key,"ESCALATION_ACK",escalationId,()->{
+   List<Map<String,Object>> rows=jdbc.queryForList("SELECT raised_by,acknowledged_at,referral_id FROM synqoria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",a.cell(),a.facility(),escalationId);
+   if(rows.isEmpty())throw new Problem("not_found");
+   var e=rows.get(0);
+   if(e.get("acknowledged_at")!=null)throw new Problem("already_acknowledged");
+   if(a.id().equals(e.get("raised_by")))throw new Problem("independent_checker_required");
+   jdbc.update("UPDATE synqoria_referral.referral_escalations SET acknowledged_by=?,acknowledged_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=? AND acknowledged_at IS NULL",
+    a.id(),escalationId,a.cell(),a.facility());
+   UUID event=UUID.randomUUID();
+   long referralVersion=jdbc.queryForObject("SELECT version FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND id=?",Long.class,a.cell(),a.facility(),e.get("referral_id"));
+   jdbc.update("INSERT INTO synqoria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+    event,a.cell(),a.facility(),e.get("referral_id"),"ESCALATION_ACKNOWLEDGED",referralVersion,a.id(),key);
+   jdbc.update("INSERT INTO synqoria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,?,?::jsonb)",
+    event,a.cell(),a.facility(),e.get("referral_id"),"m16.referral.escalation_acknowledged",encode(Map.of("escalationId",escalationId.toString())));
+   return new Reply(200,Map.of("escalationId",escalationId.toString(),"acknowledged",true));
+  });
+ }
+ public List<Map<String,Object>> escalations(Actor a,UUID id){
+  a.require("m16:read");
+  return scoped(a,()->jdbc.queryForList("SELECT id,level,reason_code,raised_by,raised_at,acknowledged_by,acknowledged_at FROM synqoria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? ORDER BY raised_at DESC,id",a.cell(),a.facility(),id));
  }
  private static Object[] params(String target,Actor actor,UUID id,UUID proof){
   var args=new ArrayList<Object>();
