@@ -31,7 +31,12 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-screens.json",
-      "screenId": "M22-S01"
+      "screenId": "M22-S01",
+      "implementationProgress": {
+        "status": "engineering_implemented_not_verified",
+        "component": "apps/web/components/StoresControlPanel.tsx",
+        "note": "EN/FR stock class selector and localized medication-guard refusal codes (PR #270 backend). Not run in a browser; no acceptance claimed."
+      }
     },
     {
       "id": "M22-S02",
