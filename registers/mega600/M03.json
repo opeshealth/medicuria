@@ -1,0 +1,320 @@
+{
+ "schemaVersion": "synqoria.mega600.module.v1",
+ "module": "M03",
+ "issue": 338,
+ "baselineSha": "9763250",
+ "branch": "w3/m03-issue338",
+ "checkpoints": [
+  {
+   "id": "M03-01",
+   "title": "Record fresh main SHA, owner and open PRs",
+   "status": "verified_new",
+   "rationale": "main 976325009555ca6c219f61a9bc0a1b5d76a06b80 at start; open PRs scanned (none touch M03 or V037-V039); owner is the original Claude per Issue #338",
+   "evidence": [
+    "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
+   ]
+  },
+  {
+   "id": "M03-02",
+   "title": "Inspect all existing Java, PostgreSQL, Next, branches and prior PRs",
+   "status": "verified_new",
+   "rationale": "recovered source map: 45 triage Java classes, V035/V036 with R035-R037, 4 PG ITs, 3 web files plus emergency intake; prior PRs #208 #238 #268 #277 inspected, nothing reimplemented",
+   "evidence": [
+    "docs/program/mega600/M03_GAP_TABLE_2026-11-08.md",
+    "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
+   ]
+  },
+  {
+   "id": "M03-03",
+   "title": "Map scope to canonical screens, forms, actions, reports, printables",
+   "status": "verified_new",
+   "rationale": "all 24 specification ids mapped to source and tests with denominators; no M03 printable is catalogued",
+   "evidence": [
+    "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
+   ]
+  },
+  {
+   "id": "M03-04",
+   "title": "Resolve domain invariants and shared bounded-context interfaces; no duplicate services",
+   "status": "partial",
+   "rationale": "lifecycle guards and M01 PatientExistence reuse are in place; the M04 encounter link and the clinically approved priority rules are external",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCase.java",
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriagePatientGate.java"
+   ],
+   "remaining": "M04 emergency encounter command service; clinically approved acuity policy content"
+  },
+  {
+   "id": "M03-05",
+   "title": "Map state transitions including expiry, cancellation, correction and failure",
+   "status": "verified_new",
+   "rationale": "full ARRIVED..CLOSED path plus pause, hold, escalation, reassessment exercised over HTTP on PG18.6",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriagePgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-06",
+   "title": "Enforce independently verified staff identity, current shift and grant (P03/OIDC)",
+   "status": "blocked",
+   "rationale": "handlers take injected BearerAdmission and evidence sources; production OIDC and DB wiring belongs to the integration lead",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java"
+   ],
+   "remaining": "production OIDC/DB wiring of the triage handlers (integration lead P03)"
+  },
+  {
+   "id": "M03-07",
+   "title": "Test hospital-cell and facility FORCE RLS using an independent runtime role",
+   "status": "verified_new",
+   "rationale": "synthetic flow asserts the runtime role is non-owner, NOBYPASSRLS, non-superuser with FORCE RLS and zero rows without a bound scope",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriagePgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-08",
+   "title": "Add only source-proven additive migrations; preserve schemas",
+   "status": "verified_new",
+   "rationale": "this PR adds no migration; V035/V036 and R035-R037 are unchanged",
+   "evidence": [
+    "services/clinical-core/db/migration/V035__m03_acuity_policy.sql",
+    "services/clinical-core/db/migration/V036__m03_emergency_intake.sql"
+   ]
+  },
+  {
+   "id": "M03-09",
+   "title": "Verify idempotency, concurrency, versioning and outbox/inbox semantics",
+   "status": "verified_new",
+   "rationale": "replay, six-way same-revision race (exactly one writer) and outbox row counts verified on PG18.6",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-10",
+   "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
+   "status": "partial",
+   "rationale": "hash-chained audit and maker-checker acuity policy verified; patient consent evidence capture exists as a command but consent interpretation is not claimed",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAudit.java",
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAcuityPolicyJdbc.java"
+   ],
+   "remaining": "consent and redaction review by privacy officer"
+  },
+  {
+   "id": "M03-11",
+   "title": "Verify demographic registration and safe emergency unidentified patient records",
+   "status": "verified_reused",
+   "rationale": "emergency intake creates a PROVISIONAL patient and case in one idempotent transaction (PRs #268/#277)",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/EmergencyIntakeHttpPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-12",
+   "title": "Prove unique patient identifiers and identity proof lineage",
+   "status": "partial",
+   "rationale": "owned by M01; M03 now refuses arrivals for merged or unknown patients",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java"
+   ],
+   "remaining": "M01 identifier uniqueness and proof lineage are M01 evidence"
+  },
+  {
+   "id": "M03-13",
+   "title": "Existence gate on new arrivals (merged, foreign-scope, unknown patients refused)",
+   "status": "verified_new",
+   "rationale": "TriagePatientGate over M01 PatientExistence refuses with one non-leaking error; cross-facility and merge-target non-disclosure tested on PG18.6",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriagePatientGate.java",
+    "services/clinical-core/src/it/java/org/synqoria/registration/TriageArrivalGatePgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-14",
+   "title": "Priority only from a governed acuity policy; nothing built in",
+   "status": "verified_reused",
+   "rationale": "maker-checker policy store, enforcing gateway and no seeded scale (PR #238); synthetic policy is supplied by tests only",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageAcuityPolicy.java",
+    "tests/test_m03_acuity_policy_contract.py",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageAcuityPolicyPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-15",
+   "title": "Reassessment request, start, document, complete and manual escalation",
+   "status": "verified_reused",
+   "rationale": "commands verified on main; reassessment cycle re-run in the synthetic flow",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriagePriorityService.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-16",
+   "title": "Overdue reassessment derived from the governed interval and exposed over HTTP",
+   "status": "verified_new",
+   "rationale": "new /overdue-reassessments route; nothing is overdue without an active policy or interval; completed reassessment restarts the clock",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageReadService.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-17",
+   "title": "Queue wait duration and priority label without changing the pinned eight views",
+   "status": "verified_new",
+   "rationale": "new /queue-annotations route; worklist member set asserted unchanged over HTTP and in the contract test",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
+    "contracts/openapi/synqoria-m03-queue-annotations-v1.yaml",
+    "tests/test_m03_queue_annotations_contract.py"
+   ]
+  },
+  {
+   "id": "M03-18",
+   "title": "Assignment, handover request, accept, acknowledge, finalize and close",
+   "status": "verified_reused",
+   "rationale": "handover chain including requester-cannot-accept negative case verified on PG18.6",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageHandoverService.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-19",
+   "title": "Restrict handover acceptance to the assigned receiving clinician",
+   "status": "verified_new",
+   "rationale": "requester acceptance refused (404) and receiver acceptance admitted in the synthetic flow",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-20",
+   "title": "Verify downstream encounters reference stable patient IDs",
+   "status": "blocked",
+   "rationale": "emergency encounter opening needs the M04 command service, which is not integrated",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/registration/EmergencyIntakePgIntegrationTest.java"
+   ],
+   "remaining": "M04 encounter command wiring"
+  },
+  {
+   "id": "M03-21",
+   "title": "Verify triage printables and approved documents",
+   "status": "gap_confirmed",
+   "rationale": "no M03 printable or report is registered in the document catalogue",
+   "evidence": [
+    "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
+   ],
+   "remaining": "decide with the document owner whether a triage record printout is in scope"
+  },
+  {
+   "id": "M03-22",
+   "title": "Test cross-facility lookup and minimum-necessary disclosure",
+   "status": "verified_new",
+   "rationale": "other-facility actor with the patient granted gets 404 on commands and an empty or 404 annotation answer; annotation rows carry no scope fields",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-23",
+   "title": "Verify typed cursor-based scoped read endpoint(s)",
+   "status": "verified_new",
+   "rationale": "explicit-case bounded reads (max 50) with strict members; no facility-wide listing",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageQueueAnnotationHttpHandler.java",
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageWorklistHttpHandler.java"
+   ]
+  },
+  {
+   "id": "M03-24",
+   "title": "Verify typed write/transition endpoint(s) with strict authorization",
+   "status": "verified_new",
+   "rationale": "command route enforces per-action capability, forged scope headers and members refused",
+   "evidence": [
+    "services/clinical-core/src/main/java/org/synqoria/triage/TriageCommandHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-25",
+   "title": "Align OpenAPI/DTOs with Java controller parity tests",
+   "status": "verified_new",
+   "rationale": "queue annotations contract and parity test added; existing contracts unchanged",
+   "evidence": [
+    "contracts/openapi/synqoria-m03-queue-annotations-v1.yaml",
+    "tests/test_m03_queue_annotations_contract.py"
+   ]
+  },
+  {
+   "id": "M03-26",
+   "title": "Wire existing canonical screens/forms/report actions without regeneration",
+   "status": "partial",
+   "rationale": "S01 columns and Start assessment, S03/S04/S05 command panels, fail-closed BFFs and static tests exist; no browser run of the connected states",
+   "evidence": [
+    "apps/web/components/triage/TriageCommandPanel.tsx",
+    "apps/web/lib/triage-connected.mjs",
+    "tests/m03_connected_screens_web.test.mjs"
+   ],
+   "remaining": "browser smoke of the connected states against a signed-in staging cell"
+  },
+  {
+   "id": "M03-27",
+   "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
+   "status": "unverified",
+   "rationale": "EN/FR strings, labels and live regions are in the source; no screenshot, 320 px, or assistive-technology run for the new panels",
+   "evidence": [
+    "apps/web/components/triage/TriageCommandPanel.tsx"
+   ]
+  },
+  {
+   "id": "M03-28",
+   "title": "Run real Java25/PostgreSQL18.6 domain/RLS integration suite",
+   "status": "verified_new",
+   "rationale": "65 tests, 0 failures, 3 skipped on PG 18.6 as synqoria_clinical_runtime (see the evidence document for the command)",
+   "evidence": [
+    "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md",
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java"
+   ]
+  },
+  {
+   "id": "M03-29",
+   "title": "Negative tests for IDOR, forged identity, duplicate events, unsafe states",
+   "status": "verified_new",
+   "rationale": "IDOR across facility, forged headers and members, wrong role, replay and race cases in one PG-backed suite",
+   "evidence": [
+    "services/clinical-core/src/it/java/org/synqoria/triage/TriageSyntheticFlowPgIntegrationTest.java",
+    "tests/m03_connected_screens_web.test.mjs"
+   ]
+  },
+  {
+   "id": "M03-30",
+   "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
+   "status": "partial",
+   "rationale": "node tests and a TypeScript check pass locally; CI on the exact head is recorded in the PR; the Next build lane and browser smoke were not run locally",
+   "evidence": [
+    ".github/workflows/m03-triage-pg18.yml",
+    "docs/program/mega600/M03_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md"
+   ],
+   "remaining": "exact-head CI and the browser smoke lane"
+  }
+ ],
+ "summary": {
+  "blocked": 2,
+  "gap_confirmed": 1,
+  "partial": 5,
+  "unverified": 1,
+  "verified_new": 17,
+  "verified_reused": 4
+ },
+ "claim": "21 of 30 checkpoints verified; 30/30 is not claimed"
+}
