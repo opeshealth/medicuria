@@ -20,6 +20,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 tools/check_acceptance_pr_updates.py "$BASE_SHA"
+      - name: Verify full-spec source extraction for 40 modules, 249 module screens and platform criteria
+        run: python3 tools/verify_spec_extraction.py
       - name: Validate all acceptance entries and evidence integrity
         run: python3 tools/verify_module_acceptance.py
       - name: Check derived acceptance status for drift

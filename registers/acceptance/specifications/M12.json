@@ -1,0 +1,419 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M12",
+  "name": "Imaging, radiology workflow and PACS references",
+  "owner": "claude_original",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M12-S01",
+    "M12-S02",
+    "M12-S03",
+    "M12-S04",
+    "M12-S05",
+    "M12-S06",
+    "M12-S07"
+  ],
+  "requirements": [
+    {
+      "id": "M12-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "requested → scheduled → acquired → reported → verified; amendment and cancellation history",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 329,
+        "verbatim": "| M12 | Imaging, radiology workflow and PACS references | Imaging / service | A | requested → scheduled → acquired → reported → verified; amendment and cancellation history |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M12-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Radiographer; radiologist; ordering clinician**. Navigation icon: **ScanLine**. Screens: **7**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 655,
+        "verbatim": "Eligible personas: **Radiographer; radiologist; ordering clinician**. Navigation icon: **ScanLine**. Screens: **7**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M12-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Request and schedule, perform identity/procedure checks, acquire, report and verify; viewer failures do not imply missing studies.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 657,
+        "verbatim": "Workflow: Request and schedule, perform identity/procedure checks, acquire, report and verify; viewer failures do not imply missing studies."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M12-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Imaging requests: Patient, procedure, priority, screening and status",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 661,
+        "verbatim": "| M12-S01 | Imaging requests | L | Patient, procedure, priority, screening and status | Open imaging request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S01"
+    },
+    {
+      "id": "M12-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Imaging requests: Open imaging request",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 661,
+        "verbatim": "| M12-S01 | Imaging requests | L | Patient, procedure, priority, screening and status | Open imaging request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S01"
+    },
+    {
+      "id": "M12-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Imaging request and screening: Procedure, indication, approved contraindication questions, contrast requirements",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 662,
+        "verbatim": "| M12-S02 | Imaging request and screening | F | Procedure, indication, approved contraindication questions, contrast requirements | Submit imaging request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S02"
+    },
+    {
+      "id": "M12-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Imaging request and screening: Submit imaging request",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 662,
+        "verbatim": "| M12-S02 | Imaging request and screening | F | Procedure, indication, approved contraindication questions, contrast requirements | Submit imaging request |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S02"
+    },
+    {
+      "id": "M12-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Imaging schedule: Modality, room, slot, preparation and patient arrival",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 663,
+        "verbatim": "| M12-S03 | Imaging schedule | B | Modality, room, slot, preparation and patient arrival | Book examination |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S03"
+    },
+    {
+      "id": "M12-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Imaging schedule: Book examination",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 663,
+        "verbatim": "| M12-S03 | Imaging schedule | B | Modality, room, slot, preparation and patient arrival | Book examination |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S03"
+    },
+    {
+      "id": "M12-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Acquisition worklist: Verified patient, accession, procedure, modality and acquisition status",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 664,
+        "verbatim": "| M12-S04 | Acquisition worklist | L | Verified patient, accession, procedure, modality and acquisition status | Confirm acquisition outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S04"
+    },
+    {
+      "id": "M12-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Acquisition worklist: Confirm acquisition outcome",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 664,
+        "verbatim": "| M12-S04 | Acquisition worklist | L | Verified patient, accession, procedure, modality and acquisition status | Confirm acquisition outcome |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S04"
+    },
+    {
+      "id": "M12-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Study viewer launch: Accession, patient identifiers, series metadata, PACS availability",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 665,
+        "verbatim": "| M12-S05 | Study viewer launch | D | Accession, patient identifiers, series metadata, PACS availability | Open authorized PACS viewer |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S05"
+    },
+    {
+      "id": "M12-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Study viewer launch: Open authorized PACS viewer",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 665,
+        "verbatim": "| M12-S05 | Study viewer launch | D | Accession, patient identifiers, series metadata, PACS availability | Open authorized PACS viewer |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S05"
+    },
+    {
+      "id": "M12-S06-FIELDS",
+      "kind": "screen_fields",
+      "description": "Radiology report editor: Findings, impression, comparison, author and report version",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 666,
+        "verbatim": "| M12-S06 | Radiology report editor | F | Findings, impression, comparison, author and report version | Submit report for verification |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S06"
+    },
+    {
+      "id": "M12-S06-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Radiology report editor: Submit report for verification",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 666,
+        "verbatim": "| M12-S06 | Radiology report editor | F | Findings, impression, comparison, author and report version | Submit report for verification |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S06"
+    },
+    {
+      "id": "M12-S07-FIELDS",
+      "kind": "screen_fields",
+      "description": "Radiology verification and amendment: Report, study references, reviewer, signature and amendment reason",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 667,
+        "verbatim": "| M12-S07 | Radiology verification and amendment | X | Report, study references, reviewer, signature and amendment reason | Verify report |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S07"
+    },
+    {
+      "id": "M12-S07-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Radiology verification and amendment: Verify report",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 667,
+        "verbatim": "| M12-S07 | Radiology verification and amendment | X | Report, study references, reviewer, signature and amendment reason | Verify report |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M12-S07"
+    },
+    {
+      "id": "M12-FLOW-W04",
+      "kind": "cross_module_journey",
+      "description": "Imaging | normal: M12-S02 → M12-S03 → M12-S04 → M12-S05/S06 → M12-S07 | exceptions: Failed screening routes to authorized reviewer; PACS outage shows unavailable status; signed report correction uses amendment",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1108,
+        "verbatim": "| W04 Imaging | M12-S02 → M12-S03 → M12-S04 → M12-S05/S06 → M12-S07 | Failed screening routes to authorized reviewer; PACS outage shows unavailable status; signed report correction uses amendment |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "journeyId": "W04"
+    },
+    {
+      "id": "M12-PRINT-P05",
+      "kind": "print_output",
+      "description": "radiology report",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1134,
+        "verbatim": "Print register: P01 patient identity card; P02 appointment/preparation slip; P03 specimen label; P04 laboratory report; P05 radiology report; P06 prescription; P07 medication administration export; P08 discharge summary; P09 referral letter; P10 invoice; P11 payment receipt; P12 consent copy; P13 operative summary; P14 transfusion record; P15 purchase order; P16 goods receipt; P17 custody/release record; P18 audit export manifest. Document layouts need A4 and any specific printer media, preview, language, pagination and long-content tests. Printer-specific specimen labels must preserve barcode quality and required human-readable identifiers; no guessed label dimensions."
+      },
+      "status": "unverified",
+      "evidence": [],
+      "printId": "P05"
+    },
+    {
+      "id": "M12-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M12-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M12-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M12-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M12-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M12-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M12-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M12-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M12-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M12-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    },
+    {
+      "id": "M12-ARCH-001",
+      "kind": "architecture_rule",
+      "description": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 381,
+        "verbatim": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata."
+      },
+      "status": "unverified",
+      "evidence": []
+    }
+  ],
+  "requirementsCount": 30,
+  "sourceAttribution": {
+    "classification": "unknown_insufficient_evidence",
+    "confidence": "low",
+    "candidatePaths": [],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

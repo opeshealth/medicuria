@@ -1,0 +1,340 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M28",
+  "name": "Hospital operations and business intelligence",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M28-S01",
+    "M28-S02",
+    "M28-S03",
+    "M28-S04",
+    "M28-S05"
+  ],
+  "requirements": [
+    {
+      "id": "M28-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "ingested → validated → published → revised; source freshness and access scope visible",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 345,
+        "verbatim": "| M28 | Hospital operations and business intelligence | Analytics / read services | A | ingested → validated → published → revised; source freshness and access scope visible |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M28-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Hospital director; authorized analyst**. Navigation icon: **ChartNoAxesCombined**. Screens: **5**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 916,
+        "verbatim": "Eligible personas: **Hospital director; authorized analyst**. Navigation icon: **ChartNoAxesCombined**. Screens: **5**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M28-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Select authorized scope, inspect freshness and definitions, drill down and export with disclosure controls.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 918,
+        "verbatim": "Workflow: Select authorized scope, inspect freshness and definitions, drill down and export with disclosure controls."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M28-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Hospital operations dashboard: Service activity, capacity, finance summaries, definitions and freshness",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 922,
+        "verbatim": "| M28-S01 | Hospital operations dashboard | H | Service activity, capacity, finance summaries, definitions and freshness | Open operational worklist |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S01"
+    },
+    {
+      "id": "M28-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Hospital operations dashboard: Open operational worklist",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 922,
+        "verbatim": "| M28-S01 | Hospital operations dashboard | H | Service activity, capacity, finance summaries, definitions and freshness | Open operational worklist |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S01"
+    },
+    {
+      "id": "M28-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Clinical service analytics: Aggregated measures, filters, denominators, exclusions and reporting period",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 923,
+        "verbatim": "| M28-S02 | Clinical service analytics | T | Aggregated measures, filters, denominators, exclusions and reporting period | Inspect measure breakdown |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S02"
+    },
+    {
+      "id": "M28-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Clinical service analytics: Inspect measure breakdown",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 923,
+        "verbatim": "| M28-S02 | Clinical service analytics | T | Aggregated measures, filters, denominators, exclusions and reporting period | Inspect measure breakdown |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S02"
+    },
+    {
+      "id": "M28-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Financial analytics: Revenue, receivables, payments, reconciliation and currency",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 924,
+        "verbatim": "| M28-S03 | Financial analytics | T | Revenue, receivables, payments, reconciliation and currency | Inspect financial breakdown |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S03"
+    },
+    {
+      "id": "M28-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Financial analytics: Inspect financial breakdown",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 924,
+        "verbatim": "| M28-S03 | Financial analytics | T | Revenue, receivables, payments, reconciliation and currency | Inspect financial breakdown |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S03"
+    },
+    {
+      "id": "M28-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Report catalogue and execution: Report definitions, allowed scope, parameters and refresh schedule",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 925,
+        "verbatim": "| M28-S04 | Report catalogue and execution | L | Report definitions, allowed scope, parameters and refresh schedule | Run authorized report |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S04"
+    },
+    {
+      "id": "M28-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Report catalogue and execution: Run authorized report",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 925,
+        "verbatim": "| M28-S04 | Report catalogue and execution | L | Report definitions, allowed scope, parameters and refresh schedule | Run authorized report |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S04"
+    },
+    {
+      "id": "M28-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Report export and history: Requested scope, format, approval, expiry and completed exports",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 926,
+        "verbatim": "| M28-S05 | Report export and history | D | Requested scope, format, approval, expiry and completed exports | Download authorized export |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S05"
+    },
+    {
+      "id": "M28-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Report export and history: Download authorized export",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 926,
+        "verbatim": "| M28-S05 | Report export and history | D | Requested scope, format, approval, expiry and completed exports | Download authorized export |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M28-S05"
+    },
+    {
+      "id": "M28-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M28-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M28-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M28-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M28-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M28-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M28-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M28-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M28-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M28-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 23,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/analytics/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/analytics/clinical/page.tsx",
+      "apps/web/app/workforce/analytics/dashboard/page.tsx",
+      "apps/web/app/workforce/analytics/exports/page.tsx",
+      "apps/web/app/workforce/analytics/financial/page.tsx",
+      "apps/web/app/workforce/analytics/page.tsx",
+      "apps/web/app/workforce/analytics/reports/page.tsx",
+      "apps/web/components/analytics/Analytics.tsx",
+      "apps/web/components/analytics/Dashboard.tsx",
+      "apps/web/components/analytics/Exports.tsx",
+      "apps/web/components/analytics/Hub.tsx",
+      "apps/web/components/analytics/Reports.tsx"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}
