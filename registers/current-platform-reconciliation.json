@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:59:19+00:00",
-  "mainShaInspected": "5fa94d28ba3706109d6ecfce90861bda33247219",
+  "generatedAtUtc": "2026-11-08T03:06:50+00:00",
+  "mainShaInspected": "670cb123bd936fc676b659f9ce007ca94e0c1696",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -229,7 +229,7 @@
     {
       "number": 162,
       "title": "M38: device logout/renewal/replacement and remote-erase tracking",
-      "head": "f193a750387f11679e5b0a114bd87722bab7fbf1",
+      "head": "8cab92a0a81dce8b42c2bead6cc28e70b4467580",
       "branch": "work/claude2-m38-offline-completion-2026-11-08",
       "base": "main",
       "draft": false
@@ -237,7 +237,7 @@
     {
       "number": 172,
       "title": "M25: dispatch response, trip events, costs, utilization report",
-      "head": "5cf54f64b89f02586cec712db07f1482ed4f5df2",
+      "head": "eb2090a3b00a6e52036327a81d308530ce067b1b",
       "branch": "work/claude2-m25-completion-2026-11-08",
       "base": "main",
       "draft": false
@@ -524,9 +524,10 @@
     },
     {
       "id": "M25",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V017__m25_vehicle_positions.sql"
+        "services/operations-core/db/migration/V017__m25_vehicle_positions.sql",
+        "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
