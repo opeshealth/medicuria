@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T01:43:37+00:00",
-  "mainShaInspected": "3dae1f3f23ea3dbcf373d622a2e60e5f911ac646",
+  "generatedAtUtc": "2026-11-08T01:54:07+00:00",
+  "mainShaInspected": "5f3232e9f39ff421ea14d438e6169b5b174a7151",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 9
+    "openPrs": 8
   },
   "activeWork": {
     "claude": {
@@ -227,30 +227,6 @@
   },
   "openPullRequests": [
     {
-      "number": 126,
-      "title": "M02 wave 2 (Issue #81): cursor-paged read endpoint + admission claim tests - 13/30 verified",
-      "head": "a30e41e79c1a97031c534c7d220c428d4e45569c",
-      "branch": "work/claude-mega-m02-wave2-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 127,
-      "title": "M16 wave 2 (Issue #85): cursor-paged read endpoint + admission claim tests - 10/30 verified",
-      "head": "fed32b836ecf86701bb7f53a1842ecddb2c2f54a",
-      "branch": "work/claude-mega-m16-wave2-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 130,
-      "title": "MEGA-600 M04-M06 wave 2: longitudinal route parity test",
-      "head": "109b0ec7a2b67d3ba93d8f3d507e3c52559a9468",
-      "branch": "work/claude-mega-m04-wave2-2026-11-07",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 133,
       "title": "M28: harden export replay and verify canonical analytics routes",
       "head": "9ee289cf73dba9b14fc592565b575cb11134b5c7",
@@ -296,6 +272,22 @@
       "head": "eec3d0181ae89f2916185e7d22f146a0e835a672",
       "branch": "work/claude-m05-diagnoses-2026-11-08",
       "base": "work/claude-m04-beds-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 143,
+      "title": "M06 production: typed observation provenance (stacked on #142)",
+      "head": "b2d25958acf90ac626744f0ef1f3176280b22170",
+      "branch": "work/claude-m06-prod-2026-11-08",
+      "base": "work/claude-m05-diagnoses-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 144,
+      "title": "M37 production delivery reliability: durable dispatch, signed receipts, audit chain (Issue #128)",
+      "head": "6c6fde8a6aaa33c43237a39a4a6e5f768cdc46b5",
+      "branch": "work/claude2-m37-production-delivery-2026-11-08",
+      "base": "main",
       "draft": false
     }
   ],
