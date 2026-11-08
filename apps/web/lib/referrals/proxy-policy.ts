@@ -1,7 +1,7 @@
 /** M16 browser never receives authority-proof minting, source clinical exports or cross-cell routes. */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const history=new RegExp("^history/"+uuid+"$");
-const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|transfer|attend|close|cancel)$");
+const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|transfer|attend|close|cancel|withdraw)$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
