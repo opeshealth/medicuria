@@ -24,10 +24,11 @@ final class NursingCarePlanPgIntegrationTest {
   assertEquals(2,d2.revision());
   refused("version_conflict",()->s.reviseDraft(author,UUID.randomUUID(),d.planId(),d.version(),NursingFixture.contentMap("stale"),f.now));
   assertEquals("SUPERSEDED",f.str("SELECT status FROM nursing_care_plan_revisions WHERE plan_id=? AND revision_no=1",d.planId()));
-  // publish (the author may publish the first revision)
-  UUID pub=UUID.randomUUID();var p=s.publish(author,pub,d.planId(),d2.version(),f.now);
-  assertEquals("ACTIVE",p.status());assertTrue(s.publish(author,pub,d.planId(),d2.version(),f.now).replayed());
-  refused("plan_not_draft",()->s.publish(author,UUID.randomUUID(),d.planId(),p.version(),f.now));
+  // publish: never by the author
+  refused("maker_checker_violation",()->s.publish(author,UUID.randomUUID(),d.planId(),d2.version(),f.now));   // the author can never publish their own plan
+  var approver=f.who();UUID pub=UUID.randomUUID();var p=f.plans(approver).publish(approver,pub,d.planId(),d2.version(),f.now);
+  assertEquals("ACTIVE",p.status());assertTrue(f.plans(approver).publish(approver,pub,d.planId(),d2.version(),f.now).replayed());
+  refused("plan_not_draft",()->f.plans(approver).publish(approver,UUID.randomUUID(),d.planId(),p.version(),f.now));
   refused("plan_not_draft",()->s.reviseDraft(author,UUID.randomUUID(),d.planId(),p.version(),NursingFixture.contentMap("x"),f.now));
   // revise an active plan: REVISED until a DIFFERENT person decides
   var rv=s.proposeRevision(author,UUID.randomUUID(),d.planId(),p.version(),2,NursingFixture.contentMap("v2"),f.now);
@@ -63,7 +64,7 @@ final class NursingCarePlanPgIntegrationTest {
  @Test void publishNeedsContentAndTheEncounterMustHoldABed()throws Exception{
   var f=fixture();var a=f.who();var st=f.admitted();var s=f.plans(a);
   var empty=s.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingJson.parse("{\"title\":\"only a title\"}".getBytes()),f.now);
-  refused("plan_empty",()->s.publish(a,UUID.randomUUID(),empty.planId(),empty.version(),f.now));
+  var ap=f.who();refused("plan_empty",()->f.plans(ap).publish(ap,UUID.randomUUID(),empty.planId(),empty.version(),f.now));
   refused("encounter_not_in_bed",()->s.createDraft(a,UUID.randomUUID(),UUID.randomUUID(),st.patient(),NursingFixture.contentMap("x"),f.now));
   UUID otherPatient=f.admitted().patient();
   refused("encounter_patient_mismatch",()->s.createDraft(a,UUID.randomUUID(),st.encounter(),otherPatient,NursingFixture.contentMap("x"),f.now));
@@ -82,7 +83,7 @@ final class NursingCarePlanPgIntegrationTest {
   var writeOnly=f.who(Set.of("nursing_plan:write","bed:read"));
   refused("permission_denied",()->f.plans(writeOnly).publish(writeOnly,UUID.randomUUID(),d.planId(),d.version(),f.now));
   refused("permission_denied",()->f.plans(writeOnly).get(writeOnly,d.planId()));
-  var p=s.publish(a,UUID.randomUUID(),d.planId(),d.version(),f.now);
+  var p=f.publishByOther(d.planId(),d.version());
   var rv=s.proposeRevision(a,UUID.randomUUID(),d.planId(),p.version(),1,NursingFixture.contentMap("v2"),f.now);
   var noReview=f.who(Set.of("nursing_plan:write","nursing_plan:read"));
   refused("permission_denied",()->f.plans(noReview).review(noReview,UUID.randomUUID(),d.planId(),2,rv.version(),true,null,f.now));
@@ -98,7 +99,7 @@ final class NursingCarePlanPgIntegrationTest {
  @Test void concurrentRevisionsAndDecisionsAdmitExactlyOneWinner()throws Exception{
   var f=fixture();var a=f.who();var st=f.admitted();var s=f.plans(a);
   var d=s.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
-  var p=s.publish(a,UUID.randomUUID(),d.planId(),d.version(),f.now);
+  var p=f.publishByOther(d.planId(),d.version());
   int n=8;var pool=Executors.newFixedThreadPool(n);var go=new CountDownLatch(1);List<Future<Boolean>> fs=new ArrayList<>();
   for(int i=0;i<n;i++){final int k=i;fs.add(pool.submit(()->{go.await();try{f.plans(a).proposeRevision(a,UUID.randomUUID(),d.planId(),p.version(),1,NursingFixture.contentMap("race"+k),f.now);return true;}catch(NursingDb.Refused e){return false;}}));}
   go.countDown();int won=0;for(var x:fs)if(x.get(60,TimeUnit.SECONDS))won++;
@@ -116,7 +117,7 @@ final class NursingCarePlanPgIntegrationTest {
  @Test void cancelRefusedWhileTasksAreOpenAndPendingRevisionIsKept()throws Exception{
   var f=fixture();var a=f.who();var st=f.admitted();var s=f.plans(a);f.activate("PLAN-TASK",60,false,false,null);
   var d=s.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
-  var p=s.publish(a,UUID.randomUUID(),d.planId(),d.version(),f.now);
+  var p=f.publishByOther(d.planId(),d.version());
   var t=f.tasks(a).create(a,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),d.planId(),f.cat("PLAN-TASK"),"synthetic","ROUTINE",f.now.plusSeconds(3600)),f.now);
   refused("open_tasks_exist",()->s.close(a,UUID.randomUUID(),d.planId(),p.version(),true,"GOALS_MET",f.now));
   f.tasks(a).cancel(a,UUID.randomUUID(),t.taskId(),t.version(),"NO_LONGER_NEEDED",f.now);
@@ -129,7 +130,7 @@ final class NursingCarePlanPgIntegrationTest {
  @Test void theDatabaseProtectsTheLedgerWhateverTheCallerDoes()throws Exception{
   var f=fixture();var a=f.who();var st=f.admitted();var s=f.plans(a);
   var d=s.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
-  var p=s.publish(a,UUID.randomUUID(),d.planId(),d.version(),f.now);
+  var p=f.publishByOther(d.planId(),d.version());
   var rv=s.proposeRevision(a,UUID.randomUUID(),d.planId(),p.version(),1,NursingFixture.contentMap("v2"),f.now);
   // runtime role: forged scope, content rewrite, delete, self-approval of a non-initial revision, illegal transitions
   try(Connection c=NursingFixture.runtime()){
@@ -139,7 +140,10 @@ final class NursingCarePlanPgIntegrationTest {
     assertThrows(SQLException.class,()->{try(Statement x=c.createStatement()){x.execute(sql.replace("app_actor()","'"+a.actorId()+"'::uuid"));}},sql);
     c.rollback();org.synqoria.facility.ScopedDbTransaction.bind(c,a);
    }
-   // self-approval of revision 2 (not initial) is rejected by the database itself
+   // self-approval of ANY revision, including the first publication, is rejected by the database itself
+   var draft=f.plans(a).createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("sql"),f.now);
+   assertThrows(SQLException.class,()->{try(PreparedStatement x=c.prepareStatement("UPDATE nursing_care_plan_revisions SET status='APPROVED',decided_by=?,decided_at=now(),decision_command_id=gen_random_uuid(),decision_authorization_ref='SYN-TEST-AUTH-0001' WHERE plan_id=? AND revision_no=1")){x.setObject(1,a.actorId());x.setObject(2,draft.planId());x.executeUpdate();}});
+   c.rollback();org.synqoria.facility.ScopedDbTransaction.bind(c,a);
    assertThrows(SQLException.class,()->{try(PreparedStatement x=c.prepareStatement("UPDATE nursing_care_plan_revisions SET status='APPROVED',decided_by=?,decided_at=now(),decision_command_id=gen_random_uuid(),decision_authorization_ref='SYN-TEST-AUTH-0001' WHERE plan_id=? AND revision_no=2")){x.setObject(1,a.actorId());x.setObject(2,d.planId());x.executeUpdate();}});
    c.rollback();
   }

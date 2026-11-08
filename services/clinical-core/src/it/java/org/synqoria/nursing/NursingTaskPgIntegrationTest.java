@@ -199,6 +199,20 @@ final class NursingTaskPgIntegrationTest {
   var r2=pool2.submit(()->{go2.await();try{f.tasks(lead2).assign(lead2,UUID.randomUUID(),t2.taskId(),n2.actorId(),t2.version(),f.now);return "ok";}catch(NursingDb.Refused e){return e.code();}});
   go2.countDown();var res=new TreeSet<>(List.of(r1.get(60,TimeUnit.SECONDS),r2.get(60,TimeUnit.SECONDS)));pool2.shutdown();
   assertEquals(new TreeSet<>(List.of("ok","version_conflict")),res);
+  assertNull(f.str("SELECT nursing_audit_chain_first_break(?,?)::text",f.tenant,f.fac),"concurrent commands never fork or break the audit chain");
+  assertEquals(f.count("SELECT count(*) FROM nursing_audit_chain WHERE tenant_id=?",f.tenant),f.count("SELECT max(seq) FROM nursing_audit_chain WHERE tenant_id=?",f.tenant),"gapless sequence");
+  try(Connection c=NursingFixture.runtime()){
+   c.setAutoCommit(false);org.synqoria.facility.ScopedDbTransaction.bind(c,lead);
+   for(String sql:List.of("UPDATE nursing_audit_chain SET operation='nursing_task.forged'","DELETE FROM nursing_audit_chain","INSERT INTO nursing_audit_chain (tenant_id,facility_id,seq,event_id,actor_id,operation,aggregate_type,aggregate_id,authorization_ref,occurred_at,prev_hash,entry_hash) VALUES (gen_random_uuid(),gen_random_uuid(),1,gen_random_uuid(),gen_random_uuid(),'nursing_task.x','t',gen_random_uuid(),'SYN-TEST-AUTH-0001',now(),repeat('a',64),repeat('b',64))"))
+    assertThrows(SQLException.class,()->{try(Statement s=c.createStatement()){s.execute(sql);}},sql);
+   c.rollback();
+  }
+  // a tampered row is detected by the verifier (admin simulates a privileged tamper, trigger disabled for the test only)
+  f.execAdmin("ALTER TABLE nursing_audit_chain DISABLE TRIGGER nursing_audit_chain_immutable");
+  try{
+   f.execAdmin("UPDATE nursing_audit_chain SET operation='nursing_task.tampered' WHERE tenant_id=? AND seq=2",f.tenant);
+   assertEquals("2",f.str("SELECT nursing_audit_chain_first_break(?,?)::text",f.tenant,f.fac));
+  }finally{f.execAdmin("ALTER TABLE nursing_audit_chain ENABLE TRIGGER nursing_audit_chain_immutable");}
  }
 
  @Test void isolationRolesAndPlanLinkage()throws Exception{
@@ -219,7 +233,7 @@ final class NursingTaskPgIntegrationTest {
   var p=f.plans(a);var d=p.createDraft(a,UUID.randomUUID(),st.encounter(),st.patient(),NursingFixture.contentMap("v1"),f.now);
   var draftLink=new NursingTaskJdbc.Create(st.encounter(),st.patient(),d.planId(),f.cat("ISO-1"),"x","ROUTINE",f.now.plusSeconds(60));
   refused("invalid_care_plan",()->f.tasks(a).create(a,UUID.randomUUID(),draftLink,f.now));
-  p.publish(a,UUID.randomUUID(),d.planId(),d.version(),f.now);
+  f.publishByOther(d.planId(),d.version());
   assertNotNull(f.tasks(a).create(a,UUID.randomUUID(),draftLink,f.now).taskId());
   var st2=f.admitted();
   refused("invalid_care_plan",()->f.tasks(a).create(a,UUID.randomUUID(),new NursingTaskJdbc.Create(st2.encounter(),st2.patient(),d.planId(),f.cat("ISO-1"),"x","ROUTINE",f.now.plusSeconds(60)),f.now));

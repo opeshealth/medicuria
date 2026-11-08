@@ -79,7 +79,8 @@ final class NursingHttpPgIntegrationTest {
    String content="{\"title\":\"Synthetic plan\",\"goals\":[{\"description\":\"synthetic goal\"}]}";
    var c=call("POST",BASE+"/encounters/"+enc+"/care-plans",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"patientId\":\""+pat+"\",\"content\":"+content+"}");
    assertEquals(201,c.statusCode(),c.body());String plan=field(c.body(),"planId");
-   var pub=call("POST",BASE+"/care-plans/"+plan+"/publish",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"expectedVersion\":1}");assertEquals(201,pub.statusCode(),pub.body());
+   assertEquals(403,call("POST",BASE+"/care-plans/"+plan+"/publish",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"expectedVersion\":1}").statusCode(),"the author cannot publish");
+   var pub=call("POST",BASE+"/care-plans/"+plan+"/publish",tok("LEAD"),"{\"commandId\":\""+id()+"\",\"expectedVersion\":1}");assertEquals(201,pub.statusCode(),pub.body());
    var get=call("GET",BASE+"/care-plans/"+plan,tok("VIEW"),null);assertEquals(200,get.statusCode());assertTrue(get.body().contains("\"resourceType\":\"CarePlan\"")&&get.body().contains("ACTIVE"));
    var rev=call("POST",BASE+"/care-plans/"+plan+"/revisions",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"expectedVersion\":2,\"baseRevision\":1,\"content\":"+content.replace("Synthetic plan","Synthetic plan v2")+"}");assertEquals(201,rev.statusCode(),rev.body());
    assertEquals(403,call("POST",BASE+"/care-plans/"+plan+"/revisions/2/decision",tok("NURSE"),"{\"commandId\":\""+id()+"\",\"expectedVersion\":3,\"decision\":\"APPROVE\"}").statusCode(),"own revision");
@@ -115,6 +116,9 @@ final class NursingHttpPgIntegrationTest {
    assertEquals(409,call("POST",BASE+"/handovers/"+ho+"/acknowledge",tok("NURSE2"),"{\"commandId\":\""+id()+"\"}").statusCode(),"already decided");
    assertTrue(call("GET",BASE+"/handovers/"+ho,tok("VIEW"),null).statusCode()==403,"no handover capability");
    assertTrue(call("GET",BASE+"/handovers/"+ho,tok("NURSE"),null).body().contains("\"complete\":true"));
+   // every command left one hash-chained audit entry (same count as the outbox events) and the chain verifies
+   assertEquals(f.count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type LIKE 'nursing%'",f.tenant),f.count("SELECT count(*) FROM nursing_audit_chain WHERE tenant_id=?",f.tenant));
+   assertNull(f.str("SELECT nursing_audit_chain_first_break(?,?)::text",f.tenant,f.fac),"the audit chain is intact");
    assertEquals(0L,f.count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND aggregate_type LIKE 'nursing%' AND payload->>'authorizationRef' IS DISTINCT FROM ?",f.tenant,NursingFixture.AUTH));
   }finally{server.stop(0);}
  }

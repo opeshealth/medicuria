@@ -63,8 +63,8 @@ CREATE TABLE nursing_care_plan_revisions (
  CHECK (status = 'SUPERSEDED' OR ((status IN ('APPROVED','REJECTED')) = (decided_by IS NOT NULL AND decided_at IS NOT NULL AND decision_authorization_ref IS NOT NULL))),
  CHECK (status <> 'REJECTED' OR decision_reason_code IS NOT NULL),
  CHECK ((status = 'SUPERSEDED') = (superseded_at IS NOT NULL)),
- -- maker-checker in the database: only the first publication of a plan (made while it was a draft) may be approved by its own author
- CHECK (decided_by IS NULL OR decided_by <> proposed_by OR is_initial)
+ -- maker-checker in the database: NO revision, including the first publication of a plan, is ever approved by its own author
+ CHECK (decided_by IS NULL OR decided_by <> proposed_by)
 );
 CREATE UNIQUE INDEX nursing_plan_one_pending ON nursing_care_plan_revisions(tenant_id, facility_id, plan_id) WHERE status = 'PROPOSED';
 CREATE UNIQUE INDEX nursing_plan_one_approved ON nursing_care_plan_revisions(tenant_id, facility_id, plan_id) WHERE status = 'APPROVED';

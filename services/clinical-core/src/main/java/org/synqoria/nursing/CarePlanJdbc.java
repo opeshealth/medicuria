@@ -13,7 +13,7 @@ import org.synqoria.security.TrustedAccessContext;
  * review date. The system authors NO needs, goals or interventions and ships NO vocabulary: every coding is a terminology REFERENCE
  * (system+code+display) whose meaning belongs to the M30 service. Header lifecycle DRAFT -> ACTIVE -> REVISED (a revision awaits review) -> ACTIVE
  * ... -> COMPLETED | CANCELLED. Content exists only in append-only revisions; a published plan is changed by proposing a new revision that a
- * DIFFERENT person approves (maker-checker, also enforced in the database). Only the first publication of a plan may be self-approved.
+ * DIFFERENT person approves (maker-checker, also enforced in the database). That includes the FIRST publication: the author never publishes or approves their own plan (relaxing this is a reviewer-owned governance decision).
  * Idempotent by command id; optimistic by plan version; each command row and outbox event carries the module authorization reference.
  */
 public final class CarePlanJdbc {
@@ -159,7 +159,7 @@ public final class CarePlanJdbc {
   });
  }
 
- /** First publication: DRAFT -> ACTIVE. The author may publish; every later change needs an independent reviewer. A plan with no goal and no activity is refused. */
+ /** First publication: DRAFT -> ACTIVE by someone other than the author of the pending revision (service check and database CHECK). A plan with no goal and no activity is refused. */
  public Result publish(TrustedAccessContext a,UUID command,UUID planId,long expectedVersion,Instant now){
   NursingDb.need(a,"nursing_plan:publish");
   return NursingDb.tx(connections,c->{
@@ -176,6 +176,10 @@ public final class CarePlanJdbc {
    }
    Object parsed=NursingJson.parse(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
    if(!(parsed instanceof Map<?,?> m)||(!m.containsKey("goals")&&!m.containsKey("activities")))throw new Refused("plan_empty");
+   try(PreparedStatement s=c.prepareStatement("SELECT proposed_by FROM nursing_care_plan_revisions WHERE plan_id=? AND revision_no=?")){
+    s.setQueryTimeout(5);s.setObject(1,planId);s.setInt(2,p.latest());
+    try(ResultSet r=s.executeQuery()){r.next();if(a.actorId().equals(r.getObject(1,UUID.class)))throw new Refused("maker_checker_violation");}
+   }
    if(NursingDb.exec(c,"UPDATE nursing_care_plan_revisions SET status='APPROVED',decided_by=?,decided_at=?,decision_command_id=?,decision_authorization_ref=? WHERE plan_id=? AND revision_no=? AND status='PROPOSED'",a.actorId(),now,command,authRef,planId,p.latest())!=1)throw new Refused("revision_not_pending");
    bump(c,planId,"ACTIVE",p.latest(),p.latest(),expectedVersion);
    NursingDb.outbox(c,a,"nursing_care_plan",planId,expectedVersion+1,"nursing_care_plan.published",command,authRef,null);

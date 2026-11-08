@@ -54,6 +54,9 @@ public final class NursingDb {
  /** Outbox event in the same transaction. The payload is PHI-free by construction: ids, machine codes and the authorization reference only. */
  static void outbox(Connection c,TrustedAccessContext a,String aggregateType,UUID aggregateId,long revision,String eventType,UUID correlation,String authRef,String extraJson) throws SQLException {
   String payload="{\"authorizationRef\":"+NursingJson.quote(authRef)+(extraJson==null||extraJson.isEmpty()?"":","+extraJson)+"}";
+  // hash-chained command audit in the same transaction (V084); the chain fields are computed by the database
+  exec(c,"INSERT INTO nursing_audit_chain (tenant_id,facility_id,seq,event_id,command_id,actor_id,operation,aggregate_type,aggregate_id,authorization_ref,occurred_at,prev_hash,entry_hash) VALUES (?,?,1,?,?,?,?,?,?,?,transaction_timestamp(),repeat('0',64),repeat('0',64))",
+   a.tenantId(),a.facilityId(),UUID.randomUUID(),correlation,a.actorId(),eventType,aggregateType,aggregateId,authRef);
   exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,?,?,?,?,1,?,?::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregateType,aggregateId,revision,eventType,correlation,payload);
  }

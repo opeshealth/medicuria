@@ -83,6 +83,8 @@ final class NursingFixture {
   var res=policies(maker).propose(maker,UUID.randomUUID(),new NursingPolicyJdbc.Proposal(SYS,code,grace,critical,verify,escalate,"SYNTHETIC-TEST-SOURCE"),now);
   policies(checker).review(checker,res.policyId(),true,"synthetic test activation",now);
  }
+ /** First publication needs an approver different from the author. */
+ CarePlanJdbc.Result publishByOther(UUID plan,long version){var b=who();return plans(b).publish(b,UUID.randomUUID(),plan,version,now);}
  static String content(String title){
   return "{\"title\":\""+title+"\",\"goals\":[{\"description\":\"synthetic goal\"}],\"activities\":[{\"description\":\"synthetic activity\",\"frequencyText\":\"synthetic\"}]}";
  }

@@ -98,19 +98,19 @@ class GatedBuild(unittest.TestCase):
 
     def test_migrations_ship_no_clinical_content(self):
         mig = ROOT / 'services/clinical-core/db/migration'
-        for f in sorted(mig.glob('V08[0-3]__m10_*.sql')):
+        for f in sorted(mig.glob('V08[0-4]__m10_*.sql')):
             text = f.read_text(encoding='utf-8')
             self.assertNotRegex(text, r'(?im)^\s*INSERT\s+INTO', f.name)
             self.assertNotRegex(text, r'(?im)^\s*(GRANT|CREATE\s+POLICY)\b', f.name + ' must be authority-free')
             self.assertIn('FORCE ROW LEVEL SECURITY', text)
-        for f in sorted((ROOT / 'services/clinical-core/db/runtime-authority').glob('R08[0-3]__m10_*.sql')):
+        for f in sorted((ROOT / 'services/clinical-core/db/runtime-authority').glob('R08[0-4]__m10_*.sql')):
             self.assertNotRegex(f.read_text(encoding='utf-8'), r'(?im)^\s*INSERT\s+INTO', f.name)
 
     def test_every_m10_table_has_force_rls(self):
         mig = ROOT / 'services/clinical-core/db/migration'
-        text = ''.join(f.read_text(encoding='utf-8') for f in mig.glob('V08[0-3]__m10_*.sql'))
+        text = ''.join(f.read_text(encoding='utf-8') for f in mig.glob('V08[0-4]__m10_*.sql'))
         tables = re.findall(r'CREATE TABLE (\w+)', text)
-        self.assertEqual(len(tables), 6)
+        self.assertEqual(len(tables), 7)
         for t in tables:
             self.assertIn('ALTER TABLE %s FORCE ROW LEVEL SECURITY' % t, text)
 
