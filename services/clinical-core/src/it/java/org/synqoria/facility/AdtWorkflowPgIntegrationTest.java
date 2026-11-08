@@ -51,7 +51,7 @@ final class AdtWorkflowPgIntegrationTest {
  private static void refused(String code,Runnable r){var e=assertThrows(BedOccupancyJdbc.Refused.class,r::run);assertEquals(code,e.code());}
  private record Ward(UUID ward,UUID b1,UUID b2,UUID b3){}
  private Ward ward(TrustedAccessContext mgr){
-  var s=new BedOccupancyJdbc(scoped(mgr));UUID w=s.createWard(mgr,"W"+Integer.toHexString(new Random().nextInt()&0xffffff).toUpperCase(),"General Medicine",now);
+  var s=new BedOccupancyJdbc(scoped(mgr),TestPlacementGuards.EXCLUSIVITY_ONLY);UUID w=s.createWard(mgr,"W"+Integer.toHexString(new Random().nextInt()&0xffffff).toUpperCase(),"General Medicine",now);
   return new Ward(w,s.addBed(mgr,w,"B1",now),s.addBed(mgr,w,"B2",now),s.addBed(mgr,w,"B3",now));
  }
  /** Mutable fake of the encounter aggregate seam. */
@@ -108,7 +108,7 @@ final class AdtWorkflowPgIntegrationTest {
 
  @Test void theHistoricalUnguardedConstructorKeepsWorking()throws Exception{
   ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);UUID p=patient(mgr);
-  assertFalse(new BedOccupancyJdbc(scoped(mgr)).assign(mgr,UUID.randomUUID(),w.b1(),UUID.randomUUID(),p,now).replayed());
+  assertFalse(new BedOccupancyJdbc(scoped(mgr),TestPlacementGuards.EXCLUSIVITY_ONLY).assign(mgr,UUID.randomUUID(),w.b1(),UUID.randomUUID(),p,now).replayed());
  }
 
  /** Minimal atomic store for the REAL ClinicalCaseCore, so the seam is exercised against a real aggregate (not a hand-built fact). */
@@ -198,7 +198,7 @@ final class AdtWorkflowPgIntegrationTest {
 
  @Test void outcomesAreDistinctMakerCheckerStatesThatEndTheBedStay()throws Exception{
   ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var charge=who(CHARGE);var chargeDeath=who(CHARGE_DEATH);var w=ward(mgr);
-  var g=new FakeGateway();var beds=new BedOccupancyJdbc(scoped(mgr));var n=adt(nurse,g);
+  var g=new FakeGateway();var beds=new BedOccupancyJdbc(scoped(mgr),TestPlacementGuards.EXCLUSIVITY_ONLY);var n=adt(nurse,g);
   UUID p=patient(nurse),enc=UUID.randomUUID();g.set(enc,p,Stage.ACTIVE,true,w.b1(),false,false);
   beds.assign(mgr,UUID.randomUUID(),w.b1(),enc,p,now);
   refused("permission_denied",()->adt(charge,g).proposeOutcome(charge,UUID.randomUUID(),enc,p,"DECEASED","pronounced",now));
@@ -259,7 +259,7 @@ final class AdtWorkflowPgIntegrationTest {
  }
 
  @Test void censusThroughputAndLengthOfStayAreScopedProjectionsOfTheLedger()throws Exception{
-  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr));var g=new FakeGateway();var s=adt(mgr,g);
+  ready();fixtures();var mgr=who(MANAGER);var w=ward(mgr);var beds=new BedOccupancyJdbc(scoped(mgr),TestPlacementGuards.EXCLUSIVITY_ONLY);var g=new FakeGateway();var s=adt(mgr,g);
   Instant t0=now.minus(48,ChronoUnit.HOURS);
   UUID p1=patient(mgr),p2=patient(mgr),p3=patient(mgr),e1=UUID.randomUUID(),e2=UUID.randomUUID(),e3=UUID.randomUUID();
   beds.assign(mgr,UUID.randomUUID(),w.b1(),e1,p1,t0.plus(1,ChronoUnit.HOURS));

@@ -38,7 +38,7 @@ final class BedOccupancyHttpPgIntegrationTest {
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,tenant,a.equals(elsewhere)?fac2:fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
    id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("bed:read"):FULL,Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/",new BedOccupancyHttpHandler(new BearerAdmission(session),this::connectionsFor,Clock.systemUTC()));server.start();
+  server.createContext("/",new BedOccupancyHttpHandler(new BearerAdmission(session),this::connectionsFor,Clock.systemUTC(),TestPlacementGuards.EXCLUSIVITY_ONLY));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }
  private BedOccupancyJdbc.Connections connectionsFor(TrustedAccessContext a){return scoped(a);}

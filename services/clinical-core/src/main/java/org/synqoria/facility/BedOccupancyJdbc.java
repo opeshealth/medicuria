@@ -25,16 +25,17 @@ public final class BedOccupancyJdbc {
  /**
   * Seam for the checks that depend on state OUTSIDE the occupancy tables (ward privilege, admission consent, the approved admission and proposed bed
   * in the encrypted case aggregate). It runs inside the placement transaction after the bed is locked and must throw {@link Refused} to veto.
-  * {@link #NONE} keeps the historical behaviour (exclusivity only); see GatedPlacementGuard for the fail-closed implementation.
+  * There is deliberately NO permissive default: a placement without a guard is not constructible in production code (see GatedPlacementGuard for the
+  * real implementation and {@link #DENY_ALL} for components that never place). Tests that only exercise exclusivity supply their own guard.
   */
  public interface PlacementGuard {
   enum Kind { ADMIT, TRANSFER }
   void check(Connection c,TrustedAccessContext a,Kind kind,UUID wardId,UUID bedId,UUID encounter,UUID patient) throws SQLException;
-  PlacementGuard NONE=(c,a,k,w,b,e,p)->{};
+  /** Fail-closed guard for components that must never place a patient (releases and reads only). */
+  PlacementGuard DENY_ALL=(c,a,k,w,b,e,p)->{throw new Refused("placement_not_authorised");};
  }
  private final Connections connections;
  private final PlacementGuard guard;
- public BedOccupancyJdbc(Connections connections){this(connections,PlacementGuard.NONE);}
  public BedOccupancyJdbc(Connections connections,PlacementGuard guard){this.connections=Objects.requireNonNull(connections);this.guard=Objects.requireNonNull(guard);}
 
  private interface Work<T> { T run(Connection c) throws SQLException; }

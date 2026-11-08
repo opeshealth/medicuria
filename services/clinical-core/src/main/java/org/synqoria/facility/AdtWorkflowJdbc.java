@@ -26,7 +26,7 @@ public final class AdtWorkflowJdbc {
 
  private final BedOccupancyJdbc.Connections connections;private final EncounterAdmissionGateway gateway;private final BedOccupancyJdbc beds;
  public AdtWorkflowJdbc(BedOccupancyJdbc.Connections connections,EncounterAdmissionGateway gateway){
-  this.connections=Objects.requireNonNull(connections);this.gateway=Objects.requireNonNull(gateway);this.beds=new BedOccupancyJdbc(connections);
+  this.connections=Objects.requireNonNull(connections);this.gateway=Objects.requireNonNull(gateway);this.beds=new BedOccupancyJdbc(connections,BedOccupancyJdbc.PlacementGuard.DENY_ALL);
  }
 
  private interface Work<T> { T run(Connection c) throws SQLException; }

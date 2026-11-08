@@ -27,10 +27,7 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;
- /** Historical constructor: bed exclusivity only (no ward privilege / consent / encounter-binding checks). Production wiring should use the guarded one. */
- public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){
-  this(bearer,connections,clock,BedOccupancyJdbc.PlacementGuard.NONE);
- }
+ // No constructor without a PlacementGuard exists: ward privilege, consent and encounter binding cannot be skipped by omission.
  public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,BedOccupancyJdbc.PlacementGuard guard){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.guard=Objects.requireNonNull(guard);
  }

@@ -75,3 +75,21 @@ class Migrations(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class NoPermissivePlacementPath(unittest.TestCase):
+    """Decision (coordinator): no production code path may place a patient without ward privilege, consent and encounter binding."""
+    def test_main_sources_have_no_unguarded_placement_constructor(self):
+        facility = ROOT / 'services/clinical-core/src/main/java/org/synqoria/facility'
+        jdbc = (facility / 'BedOccupancyJdbc.java').read_text(encoding='utf-8')
+        handler = (facility / 'BedOccupancyHttpHandler.java').read_text(encoding='utf-8')
+        self.assertNotIn('PlacementGuard NONE', jdbc)
+        self.assertNotIn('PlacementGuard.NONE', jdbc + handler)
+        self.assertNotIn('public BedOccupancyJdbc(Connections connections){', jdbc)
+        self.assertIsNone(re.search(r'public BedOccupancyHttpHandler\(BearerAdmission bearer,ScopedConnections connections,Clock clock\)\s*\{', handler))
+        self.assertIn('PlacementGuard DENY_ALL', jdbc)
+    def test_the_permissive_guard_exists_only_in_test_sources(self):
+        main = ROOT / 'services/clinical-core/src/main'
+        for f in main.rglob('*.java'):
+            self.assertNotIn('EXCLUSIVITY_ONLY', f.read_text(encoding='utf-8'), str(f))
+        self.assertTrue((ROOT / 'services/clinical-core/src/it/java/org/synqoria/facility/TestPlacementGuards.java').exists())
