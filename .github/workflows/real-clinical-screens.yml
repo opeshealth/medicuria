@@ -44,7 +44,7 @@ jobs:
       - name: Test real encrypted sessions, scoped reads, tenant isolation, patient privacy and preferences
         run: node --test tests/real_clinical_screen_runtime.test.mjs
       - name: Install JS workspaces
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Compile shared UX core
         run: npm run build --workspace packages/ux-core
       - name: Strict web TypeScript
