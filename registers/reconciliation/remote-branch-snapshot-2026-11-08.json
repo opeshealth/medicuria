@@ -1,0 +1,575 @@
+{
+  "schemaVersion": "1.0",
+  "capturedDate": "2026-11-08",
+  "repository": "exerateanalytical/synqoria",
+  "canonicalMainAtCapture": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "totalRemoteBranches": 141,
+  "nonMainBranches": 140,
+  "policy": "No branch deletion or forced history rewrite authorized. Before any cleanup, compare full tree and historical unique changes against main, preserve unique functions via reviewed PR, and document verified outcomes. Ahead commits alone do not mean missing functionality.",
+  "branches": [
+    {
+      "name": "coord/two-claudes-20-each-10-workers-2026-11-08",
+      "sha": "64bfefa5d1c1c72c26eeee20b9637f4d32282c14"
+    },
+    {
+      "name": "docs/reconcile-unknown-capability-evidence-2026-11-07",
+      "sha": "9ea93f60b37650ff6c2a49e286b945a9803fcd3b"
+    },
+    {
+      "name": "integration/overnight-work-reassignment-2026-11-08",
+      "sha": "f2ffd72122bc6ad46cf8313ee1b923d7a1f0f52a"
+    },
+    {
+      "name": "integration/reconcile-pr154-outbox-into-main-2026-11-08",
+      "sha": "e55b5e1c9c34846d02d58905d974fe20770689fd"
+    },
+    {
+      "name": "integration/recover-m16-157-direct-to-main-2026-11-08",
+      "sha": "550d1eee8cad680ec95cd564f74b7260d6f22929"
+    },
+    {
+      "name": "integration/recover-m23-parts-pr168-main-2026-11-08",
+      "sha": "f84f50305d0d9a543575b7236a8f0e3e1b9ddbb9"
+    },
+    {
+      "name": "integration/recover-m25-172-v019-2026-11-08",
+      "sha": "a73b40a452e8e4a0a435e08c0beaf9bbe851e8c4"
+    },
+    {
+      "name": "integration/recover-m25-telemetry-pr164-main-2026-11-08",
+      "sha": "f797b271641dac1b6a04682f1b0a6815c2d47959"
+    },
+    {
+      "name": "integration/synqoria-production-reconciliation-2026-11-07",
+      "sha": "9ba6ba5cf94685535736a4b10695dccce71b50bf"
+    },
+    {
+      "name": "main",
+      "sha": "3f142b1a813b9b2009c01bb1e58eca5ea7052035"
+    },
+    {
+      "name": "plan/240-screens-single-execution-2026-11-05",
+      "sha": "a8a211bb25bc58bb8fbcd931e20f018f6e2a30b4"
+    },
+    {
+      "name": "reconcile/2026-11-05-preserve-all-workstreams",
+      "sha": "f441dddef01ad46e97ffcf486de92431d90f484d"
+    },
+    {
+      "name": "work/canonical-261-route-coverage-2026-11-05",
+      "sha": "805374844eaded1f304bf76e9b222183b92017d5"
+    },
+    {
+      "name": "work/chatgpt-continuous-reconciliation-2026-11-07",
+      "sha": "f4e7bdea5726d3adbddae6634215d479c2448f7e"
+    },
+    {
+      "name": "work/chatgpt-five-module-durable-connectors-2026-11-07",
+      "sha": "a03ca46ad92e805e5afb192de10c7eec122a475c"
+    },
+    {
+      "name": "work/chatgpt-five-operations-production-integrations-2026-11-07",
+      "sha": "1ae7870fb5c8dae8c9d22bb28d6daf8c385789b9"
+    },
+    {
+      "name": "work/chatgpt-m02-appointments-2026-11-07",
+      "sha": "d133374e58f5f785013d4b29832495ad6dde02a1"
+    },
+    {
+      "name": "work/chatgpt-m03-ci-operations-openapi-2026-11-07",
+      "sha": "888dea7a51ce4240134ca2d660fab3d4027de339"
+    },
+    {
+      "name": "work/chatgpt-m16-referrals-2026-11-07",
+      "sha": "aaf8a28fe05a06ea409346ca21b65c300aceb575"
+    },
+    {
+      "name": "work/chatgpt-m27-canonical-lock-ci-2026-11-07",
+      "sha": "99c0cef07f300e15fb5b4f74c3d46ceb26e6bb3d"
+    },
+    {
+      "name": "work/chatgpt-m27-mortuary-2026-11-07",
+      "sha": "4221eacd3398d708252316d2e1aa228f13749724"
+    },
+    {
+      "name": "work/chatgpt-m32-consent-privacy-2026-11-07",
+      "sha": "ec06adbc58c90bced7cb1b50b9967c0c6e9f37b1"
+    },
+    {
+      "name": "work/chatgpt-m34-audit-provenance-2026-11-07",
+      "sha": "99e69901c1febb75bc860a7864357f965814d157"
+    },
+    {
+      "name": "work/chatgpt-m35-integration-management-2026-11-07",
+      "sha": "7bedc1f6966a0c6316ca3d716a7cf2b28f6da040"
+    },
+    {
+      "name": "work/chatgpt-m39-authenticated-control-plane-client-2026-11-07",
+      "sha": "b2ecd51280a63502fd20c9d3adb1a36dfb5486bc"
+    },
+    {
+      "name": "work/chatgpt-m39-authoritative-routing-fence-2026-11-07",
+      "sha": "e82ccefe318777b96e6006d946260e83142b1b62"
+    },
+    {
+      "name": "work/chatgpt-m39-executable-edge-2026-11-07",
+      "sha": "cfc9f1aeceb4bbe943e6dac22a83ee77dff17119"
+    },
+    {
+      "name": "work/chatgpt-m39-health-probe-2026-11-07",
+      "sha": "5190e089234beda1a91a34064657b85012c28fd7"
+    },
+    {
+      "name": "work/chatgpt-m39-routing-gate-2026-11-07",
+      "sha": "348fc521a2306f116c403a929d7d7c21d344fd6d"
+    },
+    {
+      "name": "work/chatgpt-m39-signed-cell-epoch-2026-11-07",
+      "sha": "2a8723239db129b77e807f649cdfb07fad260ce7"
+    },
+    {
+      "name": "work/chatgpt-m40-authenticated-encrypted-backup-2026-11-07",
+      "sha": "f96db59c6020045dee4cdf9f1f478dd76d20e7c0"
+    },
+    {
+      "name": "work/chatgpt-m40-backup-integrity-2026-11-07",
+      "sha": "579c68a398f244b39415d35af58bc6dd89d856c0"
+    },
+    {
+      "name": "work/chatgpt-m40-catalogue-verifier-2026-11-07",
+      "sha": "0ac68bfd16f605768def9bb201340fd05eb442c8"
+    },
+    {
+      "name": "work/chatgpt-m40-complete-kms-objectlock-restore-chain-2026-11-07",
+      "sha": "5ed8be9b4219d21ac0f3629ef3ae22aaa8527d6c"
+    },
+    {
+      "name": "work/chatgpt-m40-kms-data-key-envelope-2026-11-07",
+      "sha": "dcdd9ff26a86b446a1ab1de66bda7281362d3b64"
+    },
+    {
+      "name": "work/chatgpt-m40-offsite-object-lock-2026-11-07",
+      "sha": "60a4b7ff8d8957c05ec852ab26beebb5db16828e"
+    },
+    {
+      "name": "work/chatgpt-m40-real-disposable-postgres18-pitr-2026-11-07",
+      "sha": "90f64bdf948cb9d176d503279297d2164c7bb9b4"
+    },
+    {
+      "name": "work/chatgpt-ops001-canonical-lock-ci-2026-11-07",
+      "sha": "28eb3f841b30f7499a96fd345d9aa6e009837735"
+    },
+    {
+      "name": "work/chatgpt-p03-verified-oidc-session-2026-11-07",
+      "sha": "15f276a5c7c614a27e18555417c619aec869a43e"
+    },
+    {
+      "name": "work/chatgpt-p03-verified-session-route-2026-11-07",
+      "sha": "3be8b65d84d353c4afaeb9021b0917bebc203f3a"
+    },
+    {
+      "name": "work/claude2-m23-completion-2026-11-08",
+      "sha": "bf632c31d1557f20a6767cd5832afbdf7ff1a468"
+    },
+    {
+      "name": "work/claude2-m25-completion-2026-11-08",
+      "sha": "eb2090a3b00a6e52036327a81d308530ce067b1b"
+    },
+    {
+      "name": "work/claude2-m37-m38-completion-2026-11-08",
+      "sha": "759a69d75a83a5d26e8e4f0a3483554746d4d952"
+    },
+    {
+      "name": "work/claude2-m37-production-delivery-2026-11-08",
+      "sha": "6c6fde8a6aaa33c43237a39a4a6e5f768cdc46b5"
+    },
+    {
+      "name": "work/claude2-m38-offline-completion-2026-11-08",
+      "sha": "8cab92a0a81dce8b42c2bead6cc28e70b4467580"
+    },
+    {
+      "name": "work/claude3-m16-referrals-gaps-2026-11-08",
+      "sha": "8da11f4d6ebad167c47941bf977c0fbae4510d5b"
+    },
+    {
+      "name": "work/claude3-m34-audit-hardening-2026-11-08",
+      "sha": "90433c143b03ec0641722fd823723b698d146851"
+    },
+    {
+      "name": "work/claude-consolidate-clinical-2026-11-08",
+      "sha": "61d2b45ff72d2f2bf2bb461e6324f7a25f6e8dea"
+    },
+    {
+      "name": "work/claude-m01-m37-forensic-reconciliation-2026-11-07",
+      "sha": "2c4dd30beb262b8680968b0ffdc5403434a89043"
+    },
+    {
+      "name": "work/claude-m01-prod-2026-11-08",
+      "sha": "33db80ead9c6839c324350fd78a1c9d63411b867"
+    },
+    {
+      "name": "work/claude-m01-register-screen-2026-11-08",
+      "sha": "072176e59c119dc468bee2d5f1ee947e3fabde7e"
+    },
+    {
+      "name": "work/claude-m02-jwt-2026-11-08",
+      "sha": "3ff530f6c34f056c36056f0e41c2b6ee95060e70"
+    },
+    {
+      "name": "work/claude-m02-prod-2026-11-08",
+      "sha": "efe0b2fb5559c9eb5440a59e6f035fb794c3a9b9"
+    },
+    {
+      "name": "work/claude-m04-beds-2026-11-08",
+      "sha": "74ccc65f204be83dac275800645534854346445a"
+    },
+    {
+      "name": "work/claude-m05-diagnoses-2026-11-08",
+      "sha": "ce455130e76d9c378a7febaf6977644754b54a75"
+    },
+    {
+      "name": "work/claude-m05-diagnosis-screen-2026-11-08",
+      "sha": "8bc8547cbac4ca055ead709b935560ef85eec21a"
+    },
+    {
+      "name": "work/claude-m05-m06-http-2026-11-08",
+      "sha": "1fef75157d6d757582160b35851188fdd40a6508"
+    },
+    {
+      "name": "work/claude-m06-prod-2026-11-08",
+      "sha": "41bf6903dfc2a6fd4d926ccdd96df0bf33a2945e"
+    },
+    {
+      "name": "work/claude-m16-jwt-2026-11-08",
+      "sha": "d416a66428f437eba1caf7722611e899dffe69d3"
+    },
+    {
+      "name": "work/claude-m16-prod-2026-11-08",
+      "sha": "27e7d4ca11ec3e5d05694327ac3efe5a3284861a"
+    },
+    {
+      "name": "work/claude-m23-preventive-maintenance-2026-11-07",
+      "sha": "ebcee1066e3a952035f1fa71a2bc16fa5798a852"
+    },
+    {
+      "name": "work/claude-m24-hr-payroll-2026-11-07",
+      "sha": "c7fc72e6e0e3c1eec0986e40c03904f421aa5546"
+    },
+    {
+      "name": "work/claude-m25-telemetry-2026-11-08",
+      "sha": "eb161a9de7f981a69c8ceb260d389c04ec1b39b1"
+    },
+    {
+      "name": "work/claude-m26-nutrition-2026-11-07",
+      "sha": "ee0ecccf64d4aad5d2d69b2c0ed742037ae57d6a"
+    },
+    {
+      "name": "work/claude-m28-analytics-bi-2026-11-07",
+      "sha": "e7a9ff7d65d243eea6e4990bb44508f7fdcad602"
+    },
+    {
+      "name": "work/claude-m30-clinical-content-2026-11-07",
+      "sha": "4ca663afa6d7174c889384652c380e0850502c9f"
+    },
+    {
+      "name": "work/claude-m37-prod-2026-11-08",
+      "sha": "140fdc6e9b212a7341eb8f3f655e4e22d30c8b54"
+    },
+    {
+      "name": "work/claude-m37-ui-2026-11-08",
+      "sha": "adca367a24bef86c801f789d817fc195d0ae3fa0"
+    },
+    {
+      "name": "work/claude-m38-device-client-integration-2026-11-07",
+      "sha": "909fd8ec7986f659306400d029b4ae0c12c95f7c"
+    },
+    {
+      "name": "work/claude-m38-offline-sync-2026-11-07",
+      "sha": "7cd4c6b4e0f17e32ab5c1c03bb8c70635adccbcd"
+    },
+    {
+      "name": "work/claude-m39-cell-lifecycle-2026-11-07",
+      "sha": "88422270e8e9d378e33661d23347defdbb0f1727"
+    },
+    {
+      "name": "work/claude-m40-reliability-recovery-2026-11-07",
+      "sha": "b5cdc2e182fd9e2156de4ec70f5249477fc99b41"
+    },
+    {
+      "name": "work/claude-mega-m01-2026-11-07",
+      "sha": "00aa99def170cfdf819a233eff2583192c4a49ff"
+    },
+    {
+      "name": "work/claude-mega-m02-2026-11-07",
+      "sha": "55a87fe3e0117564173f650617626002304eb1f0"
+    },
+    {
+      "name": "work/claude-mega-m02-wave2-2026-11-07",
+      "sha": "4e99b96dcee8931fa211e926e9a1449089e8bb38"
+    },
+    {
+      "name": "work/claude-mega-m04-2026-11-07",
+      "sha": "4d2ecb9c0f7cce9736019733d99eb248eb377865"
+    },
+    {
+      "name": "work/claude-mega-m04-wave2-2026-11-07",
+      "sha": "109b0ec7a2b67d3ba93d8f3d507e3c52559a9468"
+    },
+    {
+      "name": "work/claude-mega-m05-2026-11-07",
+      "sha": "7c5c899fcc733c455e7ffa2df9e5bbcc71f2f9c4"
+    },
+    {
+      "name": "work/claude-mega-m06-2026-11-07",
+      "sha": "2307290e1087a336744364c5963e3127d7801fa1"
+    },
+    {
+      "name": "work/claude-mega-m07-2026-11-07",
+      "sha": "ceeb0b048a1e9b3de05ba261e7b4fa4092ea7b47"
+    },
+    {
+      "name": "work/claude-mega-m08-2026-11-07",
+      "sha": "af3afc73f2b6434ca5bc45618cab238b57258bea"
+    },
+    {
+      "name": "work/claude-mega-m09-2026-11-07",
+      "sha": "8ab57a8e36ead31f5d6f71cf946a15e4a3fc0255"
+    },
+    {
+      "name": "work/claude-mega-m10-2026-11-07",
+      "sha": "70e2775987003c02001e465bb6dbc9cce0327089"
+    },
+    {
+      "name": "work/claude-mega-m11-2026-11-07",
+      "sha": "c3aa4852d77d56ae251d27a391dd0441d52b66c1"
+    },
+    {
+      "name": "work/claude-mega-m12-2026-11-07",
+      "sha": "6e367334dda7beadaff73b37f4c3212be73b31a8"
+    },
+    {
+      "name": "work/claude-mega-m13-2026-11-07",
+      "sha": "12b317e3ade63e6b62c61c6bb9350e418134f674"
+    },
+    {
+      "name": "work/claude-mega-m14-2026-11-07",
+      "sha": "7e641d7f29a9cea218341db254f8612abce34f4e"
+    },
+    {
+      "name": "work/claude-mega-m15-2026-11-07",
+      "sha": "9224eb220540551b8af67dbd6ec5f92a9d54e756"
+    },
+    {
+      "name": "work/claude-mega-m16-2026-11-07",
+      "sha": "ffba97aecbb106579e6e5da8e714c2802208a201"
+    },
+    {
+      "name": "work/claude-mega-m16-wave2-2026-11-07",
+      "sha": "97815b41920cf20797671645055387372207ac83"
+    },
+    {
+      "name": "work/claude-mega-m17-2026-11-07",
+      "sha": "32fd31176c5e2664688e54bde57b026e5b2d253e"
+    },
+    {
+      "name": "work/claude-mega-m18-2026-11-07",
+      "sha": "329087b143010da3fe6ec7b9ba997d005dd658de"
+    },
+    {
+      "name": "work/claude-mega-m19-2026-11-07",
+      "sha": "6a4ca9fb6bdf6694b5d82612ce13a8c0227ccd73"
+    },
+    {
+      "name": "work/claude-mega-m20-2026-11-07",
+      "sha": "f792f111a51c22d96d7f733f9f687f1d2ccabf64"
+    },
+    {
+      "name": "work/claude-mega-m36-2026-11-07",
+      "sha": "361a6aff4376cb1032495408f7632f0c03847a06"
+    },
+    {
+      "name": "work/claude-outbox-dispatcher-2026-11-08",
+      "sha": "342a13003be2ce5ed739155c4f43bc25284ec795"
+    },
+    {
+      "name": "work/claude-web-m01-m04-2026-11-08",
+      "sha": "d76f7e3b24deb32bd36d0af0a37d97cef3934306"
+    },
+    {
+      "name": "work/clinical-encounter-documentation-v060",
+      "sha": "492000765aebfe602fbcfc49fa885f71601be524"
+    },
+    {
+      "name": "work/clinical-http-integration-v061",
+      "sha": "ddc924a3911ead1de2a786f88b22e3398752ecbf"
+    },
+    {
+      "name": "work/clinical-identity-triage-read-integrations-2026-11-05",
+      "sha": "1b702e4fbd39c7efac579360fd916b8f009c13a9"
+    },
+    {
+      "name": "work/codex-m24-payroll-policy-boundary-2026-11-08",
+      "sha": "34f0bfa3e25e9b2ced44e1a7be3568ae69ec98ed"
+    },
+    {
+      "name": "work/codex-m28-production-analytics-2026-11-08",
+      "sha": "3ea01d62158a4231340201ff5f986c30ac1d3081"
+    },
+    {
+      "name": "work/hospital-document-library-2026-11-05",
+      "sha": "d962a50af0863e9766519bdd28704916468fd037"
+    },
+    {
+      "name": "work/hospital-document-templates-2026-11-05",
+      "sha": "17a6406253eb769544fd97949aa8edad99f91fb5"
+    },
+    {
+      "name": "work/hospital-documents-unified-2026-11-05",
+      "sha": "46e335af606ae35603839926c5fd23b3250bce67"
+    },
+    {
+      "name": "work/integration-claude-mega600-source-consolidation-2026-11-07",
+      "sha": "c626f3a0615fdade23c08086a2fbce69ece360e3"
+    },
+    {
+      "name": "work/integration-full-spec-execution-policy-2026-11-08",
+      "sha": "a671abe317ac8f01f6bd59cdabdc6e0264b186d4"
+    },
+    {
+      "name": "work/integration-m03-triage-java25-ci-2026-11-07",
+      "sha": "c4698afa935ddf4c466ddbe6c21b49f184f6f36a"
+    },
+    {
+      "name": "work/integration-operations-dto-parity-2026-11-08",
+      "sha": "5b8fe6c247245a0d88825151143493dfc8bac063"
+    },
+    {
+      "name": "work/integration-operations-openapi-parity-2026-11-07",
+      "sha": "28a5892f3223dcb4a092e0a6df66eab551bdf048"
+    },
+    {
+      "name": "work/latest-stable-stack-governance-2026-11-06",
+      "sha": "462afed691d632d2b2be25c815d1f61459dbcc97"
+    },
+    {
+      "name": "work/longitudinal-inbox-admission-v067",
+      "sha": "b0a1495462f76cc97c57201006bd58ee5e7a1600"
+    },
+    {
+      "name": "work/longitudinal-inbox-integration-v065",
+      "sha": "b61c71403428509665b32a5d8db5f0b2e0a172f3"
+    },
+    {
+      "name": "work/longitudinal-inbox-operations-v066",
+      "sha": "002e1fa99b4efa5d867d9c090dfcd3f3b72f0b25"
+    },
+    {
+      "name": "work/longitudinal-inbox-v064",
+      "sha": "6f2711e4f230c97ff9637211e063c0c4c33c95af"
+    },
+    {
+      "name": "work/longitudinal-outbox-v063",
+      "sha": "3caa48e16239907f45374db01f7ade5f4aa98908"
+    },
+    {
+      "name": "work/longitudinal-secure-persistence-v062",
+      "sha": "3fe8289829946a531f6e398a3a8e229d3c8882a7"
+    },
+    {
+      "name": "work/m04-m06-read-operations-consolidation-2026-11-05",
+      "sha": "31ddc403d92046ab94326e649c150c94ecc26a63"
+    },
+    {
+      "name": "work/operations-seven-module-service-2026-11-06",
+      "sha": "4ab24efb9eb159732ebe7d339831a2a1cddb69e9"
+    },
+    {
+      "name": "work/ops001-shared-auth-patient-read-2026-11-06",
+      "sha": "f2226ab48f941a88657664b2daa413d06001c54c"
+    },
+    {
+      "name": "work/p03-audited-authorization-hardening-2026-11-05",
+      "sha": "cfd298616f5e4d54d449f91d9aa884af6b7e0274"
+    },
+    {
+      "name": "work/p03-authoritative-staff-grants-2026-11-05",
+      "sha": "9a5b1ec67e6991b4ebb0c26e0436b8b5bb1ead43"
+    },
+    {
+      "name": "work/p03-b0052-runtime-recovery-2026-11-06",
+      "sha": "e975629d46c6bd5f0931e6e86c63521b97cb7c4b"
+    },
+    {
+      "name": "work/p03-b0054-b0063-deployment-guards-2026-11-06",
+      "sha": "36e0186d0305e5432f9baba3ba30ea3504024b6c"
+    },
+    {
+      "name": "work/p03-b0064-b0093-identity-route-engineering-2026-11-06",
+      "sha": "0fb7beccd89f1e2421144c7827d48453fb0a6ad7"
+    },
+    {
+      "name": "work/p03-b0094-b0123-runtime-build-2026-11-06",
+      "sha": "e143745a9025ddb0f37d982f7e3e47f3e429346a"
+    },
+    {
+      "name": "work/p03-b0124-b0153-contract-guard-engineering-2026-11-06",
+      "sha": "c89b23a3826998fbf45cf79d93bf66d3229d3d2c"
+    },
+    {
+      "name": "work/p03-oidc-assertion-verifier-2026-11-05",
+      "sha": "da4f596b263d5ed96280bcb709dbdd84969482be"
+    },
+    {
+      "name": "work/p03-oidc-one-time-replay-2026-11-05",
+      "sha": "c638e686bf403e5270d4b708fa34c49e21a6bf03"
+    },
+    {
+      "name": "work/p03-oidc-replay-postgres-integration-2026-11-05",
+      "sha": "499f25cab50bc8d6338e73061e757b4a5ecdf49d"
+    },
+    {
+      "name": "work/postmerge-reconciliation-gates-2026-11-07",
+      "sha": "f1ded5b6d80c75ae9f59e56a91f7dfd5edce927b"
+    },
+    {
+      "name": "work/real-clinical-screens-first-slice-2026-11-05",
+      "sha": "524bedef6bd6f33bead75524207c6c3f7433aee8"
+    },
+    {
+      "name": "work/real-next-expo-build-corrections-2026-11-05",
+      "sha": "45a158660e5473597654f89664e394cbf2ac1ab9"
+    },
+    {
+      "name": "work/reproducible-npm-lock-candidate-2026-11-05",
+      "sha": "a18a322ba4e7d2b5a0194ca6a0a2d174b8b85420"
+    },
+    {
+      "name": "work/seven-operations-real-workflows-2026-11-06",
+      "sha": "e14f589c449e6c65520db36dd1fe620ee71b3b0f"
+    },
+    {
+      "name": "work/triage-safe-command-recovery-v059",
+      "sha": "abd2c64646087a36477f6a55bc1f988ef5552f99"
+    },
+    {
+      "name": "work/triage-scoped-workflows-v058",
+      "sha": "b7aeba143f4da105ce8c728faffdbeda160f4d63"
+    },
+    {
+      "name": "work/ui-all-261-specific-2026-11-05",
+      "sha": "07fcc169e7fdcf152c757c7d09c79fd962ea8b79"
+    },
+    {
+      "name": "work/ui-controls-coverage-2026-11-05",
+      "sha": "ebe15a605dfd792c0acf05e66f8b05320cd7bf5d"
+    },
+    {
+      "name": "work/ui-identity-registration-2026-11-05",
+      "sha": "1f8b092bd5df8a7e8d315c9a74c5f555e127894d"
+    },
+    {
+      "name": "work/w10-m24-shift-authority-feed-2026-11-08",
+      "sha": "b715f3599a7c60b8d77e167e2ab65e08e2d598d3"
+    }
+  ]
+}

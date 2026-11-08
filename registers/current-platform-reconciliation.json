@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:22:10+00:00",
-  "mainShaInspected": "64e1f19a4edfeb48629a9026b132998183581d5f",
+  "generatedAtUtc": "2026-11-08T03:50:44+00:00",
+  "mainShaInspected": "eb4f99ae15ec1c7fda53d0d944673f25d34e32af",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 14
   },
   "activeWork": {
     "claude": {
@@ -225,15 +225,129 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 179,
+      "title": "M16 referrals: scoped detail, status-filtered worklist, readable reasons",
+      "head": "89078a61547c5a4c692fbb491fbc091a8b9a4809",
+      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 184,
+      "title": "M19 billing: source recovery refresh and requirements mapping (docs only, not completion)",
+      "head": "a2087f4abd574737e510d8fb8545cbf8592e79e2",
+      "branch": "work/claude3-m19-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 185,
+      "title": "M32: retention policies, legal holds, erasure request workflow",
+      "head": "fe8a684b6da2e3663520e997e3cde15957aab891",
+      "branch": "work/claude3-m32-retention-erasure-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 188,
+      "title": "M23: safety recall / out-of-service holds (V030)",
+      "head": "fdf4f0c7e555f69c9e88a54390458df5192690b5",
+      "branch": "work/w9-m23-safety-holds-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 189,
+      "title": "Protect all 140 historical branch heads with complete file-diff evidence",
+      "head": "116ca712742eee8bc878fdf49e99ef5a19ac18f3",
+      "branch": "audit/all-remote-branch-unique-content-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 190,
+      "title": "feat(m02): scheduling production extensions (W2)",
+      "head": "3ec0e9bb44cbeebff647b7d2af732efe5e5eb744",
+      "branch": "w2-m02-scheduling",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 191,
+      "title": "M18: source recovery dossier (Issue #71; docs only, not module completion)",
+      "head": "4d65b8d4230b81a7ce083d4117b39ece97f7737b",
+      "branch": "work/claude3-m18-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 192,
+      "title": "M17: source recovery dossier refresh (docs only, not completion)",
+      "head": "efbdd00642c639994f383fef9cd1ee5d17cff73c",
+      "branch": "work/claude3-m17-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 193,
+      "title": "docs(m01): fail-closed identity extension specs",
+      "head": "89c7fa6fb726e4e0809969ed15d4e34bde96358d",
+      "branch": "w1b/m01-identity-extensions",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 194,
+      "title": "M35: event-type registry, fail-closed delivery attempts, dead letters",
+      "head": "476b37934578e26f3017aea638514983442a5aa7",
+      "branch": "work/claude3-m35-interop-hardening-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 195,
+      "title": "test(m01): pin M01 printables as sample-only with no QR",
+      "head": "4b91e358ee67428c14cd6c3feb45d70cf0fc8103",
+      "branch": "w1b/m01-doc-catalog-verify",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 196,
+      "title": "M30: governed package retirement + fail-safe formulary withdrawal",
+      "head": "5f5116e728748b6aa06e1491f0fd0f9d77c44f07",
+      "branch": "work/claude3-m30-content-governance-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 197,
+      "title": "audit tool: allow reserved migration ranges (focused test + CI step)",
+      "head": "049f95b96773808b477706e5eda2e94495c9aac8",
+      "branch": "work/w5-audit-tool-reserved-ranges-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 198,
+      "title": "M28 Analytics: governed configurable suppression policy",
+      "head": "1c70228d56b297aa0959a57dfa94321e30657d10",
+      "branch": "work/claude3-m28-analytics-suppression-2026-11-08",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -284,10 +398,14 @@
     },
     {
       "id": "M05",
-      "codeSignals": 2,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
-        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql"
+        "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
+        "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
+        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R045__m05_attachment_references_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -615,11 +733,12 @@
     },
     {
       "id": "M34",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
-        "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql"
+        "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
+        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",

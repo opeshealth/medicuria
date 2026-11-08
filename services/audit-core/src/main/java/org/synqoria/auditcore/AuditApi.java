@@ -69,6 +69,24 @@ public class AuditApi{
  public ResponseEntity<Map<String,Object>> manifest(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
   return ok(store.manifest(actor(jwt),id));
  }
+ @GetMapping("/subjects/{id}/provenance")
+ public ResponseEntity<List<Map<String,Object>>> provenance(@AuthenticationPrincipal Jwt jwt,
+    @PathVariable UUID id,@RequestParam(defaultValue="25")int limit){
+  return ok(store.provenance(actor(jwt),id,limit));
+ }
+ public record RescindBody(String reason){}
+ @PostMapping("/retention/holds")
+ public ResponseEntity<Object> placeHold(@AuthenticationPrincipal Jwt jwt,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,
+    @RequestBody PlaceHold body){
+  return reply(store.placeHold(actor(jwt),key(key),body));
+ }
+ @PostMapping("/retention/holds/{id}/rescind")
+ public ResponseEntity<Object> rescindHold(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+    @RequestHeader(value="Idempotency-Key",required=false)String key,
+    @RequestBody RescindBody body){
+  return reply(store.rescindHold(actor(jwt),key(key),id,body==null?null:body.reason()));
+ }
  @GetMapping("/retention/holds")
  public ResponseEntity<List<Map<String,Object>>> holds(@AuthenticationPrincipal Jwt jwt,
     @RequestParam(defaultValue="25")int limit){

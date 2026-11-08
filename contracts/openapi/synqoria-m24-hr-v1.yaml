@@ -796,6 +796,30 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Decision'
+  /shift-authority:
+    get:
+      operationId: shiftAuthority
+      summary: Shift authority
+      description: Requires `m24:shift_authority_read`.
+      parameters:
+      - name: horizonMinutes
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 60
+      x-permission: m24:shift_authority_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /rosters/{id}/revise:
     post:
       operationId: rosterRevise
@@ -2253,6 +2277,7 @@ x-permissions:
   - m24:roster_review
   - m24:rules_approve
   - m24:rules_manage
+  - m24:shift_authority_read
   - m24:staff_approve
   - m24:staff_manage
   - m24:staff_read

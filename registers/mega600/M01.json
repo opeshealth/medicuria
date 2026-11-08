@@ -136,12 +136,12 @@
    "id": "M01-13",
    "title": "Independently reviewed duplicate-candidate queues, never automatic merge",
    "status": "partial",
-   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); the index population service and a review queue API are not implemented",
+   "rationale": "a scoped duplicate-candidate lookup over the keyed-HMAC index exists and is PG-tested (other facility sees nothing); a keyed-HMAC (name+date of birth, NFKD-normalised) index population service (PatientLookupIndexer, separate synqoria_lookup_indexer role via R030, key-gated fail closed) and a reviewer-only GET /patients/{id}/duplicate-candidates queue are PG-tested (scope, authority, stale-token replacement, runtime role cannot write the index); the HTTP route for the indexer, key custody/rotation, a UI queue screen and any retention decision remain open",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/registration/PatientIdentityJdbc.java",
     "services/clinical-core/src/it/java/org/synqoria/registration/PatientIdentityPgIntegrationTest.java"
    ],
-   "remaining": "index population service and review queue API"
+   "remaining": "indexer trigger/scheduling and key custody, review queue UI, retention decision"
   },
   {
    "id": "M01-14",

@@ -51,6 +51,7 @@ class AuditPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V001__m34_audit_provenance_evidence.sql")));
    s.execute(Files.readString(Path.of("db","migration","V002__m34_attested_envelope_and_chain_guards.sql")));
    s.execute(Files.readString(Path.of("db","migration","V003__m34_evidence_admission_integrity.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V004__m34_legal_hold_placement.sql")));
   }
   var runtime=ds("synqoria_audit_runtime","m34-ci-only");
   store=new AuditStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -202,4 +203,44 @@ class AuditPgIntegrationTest {
   assertEquals(Boolean.TRUE,store.verify(timeline,stream).get("verified"));
  }
 
+ @Test void subjectProvenanceAndRuntimeLegalHoldLifecycle(){
+  UUID stream=key();accepted(event(stream,1));accepted(event(stream,2));
+  assertEquals(2,store.provenance(search,SUBJECT,10).size());
+  assertTrue(store.provenance(search,key(),10).isEmpty());
+  assertTrue(store.provenance(new Actor(INGESTOR,CELL,UUID.randomUUID(),Set.of("m34:search")),SUBJECT,10).isEmpty());
+  assertEquals("permission_denied",assertThrows(Problem.class,()->store.provenance(read,SUBJECT,10)).code());
+  var placer=actor(INGESTOR,"m34:hold_place");var rescinder=actor(REVIEWER,"m34:hold_rescind");
+  var hold=new PlaceHold(stream,"LITIGATION","COURT-ORDER-REF-1");
+  UUID cmd=key();
+  var placed=store.placeHold(placer,cmd,hold);
+  assertEquals(id(placed),id(store.placeHold(placer,cmd,hold)));
+  assertEquals("not_found",assertThrows(Problem.class,()->
+   store.placeHold(placer,key(),new PlaceHold(key(),"LITIGATION","COURT-ORDER-REF-1"))).code());
+  var req=store.requestRetention(requestRetention,key(),new RetentionReview(stream,"COUNTRY_POLICY","SCHEDULED_ELIGIBILITY"));
+  assertEquals("active_legal_hold",assertThrows(Problem.class,()->
+   store.reviewRetention(reviewRetention,key(),id(req),new Decision(1,true,"APPROVED"))).code());
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->
+   store.rescindHold(actor(INGESTOR,"m34:hold_rescind"),key(),id(placed),"RELEASED")).code());
+  assertEquals("RESCINDED",body(store.rescindHold(rescinder,key(),id(placed),"RELEASED")).get("status"));
+  assertEquals("invalid_transition",assertThrows(Problem.class,()->
+   store.rescindHold(rescinder,key(),id(placed),"RELEASED")).code());
+  assertEquals("APPROVED",body(store.reviewRetention(reviewRetention,key(),id(req),new Decision(1,true,"APPROVED"))).get("status"));
+  assertThrows(DataAccessException.class,()->new JdbcTemplate(ds("synqoria_audit_runtime","m34-ci-only")).update(
+   "UPDATE synqoria_audit.retention_holds SET reason='X' WHERE hold_id=?",id(placed)));
+  assertEquals(admin.queryForObject("SELECT count(*) FROM synqoria_audit.audit_actions",Integer.class),
+   admin.queryForObject("SELECT count(*) FROM synqoria_audit.outbox",Integer.class));
+ }
+ @Test void tamperedHistoryIsDetectedByVerifyAndBlocksExportApproval(){
+  UUID stream=key();accepted(event(stream,1));accepted(event(stream,2));
+  var r=store.requestExport(request,key(),new ExportRequest(stream,"AUDIT_REVIEW","REGULATOR",
+   1,2,Instant.now().plusSeconds(3600)));
+  admin.execute("ALTER TABLE synqoria_audit.evidence_events DISABLE TRIGGER evidence_events_immutable");
+  try{
+   admin.update("UPDATE synqoria_audit.evidence_events SET action='REWRITTEN' WHERE stream_id=? AND sequence=1",stream);
+  }finally{admin.execute("ALTER TABLE synqoria_audit.evidence_events ENABLE TRIGGER evidence_events_immutable");}
+  var v=store.verify(timeline,stream);
+  assertEquals(Boolean.FALSE,v.get("verified"));assertEquals("CHAIN_MISMATCH",v.get("reason"));
+  assertEquals("audit_chain_invalid",assertThrows(Problem.class,()->
+   store.reviewExport(review,key(),id(r),new Decision(1,true,"AUTHORIZED"))).code());
+ }
 }

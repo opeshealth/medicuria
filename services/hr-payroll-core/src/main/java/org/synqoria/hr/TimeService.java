@@ -228,6 +228,28 @@ public class TimeService {
    return new Reply(200,roster(id));
   });
  }
+ /**
+  * Shift-authority feed. A person has shift authority ONLY while: the roster is PUBLISHED (independently reviewed), the staff record is
+  * ACTIVE with an opaque P03 user_ref, an approved leave does not cover the shift day, and any overtime shift is independently authorised.
+  * It carries NO permissions: privileges stay with P03 and the consumer intersects them. Time is the server clock, never a request field.
+  * CONFIDENTIAL staff are invisible without the confidential grant (fail closed: absence means no authority).
+  */
+ public Map<String,Object> shiftAuthority(Actor a,int horizonMinutes){
+  a.require(Perm.SHIFT_AUTHORITY_READ);
+  if(horizonMinutes<1||horizonMinutes>1440)throw new Violation("invalid_pagination");
+  java.time.Instant now=db.clock.instant();
+  return db.scoped(a,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,r.period_start,s.starts_at,s.ends_at "+
+    "FROM synqoria_hr.roster_shifts s JOIN synqoria_hr.rosters r ON r.id=s.roster_id JOIN synqoria_hr.staff st ON st.id=s.staff_id "+
+    "WHERE r.status='PUBLISHED' AND st.status='ACTIVE' AND st.user_ref IS NOT NULL AND s.ends_at>? AND s.starts_at<? "+
+    "AND (NOT s.overtime OR s.overtime_authorized_by IS NOT NULL) "+
+    "AND NOT EXISTS(SELECT 1 FROM synqoria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' "+
+    "AND l.from_date<=(s.starts_at AT TIME ZONE ?)::date AND l.to_date>=(s.starts_at AT TIME ZONE ?)::date) "+
+    "ORDER BY st.user_ref,s.starts_at",
+    java.sql.Timestamp.from(now),java.sql.Timestamp.from(now.plusSeconds(horizonMinutes*60L)),db.zone.getId(),db.zone.getId());
+   return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,"shifts",rows);
+  });
+ }
  public Map<String,Object> getRoster(Actor a,UUID id){
   a.require(Perm.ROSTER_READ);
   return db.scoped(a,()->{
