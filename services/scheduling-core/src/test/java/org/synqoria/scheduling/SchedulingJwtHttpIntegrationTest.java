@@ -148,4 +148,47 @@ class SchedulingJwtHttpIntegrationTest{
   assertTrue(forged.statusCode()==400||forged.statusCode()==201,"unknown body fields are ignored or refused, never used as scope: "+forged.statusCode());
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_schedule.resources WHERE facility_id<>?",Long.class,FAC),"scope always came from the token");
  }
+
+ @Test void productionExtensionEndpointsEnforceEachPermissionAndFailClosedPortsAnswer503()throws Exception{
+  String base="/api/v1/scheduling";
+  String zone="{\"timeZone\":\"America/Toronto\"}";
+  assertEquals(403,call("POST",base+"/facility/settings",good("m02:read"),zone).statusCode(),"read does not configure the facility");
+  assertEquals(401,call("POST",base+"/facility/settings",null,zone).statusCode());
+  var set=call("POST",base+"/facility/settings",good("m02:facility_settings"),zone);assertEquals(201,set.statusCode(),set.body());
+  var got=call("GET",base+"/facility/settings",good("m02:read"),null);assertEquals(200,got.statusCode());assertTrue(got.body().contains("America/Toronto"));
+  assertEquals(403,call("GET",base+"/facility/settings",good("m02:book"),null).statusCode());
+  var res=call("POST",base+"/resources",good("m02:resource_write"),resourceBody());String resource=id(res);
+  String rule="{\"resourceId\":\""+resource+"\",\"localStart\":\"09:00\",\"durationMinutes\":30,\"daysOfWeek\":[1,2,3,4,5,6,7],\"validFrom\":\""+java.time.LocalDate.now().plusDays(2)+"\",\"validUntil\":\""+java.time.LocalDate.now().plusDays(4)+"\"}";
+  assertEquals(403,call("POST",base+"/recurrence-rules",good("m02:read"),rule).statusCode());
+  var expanded=call("POST",base+"/recurrence-rules",good("m02:slot_publish"),rule);assertEquals(201,expanded.statusCode(),expanded.body());
+  assertTrue(expanded.body().contains("\"slotsCreated\":3"),expanded.body());
+  assertEquals(422,call("POST",base+"/recurrence-rules",good("m02:slot_publish"),rule.replace("09:00","99:99")).statusCode());
+  String shift="{\"resourceId\":\""+resource+"\",\"staffRef\":\""+UUID.randomUUID()+"\",\"startsAt\":\""+Instant.now().plusSeconds(60)+"\",\"endsAt\":\""+Instant.now().plusSeconds(3600)+"\",\"qualifications\":[\"RN\"],\"source\":\"hr.roster\",\"sourceEventId\":\""+UUID.randomUUID()+"\"}";
+  assertEquals(403,call("POST",base+"/roster/shifts",good("m02:book","m02:read"),shift).statusCode(),"only the roster feed grant ingests");
+  assertEquals(201,call("POST",base+"/roster/shifts",good("m02:roster_ingest"),shift).statusCode());
+  var listed=call("GET",base+"/roster/shifts?resourceId="+resource+"&from="+Instant.now()+"&to="+Instant.now().plusSeconds(86400),good("m02:read"),null);
+  assertEquals(200,listed.statusCode(),listed.body());assertTrue(listed.body().contains("hr.roster"));
+  var slot=call("POST",base+"/slots",good("m02:slot_publish"),slotBody(resource,7200));assertEquals(201,slot.statusCode(),slot.body());
+  UUID proof=proof();
+  String booking="{\"patientRef\":\""+PATIENT+"\",\"proofId\":\""+proof+"\",\"slotId\":\""+id(slot)+"\"}";
+  var proxied=booking.replace("}",",\"proxyRef\":\""+UUID.randomUUID()+"\"}");
+  var refused=call("POST",base+"/appointments",good("m02:book"),proxied);
+  assertEquals(503,refused.statusCode(),refused.body());assertTrue(refused.body().contains("proxy_consent_unavailable"));
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_schedule.appointments",Long.class));
+  var appt=call("POST",base+"/appointments",good("m02:book"),booking);assertEquals(201,appt.statusCode(),appt.body());
+  String a=id(appt);
+  var plain=call("GET",base+"/appointments",good("m02:read"),null);
+  assertEquals(200,plain.statusCode());assertFalse(plain.body().contains(PATIENT.toString()),"default projection hides the patient reference");
+  var privileged=call("GET",base+"/appointments/page?limit=5",good("m02:read","m02:read_patient"),null);
+  assertEquals(200,privileged.statusCode());assertTrue(privileged.body().contains(PATIENT.toString()));
+  assertEquals(403,call("POST",base+"/appointments/"+a+"/override",good("m02:book"),"{\"reasonCode\":\"CLINICAL_URGENCY\",\"expectedVersion\":1}").statusCode());
+  var override=call("POST",base+"/appointments/"+a+"/override",good("m02:override_request"),"{\"reasonCode\":\"CLINICAL_URGENCY\",\"expectedVersion\":1}");
+  assertEquals(503,override.statusCode(),override.body());assertTrue(override.body().contains("override_governance_unavailable"));
+  assertEquals(409,call("POST",base+"/appointments/"+a+"/reminders",good("m02:remind"),"{}").statusCode(),"not confirmed yet");
+  assertEquals(200,call("POST",base+"/appointments/"+a+"/confirm",good("m02:confirm"),"{\"expectedVersion\":1}").statusCode());
+  var reminder=call("POST",base+"/appointments/"+a+"/reminders",good("m02:remind"),"{}");
+  assertEquals(503,reminder.statusCode(),reminder.body());assertTrue(reminder.body().contains("reminder_channel_unavailable"));
+  assertEquals(403,call("POST",base+"/appointments/"+a+"/reminders",good("m02:book"),"{}").statusCode());
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_schedule.audit_events WHERE action IN('OVERRIDE_AUTHORIZED','REMINDER_REQUESTED')",Long.class));
+ }
 }

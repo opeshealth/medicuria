@@ -45,11 +45,16 @@ public class NotificationConfig {
  }
  @Bean NotificationDeliveryService notificationDeliveryService(OperationsStore store,JdbcTemplate jdbc,
   OperationsConnectorService connector,NotificationDispatcher dispatcher,NotificationRetryPolicy retry,
-  NotificationRateLimiter limiter,JsonMapper json,
+  NotificationRateLimiter limiter,JsonMapper json,RecipientDirectory directory,
   @Value("${synqoria.ops.notify.provider-per-minute:120}")int provider,
   @Value("${synqoria.ops.notify.tenant-per-minute:300}")int tenant,
   @Value("${synqoria.ops.notify.recipient-per-minute:6}")int recipient){
   return new NotificationDeliveryService(store,jdbc,connector,dispatcher,retry,limiter,json,Clock.systemUTC(),
-   provider,tenant,recipient);
+   provider,tenant,recipient,directory);
+ }
+ /** Staff via the workforce roster; patients via the M01 contact seam, which stays fail-closed until M01 exposes a contract. */
+ @Bean RecipientDirectory.PatientContactResolver patientContactResolver(){return RecipientDirectory.PatientContactResolver.FAIL_CLOSED;}
+ @Bean RecipientDirectory recipientDirectory(JdbcTemplate jdbc,RecipientDirectory.PatientContactResolver patients){
+  return new RecipientDirectory.Scoped(jdbc,patients);
  }
 }

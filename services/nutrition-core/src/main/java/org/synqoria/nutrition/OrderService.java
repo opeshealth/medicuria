@@ -37,7 +37,8 @@ public class OrderService {
    if(r.patientLabel()==null||r.patientLabel().isBlank()||r.patientLabel().length()>120||r.identityVersion()<1)
     throw new Violation("invalid_patient_context");
    if(!consume(a,r.sourceEventId(),"PATIENT_CONTEXT"))return new Reply(200,m("status","already_applied"));
-   List<Map<String,Object>> cur=db.rows("SELECT identity_version FROM synqoria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient);
+   List<Map<String,Object>> cur=db.rows("SELECT identity_version,ward_code,bed_code FROM synqoria_nutrition.patient_context WHERE patient_ref=? FOR UPDATE",patient);
+   boolean moved=!cur.isEmpty()&&!(Objects.equals(r.wardCode(),cur.getFirst().get("wardCode"))&&Objects.equals(r.bedCode(),cur.getFirst().get("bedCode")));
    if(cur.isEmpty())
     db.jdbc.update("INSERT INTO synqoria_nutrition.patient_context(cell_id,facility_id,patient_ref,patient_label,ward_code,bed_code,"+
      "admitted,identity_version,verified_at,source_event_id) VALUES (?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),patient,
@@ -48,6 +49,8 @@ public class OrderService {
      "verified_at=?,source_event_id=?,updated_at=clock_timestamp() WHERE patient_ref=?",r.patientLabel(),r.wardCode(),r.bedCode(),
      r.admitted(),r.identityVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),patient);
    }
+   db.audit(a,cmd,"PATIENT_CONTEXT",patient,"FEED_APPLIED",null,r.admitted()?"ADMITTED":"NOT_ADMITTED",r.identityVersion(),
+    m("sourceEventId",r.sourceEventId().toString(),"locationChanged",moved));
    return new Reply(200,m("status","applied","identityVersion",r.identityVersion()));
   });
  }
@@ -72,6 +75,8 @@ public class OrderService {
      "source_event_id=?,updated_at=clock_timestamp() WHERE patient_ref=?",arr,codes.isEmpty(),r.sourceVersion(),Timestamp(r.verifiedAt()),
      r.sourceEventId(),patient);
    }
+   db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"FEED_APPLIED",null,codes.isEmpty()?"NO_KNOWN":"LISTED",r.sourceVersion(),
+    m("sourceEventId",r.sourceEventId().toString(),"allergenCount",codes.size()));
    return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
   });
  }
@@ -99,6 +104,7 @@ public class OrderService {
      "verified_at=?,source_event_id=?,updated_at=clock_timestamp() WHERE instruction_ref=?",r.status(),r.reasonCode(),Timestamp(r.startsAt()),
      r.endsAt()==null?null:Timestamp(r.endsAt()),r.sourceVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),instruction);
    }
+   db.audit(a,cmd,"FASTING",instruction,"FEED_APPLIED",null,r.status(),r.sourceVersion(),m("sourceEventId",r.sourceEventId().toString()));
    return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
   });
  }

@@ -69,11 +69,15 @@ public class Platform {
     throw new IllegalStateException("nutrition_oidc_not_configured");
    JwtDecoder delegate=JwtDecoders.fromIssuerLocation(issuer);
    if(!(delegate instanceof NimbusJwtDecoder d))throw new IllegalStateException("nutrition_oidc_decoder_unavailable");
+   d.setJwtValidator(validator(issuer,audience));
+   return d;
+  }
+  /** The exact production validation (issuer, expiry/not-before, audience); shared so tests exercise the real rules with real signatures. */
+  public static OAuth2TokenValidator<Jwt> validator(String issuer,String audience){
    OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
     ?OAuth2TokenValidatorResult.success()
     :OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","invalid_audience",null));
-   d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));
-   return d;
+   return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud);
   }
  }
 

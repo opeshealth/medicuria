@@ -74,7 +74,8 @@ public class PrivacyPlatform {
     case "permission_denied","grant_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
     case "stale_version","idempotency_collision","invalid_transition","consent_not_active",
-      "authority_evidence_required","privacy_proof_revoked"->HttpStatus.CONFLICT;
+      "authority_evidence_required","privacy_proof_revoked","legal_hold_active",
+      "retention_period_running","retention_policy_required"->HttpStatus.CONFLICT;
     case "db_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };

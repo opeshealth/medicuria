@@ -1,0 +1,98 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 88,
+  "end": 96,
+  "results": [
+    {
+      "branch": "work/claude-mega-m16-wave2-2026-11-07",
+      "sha": "97815b41920cf20797671645055387372207ac83",
+      "ahead": 3,
+      "behind": 117,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/m16-referrals-pg18.yml",
+          "status": "modified",
+          "branchBlob": "48847960fecdbed82b2c6744cfd41966ab6fb032",
+          "mainBlob": "92a9292f6cdaf0e2327f38614e02d4ec185c2437"
+        },
+        {
+          "path": "registers/mega600/M16.json",
+          "status": "modified",
+          "branchBlob": "f07598185626c16793cdfafd979289835f1c7832",
+          "mainBlob": "ee9efcf3f4ddb3bd106e82c6a08ab9a5ec5b19b2"
+        },
+        {
+          "path": "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApplication.java",
+          "status": "modified",
+          "branchBlob": "165298c493ec84f7ce8f652dc0504b5b7dbf6a3d",
+          "mainBlob": "774edc7dd27993da9150346bbb3ae262e745822d"
+        }
+      ],
+      "identicalCount": 12
+    },
+    {
+      "branch": "work/claude-mega-m17-2026-11-07",
+      "sha": "32fd31176c5e2664688e54bde57b026e5b2d253e",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m18-2026-11-07",
+      "sha": "329087b143010da3fe6ec7b9ba997d005dd658de",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m19-2026-11-07",
+      "sha": "6a4ca9fb6bdf6694b5d82612ce13a8c0227ccd73",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m20-2026-11-07",
+      "sha": "f792f111a51c22d96d7f733f9f687f1d2ccabf64",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-mega-m36-2026-11-07",
+      "sha": "361a6aff4376cb1032495408f7632f0c03847a06",
+      "ahead": 1,
+      "behind": 180,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 6
+    },
+    {
+      "branch": "work/claude-outbox-dispatcher-2026-11-08",
+      "sha": "342a13003be2ce5ed739155c4f43bc25284ec795",
+      "ahead": 0,
+      "behind": 110,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-web-m01-m04-2026-11-08",
+      "sha": "d76f7e3b24deb32bd36d0af0a37d97cef3934306",
+      "ahead": 1,
+      "behind": 111,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

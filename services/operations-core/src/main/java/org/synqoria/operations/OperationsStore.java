@@ -359,7 +359,7 @@ public final class OperationsStore {
      "state,assigned_at,ended_at FROM synqoria_operations.transport_assignments "+
      "WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),id);
     case "M29" -> jdbc.queryForList("SELECT config_key,schema_version,item_version,"+
-     "content_digest,published_by,published_at,superseded_at "+
+     "content_digest,published_by,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at "+
      "FROM synqoria_operations.facility_publications WHERE cell_id=? AND facility_id=? AND item_id=? "+
      "ORDER BY item_version DESC LIMIT 50",actor.cell(),actor.facility(),id);
     case "M31" -> jdbc.queryForList("SELECT document_version,disposition,content_digest,"+

@@ -22,7 +22,65 @@ public class MetricService {
  public record MetricRequest(String metricKey,String nameEn,String nameFr,String domain,String unit,Map<String,Object> definition,int minCell,LocalDate effectiveFrom){}
  public record Decision(long expectedVersion,boolean approve,String note){}
  public record ComputeRequest(LocalDate periodStart,LocalDate periodEnd){}
- public static final int MIN_FACILITIES=3;
+ public static final int MIN_FACILITIES=Domain.DEFAULT_MIN_FACILITIES;
+ public record PolicyRequest(String domain,int minCellFloor,int minFacilities,String governanceRef){}
+ public record PolicyDecision(long expectedVersion,boolean approve,String note){}
+ /** Effective disclosure thresholds for a domain; source is APPROVED_POLICY or LEGACY_DEFAULT (no approved policy yet). */
+ public record Thresholds(int minCellFloor,int minFacilities,String source){}
+ Thresholds thresholds(String domain){
+  List<Map<String,Object>> p=db.rows("SELECT min_cell_floor,min_facilities FROM synqoria_analytics.suppression_policies WHERE domain=? AND status='APPROVED'",domain);
+  if(p.isEmpty())return new Thresholds(Domain.defaultMinCellFloor(domain),Domain.DEFAULT_MIN_FACILITIES,"LEGACY_DEFAULT");
+  return new Thresholds(((Number)p.getFirst().get("minCellFloor")).intValue(),((Number)p.getFirst().get("minFacilities")).intValue(),"APPROVED_POLICY");
+ }
+ private Map<String,Object> policy(UUID id){return db.one("SELECT * FROM synqoria_analytics.suppression_policies WHERE id=?",id);}
+
+ public Reply createPolicy(Actor a,UUID cmd,PolicyRequest r){
+  a.require(Perm.POLICY_MANAGE);
+  return db.command(a,cmd,"POLICY_CREATE",r,()->{
+   if(r==null||!List.of("OPERATIONS","CLINICAL","FINANCIAL").contains(r.domain())||r.minCellFloor()<1||r.minCellFloor()>1000||r.minFacilities()<2||r.minFacilities()>1000
+     ||r.governanceRef()==null||r.governanceRef().isBlank()||r.governanceRef().length()>200)throw new Violation("invalid_policy");
+   int next=db.jdbc.queryForObject("SELECT coalesce(max(version_no),0)+1 FROM synqoria_analytics.suppression_policies WHERE domain=?",Integer.class,r.domain());
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO synqoria_analytics.suppression_policies(id,cell_id,facility_id,domain,version_no,min_cell_floor,min_facilities,governance_ref,status,created_by,version) VALUES (?,?,?,?,?,?,?,?,'DRAFT',?,1)",
+    id,a.cell(),a.facility(),r.domain(),next,r.minCellFloor(),r.minFacilities(),r.governanceRef().strip(),a.id());
+   db.audit(a,cmd,"POLICY",id,"CREATE",null,"DRAFT",1,m("domain",r.domain(),"versionNo",next,"minCellFloor",r.minCellFloor(),"minFacilities",r.minFacilities(),"governanceRef",r.governanceRef().strip()));
+   return new Reply(201,policy(id));
+  });
+ }
+ public Reply decidePolicy(Actor a,UUID cmd,UUID id,PolicyDecision d){
+  a.require(Perm.POLICY_APPROVE);
+  return db.command(a,cmd,"POLICY_DECIDE|"+id,d,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM synqoria_analytics.suppression_policies WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> x=rows.getFirst();
+   if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
+   if(d.approve())
+    for(Map<String,Object> old:db.rows("SELECT id,version FROM synqoria_analytics.suppression_policies WHERE domain=? AND status='APPROVED' FOR UPDATE",x.get("domain"))){
+     db.jdbc.update("UPDATE synqoria_analytics.suppression_policies SET status='RETIRED',version=version+1 WHERE id=?",old.get("id"));
+     db.audit(a,cmd,"POLICY",(UUID)old.get("id"),"RETIRE","APPROVED","RETIRED",((Number)old.get("version")).longValue()+1,m("by",id.toString()));
+    }
+   String to=d.approve()?"APPROVED":"REJECTED";
+   db.jdbc.update("UPDATE synqoria_analytics.suppression_policies SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
+   db.audit(a,cmd,"POLICY",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   return new Reply(200,policy(id));
+  });
+ }
+ public Map<String,Object> listPolicies(Actor a,String domain,String status,int page,int size){
+  a.require(Perm.REPORT_READ);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(domain!=null){Perm.readFor(domain);w.append(" AND domain=?");args.add(domain);}
+   if(status!=null){w.append(" AND status=?");args.add(status);}
+   long total=db.jdbc.queryForObject("SELECT count(*) FROM synqoria_analytics.suppression_policies"+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT id,domain,version_no,min_cell_floor,min_facilities,governance_ref,status,created_by,approved_by,approved_at,version FROM synqoria_analytics.suppression_policies"+w+
+    " ORDER BY domain,version_no DESC LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+  });
+ }
 
  String canon(Object o){
   if(o instanceof Map<?,?> mp){StringBuilder b=new StringBuilder("{");boolean f=true;
@@ -37,7 +95,8 @@ public class MetricService {
   return db.command(a,cmd,"METRIC_CREATE",r,()->{
    if(r==null||r.metricKey()==null||!r.metricKey().matches("[a-z][a-z0-9_.]{1,63}")||r.nameEn()==null||r.nameEn().isBlank()||r.nameFr()==null||r.nameFr().isBlank()||
       r.nameEn().length()>160||r.nameFr().length()>160||r.effectiveFrom()==null)throw new Violation("invalid_metric");
-   List<String> problems=Domain.validateMetric(r.definition(),r.domain(),r.unit(),r.minCell());
+   int floor=List.of("OPERATIONS","CLINICAL","FINANCIAL").contains(r.domain())?thresholds(r.domain()).minCellFloor():Domain.defaultMinCellFloor(r.domain());
+   List<String> problems=Domain.validateMetric(r.definition(),r.domain(),r.unit(),r.minCell(),floor);
    if(!problems.isEmpty())throw new Violation("invalid_metric",problems);
    String source=(String)r.definition().get("source");
    List<Map<String,Object>> s=db.rows("SELECT domain FROM synqoria_analytics.sources WHERE source_key=?",source);
@@ -100,6 +159,9 @@ public class MetricService {
    Map<String,Object> src=sr.getFirst();
    List<Map<String,Object>> previous=values(metricId,r.periodStart(),r.periodEnd());
    db.jdbc.update("DELETE FROM synqoria_analytics.metric_values WHERE metric_id=? AND period_start=? AND period_end=?",metricId,Date.valueOf(r.periodStart()),Date.valueOf(r.periodEnd()));
+   Thresholds th=thresholds((String)md.get("domain"));
+   // a later policy can only tighten an already approved metric; it never lowers the metric's own minimum
+   int effectiveMinCell=Math.max(((Number)md.get("minCell")).intValue(),"APPROVED_POLICY".equals(th.source())?th.minCellFloor():0);
    List<GroupResult> results;Instant watermark=null;boolean stale=true;
    if(!"VERIFIED".equals(src.get("status"))){
     results=List.of(new GroupResult("ALL",null,"NO_DATA",null,null,null,0,0));          // unverified source: nothing is published
@@ -113,7 +175,7 @@ public class MetricService {
     String wm=db.one("SELECT max(occurred_at) AS wm FROM synqoria_analytics.facts WHERE source_id=?",src.get("id")).get("wm") instanceof String s?s:null;
     if(wm!=null){watermark=Instant.parse(wm);stale=watermark.plusSeconds(((Number)src.get("maxStalenessMinutes")).longValue()*60).isBefore(db.clock.instant());}
     @SuppressWarnings("unchecked") Map<String,Object> def=(Map<String,Object>)md.get("definition");
-    results=Domain.compute(def,facts,r.periodStart(),r.periodEnd(),db.zone,((Number)md.get("minCell")).intValue());
+    results=Domain.compute(def,facts,r.periodStart(),r.periodEnd(),db.zone,effectiveMinCell);
    }
    int written=0;
    for(GroupResult g:results){
@@ -126,7 +188,7 @@ public class MetricService {
    String definitionHash=(String)md.get("definitionHash");
    String publicationDigest=publicationDigest(definitionHash,published);
    db.audit(a,cmd,"METRIC",metricId,"COMPUTE","APPROVED","APPROVED",((Number)md.get("version")).longValue(),
-    m("rows",written,"period",r.periodStart()+".."+r.periodEnd(),"definitionHash",definitionHash,
+    m("rows",written,"period",r.periodStart()+".."+r.periodEnd(),"definitionHash",definitionHash,"effectiveMinCell",effectiveMinCell,"thresholdSource",th.source(),
       "previousPublicationDigest",previous.isEmpty()?null:publicationDigest(definitionHash,previous),
       "publicationDigest",publicationDigest));
    return new Reply(200,m("rows",written,"values",published,"publicationDigest",publicationDigest));
@@ -192,11 +254,13 @@ public class MetricService {
     a.cell(),metricKey,Date.valueOf(from),Date.valueOf(to),allowedDomains);
    if(rows.isEmpty())return m("metricKey",metricKey,"state","NO_DATA","items",List.of(),"minFacilities",MIN_FACILITIES);
    String domain=(String)rows.getFirst().get("domain");
+   Thresholds th=thresholds(domain);
+   int minFacilities=th.minFacilities();
    String unit=(String)rows.getFirst().get("unit");
    Object profile=rows.getFirst().get("aggregationProfile");
    if(rows.stream().anyMatch(row->!domain.equals(row.get("domain"))||!unit.equals(row.get("unit"))
      ||!profile.equals(row.get("aggregationProfile"))))
-    return m("metricKey",metricKey,"state","SUPPRESSED","items",List.of(),"minFacilities",MIN_FACILITIES);
+    return m("metricKey",metricKey,"state","SUPPRESSED","items",List.of(),"minFacilities",minFacilities,"thresholdSource",th.source());
    boolean rate=rows.getFirst().get("denominator")!=null;
    Map<String,List<Part>> by=new TreeMap<>();
    for(Map<String,Object> r:rows)by.computeIfAbsent(r.get("dimensionKey")+"\u0000"+(r.get("currency")==null?"":String.valueOf(r.get("currency")).trim()),k->new ArrayList<>())
@@ -206,11 +270,11 @@ public class MetricService {
     String[] k=e.getKey().split("\u0000",-1);
     List<Part> contributors=e.getValue();
     boolean unique=contributors.stream().map(Part::facility).distinct().count()==contributors.size();
-    Optional<GroupResult> g=unique?Domain.combine(contributors,MIN_FACILITIES,rate):Optional.empty();
+    Optional<GroupResult> g=unique?Domain.combine(contributors,minFacilities,rate):Optional.empty();
     items.add(g.map(x->m("dimension",k[0],"currency",k[1].isEmpty()?null:k[1],"state","OK","value",aggregateNumber(domain,x.value()),"numerator",aggregateNumber(domain,x.numerator()),"denominator",aggregateNumber(domain,x.denominator()),"facilities",x.cohort()))
      .orElse(m("dimension",k[0],"currency",k[1].isEmpty()?null:k[1],"state","SUPPRESSED","value",null,"facilities",null)));
    }
-   return m("metricKey",metricKey,"state","OK","items",items,"minFacilities",MIN_FACILITIES);
+   return m("metricKey",metricKey,"state","OK","items",items,"minFacilities",minFacilities,"thresholdSource",th.source());
   });
  }
  private static Object aggregateNumber(String domain,BigDecimal value){

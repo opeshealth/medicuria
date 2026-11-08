@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 8,
+  "end": 16,
+  "results": [
+    {
+      "branch": "integration/synqoria-production-reconciliation-2026-11-07",
+      "sha": "9ba6ba5cf94685535736a4b10695dccce71b50bf",
+      "ahead": 0,
+      "behind": 383,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "plan/240-screens-single-execution-2026-11-05",
+      "sha": "a8a211bb25bc58bb8fbcd931e20f018f6e2a30b4",
+      "ahead": 0,
+      "behind": 916,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "reconcile/2026-11-05-preserve-all-workstreams",
+      "sha": "f441dddef01ad46e97ffcf486de92431d90f484d",
+      "ahead": 0,
+      "behind": 1163,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/canonical-261-route-coverage-2026-11-05",
+      "sha": "805374844eaded1f304bf76e9b222183b92017d5",
+      "ahead": 0,
+      "behind": 959,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-continuous-reconciliation-2026-11-07",
+      "sha": "f4e7bdea5726d3adbddae6634215d479c2448f7e",
+      "ahead": 0,
+      "behind": 342,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-five-module-durable-connectors-2026-11-07",
+      "sha": "a03ca46ad92e805e5afb192de10c7eec122a475c",
+      "ahead": 0,
+      "behind": 261,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-five-operations-production-integrations-2026-11-07",
+      "sha": "1ae7870fb5c8dae8c9d22bb28d6daf8c385789b9",
+      "ahead": 0,
+      "behind": 291,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m02-appointments-2026-11-07",
+      "sha": "d133374e58f5f785013d4b29832495ad6dde02a1",
+      "ahead": 0,
+      "behind": 1098,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

@@ -24,8 +24,9 @@ export class FakeServer {
  json(status, body) { return {ok: status < 300, status, json: async () => body}; }
  /** faults: array of {at: callNumber, kind: "drop" | "dropAfter" | "duplicate" | "http", status?} consumed in order */
  async fetch(url, init) {
-  this.callCount++;
-  const fault = this.faults.find(f => f.at === this.callCount);
+  const receiptProbe = init.method === "GET" && /\/sync\/batches\/[^/]+\/receipt$/.test(url);     // recovery reads do not shift the fault schedule of the writes under test
+  if (!receiptProbe) this.callCount++;
+  const fault = receiptProbe ? undefined : this.faults.find(f => f.at === this.callCount);
   if (fault?.kind === "drop") throw new TypeError("network_down");
   const u = new URL(url, "http://x");
   const path = u.pathname.replace("/api/offline/proxy", "");
@@ -46,6 +47,9 @@ export class FakeServer {
   if (method === "GET" && (m = path.match(/^\/devices\/([^/]+)\/cursor$/))) {
    const d = this.devices.get(m[1]); if (!d) return this.json(404, {error: "not_found"});
    return this.json(200, {deviceId: m[1], cursor: d.lastSeq, status: d.status});
+  }
+  if (method === "GET" && (m = path.match(/^\/sync\/batches\/([^/]+)\/receipt$/))) {
+   const b = this.batches.get(m[1]); return b ? this.json(200, {batchKey: m[1], receipt: b.replyBody}) : this.json(404, {error: "not_found"});
   }
   if (method === "POST" && path === "/sync/batches") return this.batch(body, headers["Idempotency-Key"]);
   return this.json(404, {error: "not_found"});
@@ -83,7 +87,7 @@ export class FakeServer {
   }
   dev.lastSeq = Math.max(dev.lastSeq, ...body.commands.map(c => c.seq));
   const reply = this.json(200, {deviceId: body.deviceId, results, cursor: dev.lastSeq, serverTime: new Date().toISOString()});
-  this.batches.set(key, {hash, reply});
+  this.batches.set(key, {hash, reply, replyBody: {deviceId: body.deviceId, results, cursor: dev.lastSeq, serverTime: reply._t ?? new Date().toISOString()}});
   return reply;
  }
 }

@@ -1,0 +1,251 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 40,
+  "end": 48,
+  "results": [
+    {
+      "branch": "work/claude2-m25-completion-2026-11-08",
+      "sha": "eb2090a3b00a6e52036327a81d308530ce067b1b",
+      "ahead": 2,
+      "behind": 19,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": ".github/workflows/five-operational-integrations-ci.yml",
+          "status": "modified",
+          "branchBlob": "140e049a02d9714fea24d5fc50b3af34a4c6ecc2",
+          "mainBlob": "8f14ac2504966e63cf392053a5f1b29ddf49c016"
+        },
+        {
+          "path": "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql",
+          "status": "added",
+          "branchBlob": "e3835ff119b9d1cccfe08f9b7414c9ee859bb9d0",
+          "mainBlob": "b0f69b296b8a2f99a6d744047e364c1ca1a3c1b4"
+        },
+        {
+          "path": "services/operations-core/src/main/java/org/synqoria/operations/TransportService.java",
+          "status": "added",
+          "branchBlob": "87687ea573cddd9009bfd3594236e12c3d37e413",
+          "mainBlob": "182a6c9ad24d6f4492299d489b70c9ac9cf670ef"
+        },
+        {
+          "path": "services/operations-core/src/test/java/org/synqoria/operations/TransportPgTest.java",
+          "status": "added",
+          "branchBlob": "2ce72e2f3498429d60939865e4e38dc8ad590f70",
+          "mainBlob": "39d658db71b8d1e36b001e9e1e0c89c6f7f9e757"
+        }
+      ],
+      "identicalCount": 1
+    },
+    {
+      "branch": "work/claude2-m37-m38-completion-2026-11-08",
+      "sha": "759a69d75a83a5d26e8e4f0a3483554746d4d952",
+      "ahead": 0,
+      "behind": 100,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude2-m37-production-delivery-2026-11-08",
+      "sha": "6c6fde8a6aaa33c43237a39a4a6e5f768cdc46b5",
+      "ahead": 0,
+      "behind": 118,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude2-m38-offline-completion-2026-11-08",
+      "sha": "8cab92a0a81dce8b42c2bead6cc28e70b4467580",
+      "ahead": 0,
+      "behind": 89,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
+      "sha": "8da11f4d6ebad167c47941bf977c0fbae4510d5b",
+      "ahead": 1,
+      "behind": 0,
+      "comparison": "ahead",
+      "distinct": [
+        {
+          "path": ".github/workflows/m16-referrals-pg18.yml",
+          "status": "modified",
+          "branchBlob": "75d3646562b85e09f033a776d1cbbea0842c5c25",
+          "mainBlob": "92a9292f6cdaf0e2327f38614e02d4ec185c2437"
+        },
+        {
+          "path": "apps/web/lib/referrals/proxy-policy.ts",
+          "status": "modified",
+          "branchBlob": "02b903c2ad456731f4411d00d4d223b7bf466c9e",
+          "mainBlob": "d3a56884c0f0dbea58eccd334c9c0d99645848a8"
+        },
+        {
+          "path": "contracts/openapi/synqoria-m16-referrals-v1.yaml",
+          "status": "modified",
+          "branchBlob": "4a78c16b6784034d42d60a8cea0427267bafd5c6",
+          "mainBlob": "08ead4d3e4664687069243dc05541d08773451f8"
+        },
+        {
+          "path": "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java",
+          "status": "modified",
+          "branchBlob": "0ad5d6721c6c36c3f020202e2c1214ea86028a2c",
+          "mainBlob": "4d739d0146d0a00ca334548667d9a83ff5d8c4c7"
+        },
+        {
+          "path": "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralStore.java",
+          "status": "modified",
+          "branchBlob": "b31d2860beb6f0bec4dc5416533808fb2da64928",
+          "mainBlob": "7eebda453876e3a7f8e992a2fccc5a548ce5b90b"
+        },
+        {
+          "path": "services/referrals-core/src/test/java/org/synqoria/referrals/ReferralDetailWorklistIntegrationTest.java",
+          "status": "added",
+          "branchBlob": "bd816fb7538020db32d4d20d63ca78331b2dd641",
+          "mainBlob": null
+        }
+      ],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude3-m34-audit-hardening-2026-11-08",
+      "sha": "90433c143b03ec0641722fd823723b698d146851",
+      "ahead": 1,
+      "behind": 0,
+      "comparison": "ahead",
+      "distinct": [
+        {
+          "path": "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql",
+          "status": "added",
+          "branchBlob": "35d8de1a5f09064401e3b1d60ca1ce3a9a316f58",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/src/main/java/org/synqoria/auditcore/AuditApi.java",
+          "status": "modified",
+          "branchBlob": "0fdeb667e2b925b76caa5bcda2917a0d330e8a02",
+          "mainBlob": "b04f77200cd6701ed96932c96c4e491050a6fa18"
+        },
+        {
+          "path": "services/audit-core/src/main/java/org/synqoria/auditcore/AuditStore.java",
+          "status": "modified",
+          "branchBlob": "9fb756b8be5e5eeb8762fa4443232f892ecb76cd",
+          "mainBlob": "6813997c7bea8efa62d24e1f2a2a1f51cf58ea19"
+        },
+        {
+          "path": "services/audit-core/src/main/java/org/synqoria/auditcore/Rules.java",
+          "status": "modified",
+          "branchBlob": "cb7aa39809f0e31e9f894105090608eb6ae44237",
+          "mainBlob": "dcc282c134b41002fdd30aadd9cc43bdeafc360f"
+        },
+        {
+          "path": "services/audit-core/src/test/java/org/synqoria/auditcore/AuditPgIntegrationTest.java",
+          "status": "modified",
+          "branchBlob": "c26b4cfcfcb0d267291a306f86454fd2fc1a40f5",
+          "mainBlob": "0604151135f31af48ed3fbf6a28cdfb6de229c53"
+        },
+        {
+          "path": "services/audit-core/target/audit-core-0.1.0-SNAPSHOT.jar",
+          "status": "added",
+          "branchBlob": "ddb3215644c6b446385ac0950787cdd387a03902",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/audit-core-0.1.0-SNAPSHOT.jar.original",
+          "status": "added",
+          "branchBlob": "7cbb5eba1385be31801877d58f3725df85dd29b5",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/classes/application.yml",
+          "status": "added",
+          "branchBlob": "e17e967e3a6e78c617c596b8ae357ab07b1c4e76",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/maven-archiver/pom.properties",
+          "status": "added",
+          "branchBlob": "a5a6664ce1299d963ebbbf466bf0d1949015c1ab",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/maven-status/maven-compiler-plugin/compile/default-compile/createdFiles.lst",
+          "status": "added",
+          "branchBlob": "321f1ed137623272941b2a457e745469f7b95293",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/maven-status/maven-compiler-plugin/compile/default-compile/inputFiles.lst",
+          "status": "added",
+          "branchBlob": "b96b63dbaab9a50e1cc61bb5695eaa9e7dd1ca27",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/maven-status/maven-compiler-plugin/testCompile/default-testCompile/createdFiles.lst",
+          "status": "added",
+          "branchBlob": "c230bd0cb4f5f169dd44c8062a72bfb60943c84c",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/maven-status/maven-compiler-plugin/testCompile/default-testCompile/inputFiles.lst",
+          "status": "added",
+          "branchBlob": "b9b34884c6ee34aff7d9748f0368607d108dece3",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/surefire-reports/TEST-org.synqoria.auditcore.AuditPgIntegrationTest.xml",
+          "status": "added",
+          "branchBlob": "7dd54ab0cb83962b1a146a131ead41cc7b245be0",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/surefire-reports/TEST-org.synqoria.auditcore.RulesTest.xml",
+          "status": "added",
+          "branchBlob": "15f1c272ee1b897278857548da6fa35c849664c8",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/surefire-reports/org.synqoria.auditcore.AuditPgIntegrationTest.txt",
+          "status": "added",
+          "branchBlob": "5dca6af7f0ad30e4a5f68f98a575ec657ae6214d",
+          "mainBlob": null
+        },
+        {
+          "path": "services/audit-core/target/surefire-reports/org.synqoria.auditcore.RulesTest.txt",
+          "status": "added",
+          "branchBlob": "1fada131b44cb3ec24729f5fbfebd24ad272a355",
+          "mainBlob": null
+        }
+      ],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-consolidate-clinical-2026-11-08",
+      "sha": "61d2b45ff72d2f2bf2bb461e6324f7a25f6e8dea",
+      "ahead": 0,
+      "behind": 84,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/claude-m01-m37-forensic-reconciliation-2026-11-07",
+      "sha": "2c4dd30beb262b8680968b0ffdc5403434a89043",
+      "ahead": 1,
+      "behind": 292,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": "docs/program/reconciliation/RECONCILIATION_REPORT.md",
+          "status": "modified",
+          "branchBlob": "3c0ac5b94639436e596836640098208181e6483e",
+          "mainBlob": "5bc67b3accb901b6361d3088715d7efab91c0be2"
+        }
+      ],
+      "identicalCount": 0
+    }
+  ]
+}

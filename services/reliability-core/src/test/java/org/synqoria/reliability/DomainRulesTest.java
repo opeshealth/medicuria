@@ -70,5 +70,5 @@ class DomainRulesTest {
   assertFalse(Domain.ackOverdue("SEV1","ACKNOWLEDGED",declared,NOW));
   assertEquals(240,Domain.ackSlaMinutes("SEV4"));
  }
- @Test void vocabulary(){assertEquals(16,Perm.ALL.size());}
+ @Test void vocabulary(){assertEquals(18,Perm.ALL.size());}
 }

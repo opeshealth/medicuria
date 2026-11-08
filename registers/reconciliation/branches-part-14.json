@@ -1,0 +1,98 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 104,
+  "end": 112,
+  "results": [
+    {
+      "branch": "work/integration-claude-mega600-source-consolidation-2026-11-07",
+      "sha": "c626f3a0615fdade23c08086a2fbce69ece360e3",
+      "ahead": 0,
+      "behind": 128,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/integration-full-spec-execution-policy-2026-11-08",
+      "sha": "a671abe317ac8f01f6bd59cdabdc6e0264b186d4",
+      "ahead": 4,
+      "behind": 118,
+      "comparison": "diverged",
+      "distinct": [
+        {
+          "path": "AGENTS.md",
+          "status": "modified",
+          "branchBlob": "a542475c840363e1249384b780e4907a42c6379e",
+          "mainBlob": "76ad8a50067433dad339b0d670109fcc4d193f99"
+        },
+        {
+          "path": "registers/production-completion-ownership-40-v1.json",
+          "status": "added",
+          "branchBlob": "e0580fe40cbd57de02762dcf8c1ee1c76c26efc3",
+          "mainBlob": "26d74d3190bc7670e2b7f1a9370444fec24e5f70"
+        },
+        {
+          "path": "tests/test_production_completion_ownership.py",
+          "status": "added",
+          "branchBlob": "c979c2b59b6e74cab00d939ab1ea1dde5502d9c5",
+          "mainBlob": "437061d67bfc33d7709447a45a288214d3a04ad1"
+        }
+      ],
+      "identicalCount": 1
+    },
+    {
+      "branch": "work/integration-m03-triage-java25-ci-2026-11-07",
+      "sha": "c4698afa935ddf4c466ddbe6c21b49f184f6f36a",
+      "ahead": 2,
+      "behind": 124,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 2
+    },
+    {
+      "branch": "work/integration-operations-dto-parity-2026-11-08",
+      "sha": "5b8fe6c247245a0d88825151143493dfc8bac063",
+      "ahead": 3,
+      "behind": 120,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 3
+    },
+    {
+      "branch": "work/integration-operations-openapi-parity-2026-11-07",
+      "sha": "28a5892f3223dcb4a092e0a6df66eab551bdf048",
+      "ahead": 3,
+      "behind": 122,
+      "comparison": "diverged",
+      "distinct": [],
+      "identicalCount": 3
+    },
+    {
+      "branch": "work/latest-stable-stack-governance-2026-11-06",
+      "sha": "462afed691d632d2b2be25c815d1f61459dbcc97",
+      "ahead": 0,
+      "behind": 1141,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/longitudinal-inbox-admission-v067",
+      "sha": "b0a1495462f76cc97c57201006bd58ee5e7a1600",
+      "ahead": 0,
+      "behind": 1121,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/longitudinal-inbox-integration-v065",
+      "sha": "b61c71403428509665b32a5d8db5f0b2e0a172f3",
+      "ahead": 0,
+      "behind": 1163,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}

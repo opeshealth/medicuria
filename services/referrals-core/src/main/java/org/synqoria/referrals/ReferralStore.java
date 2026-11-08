@@ -115,17 +115,21 @@ public class ReferralStore{
  private Reply result(int status,UUID id,String state,long version){
   return new Reply(status,Map.of("id",id.toString(),"status",state,"version",version));
  }
- public List<Map<String,Object>> list(Actor a,int limit){
+ public List<Map<String,Object>> list(Actor a,int limit){return list(a,limit,null);}
+ public List<Map<String,Object>> list(Actor a,int limit,String status){
   a.require("m16:read");
+  if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(a,()->jdbc.queryForList("SELECT id,patient_ref,recipient_facility,reason_code,"+
    "summary_sha256,status,version,created_at,updated_at FROM synqoria_referral.referrals "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",
-   a.cell(),a.facility(),limit));
+   "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",
+   a.cell(),a.facility(),status,status,limit));
  }
  /** Keyset (cursor) page over the scoped referrals; ordered like list(): newest first, id ascending as the tie-break. */
- public Map<String,Object> page(Actor a,int limit,String cursor){
+ public Map<String,Object> page(Actor a,int limit,String cursor){return page(a,limit,cursor,null);}
+ public Map<String,Object> page(Actor a,int limit,String cursor,String status){
   a.require("m16:read");
+  if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   final java.sql.Timestamp after;final UUID afterId;
   if(cursor==null||cursor.isEmpty()){after=null;afterId=null;}
@@ -140,9 +144,9 @@ public class ReferralStore{
   final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at";
   return scoped(a,()->{
    List<Map<String,Object>> rows=after==null
-    ?jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),limit+1)
-    :jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
-      a.cell(),a.facility(),after,after,afterId,limit+1);
+    ?jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,limit+1)
+    :jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) AND (created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ?",
+      a.cell(),a.facility(),status,status,after,after,afterId,limit+1);
    boolean more=rows.size()>limit;
    List<Map<String,Object>> items=more?new ArrayList<>(rows.subList(0,limit)):rows;
    Map<String,Object> out=new LinkedHashMap<>();
@@ -155,12 +159,31 @@ public class ReferralStore{
    return out;
   });
  }
+
+ private static final Set<String> STATUSES=Set.of("DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN");
+ /** Single scoped referral for the preparation/review/closure screens: state, set-once links, open escalations and the latest recorded reason. Proof ids are never exposed. */
+ public Map<String,Object> detail(Actor a,UUID id){
+  a.require("m16:read");
+  return scoped(a,()->{
+   List<Map<String,Object>> rows=jdbc.queryForList("SELECT id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,"+
+    "authorized_by,sent_by,acceptance_actor,decision,decision_at,transferred_at,attended_at,closed_at,created_at,updated_at "+
+    "FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Problem("not_found");
+   Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
+   var link=jdbc.queryForList("SELECT encounter_ref,appointment_ref,linked_at FROM synqoria_referral.referral_links WHERE cell_id=? AND facility_id=? AND referral_id=?",a.cell(),a.facility(),id);
+   out.put("link",link.isEmpty()?null:link.get(0));
+   out.put("openEscalations",jdbc.queryForObject("SELECT count(*) FROM synqoria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? AND acknowledged_at IS NULL",Long.class,a.cell(),a.facility(),id));
+   var reason=jdbc.queryForList("SELECT reason_code FROM synqoria_referral.transition_events WHERE cell_id=? AND facility_id=? AND referral_id=? AND reason_code IS NOT NULL ORDER BY version DESC LIMIT 1",a.cell(),a.facility(),id);
+   out.put("lastTransitionReason",reason.isEmpty()?null:reason.get(0).get("reason_code"));
+   return out;
+  });
+ }
  public List<Map<String,Object>> transitions(Actor a,UUID referral,int limit){
   a.require("m16:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(a,()->{
    row(a,referral);
-   return jdbc.queryForList("SELECT from_status,to_status,actor_id,version,occurred_at "+
+   return jdbc.queryForList("SELECT from_status,to_status,actor_id,version,occurred_at,reason_code "+
     "FROM synqoria_referral.transition_events WHERE cell_id=? AND facility_id=? AND referral_id=? "+
     "ORDER BY version DESC LIMIT ?",a.cell(),a.facility(),referral,limit);
   });

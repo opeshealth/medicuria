@@ -60,8 +60,9 @@ class NutritionPgIntegrationTest {
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_nutrition_runtime') THEN "+
    "CREATE ROLE synqoria_nutrition_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_nutrition CASCADE");
-  String ddl=Files.readString(Path.of("db","migration","V001__m26_nutrition_core.sql"));
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(ddl);}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
+   for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+  }
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);
   runtimeDs=rds;
   clock=new MutableClock();

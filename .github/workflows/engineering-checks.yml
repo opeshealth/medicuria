@@ -70,6 +70,7 @@ jobs:
           python tools/audit_postgres_migrations.py
           python tests/test_v250_review_audit_ddl.py
           python tests/test_v250_engineering_probes.py -v
+          python tests/test_audit_migration_ranges.py -v
       - name: v0.25 build prerequisites (expected fail-closed until dependencies installed)
         run: |
           python - <<'PY'

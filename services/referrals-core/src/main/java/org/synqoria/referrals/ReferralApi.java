@@ -22,13 +22,17 @@ public class ReferralApi{
  }
  @GetMapping
  public ResponseEntity<List<Map<String,Object>>> list(@AuthenticationPrincipal Jwt jwt,
-     @RequestParam(defaultValue="25")int limit){
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(a(jwt),limit));
+     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String status){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.list(a(jwt),limit,status));
  }
  @GetMapping("/page")
  public ResponseEntity<Map<String,Object>> page(@AuthenticationPrincipal Jwt jwt,
-     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after){
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.page(a(jwt),limit,after));
+     @RequestParam(defaultValue="25")int limit,@RequestParam(required=false)String after,@RequestParam(required=false)String status){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.page(a(jwt),limit,after,status));
+ }
+ @GetMapping("/{id}")
+ public ResponseEntity<Map<String,Object>> detail(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.detail(a(jwt),id));
  }
  @GetMapping("/{id}/history")
  public ResponseEntity<List<Map<String,Object>>> history(@AuthenticationPrincipal Jwt jwt,

@@ -87,6 +87,58 @@ public class PrivacyApi {
        @RequestBody PrivacyCase req){
   return reply(store.openCase(actor(jwt),key(key),req));
  }
+ @GetMapping("/retention-policies")
+ public ResponseEntity<List<Map<String,Object>>> policies(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){
+  return ok(store.listing(actor(jwt),"retention_policies",limit));
+ }
+ @PostMapping("/retention-policies")
+ public ResponseEntity<Object> newPolicy(@AuthenticationPrincipal Jwt jwt,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody RetentionPolicy req){
+  return reply(store.createPolicy(actor(jwt),key(key),req));
+ }
+ @PostMapping("/retention-policies/{id}/activate")
+ public ResponseEntity<Object> activatePolicy(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version req){
+  return reply(store.activatePolicy(actor(jwt),key(key),id,req));
+ }
+ @PostMapping("/retention-policies/{id}/retire")
+ public ResponseEntity<Object> retirePolicy(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version req){
+  return reply(store.retirePolicy(actor(jwt),key(key),id,req));
+ }
+ @GetMapping("/legal-holds")
+ public ResponseEntity<List<Map<String,Object>>> holds(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){
+  return ok(store.listing(actor(jwt),"legal_holds",limit));
+ }
+ @PostMapping("/legal-holds")
+ public ResponseEntity<Object> placeHold(@AuthenticationPrincipal Jwt jwt,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody LegalHold req){
+  return reply(store.placeHold(actor(jwt),key(key),req));
+ }
+ @PostMapping("/legal-holds/{id}/release")
+ public ResponseEntity<Object> releaseHold(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version req){
+  return reply(store.releaseHold(actor(jwt),key(key),id,req));
+ }
+ @GetMapping("/erasure-requests")
+ public ResponseEntity<List<Map<String,Object>>> erasures(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){
+  return ok(store.listing(actor(jwt),"erasure_requests",limit));
+ }
+ @PostMapping("/erasure-requests")
+ public ResponseEntity<Object> requestErasure(@AuthenticationPrincipal Jwt jwt,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ErasureRequest req){
+  return reply(store.requestErasure(actor(jwt),key(key),req));
+ }
+ @PostMapping("/erasure-requests/{id}/review")
+ public ResponseEntity<Object> reviewErasure(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Decision req){
+  return reply(store.reviewErasure(actor(jwt),key(key),id,req));
+ }
+ @PostMapping("/erasure-requests/{id}/fulfil")
+ public ResponseEntity<Object> fulfilErasure(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
+       @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Fulfilment req){
+  return reply(store.fulfilErasure(actor(jwt),key(key),id,req));
+ }
  @PostMapping("/cases/{id}/close")
  public ResponseEntity<Object> closeCase(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
        @RequestHeader(value="Idempotency-Key",required=false)String key,

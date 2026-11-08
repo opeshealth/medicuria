@@ -118,7 +118,7 @@ final class SevenModuleWorkflowTest {
    actor(A,"m31:create"),Map.of("title","Lab report"));
   assertEquals("DRAFT",template.status());
   var doc=OperationWorkflow.create("M31","DOCUMENT",UUID.randomUUID(),
-   actor(A,"m31:create"),Map.of("title","Report template","templateRef","TMPL-1","storageRef","OBJECT-1","contentDigest","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+   actor(A,"m31:create"),Map.of("title","Report template","templateRef","TMPL-1","storageRef","OBJECT-1","retentionCode","RET-1","language","en","contentDigest","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
   assertEquals("DOCUMENT_DRAFT",doc.status());
   var unsignedDocument=doc;
   assertThrows(WorkflowViolation.class,()->OperationWorkflow.advance(unsignedDocument,"SIGN",1,
