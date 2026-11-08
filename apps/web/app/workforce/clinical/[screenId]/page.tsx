@@ -27,6 +27,8 @@ import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/Bed
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
+import ObservationCapture from "../../../../components/observations/ObservationCapture";
+import {PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
@@ -97,6 +99,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
+ if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
@@ -133,6 +136,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
 
  // Preserve the real, independently tested subset rather than replacing it with a generic renderer.
  if(operational.has(screenId)){
+  // M06 governance panels coexist with the existing read workspace.
+  if(screenId==="M06-S02"||screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>{screenId==="M06-S02"?<QuarantineQueue/>:<PolicyReview/>}</>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;

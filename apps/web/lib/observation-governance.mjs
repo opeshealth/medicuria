@@ -1,0 +1,130 @@
+/**
+ * M06 observation-governance BFF: reviewed-policy proposal/review/history and quarantine list/resolve.
+ * Strict allow-lists mirroring ObservationGovernanceHttpHandler. No scope (tenant, facility, actor) and no clinical value or default
+ * policy is ever supplied here: policy numbers are typed by a clinician and decided by a second person in the backend.
+ * Fails closed (503 cell_not_integrated) until a trusted clinical cell exposing the governance handler is configured.
+ */
+import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
+import {readBoundedJson,mutationPreflight,mapRefusal} from "./observation-bff-common.mjs";
+export const POLICY_KINDS=Object.freeze(["REFERENCE_RANGE","PLAUSIBILITY","CRITICAL","STALENESS"]);
+export const POLICY_ACTIONS=Object.freeze({activate:{cap:"observation:policy_review",optional:["note"],required:[]},reject:{cap:"observation:policy_review",optional:[],required:["note"]},retire:{cap:"observation:policy_review",optional:[],required:[]}});
+const CODE=/^[A-Za-z0-9._:\-]{1,128}$/;
+const DECIMAL=/^-?(0|[1-9][0-9]{0,17})(\.[0-9]{1,12})?$/;
+const RESOLUTION=/^[A-Z][A-Z0-9_]{2,63}$/;
+const PROPOSE_REQUIRED=["commandId","kind","code","unit","sourceRef"];
+const PROPOSE_OPTIONAL=["lower","upper","maxAgeSeconds","maxFutureSkewSeconds","populationNote"];
+const POLICY_KEYS="code,kind,lower,maxAgeSeconds,maxFutureSkewSeconds,policyId,proposedBy,reviewedBy,sourceRef,status,unit,upper,version";
+const QUARANTINE_KEYS="at,code,encounterId,operation,patientId,quarantineId,reason,status,unit";
+const POLICY_STATUS=new Set(["PROPOSED","ACTIVE","REJECTED","RETIRED","SUPERSEDED"]);
+const plainText=(x,max,min=1)=>typeof x==="string"&&x.length>=min&&x.length<=max&&x===x.trim()&&!/[\u0000-\u001f]/.test(x);
+function exactKeys(o,required,optional){
+ if(!o||typeof o!=="object"||Array.isArray(o))return false;
+ const k=Object.keys(o);
+ return required.every(r=>k.includes(r))&&k.every(x=>required.includes(x)||optional.includes(x));
+}
+/** Returns a frozen policy proposal or null. */
+export function parsePolicyProposal(v){
+ if(!exactKeys(v,PROPOSE_REQUIRED,PROPOSE_OPTIONAL))return null;
+ if(!validUuid(v.commandId)||!POLICY_KINDS.includes(v.kind)||typeof v.code!=="string"||!CODE.test(v.code)||!plainText(v.unit,64)||!plainText(v.sourceRef,300,3))return null;
+ const out={commandId:v.commandId.toLowerCase(),kind:v.kind,code:v.code,unit:v.unit,sourceRef:v.sourceRef};
+ for(const k of ["lower","upper"])if(k in v){if(typeof v[k]!=="string"||!DECIMAL.test(v[k]))return null;out[k]=v[k];}
+ for(const k of ["maxAgeSeconds","maxFutureSkewSeconds"])if(k in v){if(!Number.isSafeInteger(v[k])||v[k]<0||v[k]>2147483647)return null;out[k]=v[k];}
+ if("populationNote" in v){if(!plainText(v.populationNote,200))return null;out.populationNote=v.populationNote;}
+ return Object.freeze(out);
+}
+export function parsePolicyDecision(action,v){
+ const spec=typeof action==="string"&&Object.hasOwn(POLICY_ACTIONS,action)?POLICY_ACTIONS[action]:null;
+ if(!spec||!exactKeys(v,spec.required,spec.optional))return null;
+ if("note" in v&&!plainText(v.note,512))return null;
+ return Object.freeze({...("note" in v?{note:v.note}:{})});
+}
+export function parseResolution(v){
+ if(!exactKeys(v,["release","resolutionCode"],[])||typeof v.release!=="boolean"||typeof v.resolutionCode!=="string"||!RESOLUTION.test(v.resolutionCode))return null;
+ return Object.freeze({release:v.release,resolutionCode:v.resolutionCode});
+}
+const iso=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
+function verifyPolicy(p){
+ return p&&typeof p==="object"&&Object.keys(p).sort().join(",")===POLICY_KEYS&&validUuid(p.policyId)&&POLICY_KINDS.includes(p.kind)&&CODE.test(p.code)&&
+  typeof p.unit==="string"&&Number.isSafeInteger(p.version)&&p.version>0&&POLICY_STATUS.has(p.status)&&typeof p.sourceRef==="string"&&
+  ["lower","upper"].every(k=>p[k]===null||(typeof p[k]==="string"&&/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(p[k])))&&
+  ["maxAgeSeconds","maxFutureSkewSeconds"].every(k=>p[k]===null||Number.isSafeInteger(p[k]))&&
+  [p.proposedBy,p.reviewedBy].every(x=>x===null||validUuid(x));
+}
+function verifyQuarantine(r){
+ return r&&typeof r==="object"&&Object.keys(r).sort().join(",")===QUARANTINE_KEYS.split(",").map(k=>k==="encounterId"?"encounterId":k).sort().join(",")&&
+  validUuid(r.quarantineId)&&validUuid(r.patientId)&&(r.encounterId===null||validUuid(r.encounterId))&&typeof r.operation==="string"&&
+  typeof r.code==="string"&&typeof r.unit==="string"&&typeof r.reason==="string"&&typeof r.status==="string"&&typeof r.at==="string"&&iso.test(r.at);
+}
+async function scoped(request,options,capability){
+ const scope=await admission(request,{...options,capability});
+ return scope;
+}
+export async function listPolicies(request,options={}){
+ const u=new URL(request.url);
+ const keys=[...u.searchParams.keys()];
+ const code=u.searchParams.get("code");
+ if(keys.length!==1||keys[0]!=="code"||u.searchParams.getAll("code").length!==1||!code||!CODE.test(code))return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation:policy_read");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-policies?code="+encodeURIComponent(code),scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(r.status!==200)return mapRefusal(r.status);
+ if(Object.keys(r.body).join(",")!=="policies"||!Array.isArray(r.body.policies)||r.body.policies.length>200||!r.body.policies.every(verifyPolicy))return reject(503,"invalid_source_record");
+ return ok({code,facilityId:scope.staff.facilityId,policies:r.body.policies});
+}
+export async function proposePolicy(request,options={}){
+ const env=options.env??process.env;
+ const pre=mutationPreflight(request,env);if(pre)return pre;
+ const p=parsePolicyProposal(await readBoundedJson(request,4096));
+ if(!p)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation:policy_propose");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-policies",scope.staff.bearer,scope.fetcher,{method:"POST",body:p,maxBytes:1024,acceptStatuses:[200,201],passthroughStatuses:[409,422]});
+ if(r.status!==200&&r.status!==201)return mapRefusal(r.status);
+ const b=r.body;
+ if(Object.keys(b).sort().join(",")!=="policyId,replay,status"||!validUuid(b.policyId)||b.status!=="PROPOSED"||typeof b.replay!=="boolean")return reject(503,"invalid_source_record");
+ return ok({policyId:b.policyId,status:"PROPOSED",replay:b.replay,facilityId:scope.staff.facilityId});
+}
+export async function decidePolicy(request,policyId,action,options={}){
+ if(!validUuid(policyId)||typeof action!=="string"||!Object.hasOwn(POLICY_ACTIONS,action))return reject(400,"invalid_request");
+ const env=options.env??process.env;
+ const pre=mutationPreflight(request,env);if(pre)return pre;
+ const d=parsePolicyDecision(action,await readBoundedJson(request,2048));
+ if(!d)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,POLICY_ACTIONS[action].cap);
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-policies/"+policyId.toLowerCase()+"/"+action,scope.staff.bearer,scope.fetcher,{method:"POST",body:d,maxBytes:512,passthroughStatuses:[409,422]});
+ if(r.status!==200)return mapRefusal(r.status);
+ const want={activate:"ACTIVE",reject:"REJECTED",retire:"RETIRED"}[action];
+ if(Object.keys(r.body).join(",")!=="status"||r.body.status!==want)return reject(503,"invalid_source_record");
+ return ok({policyId:policyId.toLowerCase(),status:want,facilityId:scope.staff.facilityId});
+}
+export async function listQuarantine(request,options={}){
+ const u=new URL(request.url);
+ const allowed=new Set(["afterId","limit"]);
+ for(const k of u.searchParams.keys())if(!allowed.has(k)||u.searchParams.getAll(k).length!==1)return reject(400,"invalid_request");
+ const after=u.searchParams.get("afterId"),limit=u.searchParams.get("limit");
+ if(after!==null&&!validUuid(after))return reject(400,"invalid_request");
+ if(limit!==null&&(!/^[1-9]\d?$/.test(limit)||Number(limit)>50))return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation:quarantine_read");
+ if(scope.error)return scope.error;
+ const q=[];if(after)q.push("afterId="+after.toLowerCase());if(limit)q.push("limit="+limit);
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-quarantine"+(q.length?"?"+q.join("&"):""),scope.staff.bearer,scope.fetcher,{maxBytes:65536});
+ if(r.status!==200)return mapRefusal(r.status);
+ const b=r.body;
+ if(Object.keys(b).sort().join(",")!=="items,nextCursor"||!Array.isArray(b.items)||b.items.length>50||!b.items.every(verifyQuarantine)||(b.nextCursor!==null&&!validUuid(b.nextCursor)))return reject(503,"invalid_source_record");
+ return ok({facilityId:scope.staff.facilityId,items:b.items,nextCursor:b.nextCursor});
+}
+export async function resolveQuarantine(request,quarantineId,options={}){
+ if(!validUuid(quarantineId))return reject(400,"invalid_request");
+ const env=options.env??process.env;
+ const pre=mutationPreflight(request,env);if(pre)return pre;
+ const d=parseResolution(await readBoundedJson(request,1024));
+ if(!d)return reject(400,"invalid_request");
+ const scope=await scoped(request,options,"observation:quarantine_resolve");
+ if(scope.error)return scope.error;
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/observation-quarantine/"+quarantineId.toLowerCase()+"/resolve",scope.staff.bearer,scope.fetcher,{method:"POST",body:d,maxBytes:512,passthroughStatuses:[409,422]});
+ if(r.status!==200)return mapRefusal(r.status);
+ const want=d.release?"RELEASED":"DISCARDED";
+ if(Object.keys(r.body).join(",")!=="status"||r.body.status!==want)return reject(503,"invalid_source_record");
+ return ok({quarantineId:quarantineId.toLowerCase(),status:want,facilityId:scope.staff.facilityId});
+}
