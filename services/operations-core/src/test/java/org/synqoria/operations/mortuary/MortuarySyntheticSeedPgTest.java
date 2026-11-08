@@ -9,9 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.synqoria.operations.mortuary.MortuaryTestFlow.pgOnly;
 import static org.synqoria.operations.mortuary.MortuaryModels.*;
 
 /**
@@ -20,6 +20,7 @@ import static org.synqoria.operations.mortuary.MortuaryModels.*;
  * refuse to run without the flag. The :'name' psql variables are substituted here the way psql -v would.
  */
 final class MortuarySyntheticSeedPgTest {
+ private static void pgOnly(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
  private static final Path DIR=Path.of("synthetic-data","m27");
  private static String render(String file,Map<String,String> vars)throws Exception{
   String sql=Files.readString(DIR.resolve(file),StandardCharsets.UTF_8);

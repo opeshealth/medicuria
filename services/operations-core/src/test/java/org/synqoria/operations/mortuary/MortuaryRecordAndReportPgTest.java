@@ -1,13 +1,14 @@
 package org.synqoria.operations.mortuary;
 
 import java.util.UUID;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.synqoria.operations.domain.WorkflowViolation;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.synqoria.operations.mortuary.MortuaryTestFlow.pgOnly;
 
 /** P17 custody/release record model and the register summary report, PostgreSQL 18.6, restricted runtime role, synthetic data. */
 final class MortuaryRecordAndReportPgTest {
+ private static void pgOnly(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
  private static String bay(){return "BAY-"+UUID.randomUUID().toString().substring(0,8);}
  private static String code(Runnable r){
   try{r.run();}catch(WorkflowViolation e){return e.getMessage();}

@@ -3,7 +3,6 @@ package org.synqoria.operations.mortuary;
 import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
-import org.junit.jupiter.api.Assumptions;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -23,7 +22,6 @@ final class MortuaryTestFlow {
  final MortuaryStore store;
  static final String DEATH="DEATH-338",INTAKE_REF="INCOMING-338",LEGAL="RELEASE-AUTH-338",RECIPIENT="RECIPIENT-338";
 
- static void pgOnly(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
  static DataSource runtime(){return new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),
   System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));}
  static JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_ADMIN_JDBC_URL"),

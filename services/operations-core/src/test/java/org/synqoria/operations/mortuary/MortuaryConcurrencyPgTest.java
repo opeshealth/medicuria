@@ -9,19 +9,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.synqoria.operations.mortuary.MortuaryModels.*;
-import static org.synqoria.operations.mortuary.MortuaryTestFlow.pgOnly;
 
 /**
  * Real races against PostgreSQL 18.6 as the restricted NOBYPASSRLS runtime role. Each racer uses its own connection through the store's
  * transaction template; a start latch releases them together. Outcomes are asserted by what the database holds afterwards, not by timing.
  */
 final class MortuaryConcurrencyPgTest {
+ private static void pgOnly(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
  private static String bay(){return "BAY-"+UUID.randomUUID().toString().substring(0,8);}
  private static final PatientIdentityGate OK=ref->PatientIdentityGate.Verdict.VERIFIED;
 

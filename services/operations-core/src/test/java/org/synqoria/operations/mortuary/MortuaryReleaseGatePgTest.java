@@ -3,14 +3,15 @@ package org.synqoria.operations.mortuary;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.synqoria.operations.domain.WorkflowViolation;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.synqoria.operations.mortuary.MortuaryModels.*;
-import static org.synqoria.operations.mortuary.MortuaryTestFlow.pgOnly;
 
 /** M01 patient-identity gate on release-critical transitions, on PostgreSQL 18.6 as the restricted runtime role. Synthetic identities only. */
 final class MortuaryReleaseGatePgTest {
+ private static void pgOnly(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
  private final AtomicReference<PatientIdentityGate.Verdict> verdict=new AtomicReference<>(PatientIdentityGate.Verdict.VERIFIED);
  private final AtomicReference<UUID> asked=new AtomicReference<>();
  private final AtomicInteger calls=new AtomicInteger();
