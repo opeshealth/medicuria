@@ -289,6 +289,45 @@ paths:
         '200': {$ref: '#/components/responses/Result'}
         '401': {$ref: '#/components/responses/Denied'}
         '403': {$ref: '#/components/responses/Denied'}
+  /M23/maintenance/holds:
+    get:
+      tags: [Safety holds]
+      operationId: listMaintenanceSafetyHolds
+      summary: List safety recall / out-of-service holds for the scoped facility; staff identities need m23:audit_read
+      x-synqoria-permission: m23:read
+      parameters:
+        - {name: activeOnly, in: query, required: false, schema: {type: boolean, default: true}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        '200': {$ref: '#/components/responses/Result'}
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+  /M23/maintenance/assets/{assetId}/holds:
+    post:
+      tags: [Safety holds]
+      operationId: placeMaintenanceSafetyHold
+      summary: Place a recall or out-of-service hold that blocks ACTIVATE and RETURN_TO_SERVICE until released by a different person
+      x-synqoria-permission: m23:hold_place
+      parameters: [{$ref: '#/components/parameters/AssetId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/HoldRequest'}}}}
+      responses:
+        '201': {$ref: '#/components/responses/Result'}
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /M23/maintenance/holds/{holdId}/release:
+    post:
+      tags: [Safety holds]
+      operationId: releaseMaintenanceSafetyHold
+      summary: Release a hold; the releaser must differ from the placer
+      x-synqoria-permission: m23:hold_release
+      parameters: [{$ref: '#/components/parameters/HoldId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/HoldReleaseRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Result'}
+        '401': {$ref: '#/components/responses/Denied'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '409': {$ref: '#/components/responses/Conflict'}
 components:
   securitySchemes:
     facilityStaffJwt:
@@ -303,6 +342,7 @@ components:
     OccurrenceId: {name: occurrenceId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetId: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     WorkOrderId: {name: workOrderId, in: path, required: true, schema: {type: string, format: uuid}}
+    HoldId: {name: holdId, in: path, required: true, schema: {type: string, format: uuid}}
     Limit: {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
   responses:
     Result: {description: Result object (replayed unchanged for a repeated commandId), content: {application/json: {schema: {$ref: '#/components/schemas/Result'}}}}
@@ -380,4 +420,18 @@ components:
         quantity: {type: number, exclusiveMinimum: 0, maximum: 1000000, multipleOf: 0.001}
         unit: {type: string, pattern: '^[A-Za-z0-9._-]{1,16}$'}
         stockMovementRef: {type: string, maxLength: 160, description: Optional unverified reference to M22 stock movement; no inventory decrement}
+        commandId: {$ref: '#/components/schemas/CommandId'}
+    HoldRequest:
+      type: object
+      required: [kind, noticeRef, reasonCode, commandId]
+      properties:
+        kind: {type: string, enum: [SAFETY_RECALL, OUT_OF_SERVICE_HOLD]}
+        noticeRef: {type: string, minLength: 1, maxLength: 160, description: Unverified pointer to the external notice; never an attestation}
+        reasonCode: {type: string, enum: [MANUFACTURER_RECALL, REGULATOR_NOTICE, INTERNAL_SAFETY_CONCERN, FAILED_SAFETY_TEST, SUSPECTED_FAULT]}
+        commandId: {$ref: '#/components/schemas/CommandId'}
+    HoldReleaseRequest:
+      type: object
+      required: [releaseRef, commandId]
+      properties:
+        releaseRef: {type: string, minLength: 1, maxLength: 160}
         commandId: {$ref: '#/components/schemas/CommandId'}
