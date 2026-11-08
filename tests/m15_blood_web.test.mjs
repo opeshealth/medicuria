@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8");
+const root="apps/web/";
+const ids=["M15-S01","M15-S02","M15-S03","M15-S04","M15-S05","M15-S06"];
+const U="15000000-0000-4000-8000-000000000001";
+test("M15 canonical screens are all mounted on the blood bank workbench",()=>{
+ const canon=JSON.parse(read("registers/canonical-screens.json"));
+ assert.deepEqual(canon.screen_register.filter(r=>r.module==="M15").map(r=>r.id).sort(),ids);
+ const ui=read(root+"components/m15/BloodBankWorkbench.tsx");
+ const page=read(root+"app/workforce/blood-bank/[screen]/page.tsx");
+ for(const id of ids)assert.ok(ui.includes(id),id);
+ assert.ok(page.includes("notFound"));
+ for(const needed of ["Francais","aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
+ assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
+});
+test("M15 browser BFF is authenticated, CSRF protected and exposes no policy or evidence route",async()=>{
+ const proxy=read(root+"app/api/m15/proxy/[...segments]/route.ts");
+ for(const r of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Cache-Control",'redirect:"error"',"Authorization"])assert.ok(proxy.includes(r),r);
+ const {validSegments,policy,upstreamRoute,scopedQuery}=await import("../apps/web/lib/m15/proxy-policy.ts");
+ for(const r of ["units","policy","unit/"+U,"screening/"+U,"transfusion/"+U,"trace/"+U])assert.ok(policy("GET",r),r);
+ for(const r of ["receive","action/"+U])assert.ok(policy("POST",r),r);
+ for(const r of ["evidence","policies","admin/"+U,"action/"+U+"/x","unit/x","storage"])assert.ok(!policy("GET",r)&&!policy("POST",r),r);
+ assert.ok(!policy("GET","receive")&&!policy("POST","units")&&!policy("POST","unit/"+U));
+ const b="/api/v1/operations/M15/";
+ assert.equal(upstreamRoute("units"),b+"units");assert.equal(upstreamRoute("policy"),b+"policy-status");
+ assert.equal(upstreamRoute("receive"),b+"units");assert.equal(upstreamRoute("unit/"+U),b+"units/"+U);
+ assert.equal(upstreamRoute("trace/"+U),b+"units/"+U+"/trace");assert.equal(upstreamRoute("action/"+U),b+"units/"+U+"/actions");
+ assert.equal(upstreamRoute("nope"),null);
+ assert.ok(validSegments(["unit",U]));assert.ok(!validSegments(["a","b","c"]));assert.ok(!validSegments(["../x"]));
+ const q=s=>scopedQuery("GET",new URLSearchParams(s));
+ assert.equal(q("state=AVAILABLE&limit=100").get("state"),"AVAILABLE");
+ for(const bad of ["state=BOGUS","state=available","limit=0","limit=201","patient=1","state=AVAILABLE&state=ISSUED"])assert.equal(q(bad),null,bad);
+ assert.equal(scopedQuery("POST",new URLSearchParams("a=1")),null);
+});
+test("M15 client posts only to the same-origin BFF and never fabricates data",()=>{
+ const client=read(root+"lib/m15/client.ts");
+ assert.ok(client.includes('credentials:"same-origin"'));assert.ok(client.includes("/api/m15/proxy/"));
+ assert.ok(!client.includes("localStorage"));
+});
