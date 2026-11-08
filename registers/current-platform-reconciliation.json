@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:17:42+00:00",
-  "mainShaInspected": "1dc4b26f5c5f8d173e666508d092a2043497aa7d",
+  "generatedAtUtc": "2026-11-08T02:32:41+00:00",
+  "mainShaInspected": "05f57d77456bde30503de5671360f16eba68188c",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 16,
-    "modulesWithoutPathSignals": 24,
+    "modulesWithPathSignals": 18,
+    "modulesWithoutPathSignals": 22,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 7
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,64 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 155,
+      "title": "Recover PR #154 clinical outbox code into main (stacked merge correction)",
+      "head": "e55b5e1c9c34846d02d58905d974fe20770689fd",
+      "branch": "integration/reconcile-pr154-outbox-into-main-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 157,
+      "title": "Consolidate M16 work missing from main: withdraw, reasons, links, escalations, signed-JWT tests",
+      "head": "d416a66428f437eba1caf7722611e899dffe69d3",
+      "branch": "work/claude-m16-jwt-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 158,
+      "title": "Consolidate M02 work missing from main: availability, appointment links, signed-JWT tests",
+      "head": "3ff530f6c34f056c36056f0e41c2b6ee95060e70",
+      "branch": "work/claude-m02-jwt-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 159,
+      "title": "M37: live notification workstations M37-S01..S04",
+      "head": "adca367a24bef86c801f789d817fc195d0ae3fa0",
+      "branch": "work/claude-m37-ui-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 160,
+      "title": "M37: hospital settings, scheduling, authorized redrive, recipient-bound ack",
+      "head": "759a69d75a83a5d26e8e4f0a3483554746d4d952",
+      "branch": "work/claude2-m37-m38-completion-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 161,
+      "title": "Reject M24 payroll periods spanning policy changes",
+      "head": "34f0bfa3e25e9b2ced44e1a7be3568ae69ec98ed",
+      "branch": "work/codex-m24-payroll-policy-boundary-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 162,
+      "title": "M38: device logout/renewal/replacement and remote-erase tracking",
+      "head": "f193a750387f11679e5b0a114bd87722bab7fbf1",
+      "branch": "work/claude2-m38-offline-completion-2026-11-08",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
@@ -270,9 +327,12 @@
     },
     {
       "id": "M04",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
+        "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -280,9 +340,12 @@
     },
     {
       "id": "M05",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
+        "services/clinical-core/db/runtime-authority/R005__m05_encounter_diagnoses_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
