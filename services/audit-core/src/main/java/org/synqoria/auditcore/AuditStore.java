@@ -281,6 +281,50 @@ public class AuditStore{
     "validUntil",((Timestamp)x.get("expires_at")).toInstant().toString());
   });
  }
+ public List<Map<String,Object>> provenance(Actor actor,UUID subjectRef,int limit){
+  actor.require("m34:search");
+  if(subjectRef==null)throw new Problem("invalid_subject");
+  if(limit<1||limit>100)throw new Problem("invalid_limit");
+  return scoped(actor,()->jdbc.queryForList("SELECT id,stream_id,sequence,source_id,source_actor,"+
+   "action,outcome,payload_sha256,event_sha256,occurred_at FROM synqoria_audit.evidence_events "+
+   "WHERE cell_id=? AND facility_id=? AND subject_ref=? ORDER BY occurred_at DESC,id LIMIT ?",
+   actor.cell(),actor.facility(),subjectRef,limit));
+ }
+ public Reply placeHold(Actor actor,UUID key,PlaceHold request){
+  actor.require("m34:hold_place");
+  if(request==null)throw new Problem("invalid_hold");
+  return command(actor,key,"HOLD_PLACE",request,()->{
+   Long known=jdbc.queryForObject("SELECT count(*) FROM synqoria_audit.stream_heads "+
+    "WHERE cell_id=? AND facility_id=? AND stream_id=?",Long.class,
+    actor.cell(),actor.facility(),request.streamId());
+   if(known==null||known==0)throw new Problem("not_found");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_audit.retention_holds(hold_id,cell_id,facility_id,stream_id,"+
+    "reason,authority_ref,ordered_by) VALUES(?,?,?,?,?,?,?)",
+    id,actor.cell(),actor.facility(),request.streamId(),request.reason(),
+    request.authorityRef(),actor.id());
+   log(actor,key,"hold",id,"PLACE",1);
+   return new Reply(201,Map.of("id",id.toString(),"status","ACTIVE"));
+  });
+ }
+ public Reply rescindHold(Actor actor,UUID key,UUID holdId,String reason){
+  actor.require("m34:hold_rescind");
+  code(reason);
+  return command(actor,key,"HOLD_RESCIND",List.of(holdId,reason),()->{
+   List<Map<String,Object>> rows=jdbc.queryForList("SELECT ordered_by,rescinded_at FROM "+
+    "synqoria_audit.retention_holds WHERE cell_id=? AND facility_id=? AND hold_id=? FOR UPDATE",
+    actor.cell(),actor.facility(),holdId);
+   if(rows.isEmpty())throw new Problem("not_found");
+   if(rows.getFirst().get("rescinded_at")!=null)throw new Problem("invalid_transition");
+   if(actor.id().equals(rows.getFirst().get("ordered_by")))
+    throw new Problem("independent_checker_required");
+   jdbc.update("UPDATE synqoria_audit.retention_holds SET rescinded_at=clock_timestamp() "+
+    "WHERE cell_id=? AND facility_id=? AND hold_id=? AND rescinded_at IS NULL",
+    actor.cell(),actor.facility(),holdId);
+   log(actor,key,"hold",holdId,"RESCIND",2);
+   return new Reply(200,Map.of("id",holdId.toString(),"status","RESCINDED","recordsDisposed",false));
+  });
+ }
  public Reply requestRetention(Actor actor,UUID key,RetentionReview request){
   actor.require("m34:retention_request");
   if(request==null)throw new Problem("invalid_retention");
