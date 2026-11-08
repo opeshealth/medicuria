@@ -2,7 +2,7 @@
   "schemaVersion": "synqoria.acceptance-status.v1",
   "state": "BASELINE_UNVERIFIED",
   "sourceMainSha": "abb2390bb8d5ff45b731ada62f0dc965800dc2d3",
-  "generatedBy": "bootstrap only; replace with validated exact-head verifier report",
+  "generatedBy": "source-spec crosswalk bootstrap; all newly linked requirements unverified; run refresh_acceptance_status and independent tests",
   "fullyEngineeringAccepted": 0,
   "clinicallyProductionAuthorized": 0,
   "completeSpecAudited": 0,
@@ -10,7 +10,7 @@
     {
       "id": "M01",
       "verifiedRequirements": 0,
-      "trackedRequirements": 18,
+      "trackedRequirements": 47,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -19,7 +19,7 @@
     {
       "id": "M02",
       "verifiedRequirements": 0,
-      "trackedRequirements": 17,
+      "trackedRequirements": 42,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -28,7 +28,7 @@
     {
       "id": "M03",
       "verifiedRequirements": 0,
-      "trackedRequirements": 17,
+      "trackedRequirements": 41,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -37,7 +37,7 @@
     {
       "id": "M04",
       "verifiedRequirements": 0,
-      "trackedRequirements": 19,
+      "trackedRequirements": 50,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -46,7 +46,7 @@
     {
       "id": "M05",
       "verifiedRequirements": 0,
-      "trackedRequirements": 17,
+      "trackedRequirements": 42,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -55,7 +55,7 @@
     {
       "id": "M06",
       "verifiedRequirements": 0,
-      "trackedRequirements": 17,
+      "trackedRequirements": 41,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
