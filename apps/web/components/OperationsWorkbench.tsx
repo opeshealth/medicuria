@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
+import {StoresControlPanel} from "./StoresControlPanel";
 
 type Item={id:string;cell:string;facility:string;module:string;recordType:string;status:string;version:number;
  createdBy:string;lastActor:string;fields:Record<string,string|number>};
@@ -355,6 +356,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
       </form>
      </section>}
    </section>}
+   {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
    <p className={styles.caption}>All commands require a signed hospital session, a current facility/shift grant,
     module capability, transactional PostgreSQL isolation and an immutable audit/outbox event.
     No action executes without backend verification.</p>
