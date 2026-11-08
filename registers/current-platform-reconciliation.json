@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:41:26+00:00",
-  "mainShaInspected": "c9658cb4473df1bd7b400e329b5815bf456a7635",
+  "generatedAtUtc": "2026-11-08T04:46:10+00:00",
+  "mainShaInspected": "ae69c0bde21d9cf8b325a7b3c0831f81a0272f31",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 23,
-    "modulesWithoutPathSignals": 17,
+    "modulesWithPathSignals": 24,
+    "modulesWithoutPathSignals": 16,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 4
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,40 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 188,
-      "title": "M23: safety recall / out-of-service holds (V030)",
-      "head": "afc9413ca9339ff1e589cc287565fe4545fd574e",
-      "branch": "work/w9-m23-safety-holds-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 205,
-      "title": "M21 procurement: three-way match, budget commitment, GRN/invoice evidence (Worker 7)",
-      "head": "4d29de64457953b8df8d0643fb43e42a70986448",
-      "branch": "work/w7-m21-procurement-three-way-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 211,
-      "title": "M22 stores controls (V025) + M11 requirement-to-code map (docs)",
-      "head": "c02242011296d95603ad5ba790f8be4731018e5e",
-      "branch": "work/w8-m22-stores-controls-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 214,
-      "title": "M25: patient-transfer handover proofs, trip timeline, dispatch board panel, shift-feed contract, GPS fail-closed",
-      "head": "7b136e4b6b1736172520eb3f8880208abe9007f8",
-      "branch": "work/w1c-m25-transfer-proofs-board-2026-11-08",
-      "base": "main",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
@@ -503,9 +470,11 @@
     },
     {
       "id": "M21",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 1,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -516,9 +485,10 @@
     },
     {
       "id": "M22",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql"
+        "services/operations-core/db/migration/V011__m22_scoped_stock_count_review.sql",
+        "services/operations-core/db/migration/V025__m22_lots_reorder_adjustments_transfers.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -531,10 +501,11 @@
     },
     {
       "id": "M23",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V013__m23_preventive_maintenance.sql",
-        "services/operations-core/db/migration/V018__m23_parts_usage.sql"
+        "services/operations-core/db/migration/V018__m23_parts_usage.sql",
+        "services/operations-core/db/migration/V030__m23_safety_holds.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -559,10 +530,11 @@
     },
     {
       "id": "M25",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V017__m25_vehicle_positions.sql",
-        "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql"
+        "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql",
+        "services/operations-core/db/migration/V035__m25_transfer_proofs.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
