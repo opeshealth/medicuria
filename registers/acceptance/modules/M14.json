@@ -102,18 +102,40 @@
       "type": "gate",
       "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M14-GATE-DATABASE",
+          "commitSha": "57508a4ded926bb0be1c3072790474c49c7e6cc0",
+          "command": "mvn verify (services/operations-core), fresh database, restricted runtime role",
+          "result": "192 tests, 0 failures, including 8 M14SurgeryPgTest on real PostgreSQL 16.2",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/288",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "database"
+      "gate": "database",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M14-GATE-WEB",
       "type": "gate",
       "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M14-GATE-WEB",
+          "commitSha": "57508a4ded926bb0be1c3072790474c49c7e6cc0",
+          "command": "node --test tests/m14_ui_logic.test.mjs; strict tsc on M14Workbench.tsx",
+          "result": "7 passed; tsc clean; next build not run for this branch alone",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/288",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "web"
+      "gate": "web",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M14-GATE-NATIVE",
@@ -516,7 +538,7 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M14.json",
     "extractedItems": 27,
