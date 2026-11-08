@@ -17,7 +17,7 @@ public final class Rules {
  }
  public static final Set<String> PERMISSIONS=Set.of("m34:ingest","m34:search",
   "m34:read","m34:timeline","m34:export_request","m34:export_review",
-  "m34:manifest_read","m34:hold_read","m34:retention_request","m34:retention_review");
+  "m34:manifest_read","m34:hold_read","m34:retention_request","m34:retention_review","m34:hold_place","m34:hold_rescind");
  public static final class Problem extends RuntimeException{
   private final String code;
   public Problem(String c){super(c);code=c;}
@@ -60,6 +60,13 @@ public final class Rules {
  public record RetentionReview(UUID streamId,String policy,String reason){
   public RetentionReview{
    Objects.requireNonNull(streamId);policy=code(policy);reason=code(reason);
+  }
+ }
+ public record PlaceHold(UUID streamId,String reason,String authorityRef){
+  public PlaceHold{
+   Objects.requireNonNull(streamId);reason=code(reason);
+   if(authorityRef==null||!authorityRef.matches("[A-Za-z0-9._:/-]{3,160}"))
+    throw new Problem("invalid_authority_ref");
   }
  }
  public record Decision(long expectedVersion,boolean approve,String reason){
