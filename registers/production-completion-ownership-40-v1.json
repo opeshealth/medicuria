@@ -1,0 +1,1359 @@
+{
+  "schemaVersion": "synqoria.full40.production-completion.v1",
+  "date": "2026-11-08",
+  "repo": "exerateanalytical/synqoria",
+  "baselineUsedForOwnerPlan": "48285882f3b2c28f069b5c3b979c22daab3187c7",
+  "scope": "40 modules allocated with one accountable completion coordinator each. Module owner reservations do not grant source-writing authorization until current owner handoff and review; active legacy PR file ownership always prevails.",
+  "readBeforeExecution": [
+    "AGENTS.md",
+    "GitHub Issue #135",
+    "GitHub Issue #132",
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+    "registers/canonical-modules.json",
+    "registers/canonical-screens.json",
+    "registers/reconciliation/module-evidence.json",
+    "latest main plus all open PRs"
+  ],
+  "evidenceCaution": "The cited forensic inventory predates some merged PRs and reflects source attribution, not actual whole-module engineering acceptance. Refresh on assignment handoff.",
+  "ownerModuleCounts": {
+    "claude1": 11,
+    "claude2": 9,
+    "codex": 10,
+    "integration": 10
+  },
+  "unknownGatedCount": 14,
+  "unknownGate": "Issue #71 human independent review and explicit authorization required before code in the 14 source-unknown modules; review may find existing code. Cannot guarantee production or clinical approval.",
+  "workPolicy": "No regenerated already-built features. Each owner extracts every canonical requirement and continues coding ALL missing facets through deployable integrated functionality; no artificial 30-item stopping line. Do not touch other owners' modules or shared code without reviewed coordination.",
+  "platformAcceptanceGates": [
+    "all_40_modules_full_spec_traceable",
+    "no_unowned_or_duplicate_business_capability",
+    "261_screen_functional_workflows_not_just_routes",
+    "native_staff_patient_flows_verified",
+    "all_reports_print_templates_and_forms_spec_covered",
+    "authenticated_end_to_end_patient_journeys",
+    "real_jdk25_pg18_6_rls_negative_concurrency_tests",
+    "security_privacy_interoperability_review",
+    "staging_rehearsal_rollback_and_observed_performance",
+    "infrastructure_providers_hardware_real_integration_gates",
+    "independent_clinical_and_regulatory_signoff_for_hospital_release"
+  ],
+  "modules": [
+    {
+      "id": "M01",
+      "name": "Patient registration and master identity; identifiers, merge lineage",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/engineering-checks.yml",
+        "apps/web/app/workforce/patients/new/page.tsx",
+        "apps/web/lib/ops001-patient-lookup.mjs",
+        "contracts/openapi/synqoria-registration-draft.yaml",
+        "contracts/openapi/synqoria-registration-release-gate.yaml"
+      ],
+      "owner": "claude1",
+      "executionOrder": 1,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M02",
+      "name": "Appointments and resource scheduling",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m02-scheduling-pg18.yml",
+        ".github/workflows/m02-scheduling-web.yml",
+        "apps/web/app/api/scheduling/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/scheduling/[screen]/page.tsx",
+        "apps/web/app/workforce/scheduling/page.tsx"
+      ],
+      "owner": "claude1",
+      "executionOrder": 3,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M03",
+      "name": "Triage, emergency intake and queues",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
+        "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
+        "apps/web/components/TriageCaseWorkspace.tsx",
+        "contracts/openapi/synqoria-m03-triage-restricted-v1.yaml",
+        "services/clinical-core/db/migration/V015__triage_workflow_quarantine.sql"
+      ],
+      "owner": "integration",
+      "executionOrder": 1,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M04",
+      "name": "Encounters, admission, transfers, discharge and beds",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/longitudinal-core.yml",
+        ".github/workflows/v067-inbox-policy.yml",
+        "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
+        "apps/web/lib/longitudinal-cell.mjs",
+        "contracts/openapi/synqoria-m040506-restricted-v1.json"
+      ],
+      "owner": "claude1",
+      "executionOrder": 2,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M05",
+      "name": "Clinical notes, diagnoses and encounter documentation",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/longitudinal-core.yml",
+        ".github/workflows/v067-inbox-policy.yml",
+        "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
+        "apps/web/lib/longitudinal-cell.mjs",
+        "contracts/openapi/synqoria-m040506-restricted-v1.json"
+      ],
+      "owner": "claude1",
+      "executionOrder": 4,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M06",
+      "name": "Observations, vitals and longitudinal clinical measurements",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/longitudinal-core.yml",
+        ".github/workflows/v067-inbox-policy.yml",
+        "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
+        "apps/web/lib/longitudinal-cell.mjs",
+        "contracts/openapi/synqoria-m040506-restricted-v1.json"
+      ],
+      "owner": "claude1",
+      "executionOrder": 5,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M07",
+      "name": "Allergies, intolerances and reconciliation",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude1",
+      "executionOrder": 8,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M08",
+      "name": "Medication prescribing and reconciliation",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude1",
+      "executionOrder": 9,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M09",
+      "name": "Medication administration and dose records",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude1",
+      "executionOrder": 10,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M10",
+      "name": "Nursing care plans, inpatient tasks and handovers",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude1",
+      "executionOrder": 11,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M11",
+      "name": "Laboratory, specimens and result verification",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude2",
+      "executionOrder": 5,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M12",
+      "name": "Imaging, radiology workflow and PACS references",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude2",
+      "executionOrder": 6,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M13",
+      "name": "Pharmacy dispensing and medication inventory",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude2",
+      "executionOrder": 7,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M14",
+      "name": "Surgery, theatre, anesthesia and recovery",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "integration",
+      "executionOrder": 10,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M15",
+      "name": "Blood bank and transfusion",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude2",
+      "executionOrder": 8,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M16",
+      "name": "Referrals and care transitions",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m16-referrals-pg18.yml",
+        ".github/workflows/m16-referrals-web.yml",
+        "apps/web/app/api/referrals/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/referrals/[screen]/page.tsx",
+        "apps/web/app/workforce/referrals/page.tsx"
+      ],
+      "owner": "claude1",
+      "executionOrder": 6,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M17",
+      "name": "Specialty clinical packages",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "codex",
+      "executionOrder": 10,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M18",
+      "name": "Patient portal, mobile access and proxy accounts",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "codex",
+      "executionOrder": 7,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M19",
+      "name": "Charges, invoices, cashier and payment reconciliation",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "codex",
+      "executionOrder": 8,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M20",
+      "name": "Insurance, payer authorization and claims",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "codex",
+      "executionOrder": 9,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M21",
+      "name": "Procurement and supplier management",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "integration",
+      "executionOrder": 2,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M22",
+      "name": "General stores and non-medication inventory",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "integration",
+      "executionOrder": 3,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M23",
+      "name": "Assets, biomedical maintenance and facilities",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "claude2",
+      "executionOrder": 3,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M24",
+      "name": "Human resources, staffing and payroll",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m24-hr-ci.yml",
+        "apps/web/app/api/hr/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/hr/approval/page.tsx",
+        "apps/web/app/workforce/hr/attendance/page.tsx",
+        "apps/web/app/workforce/hr/directory/page.tsx"
+      ],
+      "owner": "codex",
+      "executionOrder": 2,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M25",
+      "name": "Transport and ambulance coordination",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "claude2",
+      "executionOrder": 4,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M26",
+      "name": "Catering and dietary orders",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m26-nutrition-ci.yml",
+        "apps/web/app/api/nutrition/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/nutrition/delivery/page.tsx",
+        "apps/web/app/workforce/nutrition/orders/page.tsx",
+        "apps/web/app/workforce/nutrition/page.tsx"
+      ],
+      "owner": "claude1",
+      "executionOrder": 7,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M27",
+      "name": "Mortuary and decedent release",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m27-java25-java27.yml",
+        ".github/workflows/m27-pg18-rls-integration.yml",
+        ".github/workflows/m27-web-build.yml",
+        "apps/web/app/workforce/mortuary/mortuary.module.css",
+        "apps/web/app/workforce/mortuary/page.tsx"
+      ],
+      "owner": "integration",
+      "executionOrder": 4,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M28",
+      "name": "Hospital operations and business intelligence",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m28-analytics-ci.yml",
+        "apps/web/app/api/analytics/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/analytics/clinical/page.tsx",
+        "apps/web/app/workforce/analytics/dashboard/page.tsx",
+        "apps/web/app/workforce/analytics/exports/page.tsx"
+      ],
+      "owner": "codex",
+      "executionOrder": 1,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M29",
+      "name": "Facility, department, location and service configuration",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "integration",
+      "executionOrder": 5,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M30",
+      "name": "Terminology, formularies and clinical rule content",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m30-content-ci.yml",
+        "apps/web/app/api/content/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/content/activation/page.tsx",
+        "apps/web/app/workforce/content/approvals/page.tsx",
+        "apps/web/app/workforce/content/formulary/page.tsx"
+      ],
+      "owner": "codex",
+      "executionOrder": 3,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M31",
+      "name": "Forms, templates, documents and signatures",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "integration",
+      "executionOrder": 6,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M32",
+      "name": "Consent, privacy and disclosure governance",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m32-privacy-pg18.yml",
+        ".github/workflows/m32-privacy-web.yml",
+        "apps/web/app/api/privacy/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/privacy/[screen]/page.tsx",
+        "apps/web/app/workforce/privacy/page.tsx"
+      ],
+      "owner": "codex",
+      "executionOrder": 4,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M33",
+      "name": "Identity, access and workforce privileges",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/p03-oidc-verification.yml",
+        ".github/workflows/p03-verified-session-ci.yml",
+        "apps/web/app/api/auth/logout/route.ts",
+        "apps/web/app/api/auth/oidc/callback/route.ts",
+        "apps/web/app/api/auth/oidc/start/route.ts"
+      ],
+      "owner": "integration",
+      "executionOrder": 7,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M34",
+      "name": "Audit, provenance and evidence retention",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m34-audit-pg18.yml",
+        ".github/workflows/m34-audit-web.yml",
+        "apps/web/app/api/audit/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/audit/[screen]/page.tsx",
+        "apps/web/app/workforce/audit/audit.module.css"
+      ],
+      "owner": "codex",
+      "executionOrder": 5,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M35",
+      "name": "Interoperability and API developer product",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m35-integration-pg18.yml",
+        ".github/workflows/m35-integrations-web.yml",
+        "apps/web/app/api/integrations/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/integrations/[screen]/page.tsx",
+        "apps/web/app/workforce/integrations/integrations.module.css"
+      ],
+      "owner": "codex",
+      "executionOrder": 6,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M36",
+      "name": "Device, analyzer and bedside gateway integration",
+      "sourceClassificationAtForensicBaseline": "unknown_insufficient_evidence",
+      "sourcePaths": [],
+      "owner": "claude2",
+      "executionOrder": 9,
+      "executionStage": "reserved_after_issue_71_recovery_review",
+      "implementationAuthorization": "source_recovery_and_requirements_only_until_independent_review_and_explicit_implementation_authorization",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M37",
+      "name": "Notifications, communication and escalation",
+      "sourceClassificationAtForensicBaseline": "partially_implemented",
+      "sourcePaths": [
+        ".github/workflows/operations-seven-domain-ci.yml",
+        ".github/workflows/operations-seven-jdbc-integration.yml",
+        ".github/workflows/operations-seven-next-build-candidate.yml",
+        ".github/workflows/operations-seven-pg16-rls.yml",
+        ".github/workflows/operations-seven-screens-ci.yml"
+      ],
+      "owner": "claude2",
+      "executionOrder": 1,
+      "executionStage": "active",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M38",
+      "name": "Offline synchronization and ownership reconciliation",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m38-offline-ci.yml",
+        "apps/web/app/api/offline/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/offline/conflicts/page.tsx",
+        "apps/web/app/workforce/offline/history/page.tsx",
+        "apps/web/app/workforce/offline/page.tsx"
+      ],
+      "owner": "claude2",
+      "executionOrder": 2,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M39",
+      "name": "Tenant and cell lifecycle, routing and fleet releases",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m39-cell-health-observer-ci.yml",
+        ".github/workflows/m39-fleet-ci.yml",
+        "apps/web/app/api/fleet/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/fleet/fleet/page.tsx",
+        "apps/web/app/workforce/fleet/migration/page.tsx"
+      ],
+      "owner": "integration",
+      "executionOrder": 8,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    },
+    {
+      "id": "M40",
+      "name": "Reliability, backup, recovery and operational telemetry",
+      "sourceClassificationAtForensicBaseline": "implemented_requiring_integration",
+      "sourcePaths": [
+        ".github/workflows/m40-artifact-integrity-ci.yml",
+        ".github/workflows/m40-catalogue-inspection-ci.yml",
+        ".github/workflows/m40-reliability-ci.yml",
+        "apps/web/app/api/reliability/proxy/[...segments]/route.ts",
+        "apps/web/app/workforce/reliability/backups/page.tsx"
+      ],
+      "owner": "integration",
+      "executionOrder": 9,
+      "executionStage": "reserved_after_prior_owned_work",
+      "implementationAuthorization": "implement_verified_missing_requirements_only",
+      "engineeringAcceptance": "not_accepted_until_full_spec_coverage_and_tests",
+      "productionReadiness": "not_verified",
+      "requirementsAuthority": [
+        "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+      ],
+      "qualityGates": [
+        "full_requirement_traceability",
+        "real_functional_API_DB_UI_integration",
+        "restricted_role_force_RLS_and_cross_cell_negative_tests",
+        "identity_consent_RBAC_ABAC_audit",
+        "idempotency_concurrency_rollback_outbox",
+        "EN_FR_responsive_accessible_workflows",
+        "applicable_reports_printables_mobile_integrations",
+        "current_HEAD_required_CI_green",
+        "staging_deployment_backup_restore_observability",
+        "independent_security_clinical_legal_acceptance_when_applicable"
+      ],
+      "acceptanceEvidence": null
+    }
+  ]
+}
