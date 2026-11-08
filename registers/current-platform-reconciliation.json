@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:40:15+00:00",
-  "mainShaInspected": "6ff184c88b9fa80d2221e7249561e18eef6701e4",
+  "generatedAtUtc": "2026-11-08T10:41:49+00:00",
+  "mainShaInspected": "8f1ab5bee967a082b061dc67a8cb550a54bd94c5",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 20
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -339,14 +339,6 @@
       "draft": false
     },
     {
-      "number": 311,
-      "title": "ci(browser): restore live 19-screen/57-viewport engineering checks for current PRs and main",
-      "head": "9b02a492fdf41e747229518203b32302396345ac",
-      "branch": "integration/real-clinical-browser-ci-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 312,
       "title": "fix(a11y): WCAG 2.2 AA audit runner, report and landmark/lang/tablist/title fixes",
       "head": "3fe5d10986cc8786beb0e8726bc2fa38b0db0ea8",
@@ -376,14 +368,6 @@
       "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 320,
-      "title": "ci: repair dormant screens + next-build lanes, remove hard-coded table counts",
-      "head": "ef1a7ceb959a3c734f3b9c50dd5edb4a4461130c",
-      "branch": "w/ci-lanes",
-      "base": "main",
       "draft": false
     }
   ],
