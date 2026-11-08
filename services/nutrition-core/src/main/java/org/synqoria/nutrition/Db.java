@@ -34,16 +34,21 @@ public class Db {
  final TransactionTemplate tx;
  final Clock clock;
  final Duration maxAllergyAge;
+ /** Clinically governed meal window used for the fasting overlap check; supplied by deployment configuration, no built-in value. */
+ final Duration mealWindow;
  final ZoneId zone;
  private final String expectedRole;
 
  public Db(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,Clock clock,
    @Value("${synqoria.nutrition.db-runtime-role}")String role,
-   @Value("${synqoria.nutrition.allergy-max-age-hours:24}")long allergyHours,
+   @Value("${synqoria.nutrition.allergy-max-age-hours}")long allergyHours,
+   @Value("${synqoria.nutrition.meal-window-minutes}")long mealWindowMinutes,
    @Value("${synqoria.nutrition.facility-zone:UTC}")String zone){
   if(!"synqoria_nutrition_runtime".equals(role))throw new IllegalStateException("nutrition_db_role_must_be_least_privileged");
   this.jdbc=jdbc;this.json=json;this.tx=new TransactionTemplate(manager);this.clock=clock;this.expectedRole=role;
   if(allergyHours<1||allergyHours>72)throw new IllegalStateException("allergy_max_age_out_of_range");
+  if(mealWindowMinutes<15||mealWindowMinutes>720)throw new IllegalStateException("meal_window_out_of_range");
+  this.mealWindow=Duration.ofMinutes(mealWindowMinutes);
   this.maxAllergyAge=Duration.ofHours(allergyHours);this.zone=ZoneId.of(zone);
  }
 

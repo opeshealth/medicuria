@@ -34,7 +34,9 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/synqoria-m03-classes
           find services/clinical-core/src/main/java services/clinical-core/src/test/java/org/synqoria/triage -type f -name '*.java' | sort > /tmp/synqoria-m03-sources.list
-          test "$(wc -l < /tmp/synqoria-m03-sources.list)" -ge 20
+          # No hard-coded source count: require sources, including the triage test tree, to be present.
+          test -s /tmp/synqoria-m03-sources.list
+          grep -q 'src/test/java/org/synqoria/triage/' /tmp/synqoria-m03-sources.list
           javac --release 25 -encoding UTF-8 -d /tmp/synqoria-m03-classes @/tmp/synqoria-m03-sources.list
       - name: Run all existing M03 Java standalone and individually parameterized batch integration tests
         run: python tools/run_m03_triage_java25.py

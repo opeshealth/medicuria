@@ -60,7 +60,7 @@ let browser=null;
      "registration cannot presume duplicate review was completed");
     assert.equal(await page.getByRole("button",{name:"Register provisional patient"}).isDisabled(),true,
      "provisional registration must wait for explicit duplicate review");
-    assert.match(await page.locator("section[lang] p").last().textContent()||"",/Not clinically certified/);
+    assert.match(await page.locator("main[lang] p").last().textContent()||"",/Not clinically certified/);
    }else{
     assert.equal(await locator.getAttribute("data-acceptance"),"partial-not-certified");
    }

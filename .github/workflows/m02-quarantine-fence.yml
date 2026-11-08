@@ -1,0 +1,25 @@
+name: M02 clinical-core quarantined scheduling slice fence
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - 'services/clinical-core/**'
+      - 'apps/web/app/api/scheduling/**'
+      - 'tests/test_clinical_core_scheduling_quarantine_fence.py'
+      - 'docs/program/mega600/M02_CLINICAL_CORE_QUARANTINE_DECISION_2026-11-08.md'
+      - '.github/workflows/m02-quarantine-fence.yml'
+permissions:
+  contents: read
+jobs:
+  fence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'pytest==9.0.2'
+      - run: python -m pytest -q tests/test_clinical_core_scheduling_quarantine_fence.py
