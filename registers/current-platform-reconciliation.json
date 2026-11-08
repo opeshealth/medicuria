@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:35:13+00:00",
-  "mainShaInspected": "44732b9671411cadcec8c0d1ef5b737ad85d8140",
+  "generatedAtUtc": "2026-11-08T04:35:43+00:00",
+  "mainShaInspected": "67e82bd916a0032c9cade8634f3bc0fa3df85f7c",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -373,7 +373,7 @@
     {
       "number": 205,
       "title": "M21 procurement: three-way match, budget commitment, GRN/invoice evidence (Worker 7)",
-      "head": "4ffe3a8887a42c5a40b93899d5b97a4400d50579",
+      "head": "2c540b6b5235bbbb2439f1fd93d112181ffe405a",
       "branch": "work/w7-m21-procurement-three-way-2026-11-08",
       "base": "main",
       "draft": false
@@ -405,7 +405,7 @@
     {
       "number": 211,
       "title": "M22 stores controls (V025) + M11 requirement-to-code map (docs)",
-      "head": "90fd04287407964b7e5226ecf5c9bd200ab18deb",
+      "head": "b2d1bdcab67fd1314b9adce11d349e8377f7fe3a",
       "branch": "work/w8-m22-stores-controls-2026-11-08",
       "base": "main",
       "draft": false
@@ -421,7 +421,7 @@
     {
       "number": 214,
       "title": "M25: patient-transfer handover proofs, trip timeline, dispatch board panel, shift-feed contract, GPS fail-closed",
-      "head": "1cffb1c140fa40613d270cf03dc6c65b5ddabba6",
+      "head": "a91322f2214b98724d43363d1f1a53a1d341b00c",
       "branch": "work/w1c-m25-transfer-proofs-board-2026-11-08",
       "base": "main",
       "draft": false
