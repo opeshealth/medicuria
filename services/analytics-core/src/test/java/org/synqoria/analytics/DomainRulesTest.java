@@ -56,6 +56,10 @@ class DomainRulesTest {
   assertEquals("SUPPRESSED",row(r,"TINY").state());
   assertEquals("SUPPRESSED",row(r,"B").state(),"the next smallest group is hidden too");
   assertEquals("OK",row(r,"A").state());assertEquals(new BigDecimal("21"),row(r,"ALL").numerator(),"the grand total stays published");
+  var rate=Domain.compute(def(term("COUNT",null),term("COUNT",null),"ward",null),f,D,D,UTC,5);
+  assertEquals("SUPPRESSED",row(rate,"B").state());
+  assertNull(row(rate,"B").denominator(),"published ratio components must not recover the hidden group");
+
  }
  @Test void noFactsMeansNoDataNotZero(){
   var d=def(term("COUNT",null),null,null,null);
@@ -74,14 +78,16 @@ class DomainRulesTest {
  @Test void sumsAreExactDecimalsSeparatedByCurrencyAndFloatsAreUnknown(){
   var d=def(term("SUM","amount"),null,null,"currency","amount");
   List<Fact> f=new ArrayList<>();
-  for(int i=0;i<3;i++){f.add(fact("x"+i,data("amount","0.1","currency","XAF")));f.add(fact("y"+i,data("amount","0.2","currency","XAF")));}
+  for(int i=0;i<3;i++){f.add(fact("x"+i,data("amount","1.00","currency","XAF")));f.add(fact("y"+i,data("amount","2","currency","XAF")));}
   f.add(fact("e",data("amount","10.50","currency","EUR")));
+  f.add(fact("fraction",data("amount","0.1","currency","XAF")));
+  f.add(fact("invalid",data("amount","1","currency","ZZZ")));
   f.add(fact("fl",data("amount",1.1,"currency","XAF")));                                 // binary float => unknown
   var r=Domain.compute(d,f,D,D,UTC,1);
   GroupResult xaf=r.stream().filter(x->"XAF".equals(x.currency())).findFirst().orElseThrow(),eur=r.stream().filter(x->"EUR".equals(x.currency())).findFirst().orElseThrow();
-  assertEquals(0,new BigDecimal("0.9").compareTo(xaf.numerator()),"0.1x3 + 0.2x3 is exactly 0.9");
+  assertEquals(0,new BigDecimal("9").compareTo(xaf.numerator()),"whole XAF amounts sum exactly");
   assertEquals(0,new BigDecimal("10.50").compareTo(eur.numerator()));
-  assertEquals("INCOMPLETE",xaf.state());assertEquals(2,r.size(),"two currencies, never a combined total");
+  assertEquals("INCOMPLETE",xaf.state());assertEquals(3,xaf.unknown());assertEquals(2,r.size(),"two currencies, never a combined total");
  }
  @Test void periodBoundariesUseTheFacilityZone(){
   var d=def(term("COUNT",null),null,null,null);

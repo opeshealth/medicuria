@@ -450,10 +450,11 @@ class AnalyticsPgIntegrationTest {
  @Test void financialMetricsAreCurrencyAwareAndExact(){
   UUID s=source(f1,"invoices","FINANCIAL","amount","currency");
   List<EventIn> ev=new ArrayList<>();
-  for(int i=0;i<3;i++){ev.add(new EventIn("i"+i,"inv"+i,1,clock.instant().minusSeconds(900),new HashMap<>(Map.of("amount","0.10","currency","XAF"))));
-   ev.add(new EventIn("j"+i,"invj"+i,1,clock.instant().minusSeconds(900),new HashMap<>(Map.of("amount","0.20","currency","XAF"))));}
+  for(int i=0;i<3;i++){ev.add(new EventIn("i"+i,"inv"+i,1,clock.instant().minusSeconds(900),new HashMap<>(Map.of("amount","1.00","currency","XAF"))));
+   ev.add(new EventIn("j"+i,"invj"+i,1,clock.instant().minusSeconds(900),new HashMap<>(Map.of("amount","2","currency","XAF"))));}
   ev.add(new EventIn("e1","inve",1,clock.instant().minusSeconds(900),new HashMap<>(Map.of("amount",9007199254740993L,"currency","EUR"))));
   ev.add(new EventIn("e2","inve2",1,clock.instant().minusSeconds(900),Map.of("amount","0.01","currency","EUR")));
+  ev.add(new EventIn("fraction","inv-fraction",1,clock.instant().minusSeconds(900),Map.of("amount","0.10","currency","XAF")));
   Map<String,Object> floaty=new HashMap<>();floaty.put("amount",1.1);floaty.put("currency","XAF");
   assertEquals(1,((Number)body(ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(ev)))).get("applied")).intValue()>0?1:0);
   ok(ingest.ingest(f1.maker,k(),s,new IngestRequest(List.of(new EventIn("fl","invf",1,clock.instant().minusSeconds(900),floaty)))));
@@ -462,7 +463,9 @@ class AnalyticsPgIntegrationTest {
   List<Map<String,Object>> vals=values(ok(metrics.compute(f1.maker,k(),metric,new ComputeRequest(DAY,DAY))));
   assertEquals(2,vals.size(),"one row per currency, never a mixed total");
   Map<String,Object> xaf=vals.stream().filter(x->"XAF".equals(String.valueOf(x.get("currency")).trim())).findFirst().orElseThrow();
-  assertEquals(0,new BigDecimal("0.9").compareTo(new BigDecimal((String)xaf.get("numerator"))));
+  assertEquals(0,new BigDecimal("9").compareTo(new BigDecimal((String)xaf.get("numerator"))));
+  assertEquals("INCOMPLETE",xaf.get("state"));
+  assertEquals(1,xaf.get("unknownCount"));
   Map<String,Object> eur=vals.stream().filter(x->"EUR".equals(x.get("currency"))).findFirst().orElseThrow();
   assertEquals("9007199254740993.010000",eur.get("value"));
   assertEquals(2L,((Number)metrics.read(f1.financeReader,"FINANCIAL","billed.total",DAY,DAY,0,10).get("total")).longValue());

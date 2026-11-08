@@ -153,7 +153,7 @@ doc = {
             "Every value carries the metric version, source watermark and a stale flag. Unknown is never zero: results are OK, INCOMPLETE (unknown inputs counted), SUPPRESSED (group smaller than the metric's minimum cell, "
             "with complementary suppression) or NO_DATA, and suppressed or empty rows carry no numbers (enforced by a database CHECK). Amounts are exact decimals and are never summed across currencies. "
             "REPORTS AND EXPORTS: reports are approved definitions that read stored, disclosure-controlled values only; runs snapshot published values and approved metric versions at enqueue time and process asynchronously. "
-            "Financial metric values are returned as exact decimal strings. Only UTF-8 CSV with a byte-order mark is implemented (PDF and XLSX are refused with unsupported_format, never faked). An export needs independent approval, carries a provenance watermark and SHA-256, expires, is purged at expiry, "
+            "Financial metric values are returned as exact decimal strings. Currency-tagged sums use the Java runtime's ISO 4217 minor units. Invalid currency codes or amounts with excess precision are excluded and counted as unknown. Only UTF-8 CSV with a byte-order mark is implemented (PDF and XLSX are refused with unsupported_format, never faked). An export needs independent approval, carries a provenance watermark and SHA-256, expires, is purged at expiry, "
             "and every download is audited. CSV cells that could be read as spreadsheet formulas are neutralised. "
             "IDEMPOTENCY: every POST needs Idempotency-Key. Export download replays revalidate access, expiry and checksum. Transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
