@@ -73,11 +73,27 @@ final class ProcurementGuards {
    text(item,"currency"),total);
   if(ok==null||ok!=1)throw new WorkflowViolation("quotation_mismatch");
  }
+ /**
+  * Hospital policy (governed configuration, V023): when a minimum quotation count is configured for the
+  * facility, at least that many distinct, unexpired quotations in the requisition currency must exist before
+  * ORDER. No configured value (no row, or min_quotes NULL) means the rule is NOT enforced; no default exists.
+  */
+ static void requireMinimumQuotations(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  var policy=jdbc.queryForList("SELECT min_quotes FROM synqoria_operations.procurement_policy "+
+   "WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",item.cell(),item.facility());
+  if(policy.isEmpty()||policy.getFirst().get("min_quotes")==null)return;
+  int min=((Number)policy.getFirst().get("min_quotes")).intValue();
+  Long have=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.procurement_quotations "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND currency=? AND valid_until>=current_date",Long.class,
+   item.cell(),item.facility(),item.id(),text(item,"currency"));
+  if(have==null||have<min)throw new WorkflowViolation("insufficient_quotations");
+ }
  /** Atomic budget commitment; a missing budget fails closed. */
  static void onOrder(JdbcTemplate jdbc,OperationWorkflow.Item item){
   long total=orderedMinor(jdbc,item);
   if(total!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
   requireQuotationIfCollected(jdbc,item,total);
+  requireMinimumQuotations(jdbc,item);
   String centre=text(item,"costCentre"),currency=text(item,"currency");
   var budget=jdbc.queryForList(
    "SELECT limit_minor,committed_minor FROM synqoria_operations.procurement_budgets "+

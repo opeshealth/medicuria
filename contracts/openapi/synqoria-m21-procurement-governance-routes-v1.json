@@ -1,0 +1,392 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SYNQORIA M21 Procurement governance routes",
+    "version": "0.1.0-route-parity",
+    "description": "M21 minimum-quotation policy (governed hospital configuration; empty means not enforced), RFQ quotation comparison (facts only, no award), supplier contract register, budget commitment and supplier performance reports (facts only, no score) and fail-closed e-invoicing/ERP/credit-note seams. Route/method inventory only. No external finance/ERP integration: dispatch always fails closed. UNAPPROVED: no clinical, financial or regulatory approval is implied."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "hospitalWorkforceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/operations/M21/procurement/policy": {
+      "get": {
+        "operationId": "ProcurementGovernanceApi_get_policy",
+        "summary": "M21 GET /policy",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      },
+      "post": {
+        "operationId": "ProcurementGovernanceApi_post_policy",
+        "summary": "M21 POST /policy",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:configure",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "201": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M21/procurement/{itemId}/quotation-comparison": {
+      "get": {
+        "operationId": "ProcurementGovernanceApi_get_itemId_quotation_comparison",
+        "summary": "M21 GET /{itemId}/quotation-comparison",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M21/procurement/suppliers/{supplierId}/contracts": {
+      "get": {
+        "operationId": "ProcurementGovernanceApi_get_suppliers_supplierId_contracts",
+        "summary": "M21 GET /suppliers/{supplierId}/contracts",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      },
+      "post": {
+        "operationId": "ProcurementGovernanceApi_post_suppliers_supplierId_contracts",
+        "summary": "M21 POST /suppliers/{supplierId}/contracts",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:qualify",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "201": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M21/procurement/reports/budget-commitments": {
+      "get": {
+        "operationId": "ProcurementGovernanceApi_get_reports_budget_commitments",
+        "summary": "M21 GET /reports/budget-commitments",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M21/procurement/reports/supplier-performance": {
+      "get": {
+        "operationId": "ProcurementGovernanceApi_get_reports_supplier_performance",
+        "summary": "M21 GET /reports/supplier-performance",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M21/procurement/integrations/status": {
+      "get": {
+        "operationId": "ProcurementGovernanceApi_get_integrations_status",
+        "summary": "M21 GET /integrations/status",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:read",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M21/procurement/integrations/{seam}/dispatch": {
+      "post": {
+        "operationId": "ProcurementGovernanceApi_post_integrations_seam_dispatch",
+        "summary": "M21 POST /integrations/{seam}/dispatch",
+        "tags": [
+          "ProcurementGovernanceApi"
+        ],
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "x-java-controller": "ProcurementGovernanceApi",
+        "x-required-permission": "m21:close",
+        "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
+        "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
+        "responses": {
+          "200": {
+            "description": "Authorized response; Java DTO defines payload."
+          },
+          "400": {
+            "description": "Malformed request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "Forbidden."
+          },
+          "404": {
+            "description": "Not found or deliberately concealed."
+          },
+          "409": {
+            "description": "Conflicting or stale state."
+          },
+          "422": {
+            "description": "Unprocessable command (business rule denied)."
+          },
+          "503": {
+            "description": "External integration not connected (fail closed). Always returned for a known seam; nothing is written or sent."
+          }
+        }
+      }
+    }
+  }
+}
