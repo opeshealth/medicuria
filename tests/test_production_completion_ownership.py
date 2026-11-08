@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "registers/production-completion-ownership-40-v1.json"
 CANON = ROOT / "registers/canonical-modules.json"
 UNKNOWN = {f"M{x:02d}" for x in range(7, 16)} | {f"M{x:02d}" for x in range(17, 21)} | {"M36"}
-ALLOWED = {"claude2", "codex", "integration"}
+ALLOWED = {"claude_original", "claude_newest"}
 GATES = {
     "full_requirement_traceability",
     "real_functional_API_DB_UI_integration",
@@ -50,6 +50,29 @@ class CompletionOwnershipTest(unittest.TestCase):
             seen.add(key)
         actual = {owner: sum(m["owner"] == owner for m in self.modules) for owner in ALLOWED}
         self.assertEqual(actual, self.program["ownerModuleCounts"])
+
+    def test_two_exclusive_claude_pools_with_sequential_ten_worker_slots(self):
+        self.assertEqual(self.program["ownerModuleCounts"], {
+            "claude_original": 20,
+            "claude_newest": 20,
+        })
+        pools = self.program["workerPools"]
+        seen = set()
+        for owner in ALLOWED:
+            pool = pools[owner]
+            self.assertEqual(pool["maxParallelWorkers"], 10)
+            self.assertEqual(len(pool["slots"]), 10)
+            for slot in pool["slots"]:
+                self.assertIn(slot["slot"], range(1, 11))
+                self.assertEqual(len(slot["modulesInOrder"]), 2)
+                for position, module_id in enumerate(slot["modulesInOrder"], 1):
+                    self.assertNotIn(module_id, seen)
+                    seen.add(module_id)
+                    module = next(m for m in self.modules if m["id"] == module_id)
+                    self.assertEqual(module["owner"], owner)
+                    self.assertEqual(module["workerSlot"], slot["slot"])
+                    self.assertEqual(module["slotSequence"], position)
+        self.assertEqual(len(seen), 40)
 
     def test_unknown_modules_are_read_only_until_independent_human_review(self):
         self.assertEqual(self.program["unknownGatedCount"], len(UNKNOWN))
