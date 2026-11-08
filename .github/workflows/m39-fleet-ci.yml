@@ -61,6 +61,12 @@ jobs:
       - name: Surefire summary
         if: always()
         run: grep -h "Tests run" services/cell-lifecycle-core/target/surefire-reports/*.txt || true
+      - name: Publish fleet isolation report (RLS flags for every synqoria_fleet table)
+        uses: actions/upload-artifact@v4
+        with:
+          name: m39-isolation-report
+          path: services/cell-lifecycle-core/target/m39-isolation-report.json
+          if-no-files-found: error
       - name: Explicitly deny clinical use
         if: always()
         run: echo "Synthetic fixtures only; no real hospital cell was provisioned, migrated or retired and no infrastructure credential was used."

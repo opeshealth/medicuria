@@ -16,7 +16,8 @@ const NAV:{href:string;key:Key;id:string}[]=[
  {href:"/workforce/fleet/provisioning",key:"nav.provisioning",id:"M39-S02"},
  {href:"/workforce/fleet/qualification",key:"nav.qualification",id:"M39-S03"},
  {href:"/workforce/fleet/releases",key:"nav.releases",id:"M39-S04"},
- {href:"/workforce/fleet/migration",key:"nav.migration",id:"M39-S05"}
+ {href:"/workforce/fleet/migration",key:"nav.migration",id:"M39-S05"},
+ {href:"/workforce/fleet/configuration",key:"nav.config",id:"M39-S06"}
 ];
 export {NAV};
 

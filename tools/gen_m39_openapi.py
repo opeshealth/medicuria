@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/cell-lifecycle-core/src/main/java/org/synqoria/fleet"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("FleetService", "RoutingService", "ReleaseService", "MigrationService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("FleetService", "RoutingService", "ReleaseService", "MigrationService", "IsolationReportService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m39:[a-z_]+)"', perm_src))
@@ -67,7 +67,7 @@ for sname, body in services.items():
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
 perm_by_method[("MigrationService", "step")] = PERM_CONST["MIGRATION_OPERATE"]       # SWITCH needs MIGRATION_APPROVE (checked in the service)
 perm_by_method[("MigrationService", "rollback")] = PERM_CONST["MIGRATION_OPERATE"]   # after the switch MIGRATION_APPROVE is needed
-FIELD_TO_SERVICE = {"fleet": "FleetService", "routing": "RoutingService", "releases": "ReleaseService", "migrations": "MigrationService"}
+FIELD_TO_SERVICE = {"fleet": "FleetService", "routing": "RoutingService", "releases": "ReleaseService", "migrations": "MigrationService", "isolation": "IsolationReportService"}
 
 paths = {}
 op_ids = set()

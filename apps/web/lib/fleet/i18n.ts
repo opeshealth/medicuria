@@ -70,7 +70,16 @@ const en = {
  "mg.routes": "Routes", "mg.routeNone": "No routes.", "mg.directory": "Directory version", "mg.routeKey": "Route", "mg.target": "Serving cell", "mg.plan": "Plan migration", "mg.source": "Source cell", "mg.targetCell": "Target cell",
  "mg.route": "Route", "mg.planAction": "Plan migration", "mg.list": "Migrations", "mg.none": "No migrations.", "mg.evidence": "Evidence reference", "mg.lag": "Replication lag (ms)", "mg.sourceDigest": "Source digest", "mg.targetDigest": "Target digest",
  "mg.epochSeen": "Route epoch you reviewed", "mg.next": "Next step", "mg.rollback": "Roll back", "mg.rollbackReason": "Reason for rollback", "mg.planned": "Migration planned.", "mg.irreversible": "Source retired: cannot be rolled back.",
- "mg.pick": "Select a migration.", "mg.switchNote": "The switch must be done by someone other than the planner.", "mg.done": "Step recorded.", "mg.moveRoute": "Failover route"
+ "mg.pick": "Select a migration.", "mg.switchNote": "The switch must be done by someone other than the planner.", "mg.done": "Step recorded.", "mg.moveRoute": "Failover route",
+ // S06
+ "nav.config": "Cell configuration", "cf.title": "Cell configuration", "cf.intro": "Non-secret settings per hospital cell, versioned and append-only. A different person approves every version, and a rollback is a new version that needs the same approval. Secrets are never stored here.",
+ "cf.cell": "Cell", "cf.pickCell": "Choose a cell", "cf.versions": "Versions", "cf.none": "No configuration versions for this cell.", "cf.versionNo": "Version", "cf.hash": "Content hash", "cf.basedOn": "Rolled back from version", "cf.createdBy": "Proposed by",
+ "cf.content": "Settings (JSON object)", "cf.contentHint": "Scalar values only, up to three levels, lowercase keys, no secret-looking keys.", "cf.reason": "Reason (at least 5 characters)", "cf.propose": "Propose new version", "cf.proposed": "Draft version recorded.",
+ "cf.approve": "Approve", "cf.reject": "Reject", "cf.rollback": "Draft rollback to this version", "cf.approved": "Version approved and now current.", "cf.rejected": "Version rejected.", "cf.rolledBack": "Rollback draft recorded; it needs independent approval.",
+ "cf.confirmApprove": "Approve this version? It replaces the current approved version for this cell.", "cf.confirmReject": "Reject this draft? This cannot be undone.", "cf.confirmRollback": "Create a draft that restores this version's settings? It still needs approval.", "cf.confirmYes": "Confirm",
+ "cf.rejectReason": "Reason (needed to reject)", "cf.badJson": "The settings must be a JSON object.", "cf.needSecond": "Approval needs a person other than the proposer.", "cf.current": "Current",
+ "enum.cfg.DRAFT": "Draft", "enum.cfg.APPROVED": "Approved (current)", "enum.cfg.SUPERSEDED": "Superseded", "enum.cfg.REJECTED": "Rejected",
+ "err.invalid_config": "The settings are not valid (scalar values, lowercase keys, no secret-looking keys, at most three levels).", "err.cell_not_configurable": "This cell is fenced, migrating, draining, retired or failed, so its configuration cannot change now."
 } as const;
 
 export type Key = keyof typeof en;
@@ -139,7 +148,16 @@ const fr: Record<Key, string> = {
  "mg.routes": "Routes", "mg.routeNone": "Aucune route.", "mg.directory": "Version de l’annuaire", "mg.routeKey": "Route", "mg.target": "Cellule servante", "mg.plan": "Planifier une migration", "mg.source": "Cellule source", "mg.targetCell": "Cellule cible",
  "mg.route": "Route", "mg.planAction": "Planifier la migration", "mg.list": "Migrations", "mg.none": "Aucune migration.", "mg.evidence": "Référence de la preuve", "mg.lag": "Retard de réplication (ms)", "mg.sourceDigest": "Empreinte source", "mg.targetDigest": "Empreinte cible",
  "mg.epochSeen": "Époque de route examinée", "mg.next": "Étape suivante", "mg.rollback": "Annuler", "mg.rollbackReason": "Motif de l’annulation", "mg.planned": "Migration planifiée.", "mg.irreversible": "Source retirée : annulation impossible.",
- "mg.pick": "Sélectionnez une migration.", "mg.switchNote": "La bascule doit être faite par une autre personne que le planificateur.", "mg.done": "Étape enregistrée.", "mg.moveRoute": "Basculer la route (reprise)"
+ "mg.pick": "Sélectionnez une migration.", "mg.switchNote": "La bascule doit être faite par une autre personne que le planificateur.", "mg.done": "Étape enregistrée.", "mg.moveRoute": "Basculer la route (reprise)",
+ // S06
+ "nav.config": "Configuration des cellules", "cf.title": "Configuration des cellules", "cf.intro": "Paramètres non secrets de chaque cellule hospitalière, versionnés et en ajout seul. Une autre personne approuve chaque version, et un retour arrière est une nouvelle version qui exige la même approbation. Aucun secret n’est stocké ici.",
+ "cf.cell": "Cellule", "cf.pickCell": "Choisir une cellule", "cf.versions": "Versions", "cf.none": "Aucune version de configuration pour cette cellule.", "cf.versionNo": "Version", "cf.hash": "Empreinte du contenu", "cf.basedOn": "Retour arrière depuis la version", "cf.createdBy": "Proposée par",
+ "cf.content": "Paramètres (objet JSON)", "cf.contentHint": "Valeurs scalaires uniquement, trois niveaux au plus, clés en minuscules, aucune clé ressemblant à un secret.", "cf.reason": "Motif (au moins 5 caractères)", "cf.propose": "Proposer une nouvelle version", "cf.proposed": "Version en brouillon enregistrée.",
+ "cf.approve": "Approuver", "cf.reject": "Rejeter", "cf.rollback": "Rédiger un retour arrière vers cette version", "cf.approved": "Version approuvée et désormais courante.", "cf.rejected": "Version rejetée.", "cf.rolledBack": "Brouillon de retour arrière enregistré ; il exige une approbation indépendante.",
+ "cf.confirmApprove": "Approuver cette version ? Elle remplace la version approuvée courante de cette cellule.", "cf.confirmReject": "Rejeter ce brouillon ? Cette action est irréversible.", "cf.confirmRollback": "Créer un brouillon qui rétablit les paramètres de cette version ? Il exige encore une approbation.", "cf.confirmYes": "Confirmer",
+ "cf.rejectReason": "Motif (requis pour rejeter)", "cf.badJson": "Les paramètres doivent être un objet JSON.", "cf.needSecond": "L’approbation exige une personne autre que le proposant.", "cf.current": "Courante",
+ "enum.cfg.DRAFT": "Brouillon", "enum.cfg.APPROVED": "Approuvée (courante)", "enum.cfg.SUPERSEDED": "Remplacée", "enum.cfg.REJECTED": "Rejetée",
+ "err.invalid_config": "Les paramètres ne sont pas valides (valeurs scalaires, clés en minuscules, aucune clé ressemblant à un secret, trois niveaux au plus).", "err.cell_not_configurable": "Cette cellule est isolée, en migration, en drainage, retirée ou en échec : sa configuration ne peut pas changer maintenant."
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };
