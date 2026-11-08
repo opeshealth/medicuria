@@ -15,8 +15,9 @@ type Context={params:Promise<{segments:string[]}>};
 const HEADERS={"Cache-Control":"no-store, max-age=0","Pragma":"no-cache","Vary":"Cookie","X-Content-Type-Options":"nosniff"};
 const out=(status:number,body:object)=>NextResponse.json(body,{status,headers:HEADERS});
 
-let pool:pg.Pool|null=null;
-function adminPool():pg.Pool|null{
+type PgPool=InstanceType<typeof pg.Pool>;
+let pool:PgPool|null=null;
+function adminPool():PgPool|null{
  if(pool)return pool;
  const url=process.env.SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL;
  if(!url||!/^postgres(ql)?:\/\//.test(url))return null;
@@ -46,7 +47,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  let identity;
  try{
   identity=await resolveAdminIdentity(request.cookies.get(OPS_COOKIE.token)?.value,
-   {issuer:config.issuer,audience});
+   {issuer:config.issuer,audience} as never);
  }catch{return out(401,{error:"identity_denied"});}
  const result=await handleScreens({method,segments,body,
   idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:createScreensService({pool:p})});
