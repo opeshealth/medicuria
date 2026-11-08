@@ -7,6 +7,7 @@ import screenFlows from "../lib/operations-screen-flows.json";
 import {ProcurementPanel} from "./ProcurementPanel";
 // ===== import slot M21 end =====
 // ===== import slot M22 begin =====
+import {StoresControlPanel} from "./StoresControlPanel";
 // ===== import slot M22 end =====
 // ===== import slot M23 begin =====
 // ===== import slot M23 end =====
@@ -367,6 +368,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
       </form>
      </section>}
    </section>}
+   {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
    <p className={styles.caption}>All commands require a signed hospital session, a current facility/shift grant,
     module capability, transactional PostgreSQL isolation and an immutable audit/outbox event.
     No action executes without backend verification.</p>

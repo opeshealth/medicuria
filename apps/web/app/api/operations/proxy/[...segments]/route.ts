@@ -45,6 +45,24 @@ extraGet.push(m21Read);
 extraPost.push(m21Write);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
+// M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
+const storesCode="[A-Za-z0-9_.:-]{1,80}";
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesWrites=new RegExp("^(?:M22/stores/(?:items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
+const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry)|adjustments)$/;
+extraGet.push(storesReads);
+extraPost.push(storesWrites);
+extraLimited.push(storesLimited);
+extraQuery.push({test:p=>p==="M22/stores/adjustments",keys:["state"],validate:(sp,url)=>{
+ const st=sp.get("state");
+ if(st!==null){if(!/^(?:PENDING|APPROVED|REJECTED)$/.test(st))return "invalid_state";url.searchParams.set("state",st);}
+ return null;
+}});
+extraQuery.push({test:p=>p==="M22/stores/reports/expiry",keys:["withinDays"],validate:(sp,url)=>{
+ const days=sp.get("withinDays");
+ if(days!==null){if(!/^\d{1,4}$/.test(days)||Number(days)>3650)return "invalid_range";url.searchParams.append("withinDays",days);}
+ return null;
+}});
 // ===== proxy slot M22 end =====
 // ===== proxy slot M23 begin =====
 // ===== proxy slot M23 end =====

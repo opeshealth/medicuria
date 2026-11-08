@@ -299,6 +299,9 @@ public final class OperationsStore {
    if(movement==StockLedger.Movement.RESERVE||movement==StockLedger.Movement.ISSUE){
     if(!Set.of("AVAILABLE","RESERVED").contains(item.status()))
      throw new WorkflowViolation("stock_not_released");
+    Long expired=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.stock_lots "+
+     "WHERE item_id=? AND lot_code=? AND expiry_date<current_date",Long.class,stockItem,lot);
+    if(expired!=null&&expired>0)throw new WorkflowViolation("lot_expired");
    }
    boolean trustedReceipt=receiptProof(actor,item,StockLedger.Movement.RECEIVE,reference);
    boolean trustedReturn=receiptProof(actor,item,StockLedger.Movement.RETURN,reference);
