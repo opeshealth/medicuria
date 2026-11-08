@@ -2,7 +2,7 @@
 
 Worker 3 (original Claude), branch `w3/m03-issue338`, started from origin/main `976325009555ca6c219f61a9bc0a1b5d76a06b80`. Engineering evidence only. No clinical, security, privacy or operational acceptance is claimed, and nothing here says the module is ready for production or for patients. The independent reviewer section (g) lists what remains to be checked by someone else.
 
-PR and head SHA: recorded in the PR body (https://github.com/exerateanalytical/synqoria/pull/347, source SHA 1b6a0d0be5c510252b539a0a0e501a57775473d7 (a docs-only follow-up commit may sit on top)). CI on that exact head is read and reported in the PR, not here.
+PR and head SHA: recorded in the PR body (https://github.com/exerateanalytical/synqoria/pull/347, code source SHA 7d572f6cb903a732a6525fe624d8e7a10f7ee3a4; the PR head is that commit plus this docs-only commit, and the final head and its CI are in the PR body). CI on that exact head is read and reported in the PR, not here.
 
 ## (a) Requirement to source to test to status
 
@@ -37,7 +37,7 @@ Denominator: 24 specification ids. verified 0, partial 18, blocked 3, unverified
 | M03-UX09 | none | none | blocked | qualified clinical review |
 | M03-UX10 | real HTTP to PG18.6, no mocks in the flow | synthetic flow | partial | performance under representative data; outage and recovery drills |
 
-### Engineering facts added or re-verified by this PR (feeds the 30-checkpoint register)
+### Engineering facts added or re-verified by this PR (feeds the 30-checkpoint register; the register is stricter, see below)
 
 | Item | Source | Test | Status |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Denominator: 24 specification ids. verified 0, partial 18, blocked 3, unverified
 | Connected S01 columns and Start assessment, S03/S04/S05 command panels | `TriageCommandPanel.tsx`, `TriageQueueWorkspace.tsx`, `[screenId]/page.tsx` | tsc, web test | partial (no browser run) |
 | Synthetic end-to-end triage flow on the restricted role | `TriageSyntheticFlowPgIntegrationTest` | itself | verified (engineering) |
 
-Arrival-gate note: the coordinator's one-argument constructor keeps the old behaviour (no gate) because many unit tests build it that way. The production wiring, which belongs to the integration lead, must construct `new TriageCommandCoordinator(port, new TriagePatientGate(caller -> PatientExistenceAccess.forCaller(scopedConnections, caller)))`. Emergency intake needs no gate because it creates the patient itself. `PatientExistence.requireActive` from PR #342 is not needed: this PR uses `PatientExistence.check`, which is already on main, so there is no dependency on #342 (the two are compatible if #342 merges first).
+Arrival-gate note: the arrival gate is mandatory. `TriageCommandCoordinator` has a single public constructor that requires a `PatientGate` (null is refused), so production cannot omit it by accident; `TriageCoordinatorGateMandatoryTest` fails if a constructor without a gate or an `ALLOW_ALL` gate ever appears in the main tree. Tests that do not exercise the gate use `TestPatientGates.ALLOW_ALL`, which lives only in the test trees. Production wiring (integration lead) is `new TriageCommandCoordinator(port, new TriagePatientGate(caller -> PatientExistenceAccess.forCaller(scopedConnections, caller)))`. Emergency intake needs no gate because it creates the patient itself. This PR uses `PatientExistence.check`, already on main, so there is no dependency on PR #342.
 
 ## (b) Test commands and real results
 
@@ -67,6 +67,10 @@ Environment: Windows 10, JDK 25.0.5+8, Maven 3.9.16, Docker container `m26-pg` (
 Pre-existing failures, not caused by this PR: `tests/canonical_261_route_registry.test.mjs` has 3 failing tests on unmodified origin/main (checked with the working tree stashed). The Next build lane and the Chromium smoke lane were not run locally.
 
 What the synthetic flow asserts: runtime role is non-superuser, non-BYPASSRLS, owns nothing, and `FORCE ROW LEVEL SECURITY` is on for the case table; no scope means zero rows; emergency intake 201 then replay; refusal of priority before any policy exists with nothing written; refusal of a label outside the policy; wrong role cannot set priority; idempotent replay; annotations show label EN/FR and a due time; after the interval elapses the case appears in `/overdue-reassessments`; a completed reassessment clears it; the pinned worklist members are unchanged; requester cannot accept their own handover, the receiver can; finalize and close; events equal revisions, outbox rows present; other-facility actor (patient granted) gets 404 on commands and nothing on annotations; no `triage:read` gets 404; forged `X-Tenant-Id`, `X-Facility-Id`, `X-Patient-Id`, `X-Actor-Id`, `X-Capabilities`, `X-Clinical-Evidence`, `Origin`, `Cookie` all 400; forged body members, empty, duplicate or malformed case lists 422; six concurrent commands at one revision admit exactly one.
+
+### 30-checkpoint register re-audit
+
+`registers/mega600/M03.json`: 11 of 30 verified (9 new, 2 reused), 15 partial, 2 blocked, 1 gap_confirmed, 1 unverified; 30/30 not claimed. Rule applied: a verified checkpoint needs an existing evidence path and a test that is named in a workflow or pg_required list and passed on the PR head; process records, documentation maps, negative properties without a test, and anything the checkpoint text asks for beyond what the test exercises are partial. Downgraded from the first draft (21 verified): M03-01 record SHA, M03-02 inspect source, M03-03 map scope, M03-05 state transitions (expiry, cancellation, correction not exercised), M03-08 additive migrations (no test), M03-09 idempotency (inbox not exercised), M03-11 registration (M01 evidence), M03-15 reassessment and escalation (escalation only in the javac lane), M03-22 cross-facility lookup (no lookup test), M03-23 cursor reads (not cursor based).
 
 ## (c) PR and source SHA
 
