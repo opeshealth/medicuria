@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:37:31+00:00",
-  "mainShaInspected": "eb5cf7b9fce9c46ca0dd3dbcf3866f44f3f8ca9f",
+  "generatedAtUtc": "2026-11-08T03:46:15+00:00",
+  "mainShaInspected": "56398c62d2fe2b905105ec505cce6c16fb96a677",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 11
   },
   "activeWork": {
     "claude": {
@@ -227,18 +227,90 @@
   },
   "openPullRequests": [
     {
-      "number": 178,
-      "title": "Preserve complete remote branch SHAs before historical source consolidation",
-      "head": "fd8299c5087b27463e535ca6d02c66ae1d5bd73f",
-      "branch": "coord/preserve-all-branch-history-2026-11-08",
+      "number": 179,
+      "title": "M16 referrals: scoped detail, status-filtered worklist, readable reasons",
+      "head": "4fb4a0829f9ed9316fdcb74c4f1fdfb9853f87ac",
+      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 179,
-      "title": "M16 referrals: scoped detail, status-filtered worklist, readable reasons",
-      "head": "8da11f4d6ebad167c47941bf977c0fbae4510d5b",
-      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
+      "number": 181,
+      "title": "M34 audit: subject provenance query, legal-hold place/rescind, tamper tests",
+      "head": "6c53a1d5edd6d61a6a84a54e0352f97e9ae45d46",
+      "branch": "work/claude3-m34-audit-hardening-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 182,
+      "title": "M33: maker-checker workforce grant administration, revocation, audit chain",
+      "head": "14dcda1d55fc9fc8a104772ce5fcc6eba4ad91c3",
+      "branch": "work/claude3-m33-grant-admin-maker-checker-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 184,
+      "title": "M19 billing: source recovery refresh and requirements mapping (docs only, not completion)",
+      "head": "a2087f4abd574737e510d8fb8545cbf8592e79e2",
+      "branch": "work/claude3-m19-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 185,
+      "title": "M32: retention policies, legal holds, erasure request workflow",
+      "head": "fe8a684b6da2e3663520e997e3cde15957aab891",
+      "branch": "work/claude3-m32-retention-erasure-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 186,
+      "title": "M05: fail-closed attachment references + professional-authority registry; M08 requirement map (docs)",
+      "head": "822d0e3351149ad358177d16870523cd87614e61",
+      "branch": "work/w5-m05-attachments-authority-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 187,
+      "title": "feat(m01): S01 patient search and S03 identity profile via registry BFF",
+      "head": "81187b8742fe8a7ccb295210ad2e4c84df49d4db",
+      "branch": "w1b/m01-s01-s03-screens",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 188,
+      "title": "M23: safety recall / out-of-service holds (V030)",
+      "head": "dfde2c2bfe8474152d0ac7626dfa2eb5b6b3a967",
+      "branch": "work/w9-m23-safety-holds-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 189,
+      "title": "Protect all 140 historical branch heads with complete file-diff evidence",
+      "head": "781f34ec2045e62a9c46bb12c8dbc8b20e602bc1",
+      "branch": "audit/all-remote-branch-unique-content-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 190,
+      "title": "feat(m02): scheduling production extensions (W2)",
+      "head": "3ec0e9bb44cbeebff647b7d2af732efe5e5eb744",
+      "branch": "w2-m02-scheduling",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 191,
+      "title": "M18: source recovery dossier (Issue #71; docs only, not module completion)",
+      "head": "4d65b8d4230b81a7ce083d4117b39ece97f7737b",
+      "branch": "work/claude3-m18-recovery-2026-11-08",
       "base": "main",
       "draft": false
     }
@@ -246,11 +318,12 @@
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
