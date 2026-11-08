@@ -53,13 +53,15 @@
    "id": "M04-05",
    "title": "Map state transitions including expiry, cancellation, correction and failure",
    "status": "partial",
-   "rationale": "PLANNED -> ACTIVE -> DISCHARGE_PLANNED -> DISCHARGED with leave/return, admission request/approval, transfer request/accept/cancel are documented and a full lifecycle ran on PostgreSQL including refusal after closure; admission-request cancellation and expiry are not modelled",
+   "rationale": "PLANNED -> ACTIVE -> DISCHARGE_PLANNED -> DISCHARGED with leave/return, admission request/approval, transfer request/accept/cancel are documented and a full lifecycle ran on PostgreSQL including refusal after closure; admission-request cancellation and expiry are not modelled. Admission cancellation is now modelled as the maker-checker outcome ADMISSION_CANCELLED (V041); expiry of an unanswered admission request is still not modelled",
    "evidence": [
     "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
     "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
-    "tools/check_longitudinal.sh"
+    "tools/check_longitudinal.sh",
+    "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
    ],
-   "remaining": "admission cancellation and expiry"
+   "remaining": "admission request expiry"
   },
   {
    "id": "M04-06",
@@ -96,35 +98,43 @@
    "id": "M04-09",
    "title": "Verify idempotency, concurrency, versioning and outbox/inbox event semantics",
    "status": "verified_new",
-   "rationale": "replay returns the same result and writes nothing, a changed payload under the same command id is refused, stale revisions are refused, 6 concurrent writers advance one revision exactly once, and every revision has one event, receipt and outbox row. The V022 inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet",
+   "rationale": "replay returns the same result and writes nothing, a changed payload under the same command id is refused, stale revisions are refused, 6 concurrent writers advance one revision exactly once, and every revision has one event, receipt and outbox row. The V022 inbox consumer was not exercised; the shared transactional outbox now has a durable, fenced dispatcher on PostgreSQL (V026, R006, dedicated non-owner dispatcher role that can change dispatch state only): FOR UPDATE SKIP LOCKED claims with leases and fences, 6 concurrent workers deliver 80 events exactly once, a late worker with a stale fence cannot acknowledge, failures back off and dead-letter after a bounded number of attempts without ever faking delivery, event content is immutable and delivery final even for the owner; and an idempotent inbox consumer commits the processed marker and handler effects in one transaction (replays are duplicates, a failing handler rolls back, 6 concurrent deliveries have one effect). No broker adapter ships (the Sink interface is the seam) and no event-specific consumers exist yet. An event-specific consumer of the bed.* outbox events now exists (BedStateProjectionConsumer on the generic inbox consumer, V042): duplicates have no effect, out-of-order revisions never move the projection back, 6 concurrent deliveries have one effect, scope is enforced by FORCE RLS. Outcome events (outcome.proposed/confirmed/withdrawn) are written to the same outbox; their consumers and any broker adapter remain open",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
     "services/clinical-core/db/migration/V026__clinical_outbox_dispatch_state.sql",
     "services/clinical-core/db/runtime-authority/R006__clinical_outbox_dispatcher_scope.sql",
     "services/clinical-core/src/main/java/org/synqoria/events/ClinicalOutboxDispatcher.java",
     "services/clinical-core/src/main/java/org/synqoria/events/ClinicalInboxConsumer.java",
-    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/events/OutboxDispatcherPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/facility/BedStateProjectionConsumer.java",
+    "services/clinical-core/db/migration/V042__m04_bed_state_projection.sql",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
    ]
   },
   {
    "id": "M04-10",
    "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
    "status": "partial",
-   "rationale": "events and receipts are append-only (trigger and grants), the audit chain is hash-linked and verified on every load, the snapshot is AES-GCM ciphertext bound to scope and revision (tampering, wrong key and truncated evidence fail closed - tested); admission approval by a second actor is enforced by the domain; consent and redaction are not implemented here",
+   "rationale": "events and receipts are append-only (trigger and grants), the audit chain is hash-linked and verified on every load, the snapshot is AES-GCM ciphertext bound to scope and revision (tampering, wrong key and truncated evidence fail closed - tested); admission approval by a second actor is enforced by the domain; consent and redaction are not implemented here. Admission consent evidence is now an append-only table (V040: a withdrawal is a new row, update and delete are refused even for the owner) holding a reference to the consent record, never its content; redaction is still not implemented here",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/LongitudinalPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
    ],
-   "remaining": "consent and redaction"
+   "remaining": "redaction and the hospital's accepted consent bases"
   },
   {
    "id": "M04-11",
    "title": "Verify correct encounter and patient identity at admission",
    "status": "partial",
-   "rationale": "bed placement requires the patient to exist in the actor's scope and not be MERGED (PG-tested, including a merged patient and an unknown id); the encounter id is opaque to the bed authority because the encounter lives in the encrypted case aggregate, so its admission approval and identity are not verified here",
+   "rationale": "bed placement requires the patient to exist in the actor's scope and not be MERGED (PG-tested). The integration seam is now designed and tested: EncounterAdmissionGateway (CaseStateGateway over a state loader) projects the encrypted case aggregate to AdmissionFacts, and GatedPlacementGuard refuses a placement unless the aggregate confirms the encounter for that patient is ACTIVE, not on leave, the admission is approved and the target bed is exactly the bed proposed by encounter.propose_bed (tested against the REAL EncounterActions/ClinicalCaseCore, not only a fake). The default gateway fails closed. The state loader backed by LongitudinalJdbcPersistence (decrypting snapshot read) is not wired - integration lead",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/facility/EncounterAdmissionGateway.java",
+    "services/clinical-core/src/main/java/org/synqoria/facility/GatedPlacementGuard.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java"
    ],
-   "remaining": "encounter-to-bed binding check against the case aggregate (needs the integration seam)"
+   "remaining": "wire the CaseStateGateway state loader to LongitudinalJdbcPersistence in the production composition (integration lead)"
   },
   {
    "id": "M04-12",
@@ -153,11 +163,16 @@
    "id": "M04-14",
    "title": "Enforce clinician/ward privilege and admission consent",
    "status": "partial",
-   "rationale": "capability checks (encounter.write, approve, discharge.authorize) and a second-actor approval exist; ward-level privilege and admission consent are not modelled",
+   "rationale": "capability checks (encounter.write, approve, discharge.authorize) and a second-actor approval exist in the domain. Ward-level privilege (V040 ward_staff_grants: ADMIT/TRANSFER/DISCHARGE, granted by another bed manager, never self-granted, expiring, revocable once) and admission consent evidence (V040 admission_consents) are now modelled and enforced by GatedPlacementGuard on assignment and transfer (revoked, expired, withdrawn and missing evidence all refuse, tested on PostgreSQL and over HTTP). What a hospital accepts as a valid privilege or consent basis is policy it must supply; no emergency override exists. The guard is opt-in on the historical handler constructor",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
+    "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
+    "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/GatedPlacementGuard.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java"
    ],
-   "remaining": "ward privilege and consent"
+   "remaining": "hospital-defined privilege and consent policy; production composition must use the guarded constructors"
   },
   {
    "id": "M04-15",
@@ -173,11 +188,16 @@
    "id": "M04-16",
    "title": "Preserve discharge, leave-against-advice, death and cancellation distinctions",
    "status": "partial",
-   "rationale": "discharge (plan then authorization) and temporary leave/return are distinct; against-advice, death and cancellation outcomes are not modelled (death belongs to M27)",
+   "rationale": "discharge (plan then authorization) and temporary leave/return are distinct in the aggregate. V041 adds distinct, maker-checker outcome states DISCHARGED, LEFT_AGAINST_ADVICE, DECEASED and ADMISSION_CANCELLED: proposed by one actor, confirmed by a different one (death needs its own capability), bound to the case aggregate through the seam (DISCHARGED requires the aggregate to be DISCHARGED with the discharge authorised; no gateway means no outcome), immutable once confirmed, and confirmation ends the bed stay with the matching release reason in the same transaction (PG and HTTP tested). The aggregate itself still has no against-advice/death/cancel transitions, and clinical eligibility is not decided here (fail closed); death certification belongs to M27",
    "evidence": [
-    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java"
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterActions.java",
+    "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
+    "services/clinical-core/db/runtime-authority/R041__m04_encounter_outcomes_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java"
    ],
-   "remaining": "against-advice, cancellation and death outcome model"
+   "remaining": "aggregate-side transitions for against-advice, death and cancellation, and clinical policy for them"
   },
   {
    "id": "M04-17",
@@ -223,23 +243,27 @@
   {
    "id": "M04-21",
    "title": "Verify scoped census, throughput and occupancy projections",
-   "status": "partial",
-   "rationale": "a scoped per-ward occupancy projection (beds in service, out of service, occupied, free) is implemented and tested over HTTP; census by unit, throughput and length of stay are not",
+   "status": "verified_new",
+   "rationale": "scoped, read-only projections over the append-only bed ledger: per-ward census (beds in service/out of service, occupied, free, occupancy percent, longest and average stay hours, facility total) with no patient identifiers, throughput (admissions excluding transfer-created stays, discharges, deaths, transfers out, released in error) over a 1-90 day window, and length of stay (mean/median/min/max hours, per final ward and facility) of encounters whose whole bed history ended. Verified on PostgreSQL 18.6 with a constructed ledger (exact figures asserted), window and bound refusals, a wrong-capability actor and another facility seeing nothing; also served over HTTP and in the bed-board screen",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java"
-   ],
-   "remaining": "census, throughput and length-of-stay projections"
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java",
+    "apps/web/components/beds/AdtPanel.tsx"
+   ]
   },
   {
    "id": "M04-22",
    "title": "Verify bed-board, transfers, discharge reports and printables",
    "status": "partial",
-   "rationale": "the bed board and transfer screens are wired (see 26) and the backend serves per-ward bed lists; discharge reports and printables were not verified",
+   "rationale": "the bed board and transfer screens are wired (see 26) and the backend serves per-ward bed lists; discharge reports and printables were not verified. Census, throughput and length-of-stay figures are now shown on the bed board (M04-S04) and outcome/consent controls on transfer coordination (M04-S05); discharge reports and printables are still not built",
    "evidence": [
     "apps/web/components/registry/RegistryWorkbench.tsx",
     "apps/web/components/beds/BedBoard.tsx",
-    "tests/m01_m04_web.test.mjs"
+    "tests/m01_m04_web.test.mjs",
+    "apps/web/components/beds/AdtPanel.tsx"
    ],
    "remaining": "discharge reports, printables, browser verification"
   },
@@ -257,24 +281,29 @@
    "id": "M04-24",
    "title": "Verify typed write/transition endpoint(s) with strict authorization",
    "status": "partial",
-   "rationale": "the bed-authority write endpoints (assign, transfer, release, service, ward and bed creation) have per-operation capabilities, strict JSON and typed refusals and are tested over loopback HTTP on PostgreSQL; the encounter command endpoint already had a loopback boundary test not yet run in CI",
+   "rationale": "the bed-authority and ADT workflow write endpoints (assign, transfer, release, service, ward/bed creation, ward privilege grant/revoke, consent evidence, outcome propose/confirm/withdraw) have per-operation capabilities, strict JSON, scope-header refusal and typed refusals and are tested over loopback HTTP on PostgreSQL. The encounter command endpoint's loopback boundary tests (LongitudinalHttpBoundaryTest, 8 batches, and the durability suite) were main-style programs never run by any CI job; tools/check_longitudinal.sh (the longitudinal-core.yml job) now runs them. Their identity provider and store are synthetic: there is still no production OIDC/DB wiring",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/facility/BedOccupancyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/facility/AdtWorkflowHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AdtWorkflowHttpPgIntegrationTest.java",
+    "tools/check_longitudinal.sh"
    ],
-   "remaining": "run the encounter HTTP boundary test in CI; production P03 wiring"
+   "remaining": "production P03/OIDC and database wiring of the HTTP adapters (integration lead)"
   },
   {
    "id": "M04-25",
    "title": "Align OpenAPI/DTOs with Java controller parity tests",
    "status": "partial",
-   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested; and for the added adapter: longitudinal route parity test is in the separate wave-2 PR; field-level DTO parity for the encounter command is not tested",
+   "rationale": "tests/test_m040506_route_parity.py proves that every contract path is routed by LongitudinalHttpHandler, that no routed collection is undocumented, that methods match (POST commands, GET reads) and detects a removed route by mutation; tests/test_longitudinal_contract.py (corrected from a stale 5-path assertion to the 7 documented paths) checks security and bounds. Field-level DTO parity between the contract and the Java records is not tested; and for the added adapter: longitudinal route parity test is in the separate wave-2 PR; field-level DTO parity for the encounter command is not tested. The ADT workflow adapter has field-level handler-to-contract parity (contracts/openapi/synqoria-m04-adt-workflow-v1.json, tests/test_m04_adt_contract.py: routes, request fields, security, no client scope, drift detection) plus a static check of the V040-V042 migrations and R040-R042 overlays",
    "evidence": [
     "tests/test_m040506_route_parity.py",
     "tests/test_longitudinal_contract.py",
     "contracts/openapi/synqoria-m040506-restricted-v1.json",
     "contracts/openapi/synqoria-m04-bed-occupancy-v1.json",
-    "tests/test_m04_bed_contract.py"
+    "tests/test_m04_bed_contract.py",
+    "contracts/openapi/synqoria-m04-adt-workflow-v1.json",
+    "tests/test_m04_adt_contract.py"
    ],
    "remaining": "field-level DTO parity for the encounter command"
   },
@@ -282,13 +311,14 @@
    "id": "M04-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "M04-S04 (bed board with ward occupancy, per-ward bed list, assign, release, out-of-service) and S05 (transfer coordination and current-bed lookup) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (beds proxy) with EN/FR, labelled controls and live regions; policy and client covered by node tests and type-checked. S01, S03, S06 and S07 (worklist, admission assessment, discharge planning and authorization) are not wired, and no browser run was made",
+   "rationale": "M04-S04 (bed board with ward occupancy, per-ward bed list, assign, release, out-of-service) and S05 (transfer coordination and current-bed lookup) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (beds proxy) with EN/FR, labelled controls and live regions; policy and client covered by node tests and type-checked. S01, S03, S06 and S07 (worklist, admission assessment, discharge planning and authorization) are not wired, and no browser run was made. Census/throughput/length-of-stay (S04) and outcome/consent (S05) panels were added to the existing canonical routes (no new route). The remaining screens depend on the encrypted case aggregate, which has no production OIDC/DB wiring (see the GitHub issue for the integration lead)",
    "evidence": [
     "apps/web/components/registry/RegistryWorkbench.tsx",
     "apps/web/components/beds/BedBoard.tsx",
     "tests/m01_m04_web.test.mjs",
     "apps/web/lib/beds/proxy-policy.ts",
-    "apps/web/app/api/beds/proxy/[...segments]/route.ts"
+    "apps/web/app/api/beds/proxy/[...segments]/route.ts",
+    "apps/web/components/beds/AdtPanel.tsx"
    ],
    "remaining": "S01, S03, S06, S07 wiring and browser verification"
   },
@@ -326,9 +356,10 @@
    "id": "M04-30",
    "title": "Next16/React19/browser + adjacent module CI; scoped PR with matrix",
    "status": "partial",
-   "rationale": "scoped PR opened with this matrix; no web change",
+   "rationale": "scoped PR opened with this matrix; no web change. the m04-longitudinal-ci.yml register job now also runs tests.test_m04_adt_contract and the Java job applies V001-V042 and every R0xx overlay",
    "evidence": [
-    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md"
+    "docs/program/mega600/M04_ENCOUNTERS_2026-11-07.md",
+    ".github/workflows/m04-longitudinal-ci.yml"
    ],
    "remaining": "standing CI result recorded on the PR"
   }
@@ -336,9 +367,9 @@
  "summary": {
   "blocked": 1,
   "gap_confirmed": 1,
-  "partial": 18,
+  "partial": 17,
   "unverified": 1,
-  "verified_new": 9
+  "verified_new": 10
  },
- "claim": "9 of 30 checkpoints verified; 30/30 is not claimed"
+ "claim": "10 of 30 checkpoints verified; 30/30 is not claimed"
 }

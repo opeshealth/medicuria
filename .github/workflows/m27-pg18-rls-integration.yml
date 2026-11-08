@@ -67,7 +67,7 @@ jobs:
           SYNQORIA_OPS_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/ops_ci
           SYNQORIA_OPS_TEST_ADMIN_USER: postgres
           SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ci-only
-        run: mvn -B -ntp -Dtest=MortuaryStorePgIntegrationTest test
+        run: mvn -B -ntp -Dtest='MortuaryStorePgIntegrationTest,MortuaryApiPgTest' test
       - name: Never infer clinical production from synthetic evidence
         if: always()
         run: echo "No real decedent, staff identity, hospital document or legal authority used in this isolated CI."

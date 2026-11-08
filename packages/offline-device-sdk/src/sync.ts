@@ -93,7 +93,9 @@ export class SyncEngine {
    await d.queue.expireDue();
    const st = await this.state();
    let entries: QueueEntry[];
-   if (st.inflight) {                                                  // resume: the very same batch, the very same key
+   let resumed = false;
+   if (st.inflight) {
+    resumed = true;                                                  // resume: the very same batch, the very same key
     const all = await d.queue.list(["QUEUED", "SUBMITTED"]);
     entries = all.filter(e => st.inflight!.seqs.includes(e.seq));
     if (entries.length === 0) { st.inflight = null; await this.save(st); return this.syncOnce(); }
@@ -108,7 +110,13 @@ export class SyncEngine {
    if (commands.length !== entries.length) { st.inflight = null; await this.save(st); return this.suspend("queue_corrupt", false); }
    if (!(await d.leader.stillLeader())) return empty("LEADER_ELSEWHERE");        // a paused tab must not send after losing the lease
    d.diag.log({ event: "batch_send", batchSize: commands.length, attempt: st.failures + 1 });
-   const res = await d.transport.submitBatch(d.binding.deviceId, commands, st.inflight!.batchKey);
+   // Interrupted upload: if the reply was lost, read the committed receipt first (no re-apply risk either way, the resend below is idempotent).
+   let res: Awaited<ReturnType<Transport["submitBatch"]>> | null = null;
+   if (resumed) {
+    const rc = await d.transport.batchReceipt(st.inflight!.batchKey);
+    if (rc.ok && rc.data && typeof rc.data === "object" && "receipt" in rc.data) { res = { ok: true, status: 200, data: rc.data.receipt }; d.diag.log({ event: "receipt_recovered" }); }
+   }
+   if (!res) res = await d.transport.submitBatch(d.binding.deviceId, commands, st.inflight!.batchKey);
    if (!res.ok) return this.onFailure(res, st);
    const parsed = parseBatchResult(res.data, d.binding.deviceId, commands.map(c => c.seq));
    if (!parsed.ok) { d.diag.log({ event: "protocol_error", code: parsed.reason }); return this.suspend("protocol_error", false); }

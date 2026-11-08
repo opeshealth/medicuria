@@ -91,3 +91,24 @@ test("browser clients cannot reach other routes or fabricate records", () => {
  const bedUi = read(root + "components/beds/BedBoard.tsx");
  assert.ok(bedUi.includes('"occupancy"') && bedUi.includes('"board/"') && bedUi.includes('"transfer/"'));
 });
+
+test("M04 ADT BFF routes: bounded day windows, canonical ids, outcome/consent only, no query", () => {
+ for (const r of ["census", "throughput/1", "throughput/7", "throughput/90", "length-of-stay/30", "outcome/" + ID, "consent/" + ID]) assert.ok(beds.policy("GET", r), "GET " + r);
+ for (const r of ["outcome/" + ID, "outcome-confirm/" + ID, "outcome-withdraw/" + ID, "consent/" + ID]) assert.ok(beds.policy("POST", r), "POST " + r);
+ for (const r of ["throughput/0", "throughput/91", "throughput/100", "throughput/07", "length-of-stay/x", "outcome-confirm/" + ID, "census/1", "outcome/x"]) assert.ok(!beds.policy("GET", r), "GET " + r);
+ for (const r of ["census", "throughput/7", "outcome/x", "grant/" + ID, "staff-grants/" + ID]) assert.ok(!beds.policy("POST", r), "POST " + r);
+ assert.equal(beds.upstreamRoute("census"), "/api/v1/clinical/adt/census");
+ assert.equal(beds.upstreamRoute("throughput/7"), "/api/v1/clinical/adt/throughput/7");
+ assert.equal(beds.upstreamRoute("length-of-stay/90"), "/api/v1/clinical/adt/length-of-stay/90");
+ assert.equal(beds.upstreamRoute("throughput/0"), null);
+ assert.equal(beds.upstreamRoute("outcome/" + ID), "/api/v1/clinical/adt/encounters/" + ID + "/outcome");
+ assert.equal(beds.upstreamRoute("consent/" + ID), "/api/v1/clinical/adt/encounters/" + ID + "/consent");
+ assert.equal(beds.upstreamRoute("outcome-confirm/" + ID), "/api/v1/clinical/adt/outcomes/" + ID + "/confirm");
+ assert.equal(beds.upstreamRoute("outcome-withdraw/" + ID), "/api/v1/clinical/adt/outcomes/" + ID + "/withdraw");
+ const ui = read(root + "components/beds/AdtPanel.tsx");
+ assert.ok(ui.includes('"census"') && ui.includes('"throughput/"') && ui.includes('"length-of-stay/"') && ui.includes('"outcome-confirm"'));
+ assert.ok(ui.includes("en:{") && ui.includes("fr:{") && ui.includes('aria-live="polite"') && ui.includes('role="note"'));
+ assert.ok(!/tenantId|facilityId|actorId/.test(ui), "no scope is sent from the browser");
+ const board = read(root + "components/beds/BedBoard.tsx");
+ assert.ok(board.includes("<CensusPanel") && board.includes("<DispositionPanel"));
+});

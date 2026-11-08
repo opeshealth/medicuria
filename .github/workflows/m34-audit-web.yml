@@ -2,7 +2,14 @@ name: M34 audit five-screen Next16 React19 build
 on:
   push:
     branches:
-      - work/chatgpt-m34-audit-provenance-2026-11-07
+      - main
+    paths:
+      - 'apps/web/components/audit/**'
+      - 'apps/web/lib/audit/**'
+      - 'apps/web/app/workforce/audit/**'
+      - 'apps/web/app/api/audit/**'
+      - 'tests/m34_audit_frontend.test.mjs'
+      - '.github/workflows/m34-audit-web.yml'
   pull_request:
     paths:
       - 'apps/web/components/audit/**'

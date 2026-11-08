@@ -22,8 +22,20 @@ public final class BedOccupancyJdbc {
  private static final Pattern CODE=Pattern.compile("^[A-Z0-9][A-Z0-9_-]{0,31}$");
  private static final Set<String> RELEASE_REASONS=Set.of("DISCHARGED","TRANSFERRED","BED_CHANGE","ASSIGNED_IN_ERROR","DECEASED");
  @FunctionalInterface public interface Connections { Connection open() throws SQLException; }
+ /**
+  * Seam for the checks that depend on state OUTSIDE the occupancy tables (ward privilege, admission consent, the approved admission and proposed bed
+  * in the encrypted case aggregate). It runs inside the placement transaction after the bed is locked and must throw {@link Refused} to veto.
+  * {@link #NONE} keeps the historical behaviour (exclusivity only); see GatedPlacementGuard for the fail-closed implementation.
+  */
+ public interface PlacementGuard {
+  enum Kind { ADMIT, TRANSFER }
+  void check(Connection c,TrustedAccessContext a,Kind kind,UUID wardId,UUID bedId,UUID encounter,UUID patient) throws SQLException;
+  PlacementGuard NONE=(c,a,k,w,b,e,p)->{};
+ }
  private final Connections connections;
- public BedOccupancyJdbc(Connections connections){this.connections=Objects.requireNonNull(connections);}
+ private final PlacementGuard guard;
+ public BedOccupancyJdbc(Connections connections){this(connections,PlacementGuard.NONE);}
+ public BedOccupancyJdbc(Connections connections,PlacementGuard guard){this.connections=Objects.requireNonNull(connections);this.guard=Objects.requireNonNull(guard);}
 
  private interface Work<T> { T run(Connection c) throws SQLException; }
  private <T> T tx(Work<T> work){
@@ -77,11 +89,11 @@ public final class BedOccupancyJdbc {
   });
  }
 
- private record Bed(String status,long revision,String wardStatus){}
+ private record Bed(String status,long revision,String wardStatus,UUID wardId){}
  private Bed lockBed(Connection c,UUID bed) throws SQLException {
-  try(PreparedStatement s=c.prepareStatement("SELECT b.status,b.revision,w.status FROM ward_beds b JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id WHERE b.bed_id=? FOR UPDATE OF b")){
+  try(PreparedStatement s=c.prepareStatement("SELECT b.status,b.revision,w.status,b.ward_id FROM ward_beds b JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id WHERE b.bed_id=? FOR UPDATE OF b")){
    s.setQueryTimeout(5);s.setObject(1,bed);
-   try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");return new Bed(r.getString(1),r.getLong(2),r.getString(3));}
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");return new Bed(r.getString(1),r.getLong(2),r.getString(3),r.getObject(4,UUID.class));}
   }
  }
  private boolean occupied(Connection c,UUID bed) throws SQLException {
@@ -107,12 +119,13 @@ public final class BedOccupancyJdbc {
    }
   }
  }
- private Placement place(Connection c,TrustedAccessContext a,UUID command,UUID bed,UUID encounter,UUID patient,Instant now) throws SQLException {
+ private Placement place(Connection c,TrustedAccessContext a,UUID command,UUID bed,UUID encounter,UUID patient,Instant now,PlacementGuard.Kind kind) throws SQLException {
   Placement done=replay(c,command,bed,encounter,patient);if(done!=null)return done;
   Bed b=lockBed(c,bed);
   if(!"ACTIVE".equals(b.wardStatus()))throw new Refused("ward_closed");
   if(!"IN_SERVICE".equals(b.status()))throw new Refused("bed_out_of_service");
   checkPatient(c,patient);
+  guard.check(c,a,kind,b.wardId(),bed,encounter,patient);
   if(occupied(c,bed))throw new Refused("bed_occupied");
   UUID id=UUID.randomUUID();
   exec(c,"INSERT INTO bed_assignments (tenant_id,facility_id,assignment_id,command_id,bed_id,encounter_id,patient_id,assigned_at,assigned_by) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -125,7 +138,7 @@ public final class BedOccupancyJdbc {
  /** Places an admitted encounter in a bed. The caller is responsible for the encounter's admission approval (encounter aggregate); this authority guarantees exclusivity. */
  public Placement assign(TrustedAccessContext a,UUID command,UUID bed,UUID encounter,UUID patient,Instant now){
   need(a,"bed:assign");
-  return tx(c->place(c,a,command,bed,encounter,patient,now));
+  return tx(c->place(c,a,command,bed,encounter,patient,now,PlacementGuard.Kind.ADMIT));
  }
 
  private UUID releaseRow(Connection c,TrustedAccessContext a,UUID command,UUID assignment,String reason,Instant now,boolean lockedBedAlready) throws SQLException {
@@ -138,6 +151,15 @@ public final class BedOccupancyJdbc {
   if(exec(c,"UPDATE bed_assignments SET release_command_id=?,released_at=?,released_by=?,release_reason=? WHERE assignment_id=? AND released_at IS NULL",command,now,a.actorId(),reason,assignment)!=1)throw new Refused("already_released");
   if(b!=null){bump(c,bed,b.revision(),b.status());outbox(c,a,bed,b.revision()+1,"bed.released",command);}
   return bed;
+ }
+ /** Package-private: used by the ADT outcome workflow, inside ITS transaction on the same scoped connection, to end the encounter's active stay (if any). */
+ boolean releaseEncounterStay(Connection c,TrustedAccessContext a,UUID command,UUID encounter,String reason,Instant now) throws SQLException {
+  UUID assignment;
+  try(PreparedStatement s=c.prepareStatement("SELECT assignment_id FROM bed_assignments WHERE encounter_id=? AND released_at IS NULL")){
+   s.setQueryTimeout(5);s.setObject(1,encounter);
+   try(ResultSet r=s.executeQuery()){if(!r.next())return false;assignment=r.getObject(1,UUID.class);}
+  }
+  releaseRow(c,a,command,assignment,reason,now,false);return true;
  }
  /** Releases a stay (discharge, error, etc.). Replaying the same release command is a no-op that returns the same result. */
  public boolean release(TrustedAccessContext a,UUID command,UUID assignment,String reason,Instant now){
@@ -178,7 +200,7 @@ public final class BedOccupancyJdbc {
    Bed from=lockBed(c,fromBed);
    if(exec(c,"UPDATE bed_assignments SET release_command_id=?,released_at=?,released_by=?,release_reason=? WHERE assignment_id=? AND released_at IS NULL",command,now,a.actorId(),reason,current)!=1)throw new Refused("already_released");
    bump(c,fromBed,from.revision(),from.status());outbox(c,a,fromBed,from.revision()+1,"bed.released",command);
-   return place(c,a,command,toBed,encounter,patient,now);
+   return place(c,a,command,toBed,encounter,patient,now,PlacementGuard.Kind.TRANSFER);
   });
  }
 

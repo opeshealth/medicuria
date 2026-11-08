@@ -144,7 +144,7 @@ doc = {
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},
     },
-    "x-permissions": {"vocabulary": perms, "checker": sorted(PERM_CONST[c] for c in ("TENANT_APPROVE", "QUALIFY_COMPLETE", "RELEASE_APPROVE", "MIGRATION_APPROVE"))},
+    "x-permissions": {"vocabulary": perms, "checker": sorted(PERM_CONST[c] for c in ("TENANT_APPROVE", "QUALIFY_COMPLETE", "RELEASE_APPROVE", "MIGRATION_APPROVE", "CONFIG_APPROVE"))},
 }
 # Gateway's independently authenticated live directory fence is a strict response.
 # It cannot be replaced with arbitrary "Result" data or treated as clinical authorization.

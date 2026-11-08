@@ -45,7 +45,7 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_reliability_runtime') THEN CREATE ROLE synqoria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_reliability_runtime","UTC");
@@ -306,6 +306,59 @@ class ReliabilityPgIntegrationTest {
   Reply a=rec.step(ops,key,id(r),s),b=rec.step(ops,key,id(r),s);
   assertEquals(a.status(),b.status());assertEquals(1L,count("SELECT count(*) FROM synqoria_reliability.recovery_steps"));
   assertEquals("idempotency_collision",code(()->rec.step(ops,key,id(body(a)),new StepRequest(s.expectedVersion(),"FENCE","other",true,true,null,null,null,null))));
+ }
+ @Test void backupPolicyIsMakerCheckerAndPostureFailsClosedUntilEvidenceExists(){
+  PolicyService pol=new PolicyService(db);
+  Actor pm=actor(cell,facility,Perm.POLICY_MANAGE,Perm.BACKUP_READ),pa=actor(cell,facility,Perm.POLICY_APPROVE,Perm.BACKUP_READ);
+  assertEquals("UNKNOWN",pol.posture(pm).get("overall"));                                  // no active policy: never "healthy"
+  assertEquals("permission_denied",code(()->pol.create(ops,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-1",3600,7200,86400,604800))));
+  assertEquals("invalid_policy",code(()->pol.create(pm,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-1",0,7200,86400,604800))));
+  Map<String,Object> p=body(ok(pol.create(pm,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-1",3600,7200,86400,604800))));
+  assertEquals("DRAFT",p.get("status"));
+  assertEquals("UNKNOWN",pol.posture(pm).get("overall"));                                  // a draft is not a policy
+  assertEquals("approver_must_be_independent",code(()->pol.approve(new Actor(pm.id(),cell,facility,Set.of(Perm.POLICY_APPROVE)),k(),id(p),new PolicyService.Transition(1))));
+  assertEquals("ACTIVE",body(ok(pol.approve(pa,k(),id(p),new PolicyService.Transition(1)))).get("status"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_reliability.backup_policies SET rto_objective_seconds=1 WHERE id=?",id(p)));
+  Map<String,Object> second=body(ok(pol.create(pm,k(),new PolicyService.PolicyRequest("FACILITY-POLICY-2",1800,3600,43200,259200))));
+  assertThrows(DataAccessException.class,()->pol.approve(pa,k(),id(second),new PolicyService.Transition(1)));   // one ACTIVE policy per cell
+  @SuppressWarnings("unchecked") Map<String,Object> none=pol.posture(pm);
+  assertEquals("ATTENTION",none.get("overall"));
+  assertEquals("NONE",((Map<?,?>)none.get("backup")).get("state"));
+  assertEquals("NONE",((Map<?,?>)none.get("restoreDrill")).get("state"));
+  // fresh verified backup and a reopened drill within limits
+  UUID base=okBase();
+  service("clinical-api","CRITICAL",List.of());
+  Map<String,Object> v=toValidating(base,true);
+  for(String item:Domain.VALIDATION_ITEMS)ok(rec.validate(verifier,k(),id(v),new ValidationItem(item,"PASS","ev-"+item,null)));
+  clock.now=clock.now.plusSeconds(600);
+  ok(rec.reopen(approver,k(),id(v),new Reopen(ver(rec.get(ops,id(v))),List.of("clinical-api"))));
+  Map<String,Object> post=pol.posture(pm);
+  assertEquals("FRESH",((Map<?,?>)post.get("backup")).get("state"));
+  assertEquals("FRESH",((Map<?,?>)post.get("restoreDrill")).get("state"));
+  assertEquals(false,((Map<?,?>)post.get("latestMeasurement")).get("rtoBreached"));      // measured RTO 2400s <= 7200s objective
+  assertEquals(false,((Map<?,?>)post.get("latestMeasurement")).get("rpoBreached"));      // measured RPO 1800s <= 3600s objective
+  assertEquals("OK",post.get("overall"));
+  clock.now=clock.now.plusSeconds(86400+10);                                               // backup now older than the 24h limit
+  Map<String,Object> stale=pol.posture(pm);
+  assertEquals("STALE",((Map<?,?>)stale.get("backup")).get("state"));
+  assertEquals("ATTENTION",stale.get("overall"));
+  Map<String,Object> pp=pol.list(pm,0,10);
+  assertEquals(2L,((Number)pp.get("total")).longValue());
+  assertEquals("RETIRED",body(ok(pol.retire(pa,k(),id(p),new PolicyService.Transition(2)))).get("status"));
+  assertEquals("UNKNOWN",pol.posture(pm).get("overall"));
+ }
+ @Test void aRestoreCannotUseAnotherCellsBackupOrTouchItsRecoveries(){
+  UUID base=okBase();Map<String,Object> r=body(ok(rec.plan(ops,k(),plan(base,false))));
+  Actor otherOps=actor(UUID.randomUUID(),UUID.randomUUID(),Perm.RECOVERY_PLAN,Perm.RECOVERY_OPERATE,Perm.RECOVERY_READ);
+  Actor otherAuth=actor(otherOps.cell(),otherOps.facility(),Perm.RECOVERY_AUTHORIZE);
+  assertEquals("not_found",code(()->rec.plan(otherOps,k(),plan(base,false))));                       // base backup of another cell is invisible
+  assertEquals("not_found",code(()->rec.authorize(otherAuth,k(),id(r),new Authorize(1))));
+  assertEquals("not_found",code(()->rec.step(otherOps,k(),id(r),st(r,"FENCE","fence-x",true,true,null,null,null,null))));
+  assertEquals("PLANNED",rec.get(ops,id(r)).get("state"));
+  // the database also refuses a cross-cell base backup reference, independent of the service
+  UUID foreign=UUID.randomUUID();
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO synqoria_reliability.recoveries(id,cell_id,facility_id,scenario,exercise,base_backup_id,target_lsn,outage_started_at,state,planned_by,version) VALUES (?,?,?,'DATABASE_FAILURE',true,?,250,now(),'PLANNED',gen_random_uuid(),1)",
+   foreign,UUID.randomUUID(),UUID.randomUUID(),base));
  }
  @Test void isolationLeastPrivilegeAndOutboxConsistency(){
   UUID base=okBase();Map<String,Object> r=body(ok(rec.plan(ops,k(),plan(base,true))));

@@ -25,9 +25,9 @@ public final class Domain {
   public static final String FLEET_READ="m39:fleet_read", TENANT_REQUEST="m39:tenant_request", TENANT_APPROVE="m39:tenant_approve", CELL_OPERATE="m39:cell_operate",
    QUALIFY_RECORD="m39:qualify_record", QUALIFY_COMPLETE="m39:qualify_complete", HEALTH_REPORT="m39:health_report", ROUTE_MANAGE="m39:route_manage", ROUTE_READ="m39:route_read",
    RELEASE_MANAGE="m39:release_manage", RELEASE_APPROVE="m39:release_approve", ROLLOUT_OPERATE="m39:rollout_operate", MIGRATION_PLAN="m39:migration_plan",
-   MIGRATION_OPERATE="m39:migration_operate", MIGRATION_APPROVE="m39:migration_approve";
+   MIGRATION_OPERATE="m39:migration_operate", MIGRATION_APPROVE="m39:migration_approve", CONFIG_MANAGE="m39:config_manage", CONFIG_APPROVE="m39:config_approve";
   public static final Set<String> ALL=Set.of(FLEET_READ,TENANT_REQUEST,TENANT_APPROVE,CELL_OPERATE,QUALIFY_RECORD,QUALIFY_COMPLETE,HEALTH_REPORT,ROUTE_MANAGE,ROUTE_READ,
-   RELEASE_MANAGE,RELEASE_APPROVE,ROLLOUT_OPERATE,MIGRATION_PLAN,MIGRATION_OPERATE,MIGRATION_APPROVE);
+   RELEASE_MANAGE,RELEASE_APPROVE,ROLLOUT_OPERATE,MIGRATION_PLAN,MIGRATION_OPERATE,MIGRATION_APPROVE,CONFIG_MANAGE,CONFIG_APPROVE);
  }
  /** tenants empty = platform-wide operator; otherwise the operator is confined to those tenants (the database enforces it too). */
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,Set<UUID> tenants){
@@ -39,6 +39,27 @@ public final class Domain {
   public void requireTenant(UUID t){if(!platformWide()&&!tenants.contains(t))throw new Violation("tenant_scope_denied");}
  }
 
+ private static final Pattern CONFIG_KEY=Pattern.compile("[a-z][a-z0-9_.-]{0,47}");
+ private static final Pattern SECRET_KEY=Pattern.compile("(?i).*(password|passwd|secret|token|apikey|api_key|private_key|credential).*");
+ /** Cell configuration is non-secret: scalar leaves, shallow nesting, no secret-looking keys. Returns every problem. */
+ public static List<String> validateCellConfig(Map<String,Object> cfg){
+  TreeSet<String> p=new TreeSet<>();
+  if(cfg==null||cfg.isEmpty()||cfg.size()>60)return List.of("INVALID_CONFIG");
+  walkConfig(cfg,1,p);
+  return List.copyOf(p);
+ }
+ private static void walkConfig(Map<?,?> m,int depth,Set<String> p){
+  if(depth>3){p.add("TOO_DEEP");return;}
+  for(var e:m.entrySet()){
+   String k=String.valueOf(e.getKey());
+   if(!CONFIG_KEY.matcher(k).matches())p.add("INVALID_KEY");
+   else if(SECRET_KEY.matcher(k).matches())p.add("SECRET_KEY_NOT_ALLOWED");
+   Object v=e.getValue();
+   if(v instanceof Map<?,?> n)walkConfig(n,depth+1,p);
+   else if(v instanceof String s){if(s.length()>300)p.add("VALUE_TOO_LONG");}
+   else if(!(v instanceof Number||v instanceof Boolean))p.add("UNSUPPORTED_VALUE");
+  }
+ }
  private static final Pattern KEY=Pattern.compile("[a-z][a-z0-9-]{2,47}");
  public static boolean validKey(String k){return k!=null&&KEY.matcher(k).matches();}
  public static String sha256(String s){

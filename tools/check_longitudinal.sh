@@ -15,6 +15,14 @@ for i in $(seq 1 60); do
 done
 echo "PASS 60 historical P07 domain operations (regression only, no new batches)"
 java -ea -cp "$classes" org.synqoria.longitudinal.ClinicalBoundaryAdversarialTest
+# M04 gap: the loopback HTTP boundary tests of LongitudinalHttpHandler (8 batches) and the durability suite were never run by this CI job.
+for i in $(seq 61 68); do
+  batch="$(printf 'P07-B%04d' "$i")"
+  result="$(java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalHttpBoundaryTest "$batch")"
+  [[ "$result" == "PASS $batch"* ]] || { echo "FAIL: $batch HTTP boundary regression" >&2; exit 1; }
+done
+echo "PASS 8 LongitudinalHttpHandler loopback boundary batches (synthetic OIDC/store; no production wiring implied)"
+java -ea -cp "$classes" org.synqoria.longitudinal.LongitudinalDurabilityTest all
 python3 tests/test_baseline.py
 python3 tests/test_navigation_contract.py
 python3 tests/test_v240_checkpoint.py

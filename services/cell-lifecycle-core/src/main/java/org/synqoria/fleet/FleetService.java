@@ -244,4 +244,75 @@ public class FleetService {
    return new Reply(201,m("id",id.toString(),"status",h.status(),"rolloutStopped",stopped));
   });
  }
+
+ // ------------------------------------------------------------------ versioned cell configuration (maker-checker, append-only)
+ public record ConfigRequest(Map<String,Object> config,String reason){}
+ public record ConfigRollback(int toVersionNo,String reason){}
+ public record ConfigDecision(long expectedVersion,boolean approve,String reason){}
+ static final String CFG="SELECT id,target_cell,version_no,config,config_hash,based_on_version,reason,status,created_by,approved_by,approved_at,version,created_at FROM synqoria_fleet.cell_configs";
+ Map<String,Object> config(UUID id){return db.one(CFG+" WHERE id=?",id);}
+ /** Configuration may only change while the cell is not in a fenced or terminal state (upgrade/migration fence). */
+ private Map<String,Object> configurableCell(UUID cellRow){
+  Map<String,Object> c=db.rows("SELECT id,tenant_id,state FROM synqoria_fleet.cells WHERE id=? FOR UPDATE",cellRow).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+  if(Set.of("FENCED","MIGRATING","DRAINING","RETIRED","FAILED").contains((String)c.get("state")))throw new Violation("cell_not_configurable");
+  return c;
+ }
+ private Reply insertConfig(Actor a,UUID cmd,UUID cellRow,Map<String,Object> cfg,Integer basedOn,String reason){
+  Map<String,Object> c=configurableCell(cellRow);
+  int next=db.jdbc.queryForObject("SELECT coalesce(max(version_no),0)+1 FROM synqoria_fleet.cell_configs WHERE target_cell=?",Integer.class,cellRow);
+  UUID id=UUID.randomUUID();String canon=db.encode(canonical(cfg));
+  db.jdbc.update("INSERT INTO synqoria_fleet.cell_configs(id,cell_id,facility_id,tenant_id,target_cell,version_no,config,config_hash,based_on_version,reason,status,created_by,version) VALUES (?,?,?,?,?,?,?::jsonb,?,?,?,'DRAFT',?,1)",
+   id,a.cell(),a.facility(),c.get("tenantId"),cellRow,next,canon,Domain.sha256(canon),basedOn,reason.trim(),a.id());
+  db.audit(a,cmd,"CELL_CONFIG",id,basedOn==null?"CREATE":"ROLLBACK_DRAFT",null,"DRAFT",1,m("targetCell",cellRow.toString(),"versionNo",next));
+  return new Reply(201,config(id));
+ }
+ static Object canonical(Object o){
+  if(o instanceof Map<?,?> mp){TreeMap<String,Object> t=new TreeMap<>();for(var e:mp.entrySet())t.put(String.valueOf(e.getKey()),canonical(e.getValue()));return t;}
+  return o;
+ }
+ public Reply createConfig(Actor a,UUID cmd,UUID cellRow,ConfigRequest r){
+  a.require(Perm.CONFIG_MANAGE);req(r);
+  List<String> problems=Domain.validateCellConfig(r.config());
+  if(!problems.isEmpty())throw new Violation("invalid_config",problems);
+  if(r.reason()==null||r.reason().trim().length()<5)throw new Violation("reason_required");
+  return db.command(a,cmd,"CONFIG_CREATE|"+cellRow,r,()->insertConfig(a,cmd,cellRow,r.config(),null,r.reason()));
+ }
+ /** Rollback never rewrites history: it drafts a new version carrying an earlier version's content, which still needs independent approval. */
+ public Reply rollbackConfig(Actor a,UUID cmd,UUID cellRow,ConfigRollback r){
+  a.require(Perm.CONFIG_MANAGE);req(r);
+  if(r.toVersionNo()<1||r.reason()==null||r.reason().trim().length()<5)throw new Violation("reason_required");
+  return db.command(a,cmd,"CONFIG_ROLLBACK|"+cellRow,r,()->{
+   List<Map<String,Object>> src=db.rows(CFG+" WHERE target_cell=? AND version_no=? AND status IN ('APPROVED','SUPERSEDED')",cellRow,r.toVersionNo());
+   if(src.isEmpty())throw new Violation("not_found");
+   @SuppressWarnings("unchecked") Map<String,Object> cfg=(Map<String,Object>)src.getFirst().get("config");
+   return insertConfig(a,cmd,cellRow,cfg,r.toVersionNo(),r.reason());
+  });
+ }
+ public Reply decideConfig(Actor a,UUID cmd,UUID id,ConfigDecision d){
+  a.require(Perm.CONFIG_APPROVE);req(d);
+  if(!d.approve()&&(d.reason()==null||d.reason().trim().length()<5))throw new Violation("reason_required");
+  return db.command(a,cmd,"CONFIG_DECIDE|"+id,d,()->{
+   Map<String,Object> x=db.rows("SELECT * FROM synqoria_fleet.cell_configs WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   configurableCell((UUID)x.get("targetCell"));
+   if(d.approve())
+    for(Map<String,Object> old:db.rows("SELECT id,version FROM synqoria_fleet.cell_configs WHERE target_cell=? AND status='APPROVED' FOR UPDATE",x.get("targetCell"))){
+     db.jdbc.update("UPDATE synqoria_fleet.cell_configs SET status='SUPERSEDED',version=version+1 WHERE id=?",old.get("id"));
+     db.audit(a,cmd,"CELL_CONFIG",(UUID)old.get("id"),"SUPERSEDE","APPROVED","SUPERSEDED",((Number)old.get("version")).longValue()+1,m("by",id.toString()));
+    }
+   String to=d.approve()?"APPROVED":"REJECTED";
+   db.jdbc.update("UPDATE synqoria_fleet.cell_configs SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
+   db.audit(a,cmd,"CELL_CONFIG",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   return new Reply(200,config(id));
+  });
+ }
+ public List<Map<String,Object>> configs(Actor a,UUID cellRow){
+  a.require(Perm.FLEET_READ);
+  return db.scoped(a,()->{
+   db.one(CELL+" WHERE c.id=?",cellRow);
+   return db.rows(CFG+" WHERE target_cell=? ORDER BY version_no DESC",cellRow);
+  });
+ }
 }

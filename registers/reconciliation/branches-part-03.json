@@ -1,0 +1,79 @@
+{
+  "baselineMain": "3f142b1a813b9b2009c01bb1e58eca5ea7052035",
+  "start": 16,
+  "end": 24,
+  "results": [
+    {
+      "branch": "work/chatgpt-m03-ci-operations-openapi-2026-11-07",
+      "sha": "888dea7a51ce4240134ca2d660fab3d4027de339",
+      "ahead": 0,
+      "behind": 240,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m16-referrals-2026-11-07",
+      "sha": "aaf8a28fe05a06ea409346ca21b65c300aceb575",
+      "ahead": 0,
+      "behind": 1098,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m27-canonical-lock-ci-2026-11-07",
+      "sha": "99c0cef07f300e15fb5b4f74c3d46ceb26e6bb3d",
+      "ahead": 0,
+      "behind": 330,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m27-mortuary-2026-11-07",
+      "sha": "4221eacd3398d708252316d2e1aa228f13749724",
+      "ahead": 0,
+      "behind": 1076,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m32-consent-privacy-2026-11-07",
+      "sha": "ec06adbc58c90bced7cb1b50b9967c0c6e9f37b1",
+      "ahead": 0,
+      "behind": 1099,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m34-audit-provenance-2026-11-07",
+      "sha": "99e69901c1febb75bc860a7864357f965814d157",
+      "ahead": 0,
+      "behind": 1096,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m35-integration-management-2026-11-07",
+      "sha": "7bedc1f6966a0c6316ca3d716a7cf2b28f6da040",
+      "ahead": 0,
+      "behind": 1096,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    },
+    {
+      "branch": "work/chatgpt-m39-authenticated-control-plane-client-2026-11-07",
+      "sha": "b2ecd51280a63502fd20c9d3adb1a36dfb5486bc",
+      "ahead": 0,
+      "behind": 229,
+      "comparison": "behind",
+      "distinct": [],
+      "identicalCount": 0
+    }
+  ]
+}
