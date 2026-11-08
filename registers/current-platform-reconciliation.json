@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:33:34+00:00",
-  "mainShaInspected": "a8759dc7455c4fff3d086d20f21948aee93c9409",
+  "generatedAtUtc": "2026-11-08T02:33:49+00:00",
+  "mainShaInspected": "b3b87db2dc75501a0ff9707a3af27b925963f57d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 6
+    "openPrs": 5
   },
   "activeWork": {
     "claude": {
@@ -239,14 +239,6 @@
       "title": "Consolidate M16 work missing from main: withdraw, reasons, links, escalations, signed-JWT tests",
       "head": "d416a66428f437eba1caf7722611e899dffe69d3",
       "branch": "work/claude-m16-jwt-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 160,
-      "title": "M37: hospital settings, scheduling, authorized redrive, recipient-bound ack",
-      "head": "759a69d75a83a5d26e8e4f0a3483554746d4d952",
-      "branch": "work/claude2-m37-m38-completion-2026-11-08",
       "base": "main",
       "draft": false
     },
@@ -698,10 +690,11 @@
     },
     {
       "id": "M37",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
-        "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql"
+        "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql",
+        "services/operations-core/db/migration/V016__m37_hospital_settings_redrive.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
