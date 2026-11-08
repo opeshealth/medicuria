@@ -107,7 +107,9 @@ final class ImagingHttpPgIntegrationTest {
    assertEquals(405,call("DELETE",path+"/"+id(),tok("REQ"),null).statusCode());
    assertEquals(405,call("PUT",path,tok("REQ"),good).statusCode());
    assertEquals(404,call("GET",path+"/not-a-uuid",tok("REQ"),null).statusCode());
-   var big=call("POST",path,tok("REQ"),good.replace("Synthetic indication","x".repeat(70000)));assertEquals(400,big.statusCode());
+   // An oversized body is refused before it is read. Depending on timing the client sees the 400 or the server closing the connection mid-upload; both are a refusal.
+   try{assertEquals(400,call("POST",path,tok("REQ"),good.replace("Synthetic indication","x".repeat(70000))).statusCode());}
+   catch(java.io.IOException refusedWhileSending){/* connection closed by the server: refused */}
    var mismatch=HttpRequest.newBuilder(base.resolve(path)).header("Authorization","Bearer "+tok("REQ")).header("Content-Type","application/json").header("Idempotency-Key",id()).POST(HttpRequest.BodyPublishers.ofString(good)).build();
    assertEquals(400,client.send(mismatch,HttpResponse.BodyHandlers.ofString()).statusCode(),"Idempotency-Key must equal commandId");
    var matching=HttpRequest.newBuilder(base.resolve(path)).header("Authorization","Bearer "+tok("REQ")).header("Content-Type","application/json").header("Idempotency-Key",field(good,"commandId")).POST(HttpRequest.BodyPublishers.ofString(good)).build();
