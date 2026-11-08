@@ -172,7 +172,7 @@
     {
       "id": "M19",
       "verifiedRequirements": 0,
-      "trackedRequirements": 19,
+      "trackedRequirements": 50,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -181,7 +181,7 @@
     {
       "id": "M20",
       "verifiedRequirements": 0,
-      "trackedRequirements": 18,
+      "trackedRequirements": 44,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -190,7 +190,7 @@
     {
       "id": "M21",
       "verifiedRequirements": 0,
-      "trackedRequirements": 18,
+      "trackedRequirements": 45,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -199,7 +199,7 @@
     {
       "id": "M22",
       "verifiedRequirements": 0,
-      "trackedRequirements": 17,
+      "trackedRequirements": 41,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -208,7 +208,7 @@
     {
       "id": "M23",
       "verifiedRequirements": 0,
-      "trackedRequirements": 17,
+      "trackedRequirements": 40,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
@@ -217,7 +217,7 @@
     {
       "id": "M24",
       "verifiedRequirements": 0,
-      "trackedRequirements": 18,
+      "trackedRequirements": 43,
       "verifiedPercent": 0,
       "coverageComplete": false,
       "engineeringAccepted": false,
