@@ -548,5 +548,8 @@
     "sourceMappedItems": 29,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 audit: CI now fails if PatientLookupIndexPgIntegrationTest/PatientIdentity/Registration/RegistryHttp PG classes are skipped (tools/assert_surefire_ran.py). No product code change; statuses remain unverified."
+  ]
 }
