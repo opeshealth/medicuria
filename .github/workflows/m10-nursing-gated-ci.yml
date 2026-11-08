@@ -86,4 +86,4 @@ jobs:
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
       - name: Evidence boundary
         if: always()
-        run: echo 'GATED BUILD: synthetic fixtures on a disposable database. The module is disabled by default; no clinical content, role provisioning, key custody, consent policy or clinical acceptance is implied.'
+        run: echo 'GATED BUILD - synthetic fixtures on a disposable database. The module is disabled by default; no clinical content, role provisioning, key custody, consent policy or clinical acceptance is implied.'
