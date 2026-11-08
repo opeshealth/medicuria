@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow} from "../../lib/m33/client";
+import {M33_NAV} from "./ScreensWorkbench";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
 export type Screen="M33-S03"|"M33-S05";
