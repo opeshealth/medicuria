@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:50:44+00:00",
-  "mainShaInspected": "eb4f99ae15ec1c7fda53d0d944673f25d34e32af",
+  "generatedAtUtc": "2026-11-08T04:35:13+00:00",
+  "mainShaInspected": "44732b9671411cadcec8c0d1ef5b737ad85d8140",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 35
   },
   "activeWork": {
     "claude": {
@@ -253,7 +253,7 @@
     {
       "number": 188,
       "title": "M23: safety recall / out-of-service holds (V030)",
-      "head": "fdf4f0c7e555f69c9e88a54390458df5192690b5",
+      "head": "a7795cb9909968f0c3a21e2e2672fff8b12f4efd",
       "branch": "work/w9-m23-safety-holds-2026-11-08",
       "base": "main",
       "draft": false
@@ -291,26 +291,10 @@
       "draft": false
     },
     {
-      "number": 193,
-      "title": "docs(m01): fail-closed identity extension specs",
-      "head": "89c7fa6fb726e4e0809969ed15d4e34bde96358d",
-      "branch": "w1b/m01-identity-extensions",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 194,
       "title": "M35: event-type registry, fail-closed delivery attempts, dead letters",
       "head": "476b37934578e26f3017aea638514983442a5aa7",
       "branch": "work/claude3-m35-interop-hardening-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 195,
-      "title": "test(m01): pin M01 printables as sample-only with no QR",
-      "head": "4b91e358ee67428c14cd6c3feb45d70cf0fc8103",
-      "branch": "w1b/m01-doc-catalog-verify",
       "base": "main",
       "draft": false
     },
@@ -333,8 +317,192 @@
     {
       "number": 198,
       "title": "M28 Analytics: governed configurable suppression policy",
-      "head": "1c70228d56b297aa0959a57dfa94321e30657d10",
+      "head": "893714789556431c11abdefbc14a89fc4c9295b5",
       "branch": "work/claude3-m28-analytics-suppression-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 199,
+      "title": "Fix M16 Next CI to use canonical current workspace lockfile",
+      "head": "493d7c4d955d37844bbe4f27e7bbac1d71466275",
+      "branch": "integration/fix-m16-next-current-workspace-lock",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 200,
+      "title": "M31: document lineage integrity, template snapshot, EN/FR+retention, print audit (V040)",
+      "head": "f12181ce8b6be447d57fa7ef98f7665abb67aa4e",
+      "branch": "work/claude3-m31-lineage-print-audit-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 201,
+      "title": "M15: source recovery dossier refresh (docs only, not completion)",
+      "head": "2a43aae20599eb267ab0d0378cf5c15d90bc47ec",
+      "branch": "work/claude3-m15-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 202,
+      "title": "M34 audit: audited manifest reads, main CI triggers, proxy allow-list",
+      "head": "ea4cd33db1cdb9d276c87415a39ee3e3c8015974",
+      "branch": "work/claude3-m34-reads-workflow-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 203,
+      "title": "M36: source recovery dossier (Issue #71; docs only, not module completion)",
+      "head": "0c271235947bf88386ebfd725520e6b288ecd23b",
+      "branch": "work/claude3-m36-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 204,
+      "title": "M37 Notifications: authorized recipient resolution, redrive/settings web wiring, security-chain test, OpenAPI",
+      "head": "6bb450145aaef9507f1767e8c1878c40c161abb6",
+      "branch": "work/claude3-m37-notifications-wiring-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 205,
+      "title": "M21 procurement: three-way match, budget commitment, GRN/invoice evidence (Worker 7)",
+      "head": "4ffe3a8887a42c5a40b93899d5b97a4400d50579",
+      "branch": "work/w7-m21-procurement-three-way-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 208,
+      "title": "M03 triage: R035 restricted-role overlay + real PostgreSQL 18.6 tests + microsecond audit-time fix",
+      "head": "3dcab015762f1f524531d667de86cba04309b2b1",
+      "branch": "work/w3-m03-triage-pg-restricted-role-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 209,
+      "title": "M05: HTTP adapter + contract + tests for attachment references and professional authority",
+      "head": "929a8a53a9e7cb7000dcad3a84ad89699ccbef46",
+      "branch": "work/w5-m05-attachment-authority-http-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 210,
+      "title": "M27 mortuary: HTTP controller PostgreSQL test + OpenAPI/workbench parity test",
+      "head": "47b0efd16d8f683cca2450fbb05e6105c85fd362",
+      "branch": "work/w3-m27-mortuary-http-contract-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 211,
+      "title": "M22 stores controls (V025) + M11 requirement-to-code map (docs)",
+      "head": "90fd04287407964b7e5226ecf5c9bd200ab18deb",
+      "branch": "work/w8-m22-stores-controls-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 212,
+      "title": "feat(m26): outbox relay, audited feeds, JWT controller tests (W2)",
+      "head": "3ba27baa7b8f73031ac88ff474ff5742c6f676c1",
+      "branch": "w2-m26-nutrition",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 214,
+      "title": "M25: patient-transfer handover proofs, trip timeline, dispatch board panel, shift-feed contract, GPS fail-closed",
+      "head": "1cffb1c140fa40613d270cf03dc6c65b5ddabba6",
+      "branch": "work/w1c-m25-transfer-proofs-board-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 215,
+      "title": "M20 source-recovery dossier (documentation only, not completion)",
+      "head": "ae127ab0c2cecc5a759ad13845ad80361d3c3d64",
+      "branch": "work/claude3-m20-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 216,
+      "title": "chore: ignore Maven target/ build output",
+      "head": "ccefdc212b9f23e35226a061e86246164d92812b",
+      "branch": "work/claude3-gitignore-target-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 218,
+      "title": "M30: CI trigger on main and repair of failing frontend test",
+      "head": "eba6991d7511dce45355c38ace550802144dc404",
+      "branch": "work/claude3-m30-ci-trigger-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 219,
+      "title": "M29: effective-dated, immutable, rollback-capable facility publications",
+      "head": "8731f280305ee126cae13a85a4dc4a3514ca64c3",
+      "branch": "work/claude3-m29-publication-versioning-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 220,
+      "title": "M40: approved backup objective policies, backup/drill posture, cross-cell restore tests",
+      "head": "8127c4a9839bb81c5efc0061585c1bd3751390e9",
+      "branch": "work/claude3-m40-restore-fence-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 221,
+      "title": "M14 source-recovery dossier (documentation only, not completion)",
+      "head": "043f50e61afce17e9295ab4be32f694de7120cfa",
+      "branch": "work/claude3-m14-recovery-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 222,
+      "title": "M39 Fleet: versioned governed hospital-cell configuration",
+      "head": "8c9617efb2c1206afdcf9469e873b70376a00e1e",
+      "branch": "work/claude3-m39-fleet-audit-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 223,
+      "title": "M04: ADT workflow, encounter-to-bed seam, census/throughput/LOS, bed event consumer (Worker 4)",
+      "head": "befae9209e12d8e617a7662a5ba83eb44972fb68",
+      "branch": "work/w4-m04-adt-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 225,
+      "title": "M38 offline sync: batch receipts and interrupted-upload recovery",
+      "head": "c25841143f848efa0dceb3d5446475a76929380c",
+      "branch": "work/claude3-m38-sync-receipts-enroll-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 226,
+      "title": "M06: cursor list, fail-closed admission hook, reviewed policy + quarantine stores, vitals trend (V050/R050)",
+      "head": "4d96ec2db3f0d3e330c0ce01c7b64d7f9c7f8bb9",
+      "branch": "w6/m06-observations",
       "base": "main",
       "draft": false
     }
