@@ -1,0 +1,33 @@
+name: Operations controller OpenAPI route/method parity (engineering, not certification)
+on:
+  pull_request:
+    paths:
+      - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsApi.java'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationApi.java'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorApi.java'
+      - 'contracts/openapi/synqoria-operations-controller-routes-v1.json'
+      - 'tests/test_operations_controller_openapi_parity.py'
+      - '.github/workflows/operations-controller-openapi-parity.yml'
+  push:
+    paths:
+      - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsApi.java'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsIntegrationApi.java'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorApi.java'
+      - 'contracts/openapi/synqoria-operations-controller-routes-v1.json'
+      - 'tests/test_operations_controller_openapi_parity.py'
+      - '.github/workflows/operations-controller-openapi-parity.yml'
+permissions:
+  contents: read
+jobs:
+  route-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Assert Java controller route/method and OpenAPI metadata parity
+        run: python -m unittest tests.test_operations_controller_openapi_parity -v
+      - name: Scope boundary
+        run: echo 'Route/method parity only. Full DTO schema parity, real PostgreSQL18.6 RLS, OIDC, provider integrations and operational acceptance remain separate gates.'

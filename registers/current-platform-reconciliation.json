@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-07T22:50:56+00:00",
-  "mainShaInspected": "5c982e171312e8ea68669e0f0d705a9667e26179",
+  "generatedAtUtc": "2026-11-08T01:10:01+00:00",
+  "mainShaInspected": "2b10bf1cc66b4b5af21b8856e0028c851b8d440f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,32 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 126,
+      "title": "M02 wave 2 (Issue #81): cursor-paged read endpoint + admission claim tests - 13/30 verified",
+      "head": "a30e41e79c1a97031c534c7d220c428d4e45569c",
+      "branch": "work/claude-mega-m02-wave2-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 127,
+      "title": "M16 wave 2 (Issue #85): cursor-paged read endpoint + admission claim tests - 10/30 verified",
+      "head": "fed32b836ecf86701bb7f53a1842ecddb2c2f54a",
+      "branch": "work/claude-mega-m16-wave2-2026-11-07",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 130,
+      "title": "MEGA-600 M04-M06 wave 2: longitudinal route parity test",
+      "head": "109b0ec7a2b67d3ba93d8f3d507e3c52559a9468",
+      "branch": "work/claude-mega-m04-wave2-2026-11-07",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",
