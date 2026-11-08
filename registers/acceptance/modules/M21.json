@@ -523,5 +523,8 @@
     "sourceMappedItems": 27,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 (F-07, security review): V022 adds database triggers mirroring the existing M21 segregation-of-duties code rules (requester immutable; no requester approve/reject/match/qualify/suspend; approver conflict-of-interest declaration; matcher is not invoice recorder, receiver or requester; lines recorded by requester only). No new business rule and no role change. Negative direct-SQL tests as the NOBYPASSRLS runtime role in ProcurementSodDbPgTest on local PostgreSQL 18.6 only; orderer/receiver/payer separations are NOT implemented in code and therefore not enforced. No hosted evidence; all requirement statuses remain unverified."
+  ]
 }
