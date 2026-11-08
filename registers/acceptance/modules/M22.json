@@ -15,6 +15,9 @@
   "engineeringAccepted": false,
   "productionAuthorized": false,
   "requiredIndependentAuthorization": false,
+  "implementationProgress": [
+    "2026-11-08 fix: OperationsWorkbench.tsx (merged via #273) contained one non-UTF-8 byte that breaks the Next build; re-encoded. Shared workbench title is now an h1 (page had no level-1 heading). Local production build and Chromium probe only; no hosted evidence; all requirement statuses remain unverified."
+  ],
   "requirements": [
     {
       "id": "M22-LIFECYCLE",
