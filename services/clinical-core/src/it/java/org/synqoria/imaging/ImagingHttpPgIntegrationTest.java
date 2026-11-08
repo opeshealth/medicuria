@@ -108,7 +108,10 @@ final class ImagingHttpPgIntegrationTest {
    assertEquals(405,call("PUT",path,tok("REQ"),good).statusCode());
    assertEquals(404,call("GET",path+"/not-a-uuid",tok("REQ"),null).statusCode());
    // An oversized body is refused before it is read. Depending on timing the client sees the 400 or the server closing the connection mid-upload; both are a refusal.
-   try{assertEquals(400,call("POST",path,tok("REQ"),good.replace("Synthetic indication","x".repeat(70000))).statusCode());}
+   // A dedicated client is used so a connection the server closed mid-upload cannot be reused by the following requests.
+   var oversized=HttpRequest.newBuilder(base.resolve(path)).header("Authorization","Bearer "+tok("REQ")).header("Content-Type","application/json")
+    .POST(HttpRequest.BodyPublishers.ofString(good.replace("Synthetic indication","x".repeat(70000)))).build();
+   try{assertEquals(400,HttpClient.newHttpClient().send(oversized,HttpResponse.BodyHandlers.ofString()).statusCode());}
    catch(java.io.IOException refusedWhileSending){/* connection closed by the server: refused */}
    var mismatch=HttpRequest.newBuilder(base.resolve(path)).header("Authorization","Bearer "+tok("REQ")).header("Content-Type","application/json").header("Idempotency-Key",id()).POST(HttpRequest.BodyPublishers.ofString(good)).build();
    assertEquals(400,client.send(mismatch,HttpResponse.BodyHandlers.ofString()).statusCode(),"Idempotency-Key must equal commandId");
