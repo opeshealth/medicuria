@@ -7,7 +7,7 @@ function csrf(){
  const cookie=document.cookie.split("; ").find(c=>c.startsWith("__Host-synq_ops_csrf="));
  return cookie?decodeURIComponent(cookie.split("=").slice(1).join("=")):"";
 }
-export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unknown;key?:string}):Promise<Result<T>>{
+export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unknown;key?:string;base?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline"};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){
@@ -16,7 +16,7 @@ export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unkno
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
-  const res=await fetch("/api/m33/grant-admin/"+path,{method,headers,cache:"no-store",credentials:"same-origin",
+  const res=await fetch((opts?.base??"/api/m33/grant-admin/")+path,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let body:unknown;
   try{body=await res.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
@@ -33,3 +33,4 @@ export type GrantRow={actor_id:string;grant_revision:string;permissions:string[]
  revocation_reason:string|null};
 export type AuditRow={seq:string;kind:string;request_id:string|null;actor_id:string;admin_id:string;
  occurred_at:string;prev_hash:string;entry_hash:string};
+export const SCREENS="/api/m33/screens/";
