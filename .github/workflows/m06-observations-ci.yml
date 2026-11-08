@@ -11,6 +11,13 @@ on:
       - 'tests/test_longitudinal_contract.py'
       - 'tests/test_m040506_route_parity.py'
       - 'tests/m06_vitals_trend.test.mjs'
+      - 'tests/m06_governance_web.test.mjs'
+      - 'tests/test_m06_governance_contract.py'
+      - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
+      - 'apps/web/lib/observation-governance.mjs'
+      - 'apps/web/lib/longitudinal-observation-commands.mjs'
+      - 'apps/web/lib/observation-bff-common.mjs'
+      - 'apps/web/lib/clinical-cell.mjs'
       - 'tests/longitudinal_read_integration.test.mjs'
       - 'apps/web/lib/observations/**'
       - 'apps/web/lib/longitudinal-cell.mjs'
@@ -27,6 +34,13 @@ on:
       - 'tests/test_longitudinal_contract.py'
       - 'tests/test_m040506_route_parity.py'
       - 'tests/m06_vitals_trend.test.mjs'
+      - 'tests/m06_governance_web.test.mjs'
+      - 'tests/test_m06_governance_contract.py'
+      - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
+      - 'apps/web/lib/observation-governance.mjs'
+      - 'apps/web/lib/longitudinal-observation-commands.mjs'
+      - 'apps/web/lib/observation-bff-common.mjs'
+      - 'apps/web/lib/clinical-cell.mjs'
       - 'tests/longitudinal_read_integration.test.mjs'
       - 'apps/web/lib/observations/**'
       - 'apps/web/lib/longitudinal-cell.mjs'
@@ -57,8 +71,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
-      - run: python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity -v
-      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs
+      - run: python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity tests.test_m06_governance_contract -v
+      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs tests/m06_governance_web.test.mjs
   java25-pg18:
     name: M06 Java25 + PostgreSQL18.6 longitudinal case store (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest

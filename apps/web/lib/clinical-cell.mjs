@@ -25,7 +25,7 @@ export function configuredCellOrigin(env=process.env){
   return u.origin;
  }catch{return null;}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1"}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatuses=[200],passthroughStatuses=[]}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),7000);
  try{
@@ -38,7 +38,8 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   if(r.status===401)return {status:401};
   if(r.status===403||r.status===404)return {status:404};
   if(r.status===503)return {status:503};
-  if(r.status!==200||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return {status:503};
+  if(passthroughStatuses.includes(r.status))return {status:r.status};
+  if(!acceptStatuses.includes(r.status)||!r.headers.get("content-type")?.toLowerCase().startsWith("application/json"))return {status:503};
   const length=r.headers.get("content-length");
   if(length!==null&&(!/^\d{1,5}$/.test(length)||Number(length)>maxBytes))return {status:503};
   if(!r.body)return {status:503};
@@ -49,7 +50,7 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   const bytes=new Uint8Array(size);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}
   const parsedBody=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   if(!parsedBody||typeof parsedBody!=="object"||Array.isArray(parsedBody))return {status:503};
-  return {status:200,body:parsedBody};
+  return {status:r.status,body:parsedBody};
  }catch{return {status:503};}
  finally{clearTimeout(timeout);}
 }
