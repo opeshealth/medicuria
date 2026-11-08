@@ -18,7 +18,8 @@ public final class Rules {
  public static final Set<String> PERMISSIONS=Set.of("m32:read","m32:directive_create",
   "m32:directive_verify","m32:directive_activate","m32:directive_revoke",
   "m32:disclosure_request","m32:disclosure_review","m32:policy_evaluate",
-  "m32:case_create","m32:case_review");
+  "m32:case_create","m32:case_review","m32:retention_manage","m32:retention_review",
+  "m32:hold_manage","m32:erasure_request","m32:erasure_review","m32:erasure_fulfil");
  public static final class Problem extends RuntimeException {
   private final String code;
   public Problem(String code){super(code);this.code=code;}
@@ -59,6 +60,37 @@ public final class Rules {
    if(!Set.of("ACCESS","CORRECTION","COMPLAINT","INCIDENT").contains(category))
     throw new Problem("invalid_case_category");
   }
+ }
+ public record RetentionPolicy(String recordClass,int retentionDays,String disposition,String basisRef){
+  public RetentionPolicy{
+   recordClass=code(recordClass);
+   if(retentionDays<0||retentionDays>73000)throw new Problem("invalid_retention_days");
+   if(!Set.of("ERASE","ANONYMIZE").contains(disposition))throw new Problem("invalid_disposition");
+   basisRef=ref(basisRef);
+  }
+ }
+ public record LegalHold(UUID subjectRef,String recordClass,String reason,String basisRef){
+  public LegalHold{
+   Objects.requireNonNull(subjectRef);
+   if(recordClass!=null)recordClass=code(recordClass);
+   reason=code(reason);basisRef=ref(basisRef);
+  }
+ }
+ public record ErasureRequest(UUID subjectRef,String recordClass,Instant recordReferenceDate){
+  public ErasureRequest{
+   Objects.requireNonNull(subjectRef);Objects.requireNonNull(recordReferenceDate);
+   recordClass=code(recordClass);
+  }
+ }
+ public record Fulfilment(long expectedVersion,String fulfilmentRef){
+  public Fulfilment{
+   if(expectedVersion<1)throw new Problem("invalid_version");
+   fulfilmentRef=ref(fulfilmentRef);
+  }
+ }
+ public static String ref(String input){
+  if(input==null||input.strip().length()<3||input.length()>160)throw new Problem("invalid_reference");
+  return input;
  }
  public static String code(String input){
   if(input==null||!input.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem("invalid_code");
