@@ -1,0 +1,109 @@
+package org.synqoria.operations;
+
+import java.math.BigDecimal;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+
+/**
+ * M21 invariants enforced inside the transition transaction (scoped RLS JDBC, static SQL only):
+ * requisition lines reconcile to the declared amount, the cost-centre budget is committed
+ * atomically at order time, a goods receipt exists before RECEIVE, and the three-way match
+ * (order lines x accepted receipt quantities x supplier invoice) is exact and segregated.
+ * Nothing here talks to an external finance/ERP system; that handoff stays fail-closed.
+ */
+final class ProcurementGuards {
+ private ProcurementGuards(){}
+ private static long exact(BigDecimal value){
+  try{return value.longValueExact();}
+  catch(ArithmeticException e){throw new WorkflowViolation("invalid_amount");}
+ }
+ private static String text(OperationWorkflow.Item item,String field){
+  Object o=item.fields().get(field);
+  if(!(o instanceof String s)||s.isBlank())throw new WorkflowViolation("required_business_field_missing");
+  return s;
+ }
+ private static long amount(OperationWorkflow.Item item){
+  Object raw=item.fields().get("amountMinor");
+  if(!(raw instanceof Number n)||n.longValue()<0)throw new WorkflowViolation("invalid_amount");
+  return n.longValue();
+ }
+ /** Sum of quantity x unit price over all recorded lines; zero lines is a denial. */
+ static long orderedMinor(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  var rows=jdbc.queryForList(
+   "SELECT count(*) AS n, coalesce(sum(quantity::numeric*unit_price_minor),0) AS total "+
+   "FROM synqoria_operations.procurement_lines WHERE cell_id=? AND facility_id=? AND item_id=?",
+   item.cell(),item.facility(),item.id());
+  long n=((Number)rows.getFirst().get("n")).longValue();
+  if(n<1)throw new WorkflowViolation("order_lines_required");
+  return exact((BigDecimal)rows.getFirst().get("total"));
+ }
+ static long acceptedMinor(JdbcTemplate jdbc,UUID cell,UUID facility,UUID item){
+  BigDecimal total=jdbc.queryForObject(
+   "SELECT coalesce(sum(r.quantity_accepted::numeric*l.unit_price_minor),0) "+
+   "FROM synqoria_operations.procurement_receipt_lines r "+
+   "JOIN synqoria_operations.procurement_lines l ON l.cell_id=r.cell_id AND l.facility_id=r.facility_id "+
+   "AND l.item_id=r.item_id AND l.line_no=r.line_no "+
+   "WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=?",BigDecimal.class,cell,facility,item);
+  return exact(total);
+ }
+ static void onSubmit(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  if(orderedMinor(jdbc,item)!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
+ }
+ /** Atomic budget commitment; a missing budget fails closed. */
+ static void onOrder(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  long total=orderedMinor(jdbc,item);
+  if(total!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
+  String centre=text(item,"costCentre"),currency=text(item,"currency");
+  var budget=jdbc.queryForList(
+   "SELECT limit_minor,committed_minor FROM synqoria_operations.procurement_budgets "+
+   "WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=? FOR UPDATE",
+   item.cell(),item.facility(),centre,currency);
+  if(budget.size()!=1)throw new WorkflowViolation("budget_not_provisioned");
+  long limit=((Number)budget.getFirst().get("limit_minor")).longValue();
+  long committed=((Number)budget.getFirst().get("committed_minor")).longValue();
+  if(committed>limit-total)throw new WorkflowViolation("budget_exceeded");
+  if(jdbc.update("UPDATE synqoria_operations.procurement_budgets SET committed_minor=committed_minor+? "+
+    "WHERE cell_id=? AND facility_id=? AND cost_centre=? AND currency=?",
+    total,item.cell(),item.facility(),centre,currency)!=1)throw new WorkflowViolation("downstream_state_inconsistent");
+  if(jdbc.update("INSERT INTO synqoria_operations.procurement_budget_commitments "+
+    "(commitment_id,cell_id,facility_id,item_id,cost_centre,currency,amount_minor,committed_by) "+
+    "VALUES(?,?,?,?,?,?,?,?)",UUID.randomUUID(),item.cell(),item.facility(),item.id(),centre,currency,
+    total,item.lastActor())!=1)throw new WorkflowViolation("downstream_state_inconsistent");
+ }
+ static void onReceive(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  Long found=jdbc.queryForObject(
+   "SELECT count(*) FROM synqoria_operations.procurement_receipts "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND receipt_ref=?",Long.class,
+   item.cell(),item.facility(),item.id(),text(item,"receiptRef"));
+  if(found==null||found!=1)throw new WorkflowViolation("goods_receipt_not_recorded");
+ }
+ static void onMatch(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  var invoices=jdbc.queryForList(
+   "SELECT invoice_ref,amount_minor,currency,recorded_by FROM synqoria_operations.procurement_invoices "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=?",item.cell(),item.facility(),item.id());
+  if(invoices.size()!=1)throw new WorkflowViolation("supplier_invoice_not_recorded");
+  var invoice=invoices.getFirst();
+  if(!invoice.get("invoice_ref").equals(text(item,"invoiceRef")))
+   throw new WorkflowViolation("invoice_reference_mismatch");
+  if(!((String)invoice.get("currency")).trim().equals(text(item,"currency")))
+   throw new WorkflowViolation("three_way_mismatch");
+  long ordered=orderedMinor(jdbc,item);
+  long accepted=acceptedMinor(jdbc,item.cell(),item.facility(),item.id());
+  long invoiced=((Number)invoice.get("amount_minor")).longValue();
+  if(accepted<1||accepted>ordered||invoiced!=accepted)throw new WorkflowViolation("three_way_mismatch");
+  UUID matcher=item.lastActor();
+  if(matcher.equals(invoice.get("recorded_by")))throw new WorkflowViolation("match_segregation_denied");
+  Long receivedByMatcher=jdbc.queryForObject(
+   "SELECT count(*) FROM synqoria_operations.procurement_receipts "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND received_by=?",Long.class,
+   item.cell(),item.facility(),item.id(),matcher);
+  if(receivedByMatcher==null||receivedByMatcher>0)throw new WorkflowViolation("match_segregation_denied");
+  if(jdbc.update("INSERT INTO synqoria_operations.procurement_matches "+
+    "(match_id,cell_id,facility_id,item_id,ordered_minor,accepted_minor,invoice_minor,currency,matched_by) "+
+    "VALUES(?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),item.cell(),item.facility(),item.id(),
+    ordered,accepted,invoiced,text(item,"currency"),matcher)!=1)
+   throw new WorkflowViolation("downstream_state_inconsistent");
+ }
+}

@@ -21,6 +21,9 @@ const m37Item=new RegExp("^connectors/M37/"+uuid+"/(?:attempts|receipts)$");
 const m37Ack=new RegExp("^connectors/M37/"+uuid+"/acknowledge$");
 const m37Writes=/^connectors\/M37\/(?:templates|templates\/activate|escalations\/sweep|unconfirmed\/sweep|dispatch)$/;
 const m37Preferences=/^connectors\/M37\/preferences$/;
+// M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
+const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
+const m21Write=new RegExp("^M21/procurement/"+uuid+"/(?:lines|receipts|invoice)$");
 const mortuaryList=/^M27\/cases$/;
 const mortuaryCase=new RegExp("^M27/cases/"+uuid+"$");
 const mortuaryActions=new RegExp("^M27/cases/"+uuid+"/actions$");
@@ -30,8 +33,8 @@ const mortuaryHolds=new RegExp("^M27/cases/"+uuid+"/holds$");
 const mortuaryAudit=new RegExp("^M27/cases/"+uuid+"/audit$");
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path);
- if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path);
- return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path);
+ if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||m21Read.test(path);
+ return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Writes.test(path)||m21Write.test(path);
 }
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){

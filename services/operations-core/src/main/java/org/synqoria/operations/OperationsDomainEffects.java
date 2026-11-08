@@ -67,6 +67,7 @@ final class OperationsDomainEffects {
  }
  private static void procurement(JdbcTemplate jdbc,OperationWorkflow.Item item,String action){
   switch(action){
+   case "SUBMIT" -> ProcurementGuards.onSubmit(jdbc,item);
    case "ORDER" -> {
     UUID supplier=ref(item,"supplierRef");
     Long qualified=jdbc.queryForObject(
@@ -74,18 +75,21 @@ final class OperationsDomainEffects {
      "AND id=? AND module_id='M21' AND record_type='SUPPLIER' AND status='SUPPLIER_QUALIFIED'",
      Long.class,item.cell(),item.facility(),supplier);
     if(qualified==null||qualified!=1)throw new WorkflowViolation("supplier_not_qualified");
+    ProcurementGuards.onOrder(jdbc,item);
     update(jdbc,"INSERT INTO synqoria_operations.procurement_orders "+
      "(cell_id,facility_id,item_id,supplier_ref,purchase_ref,amount_minor,currency) "+
      "VALUES(?,?,?,?,?,?,?)",
      item.cell(),item.facility(),item.id(),supplier.toString(),str(item,"purchaseRef"),
      amount(item,"amountMinor"),str(item,"currency"));
    }
-   case "RECEIVE" -> update(jdbc,"UPDATE synqoria_operations.procurement_orders "+
+   case "RECEIVE" -> { ProcurementGuards.onReceive(jdbc,item);
+    update(jdbc,"UPDATE synqoria_operations.procurement_orders "+
     "SET receipt_ref=?,state='RECEIVED' WHERE item_id=? AND cell_id=? AND facility_id=? AND state='ORDERED'",
-    str(item,"receiptRef"),item.id(),item.cell(),item.facility());
-   case "MATCH" -> update(jdbc,"UPDATE synqoria_operations.procurement_orders "+
+    str(item,"receiptRef"),item.id(),item.cell(),item.facility()); }
+   case "MATCH" -> { ProcurementGuards.onMatch(jdbc,item);
+    update(jdbc,"UPDATE synqoria_operations.procurement_orders "+
     "SET invoice_ref=?,state='MATCHED' WHERE item_id=? AND cell_id=? AND facility_id=? AND state='RECEIVED'",
-    str(item,"invoiceRef"),item.id(),item.cell(),item.facility());
+    str(item,"invoiceRef"),item.id(),item.cell(),item.facility()); }
    case "CLOSE" -> update(jdbc,"UPDATE synqoria_operations.procurement_orders "+
     "SET state='CLOSED' WHERE item_id=? AND cell_id=? AND facility_id=? AND state='MATCHED'",
     item.id(),item.cell(),item.facility());

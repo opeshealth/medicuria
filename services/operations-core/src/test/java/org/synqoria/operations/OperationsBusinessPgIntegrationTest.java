@@ -30,8 +30,9 @@ final class OperationsBusinessPgIntegrationTest {
   System.getenv("SYNQORIA_OPS_TEST_ADMIN_JDBC_URL"),
   System.getenv("SYNQORIA_OPS_TEST_ADMIN_USER"),
   System.getenv("SYNQORIA_OPS_TEST_ADMIN_PASSWORD")));}
+ private final DataSource shared=runtime();
  private OperationsStore store(){
-  DataSource ds=runtime();
+  DataSource ds=shared;
   return new OperationsStore(new JdbcTemplate(ds),JsonMapper.builder().build(),
    new DataSourceTransactionManager(ds),"synqoria_operations_runtime");
  }
@@ -83,12 +84,20 @@ final class OperationsBusinessPgIntegrationTest {
   var order=create(store,"M21","REQUISITION",maker,data("title","Hospital general-purpose chairs",
    "supplierRef",supplier.id().toString(),"amountMinor",1250000,"currency","XAF",
    "costCentre","facilities"));
+  var proc=new ProcurementService(store,new JdbcTemplate(shared));
+  admin().update("INSERT INTO synqoria_operations.procurement_budgets "+
+   "(cell_id,facility_id,cost_centre,currency,limit_minor) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",CELL,FAC,"facilities","XAF",9000000000000000L);
+  proc.recordLines(maker,order.id(),new ProcurementService.LinesRequest(
+   List.of(new ProcurementService.LineInput(1,"Ward chair",50,25000)),UUID.randomUUID()));
   order=next(store,"M21",order,"SUBMIT",maker,Map.of());
   order=next(store,"M21",order,"APPROVE",review,Map.of());
   order=next(store,"M21",order,"ORDER",maker,Map.of("purchaseRef","PO-2026-041"));
   assertEquals(1,count("procurement_orders",order.id()));
+  proc.recordReceipt(maker,order.id(),new ProcurementService.ReceiptRequest("GRN-2026-041",
+   List.of(new ProcurementService.ReceiptLineInput(1,50,50,"GOOD")),UUID.randomUUID()));
   evidence(order.id(),"RECEIVE",4,"purchase_receipt","GRN-2026-041");
   order=next(store,"M21",order,"RECEIVE",maker,Map.of("receiptRef","GRN-2026-041"));
+  proc.recordInvoice(maker,order.id(),new ProcurementService.InvoiceRequest("INV-2026-041",1250000,"XAF",UUID.randomUUID()));
   evidence(order.id(),"MATCH",5,"invoice_matched","INV-2026-041");
   order=next(store,"M21",order,"MATCH",review,Map.of("invoiceRef","INV-2026-041"));
   order=next(store,"M21",order,"CLOSE",maker,Map.of());
@@ -96,8 +105,8 @@ final class OperationsBusinessPgIntegrationTest {
   String state=admin().queryForObject(
    "SELECT state FROM synqoria_operations.procurement_orders WHERE item_id=?",String.class,order.id());
   assertEquals("CLOSED",state);
-  assertEquals(7,count("audit_events",order.id()));
-  assertEquals(7,count("outbox",order.id()));
+  assertEquals(10,count("audit_events",order.id()));
+  assertEquals(10,count("outbox",order.id()));
  }
  @Test void m23BiomedicalWorkRequiresOfflineAssetAndIndependentVerification(){
   ready();var s=store();
