@@ -31,16 +31,16 @@ public final class ProcurementService {
  public record ReceiptRequest(String receiptRef,List<ReceiptLineInput> lines,UUID commandId){}
  public record InvoiceRequest(String invoiceRef,long amountMinor,String currency,UUID commandId){}
 
- private static void code(String s){
+ static void code(String s){
   if(s==null||!s.matches("[A-Za-z0-9_.:/-]{1,160}"))throw new WorkflowViolation("invalid_reference");
  }
- private static String sha(String text){
+ static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
     .digest(text.getBytes(StandardCharsets.UTF_8)));}
   catch(NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable",e);}
  }
- private record Req(String status,long version,UUID createdBy,String currency){}
- private Req requisition(OperationWorkflow.Actor actor,UUID itemId){
+ record Req(String status,long version,UUID createdBy,String currency){}
+ Req requisition(OperationWorkflow.Actor actor,UUID itemId){
   if(itemId==null)throw new WorkflowViolation("invalid_reference");
   var rows=jdbc.queryForList(
    "SELECT status,version,created_by,fields->>'currency' AS currency FROM synqoria_operations.items "+
@@ -51,7 +51,7 @@ public final class ProcurementService {
   return new Req((String)r.get("status"),((Number)r.get("version")).longValue(),
    (UUID)r.get("created_by"),(String)r.get("currency"));
  }
- private void audit(OperationWorkflow.Actor actor,UUID command,UUID itemId,Req req,String action,String digest){
+ void audit(OperationWorkflow.Actor actor,UUID command,UUID itemId,Req req,String action,String digest){
   UUID event=UUID.randomUUID();
   jdbc.update("INSERT INTO synqoria_operations.audit_events "+
    "(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,"+
