@@ -54,7 +54,15 @@ jobs:
       - name: Install Chromium for actual browser interactions
         run: |
           npm install --no-save playwright@1.56.1 --no-audit --no-fund
-          npx playwright install chromium --only-shell
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "SYNQORIA_CHROMIUM_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+            echo "Using installed system Google Chrome"
+          elif command -v chromium >/dev/null 2>&1; then
+            echo "SYNQORIA_CHROMIUM_EXECUTABLE=$(command -v chromium)" >> "$GITHUB_ENV"
+            echo "Using installed system Chromium"
+          else
+            npx playwright install chromium --only-shell
+          fi
       - name: Start production site (no auth key or cell configured)
         run: |
           (cd apps/web && SYNQORIA_WEB_PUBLIC_ORIGIN=http://127.0.0.1:3000 ../../node_modules/.bin/next start --port 3000) > /tmp/synqoria-real-ui-next.log 2>&1 &
