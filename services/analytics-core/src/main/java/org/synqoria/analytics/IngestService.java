@@ -77,10 +77,10 @@ public class IngestService {
 
  // ---------------------------------------------------------------- ingestion
  private static String hash(Map<String,Object> payload,Db db){
-  return Domain.sha256(new TreeMap<>(payload).toString());
+  return Domain.sha256(db.encode(new TreeMap<>(payload)));
  }
  /** Applies one validated event under the entity's ordering rules. Returns APPLIED, SUPERSEDED or QUARANTINED. */
- private String apply(UUID sourceId,Actor a,UUID eventId,String entity,long version,Instant occurred,Map<String,Object> payload,String evHash){
+ private String apply(UUID sourceId,Actor a,UUID eventId,String entity,long version,Instant occurred,Map<String,Object> payload){
   List<Map<String,Object>> cur=db.rows("SELECT source_version,event_id FROM synqoria_analytics.facts WHERE source_id=? AND entity_key=? FOR UPDATE",sourceId,entity);
   if(cur.isEmpty()){
    db.jdbc.update("INSERT INTO synqoria_analytics.facts(cell_id,facility_id,source_id,entity_key,source_version,occurred_at,data,event_id) VALUES (?,?,?,?,?,?,?::jsonb,?)",
@@ -95,8 +95,10 @@ public class IngestService {
    return "APPLIED";
   }
   if(version==have){
-   String curHash=db.one("SELECT payload_hash FROM synqoria_analytics.ingest_events WHERE id=?",cur.getFirst().get("eventId")).get("payloadHash").toString().trim();
-   return curHash.equals(evHash)?"SUPERSEDED":"CONFLICT";
+   boolean same=Boolean.TRUE.equals(db.jdbc.queryForObject(
+    "SELECT occurred_at=? AND payload=?::jsonb FROM synqoria_analytics.ingest_events WHERE id=?",
+    Boolean.class,Timestamp.from(occurred),db.encode(payload),cur.getFirst().get("eventId")));
+   return same?"SUPERSEDED":"CONFLICT";
   }
   return "SUPERSEDED";                                                  // older than the current state: kept as evidence, not applied
  }
@@ -105,7 +107,7 @@ public class IngestService {
   a.require(Perm.INGEST);
   return db.command(a,cmd,"INGEST|"+sourceId,r,()->{
    if(r==null||r.events()==null||r.events().isEmpty()||r.events().size()>500)throw new Violation("invalid_batch");
-   List<Map<String,Object>> sr=db.rows("SELECT * FROM synqoria_analytics.sources WHERE id=? FOR SHARE",sourceId);
+   List<Map<String,Object>> sr=db.rows("SELECT * FROM synqoria_analytics.sources WHERE id=? FOR NO KEY UPDATE",sourceId);
    if(sr.isEmpty())throw new Violation("not_found");
    Map<String,Object> src=sr.getFirst();
    if(!"VERIFIED".equals(src.get("status")))throw new Violation("source_not_verified");
@@ -118,22 +120,29 @@ public class IngestService {
     if(e==null||e.sourceEventId()==null||e.sourceEventId().isBlank()||e.sourceEventId().length()>120||e.entityKey()==null||e.entityKey().isBlank()||e.entityKey().length()>120||e.sourceVersion()<1||e.payload()==null)
      throw new Violation("invalid_batch",List.of("MALFORMED_EVENT"));
     String h=hash(e.payload(),db);
-    List<Map<String,Object>> ex=db.rows("SELECT payload_hash,status FROM synqoria_analytics.ingest_events WHERE source_id=? AND source_event_id=?",sourceId,e.sourceEventId());
+    Timestamp occurred=e.occurredAt()==null?null:Timestamp.from(e.occurredAt());
+    List<Map<String,Object>> ex=db.rows("""
+     SELECT entity_key=? AND source_version=? AND payload=?::jsonb
+      AND (CASE WHEN 'MISSING_OCCURRED_AT'=ANY(problems) THEN NULL ELSE occurred_at END)
+       IS NOT DISTINCT FROM ?::timestamptz AS same_event
+     FROM synqoria_analytics.ingest_events WHERE source_id=? AND source_event_id=?
+     """,e.entityKey(),e.sourceVersion(),db.encode(e.payload()),occurred,sourceId,e.sourceEventId());
     if(!ex.isEmpty()){
-     if(ex.getFirst().get("payloadHash").toString().trim().equals(h))duplicates++;else{conflicts++;quarantineList.add(m("sourceEventId",e.sourceEventId(),"problems",List.of("SAME_ID_DIFFERENT_CONTENT")));}
+     if(Boolean.TRUE.equals(ex.getFirst().get("sameEvent")))duplicates++;
+     else{conflicts++;quarantineList.add(m("sourceEventId",e.sourceEventId(),"problems",List.of("SAME_ID_DIFFERENT_CONTENT")));}
      continue;
     }
     List<String> problems=Domain.validateEvent(required,e.payload(),e.occurredAt(),now,late);
     UUID id=UUID.randomUUID();
     boolean isLate=e.occurredAt()!=null&&Domain.isLate(e.occurredAt(),now,late);
     if(isLate)lateCount++;
-    String outcome=problems.isEmpty()?apply(sourceId,a,id,e.entityKey(),e.sourceVersion(),e.occurredAt(),e.payload(),h):"QUARANTINED";
+    String outcome=problems.isEmpty()?apply(sourceId,a,id,e.entityKey(),e.sourceVersion(),e.occurredAt(),e.payload()):"QUARANTINED";
     if(outcome.equals("CONFLICT")){outcome="QUARANTINED";problems=List.of("VERSION_CONFLICT");}
     db.jdbc.update("INSERT INTO synqoria_analytics.ingest_events(id,cell_id,facility_id,source_id,source_event_id,entity_key,source_version,occurred_at,payload,payload_hash,status,late,problems) VALUES (?,?,?,?,?,?,?,?,?::jsonb,?,?,?,?)",
      id,a.cell(),a.facility(),sourceId,e.sourceEventId(),e.entityKey(),e.sourceVersion(),Timestamp.from(e.occurredAt()==null?now:e.occurredAt()),db.encode(e.payload()),h,outcome,isLate,problems.toArray(new String[0]));
     switch(outcome){case "APPLIED"->applied++;case "SUPERSEDED"->superseded++;default->{quarantined++;quarantineList.add(m("sourceEventId",e.sourceEventId(),"problems",problems));}}
    }
-   db.audit(a,cmd,"INGEST",sourceId,"BATCH","VERIFIED","VERIFIED",((Number)src.get("version")).longValue(),m("applied",applied,"superseded",superseded,"quarantined",quarantined,"duplicates",duplicates,"late",lateCount));
+   db.audit(a,cmd,"INGEST",sourceId,"BATCH","VERIFIED","VERIFIED",((Number)src.get("version")).longValue(),m("applied",applied,"superseded",superseded,"quarantined",quarantined,"duplicates",duplicates,"conflicts",conflicts,"late",lateCount));
    return new Reply(200,m("applied",applied,"superseded",superseded,"quarantined",quarantined,"duplicates",duplicates,"conflicts",conflicts,"late",lateCount,"quarantine",quarantineList.stream().limit(50).toList()));
   });
  }
@@ -155,11 +164,11 @@ public class IngestService {
    Map<String,Object> e=er.getFirst();
    if(!"QUARANTINED".equals(e.get("status")))throw new Violation("invalid_transition");
    if(((Number)e.get("retryCount")).intValue()>=20)throw new Violation("retry_limit");
-   Map<String,Object> src=source((UUID)e.get("sourceId"));
+   Map<String,Object> src=db.one("SELECT * FROM synqoria_analytics.sources WHERE id=? FOR NO KEY UPDATE",e.get("sourceId"));
    if(!"VERIFIED".equals(src.get("status")))throw new Violation("source_not_verified");
    @SuppressWarnings("unchecked") List<String> required=(List<String>)src.get("requiredFields");
    @SuppressWarnings("unchecked") Map<String,Object> payload=(Map<String,Object>)e.get("payload");
-   Instant occ=Instant.parse((String)e.get("occurredAt"));
+   Instant occ=((List<?>)e.get("problems")).contains("MISSING_OCCURRED_AT")?null:Instant.parse((String)e.get("occurredAt"));
    List<String> problems=Domain.validateEvent(required,payload,occ,db.clock.instant(),((Number)src.get("maxLatenessMinutes")).longValue());
    int tries=((Number)e.get("retryCount")).intValue()+1;
    if(!problems.isEmpty()){
@@ -167,7 +176,7 @@ public class IngestService {
     db.audit(a,cmd,"EVENT",eventId,"RETRY_FAILED","QUARANTINED","QUARANTINED",tries,m("problems",problems.size()));
     return new Reply(409,m("error","still_invalid","details",problems));
    }
-   String outcome=apply((UUID)e.get("sourceId"),a,eventId,(String)e.get("entityKey"),((Number)e.get("sourceVersion")).longValue(),occ,payload,e.get("payloadHash").toString().trim());
+   String outcome=apply((UUID)e.get("sourceId"),a,eventId,(String)e.get("entityKey"),((Number)e.get("sourceVersion")).longValue(),occ,payload);
    if(outcome.equals("CONFLICT")){
     db.jdbc.update("UPDATE synqoria_analytics.ingest_events SET problems=?,retry_count=? WHERE id=?",new String[]{"VERSION_CONFLICT"},tries,eventId);
     return new Reply(409,m("error","still_invalid","details",List.of("VERSION_CONFLICT")));
@@ -216,15 +225,23 @@ public class IngestService {
  /** Per-source freshness; a source with no facts or an old watermark is STALE and must be shown as such. */
  public List<Map<String,Object>> freshness(Actor a){
   a.require(Perm.REPORT_READ);
+  return freshness(a,null);
+ }
+
+ List<Map<String,Object>> freshness(Actor a,String domain){
+  if(domain!=null)a.require(Perm.readFor(domain));
   return db.scoped(a,()->{
    Instant now=db.clock.instant();
    List<Map<String,Object>> out=new ArrayList<>();
    for(Map<String,Object> s:db.rows("SELECT id,source_key,name,domain,status,max_staleness_minutes FROM synqoria_analytics.sources ORDER BY source_key")){
+    String sourceDomain=(String)s.get("domain");
+    if((domain!=null&&!domain.equals(sourceDomain))||!a.has(Perm.readFor(sourceDomain)))continue;
+    boolean canInspect=a.has(Perm.QUARANTINE_MANAGE);
     Map<String,Object> agg=db.one("SELECT max(occurred_at) AS wm,count(*) AS n FROM synqoria_analytics.facts WHERE source_id=?",s.get("id"));
-    long q=db.jdbc.queryForObject("SELECT count(*) FROM synqoria_analytics.ingest_events WHERE source_id=? AND status='QUARANTINED'",Long.class,s.get("id"));
+    Long q=canInspect?db.jdbc.queryForObject("SELECT count(*) FROM synqoria_analytics.ingest_events WHERE source_id=? AND status='QUARANTINED'",Long.class,s.get("id")):null;
     String wm=(String)agg.get("wm");
     boolean stale=wm==null||Instant.parse(wm).plusSeconds(((Number)s.get("maxStalenessMinutes")).longValue()*60).isBefore(now);
-    out.add(m("sourceKey",s.get("sourceKey"),"name",s.get("name"),"domain",s.get("domain"),"status",s.get("status"),"watermark",wm,"factCount",agg.get("n"),"stale",stale,"quarantined",q,
+    out.add(m("sourceKey",s.get("sourceKey"),"name",s.get("name"),"domain",s.get("domain"),"status",s.get("status"),"watermark",canInspect?wm:null,"factCount",canInspect?agg.get("n"):null,"stale",stale,"quarantined",q,
      "maxStalenessMinutes",s.get("maxStalenessMinutes")));
    }
    return out;

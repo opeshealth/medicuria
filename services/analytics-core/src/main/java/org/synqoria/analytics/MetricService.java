@@ -87,14 +87,15 @@ public class MetricService {
  }
 
  // ---------------------------------------------------------------- computation
+ @SuppressWarnings("unchecked")
  public Reply compute(Actor a,UUID cmd,UUID metricId,ComputeRequest r){
   a.require(Perm.COMPUTE);
-  return db.command(a,cmd,"COMPUTE|"+metricId,r,()->{
+  Reply reply=db.command(a,cmd,"COMPUTE|"+metricId,r,()->{
    if(r==null||r.periodStart()==null||r.periodEnd()==null||r.periodEnd().isBefore(r.periodStart())||r.periodEnd().toEpochDay()-r.periodStart().toEpochDay()>366)throw new Violation("invalid_period");
-   Map<String,Object> md=metric(metricId);
+   Map<String,Object> md=db.one("SELECT * FROM synqoria_analytics.metric_definitions WHERE id=? FOR UPDATE",metricId);
    if(!"APPROVED".equals(md.get("status")))throw new Violation("metric_not_approved");
    if(LocalDate.parse((String)md.get("effectiveFrom")).isAfter(r.periodEnd()))throw new Violation("invalid_period",List.of("BEFORE_EFFECTIVE_DATE"));
-   List<Map<String,Object>> sr=db.rows("SELECT * FROM synqoria_analytics.sources WHERE source_key=?",md.get("sourceKey"));
+   List<Map<String,Object>> sr=db.rows("SELECT * FROM synqoria_analytics.sources WHERE source_key=? FOR SHARE",md.get("sourceKey"));
    if(sr.isEmpty())throw new Violation("not_found");
    Map<String,Object> src=sr.getFirst();
    db.jdbc.update("DELETE FROM synqoria_analytics.metric_values WHERE metric_id=? AND period_start=? AND period_end=?",metricId,Date.valueOf(r.periodStart()),Date.valueOf(r.periodEnd()));
@@ -123,6 +124,10 @@ public class MetricService {
    db.audit(a,cmd,"METRIC",metricId,"COMPUTE","APPROVED","APPROVED",((Number)md.get("version")).longValue(),m("rows",written,"period",r.periodStart()+".."+r.periodEnd()));
    return new Reply(200,m("rows",written,"values",values(metricId,r.periodStart(),r.periodEnd())));
   });
+  // Commands recorded before redaction still replay through this boundary.
+  Map<String,Object> response=(Map<String,Object>)reply.body();
+  for(Map<String,Object> row:(List<Map<String,Object>>)response.get("values"))Db.redactSuppressed(row);
+  return reply;
  }
  List<Map<String,Object>> values(UUID metricId,LocalDate from,LocalDate to){
   return db.rows("SELECT id,metric_key,metric_version,domain,unit,period_start,period_end,dimension_key,currency,state,numerator,denominator,value,cohort_size,unknown_count,source_watermark,stale,computed_at "+
@@ -153,21 +158,28 @@ public class MetricService {
     "FROM synqoria_analytics.metric_values v JOIN synqoria_analytics.metric_definitions d ON d.id=v.metric_id WHERE v.domain='OPERATIONS' AND v.dimension_key='ALL' AND v.facility_id=? "+
     "ORDER BY v.metric_key,v.period_end DESC,v.computed_at DESC",a.facility())));
   Map<String,Object> res=new LinkedHashMap<>(out);
-  res.put("freshness",ingest.freshness(withRead(a)));
+  res.put("freshness",ingest.freshness(a,"OPERATIONS"));
   return res;
  }
- private Actor withRead(Actor a){Set<String> g=new HashSet<>(a.grants());g.add(Perm.REPORT_READ);return new Actor(a.id(),a.cell(),a.facility(),g);}
+
 
  /** Cross-facility aggregate inside the caller's own hospital cell. Never exposes a single facility's value. */
  public Map<String,Object> cellAggregate(Actor a,String metricKey,LocalDate from,LocalDate to){
   a.require(Perm.CELL_AGGREGATE_READ);
   if(metricKey==null||!metricKey.matches("[a-z][a-z0-9_.]{1,63}")||from==null||to==null)throw new Violation("invalid_query");
-  return db.scoped(a,()->{
-   List<Map<String,Object>> rows=db.rows("SELECT facility_id AS contributing_facility,domain,unit,dimension_key,currency,numerator,denominator FROM synqoria_analytics.metric_values WHERE cell_id=? AND metric_key=? AND period_start=? AND period_end=? AND state='OK'",
-    a.cell(),metricKey,Date.valueOf(from),Date.valueOf(to));
+  String[] allowedDomains=List.of("OPERATIONS","CLINICAL","FINANCIAL").stream()
+   .filter(domain->a.has(Perm.readFor(domain))).toArray(String[]::new);
+  if(allowedDomains.length==0)throw new Violation("permission_denied");
+  return db.aggregateScope(a,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT facility_id AS contributing_facility,domain,unit,aggregation_profile,dimension_key,currency,numerator,denominator FROM synqoria_analytics.metric_values WHERE cell_id=? AND metric_key=? AND period_start=? AND period_end=? AND state='OK' AND domain=ANY(?)",
+    a.cell(),metricKey,Date.valueOf(from),Date.valueOf(to),allowedDomains);
    if(rows.isEmpty())return m("metricKey",metricKey,"state","NO_DATA","items",List.of(),"minFacilities",MIN_FACILITIES);
    String domain=(String)rows.getFirst().get("domain");
-   a.require(Perm.readFor(domain));
+   String unit=(String)rows.getFirst().get("unit");
+   Object profile=rows.getFirst().get("aggregationProfile");
+   if(rows.stream().anyMatch(row->!domain.equals(row.get("domain"))||!unit.equals(row.get("unit"))
+     ||!profile.equals(row.get("aggregationProfile"))))
+    return m("metricKey",metricKey,"state","SUPPRESSED","items",List.of(),"minFacilities",MIN_FACILITIES);
    boolean rate=rows.getFirst().get("denominator")!=null;
    Map<String,List<Part>> by=new TreeMap<>();
    for(Map<String,Object> r:rows)by.computeIfAbsent(r.get("dimensionKey")+"\u0000"+(r.get("currency")==null?"":String.valueOf(r.get("currency")).trim()),k->new ArrayList<>())
@@ -175,11 +187,17 @@ public class MetricService {
    List<Map<String,Object>> items=new ArrayList<>();
    for(var e:by.entrySet()){
     String[] k=e.getKey().split("\u0000",-1);
-    Optional<GroupResult> g=Domain.combine(e.getValue(),MIN_FACILITIES,rate);
-    items.add(g.map(x->m("dimension",k[0],"currency",k[1].isEmpty()?null:k[1],"state","OK","value",x.value(),"numerator",x.numerator(),"denominator",x.denominator(),"facilities",x.cohort()))
+    List<Part> contributors=e.getValue();
+    boolean unique=contributors.stream().map(Part::facility).distinct().count()==contributors.size();
+    Optional<GroupResult> g=unique?Domain.combine(contributors,MIN_FACILITIES,rate):Optional.empty();
+    items.add(g.map(x->m("dimension",k[0],"currency",k[1].isEmpty()?null:k[1],"state","OK","value",aggregateNumber(domain,x.value()),"numerator",aggregateNumber(domain,x.numerator()),"denominator",aggregateNumber(domain,x.denominator()),"facilities",x.cohort()))
      .orElse(m("dimension",k[0],"currency",k[1].isEmpty()?null:k[1],"state","SUPPRESSED","value",null,"facilities",null)));
    }
    return m("metricKey",metricKey,"state","OK","items",items,"minFacilities",MIN_FACILITIES);
   });
  }
+ private static Object aggregateNumber(String domain,BigDecimal value){
+  return "FINANCIAL".equals(domain)&&value!=null?value.toPlainString():value;
+ }
+
 }

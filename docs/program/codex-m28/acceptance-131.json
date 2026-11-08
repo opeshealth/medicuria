@@ -10,17 +10,17 @@
     "python tests/test_m28_openapi_contract.py",
     "git diff --check"
   ],
-  "rollback": "No schema change. Reverting the export change restores expired download replay and full CSV caching. Preserve the download fix or disable downloads if a rollback is required.",
+  "rollback": "Apply V002, V003 and V004 in order with the privileged migration identity before the service. V002 adds immutable report input snapshots; explicitly requeue any wanted pre-V002 pending runs because they fail with report_snapshot_missing. V003 removes cached export content and retires legacy READY artifacts containing suppressed metadata while preserving checksums, watermarks and audit evidence. V004 backfills a scoped aggregation profile and stamps subsequent writes from the definition and threshold. Keep the additive schema during a service rollback. Avoid running a version that replays expired CSV or caches full downloads. The V003 cleanup is deliberately irreversible for live artifact bytes. Backup/WAL retention follows approved policy.",
   "checkpoints": [
     {
       "id": "01",
       "status": "passed",
-      "evidence": "Fetched main and checked open PRs 126, 127, 129 and 130 and historical PRs 46, 47, 123, 124 and 125. Library archive was unavailable for independent hashing."
+      "evidence": "Reviewed fresh main 48285882f3b2c28f069b5c3b979c22daab3187c7. Changes since the pinned base were in the integration-lead lane. Historical and current PR ownership were checked. The Library cumulative archive was unavailable to hash."
     },
     {
       "id": "02",
-      "status": "partial",
-      "evidence": "Inventory in issue kickoff and this register; exhaustive per-operation DTO and report inventory pending."
+      "status": "passed",
+      "evidence": "Inventory records the existing operations, permissions, tables, migrations, Java tests, hub and five canonical workstations. Reports are configured per facility and have no seeded hospital catalog."
     },
     {
       "id": "03",
@@ -35,12 +35,12 @@
     {
       "id": "05",
       "status": "partial",
-      "evidence": "Static regression covers M28-S01 through M28-S05 canonical rendering, legacy redirects and direct hub navigation. Live authenticated API workflows remain unverified."
+      "evidence": "Real Chromium rendered all five canonical workstation shells and confirmed five legacy redirects. Static and real PG tests cover API paths, and the proxy now preserves HTTP 202 for report submission. Authenticated browser-to-service workflows require an approved issuer."
     },
     {
       "id": "06",
-      "status": "partial",
-      "evidence": "V001 inspected and tested with scoped runtime role. Full invariant audit, including ownership and privilege inheritance under production provisioning, pending."
+      "status": "passed",
+      "evidence": "PostgreSQL 18.6 admission denies role membership and ownership of M28 relations. Existing scope-qualified foreign keys and FORCE RLS were verified against the restricted runtime role. Privileged service provisioning remains a deployment control."
     },
     {
       "id": "07",
@@ -55,7 +55,7 @@
     {
       "id": "09",
       "status": "blocked",
-      "evidence": "Spring issuer/signature and audience configuration exists. M28 trusts token-carried short-lived grants; integration lead must supply an authoritative P03 revocation/grant contract and test issuer fixtures."
+      "evidence": "M28's real Nimbus signature, issuer and audience validators reject negative tokens. Grant claims are bounded by token expiry. P03 handoff explicitly lacks session revocation/jti validation; independent revocation still requires the P03 owner."
     },
     {
       "id": "10",
@@ -65,12 +65,12 @@
     {
       "id": "11",
       "status": "partial",
-      "evidence": "Real PG tests cover ordered/idempotent ingestion, conflicting events and immutable evidence. Full provenance and tamper audit pending."
+      "evidence": "PG verifies immutable event evidence, timestamp and payload replay comparison, conflicts, and quarantine. Historical payload digests are kept; independent upstream provenance attestation is pending."
     },
     {
       "id": "12",
       "status": "partial",
-      "evidence": "PG freshness and late-event behavior verified. Frozen publication cutoff for recalculation remains unresolved."
+      "evidence": "Reports freeze the exact published values at queue time. New late events are flagged; dashboards can still replace a period through an explicit audited recompute, and publication retention policy remains open."
     },
     {
       "id": "13",
@@ -80,7 +80,7 @@
     {
       "id": "14",
       "status": "partial",
-      "evidence": "Scoped transaction includes audit and outbox. Targeted rollback fault injection and downstream inbox verification pending."
+      "evidence": "Injected real PostgreSQL outbox failure rolls back applied and quarantined events, facts, audit and idempotency. Same-key retry commits an m28.ingest.batch outbox event. Downstream inbox evidence remains with the integration owner."
     },
     {
       "id": "15",
@@ -89,13 +89,13 @@
     },
     {
       "id": "16",
-      "status": "partial",
-      "evidence": "Existing scoped aggregation fixtures passed. Full duplicate-fact and reporting join audit pending."
+      "status": "passed",
+      "evidence": "Scoped joins, per-source/metric serialization, one contribution per facility and currency, and V004's aggregation profile protect sums. Real PG denies mixed approved definitions even when enough facilities have values."
     },
     {
       "id": "17",
       "status": "partial",
-      "evidence": "Small-cell and complementary suppression fixtures passed. Review count/freshness side channels and overlapping query differencing before release."
+      "evidence": "Direct and replayed metric/report results redact suppressed counts and exact watermark. V003 retires legacy CSV artifacts that disclosed that metadata. Domain-gated freshness hides raw counts. Overlapping-window differencing policy and aggregate-only SQL access still require approval."
     },
     {
       "id": "18",
@@ -104,53 +104,53 @@
     },
     {
       "id": "19",
-      "status": "passed",
-      "evidence": "Real PG test covers currency separation and exact minor-unit amounts; frontend integer-formatting check passed."
+      "status": "partial",
+      "evidence": "Financial values are transported as exact decimal strings and grouped by currency. PostgreSQL fixture exercises a sum above the JavaScript safe integer range. Currency-specific minor-unit validation policy is outstanding."
     },
     {
       "id": "20",
-      "status": "partial",
-      "evidence": "Existing reporting windows exercised in UTC. DST and facility-specific boundaries require cases."
+      "status": "passed",
+      "evidence": "Existing Douala boundary and bounded range tests plus a real PostgreSQL New York fall-back reporting day exercise the half-open interval, both repeated hours and adjacent-day exclusion."
     },
     {
       "id": "21",
       "status": "partial",
-      "evidence": "PG fixtures cover async reports and scheduling. Bounded processing of due schedules, ownership and result retention need dedicated validation."
+      "evidence": "Bounded schedules and report claims use SKIP LOCKED. Report results enforce configured and domain read grants, export lists enforce requester/approver visibility. Report result lifetime and worker job ownership policy still require acceptance."
     },
     {
       "id": "22",
-      "status": "partial",
-      "evidence": "Download checks re-run on replay and new command records contain checksum only. Historical cached CSV requires an authorized purge and retention review. No-store verified in source/static tests."
+      "status": "passed",
+      "evidence": "Real PG proves independent approval, same-key expiry denial, artifact-byte checksum, watermark, historical cache scrub and retirement of leaking artifacts. The service and proxy apply no-store."
     },
     {
       "id": "23",
-      "status": "partial",
-      "evidence": "PG export fixture exercises formula-looking values. UTF-8/Excel import and full CSV metadata escaping are unverified."
+      "status": "passed",
+      "evidence": "Real PG verifies UTF-8 BOM, accent/quote/comma metadata escaping and formula neutralization. Size is enforced incrementally on bytes. Domain tests include whitespace, BOM and fullwidth formula prefixes. A desktop Excel import was not exercised."
     },
     {
       "id": "24",
-      "status": "blocked",
-      "evidence": "Run uses exact report definition ID but resolves approved metric versions at processing time. Snapshot cutoff and replay semantics are absent."
+      "status": "passed",
+      "evidence": "V002 stores immutable queue-time input snapshots with report version, metric versions, definition hashes and database statement time. Real PG proves a later approval/computation cannot change the queued version, and legacy queued runs fail explicitly."
     },
     {
       "id": "25",
       "status": "partial",
-      "evidence": "EN/FR dictionaries and status checks passed in Node. Interactive responsive states require browser evidence."
+      "evidence": "Real Chromium verified all five localized shells at desktop and narrow widths, plus loading and failure states. Authenticated populated and empty workflows remain unverified."
     },
     {
       "id": "26",
       "status": "partial",
-      "evidence": "Static CSS assertions passed. Keyboard, contrast, zoom and reflow require actual browser verification."
+      "evidence": "Real Chromium checked no document overflow at 320 and 1440 in EN/FR, visible 3px focus, keyboard skip-to-main, and 7.29:1 selected-link contrast. Full keyboard workflows, browser zoom and contrast of populated charts/tables remain open."
     },
     {
       "id": "27",
       "status": "partial",
-      "evidence": "Existing real PG negative tests cover scope and concurrency, plus expired export replay. Signed forged-token, revocation, huge payload and malformed-request HTTP coverage pending."
+      "evidence": "Real signed-token and PG negatives cover wrong role/facility, missing domain grant, invalid paging, tampered replay, rollback and oversized UTF-8 export. Independent revocation and end-to-end malformed-request HTTP coverage remain pending."
     },
     {
       "id": "28",
-      "status": "partial",
-      "evidence": "Extended existing export and route tests and restored M28 CI triggers. Remote CI is tracked on the PR."
+      "status": "passed",
+      "evidence": "M28-owned Java, real PG, frontend and contract regression suites have exact local counters. Dedicated PR CI tracks the same suites on the pushed branch."
     },
     {
       "id": "29",
@@ -159,30 +159,390 @@
     },
     {
       "id": "30",
-      "status": "partial",
-      "evidence": "PR and commit links are supplied through Issue #131. Integration lead review and remote CI remain required."
+      "status": "passed",
+      "evidence": "Dedicated draft PR #133 and Issue #131 handoff identify the implementation commit, exact paths, checks, migration impacts and remaining authority gates. Integration lead review is pending."
     }
   ],
   "localResults": {
-    "openapi": {
-      "operations": 31,
-      "exitCode": 0,
-      "permissions": 20
-    },
-    "frontend": {
-      "exitCode": 0,
-      "failed": 0,
-      "total": 10,
-      "passed": 10
-    },
     "java": {
+      "jdk": "Temurin 25.0.5+8",
+      "postgresqlVersion": "18.6",
+      "total": 35,
+      "postgresql": 21,
+      "domain": 13,
+      "signedJwt": 1,
+      "failed": 0,
       "errors": 0,
       "skipped": 0,
+      "exitCode": 0
+    },
+    "frontend": {
+      "node": "26.13.0",
+      "total": 10,
+      "passed": 10,
       "failed": 0,
-      "exitCode": 0,
-      "domain": 13,
-      "postgresql": 16,
-      "total": 29
+      "exitCode": 0
+    },
+    "openapi": {
+      "operations": 31,
+      "permissions": 20,
+      "exitCode": 0
+    },
+    "webBuild": {
+      "next": "16.4.5",
+      "staticPagesGenerated": 1335,
+      "commands": [
+        "npm ci --workspace @synqoria/web --include-workspace-root=false --no-audit --no-fund --prefer-offline",
+        "npm run build --workspace @synqoria/ux-core",
+        "npm run build --workspace @synqoria/web"
+      ],
+      "exitCode": 0
+    },
+    "browser": {
+      "engine": "Chromium via Codex in-app browser",
+      "workstations": [
+        "M28-S01",
+        "M28-S02",
+        "M28-S03",
+        "M28-S04",
+        "M28-S05"
+      ],
+      "viewportWidths": [
+        320,
+        1440
+      ],
+      "languages": [
+        "en",
+        "fr"
+      ],
+      "successfulLayoutChecks": 20,
+      "layoutChecksWithHorizontalOverflow": 0,
+      "legacyRedirectsVerified": 5,
+      "currentLinkContrastRatio": 7.29,
+      "keyboard": [
+        "Skip to content was the first focus",
+        "Enter moved focus to main#content",
+        "Workstation link had a 3px focus-visible outline"
+      ],
+      "statesObserved": [
+        "loading",
+        "service unavailable"
+      ],
+      "limitations": "The local browser run had no configured hospital issuer and did not exercise authenticated data, approval or download interactions."
     }
+  },
+  "latestMainReviewed": "48285882f3b2c28f069b5c3b979c22daab3187c7",
+  "previousHead": "eac6ee5268130ba9a97b96870a82273ed2e1f0dc",
+  "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/133",
+  "previousBranchCI": "https://github.com/exerateanalytical/synqoria/actions/runs/42433040114",
+  "inventory": {
+    "screens": [
+      {
+        "id": "M28-S01",
+        "canonical": "/workforce/clinical/M28-S01",
+        "legacy": "/workforce/analytics/dashboard"
+      },
+      {
+        "id": "M28-S02",
+        "canonical": "/workforce/clinical/M28-S02",
+        "legacy": "/workforce/analytics/clinical"
+      },
+      {
+        "id": "M28-S03",
+        "canonical": "/workforce/clinical/M28-S03",
+        "legacy": "/workforce/analytics/financial"
+      },
+      {
+        "id": "M28-S04",
+        "canonical": "/workforce/clinical/M28-S04",
+        "legacy": "/workforce/analytics/reports"
+      },
+      {
+        "id": "M28-S05",
+        "canonical": "/workforce/clinical/M28-S05",
+        "legacy": "/workforce/analytics/exports"
+      }
+    ],
+    "hub": "/workforce/analytics",
+    "operations": [
+      {
+        "method": "GET",
+        "path": "/sources",
+        "operationId": "sources",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "POST",
+        "path": "/sources",
+        "operationId": "registerSource",
+        "permission": "m28:source_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/sources/{id}/verification",
+        "operationId": "verifySource",
+        "permission": "m28:source_verify"
+      },
+      {
+        "method": "POST",
+        "path": "/sources/{id}/suspension",
+        "operationId": "suspendSource",
+        "permission": "m28:source_manage"
+      },
+      {
+        "method": "GET",
+        "path": "/freshness",
+        "operationId": "freshness",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "POST",
+        "path": "/sources/{id}/events",
+        "operationId": "ingestEvents",
+        "permission": "m28:ingest"
+      },
+      {
+        "method": "GET",
+        "path": "/quarantine",
+        "operationId": "quarantine",
+        "permission": "m28:quarantine_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/quarantine/{id}/retry",
+        "operationId": "retry",
+        "permission": "m28:quarantine_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/quarantine/{id}/discard",
+        "operationId": "discard",
+        "permission": "m28:quarantine_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/sources/{id}/rebuild",
+        "operationId": "rebuild",
+        "permission": "m28:rebuild"
+      },
+      {
+        "method": "GET",
+        "path": "/metrics",
+        "operationId": "metricList",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "POST",
+        "path": "/metrics",
+        "operationId": "metricCreate",
+        "permission": "m28:metric_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/metrics/{id}/decision",
+        "operationId": "metricDecision",
+        "permission": "m28:metric_approve"
+      },
+      {
+        "method": "POST",
+        "path": "/metrics/{id}/values",
+        "operationId": "metricCompute",
+        "permission": "m28:compute"
+      },
+      {
+        "method": "GET",
+        "path": "/metric-values",
+        "operationId": "metricValues",
+        "permission": null
+      },
+      {
+        "method": "GET",
+        "path": "/dashboard",
+        "operationId": "dashboard",
+        "permission": "m28:read_operations"
+      },
+      {
+        "method": "GET",
+        "path": "/cell-aggregates",
+        "operationId": "cellAggregates",
+        "permission": "m28:cell_aggregate_read"
+      },
+      {
+        "method": "GET",
+        "path": "/reports",
+        "operationId": "reportList",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "POST",
+        "path": "/reports",
+        "operationId": "reportCreate",
+        "permission": "m28:report_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/reports/{id}/decision",
+        "operationId": "reportDecision",
+        "permission": "m28:report_approve"
+      },
+      {
+        "method": "POST",
+        "path": "/reports/{id}/runs",
+        "operationId": "requestRun",
+        "permission": "m28:report_run"
+      },
+      {
+        "method": "POST",
+        "path": "/reports/{id}/schedule",
+        "operationId": "schedule",
+        "permission": "m28:schedule_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/schedules/run-due",
+        "operationId": "runDue",
+        "permission": "m28:schedule_manage"
+      },
+      {
+        "method": "POST",
+        "path": "/runs/process",
+        "operationId": "process",
+        "permission": "m28:report_run"
+      },
+      {
+        "method": "GET",
+        "path": "/runs",
+        "operationId": "runs",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "GET",
+        "path": "/runs/{id}",
+        "operationId": "run",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "POST",
+        "path": "/runs/{id}/exports",
+        "operationId": "exportRequest",
+        "permission": "m28:export_request"
+      },
+      {
+        "method": "GET",
+        "path": "/exports",
+        "operationId": "exportList",
+        "permission": "m28:report_read"
+      },
+      {
+        "method": "POST",
+        "path": "/exports/{id}/decision",
+        "operationId": "exportDecision",
+        "permission": "m28:export_approve"
+      },
+      {
+        "method": "POST",
+        "path": "/exports/{id}/download",
+        "operationId": "exportDownload",
+        "permission": "m28:export_download"
+      },
+      {
+        "method": "POST",
+        "path": "/exports/expire-due",
+        "operationId": "exportExpire",
+        "permission": "m28:export_approve"
+      }
+    ],
+    "permissions": [
+      "m28:cell_aggregate_read",
+      "m28:compute",
+      "m28:export_approve",
+      "m28:export_download",
+      "m28:export_request",
+      "m28:ingest",
+      "m28:metric_approve",
+      "m28:metric_manage",
+      "m28:quarantine_manage",
+      "m28:read_clinical",
+      "m28:read_financial",
+      "m28:read_operations",
+      "m28:rebuild",
+      "m28:report_approve",
+      "m28:report_manage",
+      "m28:report_read",
+      "m28:report_run",
+      "m28:schedule_manage",
+      "m28:source_manage",
+      "m28:source_verify"
+    ],
+    "tables": [
+      "sources",
+      "ingest_events",
+      "facts",
+      "metric_definitions",
+      "metric_values",
+      "report_definitions",
+      "report_runs",
+      "schedules",
+      "exports",
+      "export_downloads",
+      "command_idempotency",
+      "audit_events",
+      "outbox"
+    ],
+    "migrations": [
+      "V001__m28_analytics.sql",
+      "V002__report_input_snapshot.sql",
+      "V003__scrub_cached_export_content.sql",
+      "V004__metric_aggregation_profile.sql"
+    ],
+    "reportDefinitions": "Facility-authored and independently approved at runtime. No seeded hospital report definitions or real statistics were used.",
+    "javaTests": {
+      "AnalyticsPgIntegrationTest.java": [
+        "sourcesMustBeIndependentlyVerifiedBeforeAnythingIsAccepted",
+        "ingestionIsIdempotentOrderedAndFlagsLateAndConflictingEvents",
+        "retryCannotTurnReceiptTimeIntoAnEventTime",
+        "outboxFailureRollsBackIngestionQuarantineAndCommandBeforeRetry",
+        "invalidEventsAreQuarantinedWithReasonsAndRetriedAgainstTheCurrentContract",
+        "projectionRebuildIsDeterministicAndRestoresDeletedFacts",
+        "metricsAreVersionedIndependentlyApprovedAndImmutable",
+        "computationPublishesExactSuppressedAndUnknownStatesNeverFabricatedZeros",
+        "unverifiedSuspendedOrStaleSourcesNeverPublishNumbers",
+        "readsAreGatedPerDomainAndDashboardShowsFreshness",
+        "reportingDayIncludesBothOccurrencesOfTheFallBackHour",
+        "financialMetricsAreCurrencyAwareAndExact",
+        "cellAggregatesNeedThreeFacilitiesStayInsideTheCellAndNeverExposeAFacility",
+        "crossCellAndCrossFacilityAccessToRecordsIsImpossible",
+        "runtimeRoleIsLeastPrivilegedRlsForcedAndOwnerLoginRefused",
+        "reportsAreApprovedParameterisedPermissionedAndRunAsynchronouslyOverStoredValues",
+        "exportsAreApprovedWatermarkedInjectionSafeAuditedAndExpire",
+        "oversizedUtf8ExportCannotPersistAnArtifact",
+        "migrationRetiresLegacyCsvWithSuppressedMetadataAndPreservesEvidence",
+        "idempotentReplayAndKeyReuseWithDifferentPayload",
+        "concurrentIngestionOfTheSameBatchAndConcurrentApprovalsHaveConsistentOutcomes"
+      ],
+      "DomainRulesTest.java": [
+        "ratiosAreExactAndGroupedWithATotal",
+        "smallGroupsAreSuppressedAndNeverShownAsZero",
+        "complementarySuppressionStopsRecoveryBySubtraction",
+        "noFactsMeansNoDataNotZero",
+        "missingFieldsAreUnknownAndMarkTheResultIncomplete",
+        "sumsAreExactDecimalsSeparatedByCurrencyAndFloatsAreUnknown",
+        "periodBoundariesUseTheFacilityZone",
+        "metricDefinitionsAreValidatedWithEveryProblemReported",
+        "eventValidationCatchesContractAndTypeProblems",
+        "crossFacilityAggregatesNeedAtLeastThreeFacilities",
+        "csvNeutralisesFormulaInjection",
+        "permissionVocabularyAndDomainGate",
+        "admissionRejectsForgedOrStaleGrants"
+      ],
+      "SignedTokenTest.java": [
+        "decoderRejectsUnknownSignerWrongIssuerAndWrongAudience"
+      ]
+    }
+  },
+  "integrationDependencies": {
+    "P03": "P03 owner to provide the existing authoritative grant/session revocation or introspection contract and an approved test issuer. M28 needs verifiable current actor, cell, facility, token/session identity, permission set and expiry, with deny-on-unknown or unavailable semantics. The verified-session metadata endpoint is explicitly not a revocation service.",
+    "outbox": "New event types use m28.*. Historical records with m26.* remain as written. Integration owner to confirm consumer compatibility and inbox delivery evidence before rollout.",
+    "dataGovernance": "Approve currency-specific minor-unit rules, result retention, and query release rules for overlapping reporting periods. Current financial transport preserves exact decimals, and the privacy checks do not establish a general differencing budget."
   }
 }

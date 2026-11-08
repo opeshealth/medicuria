@@ -95,7 +95,7 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
        <th>{t("an.metric")}</th><th>{t("an.cohort")}</th><th>{t("an.unknown")}</th><th>{t("an.source")}</th></tr></thead>
       <tbody>{shown.map(r=><tr key={r.id}>
        <td>{r.periodStart}</td><td>{r.periodEnd}</td><td>{r.dimensionKey}</td>{domain==="FINANCIAL"&&<td>{(r.currency??"").trim()}</td>}
-       <td><Figure row={r}/></td><td>{r.state==="SUPPRESSED"?"—":r.cohortSize}</td><td>{r.unknownCount}</td><td>{r.sourceWatermark??"—"}</td>
+       <td><Figure row={r}/></td><td>{r.state==="SUPPRESSED"?"—":r.cohortSize}</td><td>{r.unknownCount??"—"}</td><td>{r.sourceWatermark??"—"}</td>
       </tr>)}</tbody>
      </table></div>
      <ul className={styles.cards}>{shown.map(r=><li key={r.id} className={styles.card}>
@@ -103,7 +103,7 @@ function Body({domain}:{domain:"CLINICAL"|"FINANCIAL"}){
       <dl><dt>{t("an.dimension")}</dt><dd>{r.dimensionKey}</dd>
        {domain==="FINANCIAL"&&<><dt>{t("an.currency")}</dt><dd>{(r.currency??"").trim()}</dd></>}
        <dt>{t("an.metric")}</dt><dd><Figure row={r}/></dd>
-       <dt>{t("an.unknown")}</dt><dd>{r.unknownCount}</dd></dl>
+       <dt>{t("an.unknown")}</dt><dd>{r.unknownCount??"—"}</dd></dl>
      </li>)}</ul>
      <Pager page={page} size={size} total={vals.data?.total??0} onPage={setPage}/>
     </section>

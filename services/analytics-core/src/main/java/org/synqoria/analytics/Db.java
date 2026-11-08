@@ -44,14 +44,26 @@ public class Db {
  }
 
  public <T> T scoped(Actor actor,Supplier<T> op){
+  return scoped(actor,false,op);
+ }
+
+ <T> T aggregateScope(Actor actor,Supplier<T> op){
+  actor.require(Perm.CELL_AGGREGATE_READ);
+  return scoped(actor,true,op);
+ }
+
+ private <T> T scoped(Actor actor,boolean aggregate,Supplier<T> op){
   return Objects.requireNonNull(tx.execute(t->{
-   Boolean safe=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
-    "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);
+   Boolean safe=jdbc.queryForObject("SELECT session_user=current_user AND rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls "+
+    "AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication "+
+    "AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=pg_roles.oid) "+
+    "AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
+    "WHERE n.nspname='synqoria_analytics' AND c.relowner=pg_roles.oid) FROM pg_roles WHERE rolname=current_user",Boolean.class);
    String principal=jdbc.queryForObject("SELECT current_user",String.class);
    if(!expectedRole.equals(principal)||!Boolean.TRUE.equals(safe))throw new Violation("database_role_denied");
    jdbc.queryForObject("SELECT set_config('synqoria.cell',?,true)",String.class,actor.cell().toString());
    jdbc.queryForObject("SELECT set_config('synqoria.facility',?,true)",String.class,actor.facility().toString());
-   jdbc.queryForObject("SELECT set_config('synqoria.analytics_cell',?,true)",String.class,actor.grants().contains("m28:cell_aggregate_read")?"on":"off");
+   jdbc.queryForObject("SELECT set_config('synqoria.analytics_cell',?,true)",String.class,aggregate?"on":"off");
    return op.get();
   }));
  }
@@ -96,7 +108,7 @@ public class Db {
    id,actor.cell(),actor.facility(),aggregateType,aggregateId,action,from,to,version,actor.id(),command,d,
    sha(aggregateType+aggregateId+action+version+d));
   jdbc.update("INSERT INTO synqoria_analytics.outbox(event_id,cell_id,facility_id,event_type,aggregate_id,payload) "+
-   "VALUES (?,?,?,?,?,?::jsonb)",id,actor.cell(),actor.facility(),"m26."+aggregateType.toLowerCase()+"."+action.toLowerCase(),
+   "VALUES (?,?,?,?,?,?::jsonb)",id,actor.cell(),actor.facility(),"m28."+aggregateType.toLowerCase(Locale.ROOT)+"."+action.toLowerCase(Locale.ROOT),
    aggregateId,encode(Map.of("aggregateId",aggregateId.toString(),"type",aggregateType,"action",action,
    "status",to,"version",version)));
  }
@@ -119,7 +131,18 @@ public class Db {
    }
    out.put(camel(col),v);
   }
+  if("FINANCIAL".equals(out.get("domain"))&&out.containsKey("metricVersion"))
+   for(String field:List.of("numerator","denominator","value"))
+    if(out.get(field) instanceof java.math.BigDecimal amount)out.put(field,amount.toPlainString());
+  redactSuppressed(out);
   return out;
+ }
+ static void redactSuppressed(Map<String,Object> row){
+  if("SUPPRESSED".equals(row.get("state"))&&row.containsKey("cohortSize")){
+   row.put("cohortSize",null);
+   row.put("unknownCount",null);
+   row.put("sourceWatermark",null);
+  }
  }
  static String camel(String s){
   StringBuilder b=new StringBuilder();boolean up=false;

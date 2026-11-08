@@ -140,6 +140,9 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
  }
  assert.ok(existsSync(join(web, "app/workforce/analytics/page.tsx")));
  const proxy = read("app/api/analytics/proxy/[...segments]/route.ts");
+ assert.match(proxy,/\[200,201,202,/,"queued reports must keep their HTTP 202 through the proxy");
+ assert.match(proxy,/boundedText\(upstream\.body,\(download\?32:2\)\*1024\*1024\)/);
+
  for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_ANALYTICS_API_ORIGIN", "/api/v1/analytics/"]) assert.ok(proxy.includes(needle), needle);
 });
 
