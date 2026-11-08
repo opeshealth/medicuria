@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T01:59:42+00:00",
-  "mainShaInspected": "4dd63e50a5088d966e92559afca72673b22ccc3d",
+  "generatedAtUtc": "2026-11-08T02:06:52+00:00",
+  "mainShaInspected": "24712bd86a1b6af6d6314b6b1686eb9e374a75fc",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 3
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,32 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 133,
-      "title": "M28: harden export replay and verify canonical analytics routes",
-      "head": "b13afc3616cdbfa1c0eaa28a9bbd91a60d2b13eb",
-      "branch": "work/codex-m28-production-analytics-2026-11-08",
-      "base": "main",
-      "draft": true
-    },
-    {
-      "number": 146,
-      "title": "M01/M04 screens: live identity and bed-board workstations (stacked on #143)",
-      "head": "5ec2f0f7943d0f6d592f3a5aecca4dd1d680c63c",
-      "branch": "work/claude-web-m01-m04-2026-11-08",
-      "base": "work/claude-m06-prod-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 147,
-      "title": "M05: HTTP adapter and contract for structured diagnoses (stacked on #146)",
-      "head": "bbaa56014937c984a9f35ef86eb2e9afeb23d3b2",
-      "branch": "work/claude-m05-m06-http-2026-11-08",
-      "base": "work/claude-web-m01-m04-2026-11-08",
-      "draft": false
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
