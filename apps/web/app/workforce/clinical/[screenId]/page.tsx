@@ -88,6 +88,10 @@ const sourceScreenComponents={
 };
 if(allScreens.length!==261||new Set(allScreens.map(s=>s.id)).size!==261)throw new Error("CANONICAL_SCREEN_REGISTER_MISMATCH");
 export function generateStaticParams(){return allScreens.map(s=>({screenId:s.id}));}
+export async function generateMetadata({params}:{params:Promise<{screenId:string}>}){
+ const {screenId}=await params;const screen=allScreens.find(s=>s.id===screenId);
+ return {title:screen?screenId+" · "+screen.name+" · SYNQORIA":"SYNQORIA"};
+}
 export default async function OperationalScreen({params}:{params:Promise<{screenId:string}>}){
  const {screenId}=await params;
  const screen=allScreens.find(s=>s.id===screenId);

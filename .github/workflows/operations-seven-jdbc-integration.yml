@@ -2,7 +2,12 @@ name: SYNQORIA seven-module real JDBC atomicity integration
 on:
   push:
     branches:
-      - work/seven-operations-real-workflows-2026-11-06
+      - main
+  pull_request:
+    paths:
+      - 'services/operations-core/**'
+      - 'apps/web/**'
+      - '.github/workflows/operations-seven-jdbc-integration.yml'
 permissions:
   contents: read
 jobs:
@@ -26,10 +31,9 @@ jobs:
             sleep 1
           done
           docker exec synqoria-ops-jdbc-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_operations_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'ops-ci-only'"
-          docker exec -i synqoria-ops-jdbc-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < services/operations-core/db/migration/V001__seven_operations_cells.sql
-          docker exec -i synqoria-ops-jdbc-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < services/operations-core/db/migration/V002__workforce_and_operational_evidence.sql
-          docker exec -i synqoria-ops-jdbc-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < services/operations-core/db/migration/V003__stock_journal_command_uniqueness.sql
-          docker exec -i synqoria-ops-jdbc-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < services/operations-core/db/migration/V004__seven_domain_records.sql
+          for migration in services/operations-core/db/migration/V0*.sql; do
+            docker exec -i synqoria-ops-jdbc-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
+          done
       - name: Exercise Java repository actual JDBC optimistic versioning, idempotency, RLS, audit and outbox
         working-directory: services/operations-core
         env:
@@ -41,6 +45,8 @@ jobs:
           SYNQORIA_OPS_TEST_ADMIN_USER: postgres
           SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ops-ci-admin
         run: mvn -B -ntp -Dtest=OperationsStorePgIntegrationTest,OperationsAuthorityPgIntegrationTest,OperationsBusinessPgIntegrationTest test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/ops-jdbc.txt --allow tools/pg_skip_allowlist.txt
       - name: Explicitly deny deployment implication
         if: always()
         run: echo "Disposable PG18.6-JDBC synthetic verification; clinical release DENIED."

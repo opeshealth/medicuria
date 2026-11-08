@@ -36,7 +36,7 @@ import org.springframework.security.web.SecurityFilterChain;
  */
 @SpringBootTest(classes={Api.class,Platform.Errors.class,Db.class,Safety.class,OrderService.class,ProductionService.class,DeliveryService.class,
  WorklistService.class,PrintService.class,NutritionJwtHttpIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
- properties={"synqoria.nutrition.db-runtime-role=synqoria_nutrition_runtime"})
+ properties={"synqoria.nutrition.db-runtime-role=synqoria_nutrition_runtime","synqoria.nutrition.allergy-max-age-hours=24","synqoria.nutrition.meal-window-minutes=120"})
 class NutritionJwtHttpIntegrationTest {
  static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="synqoria-nutrition";
  static final UUID CELL=UUID.fromString("02600000-0000-4000-8000-000000000001"),FAC=UUID.fromString("02600000-0000-4000-8000-000000000002"),

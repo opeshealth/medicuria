@@ -283,7 +283,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
   void run("appointments/"+id+"/reschedule",{expectedVersion:version,slotId:form.offeredSlotId});
  };
- return <section className={styles.root}>
+ return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M02 · {screen}</p>
    <h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang}
@@ -465,5 +465,5 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   </div>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
   <p className={styles.footer}>{t.guidance} {t.notCertified}</p>
- </section>;
+ </main>;
 }
