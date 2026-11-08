@@ -1,0 +1,151 @@
+package org.synqoria.scheduling;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.file.*;
+import java.security.*;
+import java.security.interfaces.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jwt.*;
+import org.junit.jupiter.api.*;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.web.SecurityFilterChain;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * M02 controller-level tests with REAL signed JWTs: resource-server filter, the production issuer/expiry/audience validator, claim contract,
+ * permissions and the store against PostgreSQL 18.6 as the restricted runtime role. Only the key source differs from production.
+ * Synthetic data only.
+ */
+@SpringBootTest(classes={SchedulingApi.class,SchedulingApplication.Errors.class,SchedulingJwtHttpIntegrationTest.Cfg.class},webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+class SchedulingJwtHttpIntegrationTest{
+ static final String ISSUER="https://issuer.synthetic.test",AUDIENCE="synqoria-scheduling";
+ static final UUID CELL=UUID.fromString("02300000-0000-4000-8000-000000000001"),FAC=UUID.fromString("02300000-0000-4000-8000-000000000002"),
+  ACTOR=UUID.fromString("02300000-0000-4000-8000-000000000003"),PATIENT=UUID.fromString("02300000-0000-4000-8000-000000000005"),
+  ISSUER_ACTOR=UUID.fromString("02300000-0000-4000-8000-000000000004");
+ static KeyPair KEYS,OTHER;
+ static{
+  try{KeyPairGenerator g=KeyPairGenerator.getInstance("RSA");g.initialize(2048);KEYS=g.generateKeyPair();OTHER=g.generateKeyPair();}
+  catch(GeneralSecurityException e){throw new ExceptionInInitializerError(e);}
+ }
+ @Configuration(proxyBeanMethods=false) @EnableAutoConfiguration @EnableWebSecurity
+ static class Cfg{
+  @Bean Clock clock(){return Clock.systemUTC();}
+  @Bean javax.sql.DataSource dataSource(){return new DriverManagerDataSource(System.getenv("SYNQORIA_M02_TEST_JDBC_URL"),"synqoria_schedule_runtime","m02-ci-only");}
+  @Bean SchedulingStore store(javax.sql.DataSource ds,Clock clock){
+   return new SchedulingStore(new JdbcTemplate(ds),JsonMapper.builder().build(),new DataSourceTransactionManager(ds),clock,"synqoria_schedule_runtime");
+  }
+  @Bean SecurityFilterChain chain(HttpSecurity http)throws Exception{
+   http.csrf(AbstractHttpConfigurer::disable).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+    .authorizeHttpRequests(a->a.anyRequest().authenticated()).oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+   return http.build();
+  }
+  @Bean JwtDecoder decoder(){
+   NimbusJwtDecoder d=NimbusJwtDecoder.withPublicKey((RSAPublicKey)KEYS.getPublic()).build();
+   d.setJwtValidator(SchedulingApplication.Security.validator(ISSUER,AUDIENCE));
+   return d;
+  }
+ }
+ @LocalServerPort int port;
+ final HttpClient client=HttpClient.newHttpClient();
+ JdbcTemplate admin;
+
+ @BeforeEach void setup()throws Exception{
+  Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_M02_PG_TEST")));
+  var root=new DriverManagerDataSource(System.getenv("SYNQORIA_M02_TEST_JDBC_URL"),System.getenv("SYNQORIA_M02_TEST_ADMIN_USER"),System.getenv("SYNQORIA_M02_TEST_ADMIN_PASSWORD"));
+  admin=new JdbcTemplate(root);
+  admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_schedule_runtime') THEN CREATE ROLE synqoria_schedule_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm02-ci-only';END IF;END $$");
+  admin.execute("DROP SCHEMA IF EXISTS synqoria_schedule CASCADE");
+  try(Connection c=root.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
+   for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+  }
+ }
+
+ String token(KeyPair key,String issuer,String audience,List<String> permissions,long grantSecondsFromNow,long expSecondsFromNow,Map<String,Object> extra)throws Exception{
+  var claims=new JWTClaimsSet.Builder().issuer(issuer).audience(audience).subject(ACTOR.toString())
+   .issueTime(java.util.Date.from(Instant.now().minusSeconds(5))).expirationTime(java.util.Date.from(Instant.now().plusSeconds(expSecondsFromNow)))
+   .claim("synqoria_cell",CELL.toString()).claim("synqoria_facility",FAC.toString()).claim("synqoria_permissions",permissions)
+   .claim("synqoria_grant_expires",Instant.now().getEpochSecond()+grantSecondsFromNow);
+  extra.forEach(claims::claim);
+  var jwt=new SignedJWT(new JWSHeader(JWSAlgorithm.RS256),claims.build());
+  jwt.sign(new RSASSASigner(key.getPrivate()));
+  return jwt.serialize();
+ }
+ String good(String...permissions)throws Exception{return token(KEYS,ISSUER,AUDIENCE,List.of(permissions),600,600,Map.of());}
+ HttpResponse<String> call(String method,String path,String bearer,String body)throws Exception{
+  var b=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path));
+  if(bearer!=null)b.header("Authorization","Bearer "+bearer);
+  if(body==null)b.method(method,HttpRequest.BodyPublishers.noBody());
+  else b.header("Content-Type","application/json").header("Idempotency-Key",UUID.randomUUID().toString()).method(method,HttpRequest.BodyPublishers.ofString(body));
+  return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
+ }
+ static String id(HttpResponse<String> r){return r.body().replaceAll(".*\"id\":\"([^\"]+)\".*","$1");}
+ String resourceBody(){return "{\"resourceCode\":\"ROOM_"+UUID.randomUUID().toString().substring(0,8).toUpperCase()+"\",\"resourceType\":\"ROOM\"}";}
+ String slotBody(String resource,int offset){return "{\"resourceId\":\""+resource+"\",\"startsAt\":\""+Instant.now().plusSeconds(offset)+"\",\"endsAt\":\""+Instant.now().plusSeconds(offset+1800)+"\"}";}
+ UUID proof(){
+  UUID id=UUID.randomUUID();
+  admin.update("INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) VALUES(?,?,?,?,'synthetic-patient-issuer',?,clock_timestamp()-interval '1 minute',clock_timestamp()+interval '3 hours')",id,CELL,FAC,PATIENT,ISSUER_ACTOR);
+  return id;
+ }
+
+ @Test void aValidSignedTokenReachesTheStoreAndEachPermissionIsEnforced()throws Exception{
+  var res=call("POST","/api/v1/scheduling/resources",good("m02:resource_write"),resourceBody());assertEquals(201,res.statusCode(),res.body());
+  assertTrue(res.headers().firstValue("Cache-Control").orElse("").contains("no-store"));
+  String resource=id(res);
+  assertEquals(403,call("POST","/api/v1/scheduling/resources",good("m02:read"),resourceBody()).statusCode(),"a read grant does not write");
+  assertEquals(403,call("POST","/api/v1/scheduling/slots",good("m02:resource_write"),slotBody(resource,3600)).statusCode(),"resource_write does not publish slots");
+  var slot=call("POST","/api/v1/scheduling/slots",good("m02:slot_publish"),slotBody(resource,3600));assertEquals(201,slot.statusCode(),slot.body());
+  String booking="{\"patientRef\":\""+PATIENT+"\",\"proofId\":\""+proof()+"\",\"slotId\":\""+id(slot)+"\"}";
+  assertEquals(403,call("POST","/api/v1/scheduling/appointments",good("m02:read"),booking).statusCode());
+  var appt=call("POST","/api/v1/scheduling/appointments",good("m02:book"),booking);assertEquals(201,appt.statusCode(),appt.body());
+  assertEquals(403,call("POST","/api/v1/scheduling/appointments/"+id(appt)+"/cancel",good("m02:book"),"{\"expectedVersion\":1}").statusCode(),"booking does not cancel");
+  assertEquals(200,call("POST","/api/v1/scheduling/appointments/"+id(appt)+"/cancel",good("m02:cancel"),"{\"expectedVersion\":1}").statusCode());
+  var avail=call("GET","/api/v1/scheduling/resources/"+resource+"/availability?from="+Instant.now()+"&to="+Instant.now().plusSeconds(86400)+"&limit=10",good("m02:read"),null);
+  assertEquals(200,avail.statusCode(),avail.body());assertTrue(avail.body().contains(id(slot)),"the cancelled booking freed the slot");
+  assertEquals(403,call("GET","/api/v1/scheduling/resources/"+resource+"/availability?from="+Instant.now()+"&to="+Instant.now().plusSeconds(86400),good("m02:book"),null).statusCode());
+  assertEquals(200,call("GET","/api/v1/scheduling/slots/page?limit=5",good("m02:read"),null).statusCode());
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM synqoria_schedule.appointments",Long.class),"refusals booked nothing");
+ }
+
+ @Test void forgedExpiredAndMisbehavingTokensNeverReachTheStore()throws Exception{
+  String body=resourceBody();String path="/api/v1/scheduling/resources";
+  assertEquals(401,call("POST",path,null,body).statusCode(),"no token");
+  assertEquals(401,call("POST",path,"not.a.jwt",body).statusCode(),"garbage");
+  assertEquals(401,call("POST",path,token(OTHER,ISSUER,AUDIENCE,List.of("m02:resource_write"),600,600,Map.of()),body).statusCode(),"signed by a different key");
+  assertEquals(401,call("POST",path,token(KEYS,"https://evil.example",AUDIENCE,List.of("m02:resource_write"),600,600,Map.of()),body).statusCode(),"wrong issuer");
+  assertEquals(401,call("POST",path,token(KEYS,ISSUER,"another-service",List.of("m02:resource_write"),600,600,Map.of()),body).statusCode(),"wrong audience");
+  assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),600,-60,Map.of()),body).statusCode(),"expired token");
+  assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),-10,600,Map.of()),body).statusCode(),"expired grant");
+  assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),3600,600,Map.of()),body).statusCode(),"grant longer than 15 minutes");
+  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write","m02:root"),600,600,Map.of()),body).statusCode(),"unknown permission");
+  assertEquals(403,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write","m02:resource_write"),600,600,Map.of()),body).statusCode(),"duplicate permission");
+  assertEquals(401,call("POST",path,token(KEYS,ISSUER,AUDIENCE,List.of("m02:resource_write"),600,600,Map.of("synqoria_facility","nope")),body).statusCode(),"malformed scope claim");
+  var none=new PlainJWT(new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(ACTOR.toString()).expirationTime(java.util.Date.from(Instant.now().plusSeconds(600))).build()).serialize();
+  assertEquals(401,call("POST",path,none,body).statusCode(),"unsigned (alg none) token");
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_schedule.resources",Long.class),"nothing was created by any refused call");
+ }
+
+ @Test void roleOrScopeClaimsAndBodyFieldsCannotWidenAuthority()throws Exception{
+  String widened=token(KEYS,ISSUER,AUDIENCE,List.of("m02:read"),600,600,Map.of("role","ADMIN","scope","m02:resource_write","synqoria_facility_override",UUID.randomUUID().toString()));
+  assertEquals(403,call("POST","/api/v1/scheduling/resources",widened,resourceBody()).statusCode(),"extra role and scope claims grant nothing");
+  var forged=call("POST","/api/v1/scheduling/resources",good("m02:resource_write"),resourceBody().replace("}",",\"facility\":\""+UUID.randomUUID()+"\",\"cell\":\""+UUID.randomUUID()+"\"}"));
+  assertTrue(forged.statusCode()==400||forged.statusCode()==201,"unknown body fields are ignored or refused, never used as scope: "+forged.statusCode());
+  assertEquals(0L,admin.queryForObject("SELECT count(*) FROM synqoria_schedule.resources WHERE facility_id<>?",Long.class,FAC),"scope always came from the token");
+ }
+}
