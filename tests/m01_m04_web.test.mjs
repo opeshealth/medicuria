@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as registry from "../apps/web/lib/registry/proxy-policy.ts";
+import * as beds from "../apps/web/lib/beds/proxy-policy.ts";
+const read=p=>readFileSync(p,"utf8");
+const root="apps/web/";
+const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+test("M01 registry BFF allows exactly the documented routes", () => {
+ for (const r of ["page", "read/" + ID]) assert.ok(registry.policy("GET", r), r);
+ for (const r of ["register", "merge-request", "demographics/" + ID, "verify/" + ID, "merge-decision/" + ID]) assert.ok(registry.policy("POST", r), r);
+ for (const r of ["register", "demographics/" + ID, "anything", "read/not-a-uuid", "../x"]) assert.ok(!registry.policy("GET", r), "GET " + r);
+ for (const r of ["page", "read/" + ID, "demographics/x", "merge-decision/", "delete/" + ID, "admin"]) assert.ok(!registry.policy("POST", r), "POST " + r);
+ assert.equal(registry.upstreamRoute("page"), "/api/v1/clinical/patients");
+ assert.equal(registry.upstreamRoute("register"), "/api/v1/clinical/patients");
+ assert.equal(registry.upstreamRoute("merge-request"), "/api/v1/clinical/patients/merge-requests");
+ assert.equal(registry.upstreamRoute("read/" + ID), "/api/v1/clinical/patients/" + ID);
+ assert.equal(registry.upstreamRoute("demographics/" + ID), "/api/v1/clinical/patients/" + ID + "/demographics");
+ assert.equal(registry.upstreamRoute("verify/" + ID), "/api/v1/clinical/patients/" + ID + "/identity-verification");
+ assert.equal(registry.upstreamRoute("merge-decision/" + ID), "/api/v1/clinical/patients/merge-requests/" + ID + "/decision");
+ assert.equal(registry.upstreamRoute("evil"), null);
+ assert.ok(registry.validSegments(["read", ID]) && !registry.validSegments([]) && !registry.validSegments(["a", "b", "c"]) && !registry.validSegments(["..", "x"]) && !registry.validSegments(["a b"]));
+});
+
+test("M01 registry BFF bounds queries and refuses anything else", () => {
+ assert.equal(registry.scopedQuery("GET", new URLSearchParams("limit=25&after=abc_DEF-123")).toString(), "limit=25&after=abc_DEF-123");
+ assert.equal(registry.scopedQuery("GET", new URLSearchParams("limit=0")), null);
+ assert.equal(registry.scopedQuery("GET", new URLSearchParams("limit=101")), null);
+ assert.equal(registry.scopedQuery("GET", new URLSearchParams("tenantId=" + ID)), null);
+ assert.equal(registry.scopedQuery("GET", new URLSearchParams("after=a%20b")), null);
+ assert.equal(registry.scopedQuery("GET", new URLSearchParams("limit=1&limit=2")), null);
+ assert.equal(registry.scopedQuery("POST", new URLSearchParams("x=1")), null);
+ assert.equal(registry.scopedQuery("POST", new URLSearchParams()).size, 0);
+});
+
+test("M04 bed BFF allows exactly the documented routes and no query", () => {
+ for (const r of ["occupancy", "placement/" + ID, "board/" + ID]) assert.ok(beds.policy("GET", r), r);
+ for (const r of ["ward", "bed/" + ID, "assign/" + ID, "service/" + ID, "release/" + ID, "transfer/" + ID]) assert.ok(beds.policy("POST", r), r);
+ for (const r of ["ward", "assign/" + ID, "x"]) assert.ok(!beds.policy("GET", r), "GET " + r);
+ for (const r of ["occupancy", "placement/" + ID, "delete/" + ID, "assign/x"]) assert.ok(!beds.policy("POST", r), "POST " + r);
+ assert.equal(beds.upstreamRoute("occupancy"), "/api/v1/clinical/wards/occupancy");
+ assert.equal(beds.upstreamRoute("ward"), "/api/v1/clinical/wards");
+ assert.equal(beds.upstreamRoute("board/" + ID), "/api/v1/clinical/wards/" + ID + "/beds");
+ assert.equal(beds.upstreamRoute("bed/" + ID), "/api/v1/clinical/wards/" + ID + "/beds");
+ assert.equal(beds.upstreamRoute("assign/" + ID), "/api/v1/clinical/beds/" + ID + "/assignments");
+ assert.equal(beds.upstreamRoute("service/" + ID), "/api/v1/clinical/beds/" + ID + "/service");
+ assert.equal(beds.upstreamRoute("release/" + ID), "/api/v1/clinical/bed-assignments/" + ID + "/release");
+ assert.equal(beds.upstreamRoute("transfer/" + ID), "/api/v1/clinical/encounters/" + ID + "/bed-transfer");
+ assert.equal(beds.upstreamRoute("placement/" + ID), "/api/v1/clinical/encounters/" + ID + "/bed");
+ assert.equal(beds.upstreamRoute("nope"), null);
+ assert.equal(beds.scopedQuery("GET", new URLSearchParams("limit=1")), null);
+ assert.equal(beds.scopedQuery("GET", new URLSearchParams()).size, 0);
+});
+
+test("both proxies are authenticated, CSRF protected, origin pinned and bounded", () => {
+ for (const name of ["registry", "beds"]) {
+  const proxy = read(root + "app/api/" + name + "/proxy/[...segments]/route.ts");
+  for (const required of ["opsConfig", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", "Cache-Control", 'redirect:"error"', "SYNQORIA_CLINICAL_API_ORIGIN", "8192", 'parsed.protocol!=="https:"']) {
+   assert.ok(proxy.includes(required), name + " " + required);
+  }
+  assert.ok(proxy.includes("lib/" + name + "/proxy-policy"));
+  assert.ok(!proxy.includes("localStorage") && !proxy.includes("PASSWORD"));
+ }
+});
+
+test("canonical screens are routed to the live workstations, bilingual and accessible", () => {
+ const page = read(root + "app/workforce/clinical/[screenId]/page.tsx");
+ const canon = JSON.parse(read("registers/canonical-screens.json")).screen_register;
+ const ids = new Set(canon.map(s => s.id));
+ for (const id of ["M01-S04", "M01-S05", "M01-S06", "M04-S04", "M04-S05"]) { assert.ok(ids.has(id), id); assert.ok(page.includes('"' + id + '"'), id); }
+ assert.ok(page.includes("<RegistryWorkbench") && page.includes("<BedBoard"));
+ for (const file of ["components/registry/RegistryWorkbench.tsx", "components/beds/BedBoard.tsx"]) {
+  const ui = read(root + file);
+  for (const marker of ["Français", "aria-current", 'aria-live="polite"', 'role="status"', 'role="alert"', "htmlFor=", "aria-pressed", "lang={lang}", "Loading / Chargement"]) assert.ok(ui.includes(marker), file + " " + marker);
+  assert.ok(!ui.includes("localStorage") && !ui.includes("sessionStorage"));
+  assert.ok(!/tenantId|facilityId|actorId/.test(ui.replace(/targetPatientId|sourcePatientId/g, "")), file + " must not send scope");
+  assert.ok(ui.includes("crypto.randomUUID()"), file + " uses a fresh command id per action");
+ }
+});
+
+test("browser clients cannot reach other routes or fabricate records", () => {
+ const client = read(root + "lib/clinical-bff.ts");
+ assert.ok(client.includes('credentials:"same-origin"') && client.includes('cache:"no-store"') && client.includes("x-synq-ops-csrf"));
+ assert.ok(client.includes("/api/\"+base+\"/proxy/"));
+ const registryUi = read(root + "components/registry/RegistryWorkbench.tsx");
+ assert.ok(registryUi.includes('bff<Page>("registry","GET","page"') && registryUi.includes('"verify/"') && registryUi.includes('"merge-decision/"'));
+ const bedUi = read(root + "components/beds/BedBoard.tsx");
+ assert.ok(bedUi.includes('"occupancy"') && bedUi.includes('"board/"') && bedUi.includes('"transfer/"'));
+});

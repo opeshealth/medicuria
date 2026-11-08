@@ -231,11 +231,13 @@
    "id": "M04-22",
    "title": "Verify bed-board, transfers, discharge reports and printables",
    "status": "partial",
-   "rationale": "9 approved M04 templates exist (not re-rendered); screens M04-S02..S07 are route-registered with no domain adapter and S04 bed board has no data source",
+   "rationale": "the bed board and transfer screens are wired (see 26) and the backend serves per-ward bed lists; discharge reports and printables were not verified",
    "evidence": [
-    "registers/hospital-document-template-catalog-v1.json"
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "apps/web/components/beds/BedBoard.tsx",
+    "tests/m01_m04_web.test.mjs"
    ],
-   "remaining": "screens and printable rendering"
+   "remaining": "discharge reports, printables, browser verification"
   },
   {
    "id": "M04-23",
@@ -273,17 +275,21 @@
    "id": "M04-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "only M04-S01 has a read workspace; nothing was changed here",
+   "rationale": "M04-S04 (bed board with ward occupancy, per-ward bed list, assign, release, out-of-service) and S05 (transfer coordination and current-bed lookup) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (beds proxy) with EN/FR, labelled controls and live regions; policy and client covered by node tests and type-checked. S01, S03, S06 and S07 (worklist, admission assessment, discharge planning and authorization) are not wired, and no browser run was made",
    "evidence": [
-    "registers/reconciliation/module-evidence.json"
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "apps/web/components/beds/BedBoard.tsx",
+    "tests/m01_m04_web.test.mjs",
+    "apps/web/lib/beds/proxy-policy.ts",
+    "apps/web/app/api/beds/proxy/[...segments]/route.ts"
    ],
-   "remaining": "S02-S07 wiring"
+   "remaining": "S01, S03, S06, S07 wiring and browser verification"
   },
   {
    "id": "M04-27",
    "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
    "status": "unverified",
-   "rationale": "no UI change and no browser run in this PR",
+   "rationale": "no browser (mobile, EN/FR, accessibility, collision) run has been made for the bed screens",
    "evidence": [],
    "remaining": "browser verification"
   },

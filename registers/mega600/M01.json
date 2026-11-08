@@ -269,17 +269,21 @@
    "id": "M01-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "M01-S01..S03 have source references (read workspace, new-patient page); S04-S06 are catalog-only; no screen was changed in this PR",
+   "rationale": "M01-S04 (demographic correction with lineage), S05 (duplicate review: propose merge and verify identity) and S06 (merge decision) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (registry proxy) with EN/FR, labelled controls, live regions and fresh command ids; the BFF policy and client are covered by node tests and type-checked. S01 search, S02 registration form and S03 profile are not wired to the new endpoints, there is no duplicate-candidate queue yet, and no browser run was made",
    "evidence": [
-    "registers/reconciliation/module-evidence.json"
+    "apps/web/components/registry/RegistryWorkbench.tsx",
+    "apps/web/components/beds/BedBoard.tsx",
+    "tests/m01_m04_web.test.mjs",
+    "apps/web/lib/registry/proxy-policy.ts",
+    "apps/web/app/api/registry/proxy/[...segments]/route.ts"
    ],
-   "remaining": "S04-S06 and write wiring"
+   "remaining": "S01-S03 wiring, duplicate-candidate queue, browser verification"
   },
   {
    "id": "M01-27",
    "title": "Verify mobile, EN/FR, accessibility, spacing, no glow or collision",
    "status": "unverified",
-   "rationale": "no UI change and no browser run in this PR",
+   "rationale": "no browser (mobile, EN/FR, accessibility, collision) run has been made; the new components use the existing responsive stylesheet, 44px targets, labels and focus styles by construction only",
    "evidence": [],
    "remaining": "browser verification"
   },

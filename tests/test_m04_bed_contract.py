@@ -7,7 +7,7 @@ JAVA = (ROOT / 'services/clinical-core/src/main/java/org/synqoria/facility/BedOc
 
 P = '/api/v1/clinical'
 ROUTES = {
-    ('POST', P + '/wards'), ('GET', P + '/wards/occupancy'), ('POST', P + '/wards/{id}/beds'),
+    ('POST', P + '/wards'), ('GET', P + '/wards/occupancy'), ('POST', P + '/wards/{id}/beds'), ('GET', P + '/wards/{id}/beds'),
     ('POST', P + '/beds/{id}/assignments'), ('POST', P + '/beds/{id}/service'),
     ('POST', P + '/bed-assignments/{id}/release'), ('POST', P + '/encounters/{id}/bed-transfer'), ('GET', P + '/encounters/{id}/bed'),
 }

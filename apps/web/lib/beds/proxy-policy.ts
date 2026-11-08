@@ -1,0 +1,29 @@
+/** M04 bed-authority browser BFF policy: documented routes only, canonical ids, no query parameters, no scope from the browser. */
+const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+const GET_PLACEMENT=new RegExp("^(placement|board)/"+U+"$","i");
+const POST_ID=new RegExp("^(bed|assign|service|release|transfer)/"+U+"$","i");
+export function validSegments(parts:unknown):parts is string[]{
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
+  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+}
+export function policy(method:"GET"|"POST",route:string){
+ return method==="GET"?route==="occupancy"||GET_PLACEMENT.test(route):route==="ward"||POST_ID.test(route);
+}
+export function upstreamRoute(route:string){
+ const base="/api/v1/clinical";
+ if(route==="occupancy")return base+"/wards/occupancy";
+ if(route==="ward")return base+"/wards";
+ const m=route.match(new RegExp("^(placement|board|bed|assign|service|release|transfer)/("+U+")$","i"));
+ if(!m)return null;
+ const id=m[2].toLowerCase();
+ switch(m[1]){
+  case "placement":return base+"/encounters/"+id+"/bed";
+  case "board":return base+"/wards/"+id+"/beds";
+  case "bed":return base+"/wards/"+id+"/beds";
+  case "assign":return base+"/beds/"+id+"/assignments";
+  case "service":return base+"/beds/"+id+"/service";
+  case "release":return base+"/bed-assignments/"+id+"/release";
+  default:return base+"/encounters/"+id+"/bed-transfer";
+ }
+}
+export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
