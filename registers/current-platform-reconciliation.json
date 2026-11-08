@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T01:54:07+00:00",
-  "mainShaInspected": "5f3232e9f39ff421ea14d438e6169b5b174a7151",
+  "generatedAtUtc": "2026-11-08T01:55:53+00:00",
+  "mainShaInspected": "008f648bbb93fce59d1f07108506755c3e33aefd",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 15,
-    "modulesWithoutPathSignals": 25,
+    "modulesWithPathSignals": 16,
+    "modulesWithoutPathSignals": 24,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 8
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -229,74 +229,28 @@
     {
       "number": 133,
       "title": "M28: harden export replay and verify canonical analytics routes",
-      "head": "9ee289cf73dba9b14fc592565b575cb11134b5c7",
+      "head": "b13afc3616cdbfa1c0eaa28a9bbd91a60d2b13eb",
       "branch": "work/codex-m28-production-analytics-2026-11-08",
       "base": "main",
       "draft": true
     },
     {
-      "number": 134,
-      "title": "M01 production: identity lifecycle, maker-checker merge, HTTP adapter and contract",
-      "head": "2609e41986d76b3dc4fb934f99e24b55f59015ea",
-      "branch": "work/claude-m01-prod-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 136,
-      "title": "M04 production: ward, bed and occupancy authority (stacked on #134)",
-      "head": "3bf80adf73fe580cf53f0ed1d6f2f0066fd175be",
-      "branch": "work/claude-m04-beds-2026-11-08",
-      "base": "work/claude-m01-prod-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 138,
-      "title": "M16 production: withdraw, reasons, set-once links, audited escalations (stacked on #127)",
-      "head": "b8281de91098736ec4a0af87e5551cbcee2b10ab",
-      "branch": "work/claude-m16-prod-2026-11-08",
-      "base": "work/claude-mega-m16-wave2-2026-11-07",
-      "draft": false
-    },
-    {
-      "number": 140,
-      "title": "M02 production: availability projection and appointment links (stacked on #126)",
-      "head": "1f212b8ba8a3ea822fe2df6a9ec8a7caa7a5a152",
-      "branch": "work/claude-m02-prod-2026-11-08",
-      "base": "work/claude-mega-m02-wave2-2026-11-07",
-      "draft": false
-    },
-    {
-      "number": 142,
-      "title": "M05 production: structured append-only encounter diagnoses (stacked on #136)",
-      "head": "eec3d0181ae89f2916185e7d22f146a0e835a672",
-      "branch": "work/claude-m05-diagnoses-2026-11-08",
-      "base": "work/claude-m04-beds-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 143,
-      "title": "M06 production: typed observation provenance (stacked on #142)",
-      "head": "b2d25958acf90ac626744f0ef1f3176280b22170",
-      "branch": "work/claude-m06-prod-2026-11-08",
-      "base": "work/claude-m05-diagnoses-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 144,
-      "title": "M37 production delivery reliability: durable dispatch, signed receipts, audit chain (Issue #128)",
-      "head": "6c6fde8a6aaa33c43237a39a4a6e5f768cdc46b5",
-      "branch": "work/claude2-m37-production-delivery-2026-11-08",
-      "base": "main",
+      "number": 146,
+      "title": "M01/M04 screens: live identity and bed-board workstations (stacked on #143)",
+      "head": "5a1560a97a4b2acb8b02bac6fd1de736f7209bdc",
+      "branch": "work/claude-web-m01-m04-2026-11-08",
+      "base": "work/claude-m06-prod-2026-11-08",
       "draft": false
     }
   ],
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 1,
+      "codeSignals": 3,
       "exampleSourcePaths": [
-        "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql"
+        "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
+        "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -705,9 +659,12 @@
     },
     {
       "id": "M37",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
+        "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
