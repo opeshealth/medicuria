@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T01:55:53+00:00",
-  "mainShaInspected": "008f648bbb93fce59d1f07108506755c3e33aefd",
+  "generatedAtUtc": "2026-11-08T01:59:42+00:00",
+  "mainShaInspected": "4dd63e50a5088d966e92559afca72673b22ccc3d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 2
+    "openPrs": 3
   },
   "activeWork": {
     "claude": {
@@ -237,9 +237,17 @@
     {
       "number": 146,
       "title": "M01/M04 screens: live identity and bed-board workstations (stacked on #143)",
-      "head": "5a1560a97a4b2acb8b02bac6fd1de736f7209bdc",
+      "head": "5ec2f0f7943d0f6d592f3a5aecca4dd1d680c63c",
       "branch": "work/claude-web-m01-m04-2026-11-08",
       "base": "work/claude-m06-prod-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 147,
+      "title": "M05: HTTP adapter and contract for structured diagnoses (stacked on #146)",
+      "head": "bbaa56014937c984a9f35ef86eb2e9afeb23d3b2",
+      "branch": "work/claude-m05-m06-http-2026-11-08",
+      "base": "work/claude-web-m01-m04-2026-11-08",
       "draft": false
     }
   ],
