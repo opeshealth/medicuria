@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T10:42:40+00:00",
-  "mainShaInspected": "24f7c19211d702e49aba1711b7d71e450b54e858",
+  "generatedAtUtc": "2026-11-08T10:50:12+00:00",
+  "mainShaInspected": "7f720b044cc77cdd5ba3239e3649fc7cb2d2364f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -339,14 +339,6 @@
       "draft": false
     },
     {
-      "number": 312,
-      "title": "fix(a11y): WCAG 2.2 AA audit runner, report and landmark/lang/tablist/title fixes",
-      "head": "3fe5d10986cc8786beb0e8726bc2fa38b0db0ea8",
-      "branch": "w11/a11y-wcag",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 314,
       "title": "feat(a11y): root route titles and EN/FR switch on ops, mortuary, clinical directory (follow-up to #312)",
       "head": "e95e4c765cdbe04301e163ea3fae7e18d229aadb",
@@ -368,6 +360,22 @@
       "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 322,
+      "title": "integration(security): reconcile PR #301 strict UTF-8 and bounded BFF bodies without overwriting new code",
+      "head": "be7c9c0033431a58ed646c7990bc122848062325",
+      "branch": "integration/pr301-security-preserved-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 323,
+      "title": "ci: skip == FAIL guard for all self-skipping PG classes; provision lookup-indexer role (A2)",
+      "head": "7d9494aabb0a12b2f4797a6cf2d9ce73097a9974",
+      "branch": "w/pg-skip-guard",
+      "base": "main",
       "draft": false
     }
   ],
