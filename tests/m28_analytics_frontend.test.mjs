@@ -54,6 +54,14 @@ test("server error codes users can hit have specific, translated messages", () =
  for (const s of ["OK", "INCOMPLETE", "SUPPRESSED", "NO_DATA"]) assert.notEqual(i18n.enumLabel("en", "state", s), s);
 });
 
+test("suppression-policy routes are allow-listed strictly (list, create, decision only)", () => {
+ assert.ok(policy.isAllowed("GET", "suppression-policies") && policy.isAllowed("POST", "suppression-policies"));
+ assert.ok(policy.isAllowed("POST", `suppression-policies/${U}/decision`));
+ for (const p of [`suppression-policies/${U}`, `suppression-policies/${U}/approve`, "suppression-policies/x/decision", `suppression-policies/${U}/decision/extra`]) {
+  assert.ok(!policy.isAllowed("POST", p), p); assert.ok(!policy.isAllowed("GET", p), p);
+ }
+ assert.ok(!policy.isAllowed("PUT", "suppression-policies") && !policy.isAllowed("DELETE", "suppression-policies"));
+});
 test("proxy allow-list admits only documented browser routes and never ingestion or administration", () => {
  for (const p of ["freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${U}`, "exports"]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of [`reports/${U}/runs`, `runs/${U}/exports`, `exports/${U}/decision`, `exports/${U}/download`, "runs/process"]) assert.ok(policy.isAllowed("POST", p), p);
