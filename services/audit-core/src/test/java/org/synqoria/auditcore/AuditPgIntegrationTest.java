@@ -243,4 +243,20 @@ class AuditPgIntegrationTest {
   assertEquals("audit_chain_invalid",assertThrows(Problem.class,()->
    store.reviewExport(review,key(),id(r),new Decision(1,true,"AUTHORIZED"))).code());
  }
+ @Test void listAndProvenanceSupportBoundedOffsetPagination(){
+  UUID stream=key();
+  Ingest first=event(stream,1),second=event(stream,2),third=event(stream,3);
+  accepted(first);accepted(second);accepted(third);
+  assertEquals(3,store.list(search,"evidence_events",50,0).size());
+  assertEquals(2,store.list(search,"evidence_events",50,1).size());
+  assertEquals(1,store.list(search,"evidence_events",1,2).size());
+  assertTrue(store.list(search,"evidence_events",50,3).isEmpty());
+  assertEquals("invalid_offset",assertThrows(Problem.class,()->store.list(search,"evidence_events",5,-1)).code());
+  assertEquals("invalid_offset",assertThrows(Problem.class,()->store.provenance(search,first.subjectRef(),5,100001)).code());
+  var page1=store.provenance(search,first.subjectRef(),2,0);
+  var page2=store.provenance(search,first.subjectRef(),2,2);
+  assertEquals(2,page1.size());
+  assertEquals(1,page2.size());
+  assertNotEquals(page1.get(0).get("id"),page2.get(0).get("id"));
+ }
 }

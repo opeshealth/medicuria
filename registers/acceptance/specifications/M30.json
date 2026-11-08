@@ -1,0 +1,365 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M30",
+  "name": "Terminology, formularies and clinical rule content",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M30-S01",
+    "M30-S02",
+    "M30-S03",
+    "M30-S04",
+    "M30-S05"
+  ],
+  "requirements": [
+    {
+      "id": "M30-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "imported → validated → clinically approved → activated → retired/rolled back; version pinned per decision",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 347,
+        "verbatim": "| M30 | Terminology, formularies and clinical rule content | Clinical informatics / local content service | A | imported → validated → clinically approved → activated → retired/rolled back; version pinned per decision |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M30-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Clinical informaticist; clinical approver**. Navigation icon: **BookOpen**. Screens: **5**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 943,
+        "verbatim": "Eligible personas: **Clinical informaticist; clinical approver**. Navigation icon: **BookOpen**. Screens: **5**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M30-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Import, validate, approve, activate and monitor; immutable versions and approved rollback are required.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 945,
+        "verbatim": "Workflow: Import, validate, approve, activate and monitor; immutable versions and approved rollback are required."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M30-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Terminology browser: System, version, code, display, synonyms, mappings and licensing metadata",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 949,
+        "verbatim": "| M30-S01 | Terminology browser | L | System, version, code, display, synonyms, mappings and licensing metadata | Inspect concept |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S01"
+    },
+    {
+      "id": "M30-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Terminology browser: Inspect concept",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 949,
+        "verbatim": "| M30-S01 | Terminology browser | L | System, version, code, display, synonyms, mappings and licensing metadata | Inspect concept |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S01"
+    },
+    {
+      "id": "M30-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Formulary editor: Product, formulation, permitted routes, restrictions and effective version",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 950,
+        "verbatim": "| M30-S02 | Formulary editor | F | Product, formulation, permitted routes, restrictions and effective version | Submit formulary change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S02"
+    },
+    {
+      "id": "M30-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Formulary editor: Submit formulary change",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 950,
+        "verbatim": "| M30-S02 | Formulary editor | F | Product, formulation, permitted routes, restrictions and effective version | Submit formulary change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S02"
+    },
+    {
+      "id": "M30-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Clinical rule package workbench: Package version, rule inventory, dependencies, provenance and approval status",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 951,
+        "verbatim": "| M30-S03 | Clinical rule package workbench | D | Package version, rule inventory, dependencies, provenance and approval status | Open validation results |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S03"
+    },
+    {
+      "id": "M30-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Clinical rule package workbench: Open validation results",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 951,
+        "verbatim": "| M30-S03 | Clinical rule package workbench | D | Package version, rule inventory, dependencies, provenance and approval status | Open validation results |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S03"
+    },
+    {
+      "id": "M30-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Content validation and approval: Test cases, mappings, golden results, unresolved failures and clinical sign-off",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 952,
+        "verbatim": "| M30-S04 | Content validation and approval | X | Test cases, mappings, golden results, unresolved failures and clinical sign-off | Approve content package |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S04"
+    },
+    {
+      "id": "M30-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Content validation and approval: Approve content package",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 952,
+        "verbatim": "| M30-S04 | Content validation and approval | X | Test cases, mappings, golden results, unresolved failures and clinical sign-off | Approve content package |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S04"
+    },
+    {
+      "id": "M30-S05-FIELDS",
+      "kind": "screen_fields",
+      "description": "Content activation and rollback: Target cell, current and proposed versions, impact, schedule and rollback evidence",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 953,
+        "verbatim": "| M30-S05 | Content activation and rollback | X | Target cell, current and proposed versions, impact, schedule and rollback evidence | Activate approved package |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S05"
+    },
+    {
+      "id": "M30-S05-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Content activation and rollback: Activate approved package",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 953,
+        "verbatim": "| M30-S05 | Content activation and rollback | X | Target cell, current and proposed versions, impact, schedule and rollback evidence | Activate approved package |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M30-S05"
+    },
+    {
+      "id": "M30-SAFETY-H04",
+      "kind": "hazard_control",
+      "description": "Incorrect unit/dose/rule: M30 versioned content, unit validation, pharmacist approval; required evidence: Golden cases, boundary tests, rule rollback",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 411,
+        "verbatim": "| H04 Incorrect unit/dose/rule | M30 versioned content, unit validation, pharmacist approval | Golden cases, boundary tests, rule rollback | Clinical content must be independently validated |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H04"
+    },
+    {
+      "id": "M30-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M30-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M30-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M30-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M30-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M30-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M30-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M30-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M30-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M30-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    },
+    {
+      "id": "M30-ARCH-001",
+      "kind": "architecture_rule",
+      "description": "M30 owns immutable signed content packages, not patient facts. A package contains source/edition/license, code systems and versions, mappings with provenance, allowed units/conversions, formulary, rule definitions, dependencies, clinical approvers, test vectors and hash. Imported→validated→clinically-approved→staged→active is mandatory. Activate first in a test cell; existing decisions retain their original package reference. Rollback selects an approved prior package and initiates impact review; it never rewrites prior assessments.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 443,
+        "verbatim": "M30 owns immutable signed content packages, not patient facts. A package contains source/edition/license, code systems and versions, mappings with provenance, allowed units/conversions, formulary, rule definitions, dependencies, clinical approvers, test vectors and hash. Imported→validated→clinically-approved→staged→active is mandatory. Activate first in a test cell; existing decisions retain their original package reference. Rollback selects an approved prior package and initiates impact review; it never rewrites prior assessments."
+      },
+      "status": "unverified",
+      "evidence": []
+    }
+  ],
+  "requirementsCount": 25,
+  "sourceAttribution": {
+    "classification": "implemented_requiring_integration",
+    "confidence": "medium",
+    "candidatePaths": [
+      "apps/web/app/api/content/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/content/activation/page.tsx",
+      "apps/web/app/workforce/content/approvals/page.tsx",
+      "apps/web/app/workforce/content/formulary/page.tsx",
+      "apps/web/app/workforce/content/packages/page.tsx",
+      "apps/web/app/workforce/content/page.tsx",
+      "apps/web/app/workforce/content/terminology/page.tsx",
+      "apps/web/components/content/Activation.tsx",
+      "apps/web/components/content/Approvals.tsx",
+      "apps/web/components/content/Formulary.tsx",
+      "apps/web/components/content/Hub.tsx",
+      "apps/web/components/content/Packages.tsx"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

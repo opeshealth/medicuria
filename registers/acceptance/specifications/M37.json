@@ -1,0 +1,321 @@
+{
+  "schemaVersion": "synqoria.extracted-module-spec.v1",
+  "moduleId": "M37",
+  "name": "Notifications, communication and escalation",
+  "owner": "claude_newest",
+  "originalRequirementsSource": [
+    "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+    "docs/authority/SYNQORIA_UIUX_Master_v1.1.md"
+  ],
+  "screenIds": [
+    "M37-S01",
+    "M37-S02",
+    "M37-S03",
+    "M37-S04"
+  ],
+  "requirements": [
+    {
+      "id": "M37-SPEC-LIFECYCLE",
+      "kind": "domain_lifecycle",
+      "description": "queued → delivered → acknowledged; retry/escalate/failed; delivery is not clinical acknowledgement",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 354,
+        "verbatim": "| M37 | Notifications, communication and escalation | Communications / workers | A | queued → delivered → acknowledged; retry/escalate/failed; delivery is not clinical acknowledgement |"
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M37-UX-PERSONAS",
+      "kind": "role_scope",
+      "description": "Eligible personas: **Care-team recipient; communications operator**. Navigation icon: **Bell**. Screens: **4**.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1045,
+        "verbatim": "Eligible personas: **Care-team recipient; communications operator**. Navigation icon: **Bell**. Screens: **4**."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M37-UX-WORKFLOW",
+      "kind": "workflow",
+      "description": "Workflow: Queue and deliver, then separately track acknowledgement; critical escalation requires named clinical responsibility.",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1047,
+        "verbatim": "Workflow: Queue and deliver, then separately track acknowledgement; critical escalation requires named clinical responsibility."
+      },
+      "status": "unverified",
+      "evidence": []
+    },
+    {
+      "id": "M37-S01-FIELDS",
+      "kind": "screen_fields",
+      "description": "Notification inbox: Priority label, patient context when authorized, sender, sent time and acknowledgement",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1051,
+        "verbatim": "| M37-S01 | Notification inbox | L | Priority label, patient context when authorized, sender, sent time and acknowledgement | Open notification |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S01"
+    },
+    {
+      "id": "M37-S01-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Notification inbox: Open notification",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1051,
+        "verbatim": "| M37-S01 | Notification inbox | L | Priority label, patient context when authorized, sender, sent time and acknowledgement | Open notification |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S01"
+    },
+    {
+      "id": "M37-S02-FIELDS",
+      "kind": "screen_fields",
+      "description": "Notification detail and acknowledgement: Message, source task, delivery history, acknowledgement and deadline",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1052,
+        "verbatim": "| M37-S02 | Notification detail and acknowledgement | D | Message, source task, delivery history, acknowledgement and deadline | Acknowledge responsibility |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S02"
+    },
+    {
+      "id": "M37-S02-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Notification detail and acknowledgement: Acknowledge responsibility",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1052,
+        "verbatim": "| M37-S02 | Notification detail and acknowledgement | D | Message, source task, delivery history, acknowledgement and deadline | Acknowledge responsibility |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S02"
+    },
+    {
+      "id": "M37-S03-FIELDS",
+      "kind": "screen_fields",
+      "description": "Communication template and routing: Purpose, language, approved message, channels, recipients and escalation",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1053,
+        "verbatim": "| M37-S03 | Communication template and routing | F | Purpose, language, approved message, channels, recipients and escalation | Submit routing change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S03"
+    },
+    {
+      "id": "M37-S03-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Communication template and routing: Submit routing change",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1053,
+        "verbatim": "| M37-S03 | Communication template and routing | F | Purpose, language, approved message, channels, recipients and escalation | Submit routing change |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S03"
+    },
+    {
+      "id": "M37-S04-FIELDS",
+      "kind": "screen_fields",
+      "description": "Delivery failures and escalation: Attempt history, channel errors, due escalation, accountable owner and next action",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1054,
+        "verbatim": "| M37-S04 | Delivery failures and escalation | L | Attempt history, channel errors, due escalation, accountable owner and next action | Resolve delivery failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S04"
+    },
+    {
+      "id": "M37-S04-ACTION",
+      "kind": "screen_primary_action",
+      "description": "Delivery failures and escalation: Resolve delivery failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1054,
+        "verbatim": "| M37-S04 | Delivery failures and escalation | L | Attempt history, channel errors, due escalation, accountable owner and next action | Resolve delivery failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "screenId": "M37-S04"
+    },
+    {
+      "id": "M37-SAFETY-H05",
+      "kind": "hazard_control",
+      "description": "Missed critical result: M11/M37 acknowledgement owner and escalation; required evidence: Delivery failure, shift change and non-response drills",
+      "source": {
+        "path": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
+        "line": 412,
+        "verbatim": "| H05 Missed critical result | M11/M37 acknowledgement owner and escalation | Delivery failure, shift change and non-response drills | Escalation recipients must remain staffed |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "hazardId": "H05"
+    },
+    {
+      "id": "M37-UX01",
+      "kind": "ux_acceptance",
+      "description": "Scope: Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner; blocks Missing or substituted screen",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1193,
+        "verbatim": "| UX01 Scope | Exact screen ID/name, parent module, fields, transitions, tabs/dialogs and owner | Missing or substituted screen |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX01"
+    },
+    {
+      "id": "M37-UX02",
+      "kind": "ux_acceptance",
+      "description": "Contracts: Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations; blocks Guessed rule, editable sourced fact, missing authority",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1194,
+        "verbatim": "| UX02 Contracts | Reviewed field dictionary, OpenAPI bindings, permission matrix, code systems and clinical validations | Guessed rule, editable sourced fact, missing authority |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX02"
+    },
+    {
+      "id": "M37-UX03",
+      "kind": "ux_acceptance",
+      "description": "Visual: Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion; blocks Glow, collision, squeezing, illegible text",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1195,
+        "verbatim": "| UX03 Visual | Screenshots at registered sizes with approved tokens and no clipping/overlap/distortion | Glow, collision, squeezing, illegible text |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX03"
+    },
+    {
+      "id": "M37-UX04",
+      "kind": "ux_acceptance",
+      "description": "Responsive: 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard; blocks Hidden critical action/data, global overflow",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1196,
+        "verbatim": "| UX04 Responsive | 320px reflow, tablet/desktop, portrait/landscape, text scaling, zoom, virtual keyboard | Hidden critical action/data, global overflow |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX04"
+    },
+    {
+      "id": "M37-UX05",
+      "kind": "ux_acceptance",
+      "description": "Accessibility: Automated findings reviewed plus keyboard and assistive-technology checks; blocks Unresolved applicable AA failure",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1197,
+        "verbatim": "| UX05 Accessibility | Automated findings reviewed plus keyboard and assistive-technology checks | Unresolved applicable AA failure |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX05"
+    },
+    {
+      "id": "M37-UX06",
+      "kind": "ux_acceptance",
+      "description": "Localization: English/French strings, real long labels, accent/number/date tests; blocks Truncation, untranslated errors, unit corruption",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1198,
+        "verbatim": "| UX06 Localization | English/French strings, real long labels, accent/number/date tests | Truncation, untranslated errors, unit corruption |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX06"
+    },
+    {
+      "id": "M37-UX07",
+      "kind": "ux_acceptance",
+      "description": "Workflow: Normal, cancellation, correction, denied, stale, timeout, retry and offline paths; blocks False success, lost draft, repeat external effect",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1199,
+        "verbatim": "| UX07 Workflow | Normal, cancellation, correction, denied, stale, timeout, retry and offline paths | False success, lost draft, repeat external effect |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX07"
+    },
+    {
+      "id": "M37-UX08",
+      "kind": "ux_acceptance",
+      "description": "Security: Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control; blocks Unauthorized data, stale privilege use",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1200,
+        "verbatim": "| UX08 Security | Cross-tenant and wrong-patient tests, redacted telemetry, proxy expiry and export control | Unauthorized data, stale privilege use |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX08"
+    },
+    {
+      "id": "M37-UX09",
+      "kind": "ux_acceptance",
+      "description": "Clinical safety: Qualified review of identity, doses, units, alerts, signature, reconciliation and handover; blocks Unresolved severe use error",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1201,
+        "verbatim": "| UX09 Clinical safety | Qualified review of identity, doses, units, alerts, signature, reconciliation and handover | Unresolved severe use error |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX09"
+    },
+    {
+      "id": "M37-UX10",
+      "kind": "ux_acceptance",
+      "description": "Operations: Real API integration, performance under representative data, outage/downtime and recovery checks; blocks Mock-only implementation or untested recovery",
+      "source": {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1202,
+        "verbatim": "| UX10 Operations | Real API integration, performance under representative data, outage/downtime and recovery checks | Mock-only implementation or untested recovery |"
+      },
+      "status": "unverified",
+      "evidence": [],
+      "uxGate": "UX10"
+    }
+  ],
+  "requirementsCount": 22,
+  "sourceAttribution": {
+    "classification": "partially_implemented",
+    "confidence": "low",
+    "candidatePaths": [
+      "apps/web/app/api/operations/auth/callback/route.ts",
+      "apps/web/app/api/operations/auth/logout/route.ts",
+      "apps/web/app/api/operations/auth/start/route.ts",
+      "apps/web/app/api/operations/auth/verified-session/route.ts",
+      "apps/web/app/api/operations/proxy/[...segments]/route.ts",
+      "apps/web/app/workforce/operations/[module]/[screen]/page.tsx",
+      "apps/web/app/workforce/operations/operations.module.css"
+    ],
+    "verifiedAtCurrentMain": false,
+    "note": "Forensic attribution only; paths may be stale or shared, no functional assertion."
+  },
+  "humanWholeSpecReview": "pending",
+  "gapAudit": "pending",
+  "releaseAcceptance": "not_accepted",
+  "notes": "Automatically extracted explicit module rows and references plus UI gates. Cross-cutting implicit/embedded clauses and specialty protocols require human line-by-line review; not exhaustive or clinical signoff."
+}

@@ -3,6 +3,9 @@
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,code,uuid,type RecordRow} from "../../lib/privacy/client";
+import {gov} from "../../lib/privacy/strings";
+import {GovernanceTabs,GovernancePanel,RetentionPolicies,LegalHolds,ErasureRequests,
+ DisclosureAccounting,useConfirm,type GovView} from "./GovernancePanels";
 import styles from "../../app/workforce/privacy/privacy.module.css";
 
 export type Screen="M32-S01"|"M32-S02"|"M32-S03"|"M32-S04"|"M32-S05";
@@ -96,6 +99,8 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
  const [filter,setFilter]=useState("");
+ const [view,setView]=useState<GovView>("cases");
+ const {ask,dialog}=useConfirm(lang);
  const collection=screen==="M32-S04"?"disclosures":screen==="M32-S05"?"cases":"directives";
  const change=(key:keyof Form)=>(value:string)=>setForm(f=>({...f,[key]:value}));
  const refresh=useCallback(async()=>{
@@ -146,7 +151,10 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
    setError(t.invalid);return;
   }
   if(action==="close")body.reason=form.reason;
-  void run(collection+"/"+selected.id+"/"+action,body);
+  const proceed=()=>void run(collection+"/"+selected.id+"/"+action,body);
+  if(action==="revoke")ask(gov[lang].revokeConfirm,proceed);
+  else if(action==="close")ask(gov[lang].closeCaseConfirm,proceed);
+  else proceed();
  };
  const disclosure=()=>{
   if(!valid(["subjectRef","directiveId","purpose","recipient","operation","recordClass"])){
@@ -164,7 +172,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
  };
  const filtered=rows.filter(x=>filter===""||x.status===filter);
  const label=screens.find(x=>x.id===screen)!;
- return <section className={styles.workbench} aria-label={label[lang]}>
+ const chrome=<>
   <div className={styles.header}>
    <div><p className={styles.eyebrow}>SYNQORIA / M32 / {screen}</p>
     <h1>{label[lang]}</h1></div>
@@ -178,6 +186,24 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
   <nav className={styles.nav} aria-label="M32 privacy screens">{screens.map(s=>
    <Link key={s.id} aria-current={screen===s.id?"page":undefined}
     href={"/workforce/privacy/"+s.id}>{s.id} — {s[lang]}</Link>)}</nav>
+  {screen==="M32-S05"&&<GovernanceTabs view={view} onChange={setView} lang={lang}/>}
+ </>;
+ if(screen==="M32-S05"&&view!=="cases"){
+  return <section className={styles.workbench} aria-label={label[lang]}>
+   {chrome}
+   <GovernancePanel view={view} lang={lang}>
+    {view==="erasure"&&<ErasureRequests lang={lang}/>}
+    {view==="policies"&&<RetentionPolicies lang={lang}/>}
+    {view==="holds"&&<LegalHolds lang={lang}/>}
+   </GovernancePanel>
+   <p className={styles.footer}>{t.noClinical}</p>
+  </section>;
+ }
+ // Note: `dialog` (confirmation for revoke/close) is rendered by the case/consent view below.
+ return <section className={styles.workbench} aria-label={label[lang]}>
+  {chrome}
+  <div role={screen==="M32-S05"?"tabpanel":undefined} id={screen==="M32-S05"?"gov-panel":undefined}
+   aria-labelledby={screen==="M32-S05"?"gov-tab-cases":undefined}>
   <div className={styles.bar}><h2>{t.data}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {status==="loading"&&<p role="status">{t.loading}</p>}
@@ -264,6 +290,9 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
    </>}
   </div>}
   {message&&status==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
+  {screen==="M32-S04"&&<DisclosureAccounting lang={lang}/>}
+  </div>
+  {dialog}
   <p className={styles.footer}>{t.noClinical}</p>
  </section>;
 }

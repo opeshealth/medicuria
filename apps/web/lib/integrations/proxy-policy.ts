@@ -1,13 +1,16 @@
 /** No institution-issued keys, external source ingesters, credentials or replay senders are in this BFF. */
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
-const tables=["partners","api_products","developer_apps","mapping_versions","messages","replay_requests"];
-const creates=["partners","api_products","developer_apps","mapping_versions","replay_requests"];
-const action=new RegExp("^(partners|api_products|developer_apps|mapping_versions|messages|replay_requests)/"+
- uuid+"/(verify|enable|suspend|retire|publish|approve|validate|review)$");
+const tables=["partners","api_products","developer_apps","mapping_versions","messages","replay_requests",
+ "event_types","delivery_attempts","dead_letters","delivery_schedules"];
+const creates=["partners","api_products","developer_apps","mapping_versions","replay_requests",
+ "event_types","deliveries/dispatch","deliveries/schedule","deliveries/run-due"];
+const action=new RegExp("^(partners|api_products|developer_apps|mapping_versions|messages|replay_requests|event_types|dead_letters)/"+
+ uuid+"/(verify|enable|suspend|retire|publish|approve|validate|review|activate|resolve)$");
 const allowedActions:Record<string,string[]>={
  partners:["verify","enable","suspend","retire"],api_products:["publish"],
  developer_apps:["approve","suspend"],mapping_versions:["validate","approve"],
- messages:["review"],replay_requests:["review"]
+ messages:["review"],replay_requests:["review"],
+ event_types:["activate","retire"],dead_letters:["resolve"]
 };
 export function safeSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&

@@ -39,4 +39,16 @@ export type RecordRow={
  created_at:string;
 };
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
+export const PAGE_SIZE=25;
+export const reference=(v:string)=>v.trim().length>=3&&v.length<=160;
+export type PolicyRow={id:string;status:string;version:number;record_class:string;retention_days:number;
+ disposition:string;basis_ref:string;created_at:string};
+export type HoldRow={id:string;status:string;version:number;subject_ref:string;record_class:string|null;
+ reason:string;basis_ref:string;created_at:string};
+export type ErasureRow={id:string;status:string;version:number;subject_ref:string;record_class:string;
+ record_reference_date:string;eligible_at:string;reason?:string|null;fulfilment_ref?:string|null;created_at:string};
+export type AccountingItem={id:string;purpose:string;recipient:string;operation:string;recordClass:string;
+ status:string;requestedAt:string;decidedAt:string|null};
+export type AccountingReport={subject:string;generatedAt:string;total:number;limit:number;offset:number;
+ disclosures:AccountingItem[];clinicalDataIncluded:false};
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;

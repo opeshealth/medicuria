@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "synqoria.extracted-spec-status.v1",
+  "sourceCodeEvidence": "historical candidate paths only",
+  "sourceCodeRevalidated": false,
+  "fullSpecHumanAcceptedModules": 0,
+  "productionAcceptedModules": 0,
+  "totalModuleRequirements": 1090,
+  "platformRequirements": 72,
+  "totalModuleScreens": 249,
+  "totalCanonicalScreens": 261,
+  "modules": {
+    "M01": {
+      "requirements": 29,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M02": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M03": {
+      "requirements": 24,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M04": {
+      "requirements": 31,
+      "screens": 7,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M05": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M06": {
+      "requirements": 24,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M07": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M08": {
+      "requirements": 32,
+      "screens": 7,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M09": {
+      "requirements": 27,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M10": {
+      "requirements": 24,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M11": {
+      "requirements": 36,
+      "screens": 9,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M12": {
+      "requirements": 30,
+      "screens": 7,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M13": {
+      "requirements": 31,
+      "screens": 7,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M14": {
+      "requirements": 27,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M15": {
+      "requirements": 27,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M16": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M17": {
+      "requirements": 69,
+      "screens": 28,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M18": {
+      "requirements": 32,
+      "screens": 9,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M19": {
+      "requirements": 31,
+      "screens": 7,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M20": {
+      "requirements": 26,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M21": {
+      "requirements": 27,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M22": {
+      "requirements": 24,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M23": {
+      "requirements": 23,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M24": {
+      "requirements": 25,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M25": {
+      "requirements": 23,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M26": {
+      "requirements": 21,
+      "screens": 4,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M27": {
+      "requirements": 24,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M28": {
+      "requirements": 23,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M29": {
+      "requirements": 21,
+      "screens": 4,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M30": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M31": {
+      "requirements": 27,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M32": {
+      "requirements": 26,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M33": {
+      "requirements": 28,
+      "screens": 7,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M34": {
+      "requirements": 24,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M35": {
+      "requirements": 26,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M36": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M37": {
+      "requirements": 22,
+      "screens": 4,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M38": {
+      "requirements": 25,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M39": {
+      "requirements": 23,
+      "screens": 5,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    },
+    "M40": {
+      "requirements": 28,
+      "screens": 6,
+      "verified": 0,
+      "wholeSpecReview": "pending"
+    }
+  },
+  "scoringRule": "Do not use extraction counts as readiness. Verified requirements require runtime artifact evidence in the canonical module acceptance matrix.",
+  "nextActions": [
+    "Human whole-spec review and decomposition of all implicit clauses",
+    "Resolve Issue #71 gated module-source attribution",
+    "Map source candidates to exact requirement implementation with actual code review",
+    "Execute Java25/PostgreSQL18.6/Next/Expo and safety tests on current main",
+    "Record independently reviewed evidence and release decisions"
+  ]
+}
