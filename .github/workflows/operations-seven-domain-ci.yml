@@ -2,7 +2,12 @@ name: SYNQORIA operations Java25 LTS and Java27 compatibility
 on:
   push:
     branches:
-      - work/seven-operations-real-workflows-2026-11-06
+      - main
+  pull_request:
+    paths:
+      - 'services/operations-core/**'
+      - 'apps/web/**'
+      - '.github/workflows/operations-seven-domain-ci.yml'
 permissions:
   contents: read
 jobs:

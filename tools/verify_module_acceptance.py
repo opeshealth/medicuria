@@ -98,6 +98,13 @@ def audit(root=ROOT):
         if d.get("productionAuthorized"):
             errors.append(f"{module}: productionAuthorized requires separate independently signed release process")
         report.append({"id":module,"tracked":len(reqs),"verified":verified,"coverageComplete":d.get("coverageComplete") is True,"verifiedPercent":round(100*verified/len(reqs),2) if reqs else 0,"engineeringAccepted":d.get("engineeringAccepted") is True})
+    # Global requirements are independent of per-module engineering completion.
+    pitems = platform.get("requirements", [])
+    if len(pitems) != 72:
+        errors.append("expected 72 platform acceptance requirements")
+    pseen = set()
+    for item in pitems:
+        validate_item(item, pseen, errors, "PLATFORM")
     shared = load("registers/acceptance/shared-screens.json")
     seen = set()
     for item in shared["requirements"]:

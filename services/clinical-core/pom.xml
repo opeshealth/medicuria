@@ -10,7 +10,7 @@
  <properties><java.version>25</java.version></properties>
  <!-- JUnit/PostgreSQL tests live in src/it/java on purpose: the existing javac-based checks (tools/check_java_security.sh, longitudinal-core.yml)
       compile every file under src/test/java without a classpath and must not see JUnit. -->
- <build><testSourceDirectory>src/it/java</testSourceDirectory></build>
+ <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version><executions><execution><id>supply-chain-rules</id><phase>validate</phase><goals><goal>enforce</goal></goals><configuration><rules><dependencyConvergence/><requireUpperBoundDeps/></rules></configuration></execution></executions></plugin></plugins><testSourceDirectory>src/it/java</testSourceDirectory></build>
  <dependencies>
   <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>test</scope></dependency>
   <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>

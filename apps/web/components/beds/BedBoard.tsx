@@ -72,7 +72,7 @@ export function BedBoard({screen}:{screen:Screen}){
   const r=await bff<{ward:string;bed:string}>("beds","GET","placement/"+f.lookup.toLowerCase());
   setNotice(r.ok?t.found+": "+r.data.ward+" / "+r.data.bed:r.status===404?t.none:t.denied+r.error);
  };
- return <section className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M04 · {screen}</p><h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -109,5 +109,5 @@ export function BedBoard({screen}:{screen:Screen}){
   {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
   {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}
   <p className={styles.footer}>{t.notCertified}</p>
- </section>;
+ </main>;
 }
