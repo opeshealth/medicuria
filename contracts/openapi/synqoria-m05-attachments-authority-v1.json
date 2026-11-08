@@ -1,0 +1,496 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "SYNQORIA M05 attachment references and professional authority",
+  "version": "1.0.0",
+  "description": "Engineering contract for AttachmentAuthorityHttpHandler. Fail closed: no bytes are stored or scanned here, no file is clean without an external scanner verdict from a different identity, and no authority exists until a hospital-supplied grant is recorded. Scope comes only from the verified bearer."
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/clinical/encounters/{encounterId}/attachments": {
+   "post": {
+    "operationId": "registerAttachmentReference",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "noteRef",
+         "storageRef",
+         "contentSha256",
+         "mediaType",
+         "sizeBytes",
+         "consentRef"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "noteRef": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "storageRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{7,255}$"
+         },
+         "contentSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+         },
+         "mediaType": {
+          "type": "string",
+          "pattern": "^[a-z]+/[a-z0-9.+\\-]{1,80}$"
+         },
+         "sizeBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 536870912
+         },
+         "consentRef": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "command id reused, merged patient"
+     },
+     "422": {
+      "description": "Invalid attachment reference"
+     },
+     "201": {
+      "description": "Registered as PENDING"
+     },
+     "200": {
+      "description": "Replay of the same command"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/notes/{noteId}/attachments": {
+   "get": {
+    "operationId": "listNoteAttachmentReferences",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "noteId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "Metadata only; the storage pointer is never returned"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/attachments/{attachmentId}/scan-result": {
+   "post": {
+    "operationId": "recordAttachmentScanResult",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "attachmentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "status",
+         "engine",
+         "reportSha256"
+        ],
+        "properties": {
+         "status": {
+          "enum": [
+           "CLEAN",
+           "INFECTED",
+           "SCAN_FAILED"
+          ]
+         },
+         "engine": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:\\-]{1,63}$"
+         },
+         "reportSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Verdict already recorded"
+     },
+     "422": {
+      "description": "Invalid scan result"
+     },
+     "200": {
+      "description": "Verdict recorded (final)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/attachments/{attachmentId}/consent-withdrawal": {
+   "post": {
+    "operationId": "withdrawAttachmentConsent",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "attachmentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Already withdrawn"
+     },
+     "200": {
+      "description": "Release permanently blocked"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/attachments/{attachmentId}/release": {
+   "get": {
+    "operationId": "getAttachmentReleaseDecision",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "attachmentId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "200": {
+      "description": "releasable is true only for CLEAN with consent intact; fail closed otherwise"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/authority-grants": {
+   "post": {
+    "operationId": "grantProfessionalAuthority",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "practitionerId",
+         "privilegeCode",
+         "evidenceRef",
+         "validFrom"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "practitionerId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "privilegeCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "evidenceRef": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+         },
+         "validFrom": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "validUntil": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "date-time"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "command id reused"
+     },
+     "422": {
+      "description": "Invalid grant"
+     },
+     "201": {
+      "description": "Granted"
+     },
+     "200": {
+      "description": "Replay of the same command"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/authority-grants/{grantId}/revocation": {
+   "post": {
+    "operationId": "revokeProfessionalAuthority",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "grantId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "reasonCode"
+        ],
+        "properties": {
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "503": {
+      "description": "Unavailable (fail closed)"
+     },
+     "409": {
+      "description": "Already revoked"
+     },
+     "422": {
+      "description": "Invalid reason"
+     },
+     "200": {
+      "description": "Revoked (one-way)"
+     }
+    }
+   }
+  }
+ }
+}
