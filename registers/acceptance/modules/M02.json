@@ -487,5 +487,8 @@
     "sourceMappedItems": 25,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 audit: added tests/test_clinical_core_scheduling_quarantine_fence.py and docs/program/mega600/M02_CLINICAL_CORE_QUARANTINE_DECISION_2026-11-08.md fencing the duplicate clinical-core V012-V014 appointment slice (scheduling-core is the single implementation). No source behaviour change; statuses remain unverified."
+  ]
 }
