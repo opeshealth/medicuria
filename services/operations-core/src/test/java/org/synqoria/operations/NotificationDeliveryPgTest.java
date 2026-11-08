@@ -1,0 +1,308 @@
+package org.synqoria.operations;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.nio.charset.StandardCharsets;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Function;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.synqoria.operations.NotificationDispatcher.*;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Real PostgreSQL + FORCE RLS + restricted runtime role. The dispatcher here is a programmable TEST DOUBLE of
+ * our own interface; it is not evidence of any real SMS/e-mail/push provider.
+ */
+final class NotificationDeliveryPgTest {
+ private final UUID cell=UUID.randomUUID(),facility=UUID.randomUUID(),maker=UUID.randomUUID(),checker=UUID.randomUUID();
+ private final JsonMapper json=JsonMapper.builder().build();
+ private void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));}
+ private JdbcTemplate admin(){
+  return new JdbcTemplate(new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_ADMIN_JDBC_URL"),
+   System.getenv("SYNQORIA_OPS_TEST_ADMIN_USER"),System.getenv("SYNQORIA_OPS_TEST_ADMIN_PASSWORD")));
+ }
+ private JdbcTemplate runtime(){
+  return new JdbcTemplate(new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),
+   System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD")));
+ }
+ private OperationWorkflow.Actor actor(UUID who,UUID c,UUID f){
+  return new OperationWorkflow.Actor(who,c,f,Set.of("m37:deliver","m37:acknowledge","m37:escalate","m37:retry",
+   "m37:approve","m37:activate"));
+ }
+ private OperationWorkflow.Actor actor(){return actor(maker,cell,facility);}
+ private final class Rig {
+  final OperationsConnectorService connector;final NotificationDeliveryService svc;
+  Function<DispatchRequest,DispatchResult> behaviour=r->new DispatchResult.Accepted("prov-"+r.itemId());
+  Rig(NotificationDispatcher override){
+   DataSource ds=new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),
+    System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
+   JdbcTemplate jdbc=new JdbcTemplate(ds);
+   OperationsStore store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(ds),"synqoria_operations_runtime");
+   connector=new OperationsConnectorService(store,jdbc);
+   NotificationDispatcher d=override!=null?override:new NotificationDispatcher(){
+    public String provider(){return "testdouble";}
+    public DispatchResult dispatch(DispatchRequest r){return behaviour.apply(r);}
+   };
+   svc=new NotificationDeliveryService(store,jdbc,connector,d,
+    new NotificationRetryPolicy(Duration.ofSeconds(30),Duration.ofMinutes(30),()->0.5),
+    new NotificationRateLimiter(Clock.systemUTC(),1000),json,Clock.systemUTC(),1000,1000,1000);
+  }
+ }
+ private UUID job(UUID c,UUID f,String channel,String recipient,String template){
+  UUID id=UUID.randomUUID();
+  admin().update("INSERT INTO synqoria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,"+
+   "created_by,last_actor,fields) VALUES(?,?,?,'M37','MESSAGE','QUEUED',1,?,?,'{\"severity\":\"HIGH\"}'::jsonb)",id,c,f,maker,maker);
+  admin().update("INSERT INTO synqoria_operations.notification_jobs(cell_id,facility_id,item_id,recipient_ref,template_ref,channel) "+
+   "VALUES(?,?,?,?,?,?)",c,f,id,recipient,template,channel);
+  return id;
+ }
+ private UUID job(String channel){return job(cell,facility,channel,"rcpt-"+UUID.randomUUID(),"tpl-ops");}
+ private void activeTemplate(Rig rig,String ref,String body){
+  int v=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"en",body);
+  rig.svc.activateTemplate(actor(checker,cell,facility),ref,"en",v);
+ }
+ private String state(UUID id){return admin().queryForObject("SELECT state FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,id);}
+ private byte[] receiptBody(String event,String ref,String type,Instant at){
+  return ("{\"eventId\":\""+event+"\",\"providerRef\":\""+ref+"\",\"type\":\""+type+"\",\"occurredAt\":\""+at+"\"}").getBytes(StandardCharsets.UTF_8);
+ }
+ // ---------------------------------------------------------------------------------------------------------
+
+ @Test void acceptedThenSignedDeliveredReceiptThenHumanAckAreSeparateStatesAndFullyAudited(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("prov-1-"+id),"trace-1");
+  assertEquals("SENT",state(id));                                   // accepted by provider != delivered
+  assertEquals("QUEUED",admin().queryForObject("SELECT status FROM synqoria_operations.items WHERE id=?",String.class,id));
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(actor(),id));       // cannot ack before delivery
+  Instant at=Instant.now();
+  var body=receiptBody("evt-1","prov-1-"+id,"DELIVERED",at);
+  assertEquals(NotificationDeliveryService.ReceiptStatus.APPLIED,rig.svc.applyReceipt(cell,facility,"testdouble","k1",body));
+  assertEquals("DELIVERED",state(id));
+  assertNotNull(admin().queryForObject("SELECT ack_deadline_at FROM synqoria_operations.notification_jobs WHERE item_id=?",Object.class,id));
+  assertEquals(NotificationDeliveryService.ReceiptStatus.DUPLICATE,rig.svc.applyReceipt(cell,facility,"testdouble","k1",body));
+  var conflicting=receiptBody("evt-1","prov-1-"+id,"BOUNCED",at);
+  assertEquals("receipt_conflict",assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",conflicting)).getMessage());
+  assertEquals("DELIVERED",state(id));                                        // replay/forgery could not change state
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_receipts WHERE item_id=?",Integer.class,id));
+  rig.svc.acknowledge(actor(checker,cell,facility),id);
+  assertEquals("ACKNOWLEDGED",state(id));
+  assertEquals(checker,admin().queryForObject("SELECT acknowledged_by FROM synqoria_operations.notification_jobs WHERE item_id=?",UUID.class,id));
+  rig.svc.acknowledge(actor(checker,cell,facility),id);                       // idempotent
+  List<String> actions=admin().queryForList("SELECT action FROM synqoria_operations.audit_events WHERE item_id=? ORDER BY occurred_at,event_id",String.class,id);
+  assertEquals(List.of("M37_SENT","M37_DELIVERED","M37_ACKNOWLEDGED"),actions);
+  assertEquals(3,admin().queryForObject("SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=?",Integer.class,id));
+  assertEquals("ACKNOWLEDGED",admin().queryForObject("SELECT status FROM synqoria_operations.items WHERE id=?",String.class,id));
+  String payload=admin().queryForObject("SELECT string_agg(payload::text,' ') FROM synqoria_operations.outbox WHERE item_id=?",String.class,id);
+  assertFalse(payload.contains("rcpt-"));                                      // no recipient in outbox payloads
+ }
+ @Test void receiptForUnknownRefWrongTenantOrFutureTimestampIsRejectedAndRecordsNothing(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("prov-x-"+id),"t");
+  var ok=receiptBody("evt-2","prov-x-"+id,"DELIVERED",Instant.now());
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(UUID.randomUUID(),facility,"testdouble","k1",ok)); // other cell
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,UUID.randomUUID(),"testdouble","k1",ok));    // other facility
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",
+   receiptBody("evt-3","no-such-ref","DELIVERED",Instant.now())));
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1",
+   receiptBody("evt-4","prov-x-"+id,"DELIVERED",Instant.now().plus(Duration.ofHours(2)))));
+  assertThrows(WorkflowViolation.class,()->rig.svc.applyReceipt(cell,facility,"testdouble","k1","not json".getBytes()));
+  assertEquals("SENT",state(id));
+  assertEquals(0,admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_receipts WHERE item_id=?",Integer.class,id));
+ }
+ @Test void lateBounceAfterDeliveryIsRecordedButDoesNotRegressState(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("p-"+id),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("e1","p-"+id,"DELIVERED",Instant.now()));
+  assertEquals(NotificationDeliveryService.ReceiptStatus.RECORDED_NO_CHANGE,
+   rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("e2","p-"+id,"BOUNCED",Instant.now())));
+  assertEquals("DELIVERED",state(id));
+ }
+ @Test void staleLeaseCannotCompleteAndActiveLeaseCannotBeStolen(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var first=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id))); // not stolen
+  admin().update("UPDATE synqoria_operations.notification_jobs SET lease_until=clock_timestamp()-interval '1 second',next_attempt_at=NULL WHERE item_id=?",id);
+  assertEquals("lease_lost",assertThrows(WorkflowViolation.class,()->rig.svc.complete(actor(),id,first.leaseId(),
+   new DispatchResult.Accepted("late"),"t")).getMessage());                      // expired lease cannot complete
+  var second=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertNotEquals(first.leaseId(),second.leaseId());
+  assertEquals("lease_lost",assertThrows(WorkflowViolation.class,()->rig.svc.complete(actor(),id,first.leaseId(),
+   new DispatchResult.Accepted("zombie"),"t")).getMessage());                    // fenced out by the newer lease
+  rig.svc.complete(actor(),id,second.leaseId(),new DispatchResult.Accepted("ok-"+id),"t");
+  assertEquals("SENT",state(id));
+  assertEquals("lease_lost",assertThrows(WorkflowViolation.class,()->rig.svc.complete(actor(),id,second.leaseId(),
+   new DispatchResult.Accepted("again"),"t")).getMessage());                    // a lease completes exactly once
+ }
+ @Test void transientFailuresBackOffThenDeadLetterAndEscalateToHumans(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  admin().update("UPDATE synqoria_operations.notification_jobs SET max_attempts=2 WHERE item_id=?",id);
+  var l1=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l1.leaseId(),new DispatchResult.Transient("provider_http_503"),"t");
+  assertEquals("RETRYING",state(id));
+  assertTrue(admin().queryForObject("SELECT next_attempt_at>clock_timestamp() FROM synqoria_operations.notification_jobs WHERE item_id=?",Boolean.class,id));
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id))); // backoff honoured
+  admin().update("UPDATE synqoria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  var l2=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  assertEquals(2,l2.attempt());
+  rig.svc.complete(actor(),id,l2.leaseId(),new DispatchResult.Transient("provider_http_503"),"t");
+  assertEquals("DEAD_LETTERED",state(id));
+  assertEquals(2,admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_attempts WHERE item_id=?",Integer.class,id));
+  assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id)));  // terminal
+  assertTrue(rig.svc.escalateOverdue(actor(),25)>=1);
+  assertNotNull(admin().queryForObject("SELECT escalated_at FROM synqoria_operations.notification_jobs WHERE item_id=?",Object.class,id));
+  assertEquals("DEAD_LETTERED",state(id));
+  assertEquals(0,rig.svc.escalateOverdue(actor(),25));                          // not re-escalated
+ }
+ @Test void permanentFailureDeadLettersImmediatelyAndMissedAcknowledgementEscalates(){
+  ready();var rig=new Rig(null);UUID perm=job("internal"),late=job("internal");
+  var ls=rig.connector.leaseNotifications(actor(),25);
+  var lp=ls.stream().filter(x->x.itemId().equals(perm)).findFirst().orElseThrow();
+  var ll=ls.stream().filter(x->x.itemId().equals(late)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),perm,lp.leaseId(),new DispatchResult.Permanent("provider_http_400"),"t");
+  assertEquals("DEAD_LETTERED",state(perm));
+  rig.svc.complete(actor(),late,ll.leaseId(),new DispatchResult.Accepted("r-"+late),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("el","r-"+late,"DELIVERED",Instant.now()));
+  admin().update("UPDATE synqoria_operations.notification_jobs SET ack_deadline_at=clock_timestamp()-interval '1 minute' WHERE item_id=?",late);
+  rig.svc.escalateOverdue(actor(),25);
+  assertEquals("ESCALATED",state(late));
+  assertEquals("ESCALATED",admin().queryForObject("SELECT status FROM synqoria_operations.items WHERE id=?",String.class,late));
+  rig.svc.acknowledge(actor(checker,cell,facility),late);                       // a human can still acknowledge
+  assertEquals("ACKNOWLEDGED",state(late));
+ }
+ @Test void unconfirmedSendsAreRetriedAfterReceiptWindow(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("u-"+id),"t");
+  assertEquals(0,rig.svc.expireUnconfirmed(actor(),25));
+  admin().update("UPDATE synqoria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  assertTrue(rig.svc.expireUnconfirmed(actor(),25)>=1);
+  assertEquals("RETRYING",state(id));
+ }
+ @Test void orchestratorFailsClosedWithoutProviderAndDoesNotBurnAttempts(){
+  ready();var rig=new Rig(new NotificationDispatcher.FailClosed());
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID id=job(cell,facility,"internal","staff-1","tpl-ops");
+  var r=rig.svc.dispatchBatch(actor(),25);
+  assertTrue(r.deferred()>=1);assertEquals(0,r.sent());
+  assertEquals("QUEUED",state(id));
+  assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM synqoria_operations.notification_jobs WHERE item_id=?",Integer.class,id));
+  assertEquals("provider_not_configured",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,id));
+ }
+ @Test void orchestratorEnforcesConsentOptOutTemplateAndSensitivityBeforeAnyExternalSend(){
+  ready();var rig=new Rig(null);
+  List<DispatchRequest> sent=Collections.synchronizedList(new ArrayList<>());
+  rig.behaviour=q->{sent.add(q);return new DispatchResult.Accepted("ok-"+q.itemId());};
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}} severity {{severity}}");
+  UUID noConsent=job(cell,facility,"sms","nobody-"+UUID.randomUUID(),"tpl-ops");
+  String optedOut="out-"+UUID.randomUUID(),consented="in-"+UUID.randomUUID(),restricted="rs-"+UUID.randomUUID();
+  rig.svc.setPreference(actor(),optedOut,"sms",false,false,"ops-alerts","en");
+  rig.svc.setPreference(actor(),consented,"sms",true,false,"ops-alerts","en");
+  rig.svc.setPreference(actor(),restricted,"sms",true,false,"ops-alerts","en");
+  UUID out=job(cell,facility,"sms",optedOut,"tpl-ops");
+  UUID good=job(cell,facility,"sms",consented,"tpl-ops");
+  UUID noTpl=job(cell,facility,"sms",consented,"tpl-missing");
+  UUID sens=job(cell,facility,"sms",restricted,"tpl-ops");
+  admin().update("UPDATE synqoria_operations.notification_jobs SET sensitivity='RESTRICTED' WHERE item_id=?",sens);
+  rig.svc.dispatchBatch(actor(),25);
+  assertEquals("DEAD_LETTERED",state(noConsent));
+  assertEquals("no_consent",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,noConsent));
+  assertEquals("recipient_opted_out",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,out));
+  assertEquals("template_missing",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,noTpl));
+  assertEquals("restricted_content_external_denied",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,sens));
+  assertEquals("SENT",state(good));
+  assertEquals(1,sent.stream().filter(q->q.itemId().equals(good)).count());
+  assertTrue(sent.stream().noneMatch(q->Set.of(noConsent,out,noTpl,sens).contains(q.itemId())));
+  String body=sent.stream().filter(q->q.itemId().equals(good)).findFirst().orElseThrow().body();
+  assertEquals("Ops alert ref "+good.toString().substring(0,8)+" severity HIGH",body);
+ }
+ @Test void rateLimitDefersWithoutBurningAttemptsAndDispatcherExceptionsAreTransient(){
+  ready();var rig=new Rig(null);
+  activeTemplate(rig,"tpl-ops","Ops alert ref {{reference}}");
+  // new rig with recipient limit 1/min
+  DataSource ds=new DriverManagerDataSource(System.getenv("SYNQORIA_OPS_TEST_JDBC_URL"),System.getenv("SYNQORIA_OPS_TEST_DB_USER"),System.getenv("SYNQORIA_OPS_TEST_DB_PASSWORD"));
+  JdbcTemplate jdbc=new JdbcTemplate(ds);
+  OperationsStore store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(ds),"synqoria_operations_runtime");
+  var svc=new NotificationDeliveryService(store,jdbc,new OperationsConnectorService(store,jdbc),new NotificationDispatcher(){
+   public String provider(){return "boom";}
+   public DispatchResult dispatch(DispatchRequest r){throw new IllegalStateException("secret-stack-detail");}
+  },NotificationRetryPolicy.standard(),new NotificationRateLimiter(Clock.systemUTC(),100),json,Clock.systemUTC(),100,100,1);
+  String rcpt="same-"+UUID.randomUUID();
+  UUID a=job(cell,facility,"internal",rcpt,"tpl-ops"),b=job(cell,facility,"internal",rcpt,"tpl-ops");
+  var r=svc.dispatchBatch(actor(),25);
+  assertEquals(1,r.retried());assertEquals(1,r.deferred());
+  UUID limited=state(a).equals("QUEUED")?a:b,failed=limited.equals(a)?b:a;
+  assertEquals("RETRYING",state(failed));
+  assertEquals("dispatcher_exception",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,failed));
+  assertEquals("rate_limited",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,limited));
+  assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM synqoria_operations.notification_jobs WHERE item_id=?",Integer.class,limited));
+ }
+ @Test void templateMakerCheckerAndVersioning(){
+  ready();var rig=new Rig(null);String ref="tpl-"+UUID.randomUUID();
+  int v1=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"fr","Alerte réf {{reference}}");
+  assertEquals("maker_checker_required",assertThrows(WorkflowViolation.class,()->rig.svc.activateTemplate(actor(maker,cell,facility),ref,"fr",v1)).getMessage());
+  rig.svc.activateTemplate(actor(checker,cell,facility),ref,"fr",v1);
+  int v2=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"fr","Alerte v2 réf {{reference}}");
+  assertEquals(v1+1,v2);
+  rig.svc.activateTemplate(actor(checker,cell,facility),ref,"fr",v2);
+  assertEquals(List.of(v2),admin().queryForList("SELECT version FROM synqoria_operations.notification_templates WHERE template_ref=? AND active",Integer.class,ref));
+  assertThrows(WorkflowViolation.class,()->rig.svc.registerTemplate(actor(),ref,"fr","Patient {{patientName}} diagnosis"));
+ }
+ @Test void rlsHidesOtherFacilitiesAndRuntimeRoleCannotRewriteEvidence(){
+  ready();var rig=new Rig(null);
+  UUID otherFacility=UUID.randomUUID();
+  UUID mine=job("internal"),theirs=job(cell,otherFacility,"internal","other","tpl-ops");
+  assertTrue(rig.svc.queue(actor(),null,null,null,100).stream().anyMatch(m->mine.equals(m.get("item_id"))));
+  assertTrue(rig.svc.queue(actor(),null,null,null,100).stream().noneMatch(m->theirs.equals(m.get("item_id"))));
+  var other=actor(UUID.randomUUID(),cell,otherFacility);
+  assertTrue(rig.svc.queue(other,null,null,null,100).stream().noneMatch(m->mine.equals(m.get("item_id"))));
+  assertTrue(rig.svc.attempts(other,mine,10).isEmpty());
+  assertThrows(WorkflowViolation.class,()->rig.svc.acknowledge(other,mine));               // IDOR: wrong facility
+  JdbcTemplate rt=runtime();                                                              // no scope set at all
+  for(String t:List.of("notification_jobs","notification_attempts","notification_receipts","notification_preferences","notification_templates"))
+   assertEquals(0,rt.queryForObject("SELECT count(*) FROM synqoria_operations."+t,Integer.class),t);
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(mine)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),mine,l.leaseId(),new DispatchResult.Accepted("rls-"+mine),"t");
+  assertThrows(DataAccessException.class,()->rt.update("UPDATE synqoria_operations.notification_attempts SET outcome='ACCEPTED'"));
+  assertThrows(DataAccessException.class,()->rt.update("DELETE FROM synqoria_operations.notification_receipts"));
+  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT bool_and(relforcerowsecurity) FROM pg_class WHERE relnamespace='synqoria_operations'::regnamespace AND relname IN "+
+   "('notification_attempts','notification_receipts','notification_preferences','notification_templates')",Boolean.class));
+ }
+ @Test void queuePaginationIsBoundedKeysetAndValidated(){
+  ready();var rig=new Rig(null);
+  for(int i=0;i<5;i++)job("internal");
+  var page1=rig.svc.queue(actor(),"QUEUED",null,null,2);
+  assertEquals(2,page1.size());
+  var last=page1.getLast();
+  var page2=rig.svc.queue(actor(),"QUEUED",((java.sql.Timestamp)last.get("created_at")).toInstant().toString(),(UUID)last.get("item_id"),2);
+  assertFalse(page2.isEmpty());
+  assertTrue(page2.stream().noneMatch(m->page1.stream().anyMatch(p->p.get("item_id").equals(m.get("item_id")))));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(actor(),null,null,null,1000));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(actor(),"DROP TABLE",null,null,10));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(actor(),null,"2026-01-01T00:00:00Z",null,10));
+  var noGrant=new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:acknowledge"));
+  assertThrows(WorkflowViolation.class,()->rig.svc.queue(noGrant,null,null,null,10));
+  assertThrows(WorkflowViolation.class,()->rig.svc.escalateOverdue(noGrant,10));
+ }
+ @Test void concurrentWorkersNeverLeaseTheSameJobTwice() throws Exception{
+  ready();var rig=new Rig(null);
+  Set<UUID> mine=new HashSet<>();for(int i=0;i<12;i++)mine.add(job("internal"));
+  ExecutorService pool=Executors.newFixedThreadPool(6);
+  List<Future<List<UUID>>> fs=new ArrayList<>();
+  for(int i=0;i<6;i++)fs.add(pool.submit(()->rig.connector.leaseNotifications(actor(),25).stream().map(x->x.itemId()).toList()));
+  List<UUID> all=new ArrayList<>();for(var f:fs)all.addAll(f.get(60,TimeUnit.SECONDS));
+  pool.shutdown();
+  assertEquals(all.size(),new HashSet<>(all).size(),"a job was leased twice");
+  assertTrue(new HashSet<>(all).containsAll(mine));
+ }
+}
