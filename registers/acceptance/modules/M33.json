@@ -123,7 +123,11 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "web"
+      "gate": "web",
+      "implementationProgress": {
+        "status": "engineering_fix_not_verified",
+        "note": "Type-only fix for the grant-admin BFF route: local ambient declaration for the pg Pool surface and an explicit cast of the identity-verify options. No behaviour change; no acceptance claimed."
+      }
     },
     {
       "id": "M33-GATE-NATIVE",
