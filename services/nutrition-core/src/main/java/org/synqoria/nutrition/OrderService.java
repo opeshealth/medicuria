@@ -13,7 +13,8 @@ import org.synqoria.nutrition.domain.Domain.*;
 @Service
 public class OrderService {
  private final Db db;
- public OrderService(Db db){this.db=db;}
+ private final Safety safety;
+ public OrderService(Db db){this.db=db;this.safety=new Safety(db);}
 
  // ------------------------------------------------------------------ clinical feed (consumed contracts)
  public record PatientContext(UUID sourceEventId,long identityVersion,String patientLabel,String wardCode,String bedCode,
@@ -48,6 +49,9 @@ public class OrderService {
     db.jdbc.update("UPDATE synqoria_nutrition.patient_context SET patient_label=?,ward_code=?,bed_code=?,admitted=?,identity_version=?,"+
      "verified_at=?,source_event_id=?,updated_at=clock_timestamp() WHERE patient_ref=?",r.patientLabel(),r.wardCode(),r.bedCode(),
      r.admitted(),r.identityVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),patient);
+    // bed move / discharge triggers review now, not at the door: undelivered meals planned for the old location are held
+    if(!r.admitted())reviewOpenMeals(a,cmd,patient,"PATIENT_DISCHARGED");
+    else if(moved)reviewOpenMeals(a,cmd,patient,"PATIENT_MOVED");
    }
    db.audit(a,cmd,"PATIENT_CONTEXT",patient,"FEED_APPLIED",null,r.admitted()?"ADMITTED":"NOT_ADMITTED",r.identityVersion(),
     m("sourceEventId",r.sourceEventId().toString(),"locationChanged",moved));
@@ -77,6 +81,7 @@ public class OrderService {
    }
    db.audit(a,cmd,"ALLERGY_SNAPSHOT",patient,"FEED_APPLIED",null,codes.isEmpty()?"NO_KNOWN":"LISTED",r.sourceVersion(),
     m("sourceEventId",r.sourceEventId().toString(),"allergenCount",codes.size()));
+    reviewOpenMeals(a,cmd,patient,null);
    return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
   });
  }
@@ -105,6 +110,7 @@ public class OrderService {
      r.endsAt()==null?null:Timestamp(r.endsAt()),r.sourceVersion(),Timestamp(r.verifiedAt()),r.sourceEventId(),instruction);
    }
    db.audit(a,cmd,"FASTING",instruction,"FEED_APPLIED",null,r.status(),r.sourceVersion(),m("sourceEventId",r.sourceEventId().toString()));
+   if("ACTIVE".equals(r.status()))reviewOpenMeals(a,cmd,r.patientRef(),null);
    return new Reply(200,m("status","applied","sourceVersion",r.sourceVersion()));
   });
  }
@@ -228,7 +234,29 @@ public class OrderService {
  /** Any not-yet-delivered meal built on this order is held immediately; undelivered trays go to EXCEPTION. */
  void holdMeals(Actor a,UUID cmd,UUID orderId,String reason){
   for(Map<String,Object> meal:db.rows("SELECT id,status,version FROM synqoria_nutrition.meal_services WHERE order_id=? "+
-    "AND status IN ('PLANNED','PREPARED','DISPATCHED') FOR UPDATE",orderId)){
+    "AND status IN ('PLANNED','PREPARED','DISPATCHED') FOR UPDATE",orderId))holdOne(a,cmd,meal,reason);
+ }
+
+ /**
+  * Review trigger for bed moves, discharge, newly active fasting and changed allergy information (UI/UX M26 workflow).
+  * With a forced reason every undelivered meal of the patient is held; otherwise the same pure time-of-use safety gate
+  * used at plan/load/dispatch/delivery is applied and only meals that no longer pass are held (fail closed).
+  */
+ void reviewOpenMeals(Actor a,UUID cmd,UUID patient,String forcedReason){
+  for(Map<String,Object> meal:db.rows("SELECT * FROM synqoria_nutrition.meal_services WHERE patient_ref=? "+
+    "AND status IN ('PLANNED','PREPARED','DISPATCHED') FOR UPDATE",patient)){
+   String reason=forcedReason;
+   if(reason==null){
+    List<String> block=safety.forMeal(a,meal);
+    if(block.isEmpty())continue;
+    reason=block.getFirst();
+   }
+   holdOne(a,cmd,meal,reason);
+  }
+ }
+
+ private void holdOne(Actor a,UUID cmd,Map<String,Object> meal,String reason){
+  {
    UUID mid=(UUID)meal.get("id");long v=((Number)meal.get("version")).longValue()+1;
    db.jdbc.update("UPDATE synqoria_nutrition.meal_services SET status='HELD',hold_reason=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",reason,mid);
    db.audit(a,cmd,"MEAL",mid,"HOLD",(String)meal.get("status"),"HELD",v,m("reason",reason));
