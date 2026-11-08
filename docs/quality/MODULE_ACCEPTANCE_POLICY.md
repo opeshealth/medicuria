@@ -24,3 +24,6 @@ Engineering verification percentage = verified applicable requirements / all app
 
 ## Current limitations
 This validation is an evidence-integrity and specification-accounting gate. It does **not** execute real PostgreSQL, browser, device, staging, provider, or clinical tests. Separate workflows must prove those; the platform remains release-denied until all gates independently pass.
+
+## Enforced source PR accounting
+The acceptance CI workflow now runs on every PR. Any changes to application source under services/, apps/, packages/ or contracts/openapi/ must be accompanied by updates to the relevant module acceptance JSON. Reviewers must independently check that every affected module and requirement is accounted for, including shared files. Run `python3 tools/refresh_acceptance_status.py --write` in the same PR and commit the output. CI rejects stale counts. This is an evidence-integrity rule, not a clinical certification or a claim of full-spec completeness.

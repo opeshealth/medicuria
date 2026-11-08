@@ -2,19 +2,7 @@ name: Module acceptance evidence integrity (not production certification)
 on:
   push:
     branches: [main]
-    paths:
-      - 'registers/acceptance/**'
-      - 'registers/canonical-modules.json'
-      - 'registers/canonical-screens.json'
-      - 'tools/verify_module_acceptance.py'
-      - '.github/workflows/module-acceptance.yml'
   pull_request:
-    paths:
-      - 'registers/acceptance/**'
-      - 'registers/canonical-modules.json'
-      - 'registers/canonical-screens.json'
-      - 'tools/verify_module_acceptance.py'
-      - '.github/workflows/module-acceptance.yml'
 permissions:
   contents: read
 jobs:
@@ -22,10 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Validate every module, screen, baseline and evidence reference
+      - name: Require module acceptance updates with application source changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 tools/check_acceptance_pr_updates.py "$BASE_SHA"
+      - name: Validate all acceptance entries and evidence integrity
         run: python3 tools/verify_module_acceptance.py
-      - name: Negative regression tests for fabricated acceptance
+      - name: Check derived acceptance status for drift
+        run: python3 tools/refresh_acceptance_status.py --check
+      - name: Negative tests for unsupported acceptance claims
         run: python3 tools/verify_module_acceptance.py --self-test
