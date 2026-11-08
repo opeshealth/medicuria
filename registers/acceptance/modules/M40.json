@@ -537,5 +537,8 @@
     "sourceMappedItems": 28,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 cross-workspace React type isolation: browser CI exposed web @types/react 19.3.0 and mobile-root @types/react 19.1.0 loaded together by strict TS. Web tsconfig now directs React/JSX type resolution to its own declarations while preserving Expo dependencies. Not verified until current-head CI passes; no functional/clinical acceptance."
+  ]
 }

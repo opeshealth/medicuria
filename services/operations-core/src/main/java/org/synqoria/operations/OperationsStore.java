@@ -199,10 +199,19 @@ public final class OperationsStore {
    var change=OperationWorkflow.advance(before,req.action(),req.expectedVersion(),actor,
     admitted,req.fields());
    var next=change.item();
-   if(jdbc.update("UPDATE synqoria_operations.items SET status=?,version=?,last_actor=?," +
-    "fields=?::jsonb,updated_at=clock_timestamp() WHERE id=? AND module_id=? AND version=?",
-    next.status(),next.version(),next.lastActor(),encode(next.fields()),id,module,
-    before.version())!=1)throw new WorkflowViolation("stale_version");
+   int changed;
+   try{
+    changed=jdbc.update("UPDATE synqoria_operations.items SET status=?,version=?,last_actor=?," +
+     "fields=?::jsonb,updated_at=clock_timestamp() WHERE id=? AND module_id=? AND version=?",
+     next.status(),next.version(),next.lastActor(),encode(next.fields()),id,module,before.version());
+   }catch(org.springframework.dao.DataIntegrityViolationException e){
+    // V022 database backstop fired before the service-level guard: keep the stable problem codes.
+    String m=String.valueOf(e.getMessage());
+    if(m.contains("m21_conflict_of_interest"))throw new WorkflowViolation("conflict_of_interest_declared");
+    if(m.contains("m21_maker_checker"))throw new WorkflowViolation("maker_checker_denied");
+    throw e;
+   }
+   if(changed!=1)throw new WorkflowViolation("stale_version");
    OperationsDomainEffects.onTransition(jdbc,before,next,change.step().action());
    recordChange(actor,req.commandId(),next,change.step().action(),before.status());
    completeCommand(actor,req.commandId(),next);

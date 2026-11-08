@@ -48,9 +48,11 @@ function Inner(){
  const excReason=why(["LOADED","IN_TRANSIT","DELIVERED"])??(!exc.description.trim()?t("err.reason_required"):null);
 
  return <>
-  <div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
+  <div className={styles.tabs}>
+  <div role="tablist" aria-label={t("app.title")} style={{display:"contents"}}>
    {([["trays","dl.tab.trays"],["load","dl.tab.load"],["incidents","dl.tab.incidents"]] as const).map(([id,k])=>
     <button key={id} role="tab" id={`dl-tab-${id}`} aria-selected={tab===id} aria-controls={`dl-panel-${id}`} className={styles.tab} type="button" onClick={()=>setTab(id)}>{t(k)}</button>)}
+  </div>
    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={refreshAll}>{t("common.refresh")}</button>
   </div>
   <ActionError failure={failure} onReload={()=>{refreshAll();setFailure(null);}}/>

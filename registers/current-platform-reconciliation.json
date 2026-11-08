@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T09:52:43+00:00",
-  "mainShaInspected": "9c9e6cccda2f68e60a1876763858df12363a904c",
+  "generatedAtUtc": "2026-11-08T11:53:54+00:00",
+  "mainShaInspected": "ac2c14b943517371330cfaca57f20dbaa113ea50",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -227,14 +227,6 @@
   },
   "openPullRequests": [
     {
-      "number": 281,
-      "title": "M33: screens S01/S02/S04/S06 and break-glass review (S07/G-S09)",
-      "head": "06fb22f7c994a77074c000fb8d867094e5dc2126",
-      "branch": "work/claude3-m33-screens-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 282,
       "title": "M17: Specialty clinical packages - episode service, maker-checker config, S01-S04 screens",
       "head": "5bff58ec273e1292ffe7ea6f259704b00025f083",
@@ -299,82 +291,82 @@
       "draft": false
     },
     {
-      "number": 296,
-      "title": "fix(M23): remove duplicate transition controls under dedicated S02/S04/S05 panel",
-      "head": "2c77e9f68704c3e3bf3686468d62dc1a3153b28d",
-      "branch": "w/m23-dedupe",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 297,
-      "title": "feat(cert): certification-readiness evidence machinery (traceability, SBOM, audit, standards map)",
-      "head": "ee05658633f3574d08dc2b9585c20c21b3b99c9b",
-      "branch": "cert/readiness-build",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 298,
-      "title": "test(audit): collect M23/M24/M26 contract tests, fix M22 contract drift, wire M21/M22 parity",
-      "head": "10b8a0156b4bec3ca5707b9cb5be098126b8b294",
-      "branch": "audit/pr1-contract-tests-collected",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 299,
-      "title": "ci(audit): revive dormant workflows, widen path filters, wire orphan node tests",
-      "head": "0726052130b413571511104aeb154542dcb045cf",
-      "branch": "audit/pr2-workflow-triggers",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 300,
-      "title": "M33: break-glass audit reader + S07 audit panel (stacked on #281)",
-      "head": "0554dc75251c79a58c7d01f25b5ff66d17a2d184",
-      "branch": "work/claude3-m33-audit-reader-2026-11-08",
-      "base": "work/claude3-m33-screens-build-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 301,
-      "title": "security: ASVS L2 review + strict UTF-8 parser + bounded BFF write bodies",
-      "head": "ff32d1c2b741bb8a1376913e17de18b422af559e",
-      "branch": "sec-review-asvs",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 302,
       "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
-      "head": "6df61bae94fa8c774b8544ef8ffad002255048c9",
+      "head": "a8b431115484ee9e4689853233f68702f17e06ef",
       "branch": "work/claude3-m18-patient-screens-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 303,
-      "title": "test(audit): fence duplicate clinical-core appointment quarantine slice, record M02 decision",
-      "head": "607a45f15687d13b9f9f0f8d29eb683e1346ded7",
-      "branch": "audit/pr3-m02-quarantine-fence",
+      "number": 309,
+      "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
+      "head": "a3c6e5c5c77d32147e3b088f369be91d833c76f2",
+      "branch": "work/claude3-m19-print-relay-2026-11-08",
+      "base": "work/claude3-m19-build-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 310,
+      "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
+      "head": "bcbd8435bffc4f25126de41a9f5983281494c6ac",
+      "branch": "work/claude3-m38-native-adapters-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 305,
-      "title": "test(browser): repair real_clinical_screen_browser.mjs (M06 locator, M31 race) and add M23 fail-closed screens",
-      "head": "7aa4abcbde9cf8d3058fdaf33aa63e5c70cb8f31",
-      "branch": "w/real-browser-fix",
+      "number": 316,
+      "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
+      "head": "a053c6b0c49715cb6ca4e85416964022108cd8ee",
+      "branch": "work/claude3-m20-m19-adapter-2026-11-08",
+      "base": "work/claude3-m20-build-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 317,
+      "title": "M18: /portal/patient page (fail-closed) and DOC-M18 read-only renderers (stacked on #302)",
+      "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
+      "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
+      "base": "work/claude3-m18-patient-screens-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 328,
+      "title": "M19: remaining DOC-M19 printables and digest integrity (stacked on #309)",
+      "head": "45e25a440f135f0bea49da611ad615944d3c3cc2",
+      "branch": "work/claude3-m19-printables-2-2026-11-08",
+      "base": "work/claude3-m19-print-relay-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 329,
+      "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
+      "head": "96d4cdac621f8c3cdd835fb0bbe6133202823879",
+      "branch": "supply-actions-pin",
       "base": "main",
       "draft": false
     },
     {
-      "number": 306,
-      "title": "fix(m26): require config for meal window and allergy freshness instead of built-in clinical defaults",
-      "head": "aeb14d598bae983e486915c4faa2ffc9ee5f51e4",
-      "branch": "audit/pr5-m26-config-no-clinical-defaults",
+      "number": 331,
+      "title": "build(npm): postcss override (high advisory), document residual Expo advisories, gate SBOM + dependency audit",
+      "head": "e83f8e8e87587d5247860ba5e63bf7bf8b23bbd1",
+      "branch": "supply-npm",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 332,
+      "title": "feat(i18n): complete EN/FR for ops panels, workbench body, clinical directory and mortuary switch",
+      "head": "bf7aa71eefde12e4636de50528fb3daffcec4213",
+      "branch": "w11/ops-lang-complete",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 333,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
+      "head": "e604261c35c1d7f5823d0093d8e4128232f95489",
+      "branch": "w10/m10-gated",
       "base": "main",
       "draft": false
     }
@@ -637,10 +629,11 @@
     },
     {
       "id": "M21",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
-        "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql"
+        "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql",
+        "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -814,13 +807,18 @@
     },
     {
       "id": "M33",
-      "codeSignals": 5,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "apps/web/app/api/m33/grant-admin/[...segments]/route.ts",
+        "apps/web/app/api/m33/screens/[...segments]/route.ts",
         "apps/web/components/m33/GrantAdminWorkbench.tsx",
+        "apps/web/components/m33/ScreensWorkbench.tsx",
         "apps/web/lib/m33/client.ts",
         "apps/web/lib/m33/grant-admin-http.mjs",
-        "apps/web/lib/m33/grant-admin-service.mjs"
+        "apps/web/lib/m33/grant-admin-service.mjs",
+        "apps/web/lib/m33/screens-http.mjs",
+        "apps/web/lib/m33/screens-service.mjs",
+        "services/identity/db/m33_screens_v1.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",

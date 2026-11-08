@@ -583,5 +583,9 @@
     "sourceMappedItems": 31,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): M04-S04/S05 BedBoard root changed section -> main; shared UnintegratedScreen scroll wrapper made keyboard focusable with region role and name (WCAG 2.1.1; M04-S01). Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified.",
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): shared closed-body request parser now refuses malformed UTF-8 instead of substituting U+FFFD (PatientRegistryHttpHandler.parse; StrictRequestBodyParserSecurityTest); BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
+  ]
 }

@@ -475,5 +475,10 @@
     "sourceMappedItems": 24,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): MortuaryWorkbench root changed section -> main and carries lang (WCAG 1.3.1, 3.1.2). Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified.",
+    "2026-11-08 WCAG follow-up PR (depends on #312): /workforce/mortuary directory moved to client component MortuaryDirectory with an EN/FR switch (synq_lang, html lang, detectLang) and a specific document title; FR text limited to strings already inline (names, skip link); other strings fall back to EN visibly and are listed in the PR for native-speaker review. No behaviour change to M27 workflows. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no native-speaker or clinical review); all requirement statuses remain unverified.",
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
+  ]
 }

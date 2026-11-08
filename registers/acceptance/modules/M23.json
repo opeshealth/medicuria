@@ -45,10 +45,11 @@
         "status": "engineering_implemented_not_verified",
         "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
         "tests": [
-          "tests/m23_detail_screens.test.mjs"
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
         ],
         "absent": "supplier, warranty and installation date are not in the asset contract (S02)",
-        "note": "Static wiring tests and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
       }
     },
     {
@@ -72,9 +73,10 @@
         "status": "engineering_implemented_not_verified",
         "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
         "tests": [
-          "tests/m23_detail_screens.test.mjs"
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
         ],
-        "note": "Static wiring tests and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
       }
     },
     {
@@ -89,9 +91,10 @@
         "status": "engineering_implemented_not_verified",
         "component": "apps/web/components/maintenance/AssetDetailScreens.tsx",
         "tests": [
-          "tests/m23_detail_screens.test.mjs"
+          "tests/m23_detail_screens.test.mjs",
+          "tests/m23_no_duplicate_transitions.test.mjs"
         ],
-        "note": "Static wiring tests and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
+        "note": "Static wiring tests, a duplicate-control guard (generic transition list hides the actions the dedicated panel renders) and server-render check only; no browser run, reviewer sign-off or hosted evidence, so the requirement stays unverified."
       }
     },
     {
@@ -488,5 +491,11 @@
     "sourceMappedItems": 23,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 audit correction: tests/test_m23_openapi_contract.py now defines a collected pytest test (it ran only as a script and pytest collected 0 tests); workflow step uses pytest. Test wiring only; statuses remain unverified.",
+    "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): Shared OperationsWorkbench root changed section -> main (landmark); per-screen document titles. Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified.",
+    "2026-11-08 WCAG follow-up PR (depends on #312): OperationsWorkbench gains an EN/FR switch (synq_lang, html lang, detectLang) using only FR strings already inline (screen name, Records/Dossiers, stock-class hint); all other text falls back to EN visibly (lang=en, dotted underline) and is listed in the PR for native-speaker review. No workflow, API or clinical behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no native-speaker or clinical review); all requirement statuses remain unverified.",
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
+  ]
 }

@@ -27,5 +27,6 @@ synqoria:
     issuer: ${SYNQORIA_NUTRITION_OIDC_ISSUER}
     audience: ${SYNQORIA_NUTRITION_OIDC_AUDIENCE}
     db-runtime-role: ${SYNQORIA_NUTRITION_DB_RUNTIME_ROLE:synqoria_nutrition_runtime}
-    allergy-max-age-hours: ${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:24}
+    allergy-max-age-hours: ${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS}
+    meal-window-minutes: ${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES}
     facility-zone: ${SYNQORIA_NUTRITION_FACILITY_ZONE:UTC}
