@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T02:37:47+00:00",
-  "mainShaInspected": "8e89b285e4b6b2b912e7296e36552e63bd0b72ba",
+  "generatedAtUtc": "2026-11-08T02:41:19+00:00",
+  "mainShaInspected": "f143ac3ea5b84a2cc66ce592d48594464ed8e374",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 6
+    "openPrs": 5
   },
   "activeWork": {
     "claude": {
@@ -227,22 +227,6 @@
   },
   "openPullRequests": [
     {
-      "number": 155,
-      "title": "Recover PR #154 clinical outbox code into main (stacked merge correction)",
-      "head": "e55b5e1c9c34846d02d58905d974fe20770689fd",
-      "branch": "integration/reconcile-pr154-outbox-into-main-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 157,
-      "title": "Consolidate M16 work missing from main: withdraw, reasons, links, escalations, signed-JWT tests",
-      "head": "d416a66428f437eba1caf7722611e899dffe69d3",
-      "branch": "work/claude-m16-jwt-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 162,
       "title": "M38: device logout/renewal/replacement and remote-erase tracking",
       "head": "f193a750387f11679e5b0a114bd87722bab7fbf1",
@@ -259,18 +243,26 @@
       "draft": false
     },
     {
-      "number": 165,
-      "title": "Recover M16 referrals production work from #157 onto latest main",
-      "head": "550d1eee8cad680ec95cd564f74b7260d6f22929",
-      "branch": "integration/recover-m16-157-direct-to-main-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 166,
       "title": "M01-S02: live provisional registration form",
       "head": "c477c2a7b1bf1ab52df5816bf914d544e84d379d",
       "branch": "work/claude-m01-register-screen-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 167,
+      "title": "Recover M25 signed vehicle telemetry onto main without M37 migration collision",
+      "head": "f797b271641dac1b6a04682f1b0a6815c2d47959",
+      "branch": "integration/recover-m25-telemetry-pr164-main-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 168,
+      "title": "M23: spare parts usage and audit-derived availability/lifecycle reports",
+      "head": "bf632c31d1557f20a6767cd5832afbdf7ff1a468",
+      "branch": "work/claude2-m23-completion-2026-11-08",
       "base": "main",
       "draft": false
     }
@@ -446,10 +438,11 @@
     },
     {
       "id": "M16",
-      "codeSignals": 2,
+      "codeSignals": 3,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
-        "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql"
+        "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
+        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
