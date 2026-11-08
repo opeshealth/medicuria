@@ -424,7 +424,8 @@
   "implementationProgress": [
     "2026-11-08 follow-up PR: dietary print data models for HT-REH-001/002 (SAMPLE_ONLY, issuable=false, templates remain unapproved) and persisted order expiry sweep (audit + outbox, read-time fail-closed unchanged). Local engineering tests only against disposable PG18.6; no hosted evidence; all requirement statuses remain unverified.",
     "2026-11-08 audit: CI now fails if NutritionPgIntegrationTest is skipped (tools/assert_surefire_ran.py). No product code change; statuses remain unverified.",
-    "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): M26-S04 Delivery tablist no longer contains the refresh button (ARIA tablist required children). Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified."
+    "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): M26-S04 Delivery tablist no longer contains the refresh button (ARIA tablist required children). Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified.",
+    "2026-11-08 WCAG follow-up PR (depends on #312): /workforce/nutrition root gains a specific document title (metadata export). Metadata only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no native-speaker or clinical review); all requirement statuses remain unverified."
   ],
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M26.json",
