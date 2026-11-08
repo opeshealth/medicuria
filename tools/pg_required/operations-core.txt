@@ -18,5 +18,6 @@ ProcurementSodDbPgTest
 StockControlPgTest
 TransportExceptionPgTest
 TransportHandoverPgTest
+TransportLifecyclePgTest
 TransportPgTest
 TransportTrackingPgTest
