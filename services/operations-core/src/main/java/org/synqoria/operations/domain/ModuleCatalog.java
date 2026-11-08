@@ -100,7 +100,7 @@ public final class ModuleCatalog {
     s("VEHICLE_AVAILABLE","OFFLINE_VEHICLE","VEHICLE_OFFLINE","m25:dispatch"),
     proof("VEHICLE_OFFLINE","RESTORE_VEHICLE","VEHICLE_AVAILABLE","m25:assign","vehicle_driver_qualified"))));
   add(all,new Module("M29","Facility/Service Configuration","DRAFT",screens("M29",4),
-   Set.of("CONFIGURATION","SERVICE"),Set.of("title","locationRef","departmentRef","serviceCode","schemaVersion","changeImpact","description","parentRef","effectiveAt","retiredReason"),
+   Set.of("CONFIGURATION","SERVICE"),Set.of("title","locationRef","departmentRef","serviceCode","schemaVersion","changeImpact","description","parentRef","effectiveAt","retiredReason","supersedesRef"),
    List.of(check("DRAFT","REVIEW","REVIEWED","m29:review"),
     checkedProof("REVIEWED","PUBLISH","PUBLISHED","m29:publish","impact_approved"),
     s("PUBLISHED","SUPERSEDE","SUPERSEDED","m29:supersede"),
