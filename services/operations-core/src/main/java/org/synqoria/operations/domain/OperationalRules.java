@@ -35,7 +35,9 @@ public final class OperationalRules {
    case "M29:SERVICE:REVIEW_SERVICE","M29:SERVICE:PUBLISH_SERVICE" ->
       new String[]{"serviceCode","changeImpact"};
    case "M31:TEMPLATE:APPROVE","M31:TEMPLATE:PUBLISH" ->
-      new String[]{"schemaVersion","contentDigest","storageRef"};
+      new String[]{"schemaVersion","contentDigest","storageRef","renderVersion","fieldSchemaDigest"};
+   case "M31:RETENTION_CODE:APPROVE","M31:RETENTION_CODE:PUBLISH" ->
+      new String[]{"retentionCode","retentionPeriodMonths","reviewBasisRef"};
    case "M31:DOCUMENT:SIGN","M31:DOCUMENT:RESIGN" ->
       new String[]{"templateRef","contentDigest","signatureRef","storageRef","retentionCode","language"};
    case "M31:DOCUMENT:AMEND" -> new String[]{"amendmentReason","previousRef","contentDigest","storageRef"};
@@ -60,12 +62,24 @@ public final class OperationalRules {
    if(digest instanceof String s&&!s.matches("[a-f0-9]{64}"))
     throw new WorkflowViolation("invalid_document_digest");
   }
+  if(module.equals("M31"))validateM31Definition(values);
   if(module.equals("M23")&&type.equals("ASSET"))MaintenanceRules.validateAssetMetadata(values);
   if(module.equals("M22")){
    Object qty=values.get("quantity");
    if(qty instanceof Number n && (n.longValue()<1||n.longValue()>1_000_000))
     throw new WorkflowViolation("invalid_stock_quantity");
   }
+ }
+ private static void validateM31Definition(Map<String,Object> values){
+  if(values.get("renderVersion") instanceof String r&&!r.matches("[A-Za-z0-9_.:-]{1,64}"))
+   throw new WorkflowViolation("invalid_render_version");
+  if(values.get("fieldSchemaDigest") instanceof String d&&!d.matches("[a-f0-9]{64}"))
+   throw new WorkflowViolation("invalid_field_schema_digest");
+  if(values.get("retentionCode") instanceof String c&&!c.matches("[A-Za-z0-9_.:/-]{1,160}"))
+   throw new WorkflowViolation("invalid_retention_code");
+  Object months=values.get("retentionPeriodMonths");
+  if(months!=null&&!(months instanceof Integer n&&n>=1&&n<=100000))
+   throw new WorkflowViolation("invalid_retention_period");
  }
  public static void validateNew(String module,String type,Map<String,Object>fields){
   if(!(fields.get("title") instanceof String title)||title.isBlank())

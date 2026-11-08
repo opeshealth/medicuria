@@ -67,6 +67,17 @@ final class OperationsBusinessPgIntegrationTest {
   return admin().queryForObject("SELECT count(*) FROM synqoria_operations."+table+" WHERE item_id=?",
    Long.class,item);
  }
+ /** Publishes an ACTIVE maker-checker retention code once per database (test-only period; not a policy value). */
+ private void activeRetention(OperationsStore s,String code){
+  Long have=admin().queryForObject("SELECT count(*) FROM synqoria_operations.document_retention_catalogue "+
+   "WHERE cell_id=? AND facility_id=? AND retention_code=? AND status='ACTIVE'",Long.class,CELL,FAC,code);
+  if(have!=null&&have==1)return;
+  var maker=actor(A,"m31:create");var checker=actor(B,"m31:approve","m31:publish");
+  var rc=create(s,"M31","RETENTION_CODE",maker,data("title","Test retention "+code,"retentionCode",code,
+   "retentionPeriodMonths",12,"reviewBasisRef","TEST-BASIS-REF"));
+  rc=next(s,"M31",rc,"APPROVE",checker,Map.of());
+  next(s,"M31",rc,"PUBLISH",checker,Map.of());
+ }
  private static void ready(){
   Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));
  }
@@ -205,9 +216,11 @@ final class OperationsBusinessPgIntegrationTest {
   var reviewer=actor(B,"m31:approve","m31:publish","m31:sign","m31:amend");
   String digestA="a".repeat(64),digestB="b".repeat(64);
   var template=create(s,"M31","TEMPLATE",maker,data("title","Discharge form template",
-   "schemaVersion","3.0","contentDigest",digestA,"storageRef","s3-template-041"));
+   "schemaVersion","3.0","contentDigest",digestA,"storageRef","s3-template-041",
+   "renderVersion","render-1.0","fieldSchemaDigest","d".repeat(64)));
   template=next(s,"M31",template,"APPROVE",reviewer,Map.of());
   template=next(s,"M31",template,"PUBLISH",reviewer,Map.of());
+  activeRetention(s,"RET-CLINICAL-A");
   var doc=create(s,"M31","DOCUMENT",maker,data("title","Verified document specimen",
    "templateRef",template.id().toString(),"contentDigest",digestA,"storageRef","s3-doc-v1",
    "retentionCode","RET-CLINICAL-A","language","fr"));
@@ -256,9 +269,11 @@ final class OperationsBusinessPgIntegrationTest {
   var reviewer=actor(B,"m31:approve","m31:publish","m31:sign","m31:amend","m31:print");
   String digestA="a".repeat(64);
   var template=create(s,"M31","TEMPLATE",maker,data("title","Referral template",
-   "schemaVersion","1.0","contentDigest",digestA,"storageRef","s3-template-042"));
+   "schemaVersion","1.0","contentDigest",digestA,"storageRef","s3-template-042",
+   "renderVersion","render-1.0","fieldSchemaDigest","d".repeat(64)));
   template=next(s,"M31",template,"APPROVE",reviewer,Map.of());
   template=next(s,"M31",template,"PUBLISH",reviewer,Map.of());
+  activeRetention(s,"RET-A");
   var doc=create(s,"M31","DOCUMENT",maker,data("title","Referral","templateRef",template.id().toString(),
    "contentDigest",digestA,"storageRef","s3-doc-w1","retentionCode","RET-A","language","en"));
   var draft=doc;
