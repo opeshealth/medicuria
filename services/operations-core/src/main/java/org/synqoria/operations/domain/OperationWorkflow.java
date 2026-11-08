@@ -57,6 +57,7 @@ public final class OperationWorkflow {
  }
  public static void validateFields(ModuleCatalog.Module module,Map<String,Object> fields){
   if(fields==null||fields.size()>24)throw new WorkflowViolation("invalid_fields");
+  if("M22".equals(module.id()))StockClassGuard.check(fields,false);
   for(var e:fields.entrySet()){
    if(!module.allowedFields().contains(e.getKey())||e.getValue()==null)
     throw new WorkflowViolation("field_not_allowed");
@@ -76,6 +77,8 @@ public final class OperationWorkflow {
     if(n<0)throw new WorkflowViolation("negative_amount");
    }else if(v instanceof BigDecimal n){
     if(n.signum()<0||n.scale()>4||n.precision()>16)throw new WorkflowViolation("invalid_amount");
+   }else if(v instanceof Boolean && e.getKey().equals("medication")){
+    // only the (refused-unless-false) medication flag may be boolean
    }else throw new WorkflowViolation("untrusted_value_type");
    if(Set.of("quantity","amountMinor").contains(e.getKey())&& !(v instanceof Number))
     throw new WorkflowViolation("amount_type_denied");
