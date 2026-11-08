@@ -1,0 +1,64 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
+import {bff} from "../../lib/clinical-bff";
+import {filterRows,STATUSES,canRequestCorrection,duplicatePanelMode,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type Row,type StatusFilter} from "../../lib/registry/patient-filter";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
+type Page={items:Row[];nextCursor?:string};
+const dict={
+ en:{title:"Facility patient list (registry BFF)",q:"Identifier prefix",status:"Identity status",refresh:"Refresh",open:"Open selected patient",empty:"No patients match.",
+  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Registry service unavailable.",
+  scope:"Search covers only the loaded, facility-authorized page and identifier prefixes. Name, birth date, phone and fuzzy matching are not connected.",
+  profile:"Identity profile",fix:"Request demographic correction",merged:"Merged into",lineage:"Superseded demographic states",none:"No superseded states.",
+  dup:"Duplicate candidates",dupOff:"The duplicate-candidate lookup route is not connected to this screen. No match is implied; use M01-S05 for evidence-based review.",more:"Load more"},
+ fr:{title:"Liste des patients de l'établissement (BFF du registre)",q:"Préfixe d'identifiant",status:"État d'identité",refresh:"Actualiser",open:"Ouvrir le patient sélectionné",empty:"Aucun patient correspondant.",
+  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service du registre indisponible.",
+  scope:"La recherche ne porte que sur la page chargée, autorisée pour l'établissement, et sur des préfixes d'identifiant. Nom, naissance, téléphone et correspondance floue ne sont pas intégrés.",
+  profile:"Profil d'identité",fix:"Demander une correction démographique",merged:"Fusionné dans",lineage:"États démographiques remplacés",none:"Aucun état remplacé.",
+  dup:"Doublons candidats",dupOff:"La recherche de doublons n'est pas reliée à cet écran. Aucune correspondance n'est supposée ; utilisez M01-S05 pour l'examen fondé sur des preuves.",more:"Charger la suite"}
+} as const;
+export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
+ const [lang,setLang]=useState<"en"|"fr">("en");const t=dict[lang];
+ const [rows,setRows]=useState<Row[]>([]),[next,setNext]=useState<string|undefined>();
+ const [q,setQ]=useState(""),[st,setSt]=useState<StatusFilter>("ALL");
+ const [sel,setSel]=useState<Detail|null>(null),[picked,setPicked]=useState("");
+ const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
+ const load=useCallback(async(after?:string)=>{
+  const r=await bff<Page>("registry","GET","page",{query:after?{limit:25,after}:{limit:25}});
+  if(r.ok){setRows(p=>after?[...p,...r.data.items]:r.data.items);setNext(r.data.nextCursor);setState("ready");}
+  else{setRows([]);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+ },[]);
+ useEffect(()=>{void load();},[load]);
+ const shown=filterRows(rows,q,st);
+ const open=async()=>{
+  if(!picked)return;
+  const r=await bff<Detail>("registry","GET","read/"+picked);
+  setSel(r.ok?r.data:null);
+ };
+ return <section className={styles.root} lang={lang} aria-label={t.title} data-m01-panel={screen}>
+  <div className={styles.head}><h2>{t.title}</h2>
+   <label className={styles.lang}>Language / Langue<select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.muted}>{t.scope}</p>
+  <div className={styles.grid}>
+   <label className={styles.field} htmlFor="pi-q">{t.q}<input id="pi-q" value={q} spellCheck={false} autoComplete="off" onChange={e=>setQ(e.target.value)}/></label>
+   <label className={styles.field} htmlFor="pi-st">{t.status}<select id="pi-st" value={st} onChange={e=>setSt(e.target.value as StatusFilter)}>{STATUSES.map(s=><option key={s} value={s}>{s}</option>)}</select></label></div>
+  <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="signin"&&<p role="alert">{t.signin}</p>}
+  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="error"&&<p role="alert">{t.unavailable}</p>}
+  {state==="ready"&&(!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+   <thead><tr><th>ID</th><th>{t.status}</th><th>#</th></tr></thead>
+   <tbody>{shown.map(p=><tr key={p.patientId}><td><button type="button" aria-pressed={picked===p.patientId} onClick={()=>setPicked(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{p.identityStatus}</td><td>{p.revision}</td></tr>)}</tbody></table></div>)}
+  {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
+  <div className={styles.actions}><button type="button" disabled={!picked} onClick={()=>void open()}>{t.open}</button></div>
+  {screen==="M01-S03"&&sel&&<div className={styles.details} aria-live="polite"><h3>{t.profile}</h3>
+   <dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{sel.identityStatus}</dd></div>
+    <div><dt>#</dt><dd>{sel.revision}</dd></div>{sel.mergedInto&&<div><dt>{t.merged}</dt><dd><code>{sel.mergedInto}</code></dd></div>}</dl>
+   <h4>{t.lineage}</h4>{!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode}</li>)}</ul>}
+   {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href="/workforce/clinical/M01-S04">{t.fix}</Link>}</div>}
+  {screen==="M01-S01"&&sel&&<p role="status"><Link href="/workforce/clinical/M01-S03">{sel.patientId.slice(0,8)} · {sel.identityStatus}</Link></p>}
+  <div className={styles.panel}><h3>{t.dup}</h3>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"&&<p className={styles.muted} role="note">{t.dupOff}</p>}</div>
+ </section>;
+}
