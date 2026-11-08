@@ -252,7 +252,7 @@
    "id": "M05-24",
    "title": "Verify typed write/transition endpoint(s) with strict authorization",
    "status": "partial",
-   "rationale": "the diagnosis write endpoints (record, correction, entered-in-error) and the lineage read have per-operation capabilities, a closed field set (a source or scope field is refused), strict JSON and typed refusals, and are tested over loopback HTTP on PostgreSQL (2 tests: full flow incl. replay, second primary, superseded finality, error marking; and the fail-closed boundary incl. read-only actor, forged scope header, cross-facility). The longitudinal encounter/note/observation command endpoint still has no HTTP boundary test in CI",
+   "rationale": "the diagnosis write endpoints (record, correction, entered-in-error) and the lineage read have per-operation capabilities, a closed field set (a source or scope field is refused), strict JSON and typed refusals, and are tested over loopback HTTP on PostgreSQL (2 tests: full flow incl. replay, second primary, superseded finality, error marking; and the fail-closed boundary incl. read-only actor, forged scope header, cross-facility). The longitudinal encounter/note/observation command endpoint still has no HTTP boundary test in CI; Round 2: LongitudinalNoteHttpTest (5 scenarios, 42 checks: lifecycle and amendment, wrong role and self-review, forged scope headers and inputs, IDOR across patient and encounter, replay and same-revision race) added to tools/check_longitudinal.sh beside the 8 boundary batches; synthetic OIDC and in-memory store only",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/facility/DiagnosisHttpHandler.java",
     "services/clinical-core/src/it/java/org/synqoria/facility/DiagnosisHttpPgIntegrationTest.java",
@@ -277,7 +277,7 @@
    "id": "M05-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "nothing changed; S01-S03 read subset only",
+   "rationale": "nothing changed; S01-S03 read subset only; Round 2: fail-closed note command BFF (POST .../encounters/{id}/commands) and NoteWorkbench on the existing M05-S02/S04/S05 routes; not connected to a live clinical cell.",
    "evidence": [
     "registers/reconciliation/module-evidence.json"
    ],
@@ -306,7 +306,7 @@
    "id": "M05-29",
    "title": "Negative tests for IDOR, forged identity, duplicate events and unsafe states",
    "status": "partial",
-   "rationale": "wrong author, wrong reviewer, self-review, self-cosign, missing capabilities, edits during review and after signing, amending an erroneous or unknown note and cross-patient writes are refused on PostgreSQL; forged identity at the HTTP boundary is not covered here",
+   "rationale": "wrong author, wrong reviewer, self-review, self-cosign, missing capabilities, edits during review and after signing, amending an erroneous or unknown note and cross-patient writes are refused on PostgreSQL; forged identity at the HTTP boundary is not covered here; Round 2: HTTP-level forged identity and scope, IDOR, replay and race tests for note commands (synthetic store).",
    "evidence": [
     "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
    ],
