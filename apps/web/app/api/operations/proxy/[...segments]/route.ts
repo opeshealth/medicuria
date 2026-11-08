@@ -51,6 +51,12 @@ const m21ExtItem=new RegExp("^M21/procurement/"+uuid+"/(?:quotations|conflict-de
 const m21ExtSupplier=new RegExp("^M21/procurement/suppliers/"+uuid+"/documents$");
 extraGet.push(m21ExtItem,m21ExtSupplier,/^M21\/procurement\/reports\/summary$/);
 extraPost.push(m21ExtItem,m21ExtSupplier);
+// M21 governance: minimum-quotation policy (governed configuration), RFQ comparison, supplier contracts, budget/supplier reports, fail-closed seam status. Seam dispatch is intentionally NOT proxied.
+const m21Policy=/^M21\/procurement\/policy$/;
+const m21Compare=new RegExp("^M21/procurement/"+uuid+"/quotation-comparison$");
+const m21Contracts=new RegExp("^M21/procurement/suppliers/"+uuid+"/contracts$");
+extraGet.push(m21Policy,m21Compare,m21Contracts,/^M21\/procurement\/reports\/(?:budget-commitments|supplier-performance)$/,/^M21\/procurement\/integrations\/status$/);
+extraPost.push(m21Policy,m21Contracts);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
