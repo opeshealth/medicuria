@@ -44,6 +44,15 @@ public final class ObservationActions {
         };
   return core.execute(scope,actor,cmd,"observation.write",action,canonical(in),s->apply(s,actor,cmd,action,in));
  }
+ public static final Set<String> SOURCE_TYPES=Set.of("DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED");
+ /** The typed source of a recorded source string, or UNTYPED for legacy free text. */
+ public static String sourceTypeOf(String source){
+  if(source==null)return "UNTYPED";
+  int colon=source.indexOf(':');String head=colon<0?source:source.substring(0,colon);
+  return SOURCE_TYPES.contains(head)?head:"UNTYPED";
+ }
+ private static boolean hasDevice(Observation o){return o.device!=null&&!o.device.isEmpty();}
+ public static String sourceType(Observation o){return sourceTypeOf(o.metadata.get("evidence-source"));}
  private static Observation mutable(State s,UUID id){var o=observation(s,id);
   require(o.status==Observation.Status.CAPTURED);return o;}
  private static void capture(State s,Actor a,UUID id,Map<String,String> in,String kind,UUID prior){
@@ -66,17 +75,24 @@ public final class ObservationActions {
    case "observation.capture_text" -> capture(s,a,id,in,"text",null);
    case "observation.capture_categorical" -> capture(s,a,id,in,"categorical",null);
    case "observation.attach_device" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
+      // provenance consistency: a manually entered or patient-reported value cannot also claim a device
+      String kind=sourceType(o);forbid(kind.equals("MANUAL_ENTRY")||kind.equals("PATIENT_REPORTED"));
       o.device=required(in,"device",128);}
    case "observation.record_context" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       o.context=required(in,"context",256);}
    case "observation.attach_source" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
-      o.metadata.put("evidence-source",required(in,"source",128));}
+      require(!o.metadata.containsKey("evidence-source")); // provenance is set once
+      String source=required(in,"source",128);
+      // typed source: DEVICE_VERIFIED, MANUAL_ENTRY or PATIENT_REPORTED (optionally ":detail"); other text stays an untyped legacy source
+      if(sourceTypeOf(source).equals("DEVICE_VERIFIED"))require(hasDevice(o));
+      o.metadata.put("evidence-source",source);}
    case "observation.add_metadata" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       String key=required(in,"key",64);forbid(key.equals("evidence-source")||key.startsWith("system:"));
       require(!o.metadata.containsKey(key));o.metadata.put(key,required(in,"metadata",512));}
    case "observation.remove_metadata" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
       String key=required(in,"key",64);forbid(key.equals("evidence-source"));require(o.metadata.remove(key)!=null);}
    case "observation.request_verification" -> {var o=mutable(s,id);require(o.author.equals(a.id()));
+      require(!sourceType(o).equals("DEVICE_VERIFIED")||hasDevice(o));
       o.status=Observation.Status.PENDING;}
    case "observation.verify" -> {var o=observation(s,id);require(o.status==Observation.Status.PENDING&&!o.author.equals(a.id()));
       a.require("observation.verify");o.verifier=a.id();o.status=Observation.Status.VERIFIED;}
