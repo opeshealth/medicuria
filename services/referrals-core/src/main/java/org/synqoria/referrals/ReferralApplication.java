@@ -68,11 +68,15 @@ public class ReferralApplication{
       audience==null||audience.isBlank())throw new IllegalStateException("m16_oidc_not_configured");
    JwtDecoder candidate=JwtDecoders.fromIssuerLocation(issuer);
    if(!(candidate instanceof NimbusJwtDecoder d))throw new IllegalStateException("m16_oidc_decoder_required");
+   d.setJwtValidator(validator(issuer,audience));
+   return d;
+  }
+  /** The exact production validation (issuer, expiry/not-before, audience); shared so tests exercise the real rules with real signatures. */
+  public static OAuth2TokenValidator<Jwt> validator(String issuer,String audience){
    OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
     ?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(
      new OAuth2Error("invalid_token","invalid_audience",null));
-   d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));
-   return d;
+   return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud);
   }
  }
  @RestControllerAdvice
