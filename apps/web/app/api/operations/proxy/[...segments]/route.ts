@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 
@@ -178,8 +179,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    return send("json_required",415);
   const hinted=Number(request.headers.get("content-length")||"0");
   if(hinted>32768)return send("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+ if(!read.ok)return send(read.status===413?"payload_too_large":"malformed_request",read.status);
+ body=read.text;
   try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("invalid_json",400);}
  }

@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 import {validSegments,policy,upstreamRoute,scopedQuery} from "../../../../../lib/beds/proxy-policy";
@@ -41,8 +42,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
    return fail("idempotency_key_required",422);
   const length=Number(request.headers.get("content-length")||"0");
   if(!Number.isFinite(length)||length>8192)return fail("payload_too_large",413);
-  body=await request.text();
-  if(body.length>8192)return fail("payload_too_large",413);
+  const read=await readBoundedBody(request,8192);
+ if(!read.ok)return fail(read.status===413?"payload_too_large":"malformed_request",read.status);
+ body=read.text;
   try{const x=JSON.parse(body);if(x===null||typeof x!=="object"||Array.isArray(x))throw Error();}
   catch{return fail("invalid_json",400);}
   headers["Idempotency-Key"]=key;headers["Content-Type"]="application/json";
