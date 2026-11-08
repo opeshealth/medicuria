@@ -1,0 +1,33 @@
+name: SYNQORIA M33 break-glass PostgreSQL
+on:
+  pull_request:
+    paths:
+      - services/identity/db/break_glass_v1.sql
+      - tests/break_glass_postgres.test.mjs
+      - .github/workflows/m33-break-glass-postgres.yml
+permissions:
+  contents: read
+jobs:
+  break-glass-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-never-use-production
+          POSTGRES_DB: synqoria_oidc_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d synqoria_oidc_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/break_glass_postgres.test.mjs
+        env:
+          SYNQORIA_POSTGRES_INTEGRATION: '1'
