@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:39:40+00:00",
-  "mainShaInspected": "e1898285d4a3a8debcfd5903ac143cebd5aae29e",
+  "generatedAtUtc": "2026-11-08T04:41:26+00:00",
+  "mainShaInspected": "c9658cb4473df1bd7b400e329b5815bf456a7635",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 5
+    "openPrs": 4
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 188,
       "title": "M23: safety recall / out-of-service holds (V030)",
-      "head": "a7795cb9909968f0c3a21e2e2672fff8b12f4efd",
+      "head": "afc9413ca9339ff1e589cc287565fe4545fd574e",
       "branch": "work/w9-m23-safety-holds-2026-11-08",
       "base": "main",
       "draft": false
@@ -237,7 +237,7 @@
     {
       "number": 205,
       "title": "M21 procurement: three-way match, budget commitment, GRN/invoice evidence (Worker 7)",
-      "head": "3de61c2a64c0123b4caf75e1f20a583c0a1c54c2",
+      "head": "4d29de64457953b8df8d0643fb43e42a70986448",
       "branch": "work/w7-m21-procurement-three-way-2026-11-08",
       "base": "main",
       "draft": false
@@ -245,7 +245,7 @@
     {
       "number": 211,
       "title": "M22 stores controls (V025) + M11 requirement-to-code map (docs)",
-      "head": "094a6dd8c35750eab78e0a8cb56de39e832eaf52",
+      "head": "c02242011296d95603ad5ba790f8be4731018e5e",
       "branch": "work/w8-m22-stores-controls-2026-11-08",
       "base": "main",
       "draft": false
@@ -253,16 +253,8 @@
     {
       "number": 214,
       "title": "M25: patient-transfer handover proofs, trip timeline, dispatch board panel, shift-feed contract, GPS fail-closed",
-      "head": "512d4c32a3d917ff4e4c3dd31992a6bb4e9117a2",
+      "head": "7b136e4b6b1736172520eb3f8880208abe9007f8",
       "branch": "work/w1c-m25-transfer-proofs-board-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 229,
-      "title": "ops web: extension slots for the shared operations proxy and workbench (no behaviour change)",
-      "head": "9977e7592b9cbf2e50ff357342fe89fa98403fac",
-      "branch": "work/ops-proxy-extension-slots-2026-11-08",
       "base": "main",
       "draft": false
     }
