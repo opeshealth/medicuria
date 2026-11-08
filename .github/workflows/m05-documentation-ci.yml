@@ -50,6 +50,7 @@ jobs:
             sleep 1
           done
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
+          docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_outbox_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
             docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
