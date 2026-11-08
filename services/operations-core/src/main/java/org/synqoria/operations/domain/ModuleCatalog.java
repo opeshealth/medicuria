@@ -79,7 +79,7 @@ public final class ModuleCatalog {
     proof("WORK_ASSIGNED","COMPLETE_WORK","WORK_COMPLETE_PENDING_VERIFICATION","m23:maintenance","biomed_inspection"),
     checkedProof("WORK_COMPLETE_PENDING_VERIFICATION","VERIFY_WORK","WORK_VERIFIED","m23:return","calibration_safe"))));
   add(all,new Module("M25","Transport & Ambulances","REQUESTED",screens("M25",5),
-   Set.of("TRIP","VEHICLE"),Set.of("title","vehicleRef","driverRef","originRef","destinationRef","requestPriority","description","handoverRef","plate","inspectionRef","capacity","vehicleType"),
+   Set.of("TRIP","VEHICLE"),Set.of("title","vehicleRef","driverRef","originRef","destinationRef","requestPriority","description","handoverRef","plate","inspectionRef","capacity","vehicleType","transferKind","consentRef","receivingFacilityRef"),
    List.of(proof("REQUESTED","ASSIGN","ASSIGNED","m25:assign","vehicle_driver_qualified"),
     proof("ASSIGNED","DISPATCH","DISPATCHED","m25:dispatch","vehicle_driver_qualified"),
     s("DISPATCHED","ARRIVE","ARRIVED","m25:arrive"),

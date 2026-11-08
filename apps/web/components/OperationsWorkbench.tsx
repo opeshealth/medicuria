@@ -37,6 +37,8 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("destinationRef","Destination facility/location"),D("requestPriority","Dispatch priority"),
   D("handoverRef","Approved handover reference"),D("plate","Vehicle registration"),
   D("inspectionRef","Vehicle safety certificate"),D("vehicleType","Ambulance / transport type"),
+  D("transferKind","PATIENT or NON_PATIENT (set at assignment; undeclared = PATIENT)"),D("consentRef","Patient transfer consent proof reference"),
+  D("receivingFacilityRef","Receiving facility acceptance proof reference"),
   D("capacity","Passenger capacity","number"),D("description","Route notes")]},
  M29:{recordTypes:["CONFIGURATION","SERVICE"],fields:[
   D("title","Department / service","text",true),D("locationRef","Location identifier"),
