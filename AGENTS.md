@@ -1,3 +1,8 @@
+# CURRENT OWNERSHIP OVERRIDE AFTER FULL PR CONSOLIDATION — 2026-11-08
+
+**Supersedes earlier owner rosters and checkpoint-based assignments in this file.** Canonical coordination: [Issue #151](https://github.com/exerateanalytical/synqoria/issues/151). All 5 remaining PRs #146/#147/#149/#150/#133 are merged into `main` at `24712bd86a1b6af6d6314b6b1686eb9e374a75fc` (refresh live main). **No mass module rebuilding**: complete only verified missing functionality from full architecture v2.1 and UIUX v1.1. Original Claude #1 pauses and hands off. **Newest Claude #2 owns source completion for 35 modules**: M01–M23 except M24 and M28, plus M25–M27, M29–M32, M34–M38 (excluding M33), totaling 35. **Codex owns only M24 and M28**. **ChatGPT integration lead owns M33, M39, M40 and P03/shared cross-module integration and PR merges.** For clarity, the exact machine-readable source of truth is `registers/production-completion-ownership-40-v1.json`. **14 UNKNOWN attribution modules M07–M15, M17–M20, M36 still need Issue #71 independent human review before any new high-risk implementation; source recovery and exhaustive requirements mapping are immediately authorized.** Never self-authorize clinical approvals, create duplicate domain source, manufacture issuer or provider, or report tests-only work as a finished production module.
+
+---
 # MANDATORY CURRENT EXECUTION OVERRIDE — COMPLETE PRODUCTION FUNCTIONALITY (2026-11-08)
 
 **Before any task, read GitHub Issue [#135](https://github.com/exerateanalytical/synqoria/issues/135) in full.** This all-agent mandate supersedes any earlier issue text suggesting that 30 checkpoints, 600 checkpoint dossiers, route stubs, test-only PRs, UI shells, isolated source contributions, or CI success alone are full module delivery.
