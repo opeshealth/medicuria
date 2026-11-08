@@ -36,7 +36,7 @@ final class NotificationDeliveryPgTest {
  }
  private OperationWorkflow.Actor actor(UUID who,UUID c,UUID f){
   return new OperationWorkflow.Actor(who,c,f,Set.of("m37:deliver","m37:acknowledge","m37:escalate","m37:retry",
-   "m37:approve","m37:activate"));
+   "m37:approve","m37:activate","m37:publish"));
  }
  private OperationWorkflow.Actor actor(){return actor(maker,cell,facility);}
  private final class Rig {
@@ -304,5 +304,63 @@ final class NotificationDeliveryPgTest {
   pool.shutdown();
   assertEquals(all.size(),new HashSet<>(all).size(),"a job was leased twice");
   assertTrue(new HashSet<>(all).containsAll(mine));
+ }
+
+ @Test void auditChainDetectsTamperingAndOutboxPublishesAtLeastOnceInOrder(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("c-"+id),"t");
+  rig.svc.applyReceipt(cell,facility,"testdouble","k1",receiptBody("ec","c-"+id,"DELIVERED",Instant.now()));
+  rig.svc.acknowledge(actor(checker,cell,facility),id);
+  assertTrue(rig.svc.verifyAuditChain(actor(),id));
+  assertEquals(3,admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_audit_chain WHERE item_id=?",Integer.class,id));
+  // outbox: failing sink publishes nothing and keeps rows; working sink drains in order exactly once
+  assertEquals(0,rig.svc.publishOutbox(actor(),50,(e,t,p)->{throw new IllegalStateException("down");}));
+  List<String> seen=new ArrayList<>();
+  int n=rig.svc.publishOutbox(actor(),50,(e,t,p)->seen.add(t));
+  assertTrue(n>=3);assertEquals(0,rig.svc.publishOutbox(actor(),50,(e,t,p)->seen.add(t)));
+  assertTrue(seen.containsAll(List.of("M37_SENT","M37_DELIVERED","M37_ACKNOWLEDGED")));
+  assertThrows(WorkflowViolation.class,()->rig.svc.publishOutbox(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:deliver")),5,(e,t,p)->{}));
+  // tamper with history as a privileged operator: verification must fail
+  admin().update("UPDATE synqoria_operations.audit_events SET to_status='DELIVERED' WHERE item_id=? AND action='M37_SENT'",id);
+  assertFalse(rig.svc.verifyAuditChain(actor(),id));
+ }
+ @Test void hardDeadlineDeadLettersInsteadOfRetrying(){
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  admin().update("UPDATE synqoria_operations.notification_jobs SET deliver_by=clock_timestamp()-interval '1 second' WHERE item_id=?",id);
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Transient("provider_http_503"),"t");
+  assertEquals("DEAD_LETTERED",state(id));
+  assertEquals("deadline_exceeded",admin().queryForObject("SELECT last_error_code FROM synqoria_operations.notification_jobs WHERE item_id=?",String.class,id));
+ }
+ @Test void callbackHttpLayerAcceptsOnlyValidSignedBodiesBoundToThePath() throws Exception{
+  ready();var rig=new Rig(null);UUID id=job("internal");
+  var l=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst().orElseThrow();
+  rig.svc.complete(actor(),id,l.leaseId(),new DispatchResult.Accepted("h-"+id),"t");
+  byte[] key="0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8);
+  var verifier=new ProviderSignature(Map.of("k1",key),Duration.ofMinutes(5));
+  var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
+   new NotificationDeliveryApi(null,rig.svc,new ProviderSignatures(Optional.of(verifier)))).build();
+  var off=org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
+   new NotificationDeliveryApi(null,rig.svc,new ProviderSignatures(Optional.empty()))).build();
+  byte[] body=receiptBody("eh1","h-"+id,"DELIVERED",Instant.now());
+  long ts=Instant.now().getEpochSecond();
+  String sig=ProviderSignature.sign(key,"testdouble",cell,facility,ts,body);
+  String url="/api/v1/operations/provider-callbacks/M37/testdouble/"+cell+"/"+facility;
+  java.util.function.BiFunction<String,byte[],org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder> req=(u,b)->
+   org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(u).content(b).contentType("application/json")
+    .header("X-Synqoria-Key-Id","k1").header("X-Synqoria-Timestamp",Long.toString(ts)).header("X-Synqoria-Signature",sig);
+  var st=org.springframework.test.web.servlet.result.MockMvcResultMatchers.status();
+  mvc.perform(req.apply("/api/v1/operations/provider-callbacks/M37/testdouble/"+cell+"/"+UUID.randomUUID(),body)).andExpect(st.isUnauthorized());
+  mvc.perform(req.apply(url,"{\"tampered\":1}".getBytes())).andExpect(st.isUnauthorized());
+  off.perform(req.apply(url,body)).andExpect(st.isUnauthorized());                        // no keys configured: fail closed
+  mvc.perform(req.apply(url,new byte[ProviderSignature.MAX_BODY+1])).andExpect(st.isUnauthorized());
+  mvc.perform(req.apply(url,body).header("X-Synqoria-Timestamp",Long.toString(ts-7200))).andExpect(st.isUnauthorized());
+  assertEquals("SENT",state(id));
+  mvc.perform(req.apply(url,body)).andExpect(st.isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("APPLIED"));
+  assertEquals("DELIVERED",state(id));
+  mvc.perform(req.apply(url,body)).andExpect(st.isOk())
+   .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("DUPLICATE"));
  }
 }

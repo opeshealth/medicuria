@@ -80,6 +80,55 @@ public final class NotificationDeliveryService {
    "event_version,payload) VALUES(?,?,?,?,'M37',?,?,?::jsonb)",event,a.cell(),a.facility(),item,action,version,
    json.writeValueAsString(Map.of("itemId",item.toString(),"module","M37","state",to,"code",code==null?"":code,
     "traceId",traceId)));
+  // Tamper-evident chain; the caller holds the job row lock, so seq cannot race.
+  var last=jdbc.queryForList("SELECT seq,event_hash FROM synqoria_operations.notification_audit_chain WHERE cell_id=? AND facility_id=? "+
+   "AND item_id=? ORDER BY seq DESC LIMIT 1",a.cell(),a.facility(),item);
+  int seq=last.isEmpty()?1:((Number)last.getFirst().get("seq")).intValue()+1;
+  String prev=last.isEmpty()?"0".repeat(64):(String)last.getFirst().get("event_hash");
+  jdbc.update("INSERT INTO synqoria_operations.notification_audit_chain(cell_id,facility_id,item_id,seq,event_id,prev_hash,event_hash) "+
+   "VALUES(?,?,?,?,?,?,?)",a.cell(),a.facility(),item,seq,event,prev,sha(prev+"|"+event+"|"+action+"|"+from+"|"+to+"|"+(code==null?"":code)));
+ }
+ /** Recomputes the chain; false means a link was altered, removed or reordered. */
+ public boolean verifyAuditChain(OperationWorkflow.Actor a,UUID item){
+  a.require("m37:deliver");
+  return store.scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT c.seq,c.event_id,c.prev_hash,c.event_hash,e.action,e.from_status,e.to_status FROM "+
+    "synqoria_operations.notification_audit_chain c JOIN synqoria_operations.audit_events e ON e.cell_id=c.cell_id AND "+
+    "e.facility_id=c.facility_id AND e.event_id=c.event_id WHERE c.cell_id=? AND c.facility_id=? AND c.item_id=? ORDER BY c.seq",
+    a.cell(),a.facility(),item);
+   String prev="0".repeat(64);int n=1;
+   for(var r:rows){
+    if(((Number)r.get("seq")).intValue()!=n++||!prev.equals(r.get("prev_hash")))return false;
+    // the code is bound inside the hash via the outbox payload, so recompute from the stored outbox code
+    String code=jdbc.queryForObject("SELECT COALESCE(payload->>'code','') FROM synqoria_operations.outbox WHERE cell_id=? AND facility_id=? AND event_id=?",
+     String.class,a.cell(),a.facility(),r.get("event_id"));
+    String h=sha(prev+"|"+r.get("event_id")+"|"+r.get("action")+"|"+r.get("from_status")+"|"+r.get("to_status")+"|"+code);
+    if(!h.equals(r.get("event_hash")))return false;
+    prev=h;
+   }
+   return !rows.isEmpty();
+  });
+ }
+ // ---------------------------------------------------------------- outbox publisher (at-least-once)
+ public interface OutboxSink{void publish(UUID eventId,String eventType,String payloadJson);}
+ /** Publishes unpublished M37 events in order; a sink failure stops the batch and leaves the rest for redelivery. */
+ public int publishOutbox(OperationWorkflow.Actor a,int max,OutboxSink sink){
+  a.require("m37:publish");bounded(max);
+  return store.scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT event_id,event_type,payload::text AS payload FROM synqoria_operations.outbox "+
+    "WHERE cell_id=? AND facility_id=? AND module_id='M37' AND published_at IS NULL ORDER BY created_at,event_id LIMIT ? "+
+    "FOR UPDATE SKIP LOCKED",a.cell(),a.facility(),max);
+   int done=0;
+   for(var r:rows){
+    UUID id=(UUID)r.get("event_id");
+    try{sink.publish(id,(String)r.get("event_type"),(String)r.get("payload"));}
+    catch(RuntimeException e){LOG.warn("m37.outbox sink_failed event={}",id);break;}
+    jdbc.update("UPDATE synqoria_operations.outbox SET published_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND event_id=?",
+     a.cell(),a.facility(),id);
+    done++;
+   }
+   return done;
+  });
  }
  private void syncItem(OperationWorkflow.Actor a,UUID item,String state){
   if(jdbc.update("UPDATE synqoria_operations.items SET status=?,version=version+1,last_actor=?,"+
@@ -147,7 +196,10 @@ public final class NotificationDeliveryService {
   });
  }
  private void failTransient(OperationWorkflow.Actor a,Job j,String code,String trace,Instant now){
-  if(j.attempts()>=j.max())move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","retries_exhausted:"+code,"TRANSIENT",null,trace);
+  Boolean late=jdbc.queryForObject("SELECT COALESCE(deliver_by<clock_timestamp(),false) FROM synqoria_operations.notification_jobs "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=?",Boolean.class,a.cell(),a.facility(),j.item());
+  if(Boolean.TRUE.equals(late))move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","deadline_exceeded","TRANSIENT",null,trace);
+  else if(j.attempts()>=j.max())move(a,j,"DEAD_LETTERED","M37_DEAD_LETTER","retries_exhausted:"+code,"TRANSIENT",null,trace);
   else move(a,j,"RETRYING","M37_RETRY",code,"TRANSIENT",now.plus(retry.delayAfter(j.attempts())),trace);
  }
  private void writeAttempt(OperationWorkflow.Actor a,Job j,UUID lease,String outcome,String code,String providerRef,String trace){

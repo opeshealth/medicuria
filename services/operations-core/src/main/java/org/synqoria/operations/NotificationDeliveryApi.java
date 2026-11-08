@@ -69,8 +69,12 @@ public final class NotificationDeliveryApi {
  public ResponseEntity<Map<String,String>> callback(@PathVariable String provider,@PathVariable UUID cell,
   @PathVariable UUID facility,@RequestHeader(value="X-Synqoria-Key-Id",required=false)String keyId,
   @RequestHeader(value="X-Synqoria-Timestamp",required=false)String timestamp,
-  @RequestHeader(value="X-Synqoria-Signature",required=false)String sig,@RequestBody byte[] body){
+  @RequestHeader(value="X-Synqoria-Signature",required=false)String sig,jakarta.servlet.http.HttpServletRequest request){
   try{
+   if(request.getContentLengthLong()>ProviderSignature.MAX_BODY)throw new WorkflowViolation("callback_rejected");
+   byte[] body;
+   try{body=request.getInputStream().readNBytes(ProviderSignature.MAX_BODY+1);}
+   catch(java.io.IOException e){throw new WorkflowViolation("callback_rejected");}
    if(signature.value().isEmpty()||!provider.matches("[a-z0-9_-]{1,40}"))throw new WorkflowViolation("callback_rejected");
    signature.value().get().verify(provider,cell,facility,keyId,timestamp,sig,body,Instant.now());
    var status=service.applyReceipt(cell,facility,provider,keyId,body);
