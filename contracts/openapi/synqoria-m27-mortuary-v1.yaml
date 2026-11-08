@@ -202,6 +202,34 @@ paths:
               schema: {type: array, items: {$ref: '#/components/schemas/AuditView'}}
         '403': {$ref: '#/components/responses/Denied'}
         '404': {$ref: '#/components/responses/Missing'}
+  /M27/decedents/{decedentRef}/mortality-reference:
+    parameters:
+      - name: decedentRef
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Mortuary cases]
+      operationId: getMortalityReference
+      summary: Read-only mortuary reference for a decedent (consumed by M01)
+      description: |
+        Requires m27:mortality_reference, a separate permission from every other M27
+        action and from adt:outcome:confirm-death. Reports only that M27 holds a case for
+        the pseudonymous decedent reference, its workflow state and whether the independently
+        issued death and identity proofs are still current. It is NOT a death confirmation and
+        carries no cause, narrative or identity detail. Fail closed: unknown reference, other
+        facility or no case returns 404; a revoked or expired proof is reported false, never inferred.
+      x-synqoria-permission: m27:mortality_reference
+      responses:
+        '200':
+          description: Scoped mortality reference
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MortalityReferenceView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '404': {$ref: '#/components/responses/Missing'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     facilityStaffJwt:
@@ -333,6 +361,19 @@ components:
         toState: {type: string}
         actorId: {type: string, format: uuid}
         occurredAt: {type: string, format: date-time}
+    MortalityReferenceView:
+      type: object
+      additionalProperties: false
+      required: [decedentRef, caseId, state, version, receivedAt, deathProofCurrent, identityProofCurrent]
+      properties:
+        decedentRef: {type: string, format: uuid}
+        caseId: {type: string, format: uuid}
+        state: {type: string, enum: [RECEIVED, IDENTIFIED, STORED, RELEASE_REVIEWED, RELEASE_AUTHORIZED, RELEASED]}
+        version: {type: integer, minimum: 1}
+        receivedAt: {type: string, format: date-time}
+        releasedAt: {type: [string, 'null'], format: date-time}
+        deathProofCurrent: {type: boolean}
+        identityProofCurrent: {type: boolean}
     Error:
       type: object
       required: [error]

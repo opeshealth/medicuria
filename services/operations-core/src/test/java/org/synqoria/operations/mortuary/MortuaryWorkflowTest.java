@@ -50,6 +50,8 @@ final class MortuaryWorkflowTest {
   assertThrows(WorkflowViolation.class,()->MortuaryWorkflow.requireIndependentApprovers(A,C,A));
   assertThrows(WorkflowViolation.class,()->MortuaryWorkflow.requireIndependentApprovers(B,A,A));
   assertDoesNotThrow(()->MortuaryWorkflow.requireIndependentApprovers(B,C,A));
-  assertEquals(10,MortuaryWorkflow.permissions().size());
+  assertEquals(11,MortuaryWorkflow.permissions().size());
+  assertTrue(MortuaryWorkflow.permissions().contains("m27:mortality_reference"));
+  assertFalse(MortuaryWorkflow.permissions().contains("adt:outcome:confirm-death"));
  }
 }
