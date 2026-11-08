@@ -216,7 +216,7 @@ final class NotificationDeliveryPgTest {
   assertTrue(sent.isEmpty());
   rig.svc.putSettings(actor(),true,false,true,false,"en",30,15,0);
   UUID noConsent=job(cell,facility,"sms","nobody-"+UUID.randomUUID(),"tpl-ops");
-  String optedOut="out-"+UUID.randomUUID(),consented="in-"+UUID.randomUUID(),restricted="rs-"+UUID.randomUUID();
+  String optedOut="staff:"+UUID.randomUUID(),consented="in-"+UUID.randomUUID(),restricted="rs-"+UUID.randomUUID();
   rig.svc.setPreference(actor(),optedOut,"sms",false,false,"ops-alerts","en");
   rig.svc.setPreference(actor(),consented,"sms",true,false,"ops-alerts","en");
   rig.svc.setPreference(actor(),restricted,"sms",true,false,"ops-alerts","en");
@@ -447,7 +447,8 @@ final class NotificationDeliveryPgTest {
   String[] ch={"sms","sms","sms","sms","sms","sms","sms","sms","sms"};
   UUID[] ids=new UUID[refs.length];
   for(int i=0;i<refs.length;i++){
-   rig.svc.setPreference(actor(),refs[i],ch[i],true,false,"ops-alerts","en");
+   admin().update("INSERT INTO synqoria_operations.notification_preferences(cell_id,facility_id,recipient_ref,channel,opted_in,allow_restricted,consent_scope,locale,updated_by) "+
+    "VALUES(?,?,?,?,true,false,'ops-alerts','en',?)",cell,facility,refs[i],ch[i],maker);   // legacy rows written before write-time validation: dispatch must still refuse
    ids[i]=job(cell,facility,ch[i],refs[i],"tpl-ops");
   }
   rig.svc.dispatchBatch(actor(),25);
@@ -468,7 +469,8 @@ final class NotificationDeliveryPgTest {
   admin().update("INSERT INTO synqoria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,revision,updated_by) "+
    "VALUES(?,?,true,true,true,true,'en',15,15,1,?) ON CONFLICT(cell_id,facility_id) DO UPDATE SET sms_enabled=true",cell,facility,maker);
   String ref="patient:p-"+UUID.randomUUID();
-  denyAll.svc.setPreference(actor(),ref,"sms",true,false,"ops-alerts","en");
+  admin().update("INSERT INTO synqoria_operations.notification_preferences(cell_id,facility_id,recipient_ref,channel,opted_in,allow_restricted,consent_scope,locale,updated_by) "+
+   "VALUES(?,?,?,'sms',true,false,'ops-alerts','en',?)",cell,facility,ref,maker);
   UUID p=job(cell,facility,"sms",ref,"tpl-ops");
   denyAll.svc.dispatchBatch(actor(),10);
   assertEquals("patient_contact_unavailable",errCode(p));
@@ -476,6 +478,53 @@ final class NotificationDeliveryPgTest {
   // a resolver that throws must also fail closed
   var boom=new RecipientDirectory.Scoped(admin(),(sc,r,c)->{throw new IllegalStateException("m01 down");});
   assertEquals("patient_contact_unavailable",boom.refusal(actor(),"patient:x","sms").orElseThrow());
+ }
+
+
+ private String prefCode(Rig rig,String ref,String channel,boolean optedIn){
+  try{rig.svc.setPreference(actor(),ref,channel,optedIn,false,"ops-alerts","en");return "OK";}
+  catch(WorkflowViolation e){return e.getMessage();}
+ }
+ private int prefRows(String ref){return admin().queryForObject("SELECT count(*) FROM synqoria_operations.notification_preferences WHERE cell_id=? AND facility_id=? AND recipient_ref=?",Integer.class,cell,facility,ref);}
+ @Test void preferenceWritesValidateTheRecipientAgainstTheDirectoryAndPersistNothingOnRefusal(){
+  ready();
+  var rig=new Rig(null,j->new RecipientDirectory.Scoped(j,(sc,ref,ch)->"ok-contact".equals(ref)&&sc.cell().equals(cell)&&"sms".equals(ch)));
+  UUID rostered=UUID.randomUUID(),expired=UUID.randomUUID(),inactive=UUID.randomUUID(),otherFacility=UUID.randomUUID(),unknown=UUID.randomUUID();
+  roster(cell,facility,rostered,true,Instant.now().plusSeconds(3600));
+  roster(cell,facility,expired,true,Instant.now().minusSeconds(60));
+  roster(cell,facility,inactive,false,Instant.now().plusSeconds(3600));
+  roster(cell,UUID.randomUUID(),otherFacility,true,Instant.now().plusSeconds(3600));
+  assertEquals("OK",prefCode(rig,"staff:"+rostered,"sms",true));assertEquals(1,prefRows("staff:"+rostered));
+  for(UUID bad:List.of(expired,inactive,otherFacility,unknown)){
+   assertEquals("recipient_not_rostered",prefCode(rig,"staff:"+bad,"email",true));assertEquals(0,prefRows("staff:"+bad));
+  }
+  assertEquals("recipient_unresolved",prefCode(rig,"staff:not-a-uuid","sms",true));
+  assertEquals("recipient_unresolved",prefCode(rig,"free-text-recipient","sms",true));
+  assertEquals("recipient_unresolved",prefCode(rig,"patient:","sms",true));
+  assertEquals("OK",prefCode(rig,"patient:ok-contact","sms",true));
+  assertEquals("patient_contact_unavailable",prefCode(rig,"patient:ok-contact","email",true));   // resolver says channel unreachable
+  assertEquals("patient_contact_unavailable",prefCode(rig,"patient:unknown","sms",true));
+  assertEquals(0,prefRows("patient:unknown"));
+  // the internal channel is unchanged: opaque references are still accepted
+  String internalRef=UUID.randomUUID().toString();
+  assertEquals("OK",prefCode(rig,internalRef,"internal",true));assertEquals(1,prefRows(internalRef));
+  // opt-out is recordable without a directory hit (it only restricts delivery) but must still be a well-formed reference
+  assertEquals("OK",prefCode(rig,"patient:unknown","sms",false));assertEquals(1,prefRows("patient:unknown"));
+  assertEquals("OK",prefCode(rig,"staff:"+unknown,"sms",false));
+  assertEquals("recipient_unresolved",prefCode(rig,"free-text-recipient","sms",false));assertEquals(0,prefRows("free-text-recipient"));
+ }
+ @Test void defaultFailClosedPatientResolverRejectsPatientOptInsButStillAllowsStaffAndInternal(){
+  ready();
+  var deny=new Rig(null,j->new RecipientDirectory.Scoped(j,RecipientDirectory.PatientContactResolver.FAIL_CLOSED));
+  String p="patient:p-"+UUID.randomUUID();
+  assertEquals("patient_contact_unavailable",prefCode(deny,p,"sms",true));assertEquals(0,prefRows(p));
+  var boom=new Rig(null,j->new RecipientDirectory.Scoped(j,(sc,r,c)->{throw new IllegalStateException("m01 down");}));
+  assertEquals("patient_contact_unavailable",prefCode(boom,p,"sms",true));assertEquals(0,prefRows(p));
+  UUID staff=UUID.randomUUID();roster(cell,facility,staff,true,Instant.now().plusSeconds(3600));
+  assertEquals("OK",prefCode(deny,"staff:"+staff,"push",true));
+  var fc=new Rig(null,j->RecipientDirectory.FAIL_CLOSED);
+  assertEquals("recipient_unresolved",prefCode(fc,"staff:"+staff,"push",true));
+  assertEquals("OK",prefCode(fc,"internal-ref-"+UUID.randomUUID(),"internal",true));
  }
 
  @Test void digitHeavyItemReferenceIsNotMistakenForAnIdentifierOnExternalChannels(){

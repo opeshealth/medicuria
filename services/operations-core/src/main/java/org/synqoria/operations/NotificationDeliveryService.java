@@ -481,12 +481,27 @@ public final class NotificationDeliveryService {
   if(recipient==null||recipient.isBlank()||recipient.length()>160||scope==null||scope.isBlank()||scope.length()>80||
      !Set.of("internal","email","sms","push").contains(channel)||!Set.of("en","fr").contains(locale))
    throw new WorkflowViolation("invalid_preference");
-  store.scoped(a,()->jdbc.update("INSERT INTO synqoria_operations.notification_preferences(cell_id,facility_id,recipient_ref,"+
+  // External channels: a consent row may only be written for a recipient this hospital can actually reach.
+  // Opt-in is checked against the RecipientDirectory (staff roster / fail-closed M01 patient resolver) inside the scoped
+  // transaction; an opt-out is always recordable (it only restricts delivery) but must still be a well-formed reference.
+  final boolean external=!"internal".equals(channel);
+  if(external&&!optedIn&&!wellFormedRecipient(recipient))throw new WorkflowViolation("recipient_unresolved");
+  store.scoped(a,()->{
+   if(external&&optedIn){
+    var denied=directory.refusal(a,recipient,channel);
+    if(denied.isPresent())throw new WorkflowViolation(denied.get());
+   }
+   return jdbc.update("INSERT INTO synqoria_operations.notification_preferences(cell_id,facility_id,recipient_ref,"+
    "channel,opted_in,allow_restricted,consent_scope,locale,updated_by) VALUES(?,?,?,?,?,?,?,?,?) "+
    "ON CONFLICT(cell_id,facility_id,recipient_ref,channel) DO UPDATE SET opted_in=EXCLUDED.opted_in,"+
    "allow_restricted=EXCLUDED.allow_restricted,consent_scope=EXCLUDED.consent_scope,locale=EXCLUDED.locale,"+
    "updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()",a.cell(),a.facility(),recipient,channel,optedIn,
-   optedIn&&allowRestricted,scope,locale,a.actor()));
+   optedIn&&allowRestricted,scope,locale,a.actor());
+  });
+ }
+ private static boolean wellFormedRecipient(String ref){
+  if(ref.startsWith("staff:")){try{UUID.fromString(ref.substring(6));return true;}catch(IllegalArgumentException e){return false;}}
+  return ref.startsWith("patient:")&&ref.length()>8&&!ref.substring(8).isBlank();
  }
  public int registerTemplate(OperationWorkflow.Actor a,String ref,String locale,String body){
   a.require("m37:approve");
