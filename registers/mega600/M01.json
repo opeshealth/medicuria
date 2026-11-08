@@ -273,7 +273,7 @@
    "id": "M01-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "M01-S04 (demographic correction with lineage), S05 (duplicate review: propose merge and verify identity) and S06 (merge decision) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (registry proxy) with EN/FR, labelled controls, live regions and fresh command ids; the BFF policy and client are covered by node tests and type-checked. S01 search, S02 registration form and S03 profile are not wired to the new endpoints, there is no duplicate-candidate queue yet, and no browser run was made",
+   "rationale": "M01-S04 (demographic correction with lineage), S05 (duplicate review: propose merge and verify identity) and S06 (merge decision) now render live workstations through an authenticated, CSRF-protected, origin-pinned BFF (registry proxy) with EN/FR, labelled controls, live regions and fresh command ids; the BFF policy and client are covered by node tests and type-checked. M01-S02 now renders the provisional registration form (unknown name or birth date sent as null, duplicate-review confirmation required) through the same BFF; S01 search and S03 profile keep their earlier read-only workspaces and are not wired to the new endpoints, there is no duplicate-candidate queue yet, and no browser run was made",
    "evidence": [
     "apps/web/components/registry/RegistryWorkbench.tsx",
     "apps/web/components/beds/BedBoard.tsx",
@@ -281,7 +281,7 @@
     "apps/web/lib/registry/proxy-policy.ts",
     "apps/web/app/api/registry/proxy/[...segments]/route.ts"
    ],
-   "remaining": "S01-S03 wiring, duplicate-candidate queue, browser verification"
+   "remaining": "S01/S03 wiring to the new endpoints, duplicate-candidate queue, browser verification"
   },
   {
    "id": "M01-27",
