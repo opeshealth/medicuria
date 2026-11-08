@@ -62,4 +62,11 @@ final class MaintenanceGuards {
    "AND next_due_at>clock_timestamp()",Long.class,asset.cell(),asset.facility(),asset.id());
   if(current==null||current<1)throw new WorkflowViolation("calibration_expired_or_missing");
  }
+
+ /** A recall or out-of-service hold that has not been released by a second person blocks any move toward ACTIVE (fail closed). */
+ static void requireNoActiveHold(JdbcTemplate jdbc,OperationWorkflow.Item asset){
+  Long holds=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.pm_safety_holds WHERE cell_id=? AND facility_id=? AND asset_ref=? AND released_at IS NULL",
+   Long.class,asset.cell(),asset.facility(),asset.id());
+  if(holds==null||holds>0)throw new WorkflowViolation("asset_under_safety_hold");
+ }
 }

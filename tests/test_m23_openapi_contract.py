@@ -28,8 +28,8 @@ for path, ops in spec["paths"].items():
             doc.add((verb, re.sub(r"\{\w+\}", "{}", path)))
 if code != doc:
     errors.append(f"route mismatch: only in code {sorted(code - doc)}, only in contract {sorted(doc - code)}")
-if len(doc) != 22:
-    errors.append(f"expected 22 operations, found {len(doc)}")
+if len(doc) != 25:
+    errors.append(f"expected 25 operations, found {len(doc)}")
 
 # 2. permission vocabulary: contract == permissions enforced in Java ---------------------------------
 enforced = set(re.findall(r'a\.require\("(m23:[a-z_]+)"\)', svc)) | set(re.findall(r'a\.permissions\(\)\.contains\("(m23:[a-z_]+)"\)', svc))

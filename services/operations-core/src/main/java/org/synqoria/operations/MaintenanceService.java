@@ -627,4 +627,56 @@ public final class MaintenanceService {
    "AND i.created_by::text<>? AND i.last_actor::text<>? AND coalesce(m.technician_ref,'')<>? ORDER BY m.due_at,i.id LIMIT ?",
    a.cell(),a.facility(),me,me,me,limit).stream().map(MaintenanceService::clean).toList());
  }
+
+ // ---------------------------------------------------------------- safety recall / out-of-service holds (V030)
+ public record HoldRequest(String kind,String noticeRef,String reasonCode,UUID commandId){}
+ public record HoldReleaseRequest(String releaseRef,UUID commandId){}
+ private static final Set<String> HOLD_KINDS=Set.of("SAFETY_RECALL","OUT_OF_SERVICE_HOLD");
+ private static final Set<String> HOLD_REASONS=Set.of("MANUFACTURER_RECALL","REGULATOR_NOTICE","INTERNAL_SAFETY_CONCERN","FAILED_SAFETY_TEST","SUSPECTED_FAULT");
+ /**
+  * Places a safety hold on an asset. The notice reference is a typed pointer (never an attestation). The hold does not move the asset
+  * through the work-order state machine; it only blocks ACTIVATE / RETURN_TO_SERVICE until a different person releases it.
+  */
+ public Map<String,Object> placeHold(OperationWorkflow.Actor a,UUID assetId,HoldRequest r){
+  a.require("m23:hold_place");need(assetId);
+  if(r.kind()==null||!HOLD_KINDS.contains(r.kind()))throw new WorkflowViolation("invalid_hold_kind");
+  if(r.reasonCode()==null||!HOLD_REASONS.contains(r.reasonCode()))throw new WorkflowViolation("invalid_hold_reason");
+  String notice=MaintenanceRules.requireRef(r.noticeRef());
+  return store.scoped(a,()->command(a,r.commandId(),"HOLD|"+assetId+"|"+r.kind()+"|"+r.reasonCode()+"|"+notice,()->{
+   Asset asset=asset(a,assetId,true);
+   if("RETIRED".equals(asset.status()))throw new WorkflowViolation("asset_retired");
+   UUID id=UUID.randomUUID();
+   try{jdbc.update("INSERT INTO synqoria_operations.pm_safety_holds(hold_id,cell_id,facility_id,asset_ref,kind,reason_code,notice_ref,placed_by) VALUES(?,?,?,?,?,?,?,?)",
+     id,a.cell(),a.facility(),assetId,r.kind(),r.reasonCode(),notice,a.actor());}
+   catch(DataIntegrityViolationException e){throw new WorkflowViolation("hold_already_active");}
+   audit(a,asset,"PM_HOLD_PLACED",r.commandId(),Map.of("holdId",id.toString(),"kind",r.kind(),"reasonCode",r.reasonCode()));
+   return Map.of("holdId",id.toString(),"state","ACTIVE");
+  }));
+ }
+ /** Maker-checker release: the releaser must hold m23:hold_release and must not be the person who placed the hold. */
+ public Map<String,Object> releaseHold(OperationWorkflow.Actor a,UUID holdId,HoldReleaseRequest r){
+  a.require("m23:hold_release");need(holdId);
+  String ref=MaintenanceRules.requireRef(r.releaseRef());
+  return store.scoped(a,()->command(a,r.commandId(),"HOLD_RELEASE|"+holdId+"|"+ref,()->{
+   List<Map<String,Object>> rows=jdbc.queryForList("SELECT asset_ref,placed_by,released_at FROM synqoria_operations.pm_safety_holds WHERE cell_id=? AND facility_id=? AND hold_id=? FOR UPDATE",
+    a.cell(),a.facility(),holdId);
+   if(rows.size()!=1)throw new WorkflowViolation("not_found");
+   Map<String,Object> row=rows.getFirst();
+   if(row.get("released_at")!=null)throw new WorkflowViolation("hold_already_released");
+   if(a.actor().equals(row.get("placed_by")))throw new WorkflowViolation("releaser_must_differ_from_placer");
+   Asset asset=asset(a,(UUID)row.get("asset_ref"),true);
+   jdbc.update("UPDATE synqoria_operations.pm_safety_holds SET released_by=?,released_at=clock_timestamp(),release_ref=? WHERE cell_id=? AND facility_id=? AND hold_id=?",
+    a.actor(),ref,a.cell(),a.facility(),holdId);
+   audit(a,asset,"PM_HOLD_RELEASED",r.commandId(),Map.of("holdId",holdId.toString()));
+   return Map.of("holdId",holdId.toString(),"state","RELEASED");
+  }));
+ }
+ /** Holds for the caller's facility; staff identities are shown only with m23:audit_read. */
+ public List<Map<String,Object>> holds(OperationWorkflow.Actor a,boolean activeOnly,int limit){
+  a.require("m23:read");limit(limit,200);
+  boolean identities=a.permissions().contains("m23:audit_read");
+  return store.scoped(a,()->jdbc.queryForList("SELECT hold_id,asset_ref,kind,reason_code,notice_ref,placed_at,released_at,(released_at IS NULL) AS active"+(identities?",placed_by,released_by":"")+
+   " FROM synqoria_operations.pm_safety_holds WHERE cell_id=? AND facility_id=?"+(activeOnly?" AND released_at IS NULL":"")+" ORDER BY placed_at DESC,hold_id LIMIT ?",
+   a.cell(),a.facility(),limit).stream().map(MaintenanceService::clean).toList());
+ }
 }

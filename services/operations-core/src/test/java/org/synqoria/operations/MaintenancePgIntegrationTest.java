@@ -457,9 +457,9 @@ final class MaintenancePgIntegrationTest {
   var otherFacility=new OperationWorkflow.Actor(UUID.randomUUID(),CELL,UUID.randomUUID(),Set.of("m23:read"));
   assertTrue(m.plans(otherFacility,10).isEmpty());
   var raw=new JdbcTemplate(runtimeDs);
-  for(String table:List.of("pm_policy_versions","pm_plans","pm_plan_versions","pm_occurrences","pm_calibrations","pm_service_references","pm_cost_references","pm_escalations","pm_planner_state","pm_commands","pm_parts_usage"))
+  for(String table:List.of("pm_policy_versions","pm_plans","pm_plan_versions","pm_occurrences","pm_calibrations","pm_service_references","pm_cost_references","pm_escalations","pm_planner_state","pm_commands","pm_parts_usage","pm_safety_holds"))
    assertEquals(0L,raw.queryForObject("SELECT count(*) FROM synqoria_operations."+table,Long.class),table+" must be invisible without a cell/facility scope");
-  assertEquals(11L,count("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\\_%' AND c.relrowsecurity AND c.relforcerowsecurity"));
+  assertEquals(12L,count("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\\_%' AND c.relrowsecurity AND c.relforcerowsecurity"));
  }
  // ------------------------------------------------------------------ review findings (Codex, PR #73): paging, starvation, audit coverage, plan calibration interval
  @Test void everyApprovedPlanIsProcessedEvenBeyondOnePageAndEveryOverdueOccurrenceIsEscalated(){
@@ -569,5 +569,37 @@ final class MaintenancePgIntegrationTest {
   var life=m.lifecycleSummary(checker());
   assertTrue(life.stream().anyMatch(x->"ACTIVE".equals(x.get("status"))&&((Number)x.get("assets")).longValue()==1));
   assertTrue(life.stream().anyMatch(x->"REGISTERED".equals(x.get("status"))));
+ }
+
+ @Test void aSafetyHoldBlocksReturnToServiceUntilADifferentPersonReleasesItAndIsScopedAndAudited(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=verifiedWork(s,asset);
+  var placer=actor(MAKER,"m23:hold_place","m23:read");var releaser=actor(CHECKER,"m23:hold_release","m23:read","m23:audit_read");
+  var key=UUID.randomUUID();
+  var req=new MaintenanceService.HoldRequest("SAFETY_RECALL","RECALL-NOTICE-1","MANUFACTURER_RECALL",key);
+  var hold=m.placeHold(placer,asset.id(),req);assertEquals(hold,m.placeHold(placer,asset.id(),req)); // idempotent replay
+  denied("hold_already_active",()->m.placeHold(placer,asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","RECALL-NOTICE-1","MANUFACTURER_RECALL",UUID.randomUUID())));
+  denied("invalid_hold_kind",()->m.placeHold(placer,asset.id(),new MaintenanceService.HoldRequest("OTHER","N-1","MANUFACTURER_RECALL",UUID.randomUUID())));
+  denied("invalid_hold_reason",()->m.placeHold(placer,asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","N-1","MADE_UP",UUID.randomUUID())));
+  denied("capability_denied",()->m.placeHold(actor(PLANNER,"m23:read"),asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","N-2","MANUFACTURER_RECALL",UUID.randomUUID())));
+  // the existing return path is refused while the hold is active, even though work is verified
+  evidence(asset.id(),"RETURN_TO_SERVICE",asset.version(),"biomed_inspection","BIO-RET-1");
+  denied("asset_under_safety_hold",()->next(s,asset,"RETURN_TO_SERVICE",checker(),Map.of("workOrderRef",w.id().toString(),"inspectionRef","BIO-RET-1")));
+  var id=UUID.fromString((String)hold.get("holdId"));
+  var rel=new MaintenanceService.HoldReleaseRequest("RECALL-CLOSED-1",UUID.randomUUID());
+  denied("capability_denied",()->m.releaseHold(placer,id,rel));
+  var selfRelease=actor(MAKER,"m23:hold_release","m23:read");
+  denied("releaser_must_differ_from_placer",()->m.releaseHold(selfRelease,id,rel));
+  denied("not_found",()->m.releaseHold(new OperationWorkflow.Actor(CHECKER,CELL,UUID.randomUUID(),Set.of("m23:hold_release")),id,rel)); // other facility
+  assertEquals(1,m.holds(releaser,true,10).size());
+  assertEquals(false,m.holds(placer,true,10).getFirst().containsKey("placedBy")); // identities need audit_read
+  assertTrue(m.holds(releaser,true,10).getFirst().containsKey("placedBy"));
+  assertEquals("RELEASED",m.releaseHold(releaser,id,rel).get("state"));
+  denied("hold_already_released",()->m.releaseHold(releaser,id,new MaintenanceService.HoldReleaseRequest("RECALL-CLOSED-2",UUID.randomUUID())));
+  assertEquals(0,m.holds(releaser,true,10).size());assertEquals(1,m.holds(releaser,false,10).size());
+  assertEquals("ACTIVE",next(s,asset,"RETURN_TO_SERVICE",checker(),Map.of("workOrderRef",w.id().toString(),"inspectionRef","BIO-RET-1")).status());
+  // immutable at the database level for the restricted runtime role
+  assertThrows(Exception.class,()->new JdbcTemplate(runtimeDs).update("DELETE FROM synqoria_operations.pm_safety_holds"));
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=? AND event_type IN('M23_PM_HOLD_PLACED','M23_PM_HOLD_RELEASED')",asset.id()));
+  assertEquals(0,count("SELECT count(*) FROM synqoria_operations.pm_safety_holds WHERE cell_id=? AND facility_id<>? AND asset_ref IN(SELECT id FROM synqoria_operations.items WHERE cell_id=? AND facility_id=?)",CELL,FAC,CELL,FAC));
  }
 }
