@@ -411,7 +411,10 @@ class AnalyticsPgIntegrationTest {
   assertEquals("READY",ready.get("status"));assertNotNull(ready.get("expiresAt"));assertNotNull(ready.get("artifactSha256"));
   Actor stranger=new Actor(UUID.randomUUID(),cell,f1.facility,Set.of(Perm.EXPORT_DOWNLOAD));
   assertEquals("permission_denied",code(()->reports.download(stranger,k(),id(ex))),"only the requester or an approver may download");
-  Map<String,Object> dl=body(ok(reports.download(f1.maker,k(),id(ex))));
+  UUID downloadKey=k();
+  Map<String,Object> dl=body(ok(reports.download(f1.maker,downloadKey,id(ex))));
+  assertEquals(dl,body(ok(reports.download(f1.maker,downloadKey,id(ex)))));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_analytics.command_idempotency WHERE command_id=? AND jsonb_exists(response,'content')",downloadKey));
   String csv=(String)dl.get("content");
   assertTrue(csv.startsWith("# SYNQORIA M28 export"),csv);assertTrue(csv.contains("quarterly board pack")&&csv.contains("approved by "+f1.checker.id()));
   assertTrue(csv.contains("'=cmd|x"),"formula-looking dimension is neutralised: "+csv);assertFalse(csv.contains(",=cmd"));
@@ -424,6 +427,7 @@ class AnalyticsPgIntegrationTest {
   // expiry
   clock.now=clock.now.plus(Duration.ofHours(25));
   assertEquals("export_expired",code(()->reports.download(f1.maker,k(),id(ex))));
+  assertEquals("export_expired",code(()->reports.download(f1.maker,downloadKey,id(ex))));
   assertEquals(1,((Number)body(ok(reports.expireDue(f1.checker,k()))).get("expired")).intValue());
   assertNull(admin.queryForObject("SELECT artifact FROM synqoria_analytics.exports",byte[].class),"the bytes are purged, the evidence stays");
   assertEquals("export_not_ready",code(()->reports.download(f1.maker,k(),id(ex))));

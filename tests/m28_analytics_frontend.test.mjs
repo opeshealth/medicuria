@@ -119,14 +119,25 @@ test("client call() never throws and sends idempotency + CSRF on writes", async 
 });
 
 test("the five canonical routes, hub and guarded proxy exist", () => {
- for (const [dir, comp] of [["dashboard", "Dashboard"], ["clinical", "Analytics"], ["financial", "Analytics"], ["reports", "Reports"], ["exports", "Exports"]]) {
-  const page = `app/workforce/analytics/${dir}/page.tsx`;
-  assert.ok(existsSync(join(web, page)), page);
-  assert.match(read(page), new RegExp(`import ${comp} from`));
-  assert.ok(existsSync(join(web, `components/analytics/${comp}.tsx`)));
+ const canonical = read("app/workforce/clinical/[screenId]/page.tsx");
+ const navigation = read("components/analytics/ui.tsx");
+ const screens = [
+  ["dashboard", "M28-S01", "Dashboard"],
+  ["clinical", "M28-S02", "Analytics", "CLINICAL"],
+  ["financial", "M28-S03", "Analytics", "FINANCIAL"],
+  ["reports", "M28-S04", "Reports"],
+  ["exports", "M28-S05", "Exports"],
+ ];
+ for (const [dir, id, component, domain] of screens) {
+  const route = `/workforce/clinical/${id}`;
+  assert.ok(read(`app/workforce/analytics/${dir}/page.tsx`).includes(`redirect("${route}")`));
+  assert.ok(navigation.includes(`href:"${route}"`));
+  assert.ok(canonical.includes(`import ${component} from`));
+  assert.ok(canonical.includes(domain
+   ? `if(screenId==="${id}")return <Analytics domain="${domain}"/>`
+   : `"${id}":${component}`));
+  assert.ok(existsSync(join(web, `components/analytics/${component}.tsx`)));
  }
- assert.match(read("app/workforce/analytics/clinical/page.tsx"), /domain="CLINICAL"/);
- assert.match(read("app/workforce/analytics/financial/page.tsx"), /domain="FINANCIAL"/);
  assert.ok(existsSync(join(web, "app/workforce/analytics/page.tsx")));
  const proxy = read("app/api/analytics/proxy/[...segments]/route.ts");
  for (const needle of ["isAllowed", "opsCheckCsrf", "opsCheckOrigin", "Idempotency-Key", 'redirect:"error"', "no-store", "SYNQORIA_ANALYTICS_API_ORIGIN", "/api/v1/analytics/"]) assert.ok(proxy.includes(needle), needle);

@@ -2,7 +2,8 @@ name: SYNQORIA M28 analytics and BI CI (engineering evidence, not clinical, fina
 on:
   push:
     branches:
-      - work/claude-m28-analytics-bi-2026-11-07
+      - main
+      - 'work/codex-m28-production-analytics-*'
     paths:
       - 'services/analytics-core/**'
       - 'contracts/openapi/synqoria-m28-analytics-v1.yaml'
@@ -20,7 +21,12 @@ on:
       - 'contracts/openapi/synqoria-m28-analytics-v1.yaml'
       - 'apps/web/components/analytics/**'
       - 'apps/web/lib/analytics/**'
+      - 'apps/web/app/workforce/analytics/**'
+      - 'apps/web/app/workforce/clinical/**'
+      - 'apps/web/app/api/analytics/**'
       - 'tests/m28_analytics_frontend.test.mjs'
+      - 'tests/test_m28_openapi_contract.py'
+      - 'tools/gen_m28_openapi.py'
       - '.github/workflows/m28-analytics-ci.yml'
 permissions:
   contents: read

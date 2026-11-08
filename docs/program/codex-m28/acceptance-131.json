@@ -1,0 +1,188 @@
+{
+  "issue": 131,
+  "module": "M28",
+  "base": "7bf4eea15d69fa8b780b13540b5bb6e0893ab041",
+  "branch": "work/codex-m28-production-analytics-2026-11-08",
+  "fixture": "Disposable loopback PostgreSQL 18.6 with synthetic fixtures",
+  "commands": [
+    "mvn -B -ntp -o -f services/analytics-core/pom.xml verify (SYNQORIA_ANALYTICS_PG_TEST=1)",
+    "node --test tests/m28_analytics_frontend.test.mjs",
+    "python tests/test_m28_openapi_contract.py",
+    "git diff --check"
+  ],
+  "rollback": "No schema change. Reverting the export change restores expired download replay and full CSV caching. Preserve the download fix or disable downloads if a rollback is required.",
+  "checkpoints": [
+    {
+      "id": "01",
+      "status": "passed",
+      "evidence": "Fetched main and checked open PRs 126, 127, 129 and 130 and historical PRs 46, 47, 123, 124 and 125. Library archive was unavailable for independent hashing."
+    },
+    {
+      "id": "02",
+      "status": "partial",
+      "evidence": "Inventory in issue kickoff and this register; exhaustive per-operation DTO and report inventory pending."
+    },
+    {
+      "id": "03",
+      "status": "passed",
+      "evidence": "Original Maven verify passed 29/29 on PG 18.6. Original frontend suite passed 9/10; stale legacy-route assertion failed. Contract generator metadata defect confirmed."
+    },
+    {
+      "id": "04",
+      "status": "passed",
+      "evidence": "Generator and generated title corrected; contract test verified 31 operations, 20 permissions and zero regeneration drift."
+    },
+    {
+      "id": "05",
+      "status": "partial",
+      "evidence": "Static regression covers M28-S01 through M28-S05 canonical rendering, legacy redirects and direct hub navigation. Live authenticated API workflows remain unverified."
+    },
+    {
+      "id": "06",
+      "status": "partial",
+      "evidence": "V001 inspected and tested with scoped runtime role. Full invariant audit, including ownership and privilege inheritance under production provisioning, pending."
+    },
+    {
+      "id": "07",
+      "status": "passed",
+      "evidence": "Real PostgreSQL test checks 13 FORCE RLS tables and restricted runtime role, and denies owner admission."
+    },
+    {
+      "id": "08",
+      "status": "passed",
+      "evidence": "Real PG cross-cell and cross-facility denial and three-facility aggregate threshold covered by the existing integration suite."
+    },
+    {
+      "id": "09",
+      "status": "blocked",
+      "evidence": "Spring issuer/signature and audience configuration exists. M28 trusts token-carried short-lived grants; integration lead must supply an authoritative P03 revocation/grant contract and test issuer fixtures."
+    },
+    {
+      "id": "10",
+      "status": "partial",
+      "evidence": "Real PG tests enforce independent source verification. External ownerRef authority has not been attested."
+    },
+    {
+      "id": "11",
+      "status": "partial",
+      "evidence": "Real PG tests cover ordered/idempotent ingestion, conflicting events and immutable evidence. Full provenance and tamper audit pending."
+    },
+    {
+      "id": "12",
+      "status": "partial",
+      "evidence": "PG freshness and late-event behavior verified. Frozen publication cutoff for recalculation remains unresolved."
+    },
+    {
+      "id": "13",
+      "status": "passed",
+      "evidence": "Real PG tests cover concurrent duplicate batch ingestion and command replay/collision."
+    },
+    {
+      "id": "14",
+      "status": "partial",
+      "evidence": "Scoped transaction includes audit and outbox. Targeted rollback fault injection and downstream inbox verification pending."
+    },
+    {
+      "id": "15",
+      "status": "passed",
+      "evidence": "Real PG tests cover deterministic fact rebuild and database-enforced approved metric definition immutability."
+    },
+    {
+      "id": "16",
+      "status": "partial",
+      "evidence": "Existing scoped aggregation fixtures passed. Full duplicate-fact and reporting join audit pending."
+    },
+    {
+      "id": "17",
+      "status": "partial",
+      "evidence": "Small-cell and complementary suppression fixtures passed. Review count/freshness side channels and overlapping query differencing before release."
+    },
+    {
+      "id": "18",
+      "status": "passed",
+      "evidence": "Real PG status fixtures cover OK, INCOMPLETE, SUPPRESSED and NO_DATA and reject fabricated numeric values."
+    },
+    {
+      "id": "19",
+      "status": "passed",
+      "evidence": "Real PG test covers currency separation and exact minor-unit amounts; frontend integer-formatting check passed."
+    },
+    {
+      "id": "20",
+      "status": "partial",
+      "evidence": "Existing reporting windows exercised in UTC. DST and facility-specific boundaries require cases."
+    },
+    {
+      "id": "21",
+      "status": "partial",
+      "evidence": "PG fixtures cover async reports and scheduling. Bounded processing of due schedules, ownership and result retention need dedicated validation."
+    },
+    {
+      "id": "22",
+      "status": "partial",
+      "evidence": "Download checks re-run on replay and new command records contain checksum only. Historical cached CSV requires an authorized purge and retention review. No-store verified in source/static tests."
+    },
+    {
+      "id": "23",
+      "status": "partial",
+      "evidence": "PG export fixture exercises formula-looking values. UTF-8/Excel import and full CSV metadata escaping are unverified."
+    },
+    {
+      "id": "24",
+      "status": "blocked",
+      "evidence": "Run uses exact report definition ID but resolves approved metric versions at processing time. Snapshot cutoff and replay semantics are absent."
+    },
+    {
+      "id": "25",
+      "status": "partial",
+      "evidence": "EN/FR dictionaries and status checks passed in Node. Interactive responsive states require browser evidence."
+    },
+    {
+      "id": "26",
+      "status": "partial",
+      "evidence": "Static CSS assertions passed. Keyboard, contrast, zoom and reflow require actual browser verification."
+    },
+    {
+      "id": "27",
+      "status": "partial",
+      "evidence": "Existing real PG negative tests cover scope and concurrency, plus expired export replay. Signed forged-token, revocation, huge payload and malformed-request HTTP coverage pending."
+    },
+    {
+      "id": "28",
+      "status": "partial",
+      "evidence": "Extended existing export and route tests and restored M28 CI triggers. Remote CI is tracked on the PR."
+    },
+    {
+      "id": "29",
+      "status": "passed",
+      "evidence": "This register records independent checkpoint states and separates synthetic engineering evidence from institutional acceptance."
+    },
+    {
+      "id": "30",
+      "status": "partial",
+      "evidence": "PR and commit links are supplied through Issue #131. Integration lead review and remote CI remain required."
+    }
+  ],
+  "localResults": {
+    "openapi": {
+      "operations": 31,
+      "exitCode": 0,
+      "permissions": 20
+    },
+    "frontend": {
+      "exitCode": 0,
+      "failed": 0,
+      "total": 10,
+      "passed": 10
+    },
+    "java": {
+      "errors": 0,
+      "skipped": 0,
+      "failed": 0,
+      "exitCode": 0,
+      "domain": 13,
+      "postgresql": 16,
+      "total": 29
+    }
+  }
+}

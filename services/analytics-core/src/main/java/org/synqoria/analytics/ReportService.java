@@ -244,7 +244,7 @@ public class ReportService {
  /** Audited download. Only the requester or an export approver, only while READY and unexpired. */
  public Reply download(Actor a,UUID cmd,UUID id){
   a.require(Perm.EXPORT_DOWNLOAD);
-  return db.command(a,cmd,"EXPORT_DOWNLOAD|"+id,m("id",id.toString()),()->{
+  return db.scoped(a,()->{
    List<Map<String,Object>> rows=db.rows("SELECT * FROM synqoria_analytics.exports WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> x=rows.getFirst();
@@ -255,8 +255,12 @@ public class ReportService {
    String content=new String(bytes,StandardCharsets.UTF_8);
    String sha=x.get("artifactSha256").toString().trim();
    if(!Domain.sha256(content).equals(sha))throw new Violation("evidence_mismatch");
-   db.jdbc.update("INSERT INTO synqoria_analytics.export_downloads(id,cell_id,facility_id,export_id,actor_id,artifact_sha256) VALUES (?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,a.id(),sha);
-   db.audit(a,cmd,"EXPORT",id,"DOWNLOAD","READY","READY",((Number)x.get("version")).longValue(),m("sha256",sha));
+   // Record the download once per command, while enforcing the live export checks on every request.
+   db.command(a,cmd,"EXPORT_DOWNLOAD|"+id,m("id",id.toString()),()->{
+    db.jdbc.update("INSERT INTO synqoria_analytics.export_downloads(id,cell_id,facility_id,export_id,actor_id,artifact_sha256) VALUES (?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,a.id(),sha);
+    db.audit(a,cmd,"EXPORT",id,"DOWNLOAD","READY","READY",((Number)x.get("version")).longValue(),m("sha256",sha));
+    return new Reply(200,m("sha256",sha));
+   });
    return new Reply(200,m("filename","m28-export-"+id.toString().substring(0,8)+".csv","sha256",sha,"watermark",x.get("watermark"),"content",content));
   });
  }
