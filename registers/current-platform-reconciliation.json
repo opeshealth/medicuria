@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T03:22:10+00:00",
-  "mainShaInspected": "64e1f19a4edfeb48629a9026b132998183581d5f",
+  "generatedAtUtc": "2026-11-08T03:37:31+00:00",
+  "mainShaInspected": "eb5cf7b9fce9c46ca0dd3dbcf3866f44f3f8ca9f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 0
+    "openPrs": 2
   },
   "activeWork": {
     "claude": {
@@ -225,7 +225,24 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [],
+  "openPullRequests": [
+    {
+      "number": 178,
+      "title": "Preserve complete remote branch SHAs before historical source consolidation",
+      "head": "fd8299c5087b27463e535ca6d02c66ae1d5bd73f",
+      "branch": "coord/preserve-all-branch-history-2026-11-08",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 179,
+      "title": "M16 referrals: scoped detail, status-filtered worklist, readable reasons",
+      "head": "8da11f4d6ebad167c47941bf977c0fbae4510d5b",
+      "branch": "work/claude3-m16-referrals-gaps-2026-11-08",
+      "base": "main",
+      "draft": false
+    }
+  ],
   "modules": [
     {
       "id": "M01",

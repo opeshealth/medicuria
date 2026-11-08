@@ -514,6 +514,48 @@ class HrPgIntegrationTest {
    c.rollback();
   }
  }
+ @Test void shiftAuthorityFeedIsPublishedOnlyActiveOnlyLeaveAwareScopedAndCarriesNoPermissions(){
+  UUID s1=activeStaff("S1","400000"),s2=activeStaff("S2","400000"),s3=activeStaff("S3","400000");
+  UUID u1=UUID.randomUUID(),u2=UUID.randomUUID();
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",u1,s1);admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",u2,s2);   // s3 has no P03 identity reference
+  UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  for(UUID s:List.of(s1,s2,s3))ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,mon,false)));
+  Actor feed=a(UUID.randomUUID(),Perm.SHIFT_AUTHORITY_READ);
+  clock.now=Instant.parse("2026-11-09T07:30:00Z");
+  assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size(),"a DRAFT roster grants nothing");
+  Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
+  assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size(),"a SUBMITTED roster grants nothing");
+  ok(time.review(rosterRev,k(),id(sub),new TimeService.Decision(ver(sub),true,null)));
+  Map<String,Object> f=time.shiftAuthority(feed,60);
+  assertEquals(false,f.get("carriesPermissions"));
+  assertEquals(2,((List<?>)f.get("shifts")).size(),"only staff with a P03 user_ref appear");
+  assertTrue(f.toString().contains(u1.toString())&&f.toString().contains(u2.toString()));
+  clock.now=Instant.parse("2026-11-09T05:00:00Z");
+  assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size(),"outside the horizon");
+  assertEquals(2,((List<?>)time.shiftAuthority(feed,180).get("shifts")).size());
+  clock.now=Instant.parse("2026-11-09T15:00:00Z");
+  assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size(),"a finished shift grants nothing");
+  clock.now=Instant.parse("2026-11-09T07:30:00Z");
+  // approved leave on the shift day removes authority
+  UUID lt=UUID.randomUUID();
+  admin.update("INSERT INTO synqoria_hr.leave_types(id,cell_id,facility_id,code,paid,accrual_per_month,max_balance) VALUES (?,?,?,'ANNUAL',true,2,30)",lt,cell,facility);
+  admin.update("INSERT INTO synqoria_hr.leave_requests(id,cell_id,facility_id,staff_id,leave_type_id,from_date,to_date,days,status,requested_by,decided_by,decided_at,version) VALUES (?,?,?,?,?,?,?,1,'APPROVED',?,?,now(),2)",
+   UUID.randomUUID(),cell,facility,s1,lt,java.sql.Date.valueOf(mon),java.sql.Date.valueOf(mon),UUID.randomUUID(),UUID.randomUUID());
+  assertEquals(1,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
+  // suspension revokes authority immediately
+  Map<String,Object> cur=staff.get(manager,s2);
+  Map<String,Object> sus=body(ok(staff.requestChange(officer,k(),s2,new ChangeRequest(ver(cur),"SUSPEND",LocalDate.parse("2026-11-09"),"investigation",null,null))));
+  ok(staff.decideChange(manager,k(),id(sus),new StaffService.Decision(ver(sus),true,null)));
+  assertEquals(0,((List<?>)time.shiftAuthority(feed,60).get("shifts")).size());
+  // gates: permission, horizon bounds, tenant isolation
+  assertEquals("permission_denied",code(()->time.shiftAuthority(reader,60)));
+  assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,0)));
+  assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,1441)));
+  Actor otherCell=new Actor(UUID.randomUUID(),UUID.randomUUID(),facility,Set.of(Perm.SHIFT_AUTHORITY_READ));
+  assertEquals(0,((List<?>)time.shiftAuthority(otherCell,1440).get("shifts")).size());
+ }
  @Test void runtimeRoleIsLeastPrivilegedRlsForcedAndOwnerLoginIsRefused(){
   assertEquals(List.of(),admin.queryForList("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_hr' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)",String.class));
   assertEquals(List.of("roster_shifts"),admin.queryForList("SELECT DISTINCT table_name FROM information_schema.role_table_grants WHERE grantee='synqoria_hr_runtime' AND table_schema='synqoria_hr' AND privilege_type='DELETE'",String.class),"only draft roster edits may delete");
