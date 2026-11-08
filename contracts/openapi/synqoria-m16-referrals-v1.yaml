@@ -93,6 +93,20 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '422': {description: Invalid limit or cursor}
+  /api/v1/referrals/{id}:
+    get:
+      operationId: getScopedReferral
+      description: Single scoped referral with set-once link, open escalation count and latest recorded reason. Proof ids are never returned. 404 outside the caller's cell and facility.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Scoped referral}
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in scope}
   /api/v1/referrals/{id}/history:
     get:
       operationId: getImmutableReferralHistory
