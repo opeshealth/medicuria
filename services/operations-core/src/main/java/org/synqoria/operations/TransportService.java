@@ -1,0 +1,155 @@
+package org.synqoria.operations;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * M25 additions on top of the existing trip/vehicle state machine and reservations: driver dispatch response,
+ * trip event log (pickup / position fixes from the driver app or a GPS integration), trip cost references and a
+ * utilization report. Nothing here changes trip state, selects a destination, or decides clinical priority.
+ */
+@Service
+public final class TransportService {
+ private static final Duration SKEW=Duration.ofMinutes(5);
+ private final OperationsStore store;
+ private final JdbcTemplate jdbc;
+ private final JsonMapper json;
+ private final Clock clock;
+ public TransportService(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this(store,jdbc,json,Clock.systemUTC());}
+ TransportService(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,Clock clock){this.store=store;this.jdbc=jdbc;this.json=json;this.clock=clock;}
+
+ private static String sha(String s){
+  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));}
+  catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable");}
+ }
+ private static void limit(int n,int max){if(n<1||n>max)throw new WorkflowViolation("invalid_limit");}
+ private static String ref(String v){
+  if(v==null||v.isBlank()||v.length()>160||!v.matches("[A-Za-z0-9][A-Za-z0-9 ._:/#-]*"))throw new WorkflowViolation("invalid_reference");
+  return v;
+ }
+ private record Trip(UUID id,String status,long version,String driver,boolean active){}
+ private Trip trip(OperationWorkflow.Actor a,UUID id){
+  if(id==null)throw new WorkflowViolation("invalid_reference");
+  List<Trip> t=jdbc.query("SELECT i.id,i.status,i.version,ta.driver_ref,coalesce(ta.active,false) AS active FROM synqoria_operations.items i "+
+   "LEFT JOIN synqoria_operations.transport_assignments ta ON ta.cell_id=i.cell_id AND ta.facility_id=i.facility_id AND ta.item_id=i.id "+
+   "WHERE i.cell_id=? AND i.facility_id=? AND i.id=? AND i.module_id='M25' AND i.record_type='TRIP' FOR SHARE OF i",
+   (rs,n)->new Trip(rs.getObject("id",UUID.class),rs.getString("status"),rs.getLong("version"),rs.getString("driver_ref"),rs.getBoolean("active")),
+   a.cell(),a.facility(),id);
+  if(t.size()!=1)throw new WorkflowViolation("not_found");
+  return t.getFirst();
+ }
+ private void audit(OperationWorkflow.Actor a,Trip t,String action,Map<String,Object> payload){
+  UUID ev=UUID.randomUUID();String body=json.writeValueAsString(new TreeMap<>(payload));
+  jdbc.update("INSERT INTO synqoria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest) "+
+   "VALUES(?,?,?,?,'M25',?,NULL,?,?,?,?,?)",ev,a.cell(),a.facility(),t.id(),action,t.status(),t.version(),a.actor(),UUID.randomUUID(),sha(body));
+  jdbc.update("INSERT INTO synqoria_operations.outbox(event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES(?,?,?,?,'M25',?,?,?::jsonb)",
+   ev,a.cell(),a.facility(),t.id(),"M25_"+action,t.version(),body);
+ }
+
+ // ---------------------------------------------------------------- driver response to a dispatch
+ /**
+  * The assigned driver accepts or rejects a DISPATCHED trip. A rejection needs a reason and raises M25_DISPATCH_REJECTED so a
+  * dispatcher (human) reassigns it; the trip state is not changed here and nothing is reassigned automatically.
+  */
+ public Map<String,Object> respondToDispatch(OperationWorkflow.Actor a,UUID tripId,boolean accept,String reason){
+  a.require("m25:respond");
+  if(!accept&&(reason==null||reason.strip().length()<5||reason.length()>200))throw new WorkflowViolation("reason_required");
+  return store.scoped(a,()->{
+   Trip t=trip(a,tripId);
+   if(!a.actor().toString().equals(t.driver())||!t.active())throw new WorkflowViolation("not_assigned_driver");
+   if(!"DISPATCHED".equals(t.status()))throw new WorkflowViolation("trip_not_dispatched");
+   UUID id=UUID.randomUUID();
+   try{jdbc.update("INSERT INTO synqoria_operations.transport_dispatch_responses(response_id,cell_id,facility_id,trip_ref,driver_id,decision,reason) VALUES(?,?,?,?,?,?,?)",
+     id,a.cell(),a.facility(),tripId,a.actor(),accept?"ACCEPTED":"REJECTED",accept?null:reason.strip());}
+   catch(DataIntegrityViolationException e){throw new WorkflowViolation("already_responded");}
+   audit(a,t,accept?"DISPATCH_ACCEPTED":"DISPATCH_REJECTED",Map.of("responseId",id.toString(),"decision",accept?"ACCEPTED":"REJECTED"));
+   return Map.of("responseId",id.toString(),"decision",accept?"ACCEPTED":"REJECTED");
+  });
+ }
+
+ // ---------------------------------------------------------------- trip event log (driver app / GPS integration ingest)
+ public record EventRequest(String type,String occurredAt,BigDecimal latitude,BigDecimal longitude,String source,String sourceEventId){}
+ /** Appends an event for an ACTIVE, dispatched-or-later trip. Only the assigned driver or a dispatcher may record. Deduplicated by (source,eventId). */
+ public Map<String,Object> recordEvent(OperationWorkflow.Actor a,UUID tripId,EventRequest r){
+  a.require("m25:track");
+  if(r==null||r.type()==null||!Set.of("PICKUP","DEPARTED","ARRIVED","POSITION").contains(r.type()))throw new WorkflowViolation("invalid_event");
+  Instant at;try{at=Instant.parse(r.occurredAt());}catch(RuntimeException e){throw new WorkflowViolation("invalid_event");}
+  if(at.isAfter(clock.instant().plus(SKEW)))throw new WorkflowViolation("event_in_future");
+  if((r.latitude()==null)!=(r.longitude()==null))throw new WorkflowViolation("invalid_position");
+  if(r.latitude()!=null&&(r.latitude().abs().compareTo(BigDecimal.valueOf(90))>0||r.longitude().abs().compareTo(BigDecimal.valueOf(180))>0||r.latitude().scale()>5||r.longitude().scale()>5))
+   throw new WorkflowViolation("invalid_position");
+  if("POSITION".equals(r.type())&&r.latitude()==null)throw new WorkflowViolation("invalid_position");
+  if(r.source()==null||!r.source().matches("[a-z0-9_-]{1,40}")||r.sourceEventId()==null||r.sourceEventId().isBlank()||r.sourceEventId().length()>120)throw new WorkflowViolation("invalid_event");
+  return store.scoped(a,()->{
+   Trip t=trip(a,tripId);
+   if(!t.active()||!Set.of("DISPATCHED","ARRIVED","HANDED_OVER","ESCALATED").contains(t.status()))throw new WorkflowViolation("trip_not_trackable");
+   if(!a.actor().toString().equals(t.driver())&&!a.permissions().contains("m25:dispatch"))throw new WorkflowViolation("not_assigned_driver");
+   Boolean before=jdbc.queryForObject("SELECT ?::timestamptz < assigned_at FROM synqoria_operations.transport_assignments WHERE cell_id=? AND facility_id=? AND item_id=?",
+    Boolean.class,Timestamp.from(at),a.cell(),a.facility(),tripId);
+   if(Boolean.TRUE.equals(before))throw new WorkflowViolation("event_before_assignment");
+   UUID id=UUID.randomUUID();
+   int inserted=jdbc.update("INSERT INTO synqoria_operations.transport_trip_events(event_id,cell_id,facility_id,trip_ref,event_type,occurred_at,latitude,longitude,source,source_event_id,recorded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?) "+
+    "ON CONFLICT(cell_id,facility_id,trip_ref,source,source_event_id) DO NOTHING",
+    id,a.cell(),a.facility(),tripId,r.type(),Timestamp.from(at),r.latitude(),r.longitude(),r.source(),r.sourceEventId(),a.actor());
+   if(inserted==0){ // a replay from the same source: return the original event, record nothing new
+    List<UUID> prior=jdbc.queryForList("SELECT event_id FROM synqoria_operations.transport_trip_events WHERE cell_id=? AND facility_id=? AND trip_ref=? AND source=? AND source_event_id=?",
+     UUID.class,a.cell(),a.facility(),tripId,r.source(),r.sourceEventId());
+    if(prior.size()==1)return Map.of("eventId",prior.getFirst().toString(),"duplicate",true);
+    throw new WorkflowViolation("invalid_event");
+   }
+   if(!"POSITION".equals(r.type()))audit(a,t,"TRIP_EVENT_"+r.type(),Map.of("eventId",id.toString(),"source",r.source()));
+   return Map.of("eventId",id.toString(),"duplicate",false);
+  });
+ }
+ public List<Map<String,Object>> events(OperationWorkflow.Actor a,UUID tripId,int limit){
+  a.require("m25:read");limit(limit,500);
+  return store.scoped(a,()->{
+   trip(a,tripId);
+   return jdbc.queryForList("SELECT event_id,event_type,occurred_at,latitude,longitude,source,recorded_at FROM synqoria_operations.transport_trip_events "+
+    "WHERE cell_id=? AND facility_id=? AND trip_ref=? ORDER BY occurred_at,event_id LIMIT ?",a.cell(),a.facility(),tripId,limit);
+  });
+ }
+
+ // ---------------------------------------------------------------- cost references (administrative only)
+ public record CostRequest(Long amountMinor,String currency,String costCentreRef,String noteRef){}
+ public Map<String,Object> addCost(OperationWorkflow.Actor a,UUID tripId,CostRequest r){
+  a.require("m25:cost");
+  if(r==null||r.amountMinor()==null||r.amountMinor()<0||r.amountMinor()>1_000_000_000_000L)throw new WorkflowViolation("invalid_amount");
+  if(r.currency()==null||!r.currency().matches("[A-Z]{3}"))throw new WorkflowViolation("invalid_currency");
+  String centre=ref(r.costCentreRef()),note=r.noteRef()==null?"-":ref(r.noteRef());
+  return store.scoped(a,()->{
+   Trip t=trip(a,tripId);UUID id=UUID.randomUUID();
+   try{jdbc.update("INSERT INTO synqoria_operations.transport_cost_references(cost_id,cell_id,facility_id,trip_ref,amount_minor,currency,cost_centre_ref,note_ref,recorded_by) VALUES(?,?,?,?,?,?,?,?,?)",
+     id,a.cell(),a.facility(),tripId,r.amountMinor(),r.currency(),centre,note,a.actor());}
+   catch(DataIntegrityViolationException e){throw new WorkflowViolation("cost_already_recorded");}
+   audit(a,t,"TRIP_COST_REFERENCE_RECORDED",Map.of("costId",id.toString(),"amountMinor",r.amountMinor(),"currency",r.currency(),"posted",false));
+   return Map.of("costId",id.toString(),"posted",false);
+  });
+ }
+
+ // ---------------------------------------------------------------- utilization report
+ /** Per-vehicle trip counts and active minutes for trips assigned inside [from,to). Open trips count to now. */
+ public List<Map<String,Object>> utilization(OperationWorkflow.Actor a,Instant from,Instant to,int limit){
+  a.require("m25:read");limit(limit,200);
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>366)throw new WorkflowViolation("invalid_range");
+  Timestamp f=Timestamp.from(from),t=Timestamp.from(to),now=Timestamp.from(clock.instant());
+  return store.scoped(a,()->jdbc.queryForList("SELECT vehicle_ref,count(*) AS trips,"+
+   "count(*) FILTER (WHERE state='COMPLETED') AS completed,count(*) FILTER (WHERE state='CANCELLED') AS cancelled,"+
+   "count(*) FILTER (WHERE active) AS in_progress,"+
+   "coalesce(round(sum(extract(epoch FROM coalesce(ended_at,?::timestamptz)-assigned_at))/60),0)::bigint AS active_minutes "+
+   "FROM synqoria_operations.transport_assignments WHERE cell_id=? AND facility_id=? AND assigned_at>=? AND assigned_at<? "+
+   "GROUP BY vehicle_ref ORDER BY vehicle_ref LIMIT ?",now,a.cell(),a.facility(),f,t,limit));
+ }
+}
