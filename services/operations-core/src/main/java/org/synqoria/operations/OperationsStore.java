@@ -191,6 +191,8 @@ public final class OperationsStore {
   return scoped(actor,()->{
    UUID previous=beginCommand(actor,req.commandId(),hash);
    if(previous!=null)return getVersionedReplay(module,previous,req.expectedVersion()+1);
+   // transaction-local command context for side-effect audit rows (M29 atomic supersession)
+   jdbc.queryForObject("SELECT set_config('synqoria.command',?,true)",String.class,String.valueOf(req.commandId()));
    OperationWorkflow.Item before=getLocked(module,id,true);
    ModuleCatalog.Step required=ModuleCatalog.require(module).transition(before.status(),req.action());
    OperationWorkflow.TrustedEvidence admitted=authoritativeEvidence(actor,before,required,req.fields());
@@ -359,7 +361,7 @@ public final class OperationsStore {
      "state,assigned_at,ended_at FROM synqoria_operations.transport_assignments "+
      "WHERE cell_id=? AND facility_id=? AND item_id=?",actor.cell(),actor.facility(),id);
     case "M29" -> jdbc.queryForList("SELECT config_key,schema_version,item_version,"+
-     "content_digest,published_by,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at "+
+     "content_digest,published_by,effective_at,change_impact,publication_kind,rollback_of,published_at,superseded_at,superseded_by "+
      "FROM synqoria_operations.facility_publications WHERE cell_id=? AND facility_id=? AND item_id=? "+
      "ORDER BY item_version DESC LIMIT 50",actor.cell(),actor.facility(),id);
     case "M31" -> jdbc.queryForList("SELECT document_version,disposition,content_digest,"+

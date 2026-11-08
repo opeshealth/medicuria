@@ -182,10 +182,10 @@ final class OperationsDomainEffects {
     try{effective=Instant.parse(str(item,"effectiveAt"));}
     catch(RuntimeException e){throw new WorkflowViolation("invalid_effective_at");}
    }
-   var holder=jdbc.queryForList("SELECT item_id FROM synqoria_operations.facility_publications "+
-    "WHERE cell_id=? AND facility_id=? AND config_key=? AND superseded_at IS NULL FOR UPDATE",
-    item.cell(),item.facility(),key);
-   if(!holder.isEmpty())throw new WorkflowViolation("configuration_key_currently_published");
+   M29Supersession.lockKey(jdbc,item.cell(),item.facility(),key);
+   UUID publicationId=UUID.randomUUID();
+   M29Supersession.supersedeHolder(jdbc,item.cell(),item.facility(),key,item.id(),
+    item.fields().get("supersedesRef"),publicationId,item.lastActor(),action.equals("ROLLBACK"));
    UUID rollbackOf=null;
    if(action.equals("ROLLBACK")){
     var prior=jdbc.queryForList("SELECT publication_id FROM synqoria_operations.facility_publications "+
@@ -204,7 +204,7 @@ final class OperationsDomainEffects {
    update(jdbc,"INSERT INTO synqoria_operations.facility_publications "+
     "(publication_id,cell_id,facility_id,item_id,config_key,schema_version,item_version,content_digest,"+
     "published_by,effective_at,change_impact,rollback_of,publication_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    UUID.randomUUID(),item.cell(),item.facility(),item.id(),key,version,
+    publicationId,item.cell(),item.facility(),item.id(),key,version,
     item.version(),contentDigest(item),item.lastActor(),java.sql.Timestamp.from(effective),impact,
     rollbackOf,action.equals("ROLLBACK")?"ROLLBACK":"PUBLISH");
   }
