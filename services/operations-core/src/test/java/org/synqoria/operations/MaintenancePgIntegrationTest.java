@@ -457,9 +457,9 @@ final class MaintenancePgIntegrationTest {
   var otherFacility=new OperationWorkflow.Actor(UUID.randomUUID(),CELL,UUID.randomUUID(),Set.of("m23:read"));
   assertTrue(m.plans(otherFacility,10).isEmpty());
   var raw=new JdbcTemplate(runtimeDs);
-  for(String table:List.of("pm_policy_versions","pm_plans","pm_plan_versions","pm_occurrences","pm_calibrations","pm_service_references","pm_cost_references","pm_escalations","pm_planner_state","pm_commands"))
+  for(String table:List.of("pm_policy_versions","pm_plans","pm_plan_versions","pm_occurrences","pm_calibrations","pm_service_references","pm_cost_references","pm_escalations","pm_planner_state","pm_commands","pm_parts_usage"))
    assertEquals(0L,raw.queryForObject("SELECT count(*) FROM synqoria_operations."+table,Long.class),table+" must be invisible without a cell/facility scope");
-  assertEquals(10L,count("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\\_%' AND c.relrowsecurity AND c.relforcerowsecurity"));
+  assertEquals(11L,count("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\\_%' AND c.relrowsecurity AND c.relforcerowsecurity"));
  }
  // ------------------------------------------------------------------ review findings (Codex, PR #73): paging, starvation, audit coverage, plan calibration interval
  @Test void everyApprovedPlanIsProcessedEvenBeyondOnePageAndEveryOverdueOccurrenceIsEscalated(){
@@ -513,5 +513,61 @@ final class MaintenancePgIntegrationTest {
   denied("invalid_asset_manufacturer",()->create(s,"ASSET",maker(),data("title","Bad maker","serial","SN-12345","manufacturer","Dr John Smith's patient 4455 <b>")));
   denied("invalid_asset_safety_class",()->create(s,"ASSET",maker(),data("title","Bad class","serial","SN-12345","safetyClass","EXTREME")));
   assertEquals("REGISTERED",create(s,"ASSET",maker(),data("title","Good asset","serial","SN-12345","manufacturer","Acme Medical","model","M-1","safetyClass","LOW")).status());
+ }
+
+ @Test void sparePartsAreRecordedAgainstOpenWorkOrdersOnlyAndNeverDecrementStock(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=assignedWork(s,asset);
+  var u=m.addPartUsage(maker(),w.id(),new MaintenanceService.PartUsageRequest("FILTER-HEPA-9","LOT-7",new java.math.BigDecimal("2.500"),"pcs","MOVE-REQ-1",UUID.randomUUID()));
+  assertEquals(false,u.get("stockDecremented"));
+  var key=UUID.randomUUID();
+  var req=new MaintenanceService.PartUsageRequest("SEAL-3",null,new java.math.BigDecimal("1"),"pcs",null,key);
+  var first=m.addPartUsage(maker(),w.id(),req);assertEquals(first,m.addPartUsage(maker(),w.id(),req));          // idempotent replay
+  denied("part_already_recorded",()->m.addPartUsage(maker(),w.id(),new MaintenanceService.PartUsageRequest("SEAL-3",null,new java.math.BigDecimal("1"),"pcs",null,UUID.randomUUID())));
+  denied("invalid_quantity",()->m.addPartUsage(maker(),w.id(),new MaintenanceService.PartUsageRequest("X-1",null,new java.math.BigDecimal("0"),"pcs",null,UUID.randomUUID())));
+  denied("invalid_quantity",()->m.addPartUsage(maker(),w.id(),new MaintenanceService.PartUsageRequest("X-1",null,new java.math.BigDecimal("1.2345"),"pcs",null,UUID.randomUUID())));
+  denied("invalid_unit",()->m.addPartUsage(maker(),w.id(),new MaintenanceService.PartUsageRequest("X-1",null,new java.math.BigDecimal("1"),"bad unit!",null,UUID.randomUUID())));
+  denied("capability_denied",()->m.addPartUsage(actor(PLANNER,"m23:read"),w.id(),new MaintenanceService.PartUsageRequest("X-1",null,new java.math.BigDecimal("1"),"pcs",null,UUID.randomUUID())));
+  denied("not_found",()->m.addPartUsage(maker(),asset.id(),new MaintenanceService.PartUsageRequest("X-1",null,new java.math.BigDecimal("1"),"pcs",null,UUID.randomUUID()))); // an asset is not a work order
+  assertEquals(2,m.partsUsed(maker(),w.id(),50).size());
+  // closed work orders are immutable for parts
+  var asset2=offlineAsset(s,"HIGH");var done=verifiedWork(s,asset2);
+  denied("work_order_closed",()->m.addPartUsage(maker(),done.id(),new MaintenanceService.PartUsageRequest("LATE-1",null,new java.math.BigDecimal("1"),"pcs",null,UUID.randomUUID())));
+  // another facility cannot read or write them
+  var other=new OperationWorkflow.Actor(MAKER,CELL,UUID.randomUUID(),Set.of("m23:read","m23:pm_record"));
+  denied("not_found",()->m.partsUsed(other,w.id(),10));
+  assertEquals(0,admin().queryForObject("SELECT count(*) FROM synqoria_operations.pm_parts_usage WHERE facility_id<>? AND work_order_ref=?",Integer.class,FAC,w.id()));
+  assertEquals(2L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.outbox o WHERE o.item_id=? AND o.event_type='M23_PM_PART_USAGE_RECORDED' AND o.payload->>'stockDecremented'='false'",Long.class,w.id()));
+ }
+ @Test void availabilityIsDerivedFromRecordedStatusEventsAndClippedToTheWindow(){
+  ready();var s=store();var m=service(s);
+  UUID a1=UUID.randomUUID(),a2=UUID.randomUUID();
+  for(UUID id:List.of(a1,a2))admin().update("INSERT INTO synqoria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M23','ASSET',?,1,?,?,?::jsonb)",
+   id,CELL,FAC,id.equals(a1)?"ACTIVE":"REGISTERED",MAKER,MAKER,"{\"title\":\"Asset "+(id.equals(a1)?"one":"two")+"\",\"safetyClass\":\"HIGH\"}");
+  Instant t0=Instant.now().minus(Duration.ofHours(10));
+  // a1: ACTIVE from t0, MAINTENANCE from t0+4h to t0+6h, ACTIVE again after => within [t0,t0+10h): up 8h, down 2h
+  String[][] ev={{"ACTIVE","0"},{"MAINTENANCE","4"},{"ACTIVE","6"}};
+  for(String[] e:ev)admin().update("INSERT INTO synqoria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest,occurred_at) VALUES(?,?,?,?,'M23','SEED',NULL,?,1,?,?,?,?)",
+   UUID.randomUUID(),CELL,FAC,a1,e[0],MAKER,UUID.randomUUID(),"a".repeat(64),Timestamp.from(t0.plus(Duration.ofHours(Long.parseLong(e[1])))));
+  // a2 was never in service (REGISTERED only): no availability
+  admin().update("INSERT INTO synqoria_operations.audit_events(event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,actor_id,command_id,field_digest,occurred_at) VALUES(?,?,?,?,'M23','SEED',NULL,'REGISTERED',1,?,?,?,?)",
+   UUID.randomUUID(),CELL,FAC,a2,MAKER,UUID.randomUUID(),"a".repeat(64),Timestamp.from(t0));
+  var rows=m.availability(checker(),t0,t0.plus(Duration.ofHours(10)),50);
+  var r1=rows.stream().filter(x->a1.equals(x.get("asset_id"))).findFirst().orElseThrow();
+  assertEquals(8*3600L,((Number)r1.get("uptime_seconds")).longValue());assertEquals(2*3600L,((Number)r1.get("downtime_seconds")).longValue());
+  assertEquals(80.0,((Number)r1.get("availability")).doubleValue());
+  var r2=rows.stream().filter(x->a2.equals(x.get("asset_id"))).findFirst().orElseThrow();
+  assertNull(r2.get("availability"));
+  // window clipping: only the maintenance hour from t0+4h to t0+5h
+  var clipped=m.availability(checker(),t0.plus(Duration.ofHours(4)),t0.plus(Duration.ofHours(5)),50).stream().filter(x->a1.equals(x.get("asset_id"))).findFirst().orElseThrow();
+  assertEquals(0L,((Number)clipped.get("uptime_seconds")).longValue());assertEquals(3600L,((Number)clipped.get("downtime_seconds")).longValue());
+  assertEquals(0.0,((Number)clipped.get("availability")).doubleValue());
+  denied("invalid_range",()->m.availability(checker(),t0,t0.minusSeconds(1),10));
+  denied("invalid_range",()->m.availability(checker(),t0,t0.plus(Duration.ofDays(400)),10));
+  denied("invalid_limit",()->m.availability(checker(),t0,t0.plusSeconds(60),1000));
+  denied("capability_denied",()->m.availability(actor(PLANNER,"m23:pm_plan_run"),t0,t0.plusSeconds(60),10));
+  assertTrue(m.availability(new OperationWorkflow.Actor(MAKER,CELL,UUID.randomUUID(),Set.of("m23:read")),t0,t0.plus(Duration.ofHours(10)),50).isEmpty());   // other facility sees nothing
+  var life=m.lifecycleSummary(checker());
+  assertTrue(life.stream().anyMatch(x->"ACTIVE".equals(x.get("status"))&&((Number)x.get("assets")).longValue()==1));
+  assertTrue(life.stream().anyMatch(x->"REGISTERED".equals(x.get("status"))));
  }
 }
