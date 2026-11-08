@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T04:34:49+00:00",
-  "mainShaInspected": "eb81284c19b29eb9ec0c408754b49f97f241f94f",
+  "generatedAtUtc": "2026-11-08T04:35:13+00:00",
+  "mainShaInspected": "44732b9671411cadcec8c0d1ef5b737ad85d8140",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 39
+    "openPrs": 35
   },
   "activeWork": {
     "claude": {
@@ -253,7 +253,7 @@
     {
       "number": 188,
       "title": "M23: safety recall / out-of-service holds (V030)",
-      "head": "fe443f808a4698faf6091715fe19923912271240",
+      "head": "a7795cb9909968f0c3a21e2e2672fff8b12f4efd",
       "branch": "work/w9-m23-safety-holds-2026-11-08",
       "base": "main",
       "draft": false
@@ -291,26 +291,10 @@
       "draft": false
     },
     {
-      "number": 193,
-      "title": "docs(m01): fail-closed identity extension specs",
-      "head": "89c7fa6fb726e4e0809969ed15d4e34bde96358d",
-      "branch": "w1b/m01-identity-extensions",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 194,
       "title": "M35: event-type registry, fail-closed delivery attempts, dead letters",
       "head": "476b37934578e26f3017aea638514983442a5aa7",
       "branch": "work/claude3-m35-interop-hardening-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 195,
-      "title": "test(m01): pin M01 printables as sample-only with no QR",
-      "head": "4b91e358ee67428c14cd6c3feb45d70cf0fc8103",
-      "branch": "w1b/m01-doc-catalog-verify",
       "base": "main",
       "draft": false
     },
@@ -519,22 +503,6 @@
       "title": "M06: cursor list, fail-closed admission hook, reviewed policy + quarantine stores, vitals trend (V050/R050)",
       "head": "4d96ec2db3f0d3e330c0ce01c7b64d7f9c7f8bb9",
       "branch": "w6/m06-observations",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 227,
-      "title": "docs(M09): requirement-to-code map and forensic re-check (source-review gated)",
-      "head": "946f9ccc9f9b8a021b9bef269b5743fbd4d6a8a5",
-      "branch": "w6/m09-forensic-map",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 228,
-      "title": "M07: forensic re-check and requirement-to-code map (docs only, Issue #71 gated) (Worker 4)",
-      "head": "fb4d46f39d36173a5243392c59c72d06ccec648d",
-      "branch": "work/w4-m07-allergy-map-2026-11-08",
       "base": "main",
       "draft": false
     }
