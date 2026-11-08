@@ -59,8 +59,9 @@ jobs:
           for migration in services/operations-core/db/migration/V0*.sql; do
             docker exec -i synqoria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
-          n=$(docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\_%' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity")
-          test "$n" = 12
+          # No hard-coded table count: EVERY synqoria_operations table must be FORCE RLS, and the pm_ family must exist.
+          docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)" | grep -qx 0
+          docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\_%' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity" | grep -qE '^[1-9][0-9]*$'
       - name: M23 rules, maintenance integration and the existing M23 regression
         working-directory: services/operations-core
         env:
