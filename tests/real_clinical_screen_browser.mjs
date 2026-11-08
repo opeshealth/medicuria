@@ -144,10 +144,13 @@ try{
  const page=await browser.newPage();
  await page.goto(base+"/workforce/clinical");
  if(await page.locator('[data-route-directory="261"]').count()!==1||await page.locator("tbody tr").count()!==261)errors.push({issue:"missing canonical route directory or incomplete screen list"});
- await page.goto(base+"/workforce/clinical/M31-S01");
- if(!page.url().endsWith("/hospital-documents"))errors.push({issue:"template catalogue route did not reach working index"});
- await page.goto(base+"/workforce/clinical/M31-S03");
- if(!page.url().endsWith("/ui/printables"))errors.push({issue:"printable preview route not reached"});
+ // M31-S01/S03 are served by the operations workbench (opsCatalog precedes the old redirects); with no BFF configured they must fail closed.
+ for(const [id,title] of [["M31-S01","Template catalogue"],["M31-S03","Template preview and approval"]]){
+  await page.goto(base+"/workforce/clinical/"+id);
+  if(!page.url().endsWith("/workforce/clinical/"+id))errors.push({screen:id,issue:"M31 route unexpectedly redirected"});
+  if(await page.getByRole("heading",{name:title}).count()!==1)errors.push({screen:id,issue:"M31 workbench heading missing"});
+  if(await page.getByText("operations not configured").count()<1)errors.push({screen:id,issue:"M31 workbench did not fail closed"});
+ }
  await page.close();
 }finally{await browser.close();}
 const results={screens:screens.length,viewportCases:views.length,expectedViewportCases:screens.length*3,apiChecks:11,redirects:2,images:samples.length,errors,clinicalCertification:"DENIED",limits:["No deployed OIDC session issuer","No configured real clinical cell in tests","Clinical field dictionaries and clinical mutation APIs unfinished"]};
