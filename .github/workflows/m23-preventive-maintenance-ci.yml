@@ -47,7 +47,7 @@ jobs:
           java-version: '25'
           cache: maven
           cache-dependency-path: services/operations-core/pom.xml
-      - name: Disposable PostgreSQL18.6, restricted non-owner runtime role, all migrations V001-V013
+      - name: Disposable PostgreSQL18.6, restricted non-owner runtime role, all migrations V001-V018
         run: |
           set -euo pipefail
           docker run -d --name synqoria-m23-pg -e POSTGRES_PASSWORD=ops-ci-admin -e POSTGRES_DB=ops_ci -p 127.0.0.1:5432:5432 postgres:18.6
@@ -60,7 +60,7 @@ jobs:
             docker exec -i synqoria-m23-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
           n=$(docker exec synqoria-m23-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relname LIKE 'pm\_%' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity")
-          test "$n" = 10
+          test "$n" = 11
       - name: M23 rules, maintenance integration and the existing M23 regression
         working-directory: services/operations-core
         env:
