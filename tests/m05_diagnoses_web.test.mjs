@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as dx from "../apps/web/lib/diagnoses/proxy-policy.ts";
+const read=p=>readFileSync(p,"utf8");
+const root="apps/web/";
+const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+test("the diagnosis BFF allows exactly the documented routes and nothing else", () => {
+ assert.ok(dx.policy("GET","lineage/"+ID));
+ for (const r of ["record","correct","error"]) assert.ok(dx.policy("POST",r+"/"+ID), r);
+ for (const r of ["record/"+ID,"correct/"+ID,"error/"+ID,"lineage","lineage/x"]) assert.ok(!dx.policy("GET",r), "GET "+r);
+ for (const r of ["lineage/"+ID,"delete/"+ID,"record","correct/not-a-uuid","source/"+ID]) assert.ok(!dx.policy("POST",r), "POST "+r);
+ assert.equal(dx.upstreamRoute("lineage/"+ID),"/api/v1/clinical/encounters/"+ID+"/diagnoses");
+ assert.equal(dx.upstreamRoute("record/"+ID),"/api/v1/clinical/encounters/"+ID+"/diagnoses");
+ assert.equal(dx.upstreamRoute("correct/"+ID),"/api/v1/clinical/diagnoses/"+ID+"/correction");
+ assert.equal(dx.upstreamRoute("error/"+ID),"/api/v1/clinical/diagnoses/"+ID+"/error");
+ assert.equal(dx.upstreamRoute("nope/"+ID),null);
+ assert.ok(dx.validSegments(["lineage",ID])&&!dx.validSegments(["lineage"])&&!dx.validSegments(["..",ID])&&!dx.validSegments(["a","b","c"]));
+ assert.equal(dx.scopedQuery("GET",new URLSearchParams("x=1")),null);
+ assert.equal(dx.scopedQuery("POST",new URLSearchParams()).size,0);
+});
+
+test("the diagnosis proxy is authenticated, CSRF protected, origin pinned and bounded", () => {
+ const proxy=read(root+"app/api/diagnoses/proxy/[...segments]/route.ts");
+ for (const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_CLINICAL_API_ORIGIN","8192",'parsed.protocol!=="https:"',"lib/diagnoses/proxy-policy"]) assert.ok(proxy.includes(required), required);
+ assert.ok(!proxy.includes("localStorage")&&!proxy.includes("PASSWORD"));
+});
+
+test("M05-S03 renders the live bilingual diagnosis workstation with clinician-only, append-only semantics", () => {
+ const page=read(root+"app/workforce/clinical/[screenId]/page.tsx");
+ const ui=read(root+"components/diagnoses/DiagnosisWorkbench.tsx");
+ const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;
+ assert.ok(canon.some(s=>s.id==="M05-S03"&&s.name==="Diagnosis and problem list"));
+ assert.ok(page.includes('screenId==="M05-S03"')&&page.includes("<DiagnosisWorkbench/>"));
+ for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","never suggests, infers or codes"]) assert.ok(ui.includes(marker), marker);
+ for (const call of ['"lineage/"','"record/"','"correct/"','"error/"']) assert.ok(ui.includes(call), call);
+ // no source/provenance/scope field can be sent: provenance is fixed to the clinician by the server
+ const bodies=ui.slice(ui.indexOf("const entry="),ui.indexOf("const active="));
+ assert.ok(!/source\s*:|recordedBy|tenantId|facilityId|actorId|status\s*:|supersedes\s*:/.test(bodies), "no forged provenance or scope fields are sent");
+ assert.ok(bodies.includes("commandId:crypto.randomUUID()")&&bodies.includes("patientId:f.patient.toLowerCase()"));
+ assert.ok(ui.includes("crypto.randomUUID()")&&!ui.includes("localStorage"));
+ // a differential is only offered for SUSPECTED entries and only against active diagnoses
+ assert.ok(ui.includes('disabled={f.certainty!=="SUSPECTED"}')&&ui.includes("active.map"));
+ // closed rows cannot be selected for correction
+ assert.ok(ui.includes('disabled={r.status!=="ACTIVE"}'));
+});

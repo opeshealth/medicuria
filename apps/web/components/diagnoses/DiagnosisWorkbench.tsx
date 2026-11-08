@@ -1,0 +1,106 @@
+"use client";
+import {useCallback,useState} from "react";
+import {bff,uuid,reason} from "../../lib/clinical-bff";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+type Locale="en"|"fr";
+type Row={diagnosisId:string;codeSystem:string;code:string;display:string;certainty:string;role:string;differentialOf:string|null;status:string;supersedes:string|null;errorReason:string|null;recordedBy:string;recordedAt:string};
+const SYSTEMS=["ICD-10","ICD-11","SNOMED-CT","LOCAL"] as const;
+const CERTAINTY=["CONFIRMED","PROVISIONAL","SUSPECTED","RULED_OUT"] as const;
+const ROLES=["PRIMARY","SECONDARY","COMPLICATION"] as const;
+const dict={
+ en:{title:"Diagnosis and problem list",language:"Language",encounter:"Encounter UUID",patient:"Patient UUID",load:"Load diagnoses",system:"Code system",code:"Code",display:"Display text",
+  certainty:"Certainty",role:"Role",differential:"Differential of (active diagnosis)",none:"None",evidence:"Evidence note UUID (optional)",record:"Record diagnosis",
+  correct:"Correct (supersede) selected",markError:"Mark selected entered-in-error",errReason:"Reason code (e.g. WRONG_PATIENT)",select:"Select",status:"Status",
+  lineageTitle:"Full lineage (nothing is overwritten)",empty:"No diagnoses recorded for this encounter.",invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",
+  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",noSelection:"Select an active diagnosis first.",
+  warning:"Diagnoses are entered by a clinician only. The system never suggests, infers or codes a diagnosis. A correction supersedes the earlier entry; it never overwrites it.",
+  recordedBy:"Recorded by",supersedes:"Supersedes",notCertified:"Not clinically certified; code meaning is validated by the terminology service, not here."},
+ fr:{title:"Diagnostics et liste des problèmes",language:"Langue",encounter:"UUID du séjour",patient:"UUID du patient",load:"Charger les diagnostics",system:"Système de codage",code:"Code",display:"Libellé",
+  certainty:"Certitude",role:"Rôle",differential:"Différentiel de (diagnostic actif)",none:"Aucun",evidence:"UUID de la note justificative (facultatif)",record:"Enregistrer le diagnostic",
+  correct:"Corriger (remplacer) la sélection",markError:"Marquer la sélection saisie par erreur",errReason:"Code du motif (ex. WRONG_PATIENT)",select:"Sélectionner",status:"État",
+  lineageTitle:"Historique complet (rien n'est écrasé)",empty:"Aucun diagnostic enregistré pour ce séjour.",invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Action acceptée par le serveur.",
+  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",noSelection:"Sélectionnez d'abord un diagnostic actif.",
+  warning:"Les diagnostics sont saisis par un clinicien uniquement. Le système ne suggère, ne déduit et ne code jamais un diagnostic. Une correction remplace l'entrée précédente sans l'écraser.",
+  recordedBy:"Saisi par",supersedes:"Remplace",notCertified:"Non certifié cliniquement ; le sens des codes est validé par le service de terminologie, pas ici."}
+} as const;
+function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
+ return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+export function DiagnosisWorkbench(){
+ const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [f,setF]=useState({encounter:"",patient:"",system:"ICD-10" as typeof SYSTEMS[number],code:"",display:"",certainty:"CONFIRMED" as typeof CERTAINTY[number],role:"PRIMARY" as typeof ROLES[number],differential:"",evidence:"",errReason:""});
+ const [rows,setRows]=useState<Row[]>([]),[sel,setSel]=useState<Row|null>(null),[loaded,setLoaded]=useState(false);
+ const [state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"error">("idle");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
+ const encounterOk=uuid.test(f.encounter);
+ const load=useCallback(async()=>{
+  if(!uuid.test(f.encounter)){setNotice(t.invalid);return;}
+  const r=await bff<{diagnoses:Row[]}>("diagnoses","GET","lineage/"+f.encounter.toLowerCase());
+  if(r.ok){setRows(r.data.diagnoses);setSel(p=>r.data.diagnoses.find(x=>x.diagnosisId===p?.diagnosisId&&x.status==="ACTIVE")||null);setLoaded(true);setState("ready");setNotice("");}
+  else{setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+ },[f.encounter,t.invalid]);
+ const run=async(route:string,body:object)=>{
+  if(busy)return;setBusy(true);setNotice("");
+  try{
+   const r=await bff<Record<string,unknown>>("diagnoses","POST",route,{body});
+   if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   setNotice(t.ok);await load();
+  }finally{setBusy(false);}
+ };
+ const entry=()=>({codeSystem:f.system,code:f.code.trim(),display:f.display.trim(),certainty:f.certainty,role:f.role,
+  differentialOf:f.differential||null,evidenceNoteRef:f.evidence.trim()?f.evidence.trim().toLowerCase():null});
+ const valid=()=>{
+  if(!encounterOk||!f.code.trim()||!/^[A-Za-z0-9][A-Za-z0-9.\-]{0,31}$/.test(f.code.trim())||!f.display.trim()||f.display.length>200)return false;
+  if(f.evidence.trim()&&!uuid.test(f.evidence.trim()))return false;
+  if(f.differential&&f.certainty!=="SUSPECTED")return false;
+  return true;
+ };
+ const record=()=>{
+  if(!valid()||!uuid.test(f.patient)){setNotice(t.invalid);return;}
+  void run("record/"+f.encounter.toLowerCase(),{commandId:crypto.randomUUID(),patientId:f.patient.toLowerCase(),...entry()});
+ };
+ const correct=()=>{
+  if(!sel||sel.status!=="ACTIVE"){setNotice(t.noSelection);return;}
+  if(!valid()){setNotice(t.invalid);return;}
+  void run("correct/"+sel.diagnosisId,{commandId:crypto.randomUUID(),...entry()});
+ };
+ const markError=()=>{
+  if(!sel||sel.status!=="ACTIVE"){setNotice(t.noSelection);return;}
+  if(!reason.test(f.errReason)){setNotice(t.invalid);return;}
+  void run("error/"+sel.diagnosisId,{reasonCode:f.errReason});
+ };
+ const active=rows.filter(r=>r.status==="ACTIVE");
+ return <section className={styles.root} lang={lang}>
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M05 · M05-S03</p><h1>{t.title}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.warning} role="note">{t.warning}</p>
+  <div className={styles.panel}><div className={styles.grid}>
+   <Field id="dg-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/>
+   <Field id="dg-pat" label={t.patient} value={f.patient} onChange={set("patient")}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {state==="signin"&&<p role="alert">{t.signin}</p>}
+  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="ready"&&<div className={styles.panel}><h2>{t.lineageTitle}</h2>
+   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th>{t.select}</th><th>{t.system}</th><th>{t.code}</th><th>{t.display}</th><th>{t.certainty}</th><th>{t.role}</th><th>{t.status}</th></tr></thead>
+    <tbody>{rows.map(r=><tr key={r.diagnosisId}><td><button type="button" disabled={r.status!=="ACTIVE"} aria-pressed={sel?.diagnosisId===r.diagnosisId} onClick={()=>setSel(r)}>{r.diagnosisId.slice(0,8)}</button></td>
+     <td>{r.codeSystem}</td><td>{r.code}</td><td>{r.display}</td><td>{r.certainty.replaceAll("_"," ")}</td><td>{r.role}</td><td>{r.status.replaceAll("_"," ")}{r.supersedes?" · "+t.supersedes+" "+r.supersedes.slice(0,8):""}{r.errorReason?" · "+r.errorReason:""}</td></tr>)}</tbody></table></div>}
+  </div>}
+  <div className={styles.panel}><div className={styles.grid}>
+   <label className={styles.field} htmlFor="dg-sys">{t.system}<select id="dg-sys" value={f.system} onChange={e=>set("system")(e.target.value as typeof SYSTEMS[number])}>{SYSTEMS.map(x=><option key={x}>{x}</option>)}</select></label>
+   <Field id="dg-code" label={t.code} value={f.code} onChange={set("code")}/>
+   <Field id="dg-disp" label={t.display} value={f.display} onChange={set("display")}/>
+   <label className={styles.field} htmlFor="dg-cert">{t.certainty}<select id="dg-cert" value={f.certainty} onChange={e=>set("certainty")(e.target.value as typeof CERTAINTY[number])}>{CERTAINTY.map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
+   <label className={styles.field} htmlFor="dg-role">{t.role}<select id="dg-role" value={f.role} onChange={e=>set("role")(e.target.value as typeof ROLES[number])}>{ROLES.map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className={styles.field} htmlFor="dg-diff">{t.differential}<select id="dg-diff" value={f.differential} disabled={f.certainty!=="SUSPECTED"} onChange={e=>set("differential")(e.target.value)}>
+    <option value="">{t.none}</option>{active.map(r=><option key={r.diagnosisId} value={r.diagnosisId}>{r.code} · {r.display}</option>)}</select></label>
+   <Field id="dg-evi" label={t.evidence} value={f.evidence} onChange={set("evidence")}/>
+   <Field id="dg-err" label={t.errReason} value={f.errReason} onChange={set("errReason")}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy||!loaded} onClick={record}>{t.record}</button>
+    <button type="button" disabled={busy||!sel} onClick={correct}>{t.correct}</button>
+    <button type="button" disabled={busy||!sel} onClick={markError}>{t.markError}</button></div></div>
+  <p className={styles.footer}>{t.notCertified}</p>
+ </section>;
+}

@@ -9,6 +9,10 @@ on:
       - 'apps/web/lib/registry/**'
       - 'apps/web/lib/beds/**'
       - 'apps/web/lib/clinical-bff.ts'
+      - 'apps/web/lib/diagnoses/**'
+      - 'apps/web/components/diagnoses/**'
+      - 'apps/web/app/api/diagnoses/**'
+      - 'tests/m05_diagnoses_web.test.mjs'
       - 'apps/web/app/workforce/clinical/**'
       - 'apps/web/app/api/registry/**'
       - 'apps/web/app/api/beds/**'
@@ -26,7 +30,7 @@ jobs:
         with:
           node-version: '26'
       - name: BFF policy, proxy hardening and screen wiring contract tests
-        run: node --test tests/m01_m04_web.test.mjs
+        run: node --test tests/m01_m04_web.test.mjs tests/m05_diagnoses_web.test.mjs
       - name: Boundary of this evidence
         if: always()
         run: echo 'Contract tests only. The shared Next/lockfile build lane is separately owned and currently failing on main (stale @synqoria/ux-core lock); no browser run was made. No clinical acceptance is implied.'
