@@ -4,6 +4,7 @@ import Link from "next/link";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 // ===== import slot M21 begin =====
+import {ProcurementPanel} from "./ProcurementPanel";
 // ===== import slot M21 end =====
 // ===== import slot M22 begin =====
 // ===== import slot M22 end =====
@@ -307,6 +308,9 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
         </tr>)}</tbody>
        </table>
       </div>}
+    {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<ProcurementPanel call={call}
+     itemId={selected.id} status={selected.status} version={selected.version} screenId={screenId}
+     onChanged={()=>{refresh().catch(()=>undefined);}}/>}
     <h4>Update details for the next authorized action</h4>
     <p className={styles.caption}>Provide additional evidence references or values; unchanged fields are preserved.</p>
     <div className={styles.opsFields}>

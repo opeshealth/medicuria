@@ -71,7 +71,12 @@ public final class OperationsConnectorService {
    String purchase=(String)row.get("purchase_ref"),receipt=(String)row.get("receipt_ref"),
     invoice=(String)row.get("invoice_ref"),currency=((String)row.get("currency")).trim();
    if(receipt==null||invoice==null)throw new WorkflowViolation("invoice_not_matched");
-   long amount=((Number)row.get("amount_minor")).longValue();
+   // Export carries the recorded three-way-match invoice amount; no recorded match, no export.
+   var recorded=jdbc.queryForList("SELECT invoice_minor FROM synqoria_operations.procurement_matches "+
+    "WHERE cell_id=? AND facility_id=? AND item_id=? AND currency=?",
+    actor.cell(),actor.facility(),itemId,currency);
+   if(recorded.size()!=1)throw new WorkflowViolation("three_way_match_not_recorded");
+   long amount=((Number)recorded.getFirst().get("invoice_minor")).longValue();
    long version=((Number)row.get("version")).longValue();
    String digest=hash(actor.cell()+"|"+actor.facility()+"|"+itemId+"|"+version+
     "|"+purchase+"|"+receipt+"|"+invoice+"|"+amount+"|"+currency);

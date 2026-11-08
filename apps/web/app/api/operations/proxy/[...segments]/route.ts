@@ -38,6 +38,11 @@ const extraPost:RegExp[]=[];
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
 // ===== proxy slot M21 begin =====
+// M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
+const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
+const m21Write=new RegExp("^M21/procurement/"+uuid+"/(?:lines|receipts|invoice)$");
+extraGet.push(m21Read);
+extraPost.push(m21Write);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // ===== proxy slot M22 end =====

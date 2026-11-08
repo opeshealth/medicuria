@@ -52,6 +52,11 @@ final class OperationsConnectorPgTest {
   admin().update("INSERT INTO synqoria_operations.procurement_orders "+
    "(cell_id,facility_id,item_id,supplier_ref,purchase_ref,amount_minor,currency,state) "+
    "VALUES(?,?,?,?,?,?,?,'ORDERED')",cell,facility,unready,"supplier-2","PO-2",100,"USD");
+  // M21 export requires a recorded three-way match; the exported amount is the matched invoice amount.
+  assertThrows(WorkflowViolation.class,()->svc().enqueueProcurement(actor(maker,"m21:close"),matched));
+  admin().update("INSERT INTO synqoria_operations.procurement_matches "+
+   "(match_id,cell_id,facility_id,item_id,ordered_minor,accepted_minor,invoice_minor,currency,matched_by) "+
+   "VALUES(?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),cell,facility,matched,12345,12345,12345,"XAF",reviewer);
   var service=svc();
   var x=service.enqueueProcurement(actor(maker,"m21:close"),matched);
   assertEquals(x.exportId(),service.enqueueProcurement(actor(maker,"m21:close"),matched).exportId());

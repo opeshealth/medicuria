@@ -54,6 +54,8 @@ final class OperationsStorePgIntegrationTest {
   assertThrows(WorkflowViolation.class,()->store.one(foreign,"M21",created.id()));
   assertTrue(store.list(foreign,"M21",10).stream()
    .noneMatch(item->item.id().equals(created.id())));
+  new ProcurementService(store,new JdbcTemplate(ds)).recordLines(maker(),created.id(),
+   new ProcurementService.LinesRequest(List.of(new ProcurementService.LineInput(1,"Desk",4,25000)),UUID.randomUUID()));
   var submitted=store.transition(maker(),"M21",created.id(),
    new OperationsApi.TransitionItem("SUBMIT",1,Map.of(),UUID.randomUUID()));
   assertEquals("SUBMITTED",submitted.status());assertEquals(2,submitted.version());
@@ -76,7 +78,7 @@ final class OperationsStorePgIntegrationTest {
     try(PreparedStatement count=c.prepareStatement(
       "SELECT count(*) FROM synqoria_operations."+table+" WHERE item_id=?")){
      count.setObject(1,created.id());
-     try(ResultSet rs=count.executeQuery()){assertTrue(rs.next());assertEquals(3,rs.getInt(1));}
+     try(ResultSet rs=count.executeQuery()){assertTrue(rs.next());assertEquals(4,rs.getInt(1));}
     }
    }
    try(PreparedStatement update=c.prepareStatement(
