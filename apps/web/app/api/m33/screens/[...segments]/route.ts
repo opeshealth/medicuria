@@ -1,0 +1,56 @@
+import {NextRequest,NextResponse} from "next/server";
+import pg from "pg";
+import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin} from "../../../../../lib/operations-auth";
+import {handleScreens,resolveAdminIdentity} from "../../../../../lib/m33/screens-http.mjs";
+import {createScreensService} from "../../../../../lib/m33/screens-service.mjs";
+
+/**
+ * M33 screens API (accounts, privileges, sessions, break-glass review). Server-side only: verified staff session -> admin id and
+ * cell/facility; request bodies can never supply them. Authority (can_request/approve/revoke)
+ * is enforced by the database, not here. Fails closed (503) when not configured.
+ */
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+type Context={params:Promise<{segments:string[]}>};
+const HEADERS={"Cache-Control":"no-store, max-age=0","Pragma":"no-cache","Vary":"Cookie","X-Content-Type-Options":"nosniff"};
+const out=(status:number,body:object)=>NextResponse.json(body,{status,headers:HEADERS});
+
+let pool:pg.Pool|null=null;
+function adminPool():pg.Pool|null{
+ if(pool)return pool;
+ const url=process.env.SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL;
+ if(!url||!/^postgres(ql)?:\/\//.test(url))return null;
+ pool=new pg.Pool({connectionString:url,max:4,connectionTimeoutMillis:4000,statement_timeout:8000,
+  ssl:{rejectUnauthorized:true,ca:process.env.SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_CA||undefined}});
+ return pool;
+}
+async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
+ let config;
+ try{config=opsConfig();}catch{return out(503,{error:"identity_not_configured"});}
+ const audience=process.env.SYNQORIA_OPS_OIDC_AUDIENCE;
+ const p=adminPool();
+ if(!audience||!p)return out(503,{error:"m33_not_configured"});
+ const segments=(await context.params).segments;
+ if(!Array.isArray(segments)||segments.length>3||!segments.every(s=>/^[A-Za-z0-9-]{1,64}$/.test(s)))
+  return out(404,{error:"invalid_path"});
+ if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
+  return out(403,{error:"csrf_denied"});
+ let body:unknown;
+ if(method==="POST"){
+  if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
+   return out(415,{error:"json_required"});
+  const text=await request.text();
+  if(text.length>16384)return out(413,{error:"payload_too_large"});
+  try{body=JSON.parse(text);}catch{return out(400,{error:"malformed_request"});}
+ }
+ let identity;
+ try{
+  identity=await resolveAdminIdentity(request.cookies.get(OPS_COOKIE.token)?.value,
+   {issuer:config.issuer,audience});
+ }catch{return out(401,{error:"identity_denied"});}
+ const result=await handleScreens({method,segments,body,
+  idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:createScreensService({pool:p})});
+ return out(result.status,result.body);
+}
+export const GET=(r:NextRequest,c:Context)=>handle(r,c,"GET");
+export const POST=(r:NextRequest,c:Context)=>handle(r,c,"POST");
