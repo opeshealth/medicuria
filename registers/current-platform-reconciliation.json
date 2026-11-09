@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T03:50:36+00:00",
-  "mainShaInspected": "d251cb6d32e43c281d416946d677a7f50781c723",
+  "generatedAtUtc": "2026-11-09T04:03:31+00:00",
+  "mainShaInspected": "4d85da2a3855203acb041cf3f9c453a192a2b778",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 24
+    "openPrs": 23
   },
   "activeWork": {
     "claude": {
@@ -339,14 +339,6 @@
       "draft": false
     },
     {
-      "number": 374,
-      "title": "feat(operations): governed maker-checker evidence issuance",
-      "head": "54d1e30e5034dc8e6da2a446b57b55f12aee0bd1",
-      "branch": "work/opsdef-evidence-issuance",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 376,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
       "head": "65be5c5a93f537a75b07937a9316bf5cc7379843",
@@ -389,7 +381,7 @@
     {
       "number": 389,
       "title": "M21: governed code references (empty, maker-checker) and governance screens",
-      "head": "f16216fbaaabb1fdd0723c838457b02ea6c6ce30",
+      "head": "d835f1fa8cabdbc8afc46845dd4afbde4aa1847b",
       "branch": "work/prod-m21-governed-codes-screens-2026-11-09",
       "base": "main",
       "draft": false
@@ -413,7 +405,7 @@
     {
       "number": 392,
       "title": "M01: encrypted identifiers, contacts, address, aliases and keyed name/DOB search",
-      "head": "19123aebf601a43abbbce2d8c159c941bab9eee5",
+      "head": "16c30b30ea19c6da8cb6c7e5d8abc2c12786d91a",
       "branch": "work/prod-m01-identifiers-search-2026-11-09",
       "base": "main",
       "draft": false
