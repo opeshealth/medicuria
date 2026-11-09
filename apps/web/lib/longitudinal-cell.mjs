@@ -46,12 +46,14 @@ const validNoteIndex=(b,limit)=>keys(b,["notes","nextId"])&&Array.isArray(b.note
  noteStatuses.has(n.status)&&validText(n.title,160)&&typeof n.confidential==="boolean")&&
  new Set(b.notes.map(n=>n.id)).size===b.notes.length&&
  (b.nextId===null||validUuid(b.nextId)&&b.notes.length===limit&&b.notes.at(-1)?.id===b.nextId);
+const measurementSourceTypes=new Set(["DEVICE_VERIFIED","MANUAL_ENTRY","PATIENT_REPORTED","UNTYPED"]);
 const validMeasurement=(x,withLineage)=>keys(x,withLineage?
- ["id","code","value","unit","measuredAt","status","replaces"]:
- ["id","code","value","unit","measuredAt","status"])&&
+ ["id","code","value","unit","measuredAt","status","replaces","sourceType","verifier","device"]:
+ ["id","code","value","unit","measuredAt","status","replaces","sourceType"])&&
  validUuid(x.id)&&validText(x.code,128,false)&&validText(x.value,256,false)&&
  validText(x.unit,64,false)&&validTime(x.measuredAt)&&measurementStatuses.has(x.status)&&
- (!withLineage||(x.replaces===null||validUuid(x.replaces)));
+ (x.replaces===null||validUuid(x.replaces))&&measurementSourceTypes.has(x.sourceType)&&
+ (!withLineage||((x.verifier===null||validUuid(x.verifier))&&(x.device===null||validText(x.device,128,false))));
 const validObservations=(b,limit,code)=>keys(b,["observations","nextCursor"])&&Array.isArray(b.observations)&&b.observations.length<=limit&&
  b.observations.every(x=>validMeasurement(x,false)&&x.code===code)&&
  new Set(b.observations.map(x=>x.id)).size===b.observations.length&&

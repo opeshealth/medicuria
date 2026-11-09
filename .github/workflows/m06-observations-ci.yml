@@ -13,6 +13,7 @@ on:
       - 'tests/m06_vitals_trend.test.mjs'
       - 'tests/m06_governance_web.test.mjs'
       - 'tests/m06_lifecycle_web.test.mjs'
+      - 'tests/m06_read_model_fields_web.test.mjs'
       - 'tests/test_m06_governance_contract.py'
       - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
       - 'apps/web/lib/observation-governance.mjs'
@@ -38,6 +39,7 @@ on:
       - 'tests/m06_vitals_trend.test.mjs'
       - 'tests/m06_governance_web.test.mjs'
       - 'tests/m06_lifecycle_web.test.mjs'
+      - 'tests/m06_read_model_fields_web.test.mjs'
       - 'tests/test_m06_governance_contract.py'
       - 'contracts/openapi/synqoria-m06-observation-governance-v1.json'
       - 'apps/web/lib/observation-governance.mjs'
@@ -76,7 +78,7 @@ jobs:
         with:
           node-version: '26'
       - run: python -m unittest tests.test_longitudinal_contract tests.test_m040506_route_parity tests.test_m06_governance_contract -v
-      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs tests/m06_governance_web.test.mjs tests/m06_lifecycle_web.test.mjs
+      - run: node --test tests/m06_vitals_trend.test.mjs tests/longitudinal_read_integration.test.mjs tests/m06_governance_web.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_read_model_fields_web.test.mjs
   java25-pg18:
     name: M06 Java25 + PostgreSQL18.6 longitudinal case store (restricted runtime role, FORCE RLS)
     runs-on: ubuntu-latest

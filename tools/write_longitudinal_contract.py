@@ -23,7 +23,8 @@ OBS_STATUS=['CAPTURED','PENDING','VERIFIED','CORRECTED','INVALIDATED','REJECTED'
 def obj(props,required=None):
  return {'type':'object','additionalProperties':False,'required':required or list(props),'properties':props}
 obs_row={'id':ids,'code':{'type':'string','maxLength':128},'value':{'type':'string','maxLength':256},'unit':{'type':'string','maxLength':64},
- 'measuredAt':{'type':'string','format':'date-time'},'status':{'type':'string','enum':OBS_STATUS}}
+ 'measuredAt':{'type':'string','format':'date-time'},'status':{'type':'string','enum':OBS_STATUS},
+ 'replaces':{**ids,'nullable':True},'sourceType':{'type':'string','enum':['DEVICE_VERIFIED','MANUAL_ENTRY','PATIENT_REPORTED','UNTYPED']}}
 def ok(description,schema=None):
  r={'description':description}
  if schema:r['content']={'application/json':{'schema':schema}}
@@ -35,7 +36,7 @@ ok200={
    obj({'notes':{'type':'array','maxItems':100,'items':obj({'id':ids,'status':{'type':'string','enum':['DRAFT','REVIEW','READY','SIGNED','AMENDED','ENTERED_IN_ERROR']},
      'title':{'type':'string','maxLength':160},'confidential':{'type':'boolean'}})},'nextId':{**ids,'nullable':True}})),
  'observations/{observationId}/lineage':ok('Private bounded correction lineage without narrative metadata',
-   obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'replaces':{**ids,'nullable':True}})}})),
+   obj({'lineage':{'type':'array','minItems':1,'maxItems':100,'items':obj({**obs_row,'verifier':{**ids,'nullable':True},'device':{'type':'string','maxLength':128,'nullable':True}})}})),
 }
 paths={}
 paths[root_route+'/commands']={'post':{'summary':'Authenticated clinical command; no client actor/tenant/facility grants','security':security,
