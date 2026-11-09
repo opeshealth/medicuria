@@ -107,13 +107,72 @@ final class M36PgIntegrationTest {
   assertEquals("CONNECTED",s.devices(approver(appr),"ACTIVE",200).stream().filter(d->f.device().equals(d.get("device_id"))).findFirst().get().get("connectivity"));
   // gateway redelivery of the same raw payload returns the original reading and writes no second row
   String dg=digest();
-  var a1=s.ingest(gateway(),new IngestReq(f.device(),"SRC-A","1.0","u1",Instant.now(),"RAW-D",dg,cmd()));
-  var a2=s.ingest(gateway(),new IngestReq(f.device(),"SRC-A","1.0","u1",Instant.now(),"RAW-D",dg,cmd()));
+  Instant sent=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  var a1=s.ingest(gateway(),new IngestReq(f.device(),"SRC-A","1.0","u1",sent,"RAW-D",dg,cmd()));
+  var a2=s.ingest(gateway(),new IngestReq(f.device(),"SRC-A","1.0","u1",sent,"RAW-D",dg,cmd()));
   assertEquals(a1.get("reading_id"),a2.get("reading_id"));
+  // the same caller-supplied digest with a different value is refused, never silently dropped as a redelivery
+  denied("raw_digest_conflict",()->s.ingest(gateway(),new IngestReq(f.device(),"SRC-A","1.5","u1",sent,"RAW-D",dg,cmd())));
+  assertEquals(1,admin().queryForObject("SELECT count(*) FROM synqoria_operations.m36_readings WHERE device_id=? AND raw_digest=?",Integer.class,f.device(),dg));
   // command replay is idempotent; same command with a different body collides
   UUID c=cmd();String d2=digest();var ing=new IngestReq(f.device(),"SRC-A","2.0","u1",Instant.now(),"RAW-E",d2,c);
   assertEquals(s.ingest(gateway(),ing).get("reading_id"),s.ingest(gateway(),ing).get("reading_id"));
   denied("idempotency_collision",()->s.ingest(gateway(),new IngestReq(f.device(),"SRC-A","3.0","u1",Instant.now(),"RAW-E",d2,c)));
+ }
+
+ // H01 wrong patient: readings attribute by verified association at device time.
+ private UUID patientOf(UUID assoc){return admin().queryForObject("SELECT patient_ref FROM synqoria_operations.m36_associations WHERE association_id=?",UUID.class,assoc);}
+
+ @Test void h01DeviceReassignmentAttributesEachReadingToThePatientAssociatedAtDeviceTime(){
+  pgOnly();var s=svc();var f=activeDevice(s,true);
+  UUID first=verifiedAssociation(s,f.device(),Instant.now().minusSeconds(3600));
+  denied("association_overlap",()->s.associate(engineer(),new AssociationReq(f.device(),UUID.randomUUID(),"BED-SYN-2",Instant.now(),cmd())));
+  var before=reading(s,f.device(),"SRC-A","u1",Instant.now().minusSeconds(30));
+  assertEquals(first,before.get("association_id"));
+  s.associationAction(engineer(),first,new AssociationActionReq("END",cmd()));
+  // ended, not yet reassigned: nothing is charted to anyone
+  var gap=reading(s,f.device(),"SRC-A","u1",Instant.now().plusSeconds(1));
+  assertEquals("QUARANTINED",gap.get("status"));assertEquals("NO_ASSOCIATION",gap.get("quarantine_reason"));
+  UUID other=UUID.randomUUID();
+  var pending=s.associate(engineer(),new AssociationReq(f.device(),other,"BED-SYN-2",Instant.now().plusSeconds(2),cmd()));
+  // proposed but unverified: still quarantined, the new patient gets nothing
+  var unverified=reading(s,f.device(),"SRC-A","u1",Instant.now().plusSeconds(3));
+  assertEquals("NO_ASSOCIATION",unverified.get("quarantine_reason"));
+  s.associationAction(approver(appr),id(pending,"association_id"),new AssociationActionReq("VERIFY",cmd()));
+  var after=reading(s,f.device(),"SRC-A","u1",Instant.now().plusSeconds(4));
+  assertEquals("ACCEPTED",after.get("status"));assertEquals(id(pending,"association_id"),after.get("association_id"));assertEquals(other,patientOf(id(after,"association_id")));
+  // reassignment never moves the earlier reading to the new patient
+  assertEquals(first,admin().queryForObject("SELECT association_id FROM synqoria_operations.m36_readings WHERE reading_id=?",UUID.class,id(before,"reading_id")));
+  assertNotEquals(other,patientOf(first));
+ }
+
+ @Test void h01WrongIdAssociationRejectedChartsNothing(){
+  pgOnly();var s=svc();var f=activeDevice(s,true);
+  var a=s.associate(engineer(),new AssociationReq(f.device(),UUID.randomUUID(),"BED-SYN-1",Instant.now().minusSeconds(60),cmd()));
+  s.associationAction(approver(appr),id(a,"association_id"),new AssociationActionReq("REJECT",cmd()));
+  var r=reading(s,f.device(),"SRC-A","u1",Instant.now().minusSeconds(5));
+  assertEquals("QUARANTINED",r.get("status"));assertEquals("NO_ASSOCIATION",r.get("quarantine_reason"));assertNull(r.get("association_id"));
+ }
+
+ /** M01 owns merge/unmerge. M36 keeps the patient_ref verified at association time, so neither direction may rewrite it. */
+ @Test void h01MergeAndUnmergeCannotRewriteDeviceAttribution(){
+  pgOnly();var s=svc();var f=activeDevice(s,true);
+  UUID assoc=verifiedAssociation(s,f.device(),Instant.now().minusSeconds(3600));
+  UUID source=patientOf(assoc);
+  var r=reading(s,f.device(),"SRC-A","u1",Instant.now().minusSeconds(5));
+  assertTrue(java.util.Arrays.stream(M36Service.class.getMethods()).noneMatch(m->m.getName().toLowerCase(java.util.Locale.ROOT).contains("merge")),"M36 exposes no merge path");
+  // scoped runtime session: RLS admits the row, so only the immutability guard can refuse the rewrite
+  var refused=assertThrows(java.sql.SQLException.class,()->{
+   try(var c=runtime().getConnection()){
+    c.setAutoCommit(false);
+    try(var st=c.createStatement()){
+     st.execute("SELECT set_config('synqoria.cell','"+cell+"',true),set_config('synqoria.facility','"+fac+"',true)");
+     st.executeUpdate("UPDATE synqoria_operations.m36_associations SET patient_ref='"+UUID.randomUUID()+"' WHERE association_id='"+assoc+"'");
+    }finally{c.rollback();}
+   }
+  });
+  assertTrue(refused.getMessage().contains("m36_association_content_immutable"),refused.getMessage());
+  assertEquals(source,patientOf(assoc));assertEquals(assoc,r.get("association_id"));
  }
 
  @Test void makerCheckerIsEnforcedAtServiceAndDatabase(){
