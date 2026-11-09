@@ -87,7 +87,7 @@ T("end to end: contracts, heads and cursor are read from the real service; a cha
  const row = (await ok(rig.api(maker(), "GET", `/commands?deviceId=${dev.id}`))).items.find(x => x.clientCommandId === e.commandId);
  const owner = (await ok(rig.api(maker(), "GET", "/contracts"))).find(k => k.operationType === row.operationType && k.recordType === row.recordType).ownerDomain;
  await ok(rig.api(tok("domain", PERMS.domain), "POST", `/commands/${row.id}/domain-confirmation`, {expectedVersion: row.version, ownerDomain: owner, outcome: "APPLIED", domainRef: "live-doc-1", reasonCode: null}));
- await c.engine.drain();
+ await c.engine.refreshPendingOutcomes();
  assert.equal((await c.queue.list())[0].state, "APPLIED");
  assert.equal((await ok(rig.api(maker(), "GET", "/reconciliations"))).items.filter(x => x.outcome === "APPLIED").length, 1);
 });

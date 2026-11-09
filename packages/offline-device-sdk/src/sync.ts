@@ -169,11 +169,14 @@ export class SyncEngine {
   return this.onFailure(r, st);
  }
 
+ /** Asks now for the verdict on commands awaiting their domain, ignoring the idle rate limit (for an explicit user refresh). */
+ async refreshPendingOutcomes(): Promise<void> { await this.reconcilePending(await this.state(), true); }
+
  /** Learns the owning domain's verdict for commands still awaiting it. Read-only and rate-limited; an unreachable server leaves them honestly pending. */
- private async reconcilePending(st: State): Promise<void> {
+ private async reconcilePending(st: State, force = false): Promise<void> {
   const d = this.d;
   const waiting = await d.queue.list(["PENDING_DOMAIN"]);
-  if (waiting.length === 0 || (st.lastPendingCheck !== undefined && d.clock() - st.lastPendingCheck < PROBE_INTERVAL_MS)) return;
+  if (waiting.length === 0 || (!force && st.lastPendingCheck !== undefined && d.clock() - st.lastPendingCheck < PROBE_INTERVAL_MS)) return;
   const bySeqId = new Map(waiting.map(e => [e.commandId, e.seq]));
   for (let page = 0; page < 10 && bySeqId.size > 0; page++) {
    const r = await d.transport.call<{ items: { clientCommandId: string; status: string; outcomeCode: string; appliedVersion: number | null }[] }>("GET", "/commands", { query: { deviceId: d.binding.deviceId, page, size: 100 } });

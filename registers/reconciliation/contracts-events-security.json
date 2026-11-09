@@ -478,7 +478,6 @@
     "m38:contract_approve",
     "m38:contract_manage",
     "m38:device_manage",
-    "m38:domain_confirm",
     "m38:head_publish",
     "m38:history_read",
     "m38:sync_read",
