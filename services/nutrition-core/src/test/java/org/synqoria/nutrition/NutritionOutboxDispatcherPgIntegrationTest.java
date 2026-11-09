@@ -45,7 +45,7 @@ class NutritionOutboxDispatcherPgIntegrationTest {
    for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
   }
   DriverManagerDataSource rds=new DriverManagerDataSource(url,"synqoria_nutrition_runtime",System.getenv().getOrDefault("SYNQORIA_NUTRITION_TEST_DB_PASSWORD",RUNTIME_PASSWORD));
-  Db db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),Clock.systemUTC(),"synqoria_nutrition_runtime",24,"UTC");
+  Db db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),Clock.systemUTC(),"synqoria_nutrition_runtime",24,120,"UTC");
   orders=new OrderService(db);
   integrator=new Actor(UUID.randomUUID(),cell,facility,Set.of(Perm.CLINICAL_FEED));
   dispatcherDs=new DriverManagerDataSource(url,"synqoria_nutrition_dispatcher",DISPATCH_PASSWORD);

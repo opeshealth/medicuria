@@ -54,7 +54,7 @@ final class OperationsIntegrationsPgTest {
  }
  @Test void m22CycleCountIsIdempotentMakerCheckerAndNeverAltersPhysicalStock(){
   ready();var svc=service();
-  UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"synthetic surgical gloves\",\"sku\":\"GLOVE100\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"synthetic linen sheets\",\"sku\":\"LINEN100\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   admin().update("INSERT INTO synqoria_operations.stock_balances "+
    "(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) VALUES(?,?,?,?,?,?,?,?)",
    cell,facility,stock,"LOT-1","BIN-01",40,7,5);

@@ -75,8 +75,7 @@ class M37OpenApiParity(unittest.TestCase):
         for r in ("queue", "settings", "redrive", "acknowledge", "preferences", "dispatch"):
             self.assertIn(r, documented)
         self.assertIn("redrive", proxied)
-        # scheduling is documented for API clients but intentionally NOT browser-reachable
-        self.assertNotRegex(PROXY, r"connectors/M37/[^\n]*schedule")
+        # Staff scheduling is documented and deliberately reachable only via the\n        # strict POST allow-list; BFF still requires session, origin and CSRF.\n        self.assertIn("schedule", documented)\n        self.assertIn("const m37Schedule=new RegExp", PROXY)\n        self.assertIn("m37Schedule.test(path)", PROXY)
 
 
 if __name__ == "__main__":

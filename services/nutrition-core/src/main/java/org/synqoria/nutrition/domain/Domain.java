@@ -143,7 +143,7 @@ public final class Domain {
   Collection<String> orderRestrictions,DietCategory diet,Texture texture,
   Long allergyVersion,Collection<String> allergenCodes,Instant allergyVerifiedAt,
   List<Fasting> fasting,Collection<String> approvedSubstituteAllergens,
-  MealType mealType,Instant mealStart,Instant now,Duration maxAllergyAge){}
+  MealType mealType,Instant mealStart,Instant now,Duration maxAllergyAge,Duration mealWindow){}
 
  /**
   * Time-of-use safety gate. Empty list means "safe to proceed". Applied at plan, release, dispatch,
@@ -180,7 +180,7 @@ public final class Domain {
   }
   for(Fasting f:in.fasting()){
    if(!"ACTIVE".equals(f.status()))continue;
-   boolean startsBeforeMealEnds=f.startsAt().isBefore(in.mealStart().plus(Duration.ofHours(2)));
+   boolean startsBeforeMealEnds=f.startsAt().isBefore(in.mealStart().plus(in.mealWindow()));
    boolean endsAfterMealStarts=f.endsAt()==null||f.endsAt().isAfter(in.mealStart());
    if(startsBeforeMealEnds&&endsAfterMealStarts)block.add("FASTING_ACTIVE");
   }

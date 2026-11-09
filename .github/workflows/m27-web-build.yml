@@ -2,7 +2,7 @@ name: M27 canonical 5-screen React/Next latest-stable build
 on:
   push:
     branches:
-      - work/chatgpt-m27-mortuary-2026-11-07
+      - main
   pull_request:
     paths:
       - 'apps/web/**'
@@ -46,7 +46,7 @@ jobs:
       - name: Install exactly committed root npm workspaces
         run: npm ci --no-audit --no-fund
       - name: Verify all five M27 canonical screen contracts and safe backend routes
-        run: node --test tests/mortuary_screen_contract.test.mjs tests/operations_screen_catalog.test.mjs
+        run: node --test tests/mortuary_screen_contract.test.mjs tests/m27_issue338_contract.test.mjs tests/operations_screen_catalog.test.mjs
       - name: Build UX core and actual Next.js hospital workstations
         run: |
           npm run build --workspace @synqoria/ux-core

@@ -62,6 +62,8 @@ jobs:
           SYNQORIA_M16_TEST_ADMIN_USER: postgres
           SYNQORIA_M16_TEST_ADMIN_PASSWORD: m16-admin-ci
         run: mvn -B -ntp -Dtest=ReferralPgIntegrationTest,ReferralConcurrencyIsolationIntegrationTest,ReferralLifecycleExtensionsIntegrationTest,ReferralDetailWorklistIntegrationTest,ReferralAdmissionTest,ReferralJwtHttpIntegrationTest test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/referrals-core/target/surefire-reports --required tools/pg_required/referrals-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Clinical acceptance explicitly withheld
         if: always()
         run: echo 'External test evidence is synthetic. Patient referral/transfer institutional release denied.'

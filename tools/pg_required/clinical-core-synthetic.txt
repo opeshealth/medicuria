@@ -1,0 +1,2 @@
+# Synthetic-data test composition root (Issue #338, M04): compiled and run ONLY under -Psynthetic-test-deployment; the default build excludes the package.
+SyntheticTestDeploymentPgIntegrationTest

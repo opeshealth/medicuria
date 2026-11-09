@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {langText} from "./helpers/ops_lang_text.mjs";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
 const src=read("apps/web/components/maintenance/AssetDetailScreens.tsx");
@@ -51,14 +52,14 @@ test("every transition button maps to an action the screen flow permits and the 
 });
 
 test("honesty: absent data is declared, nothing is self-attested, no clinical or invented values, no scope or identity fields sent", () => {
- for (const w of ["Supplier, warranty and installation date","Non consigné","never self-attested|jamais auto-attestées".split("|")[1]]) assert.ok(src.includes(w),w);
- assert.ok(src.includes("T.independent")&&src.includes("Réviseur indépendant"));
+ for (const w of ["Supplier, warranty and installation date","Non consigné","never self-attested|jamais auto-attestées".split("|")[1]]) assert.ok((src+langText).includes(w),w);
+ assert.ok(src.includes("T.independent")&&langText.includes("Réviseur indépendant"));
  assert.ok(!/cellId|facilityId|tenant|actorId|createdBy|lastActor|patient/i.test(src),"no scope, identity or patient fields");
  assert.ok(!/dangerouslySetInnerHTML|innerHTML|localStorage|sessionStorage|document\.cookie|\beval\(/.test(src));
  assert.ok(!/onClick=\{\(\)=>\{\s*\}\}|TODO|coming soon|placeholder/i.test(src),"no placeholder controls");
  // disposal vocabulary is the server's closed set
  assert.ok(src.includes('["SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER"]'));
- assert.ok(src.includes("Aucun")&&src.includes("Chargement"));
+ assert.ok(langText.includes("Aucun")&&langText.includes("Chargement"));
 });
 
 test("accessibility: labelled controls, live regions for results, table regions named, language-bilingual labels", () => {
@@ -69,4 +70,18 @@ test("accessibility: labelled controls, live regions for results, table regions 
  assert.ok(src.includes('aria-labelledby="m23-s02-h"')&&src.includes('aria-labelledby="m23-s04-h"')&&src.includes('aria-labelledby="m23-s05-h"'));
  // every submit button is gated on required input or busy state
  for (const b of src.match(/<button type="submit"[^>]*>/g)||[]) assert.ok(/disabled=/.test(b),b);
+});
+
+test("Issue #338: supplier, installation, warranty (S02) and work-order severity (S03) are wired end to end with the server field whitelist", () => {
+ const catalog=read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java");
+ const m23=catalog.slice(catalog.indexOf('new Module("M23"'),catalog.indexOf('new Module("M25"'));
+ for (const k of ["supplierName","installedOn","warrantyExpiresOn","severity"]) {
+  assert.ok(m23.includes('"'+k+'"'),"server whitelist "+k);
+  assert.ok(wb.includes('D("'+k+'"'),"workbench field "+k);
+ }
+ for (const k of ["supplierName","installedOn","warrantyExpiresOn"]) assert.ok(flows["M23-S02"].fields.includes(k)&&flows["M23-S01"].fields.includes(k),"S01/S02 flow "+k);
+ assert.ok(flows["M23-S03"].fields.includes("severity"));
+ // the S02 commissioning form sends them as OPTIONAL fields (never required, never defaulted to invented values)
+ for (const k of ["supplierName","installedOn","warrantyExpiresOn"]) assert.ok(new RegExp('key:"'+k+'"[^}]*optional:true').test(src),"optional "+k);
+ assert.ok(src.includes("s.optional||val(s.key).trim()"));
 });

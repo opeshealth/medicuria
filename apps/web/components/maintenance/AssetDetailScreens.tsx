@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {codeLabel,useLabels,useT,type TFn} from "../OpsLang";
+import type {Key} from "../../lib/ops-lang/i18n";
 
 /**
  * Dedicated EN/FR detail screens for the EXISTING canonical screens M23-S02 (asset detail and commissioning),
@@ -18,15 +20,16 @@ type Row=Record<string,string|number|boolean|null>;
 type Props={screenId:string;item:M23Item;steps:M23Step[];call:Call;onChanged:()=>void};
 type Phase="loading"|"ready"|"denied"|"unavailable";
 
-export const T={
- absent:"Not recorded in this system · Non consigné dans ce système",
- none:"None · Aucun",loading:"Loading… · Chargement…",
- denied:"You do not have permission to view this · Vous n'avez pas l'autorisation de voir ceci",
- unavailable:"Data temporarily unavailable · Données temporairement indisponibles",
- wrongType:"Select a record of the type this screen handles · Sélectionnez un enregistrement du type géré par cet écran",
- noStep:"No decision is available for the current state, or your role cannot take it · Aucune décision disponible pour l'état actuel ou votre rôle ne le permet pas",
- independent:"Independent reviewer required: the approver must differ from the person who prepared the record · Réviseur indépendant requis : l'approbateur doit différer de la personne qui a préparé le dossier",
- evidence:"Evidence references are checked by the server and are never self-attested · Les références de preuve sont vérifiées par le serveur et jamais auto-attestées"
+const T_K:Record<string,Key>={
+ absent:"asset.notRecordedInThisSystem",
+ none:"asset.none",loading:"asset.loading",
+ denied:"asset.youDoNotHavePermission",
+ unavailable:"asset.dataTemporarilyUnavailable",
+ wrongType:"asset.selectARecordOfThe",
+ noStep:"asset.noDecisionIsAvailableFor",
+ independent:"asset.independentReviewerRequiredTheApprover",
+ supplierNote:"asset.supplierNote",
+ evidence:"asset.evidenceReferencesAreCheckedBy"
 };
 const HOLD_KINDS=["SAFETY_RECALL","OUT_OF_SERVICE_HOLD"];
 const HOLD_REASONS=["MANUFACTURER_RECALL","REGULATOR_NOTICE","INTERNAL_SAFETY_CONCERN","FAILED_SAFETY_TEST","SUSPECTED_FAULT"];
@@ -37,17 +40,23 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function show(v:unknown){return v===null||v===undefined||v===""?"—":String(v);}
 export function stamp(v:unknown){
+ const {t}=useT();const T=useLabels(T_K);
  if(typeof v!=="string")return "—";
  const d=new Date(v);
  return Number.isNaN(d.getTime())?"—":d.toISOString().replace("T"," ").slice(0,16)+" UTC";
 }
-export function failure(e:unknown){return e instanceof Error?e.message.replaceAll("_"," "):"request failed";}
+export function failure(e:unknown,t:TFn){
+ if(!(e instanceof Error))return t("asset.requestFailed");
+ const bad=/^invalid_date_(.+)$/.exec(e.message);
+ if(bad)return t("asset.invalidDate",{field:bad[1]});
+ return e.message.replaceAll("_"," ");
+}
 /** Trimmed non-empty values only; instants are normalised to UTC ISO so the server never parses a local string. */
 export function compact(values:Record<string,string>,instants:string[]=[]){
  const out:Record<string,string>={};
  for(const [k,raw] of Object.entries(values)){
   const v=(raw||"").trim();if(!v)continue;
-  if(instants.includes(k)){const d=new Date(v);if(Number.isNaN(d.getTime()))throw new Error("invalid date "+k);out[k]=d.toISOString();}
+  if(instants.includes(k)){const d=new Date(v);if(Number.isNaN(d.getTime()))throw new Error("invalid_date_"+k);out[k]=d.toISOString();}
   else out[k]=v;
  }
  return out;
@@ -66,6 +75,7 @@ function useRead<R>(call:Call,path:string|null,tick:number){
  return {phase,data};
 }
 function Gate({phase}:{phase:Phase}){
+ const {t}=useT();const T=useLabels(T_K);
  if(phase==="loading")return <p role="status">{T.loading}</p>;
  if(phase==="denied")return <p role="alert">{T.denied}</p>;
  if(phase==="unavailable")return <p role="alert">{T.unavailable}</p>;
@@ -76,9 +86,10 @@ function Section({id,title,children}:{id:string;title:string;children:ReactNode}
 }
 function Field({id,label,value,onChange,type="text",options,required}:{id:string;label:string;value:string;onChange:(v:string)=>void;
  type?:string;options?:string[];required?:boolean}){
+ const {t}=useT();
  return <label className={styles.opsField} htmlFor={id}><span>{label}</span>
   {options?<select id={id} value={value} onChange={e=>onChange(e.target.value)} required={required}>
-   <option value="">—</option>{options.map(o=><option key={o} value={o}>{o.replaceAll("_"," ")}</option>)}</select>:
+   <option value="">—</option>{options.map(o=><option key={o} value={o}>{codeLabel(t,o)}</option>)}</select>:
    <input id={id} type={type} value={value} onChange={e=>onChange(e.target.value)} maxLength={160} autoComplete="off" required={required}/>}
  </label>;
 }
@@ -88,36 +99,38 @@ function Dl({rows}:{rows:[string,unknown][]}){
 
 /** Runs a mutating call, shows the server verdict in a live region, then refreshes. */
 function useAction(onDone:()=>void){
+ const {t}=useT();
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("");
  const run=useCallback(async(op:()=>Promise<unknown>,ok:string)=>{
   setBusy(true);setNotice("");
   try{await op();setNotice(ok);onDone();}
-  catch(e){setNotice("Request not completed · Requête non aboutie: "+failure(e));}
+  catch(e){setNotice(t("asset.notCompleted",{detail:failure(e,t)}));}
   finally{setBusy(false);}
- },[onDone]);
+ },[onDone,t]);
  return {busy,notice,run};
 }
 function Live({notice}:{notice:string}){return <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>;}
 
-type Spec={key:string;label:string;options?:string[];type?:string};
+type Spec={key:string;label:string;options?:string[];type?:string;optional?:boolean};
 /** One lifecycle decision wired to the item transition endpoint. Renders nothing actionable when the server offers no such step. */
 function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;label:string;specs:Spec[];
  defaults?:Record<string,string>;call:Call;onChanged:()=>void}){
+ const {t}=useT();const T=useLabels(T_K);
  const step=steps.find(s=>s.action===action);
  const [v,setV]=useState<Record<string,string>>({});
  const {busy,notice,run}=useAction(onChanged);
  const val=(k:string)=>v[k]!==undefined?v[k]:(defaults?.[k]||"");
- if(!step)return <p className={styles.caption}><strong>{label}</strong>: {T.noStep}</p>;
- const ready=specs.every(s=>val(s.key).trim());
+ if(!step)return <p className={styles.caption}><strong>{label}</strong>{t("asset.colon")}{T.noStep}</p>;
+ const ready=specs.every(s=>s.optional||val(s.key).trim());
  return <form aria-label={label} onSubmit={e=>{e.preventDefault();
   run(async()=>{
    const fields=compact(Object.fromEntries(specs.map(s=>[s.key,val(s.key)])));
    await call("M23/items/"+item.id+"/transitions",{method:"POST",body:{action,expectedVersion:item.version,commandId:crypto.randomUUID(),fields}});
-  },label+" recorded · enregistré");}}>
+  },t("asset.decisionRecorded",{label}));}}>
   <div className={styles.opsFields}>{specs.map(s=><Field key={s.key} id={"m23d-"+action+"-"+s.key} label={s.label} value={val(s.key)}
-   onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required/>)}</div>
-  <p className={styles.caption}>{"→ "+step.to.replaceAll("_"," ")}{step.makerChecker?" · "+T.independent:""}{step.evidence?" · "+T.evidence:""}</p>
+   onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required={!s.optional}/>)}</div>
+  <p className={styles.caption}>{"→ "+codeLabel(t,step.to)}{step.makerChecker?" · "+T.independent:""}{step.evidence?" · "+T.evidence:""}</p>
   <button type="submit" className={styles.opsPrimary} disabled={busy||!ready}>{busy?"…":label}</button>
   <Live notice={notice}/>
  </form>;
@@ -125,6 +138,7 @@ function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:
 
 type HoldsResult=Row[];
 function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>void}){
+ const {t}=useT();
  const [tick,setTick]=useState(0);
  const bump=useCallback(()=>{setTick(n=>n+1);onChanged();},[onChanged]);
  const {phase,data}=useRead<HoldsResult>(call,base+"holds?activeOnly=true&limit=200",tick);
@@ -132,81 +146,90 @@ function Holds({assetId,call,onChanged}:{assetId:string;call:Call;onChanged:()=>
  const [place,setPlace]=useState({kind:"",reasonCode:"",noticeRef:""});
  const [rel,setRel]=useState<Record<string,string>>({});
  const placing=useAction(bump);const releasing=useAction(bump);
- return <Section id="m23d-holds" title="Safety status and restrictions · Statut de sécurité et restrictions">
+ return <Section id="m23d-holds" title={t("asset.safetyStatusAndRestrictions")}>
   <Gate phase={phase}/>
-  {phase==="ready"&&(mine.length===0?<p>No active safety hold · Aucun blocage de sécurité actif</p>:
+  {phase==="ready"&&(mine.length===0?<p>{t("asset.noActiveSafetyHold")}</p>:
    <ul>{mine.map(h=>{const id=String(h.holdId);return <li key={id}>
-    <strong>{show(h.kind).replaceAll("_"," ")}</strong> · {show(h.reasonCode).replaceAll("_"," ")} · {show(h.noticeRef)} · {stamp(h.placedAt)}
-    <form aria-label={"Release hold "+id} onSubmit={e=>{e.preventDefault();releasing.run(async()=>{
+    <strong>{codeLabel(t,show(h.kind))}</strong> · {codeLabel(t,show(h.reasonCode))} · {show(h.noticeRef)} · {stamp(h.placedAt)}
+    <form aria-label={t("asset.releaseHoldAria",{id})} onSubmit={e=>{e.preventDefault();releasing.run(async()=>{
       await call(base+"holds/"+id+"/release",{method:"POST",body:{releaseRef:(rel[id]||"").trim(),commandId:crypto.randomUUID()}});
-     },"Hold released · Blocage levé");}}>
-     <Field id={"m23d-rel-"+id} label="Release reference · Référence de levée" value={rel[id]||""} onChange={x=>setRel(o=>({...o,[id]:x}))} required/>
-     <button type="submit" disabled={releasing.busy||!(rel[id]||"").trim()}>Release hold · Lever le blocage</button>
+     },t("asset.holdReleased"));}}>
+     <Field id={"m23d-rel-"+id} label={t("asset.releaseReference")} value={rel[id]||""} onChange={x=>setRel(o=>({...o,[id]:x}))} required/>
+     <button type="submit" disabled={releasing.busy||!(rel[id]||"").trim()}>{t("asset.releaseHold")}</button>
     </form></li>;})}</ul>)}
   <Live notice={releasing.notice}/>
-  <form aria-label="Place hold" onSubmit={e=>{e.preventDefault();placing.run(async()=>{
+  <form aria-label={t("asset.placeHoldAria")} onSubmit={e=>{e.preventDefault();placing.run(async()=>{
     await call(base+"assets/"+assetId+"/holds",{method:"POST",body:{...place,noticeRef:place.noticeRef.trim(),commandId:crypto.randomUUID()}});
     setPlace({kind:"",reasonCode:"",noticeRef:""});
-   },"Hold placed · Blocage posé");}}>
+   },t("asset.holdPlaced"));}}>
    <div className={styles.opsFields}>
-    <Field id="m23d-hold-kind" label="Hold kind · Type de blocage" value={place.kind} onChange={x=>setPlace(o=>({...o,kind:x}))} options={HOLD_KINDS} required/>
-    <Field id="m23d-hold-reason" label="Reason · Motif" value={place.reasonCode} onChange={x=>setPlace(o=>({...o,reasonCode:x}))} options={HOLD_REASONS} required/>
-    <Field id="m23d-hold-notice" label="Notice reference (unverified pointer) · Référence de l'avis (non vérifiée)" value={place.noticeRef} onChange={x=>setPlace(o=>({...o,noticeRef:x}))} required/>
+    <Field id="m23d-hold-kind" label={t("asset.holdKind")} value={place.kind} onChange={x=>setPlace(o=>({...o,kind:x}))} options={HOLD_KINDS} required/>
+    <Field id="m23d-hold-reason" label={t("asset.reason")} value={place.reasonCode} onChange={x=>setPlace(o=>({...o,reasonCode:x}))} options={HOLD_REASONS} required/>
+    <Field id="m23d-hold-notice" label={t("asset.noticeReferenceUnverifiedPointer")} value={place.noticeRef} onChange={x=>setPlace(o=>({...o,noticeRef:x}))} required/>
    </div>
-   <button type="submit" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}>Place safety hold · Poser un blocage de sécurité</button>
+   <button type="submit" disabled={placing.busy||!place.kind||!place.reasonCode||!place.noticeRef.trim()}>{t("asset.placeSafetyHold")}</button>
    <Live notice={placing.notice}/>
   </form>
-  <p className={styles.caption}>A hold blocks activation and return to service until released by a different person · Un blocage interdit l'activation et la remise en service jusqu'à sa levée par une autre personne</p>
+  <p className={styles.caption}>{t("asset.aHoldBlocksActivationAnd")}</p>
  </Section>;
 }
 type History={events?:Row[];occurrences?:Row[];calibrations?:Row[]};
 function AssetHistory({assetId,call,tick}:{assetId:string;call:Call;tick:number}){
+ const {t}=useT();const T=useLabels(T_K);
  const {phase,data}=useRead<History>(call,base+"assets/"+assetId+"/history?limit=20",tick);
  const ev=data?.events||[];const cal=data?.calibrations||[];
- return <Section id="m23d-history" title="Lifecycle history and calibrations · Historique du cycle de vie et étalonnages">
+ return <Section id="m23d-history" title={t("asset.lifecycleHistoryAndCalibrations")}>
   <Gate phase={phase}/>
   {phase==="ready"&&<>
-   <h5>Calibrations · Étalonnages</h5>
-   {cal.length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label="Calibrations · Étalonnages"><table className={styles.opsTable}>
-    <thead><tr><th scope="col">Performed · Réalisé</th><th scope="col">Next due · Prochaine échéance</th></tr></thead>
+   <h5>{t("asset.calibrations")}</h5>
+   {cal.length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t("asset.calibrations")}><table className={styles.opsTable}>
+    <thead><tr><th scope="col">{t("asset.performed")}</th><th scope="col">{t("asset.nextDue")}</th></tr></thead>
     <tbody>{cal.map(c=><tr key={show(c.calibrationId)}><td>{stamp(c.performedAt)}</td><td>{stamp(c.nextDueAt)}</td></tr>)}</tbody></table></div>}
-   <h5>Audit events · Événements d'audit</h5>
-   {ev.length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label="Audit events · Événements d'audit"><table className={styles.opsTable}>
-    <thead><tr><th scope="col">When · Quand</th><th scope="col">Action</th><th scope="col">From · De</th><th scope="col">To · Vers</th></tr></thead>
+   <h5>{t("asset.auditEvents")}</h5>
+   {ev.length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t("asset.auditEvents")}><table className={styles.opsTable}>
+    <thead><tr><th scope="col">{t("asset.when")}</th><th scope="col">{t("asset.action")}</th><th scope="col">{t("asset.from")}</th><th scope="col">{t("asset.to")}</th></tr></thead>
     <tbody>{ev.map((e,i)=><tr key={i}><td>{stamp(e.occurredAt)}</td><td>{show(e.action)}</td><td>{show(e.fromStatus)}</td><td>{show(e.toStatus)}</td></tr>)}</tbody></table></div>}
   </>}
  </Section>;
 }
 
-function Wrong(){return <p role="status">{T.wrongType}</p>;}
+function Wrong(){
+ const {t}=useT();const T=useLabels(T_K);return <p role="status">{T.wrongType}</p>;}
 
 export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"screenId">){
+ const {t}=useT();const T=useLabels(T_K);
  if(item.recordType!=="ASSET")return <Wrong/>;
  const f=item.fields;
  return <section className={styles.opsPanel} aria-labelledby="m23-s02-h">
-  <h3 id="m23-s02-h">Asset detail and commissioning · Détail de l'équipement et mise en service</h3>
-  <Section id="m23d-identity" title="Identity and installation · Identité et installation">
-   <Dl rows={[["Status · Statut",item.status.replaceAll("_"," ")],["Serial · N° de série",f.serial],["Manufacturer · Fabricant",f.manufacturer],
-    ["Model · Modèle",f.model],["Location · Emplacement",f.locationRef],["Safety class · Classe de sécurité",f.safetyClass]]}/>
-   <p className={styles.caption}>Supplier, warranty and installation date: {T.absent}</p>
+  <h3 id="m23-s02-h">{t("asset.assetDetailAndCommissioning")}</h3>
+  <Section id="m23d-identity" title={t("asset.identityAndInstallation")}>
+   <Dl rows={[[t("asset.status"),codeLabel(t,item.status)],[t("asset.serial"),f.serial],[t("asset.manufacturer"),f.manufacturer],
+    [t("asset.model"),f.model],[t("asset.location"),f.locationRef],[t("asset.safetyClass"),f.safetyClass]]}/>
+   <Dl rows={[[t("asset.supplier"),f.supplierName],[t("asset.installationDate"),f.installedOn],[t("asset.warrantyExpiry"),f.warrantyExpiresOn]]}/>
+   <p className={styles.caption}>{t("asset.absentFields",{absent:T.absent})}</p>
+   <p className={styles.caption}>{T.supplierNote}</p>
   </Section>
-  <Section id="m23d-evidence" title="Commissioning evidence · Preuve de mise en service">
-   <Dl rows={[["Independent inspection reference · Référence d'inspection indépendante",f.inspectionRef]]}/>
+  <Section id="m23d-evidence" title={t("asset.commissioningEvidence")}>
+   <Dl rows={[[t("asset.independentInspectionReference"),f.inspectionRef]]}/>
    <p className={styles.caption}>{T.evidence}</p>
   </Section>
   <Holds assetId={item.id} call={call} onChanged={onChanged}/>
   <AssetHistory assetId={item.id} call={call} tick={item.version}/>
-  <Section id="m23d-decision" title="Record commissioning decision · Enregistrer la décision de mise en service">
-   <Decision item={item} steps={steps} action="COMMISSION" label="Commission asset · Mettre en service (réception)" call={call} onChanged={onChanged}
-    specs={[{key:"serial",label:"Serial · N° de série"},{key:"locationRef",label:"Location · Emplacement"},{key:"inspectionRef",label:"Inspection reference · Référence d'inspection"}]}
-    defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||"")}}/>
-   <Decision item={item} steps={steps} action="ACTIVATE" label="Activate asset · Activer l'équipement" specs={[]} call={call} onChanged={onChanged}/>
+  <Section id="m23d-decision" title={t("asset.recordCommissioningDecision")}>
+   <Decision item={item} steps={steps} action="COMMISSION" label={t("asset.commissionAsset")} call={call} onChanged={onChanged}
+    specs={[{key:"serial",label:t("asset.serial")},{key:"locationRef",label:t("asset.location")},{key:"inspectionRef",label:t("asset.inspectionReference")},
+     {key:"supplierName",label:t("asset.supplierOptional"),optional:true},
+     {key:"installedOn",label:t("asset.installationDateOptional"),optional:true},
+     {key:"warrantyExpiresOn",label:t("asset.warrantyExpiryOptional"),optional:true}]}
+    defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||""),supplierName:String(f.supplierName||""),installedOn:String(f.installedOn||""),warrantyExpiresOn:String(f.warrantyExpiresOn||"")}}/>
+   <Decision item={item} steps={steps} action="ACTIVATE" label={t("asset.activateAsset")} specs={[]} call={call} onChanged={onChanged}/>
   </Section>
  </section>;
 }
 
 type Parts=Row[];
 export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"screenId">){
+ const {t}=useT();const T=useLabels(T_K);
  const [tick,setTick]=useState(0);
  const bump=useCallback(()=>{setTick(n=>n+1);onChanged();},[onChanged]);
  const isWo=item.recordType==="WORK_ORDER";
@@ -220,111 +243,121 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
  const f=item.fields;const assetRef=String(f.assetRef||"");
  const qty=Number(p.quantity);const amount=Number(c.amountMinor);
  return <section className={styles.opsPanel} aria-labelledby="m23-s04-h">
-  <h3 id="m23-s04-h">Maintenance execution · Exécution de la maintenance</h3>
-  <Section id="m23x-order" title="Work order · Ordre de travail">
-   <Dl rows={[["Status · Statut",item.status.replaceAll("_"," ")],["Asset · Équipement",f.assetRef],["Technician · Technicien",f.technicianRef],
-    ["Due · Échéance",stamp(f.dueAt)],["Findings and work · Constats et travaux",f.description]]}/>
+  <h3 id="m23-s04-h">{t("asset.maintenanceExecution")}</h3>
+  <Section id="m23x-order" title={t("asset.workOrder")}>
+   <Dl rows={[[t("asset.status"),codeLabel(t,item.status)],[t("asset.asset"),f.assetRef],[t("asset.technician"),f.technicianRef],[t("asset.severity"),f.severity],
+    [t("asset.due"),stamp(f.dueAt)],[t("asset.findingsAndWork"),f.description]]}/>
   </Section>
-  <Section id="m23x-parts" title="Parts used · Pièces utilisées">
+  <Section id="m23x-parts" title={t("asset.partsUsed")}>
    <Gate phase={parts.phase}/>
-   {parts.phase==="ready"&&((parts.data||[]).length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label="Parts used · Pièces utilisées"><table className={styles.opsTable}>
-    <thead><tr><th scope="col">Part · Pièce</th><th scope="col">Lot</th><th scope="col">Qty · Qté</th><th scope="col">Unit · Unité</th><th scope="col">Recorded · Enregistré</th></tr></thead>
+   {parts.phase==="ready"&&((parts.data||[]).length===0?<p>{T.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={t("asset.partsUsed")}><table className={styles.opsTable}>
+    <thead><tr><th scope="col">{t("asset.part")}</th><th scope="col">{t("asset.lot")}</th><th scope="col">{t("asset.qty")}</th><th scope="col">{t("asset.unit")}</th><th scope="col">{t("asset.recorded")}</th></tr></thead>
     <tbody>{(parts.data||[]).map(r=><tr key={show(r.usageId)}><td>{show(r.partRef)}</td><td>{show(r.lotRef)}</td><td>{show(r.quantity)}</td><td>{show(r.unit)}</td><td>{stamp(r.recordedAt)}</td></tr>)}</tbody></table></div>)}
-   <form aria-label="Record part used" onSubmit={e=>{e.preventDefault();pa.run(async()=>{
+   <form aria-label={t("asset.recordPartAria")} onSubmit={e=>{e.preventDefault();pa.run(async()=>{
      await call(base+"work-orders/"+item.id+"/parts",{method:"POST",body:{...compact(p),quantity:qty,commandId:crypto.randomUUID()}});
      setP({partRef:"",lotRef:"",quantity:"",unit:"",stockMovementRef:""});
-    },"Part usage recorded · Utilisation enregistrée");}}>
+    },t("asset.partUsageRecorded"));}}>
     <div className={styles.opsFields}>
-     <Field id="m23x-part" label="Part reference · Réf. pièce" value={p.partRef} onChange={x=>setP(o=>({...o,partRef:x}))} required/>
-     <Field id="m23x-lot" label="Lot" value={p.lotRef} onChange={x=>setP(o=>({...o,lotRef:x}))}/>
-     <Field id="m23x-qty" label="Quantity · Quantité" type="number" value={p.quantity} onChange={x=>setP(o=>({...o,quantity:x}))} required/>
-     <Field id="m23x-unit" label="Unit · Unité" value={p.unit} onChange={x=>setP(o=>({...o,unit:x}))} required/>
-     <Field id="m23x-sm" label="Stock movement reference (optional, unverified) · Réf. mouvement de stock (facultatif)" value={p.stockMovementRef} onChange={x=>setP(o=>({...o,stockMovementRef:x}))}/>
+     <Field id="m23x-part" label={t("asset.partReference")} value={p.partRef} onChange={x=>setP(o=>({...o,partRef:x}))} required/>
+     <Field id="m23x-lot" label={t("asset.lot")} value={p.lotRef} onChange={x=>setP(o=>({...o,lotRef:x}))}/>
+     <Field id="m23x-qty" label={t("asset.quantity")} type="number" value={p.quantity} onChange={x=>setP(o=>({...o,quantity:x}))} required/>
+     <Field id="m23x-unit" label={t("asset.unit")} value={p.unit} onChange={x=>setP(o=>({...o,unit:x}))} required/>
+     <Field id="m23x-sm" label={t("asset.stockMovementReferenceOptionalUnverified")} value={p.stockMovementRef} onChange={x=>setP(o=>({...o,stockMovementRef:x}))}/>
     </div>
-    <button type="submit" disabled={pa.busy||!p.partRef.trim()||!p.unit.trim()||!(qty>0)}>Record part · Enregistrer la pièce</button>
-    <p className={styles.caption}>Records a reference only; stores inventory is not decremented · Enregistre une référence seulement ; le stock n'est pas décrémenté</p>
+    <button type="submit" disabled={pa.busy||!p.partRef.trim()||!p.unit.trim()||!(qty>0)}>{t("asset.recordPart")}</button>
+    <p className={styles.caption}>{t("asset.recordsAReferenceOnlyStores")}</p>
     <Live notice={pa.notice}/>
    </form>
   </Section>
-  <Section id="m23x-calib" title="Calibration · Étalonnage">
-   {UUID.test(assetRef)?<form aria-label="Record calibration" onSubmit={e=>{e.preventDefault();ka.run(async()=>{
+  <Section id="m23x-calib" title={t("asset.calibration")}>
+   {UUID.test(assetRef)?<form aria-label={t("asset.recordCalibAria")} onSubmit={e=>{e.preventDefault();ka.run(async()=>{
      await call(base+"assets/"+assetRef+"/calibrations",{method:"POST",body:{...compact(k,["performedAt","nextDueAt"]),commandId:crypto.randomUUID()}});
      setK({performedAt:"",nextDueAt:"",evidenceRef:""});
-    },"Calibration recorded · Étalonnage enregistré");}}>
+    },t("asset.calibrationRecorded"));}}>
     <div className={styles.opsFields}>
-     <Field id="m23x-cp" label="Performed at · Réalisé le" type="datetime-local" value={k.performedAt} onChange={x=>setK(o=>({...o,performedAt:x}))} required/>
-     <Field id="m23x-cn" label="Next due · Prochaine échéance" type="datetime-local" value={k.nextDueAt} onChange={x=>setK(o=>({...o,nextDueAt:x}))} required/>
-     <Field id="m23x-ce" label="Trusted evidence reference · Référence de preuve fiable" value={k.evidenceRef} onChange={x=>setK(o=>({...o,evidenceRef:x}))} required/>
+     <Field id="m23x-cp" label={t("asset.performedAt")} type="datetime-local" value={k.performedAt} onChange={x=>setK(o=>({...o,performedAt:x}))} required/>
+     <Field id="m23x-cn" label={t("asset.nextDue")} type="datetime-local" value={k.nextDueAt} onChange={x=>setK(o=>({...o,nextDueAt:x}))} required/>
+     <Field id="m23x-ce" label={t("asset.trustedEvidenceReference")} value={k.evidenceRef} onChange={x=>setK(o=>({...o,evidenceRef:x}))} required/>
     </div>
-    <button type="submit" disabled={ka.busy||!k.performedAt||!k.nextDueAt||!k.evidenceRef.trim()}>Record calibration · Enregistrer l'étalonnage</button>
+    <button type="submit" disabled={ka.busy||!k.performedAt||!k.nextDueAt||!k.evidenceRef.trim()}>{t("asset.recordCalibration")}</button>
     <p className={styles.caption}>{T.evidence}</p>
     <Live notice={ka.notice}/>
-   </form>:<p className={styles.caption}>The work order has no linked asset UUID, so calibration cannot be recorded here · L'ordre n'a pas d'équipement lié</p>}
+   </form>:<p className={styles.caption}>{t("asset.theWorkOrderHasNo")}</p>}
   </Section>
-  <Section id="m23x-cost" title="Repair cost and service documents · Coût et documents de service">
-   <form aria-label="Record cost reference" onSubmit={e=>{e.preventDefault();ca.run(async()=>{
+  <Section id="m23x-cost" title={t("asset.repairCostAndServiceDocuments")}>
+   <form aria-label={t("asset.recordCostAria")} onSubmit={e=>{e.preventDefault();ca.run(async()=>{
      await call(base+"work-orders/"+item.id+"/costs",{method:"POST",body:{...compact(c),amountMinor:amount,commandId:crypto.randomUUID()}});
      setC({amountMinor:"",currency:"",costCentreRef:"",noteRef:""});
-    },"Cost reference recorded · Référence de coût enregistrée");}}>
+    },t("asset.costReferenceRecorded"));}}>
     <div className={styles.opsFields}>
-     <Field id="m23x-am" label="Amount, minor units · Montant, unités mineures" type="number" value={c.amountMinor} onChange={x=>setC(o=>({...o,amountMinor:x}))} required/>
-     <Field id="m23x-cur" label="Currency (ISO 4217) · Devise" value={c.currency} onChange={x=>setC(o=>({...o,currency:x.toUpperCase()}))} required/>
-     <Field id="m23x-cc" label="Cost centre reference · Centre de coût" value={c.costCentreRef} onChange={x=>setC(o=>({...o,costCentreRef:x}))} required/>
-     <Field id="m23x-nr" label="Note reference · Référence de note" value={c.noteRef} onChange={x=>setC(o=>({...o,noteRef:x}))}/>
+     <Field id="m23x-am" label={t("asset.amountMinorUnits")} type="number" value={c.amountMinor} onChange={x=>setC(o=>({...o,amountMinor:x}))} required/>
+     <Field id="m23x-cur" label={t("asset.currencyIso4217")} value={c.currency} onChange={x=>setC(o=>({...o,currency:x.toUpperCase()}))} required/>
+     <Field id="m23x-cc" label={t("asset.costCentreReference")} value={c.costCentreRef} onChange={x=>setC(o=>({...o,costCentreRef:x}))} required/>
+     <Field id="m23x-nr" label={t("asset.noteReference")} value={c.noteRef} onChange={x=>setC(o=>({...o,noteRef:x}))}/>
     </div>
-    <button type="submit" disabled={ca.busy||!Number.isSafeInteger(amount)||amount<0||!c.amountMinor||!/^[A-Z]{3}$/.test(c.currency)||!c.costCentreRef.trim()}>Record cost reference · Enregistrer le coût</button>
-    <p className={styles.caption}>Administrative reference; nothing is posted to a ledger · Référence administrative ; aucune écriture comptable</p>
+    <button type="submit" disabled={ca.busy||!Number.isSafeInteger(amount)||amount<0||!c.amountMinor||!/^[A-Z]{3}$/.test(c.currency)||!c.costCentreRef.trim()}>{t("asset.recordCostReference")}</button>
+    <p className={styles.caption}>{t("asset.administrativeReferenceNothingIsPosted")}</p>
     <Live notice={ca.notice}/>
    </form>
-   <form aria-label="Record service document reference" onSubmit={e=>{e.preventDefault();sa.run(async()=>{
+   <form aria-label={t("asset.recordServiceAria")} onSubmit={e=>{e.preventDefault();sa.run(async()=>{
      await call(base+"work-orders/"+item.id+"/service-references",{method:"POST",body:{...compact(s),commandId:crypto.randomUUID()}});
      setS({kind:"",externalRef:"",issuerName:""});
-    },"Document reference recorded · Référence de document enregistrée");}}>
+    },t("asset.documentReferenceRecorded"));}}>
     <div className={styles.opsFields}>
-     <Field id="m23x-sk" label="Document kind · Type de document" value={s.kind} onChange={x=>setS(o=>({...o,kind:x}))} options={SERVICE_KINDS} required/>
-     <Field id="m23x-sr" label="External reference · Référence externe" value={s.externalRef} onChange={x=>setS(o=>({...o,externalRef:x}))} required/>
-     <Field id="m23x-si" label="Issuer · Émetteur" value={s.issuerName} onChange={x=>setS(o=>({...o,issuerName:x}))} required/>
+     <Field id="m23x-sk" label={t("asset.documentKind")} value={s.kind} onChange={x=>setS(o=>({...o,kind:x}))} options={SERVICE_KINDS} required/>
+     <Field id="m23x-sr" label={t("asset.externalReference")} value={s.externalRef} onChange={x=>setS(o=>({...o,externalRef:x}))} required/>
+     <Field id="m23x-si" label={t("asset.issuer")} value={s.issuerName} onChange={x=>setS(o=>({...o,issuerName:x}))} required/>
     </div>
-    <button type="submit" disabled={sa.busy||!s.kind||!s.externalRef.trim()||!s.issuerName.trim()}>Record document reference · Enregistrer la référence</button>
-    <p className={styles.caption}>Unattested: never satisfies a trusted-evidence gate · Non attesté : ne satisfait jamais une exigence de preuve fiable</p>
+    <button type="submit" disabled={sa.busy||!s.kind||!s.externalRef.trim()||!s.issuerName.trim()}>{t("asset.recordDocumentReference")}</button>
+    <p className={styles.caption}>{t("asset.unattestedNeverSatisfiesATrusted")}</p>
     <Live notice={sa.notice}/>
    </form>
   </Section>
-  <Section id="m23x-submit" title="Submit maintenance record · Soumettre le dossier de maintenance">
-   <Decision item={item} steps={steps} action="COMPLETE_WORK" label="Submit maintenance record · Soumettre le dossier" call={call} onChanged={onChanged}
-    specs={[{key:"description",label:"Findings and work performed · Constats et travaux réalisés"},{key:"inspectionRef",label:"Safety test / inspection reference · Référence du test de sécurité"}]}
+  <Section id="m23x-submit" title={t("asset.submitMaintenanceRecord")}>
+   <Decision item={item} steps={steps} action="COMPLETE_WORK" label={t("asset.submitMaintenanceRecord2")} call={call} onChanged={onChanged}
+    specs={[{key:"description",label:t("asset.findingsAndWorkPerformed")},{key:"inspectionRef",label:t("asset.safetyTestInspectionReference")}]}
     defaults={{description:String(f.description||""),inspectionRef:String(f.inspectionRef||"")}}/>
   </Section>
  </section>;
 }
 
 export function AssetDisposition({item,steps,call,onChanged}:Omit<Props,"screenId">){
+ const {t}=useT();const T=useLabels(T_K);
  const asset=item.recordType==="ASSET";const wo=item.recordType==="WORK_ORDER";
  if(!asset&&!wo)return <Wrong/>;
  const f=item.fields;
  return <section className={styles.opsPanel} aria-labelledby="m23-s05-h">
-  <h3 id="m23-s05-h">Return to service or retirement · Remise en service ou retrait</h3>
-  <Section id="m23r-status" title="Status and review · Statut et révision">
-   <Dl rows={[["Record · Dossier",item.recordType.replaceAll("_"," ")],["Status · Statut",item.status.replaceAll("_"," ")],
-    ["Safety test / inspection reference · Réf. du test de sécurité",f.inspectionRef],["Condition · État",f.conditionCode],
-    ["Disposal evidence · Preuve d'élimination",f.disposalRef],["Disposal method · Mode d'élimination",f.disposalMethod]]}/>
+  <h3 id="m23-s05-h">{t("asset.returnToServiceOrRetirement")}</h3>
+  <Section id="m23r-status" title={t("asset.statusAndReview")}>
+   <Dl rows={[[t("asset.record"),codeLabel(t,item.recordType)],[t("asset.status"),codeLabel(t,item.status)],
+    [t("asset.safetyTestInspectionReference2"),f.inspectionRef],[t("asset.condition"),f.conditionCode],
+    [t("asset.disposalEvidence"),f.disposalRef],[t("asset.disposalMethod"),f.disposalMethod]]}/>
    <p className={styles.caption}>{T.independent}</p>
   </Section>
   {asset&&<Holds assetId={item.id} call={call} onChanged={onChanged}/>}
   {asset&&<AssetHistory assetId={item.id} call={call} tick={item.version}/>}
-  <Section id="m23r-decision" title="Approve asset disposition · Approuver la disposition de l'équipement">
+  <Section id="m23r-decision" title={t("asset.approveAssetDisposition")}>
    {asset&&<>
-    <Decision item={item} steps={steps} action="RETURN_TO_SERVICE" label="Return to service · Remettre en service" call={call} onChanged={onChanged}
-     specs={[{key:"workOrderRef",label:"Verified work order reference · Réf. de l'ordre vérifié"},{key:"inspectionRef",label:"Safety test / inspection reference · Réf. du test de sécurité"}]}
+    <Decision item={item} steps={steps} action="RETURN_TO_SERVICE" label={t("asset.returnToService")} call={call} onChanged={onChanged}
+     specs={[{key:"workOrderRef",label:t("asset.verifiedWorkOrderReference")},{key:"inspectionRef",label:t("asset.safetyTestInspectionReference2")}]}
      defaults={{inspectionRef:String(f.inspectionRef||""),workOrderRef:String(f.workOrderRef||"")}}/>
-    <Decision item={item} steps={steps} action="RETIRE" label="Retire asset · Retirer l'équipement" call={call} onChanged={onChanged}
-     specs={[{key:"disposalMethod",label:"Disposal method · Mode d'élimination",options:DISPOSAL},{key:"disposalRef",label:"Disposal evidence reference · Réf. de preuve d'élimination"}]}
+    <Decision item={item} steps={steps} action="RETIRE" label={t("asset.retireAsset")} call={call} onChanged={onChanged}
+     specs={[{key:"disposalMethod",label:t("asset.disposalMethod"),options:DISPOSAL},{key:"disposalRef",label:t("asset.disposalEvidenceReference")}]}
      defaults={{disposalRef:String(f.disposalRef||""),disposalMethod:String(f.disposalMethod||"")}}/>
    </>}
-   {wo&&<Decision item={item} steps={steps} action="VERIFY_WORK" label="Verify work independently · Vérifier le travail" call={call} onChanged={onChanged}
-    specs={[{key:"workOrderRef",label:"Work order reference · Réf. de l'ordre de travail"}]} defaults={{workOrderRef:item.id}}/>}
+   {wo&&<Decision item={item} steps={steps} action="VERIFY_WORK" label={t("asset.verifyWorkIndependently")} call={call} onChanged={onChanged}
+    specs={[{key:"workOrderRef",label:t("asset.workOrderReference")}]} defaults={{workOrderRef:item.id}}/>}
   </Section>
  </section>;
+}
+
+/** Transition actions the dedicated panel itself renders (as a Decision form) for this screen and record type; the generic workbench list hides exactly these so each transition is reachable once. */
+export function m23PanelActions(screenId:string,recordType:string):string[]{
+ if(screenId==="M23-S02"&&recordType==="ASSET")return ["COMMISSION","ACTIVATE"];
+ if(screenId==="M23-S04"&&recordType==="WORK_ORDER")return ["COMPLETE_WORK"];
+ if(screenId==="M23-S05"&&recordType==="ASSET")return ["RETURN_TO_SERVICE","RETIRE"];
+ if(screenId==="M23-S05"&&recordType==="WORK_ORDER")return ["VERIFY_WORK"];
+ return [];
 }
 
 export function M23DetailScreens(p:Props){

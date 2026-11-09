@@ -2,7 +2,7 @@ name: M27 mortuary PostgreSQL18.6 FORCE RLS and custody evidence
 on:
   push:
     branches:
-      - work/chatgpt-m27-mortuary-2026-11-07
+      - main
   pull_request:
     paths:
       - 'services/operations-core/**'
@@ -43,11 +43,11 @@ jobs:
           for migration in services/operations-core/db/migration/V006__mortuary_release_fence.sql services/operations-core/db/migration/V007__mortuary_authority_integrity.sql services/operations-core/db/migration/V008__mortuary_bay_evidence_binding.sql services/operations-core/db/migration/V009__mortuary_participant_bound_evidence.sql services/operations-core/db/migration/V010__mortuary_case_immutable_lifecycle.sql; do
             docker exec -i synqoria-m27-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 < "$migration"
           done
-      - name: Confirm 22 FORCE RLS tables and strict runtime read-only external authority
+      - name: Confirm EVERY operations table is FORCE RLS (no hard-coded count) and strict runtime read-only external authority
         run: |
           set -euo pipefail
-          n=$(docker exec synqoria-m27-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity")
-          test "$n" = 22
+          docker exec synqoria-m27-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind IN ('r','p') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)" | grep -qx 0
+          docker exec synqoria-m27-pg psql -U postgres -d ops_ci -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_operations' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity" | grep -qE '^[1-9][0-9]*$'
           docker exec synqoria-m27-pg psql -U postgres -d ops_ci -v ON_ERROR_STOP=1 -c "SET ROLE synqoria_operations_runtime; SELECT count(*) FROM synqoria_operations.mortuary_cases;" | grep -q '0'
           for rel in mortuary_authority_evidence mortuary_legal_holds mortuary_custody_events mortuary_release_reviews mortuary_audit_events mortuary_outbox; do
             result=$(docker exec synqoria-m27-pg psql -U postgres -d ops_ci -Atc "SELECT has_table_privilege('synqoria_operations_runtime','synqoria_operations.$rel','DELETE')") 
@@ -67,7 +67,9 @@ jobs:
           SYNQORIA_OPS_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/ops_ci
           SYNQORIA_OPS_TEST_ADMIN_USER: postgres
           SYNQORIA_OPS_TEST_ADMIN_PASSWORD: ci-only
-        run: mvn -B -ntp -Dtest='MortuaryStorePgIntegrationTest,MortuaryApiPgTest' test
+        run: mvn -B -ntp -Dtest='MortuaryStorePgIntegrationTest,MortuaryApiPgTest,MortuaryReleaseGatePgTest,MortuaryRecordAndReportPgTest,MortuaryConcurrencyPgTest,MortuarySyntheticSeedPgTest' test
+      - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/operations-core/target/surefire-reports --required tools/pg_required/ops-m27-mortuary.txt --allow tools/pg_skip_allowlist.txt
       - name: Never infer clinical production from synthetic evidence
         if: always()
         run: echo "No real decedent, staff identity, hospital document or legal authority used in this isolated CI."

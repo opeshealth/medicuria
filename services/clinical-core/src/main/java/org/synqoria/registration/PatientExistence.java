@@ -16,6 +16,19 @@ public final class PatientExistence {
  private final RegistrationJdbc.Connections connections;
  public PatientExistence(RegistrationJdbc.Connections connections){this.connections=Objects.requireNonNull(connections);}
 
+ /**
+  * One-line fail-closed gate for callers that must only act on a live identity (for example before opening a triage case or a booking for an existing patient).
+  * Returns normally only for ACTIVE. MERGED throws Refused("patient_merged") and the caller may read {@link Check#mergedInto()} through {@link #check} to redirect
+  * explicitly; ABSENT (including another facility or tenant) throws Refused("patient_not_found"). The merged target is deliberately not placed in the exception.
+  */
+ public void requireActive(TrustedAccessContext a,UUID patientId){
+  switch(check(a,patientId).status()){
+   case ACTIVE -> {}
+   case MERGED -> throw new PatientIdentityJdbc.Refused("patient_merged");
+   case ABSENT -> throw new PatientIdentityJdbc.Refused("patient_not_found");
+  }
+ }
+
  public Check check(TrustedAccessContext a,UUID patientId){
   if(a==null||patientId==null||!a.capabilities().contains("patient:read"))throw new PatientIdentityJdbc.Refused("permission_denied");
   try(Connection c=connections.open()){
