@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -54,7 +56,7 @@ function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNo
   <tbody>{rows.map((r,i)=><tr key={i}>{pick&&<td><button type="button" aria-pressed={selected===i} onClick={()=>pick(i)}>{idKey}</button></td>}{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
 }
 export function PharmacyWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang] as T;
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang] as T;
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
  const explain=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("dark");return;}
@@ -83,10 +85,10 @@ export function PharmacyWorkbench({screen}:{screen:Screen}){
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {blocked==="dark"&&<p role="alert">{t.dark}</p>}
-  {blocked==="nocell"&&<p role="alert">{t.noCell}</p>}
-  {blocked==="signin"&&<p role="alert">{t.signin}</p>}
-  {blocked==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {blocked==="dark"&&<div role="alert"><RefusalState kind="off"/></div>}
+  {blocked==="nocell"&&<div role="alert"><RefusalState kind="setup"/></div>}
+  {blocked==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {blocked==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {num==="S01"&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
   {num==="S03"&&<Release {...p}/>}

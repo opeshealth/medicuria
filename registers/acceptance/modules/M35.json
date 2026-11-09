@@ -20,7 +20,7 @@
     {
       "id": "M35-LIFECYCLE",
       "type": "invariant",
-      "description": "partner onboarded \u2192 tested \u2192 enabled \u2192 suspended \u2192 retired; versioned contract and replay controls",
+      "description": "partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -145,7 +145,7 @@
     {
       "id": "M35-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -181,12 +181,12 @@
     {
       "id": "M35-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "partner onboarded \u2192 tested \u2192 enabled \u2192 suspended \u2192 retired; versioned contract and replay controls",
+      "description": "partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 352,
-      "sourceVerbatim": "| M35 | Interoperability and API developer product | Integration / service | A | partner onboarded \u2192 tested \u2192 enabled \u2192 suspended \u2192 retired; versioned contract and replay controls |",
+      "sourceVerbatim": "| M35 | Interoperability and API developer product | Integration / service | A | partner onboarded → tested → enabled → suspended → retired; versioned contract and replay controls |",
       "specificationId": "M35-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -515,6 +515,7 @@
   },
   "implementationProgress": [
     "2026-11-09 outbound adapters: HTTP_FHIR_R4 and HL7V2_MLLP implement OutboundAdapter, configured per partner and dark by default; no endpoint, credential or payload source ships. Conformance tests run against local simulators only. Status stays unverified; no partner interoperability or acceptance is claimed.",
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed."
   ]
-}
+}

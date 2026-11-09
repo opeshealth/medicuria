@@ -1,4 +1,5 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {bff,reason} from "../../lib/clinical-bff";
 import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody,type AttributeForm,type AttributeItem,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
@@ -51,7 +52,7 @@ export function PatientAttributesPanel({patientId,lang,editable}:{patientId:stri
  return <div className={styles.panel} data-m01-attributes="">
   <h3>{t.title}</h3>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {failed?<p role="alert">{t.unavailable}</p>:items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
+  {failed?<div role="alert"><RefusalState kind="unreachable"/></div>:items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
    <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}>{t.retire}</button></>}</li>)}</ul>)}
   {editable&&!failed&&<>
    <Text id="at-why" label={t.reason} value={why} onChange={setWhy}/>
@@ -105,7 +106,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
  return <div className={styles.panel} data-m01-code-governance="">
   <h2>{t.govTitle}</h2><p className={styles.muted}>{t.govNote}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {failed?<p role="alert">{t.unavailable}</p>:codes&&(!codes.length?<p className={styles.muted}>{t.govEmpty}</p>:
+  {failed?<div role="alert"><RefusalState kind="unreachable"/></div>:codes&&(!codes.length?<p className={styles.muted}>{t.govEmpty}</p>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.kindCode}</th><th>{t.code}</th><th>{t.label}</th><th>{t.labelFr}</th><th>{t.status}</th><th></th></tr></thead>
     <tbody>{codes.map(c=><tr key={c.codeId}><td>{c.codeKind==="IDENTIFIER_SYSTEM"?t.system:t.use}</td><td><code>{c.code}</code></td><td>{c.labelEn}</td><td>{c.labelFr}</td><td>{c.status}</td>
      <td>{c.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:true})}>{t.approve}</button> <button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:false})}>{t.reject}</button></>:<button type="button" disabled={busy} onClick={()=>void post("attribute-code-retire/"+c.codeId,{})}>{t.retireCode}</button>}</td></tr>)}</tbody></table></div>)}

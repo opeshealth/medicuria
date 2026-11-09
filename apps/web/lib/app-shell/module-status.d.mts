@@ -1,0 +1,7 @@
+export type ModuleStatus="available"|"off"|"setup"|"role"|"unreachable"|"check"|"signin";
+export type RefusalKind="off"|"signin"|"role"|"setup"|"unreachable";
+export type ExchangeResult={ok:true;permissions:string[]|null}|{ok:false;status?:number;error?:string};
+export const STATUS:{readonly AVAILABLE:"available";readonly OFF:"off";readonly SETUP:"setup";readonly ROLE:"role";readonly UNREACHABLE:"unreachable";readonly CHECK:"check";readonly SIGNIN:"signin"};
+export function moduleStatus(module:{id:string;gated:boolean;originEnv:string;service:string|null;permissionPrefixes:string[]},env:Record<string,string|undefined>,session:{signedIn:boolean;identityReady:boolean},exchange:Record<string,ExchangeResult|undefined>):ModuleStatus;
+export function refusalKind(status:number|undefined,code:string|undefined):RefusalKind;
+export function isRefusalCode(code:string|undefined):boolean;

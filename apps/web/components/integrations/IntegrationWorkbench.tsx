@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
@@ -68,7 +70,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
   spellCheck={false} value={value} onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function IntegrationWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=languages[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=languages[lang];
  const [fields,setFields]=useState<Fields>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [messageRows,setMessageRows]=useState<Row[]>([]);
@@ -154,9 +156,9 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><h2>{t.work}</h2>
    <button disabled={busy} type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.session}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&<div className={styles.panel}>
    {!rows.length?<p role="status">{t.none}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
