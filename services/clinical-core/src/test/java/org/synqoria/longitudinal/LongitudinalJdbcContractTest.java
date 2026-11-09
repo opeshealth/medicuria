@@ -95,6 +95,7 @@ public final class LongitudinalJdbcContractTest {
       if(sql.contains("INSERT INTO synqoria_longitudinal_receipts_quarantine")){set(txObject,"receipts",1);return 1;}
       if(sql.contains("INSERT INTO synqoria_longitudinal_outbox_quarantine")){
        if(outboxUnavailable)throw new SQLException("synthetic outbox unavailable");set(txObject,"outbox",1);return 1;}
+      if(sql.contains("INSERT INTO encounter_worklist_index"))return 1; // V043 projection written in the same transaction
       throw new SQLException("unexpected INSERT/UPDATE");}
     }
     return fallback(m.getReturnType());
