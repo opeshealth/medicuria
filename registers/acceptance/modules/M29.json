@@ -429,6 +429,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "2026-11-09 OperationsStore.transition now runs the capability and maker-checker gates before the evidence lookup, so an unauthorized caller receives capability_denied or maker_checker_denied instead of a trusted_evidence_required answer that disclosed evidence state. Applies to every OperationsStore transition (M21/M22/M23/M25/M29/M31/M37). Negative test OperationsAuthorityPgIntegrationTest.permissionAndMakerCheckerAreDecidedBeforeEvidenceIsConsulted, PostgreSQL 18.6 restricted role. Status remains unverified.",
     "2026-11-09 M29 effective-dating migration renumbered from V030 to V031 to remove the duplicate operations-core version; the body is wrapped so a database that already applied it under V030 is a no-op and a partial schema refuses. PostgreSQL 18.6 test renumberedMigrationIsANoOpOnDatabasesThatAlreadyAppliedItAndRefusesPartialSchema. Status remains unverified."
   ]
 }
