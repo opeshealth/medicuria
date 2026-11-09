@@ -1201,6 +1201,9 @@
      },
      "503": {
       "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
      }
     },
     "requestBody": {
@@ -1241,7 +1244,8 @@
        "pattern": "^[A-Z0-9_]{4,40}$"
       }
      }
-    ]
+    ],
+    "operationId": "proposeSafetyConfig"
    }
   },
   "/api/v1/clinical/safety-config/{kind}/{version}": {
@@ -1267,6 +1271,9 @@
      },
      "503": {
       "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
      }
     },
     "parameters": [
@@ -1288,7 +1295,8 @@
        "minimum": 1
       }
      }
-    ]
+    ],
+    "operationId": "readSafetyConfigDraft"
    }
   },
   "/api/v1/clinical/safety-config/{kind}/{version}/approve": {
@@ -1314,6 +1322,9 @@
      },
      "503": {
       "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
      }
     },
     "requestBody": {
@@ -1355,7 +1366,8 @@
        "minimum": 1
       }
      }
-    ]
+    ],
+    "operationId": "approveSafetyConfig"
    }
   }
  }

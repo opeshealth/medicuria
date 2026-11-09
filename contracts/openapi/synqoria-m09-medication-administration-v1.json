@@ -700,6 +700,9 @@
      },
      "503": {
       "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
      }
     },
     "requestBody": {
@@ -729,7 +732,8 @@
        }
       }
      }
-    }
+    },
+    "operationId": "proposeAdministrationPolicy"
    }
   },
   "/api/v1/clinical/medication-administration-policies/{version}": {
@@ -755,6 +759,9 @@
      },
      "503": {
       "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
      }
     },
     "parameters": [
@@ -767,7 +774,8 @@
        "minimum": 1
       }
      }
-    ]
+    ],
+    "operationId": "readAdministrationPolicyDraft"
    }
   },
   "/api/v1/clinical/medication-administration-policies/{version}/approve": {
@@ -793,6 +801,9 @@
      },
      "503": {
       "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
      }
     },
     "requestBody": {
@@ -825,7 +836,8 @@
        "minimum": 1
       }
      }
-    ]
+    ],
+    "operationId": "approveAdministrationPolicy"
    }
   }
  }
