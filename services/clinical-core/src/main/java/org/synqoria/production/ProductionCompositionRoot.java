@@ -193,7 +193,7 @@ public final class ProductionCompositionRoot {
   GatedPlacementGuard.PatientGate patientGate=(a,p)->new PatientExistence(()->scoped.open(a)).requireActive(a,p);
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock);
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate));
-  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters);
+  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);

@@ -86,7 +86,7 @@ public final class SyntheticTestCompositionRoot {
   GatedPlacementGuard.PatientGate patients=(a,p)->new org.synqoria.registration.PatientExistence(()->scoped.forActor(a).open()).requireActive(a,p);
   Map<String,HttpHandler> routes=new LinkedHashMap<>();
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
-  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway)));
+  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
   routes.put("/api/v1/clinical/patients",marked(LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock)));
   routes.put("/api/v1/clinical",marked(new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock))));
   return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
