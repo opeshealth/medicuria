@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
@@ -90,7 +92,7 @@ const iso=(v:string)=>new Date(v).toISOString();
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 
 export function ScreensWorkbench({screen}:{screen:ScreensId}){
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const t=T[lang];
  const [state,setState]=useState<State>("loading");
  const [notice,setNotice]=useState("");
@@ -204,7 +206,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
   {state==="signin"&&<p><a href="/api/auth/oidc/start">{t.signIn}</a></p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
   {state==="ready"&&<>
    {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
