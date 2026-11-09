@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:27:57+00:00",
-  "mainShaInspected": "100aea5f37b14ac63ba245381e2e669be7cde4e9",
+  "generatedAtUtc": "2026-11-09T00:32:18+00:00",
+  "mainShaInspected": "e1160c2bab1defe0e6087197429dfc4b0fbcef3a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 28,
-    "modulesWithoutPathSignals": 12,
+    "modulesWithPathSignals": 29,
+    "modulesWithoutPathSignals": 11,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -363,14 +363,6 @@
       "draft": false
     },
     {
-      "number": 337,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M12 imaging, radiology workflow and PACS references (dark)",
-      "head": "76db38bcf75143ff9afec5cbde80694cf6790063",
-      "branch": "gated/m12-imaging",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 339,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
       "head": "c9addc44164a929b6be8fe5bd209f8e604813054",
@@ -544,9 +536,20 @@
     },
     {
       "id": "M12",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
+        "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
+        "services/clinical-core/db/migration/V102__m12_imaging_booking_acquisition.sql",
+        "services/clinical-core/db/migration/V103__m12_imaging_reports.sql",
+        "services/clinical-core/db/migration/V104__m12_imaging_event_ledger.sql",
+        "services/clinical-core/db/runtime-authority/R100__m12_imaging_configuration_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R101__m12_imaging_requests_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R102__m12_imaging_booking_acquisition_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R103__m12_imaging_reports_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R104__m12_imaging_events_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
