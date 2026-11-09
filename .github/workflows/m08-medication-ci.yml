@@ -107,4 +107,5 @@ jobs:
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
       - name: Evidence boundary
         if: always()
-        run: echo 'Synthetic fixtures (urn:synthetic:*) on a disposable database. Dark gated build: no drug, dose, rule or approval is supplied or implied. Issue #71 sign-off is still required before enablement.'
+        run: |
+          echo 'Synthetic fixtures (urn:synthetic:*) on a disposable database. Dark gated build: no drug, dose, rule or approval is supplied or implied. Issue #71 sign-off is still required before enablement.'
