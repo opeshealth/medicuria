@@ -41,3 +41,16 @@ test("synthetic deployment supplies the evidence issuer, a separate ledger princ
  assert.ok(seed.includes("ops_grants.txt"));
  assert.ok(secrets.includes("m19:read,m19:payer"));
 });
+test("governed configuration routes are gated and separate maker from checker capabilities",async()=>{
+ const {safetyConfigRoute,administrationPolicyRoute,parseConfigBody,handleGovernedConfig}=await import("../apps/web/lib/clinical/governed-config-bff.mjs");
+ assert.deepEqual(safetyConfigRoute(["M07_TERMINOLOGY"]),{action:"propose",path:"/api/v1/clinical/safety-config/M07_TERMINOLOGY",capability:"safety:config:propose"});
+ assert.equal(safetyConfigRoute(["M07_TERMINOLOGY","3"]).capability,"safety:config:approve");
+ assert.equal(safetyConfigRoute(["M07_TERMINOLOGY","3","approve"]).path,"/api/v1/clinical/safety-config/M07_TERMINOLOGY/3/approve");
+ assert.equal(safetyConfigRoute(["nope"]),null);
+ assert.equal(administrationPolicyRoute(["policies","1"]).capability,"medication:policy:approve");
+ assert.equal(administrationPolicyRoute(["other"]),null);
+ assert.equal(parseConfigBody("propose",{commandId:"x",evidenceRef:"E",payload:{}}),null);
+ const r=await handleGovernedConfig(new Request("https://x.test/api/allergies/config/ABCD"),{action:"read",path:"/",capability:"c"},null,{authorized:()=>false,upstream:()=>{throw new Error("must not call");},env:{}});
+ assert.equal(r.status,503);
+ assert.ok(page.includes('<GovernedConfigPanel mode="safety"/>')&&page.includes('<GovernedConfigPanel mode="policy"/>'));
+});

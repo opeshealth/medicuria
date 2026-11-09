@@ -1177,6 +1177,186 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/safety-config/{kind}": {
+   "post": {
+    "summary": "Maker proposes a DRAFT (safety:config:propose)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "evidenceRef",
+         "payload"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "evidenceRef": {
+          "type": "string"
+         },
+         "payload": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{4,40}$"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/safety-config/{kind}/{version}": {
+   "get": {
+    "summary": "Checker reads a DRAFT (safety:config:approve)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{4,40}$"
+      }
+     },
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/safety-config/{kind}/{version}/approve": {
+   "post": {
+    "summary": "A different actor approves the DRAFT (safety:config:approve)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9_]{4,40}$"
+      }
+     },
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ]
+   }
   }
  }
 }

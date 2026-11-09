@@ -271,8 +271,8 @@ $ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy
 $ALLERGYCHK|P|allergy:read,allergy:reconcile:check
 $PRESCRIBER|P|medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle
 $MEDAUTH|P|medication:read,medication:authorize,medication:override,medication:order:check,medication:reconcile:check,medication:dose:issue
-$MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propose
-$MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve
+$MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propose,safety:config:propose
+$MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve,safety:config:approve
 $MARNURSE|P|medication:read,medication:check,medication:administer,medication:correct,medication:dose:outcome
 $MARWITNESS|P|medication:read,medication:witness
 $NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose

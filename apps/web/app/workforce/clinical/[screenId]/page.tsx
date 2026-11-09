@@ -23,6 +23,7 @@ import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../c
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
 import {PatientPortalGate} from "../../../../components/m18/PatientPortalGate";
 import type {Screen as PatientScreen} from "../../../../components/m18/PatientPortal";
+import {GovernedConfigPanel} from "../../../../components/clinical/GovernedConfigPanel";
 import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbench";
 import {M14Workbench} from "../../../../components/m14/M14Workbench";
 import type {ScreenId as M14ScreenId} from "../../../../lib/m14/m14";
@@ -152,11 +153,11 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
- if(screen.module==="M07")return <AllergyWorkbench screen={screenId as AllergyScreen}/>;
+ if(screen.module==="M07")return screenId==="M07-S05"?<><AllergyWorkbench screen="M07-S05"/><GovernedConfigPanel mode="safety"/></>:<AllergyWorkbench screen={screenId as AllergyScreen}/>;
  // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
- if(screen.module==="M09")return <DoseAdministrationWorkbench screen={screenId as DoseAdministrationScreen}/>;
+ if(screen.module==="M09")return screenId==="M09-S05"?<><DoseAdministrationWorkbench screen="M09-S05"/><GovernedConfigPanel mode="policy"/></>:<DoseAdministrationWorkbench screen={screenId as DoseAdministrationScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
