@@ -19,6 +19,7 @@ const t={
   held:"Not recorded: the value was held for second-person review or the record changed. Reload before retrying.",refused:"The server refused this observation. Nothing was recorded.",
   unavailable:"Clinical source is not connected or returned an invalid record. Nothing was saved.",invalid:"Enter valid identifiers and complete every required field",
   partial:"Recorded, but a follow-up step did not complete. The observation stays unverified. Step:",
+  listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open M06-S04 for the full series.",status:"Status",
   note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français"},
  fr:{title:"Saisie d’observation",patient:"UUID du patient",encounter:"UUID de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
   kind:"Type de valeur",numeric:"Numérique",text:"Texte",categorical:"Catégoriel",value:"Valeur",unit:"Unité",at:"Heure de mesure",method:"Méthode / contexte",
@@ -28,9 +29,12 @@ const t={
   held:"Non enregistrée : la valeur est retenue pour revue par une seconde personne ou le dossier a changé. Rechargez avant de réessayer.",refused:"Le serveur a refusé cette observation. Rien n’a été enregistré.",
   unavailable:"Source clinique non connectée ou dossier invalide. Rien n’a été enregistré.",invalid:"Saisir des identifiants valides et tous les champs requis",
   partial:"Enregistrée, mais une étape de suivi n’a pas abouti. L’observation reste non vérifiée. Étape :",
+  listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez M06-S04 pour la série complète.",status:"Statut",
   note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English"}
 };
 type Step={operation:string;inputs:Record<string,string>};
+type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;status:string};
+type ListPhase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 export default function ObservationCapture(){
  const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
@@ -38,6 +42,7 @@ export default function ObservationCapture(){
  const [code,setCode]=useState(""),[kind,setKind]=useState<Kind>("numeric"),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[at,setAt]=useState("");
  const [method,setMethod]=useState(""),[source,setSource]=useState<(typeof SOURCES)[number]>("MANUAL_ENTRY"),[detail,setDetail]=useState(""),[device,setDevice]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
+ const [listCode,setListCode]=useState(""),[listed,setListed]=useState<Listed[]>([]),[listPhase,setListPhase]=useState<ListPhase>("idle"),[listMore,setListMore]=useState(false);
  const ids=uuid.test(patient)&&uuid.test(encounter);
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
  const busy=phase==="loading"||phase==="saving";
@@ -87,6 +92,18 @@ export default function ObservationCapture(){
   }
   setRevision(rev);setValue("");setPhase("done");setMessage(String(rev));
  },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,x.partial]);
+ const list=useCallback(async()=>{
+  setListPhase("loading");setListed([]);setListMore(false);
+  try{
+   const r=await fetch(base+"/observations?code="+encodeURIComponent(listCode.trim()),{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(r.status===401){setListPhase("login");return;}
+   if(r.status===403||r.status===404){setListPhase("denied");return;}
+   if(r.status!==200){setListPhase("unavailable");return;}
+   const j=await r.json();
+   if(!Array.isArray(j.data?.observations)){setListPhase("unavailable");return;}
+   setListed(j.data.observations);setListMore(Boolean(j.data.nextCursor));setListPhase("ready");
+  }catch{setListPhase("unavailable");}
+ },[base,listCode]);
  const status=phase==="done"?x.done+" "+message:phase==="ready"?x.ready:x[phase];
  return <main className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
   <nav><Link href="/workforce/clinical">←</Link> <strong>M06-S01</strong></nav>
@@ -116,5 +133,12 @@ export default function ObservationCapture(){
    <label>{x.detail}<input value={detail} maxLength={100} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
    <button type="submit" disabled={busy||!complete}>{x.submit}</button>
   </form>}
+  {revision!==null&&<section aria-label={x.listTitle}><h2>{x.listTitle}</h2>
+   <label>{x.listCode}<input id="ob-list-code" value={listCode} maxLength={128} onChange={e=>setListCode(e.target.value)} autoComplete="off"/></label>
+   <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
+   <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="idle"?x.listIdle:listPhase==="ready"?(listed.length?listMore?x.listMore:"":x.listEmpty):x[listPhase]}</div>
+   {listed.length>0&&<table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th></tr></thead>
+    <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{o.status}</td></tr>)}</tbody></table>}
+  </section>}
  </main>;
 }
