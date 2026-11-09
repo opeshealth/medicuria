@@ -40,6 +40,11 @@ const extraGet:RegExp[]=[];
 const extraPost:RegExp[]=[];
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
+// Evidence issuance requests and decisions (maker-checker). Mortuary is deliberately absent: M27 evidence has its own path.
+const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests$");
+const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
+extraGet.push(evidenceRequests);
+extraPost.push(evidenceRequests,evidenceDecision);
 // ===== proxy slot M21 begin =====
 // M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
 const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
@@ -132,6 +137,11 @@ extraGet.push(m29Hierarchy,m29Impact);
 const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
 extraGet.push(m31Retention);
 extraLimited.push(m31Retention);
+// M31 template designer storage and the e-signature request (fails closed without a configured provider).
+const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
+const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
+extraGet.push(m31Definition);
+extraPost.push(m31Definition,m31SignatureRequest);
 // ===== proxy slot M31 end =====
 // ===== proxy slot M27 begin =====
 // M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.

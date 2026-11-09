@@ -23,3 +23,11 @@ test("extension queries are validated before anything is forwarded and unknown q
  // the baseline allow-list still contains only the documented routes (no wildcard was introduced by the refactor)
  assert.ok(!/\.\*\)\$/.test(proxy.slice(0,proxy.indexOf("function allow"))), "no catch-all pattern");
 });
+
+test("evidence issuance is proxied for the seven operations modules only, and never for M27", () => {
+ assert.ok(proxy.includes('new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests$")'));
+ assert.ok(proxy.includes('new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$")'));
+ assert.ok(proxy.includes("extraPost.push(evidenceRequests,evidenceDecision)"));
+ assert.ok(!proxy.includes("extraGet.push(evidenceDecision"),"a decision is POST only");
+ assert.ok(!/const moduleIds="[^"]*27/.test(proxy),"M27 stays outside this path");
+});
