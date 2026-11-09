@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T05:28:29+00:00",
-  "mainShaInspected": "375d4026dd52adec3a0c27f02134e2d1c3092130",
+  "generatedAtUtc": "2026-11-09T05:58:48+00:00",
+  "mainShaInspected": "dc789ea8c201d3f6395b072e339d60e6b6a382e8",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 17
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -325,7 +325,7 @@
     {
       "number": 354,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
-      "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
+      "head": "746feb6a9f64b293a8512a31793b947e6b3fe586",
       "branch": "docs/m08-release-ticket-contract",
       "base": "main",
       "draft": false
@@ -341,7 +341,7 @@
     {
       "number": 376,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
-      "head": "65be5c5a93f537a75b07937a9316bf5cc7379843",
+      "head": "d67c518d2a4e5f02f8ef44b548adebec21bd5938",
       "branch": "gated/m13-pharmacy",
       "base": "main",
       "draft": false
@@ -349,7 +349,7 @@
     {
       "number": 378,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M09 medication administration and dose records (dark)",
-      "head": "73e126079a4f3ce6533ee5bfbb9aa58dda87dace",
+      "head": "fd447d671e56ef8b4c28857f291f8c3d6ff0c91c",
       "branch": "gated/m09-administration",
       "base": "main",
       "draft": false
@@ -357,8 +357,16 @@
     {
       "number": 380,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
+      "head": "9f1c2b178d2723c1e92bae26a446fd87c3528bad",
       "branch": "gated/m08-medication",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 399,
+      "title": "test(clinical-core): replay and concurrency for staff-cell, disclosure, provisioning and encounter commands",
+      "head": "9ea94734469ec9302e2406d786401624a830f148",
+      "branch": "work/staff-cell-replay-concurrency-2026-11-09",
       "base": "main",
       "draft": false
     }
