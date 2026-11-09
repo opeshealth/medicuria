@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:05:44+00:00",
-  "mainShaInspected": "1703cab20b375ad216b8f6e3c52b33135c0dbb0e",
+  "generatedAtUtc": "2026-11-09T02:06:36+00:00",
+  "mainShaInspected": "cd143c24e06e5956e5a8dc8e53220a715302a598",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 30,
-    "modulesWithoutPathSignals": 10,
+    "modulesWithPathSignals": 31,
+    "modulesWithoutPathSignals": 9,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 39
+    "openPrs": 37
   },
   "activeWork": {
     "claude": {
@@ -347,14 +347,6 @@
       "draft": false
     },
     {
-      "number": 339,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
-      "head": "be128d5804317ae9147d054d8a851831a6d5b509",
-      "branch": "gated/m11-lab",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 354,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
       "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
@@ -375,14 +367,6 @@
       "title": "M16: mandatory rejection reason, rejection returns ownership, missing spec fields",
       "head": "09a88dc375577ab3812c21c28e4620488a741604",
       "branch": "work/m16-reject-ownership-fields",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 361,
-      "title": "M34: durable signed audit evidence relay to /audit/ingest",
-      "head": "c0a30ff1ae12b2ca83effa28a4097f1c1b0b766a",
-      "branch": "i4/m34-audit-relay",
       "base": "main",
       "draft": false
     },
@@ -493,7 +477,7 @@
     {
       "number": 377,
       "title": "M31: template designer, desktop/mobile/print preview, fail-closed e-signature port",
-      "head": "f0b65a1d5864fcc7d376db2724c4f86f0fc55928",
+      "head": "c8dafcfdc916f4d9eab4bca728c26d3f206f01d7",
       "branch": "work/prod-m31-designer-esign-2026-11-09",
       "base": "main",
       "draft": false
@@ -517,7 +501,7 @@
     {
       "number": 380,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "6f796cb11be902309aacb026c05086479cb72b61",
+      "head": "858e37f2d7066891857d5ec8bca9ed1590531b69",
       "branch": "gated/m08-medication",
       "base": "main",
       "draft": false
@@ -705,9 +689,18 @@
     },
     {
       "id": "M11",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 8,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
+        "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
+        "services/clinical-core/db/migration/V092__m11_lab_results_and_verification.sql",
+        "services/clinical-core/db/migration/V093__m11_lab_critical_results_and_reports.sql",
+        "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R092__m11_lab_results_verification_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R093__m11_lab_critical_reports_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -1041,12 +1034,13 @@
     },
     {
       "id": "M34",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
         "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
-        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql"
+        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql",
+        "services/audit-relay/db/migration/V001__m34_audit_relay_state.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
