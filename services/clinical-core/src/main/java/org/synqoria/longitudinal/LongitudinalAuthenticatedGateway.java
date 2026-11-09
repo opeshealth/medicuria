@@ -18,7 +18,7 @@ public final class LongitudinalAuthenticatedGateway {
                             boolean admissionRequested,boolean dischargeAuthorized,int notes,int observations,String auditHead) {}
   public record AuditPage(List<AuditRow> rows,Long nextRevision) {}
   public record AuditRow(long revision,String operation,Instant at,String digest) {}
-  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent) {}
+  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,Map<String,String> sections) {}
   public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces) {}
   public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
@@ -145,7 +145,7 @@ public final class LongitudinalAuthenticatedGateway {
     Objects.requireNonNull(noteId);State s=read(caller,proof,scope,"note.read",now);
     Note n=ClinicalCaseCore.note(s,noteId);
     if(n.confidential)authorize(caller,proof,scope,"note.read.confidential",now);
-    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent);
+    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,Map.copyOf(n.sections));
   }
   /** Bounded note metadata listing; confidential notes must be omitted without explicit privilege. */
   public NoteIndexPage noteIndex(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
