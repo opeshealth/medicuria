@@ -1,5 +1,16 @@
 name: M37 notification screens - contract tests (node 26)
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/components/notifications/**'
+      - 'apps/web/app/api/operations/**'
+      - 'apps/web/app/workforce/clinical/**'
+      - 'tests/m37_notifications_web.test.mjs'
+      - 'tests/test_m37_notification_openapi_parity.py'
+      - 'contracts/openapi/synqoria-m37-notification-delivery-v1.json'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/NotificationDeliveryApi.java'
+      - '.github/workflows/m37-notifications-web.yml'
   pull_request:
     paths:
       - 'apps/web/components/notifications/**'

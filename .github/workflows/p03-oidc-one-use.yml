@@ -2,6 +2,7 @@ name: SYNQORIA P03 OIDC one-use callback replay
 on:
   push:
     branches:
+      - main
       - work/p03-oidc-one-time-replay-2026-11-05
   pull_request:
     paths:

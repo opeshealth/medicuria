@@ -1,7 +1,7 @@
 name: SYNQORIA hospital document template contracts and Next build
 on:
   push:
-    branches: [work/hospital-document-templates-2026-11-05]
+    branches: [main, work/hospital-document-templates-2026-11-05]
   pull_request:
     paths:
       - "apps/web/app/documents/**"

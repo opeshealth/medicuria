@@ -1,5 +1,14 @@
 name: SYNQORIA M33 grant admin API and sync feed PostgreSQL
 on:
+  push:
+    branches: [main]
+    paths:
+      - services/identity/**
+      - apps/web/lib/m33/**
+      - apps/web/components/m33/**
+      - apps/web/app/api/m33/**
+      - tests/m33_grant_admin_*.test.mjs
+      - .github/workflows/m33-grant-admin-api-postgres.yml
   pull_request:
     paths:
       - services/identity/**

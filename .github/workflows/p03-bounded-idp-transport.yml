@@ -2,6 +2,7 @@ name: P03 bounded OIDC/roster upstream HTTP transport
 on:
   push:
     branches:
+      - main
       - work/p03-b0094-b0123-runtime-build-2026-11-06
 permissions:
   contents: read

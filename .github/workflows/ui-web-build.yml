@@ -2,6 +2,7 @@ name: SYNQORIA UI Next web build verification
 on:
   push:
     branches:
+      - main
       - work/ui-controls-coverage-2026-11-05
 permissions:
   contents: read

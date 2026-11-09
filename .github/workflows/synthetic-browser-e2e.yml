@@ -1,6 +1,12 @@
 name: Synthetic browser E2E (engineering evidence only, non-gating)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/synthetic/**'
+      - 'tests/e2e_synthetic_browser.cjs'
+      - '.github/workflows/synthetic-browser-e2e.yml'
   pull_request:
     paths:
       - 'deploy/synthetic/**'

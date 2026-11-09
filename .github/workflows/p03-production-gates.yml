@@ -2,6 +2,7 @@ name: SYNQORIA P03 deployment checks
 on:
   push:
     branches:
+      - main
       - work/p03-b0054-b0063-deployment-guards-2026-11-06
 permissions:
   contents: read

@@ -1,7 +1,7 @@
 name: M35 6-screen Next16 React19 verified build
 on:
   push:
-    branches: [work/chatgpt-m35-integration-management-2026-11-07]
+    branches: [main, work/chatgpt-m35-integration-management-2026-11-07]
   pull_request:
     paths:
       - 'apps/web/components/integrations/**'

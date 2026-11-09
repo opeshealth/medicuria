@@ -2,6 +2,7 @@ name: P03 identity route engineering
 on:
   push:
     branches:
+      - main
       - work/p03-b0064-b0093-identity-route-engineering-2026-11-06
 permissions:
   contents: read

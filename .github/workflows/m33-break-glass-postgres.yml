@@ -1,5 +1,11 @@
 name: SYNQORIA M33 break-glass PostgreSQL
 on:
+  push:
+    branches: [main]
+    paths:
+      - services/identity/db/break_glass_v1.sql
+      - tests/break_glass_postgres.test.mjs
+      - .github/workflows/m33-break-glass-postgres.yml
   pull_request:
     paths:
       - services/identity/db/break_glass_v1.sql

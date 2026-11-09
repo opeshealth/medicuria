@@ -2,6 +2,7 @@ name: SYNQORIA 240-screen one-cycle execution plan — register integrity
 on:
   push:
     branches:
+      - main
       - plan/240-screens-single-execution-2026-11-05
 permissions:
   contents: read

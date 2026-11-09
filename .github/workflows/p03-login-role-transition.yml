@@ -2,6 +2,7 @@ name: P03 login-to-NOLOGIN runtime integration tests
 on:
   push:
     branches:
+      - main
       - work/p03-b0094-b0123-runtime-build-2026-11-06
 permissions:
   contents: read

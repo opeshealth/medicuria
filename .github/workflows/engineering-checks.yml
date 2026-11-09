@@ -25,6 +25,11 @@ jobs:
         run: bash tools/check_java_security.sh
       - name: Source design rules
         run: python tests/test_source_safety.py
+      - name: Clinical-core migration checksum lock (immutable, every migration locked)
+        run: |
+          python tools/migration_checksum_gate.py services/clinical-core/db/migration registers/migration-sha256-lock.json
+          python tests/migration_checksum_gate_test.py
+          python tests/appointment_release_preflight_test.py
       - name: PostgreSQL skip-guard inventory (every self-skipping PG class is guarded, skip == FAIL)
         run: python -m pip install 'pytest==9.0.2' && python -m pytest -q tests/test_pg_skip_inventory.py tests/test_assert_surefire_ran.py
       - name: Contract YAML parse

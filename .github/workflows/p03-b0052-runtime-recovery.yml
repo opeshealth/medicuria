@@ -2,6 +2,7 @@ name: P03 B0052 runtime recovery proof
 on:
   push:
     branches:
+      - main
       - work/p03-b0052-runtime-recovery-2026-11-06
 permissions:
   contents: read

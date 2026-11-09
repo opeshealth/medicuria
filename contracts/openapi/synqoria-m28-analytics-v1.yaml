@@ -19,7 +19,7 @@ info:
     read as spreadsheet formulas are neutralised. IDEMPOTENCY: every POST needs Idempotency-Key. Export download replays revalidate access, expiry
     and checksum. Transitions carry expectedVersion (mismatch is 409 stale_version).'
 servers:
-- url: /api/v1/hr
+- url: /api/v1/analytics
 security:
 - oidc: []
 paths:

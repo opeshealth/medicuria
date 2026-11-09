@@ -2,6 +2,7 @@ name: P03 SQL contract guard source and signed login checks
 on:
   push:
     branches:
+      - main
       - work/p03-b0124-b0153-contract-guard-engineering-2026-11-06
 permissions:
   contents: read

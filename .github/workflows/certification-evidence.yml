@@ -88,9 +88,8 @@ jobs:
         id: audit
         continue-on-error: ${{ steps.gate.outputs.dependency_audit != 'true' }}
         run: |
-          args=""
-          if [ -s out/npm-audit.json ] && python -c "import json;json.load(open('out/npm-audit.json'))" 2>/dev/null; then args="--npm-audit-json out/npm-audit.json"; fi
-          python tools/certification/audit_deps.py --out out/audit $args --fail-on "${{ steps.gate.outputs.audit_fail_on }}"
+          # Always pass the report: audit_deps treats a missing or unusable one as a high finding, so an npm audit outage cannot read as zero vulnerabilities.
+          python tools/certification/audit_deps.py --out out/audit --npm-audit-json out/npm-audit.json --fail-on "${{ steps.gate.outputs.audit_fail_on }}"
       - name: Job summary
         if: always()
         run: |

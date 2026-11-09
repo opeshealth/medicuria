@@ -2,6 +2,7 @@ name: P07 v0.67.0 Inbox admission and recovery checks (not certification)
 on:
   push:
     branches:
+      - main
       - work/longitudinal-inbox-admission-v067
   pull_request:
     paths:

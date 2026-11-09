@@ -2,6 +2,7 @@ name: SYNQORIA M38 offline device client CI (engineering evidence, not hospital 
 on:
   push:
     branches:
+      - main
       - work/claude-m38-device-client-integration-2026-11-07
     paths:
       - 'packages/offline-device-sdk/**'

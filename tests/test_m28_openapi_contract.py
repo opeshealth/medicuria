@@ -27,6 +27,18 @@ for path, ops in spec["paths"].items():
 if code != doc:
     errors.append(f"route mismatch: only in code {sorted(code - doc)}, only in contract {sorted(doc - code)}")
 
+# 1b. Server base path parity: the contract, the controller and the web BFF must agree --------
+mapped = re.search(r'@RequestMapping[(]"([^"]+)"[)]', api)
+assert mapped, "class-level @RequestMapping not found in Api.java"
+base = mapped.group(1)
+servers = [s.get("url") for s in spec.get("servers", [])]
+if servers != [base]:
+    errors.append(f"servers {servers} must be exactly [{base!r}] (Api.java @RequestMapping)")
+bff = (ROOT / "apps/web/app/api/analytics/proxy/[...segments]/route.ts").read_text(encoding="utf-8")
+bff_bases = set(re.findall(r"/api/v1/[a-z0-9-]+", bff))
+if bff_bases != {base}:
+    errors.append(f"BFF upstream base paths {sorted(bff_bases)} must be exactly [{base!r}]")
+
 # 2. Idempotency on every mutation, security default, error responses -------------------------
 for path, ops in spec["paths"].items():
     for verb, op in ops.items():
