@@ -413,18 +413,26 @@ final class LabPgIntegrationTest {
  @Test void concurrentVerificationHasExactlyOneWinnerAndReplayedCommandsExecuteOnce() throws Exception {
   ready();
   setUpTest("SYN-T1");
-  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
-  UUID res = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
   List<UUID> verifiers = new ArrayList<>();
   for (int i = 0; i < 5; i++) { UUID v = UUID.randomUUID(); fx.qualifyVerifier(fx.fac, v); verifiers.add(v); }
-  List<Object> out = race(5, i -> () -> {
-   var a = fx.ctx(verifiers.get(i));
-   return new LabResultService(fx.kernel(a)).verify(a, UUID.randomUUID(), res, "VERIFIED", null, Instant.now());
-  });
-  assertEquals(1L, out.stream().filter(o -> o instanceof LabKernel.Result).count(), out.toString());
-  assertTrue(out.stream().filter(o -> o instanceof String).allMatch(o -> o.equals("already_decided") || o.equals("result_state")), out.toString());
-  assertEquals(1L, count("SELECT count(*) FROM lab_result_verifications WHERE result_id=?", res));
-  assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res));
+  // the losing window is narrow (a loser must read ENTERED just before the winner commits), so one race proves little: every round is a fresh result
+  int rounds = Integer.getInteger("lab.verify.race.rounds", 50);
+  Set<String> refusals = new TreeSet<>();
+  for (int round = 0; round < rounds; round++) {
+   var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+   UUID res = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
+   List<Object> out = race(5, i -> () -> {
+    Thread.sleep(ThreadLocalRandom.current().nextLong(20)); // staggered arrivals land losers inside the winner's commit window, which simultaneous starts rarely do
+    var a = fx.ctx(verifiers.get(i));
+    return new LabResultService(fx.kernel(a)).verify(a, UUID.randomUUID(), res, "VERIFIED", null, Instant.now());
+   });
+   assertEquals(1L, out.stream().filter(o -> o instanceof LabKernel.Result).count(), "round " + round + ": " + out);
+   for (Object o : out) if (!(o instanceof LabKernel.Result)) refusals.add(String.valueOf(o));
+   assertTrue(Set.of("already_decided", "result_state").containsAll(refusals), "round " + round + ": " + out);
+   assertEquals(1L, count("SELECT count(*) FROM lab_result_verifications WHERE result_id=?", res), "round " + round);
+   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res), "round " + round);
+  }
+  assertFalse(refusals.isEmpty(), "four of five racers must lose in every round");
   // the same command id from many threads creates exactly one order
   UUID command = UUID.randomUUID(), patient = fx.patient(), enc = UUID.randomUUID();
   var ca = fx.ctx(clinician);
@@ -433,6 +441,19 @@ final class LabPgIntegrationTest {
   assertTrue(same.stream().filter(o -> o instanceof String).allMatch(o -> o.equals("command_in_progress") || o.equals("conflict")), same.toString());
   assertEquals(1L, count("SELECT count(*) FROM lab_orders WHERE command_id=?", command));
   assertEquals(1L, count("SELECT count(*) FROM lab_command_audit WHERE command_id=?", command));
+ }
+
+ @Test void aDecisionLosingTheCommitRaceAtTheDatabaseGuardIsAlreadyDecided() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID res = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
+  verify(verifier, res);
+  // the exact interleaving of the race, without the timing: the service-level ENTERED read is past, so the INSERT meets the real guard on a decided result
+  var a = fx.ctx(verifier2);
+  assertEquals("already_decided", refusal(() -> fx.kernel(a).tx(c -> LabKernel.exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at) VALUES (?,?,?,?,?,'VERIFIED',?,NULL,?)",
+   a.tenantId(), a.facilityId(), UUID.randomUUID(), UUID.randomUUID(), res, verifier2, Instant.now()))));
+  assertEquals(1L, count("SELECT count(*) FROM lab_result_verifications WHERE result_id=?", res));
  }
 
  // ------------------------------------------------------------------ crash / atomicity, audit chain, outbox
