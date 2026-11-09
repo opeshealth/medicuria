@@ -42,7 +42,7 @@ export function createExchangedSessionResolver({env,origin,fetcher=fetch,now=Dat
   const subject=sessionToken(request);
   if(!subject)throw new Error("no session");
   const endpoint=await tokenEndpoint(env,fetcher);
-  const result=await exchange(subject,"clinical",{audiences:env,clientId:env.SYNQORIA_OPS_OIDC_CLIENT_ID,clientSecret:env.SYNQORIA_OPS_OIDC_CLIENT_SECRET,tokenEndpoint:endpoint});
+  const result=await exchange(subject,"clinical",{audiences:env,clientId:env.SYNQORIA_OPS_OIDC_CLIENT_ID,clientSecret:env.SYNQORIA_OPS_OIDC_CLIENT_SECRET,tokenEndpoint:endpoint,maxLoginAgeSeconds:env.SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS});
   if(!result.ok)throw new Error(result.error);
   const r=await fetcher(origin+"/api/v1/security/session",{headers:{Accept:"application/json",Authorization:"Bearer "+result.token},cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(7000)});
   if(r.status!==200)throw new Error("session refused");

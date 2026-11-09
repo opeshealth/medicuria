@@ -18,7 +18,7 @@ import org.synqoria.security.*;
  *
  * <p>Token profile (RS256, typ at+jwt, exactly alg/typ/kid in the header; a flat claim object with a string {@code aud}): required
  * iss, aud, sub, tenant_id, facility_id, jti, iat, nbf, exp, auth_time, mfa; optional and ignored azp, sid, scope, client_id. Anything else is refused.
- * Identifiers must be canonical lower-case UUIDs, mfa must be true and the existing {@link OidcTemporalFence} applies, including its 300-second auth_time limit.
+ * Identifiers must be canonical lower-case UUIDs, mfa must be true and {@link OidcTemporalFence} applies with the configured login-age limit (SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS).
  * Tokens are bearer credentials reused across requests, so no jti replay fence applies here; revocation is the roster check on every admission.
  */
 public final class PinnedJwksVerifier implements TrustedSessionAdmission.IdentityVerifier {
@@ -28,12 +28,14 @@ public final class PinnedJwksVerifier implements TrustedSessionAdmission.Identit
  private static final Duration VALIDITY=Duration.ofHours(6);
  private record Keys(OidcPinnedKeyset set,OidcKeyRotationFence rotation,Instant validUntil){}
 
- private final String issuer,audience;private final URI jwks;private final Map<String,String> pins;private final JwksFetcher fetcher;private final Clock clock;
+ private final String issuer,audience;private final URI jwks;private final Map<String,String> pins;private final JwksFetcher fetcher;private final Clock clock;private final Duration maxLoginAge;
  private volatile Keys keys;
 
- public PinnedJwksVerifier(String issuer,String audience,URI jwks,Map<String,String> pins,JwksFetcher fetcher,Clock clock){
+ public PinnedJwksVerifier(String issuer,String audience,URI jwks,Map<String,String> pins,JwksFetcher fetcher,Clock clock,Duration maxLoginAge){
   this.issuer=Objects.requireNonNull(issuer);this.audience=Objects.requireNonNull(audience);this.jwks=Objects.requireNonNull(jwks);
   this.pins=Map.copyOf(pins);this.fetcher=Objects.requireNonNull(fetcher);this.clock=Objects.requireNonNull(clock);
+  this.maxLoginAge=Objects.requireNonNull(maxLoginAge);
+  if(maxLoginAge.isNegative()||maxLoginAge.isZero())throw new IllegalArgumentException("maxLoginAge");
  }
 
  /** Replaces the keyset. Throws, leaving the previous keyset to run out its validity, when the document is unreachable, malformed or contradicts a pin. */
@@ -84,7 +86,7 @@ public final class PinnedJwksVerifier implements TrustedSessionAdmission.Identit
    if(!issuer.equals(c.get("iss"))||!audience.equals(c.get("aud"))||!Boolean.TRUE.equals(c.get("mfa")))return Optional.empty();
    if(!(c.get("jti") instanceof String jti)||!jti.matches("[A-Za-z0-9_-]{12,128}"))return Optional.empty();
    Instant iat=instant(c.get("iat")),nbf=instant(c.get("nbf")),exp=instant(c.get("exp")),auth=instant(c.get("auth_time"));
-   if(!OidcTemporalFence.current(iat,nbf,exp,auth,now)||now.isBefore(nbf))return Optional.empty();
+   if(!OidcTemporalFence.current(iat,nbf,exp,auth,now,maxLoginAge)||now.isBefore(nbf))return Optional.empty();
    return Optional.of(new TrustedSessionAdmission.VerifiedIdentity(issuer,audience,canonical(c.get("sub")),canonical(c.get("tenant_id")),canonical(c.get("facility_id")),iat,exp,true,false));
   }catch(RuntimeException e){return Optional.empty();}
  }

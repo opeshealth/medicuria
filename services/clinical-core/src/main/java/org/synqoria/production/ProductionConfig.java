@@ -1,6 +1,7 @@
 package org.synqoria.production;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.*;
 
 /**
@@ -22,6 +23,7 @@ public final class ProductionConfig {
  private final int port;
  private final URI jwksUri;
  private final Map<String,String> jwksPins;
+ private final Duration maxLoginAge;
  private final Database clinicalDb,rosterDb;
  private final Database lookupIndexerDb;private final String patientAttributeKeyId,patientLookupKeyId;private final int patientSearchesPerMinute;
  private final String longitudinalKeyId,triageKeyId,fingerprintKeyId,quarantineKeyId;
@@ -92,6 +94,10 @@ public final class ProductionConfig {
   if(pins.size()>16)throw no("oidc_pins_invalid");
   jwksPins=Map.copyOf(pins);
 
+  String loginAge=need(e,"SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS","oidc_max_login_age_missing");
+  if(!loginAge.matches("[1-9][0-9]{0,8}"))throw no("oidc_max_login_age_invalid");
+  maxLoginAge=Duration.ofSeconds(Long.parseLong(loginAge));
+
   kmsProvider=need(e,"SYNQORIA_KMS_PROVIDER","kms_provider_missing");
   longitudinalKeyId=keyId(e,"SYNQORIA_KMS_LONGITUDINAL_KEY_ID","kms_longitudinal_key_missing");
   triageKeyId=keyId(e,"SYNQORIA_KMS_TRIAGE_KEY_ID","kms_triage_key_missing");
@@ -150,6 +156,7 @@ public final class ProductionConfig {
  public String audience(){return audience;}
  public URI jwksUri(){return jwksUri;}
  public Map<String,String> jwksPins(){return jwksPins;}
+ public Duration maxLoginAge(){return maxLoginAge;}
  public String kmsProvider(){return kmsProvider;}
  public String longitudinalKeyId(){return longitudinalKeyId;}
  public String triageKeyId(){return triageKeyId;}

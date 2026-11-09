@@ -124,7 +124,7 @@ final class ProductionCompositionRootPgIntegrationTest {
   e.put("SYNQORIA_CLINICAL_BIND","127.0.0.1");e.put("SYNQORIA_CLINICAL_PORT",Integer.toString(port));
   e.put("SYNQORIA_CLINICAL_DB_URL",env("SYNQORIA_CC_TEST_JDBC_URL"));e.put("SYNQORIA_CLINICAL_DB_USER",env("SYNQORIA_CC_TEST_DB_USER"));e.put("SYNQORIA_CLINICAL_DB_PASSWORD",env("SYNQORIA_CC_TEST_DB_PASSWORD"));
   e.put("SYNQORIA_ROSTER_DB_URL",env("SYNQORIA_CC_TEST_JDBC_URL"));e.put("SYNQORIA_ROSTER_DB_USER",rosterUser);e.put("SYNQORIA_ROSTER_DB_PASSWORD","synthetic-roster-only");
-  e.put("SYNQORIA_OIDC_ISSUER",issuer);e.put("SYNQORIA_OIDC_AUDIENCE","synqoria-clinical");e.put("SYNQORIA_OIDC_JWKS_URI",issuer+"/jwks");e.put("SYNQORIA_OIDC_JWKS_PINS",kid+"="+thumb);
+  e.put("SYNQORIA_OIDC_ISSUER",issuer);e.put("SYNQORIA_OIDC_AUDIENCE","synqoria-clinical");e.put("SYNQORIA_OIDC_JWKS_URI",issuer+"/jwks");e.put("SYNQORIA_OIDC_JWKS_PINS",kid+"="+thumb);e.put("SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS","3600");
   e.put("SYNQORIA_KMS_PROVIDER","file-nonprod");e.put(NonProductionFileKmsProvider.ACK_VARIABLE,NonProductionFileKmsProvider.ACK_PHRASE);
   e.put("SYNQORIA_NONPROD_KMS_KEYS","nonprod-long="+K+";nonprod-triage="+K+";nonprod-fp="+K+";nonprod-q="+K);
   e.put("SYNQORIA_KMS_LONGITUDINAL_KEY_ID","nonprod-long");e.put("SYNQORIA_KMS_TRIAGE_KEY_ID","nonprod-triage");e.put("SYNQORIA_KMS_FINGERPRINT_KEY_ID","nonprod-fp");e.put("SYNQORIA_KMS_QUARANTINE_KEY_ID","nonprod-q");
@@ -233,6 +233,10 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(401,call(port,"GET",path,sign(unpinnedKey,kid,claims(clin,fac)),null).statusCode(),"pinned kid signed by another key");
    var expired=claims(clin,fac);long t=Instant.now().getEpochSecond()-7200;expired.put("iat",t);expired.put("nbf",t);expired.put("auth_time",t);expired.put("exp",t+600);
    assertEquals(401,call(port,"GET",path,sign(idpKey,kid,expired),null).statusCode(),"expired");
+   var agedLogin=claims(clin,fac);agedLogin.put("auth_time",Instant.now().getEpochSecond()-600);
+   assertEquals(200,call(port,"GET",path,sign(idpKey,kid,agedLogin),null).statusCode(),"a fresh token from a ten-minute-old login inside the limit");
+   var staleLogin=claims(clin,fac);staleLogin.put("auth_time",Instant.now().getEpochSecond()-3700);
+   assertEquals(401,call(port,"GET",path,sign(idpKey,kid,staleLogin),null).statusCode(),"login older than the limit");
    var noMfa=claims(clin,fac);noMfa.put("mfa",false);
    assertEquals(401,call(port,"GET",path,sign(idpKey,kid,noMfa),null).statusCode(),"no mfa");
    var extra=claims(clin,fac);extra.put("role","admin");
