@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T10:51:20+00:00",
-  "mainShaInspected": "c0f4422678eb5bf4f38554c36e190b530e9c687a",
+  "generatedAtUtc": "2026-11-09T11:01:03+00:00",
+  "mainShaInspected": "002c74db1de3bab8a5d22888bd85fe841dabaaa6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -331,10 +331,10 @@
       "draft": false
     },
     {
-      "number": 408,
-      "title": "fix(web): reach long operations routes; e2e TLS origins for seven BFF proxies",
-      "head": "0b5625bea7d25abfe49fc404bfa53370fd6362b3",
-      "branch": "fix/w1-proxy-paths",
+      "number": 409,
+      "title": "fix(clinical-core): separate login age from token freshness",
+      "head": "2fd7b7a5ebab1535a10ec3573d0b6b0cb1068bf5",
+      "branch": "fix/w1-session-age",
       "base": "main",
       "draft": false
     }
