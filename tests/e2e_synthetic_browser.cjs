@@ -233,7 +233,7 @@ async function provision(page, lang, persona) {
   state[lang] = { ...state[lang], encounter: { patient, encounter } };
   return { patient, encounter };
 }
-// Opening a worklist row hands the identifiers to M04-S02 in memory; this checks that hand-off and the check-in and activation controls on that screen.
+// Check-in and activation on M04-S02. The clinician persona has no worklist capability, so the identifiers are typed here rather than arriving from a worklist row.
 async function M04start(page, lang, { encounter }) {
   const t = T[lang];
   await signIn(page, "clinician");
