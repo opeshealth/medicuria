@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff,uuid,reason,evidence} from "../../lib/clinical-bff";
+import {AttributeCodeGovernance,PatientAttributesPanel} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 export type Screen="M01-S02"|"M01-S04"|"M01-S05"|"M01-S06";
 type Locale="en"|"fr";
@@ -49,7 +50,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
  const [sel,setSel]=useState<Detail|null>(null);
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[created,setCreated]=useState<string|null>(null);
  const [f,setF]=useState({name:"",dob:"",birth:"KNOWN" as Birth,age:"",lang:"en",reason:"",correction:false,evidence:"",target:"",request:"",decision:"",cleared:false});
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
  const current=screens.find(x=>x.id===screen)!;
@@ -84,7 +85,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
     const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:crypto.randomUUID(),legalName:f.name.trim()||null,dateOfBirth:f.birth==="KNOWN"?f.dob:null,
      estimatedAgeYears:f.birth==="ESTIMATED_AGE"?age:null,birthInformation:f.birth,language:f.lang,duplicateReviewCleared:f.cleared}});
     if(!r.ok){setNotice(t.denied+r.error.replaceAll("_"," "));return;}
-    setNotice(t.registered+" ("+r.data.patientId.slice(0,8)+")");setF(s=>({...s,name:"",dob:"",age:"",cleared:false}));await load();
+    setNotice(t.registered+" ("+r.data.patientId.slice(0,8)+")");setCreated(r.data.patientId);setF(s=>({...s,name:"",dob:"",age:"",cleared:false}));await load();
    }finally{setBusy(false);}
   })();
  };
@@ -128,7 +129,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    {f.birth==="ESTIMATED_AGE"&&<Field id="rg-age" label={t.age} value={f.age} onChange={set("age")}/>}
    <label className={styles.field} htmlFor="rg-lang">{t.language2}<select id="rg-lang" value={f.lang} onChange={e=>set("lang")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
    <label className={styles.field} htmlFor="rg-cleared"><span><input id="rg-cleared" type="checkbox" checked={f.cleared} onChange={e=>set("cleared")(e.target.checked)}/> {t.cleared}</span></label>
-   <div className={styles.actions}><button type="button" disabled={busy||!f.cleared} onClick={register}>{t.registerBtn}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy||!f.cleared} onClick={register}>{t.registerBtn}</button></div>{created&&<PatientAttributesPanel patientId={created} lang={lang} editable={true}/>}</div>}
   {screen==="M01-S04"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <Field id="dx-name" label={t.name} value={f.name} onChange={set("name")}/>
    <label className={styles.field} htmlFor="dx-birth">{t.birth}<select id="dx-birth" value={f.birth} onChange={e=>set("birth")(e.target.value as Birth)}>
@@ -151,6 +152,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <Field id="mg-request" label={t.requestId} value={f.request} onChange={set("request")}/>
    <Field id="mg-reason" label={t.decisionReason} value={f.decision} onChange={set("decision")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(false)}>{t.reject}</button></div></div>}
+  {screen==="M01-S06"&&<AttributeCodeGovernance lang={lang}/>}
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;
 }
