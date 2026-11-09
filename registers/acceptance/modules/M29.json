@@ -429,6 +429,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "2026-11-09 OperationsStore.transition now runs the capability and maker-checker gates before the evidence lookup, so an unauthorized caller receives capability_denied or maker_checker_denied instead of a trusted_evidence_required answer that disclosed evidence state. Applies to every OperationsStore transition (M21/M22/M23/M25/M29/M31/M37). Negative test OperationsAuthorityPgIntegrationTest.permissionAndMakerCheckerAreDecidedBeforeEvidenceIsConsulted, PostgreSQL 18.6 restricted role. Status remains unverified.",
     "2026-11-09 Governed evidence issuance: V032 request ledger, R001 overlay for the dedicated synqoria_operations_evidence_issuer login, EvidenceIssuanceService/Api with permissions <module>:evidence_request and <module>:evidence_issue. Requester and issuer must differ and neither may be the record maker, enforced in service and by database trigger; every step audited and outboxed. Attests that two authorized people reviewed an external reference; it does not verify the artifact. Status remains unverified."
   ]
 }

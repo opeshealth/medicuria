@@ -195,6 +195,7 @@ public final class OperationsStore {
    jdbc.queryForObject("SELECT set_config('synqoria.command',?,true)",String.class,String.valueOf(req.commandId()));
    OperationWorkflow.Item before=getLocked(module,id,true);
    ModuleCatalog.Step required=ModuleCatalog.require(module).transition(before.status(),req.action());
+   OperationWorkflow.authorize(before,required,actor);
    OperationWorkflow.TrustedEvidence admitted=authoritativeEvidence(actor,before,required,req.fields());
    var change=OperationWorkflow.advance(before,req.action(),req.expectedVersion(),actor,
     admitted,req.fields());

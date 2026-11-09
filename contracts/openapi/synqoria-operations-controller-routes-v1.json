@@ -18,6 +18,86 @@
         "bearerFormat": "JWT",
         "description": "Live issuer/audience and independently provisioned facility, shift and role grants."
       }
+    },
+    "x-module-field-enumerations": {
+      "M23": {
+        "description": "Fields accepted in fields of POST /M23/items and transitions, matched by ModuleCatalog.allowedFields. Anything else is refused with field_not_allowed. All are optional at this layer unless a workflow step requires them.",
+        "allowedFields": [
+          "assetRef",
+          "conditionCode",
+          "description",
+          "disposalMethod",
+          "disposalRef",
+          "dueAt",
+          "inspectionRef",
+          "installedOn",
+          "locationRef",
+          "manufacturer",
+          "model",
+          "requestCategory",
+          "safetyClass",
+          "serial",
+          "serviceRef",
+          "severity",
+          "supplierName",
+          "technicianRef",
+          "title",
+          "warrantyExpiresOn",
+          "workOrderRef"
+        ],
+        "constrained": {
+          "serial": {
+            "recordTypes": [
+              "ASSET"
+            ],
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{2,63}$",
+            "violation": "invalid_asset_serial"
+          },
+          "supplierName": {
+            "recordTypes": [
+              "ASSET"
+            ],
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._/&()+-]{0,79}$",
+            "violation": "invalid_asset_supplier"
+          },
+          "installedOn": {
+            "recordTypes": [
+              "ASSET"
+            ],
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "violation": "invalid_asset_installation_date"
+          },
+          "warrantyExpiresOn": {
+            "recordTypes": [
+              "ASSET"
+            ],
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "violation": "invalid_asset_warranty_date",
+            "notBefore": "installedOn",
+            "notBeforeViolation": "warranty_before_installation"
+          },
+          "severity": {
+            "recordTypes": [
+              "WORK_ORDER"
+            ],
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "LOW",
+              "MEDIUM"
+            ],
+            "violation": "invalid_work_severity",
+            "note": "Administrative work priority from a closed list. Carries no clinical meaning and gates nothing."
+          }
+        }
+      }
     }
   },
   "paths": {
@@ -133,7 +213,8 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "x-field-enumeration": "#/components/x-module-field-enumerations"
       }
     },
     "/api/v1/operations/{module}/items/{itemId}": {
@@ -250,7 +331,8 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "x-field-enumeration": "#/components/x-module-field-enumerations"
       }
     },
     "/api/v1/operations/M22/items/{itemId}/balances": {

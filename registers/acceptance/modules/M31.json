@@ -525,6 +525,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "2026-11-09 M31-S02 and M31-S03 now expose renderVersion and fieldSchemaDigest, which OperationalRules requires for template APPROVE and PUBLISH; before this no template could be approved from the workbench. EN/FR labels added, French queued unreviewed. Status remains unverified.",
     "2026-11-09 Governed evidence issuance: V032 request ledger, R001 overlay for the dedicated synqoria_operations_evidence_issuer login, EvidenceIssuanceService/Api with permissions <module>:evidence_request and <module>:evidence_issue. Requester and issuer must differ and neither may be the record maker, enforced in service and by database trigger; every step audited and outboxed. Attests that two authorized people reviewed an external reference; it does not verify the artifact. Status remains unverified."
   ]
 }
