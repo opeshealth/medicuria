@@ -474,6 +474,7 @@
       "date": "2026-11-09",
       "note": "operations-core startup fix: TransportService marks its injected constructor. No requirement claimed verified."
     },
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 wiring (engineering evidence only, statuses remain unverified): evidence request and decision panel (EN/FR) on OperationsWorkbench records calls the existing evidence-requests routes, and the synthetic deployment configures SYNQORIA_OPS_EVIDENCE_ISSUER_* with separate requester and issuer personas. Issuance attests two-person review of a reference; it verifies no signature and inspects no artifact.",
     "2026-11-09 wiring (engineering evidence only, statuses remain unverified): added non-patient logistics fields requesterRef, neededAt, crewRef, routeRef, equipmentCheckRef, departedAt, arrivedAt, receiverRef, delayReason and cancellationReason. The M25-S02 patient and clinical needs fields and the M25-S04 care notes are not added: they need the owner's decision on patient identifiers in this module."
   ]

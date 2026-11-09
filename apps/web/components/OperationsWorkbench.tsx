@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "./app-shell/RefusalState";
+import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./OpsLang";
@@ -158,6 +160,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
  const [busy,setBusy]=useState(false);
  const [state,setState]=useState<"loading"|"authorized"|"signin"|"unavailable">("loading");
  const [notice,setNotice]=useState("");
+ const [refusal,setRefusal]=useState<{status?:number;code?:string}>({});
  const moduleRoute=moduleId+"/items";
  const refresh=useCallback(async()=>{
   const [catalog,records]=await Promise.all([
@@ -176,7 +179,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     setItems(records);setState("authorized");
    })
    .catch(err=>{if(!current)return;
-    setState((err as {status?:number}).status===401?"signin":"unavailable");
+    setState((err as {status?:number}).status===401?"signin":"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
     setNotice(friendly(err,t,lang));
    });
   return ()=>{current=false;};
@@ -260,7 +263,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
    </div>
    <div className={styles.opsToolbar}>
     <button type="button" onClick={()=>refresh().catch(err=>{
-     setState((err as {status?:number}).status===401?"signin":"unavailable");
+     setState((err as {status?:number}).status===401?"signin":"unavailable");setRefusal({status:(err as {status?:number}).status,code:(err as Error).message});
      setNotice(friendly(err,t,lang));
     })} disabled={busy}>{t("common.refresh")}</button>
     <button type="button" onClick={()=>execute(async()=>{
@@ -279,10 +282,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
    <p>{t("wb.signinNote")}</p>
    <a href="/api/operations/auth/start" className={styles.opsLink}>{t("wb.signinLink")}</a>
   </div>}
-  {state==="unavailable"&&<div className={styles.opsGate} role="status">
-   <h3>{t("wb.unavailableTitle")}</h3>
-   <p>{t("wb.unavailableNote")}</p>
-  </div>}
+  {state==="unavailable"&&<div role="alert"><RefusalState status={refusal.status} code={refusal.code}>{refusalKind(refusal.status,refusal.code)==="setup"&&<p><strong>{t("wb.unavailableTitle")}</strong> {t("wb.unavailableNote")}</p>}</RefusalState></div>}
   {state==="authorized"&&<>
    <div className={canCreate?styles.opsColumns:styles.opsSingle}>
     <section className={styles.opsPanel} aria-label={t("wb.records")}>

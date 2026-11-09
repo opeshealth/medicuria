@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useId,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -23,7 +24,7 @@ const NAV:{href:string;key:Key;id:string}[]=[
 export {NAV};
 
 export function RlFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
- const [lang,setLang]=useState<Lang>("en");
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   let stored:string|null=null;
