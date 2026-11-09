@@ -30,7 +30,7 @@ const validNote=n=>keys(n,["id","status","author","title","body","confidential",
  validUuid(n.id)&&validUuid(n.author)&&noteStatuses.has(n.status)&&
  validText(n.title,160)&&validText(n.body,8192)&&typeof n.confidential==="boolean";
 const validSummary=(b,encounter)=>keys(b,["encounterId","revision","stage","onLeave","notes","observations","auditHead"])&&
- b.encounterId===encounter&&validNumber(b.revision)&&b.revision>0&&
+ b.encounterId===encounter&&validNumber(b.revision)&&(b.revision>0||b.stage==="PLANNED")&&
  typeof b.stage==="string"&&/^[A-Z_]{2,40}$/.test(b.stage)&&typeof b.onLeave==="boolean"&&
  validNumber(b.notes)&&validNumber(b.observations)&&sha256.test(b.auditHead);
 const validAudit=(b,after,limit)=> {
