@@ -135,6 +135,32 @@ const m27ReleaseRecord=new RegExp("^M27/cases/"+uuid+"/release-record$");
 const m27Summary=/^M27\/cases\/reports\/summary$/;
 extraGet.push(m27ReleaseRecord,m27Summary);
 // ===== proxy slot M27 end =====
+// ===== proxy slot M14 begin =====
+// M14 surgery (built at the product owner's direction; Issue #71 review pending): the documented M14Api routes only. Consent proofs and config issuance are not writable here beyond the maker-checker endpoints.
+const m14Case="^M14/cases/"+uuid;
+const m14Reads=new RegExp("^M14/(?:config|config/status|cases)$|"+m14Case+"$");
+const m14Writes=new RegExp("^M14/(?:config|config/decision|cases)$|"+m14Case+"/(?:schedule|cancel|checklist|exceptions|exception-approvals|readiness|start|anaesthesia|intraop|outcome|recovery|handover)$");
+extraGet.push(m14Reads);
+extraPost.push(m14Writes);
+extraLimited.push(/^M14\/cases$/);
+extraQuery.push({test:p=>p==="M14/config",keys:["kind"],validate:(sp,url)=>{
+ const kind=sp.get("kind");
+ if(kind===null)return null;
+ if(!/^[A-Z_]{2,40}$/.test(kind))return "invalid_kind";
+ url.searchParams.set("kind",kind);
+ return null;
+}});
+extraQuery.push({test:p=>p==="M14/cases",keys:["state","from","to"],validate:(sp,url)=>{
+ const state=sp.get("state"),from=sp.get("from"),to=sp.get("to");
+ if(state!==null){if(!/^[A-Z_]{2,30}$/.test(state))return "invalid_state";url.searchParams.set("state",state);}
+ for(const [key,value] of [["from",from],["to",to]] as const){
+  if(value===null)continue;
+  if(!isoInstant.test(value))return "invalid_range";
+  url.searchParams.set(key,value);
+ }
+ return null;
+}});
+// ===== proxy slot M14 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

@@ -545,5 +545,8 @@
     "sourceMappedItems": 27,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+ "implementationProgress": [
+  "M14 web wiring on the canonical routes (engineering evidence only, no requirement claimed verified): M14Workbench mounted for M14-S01..S06 and an M14 proxy slot added for the documented M14Api routes. Issue #71 independent review still required."
+ ]
 }
