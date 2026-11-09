@@ -19,6 +19,10 @@
     {
       "date": "2026-11-09",
       "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "M06-S01 now lists recorded observations for a code on its own screen through the existing observations read route, EN/FR with a live region and role-denied state. Engineering evidence on synthetic data only. Status unchanged: unverified."
     }
   ],
   "coverageComplete": false,
