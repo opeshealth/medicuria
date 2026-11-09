@@ -1,7 +1,7 @@
 name: M16 5-screen Next16 React19 verified build
 on:
   push:
-    branches: [work/chatgpt-m16-referrals-2026-11-07]
+    branches: [main, work/chatgpt-m16-referrals-2026-11-07]
   pull_request:
     paths:
       - 'apps/web/components/referrals/**'

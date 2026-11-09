@@ -2,6 +2,7 @@ name: P03 B0053 least privilege PostgreSQL identities
 on:
   push:
     branches:
+      - main
       - work/p03-b0052-runtime-recovery-2026-11-06
   pull_request:
     paths:

@@ -2,6 +2,7 @@ name: SYNQORIA consolidated-source integration (not hospital release)
 on:
   push:
     branches:
+      - main
       - integration/synqoria-production-reconciliation-2026-11-07
   pull_request:
     branches: [main]

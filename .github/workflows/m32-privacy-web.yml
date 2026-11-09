@@ -2,6 +2,7 @@ name: M32 privacy five-screen Next16 React19 verified build
 on:
   push:
     branches:
+      - main
       - work/chatgpt-m32-consent-privacy-2026-11-07
   pull_request:
     paths:

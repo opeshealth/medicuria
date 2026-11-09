@@ -2,6 +2,7 @@ name: SYNQORIA P03 staff grants and identity gate
 on:
   push:
     branches:
+      - main
       - work/p03-authoritative-staff-grants-2026-11-05
   pull_request:
     paths:

@@ -2,6 +2,7 @@ name: SYNQORIA P03 pinned OIDC staff verification
 on:
   push:
     branches:
+      - main
       - work/p03-oidc-assertion-verifier-2026-11-05
   pull_request:
     paths:

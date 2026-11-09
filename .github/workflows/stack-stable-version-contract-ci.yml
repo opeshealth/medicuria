@@ -2,6 +2,7 @@ name: SYNQORIA latest stable release policy contract gate
 on:
   push:
     branches:
+      - main
       - work/seven-operations-real-workflows-2026-11-06
 permissions:
   contents: read

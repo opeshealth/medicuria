@@ -1,7 +1,7 @@
 name: SYNQORIA all-screen source and Next build gate
 on:
   push:
-    branches: [work/ui-all-261-specific-2026-11-05]
+    branches: [main, work/ui-all-261-specific-2026-11-05]
   pull_request:
     paths:
       - 'apps/web/app/ui/catalog/**'

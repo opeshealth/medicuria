@@ -1,5 +1,14 @@
 name: Deploy synthetic stack boot (engineering evidence only)
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/synthetic/**'
+      - 'services/*/Dockerfile'
+      - 'services/*/db/**'
+      - 'services/*/src/main/resources/application.yml'
+      - 'apps/web/Dockerfile'
+      - '.github/workflows/deploy-synthetic-stack.yml'
   pull_request:
     paths:
       - 'deploy/synthetic/**'

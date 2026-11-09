@@ -130,30 +130,50 @@ def load_exceptions(path=None):
 
 def ingest_npm_audit(path, exceptions=None, today=None):
     """An exception is honoured only if it names the package, lists EVERY advisory id currently reported for it, is unexpired
-    (expires >= today) and carries reason + owner. Anything else keeps its real severity (a new advisory or an expired exception fails the gate)."""
+    (expires >= today), carries reason + owner and does not understate the reported severity. Anything else keeps its real severity and gates.
+    An honoured finding also keeps its real severity, so reports count it; it is flagged excepted and only the gate skips it.
+    A report that cannot be read, or whose per-package severities disagree with its own metadata totals, is a high finding: 'could not audit' is never 0."""
     import datetime
     today = today or datetime.date.today().isoformat()
     exceptions = load_exceptions() if exceptions is None else exceptions
-    d = json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        add("high", "npm-audit-unavailable", str(path), f"npm audit report unreadable: {exc}")
+        return
+    v = d.get("vulnerabilities") if isinstance(d, dict) else None
+    if not isinstance(v, dict) or "error" in d:
+        add("high", "npm-audit-unavailable", str(path), f"npm audit report has no vulnerabilities map: {str(d.get('error') if isinstance(d, dict) else d)[:160]}")
+        return
     sev_map = {"info": "info", "low": "low", "moderate": "medium", "high": "high", "critical": "critical"}
-    v = d.get("vulnerabilities") or {}
+    totals = (d.get("metadata") or {}).get("vulnerabilities")
+    if isinstance(totals, dict):
+        seen = {k: sum(1 for e in v.values() if e.get("severity") == k) for k in sev_map}
+        wrong = {k: (seen[k], totals.get(k, 0)) for k in sev_map if seen[k] != totals.get(k, 0)}
+        if wrong:
+            add("high", "npm-audit-unavailable", str(path), f"per-package severities disagree with metadata totals (seen, reported): {wrong}")
     for n, e in sorted(v.items()):
         sev = sev_map.get(e.get("severity"), "medium")
         ids = sorted({(x.get("url") or "").rsplit("/", 1)[-1] for x in e.get("via", []) if isinstance(x, dict)})
         msg = f"severity {e.get('severity')}; fixAvailable={bool(e.get('fixAvailable'))}; direct={e.get('isDirect')}"
-        cat = "npm-audit"
+        cat, excepted = "npm-audit", False
         for x in exceptions:
             if x.get("package") != n or not (x.get("reason") and x.get("owner") and x.get("expires")):
                 continue
-            if not set(ids) <= set(x.get("advisories", [])):
+            # An empty id set means the package is only affected through another one; an exception cannot vouch for advisories it does not name.
+            if not ids or not set(ids) <= set(x.get("advisories", [])):
                 continue
-            if x["expires"] < today:
+            if x.get("severity") and SEV[sev] > SEV[sev_map.get(x["severity"], "critical")]:
+                msg += f"; EXCEPTION COVERS ONLY {x['severity']} (owner {x['owner']})"
+            elif x["expires"] < today:
                 msg += f"; EXCEPTION EXPIRED {x['expires']} (owner {x['owner']})"
             else:
-                sev, cat = "info", "npm-audit-excepted"
+                cat, excepted = "npm-audit-excepted", True
                 msg += f"; ACCEPTED until {x['expires']} by {x['owner']}: {x['reason']}"
             break
         add(sev, cat, f"{n}@{e.get('range','')}", msg)
+        if excepted:
+            F[-1]["excepted"] = True
     add("info", "vuln-coverage", "npm audit", f"ingested {len(v)} vulnerable packages from {path}")
 
 
@@ -172,17 +192,19 @@ def main(argv=None):
     F.sort(key=lambda f: (-SEV[f["severity"]], f["category"], f["subject"]))
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     counts = {s: sum(1 for f in F if f["severity"] == s) for s in SEV}
-    (out / "dependency-audit.json").write_text(json.dumps({"schemaVersion": "synqoria.cert.dep-audit.v1", "counts": counts, "findings": F}, indent=1, sort_keys=True), encoding="utf-8", newline="\n")
-    md = ["# Dependency audit (generated)", "", f"Counts: {counts}", "",
+    excepted = {s: sum(1 for f in F if f["severity"] == s and f.get("excepted")) for s in SEV}
+    gating = {s: counts[s] - excepted[s] for s in SEV}
+    (out / "dependency-audit.json").write_text(json.dumps({"schemaVersion": "synqoria.cert.dep-audit.v1", "counts": counts, "gating_counts": gating, "excepted_counts": excepted, "findings": F}, indent=1, sort_keys=True), encoding="utf-8", newline="\n")
+    md = ["# Dependency audit (generated)", "", f"Counts: {counts}", "", f"Gating counts (explicit unexpired exceptions removed): {gating}", "",
           "Offline run does not consult any vulnerability database; see category `vuln-coverage`.", "",
           "| Severity | Category | Subject | Finding |", "|---|---|---|---|"]
     for f in F:
         if f["severity"] != "info" or f["category"] in ("vuln-coverage", "npm-summary"):
             md.append(f"| {f['severity']} | {f['category']} | `{f['subject']}` | {f['message'][:240]} |")
     (out / "dependency-audit.md").write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
-    print(f"audit: {counts}; written to {out}")
+    print(f"audit: {counts}; gating: {gating}; written to {out}")
     thr = SEV.get(a.fail_on, 99) if a.fail_on != "none" else 99
-    return 1 if any(SEV[f["severity"]] >= thr for f in F) else 0
+    return 1 if any(SEV[f["severity"]] >= thr and not f.get("excepted") for f in F) else 0
 
 
 if __name__ == "__main__":

@@ -120,8 +120,55 @@ class AuditExceptions(unittest.TestCase):
     def test_non_excepted_high_stays_high(self):
         self.assertIn(("high", "npm-audit"), self.run_audit(self.vuln("other-pkg", ["GHSA-aaaa"]), self.EXC))
 
-    def test_excepted_high_is_downgraded_with_record(self):
-        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"]), self.EXC), [("info", "npm-audit-excepted")])
+    def test_excepted_high_keeps_real_severity_with_record(self):
+        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"]), self.EXC), [("high", "npm-audit-excepted")])
+
+    def gate(self, report, *extra):
+        """Full main() over a report: exit code and the written counts."""
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.json"
+            f.write_text(report if isinstance(report, str) else json.dumps(report))
+            x = Path(d) / "x.json"
+            x.write_text(json.dumps({"exceptions": self.EXC}))
+            A.F.clear()
+            quiet = {n: (lambda *a: None) for n in ("npm_checks", "maven_checks", "workflow_checks", "advisory_checks")}
+            with mock.patch.multiple(A, **quiet):
+                rc = A.main(["--out", d, "--npm-audit-json", str(f), "--exceptions", str(x), "--today", "2026-11-09", "--fail-on", "high", *extra])
+            written = json.loads((Path(d) / "dependency-audit.json").read_text())
+            A.F.clear()
+            return rc, written
+
+    def test_gate_counts_excepted_high_but_passes(self):
+        rc, written = self.gate({"vulnerabilities": self.vuln("image-size", ["GHSA-aaaa"])})
+        self.assertEqual(rc, 0)
+        self.assertEqual((written["counts"]["high"], written["gating_counts"]["high"], written["excepted_counts"]["high"]), (1, 0, 1))
+
+    def test_gate_fails_on_any_other_high_beside_the_exception(self):
+        rc, written = self.gate({"vulnerabilities": {**self.vuln("image-size", ["GHSA-aaaa"]), **self.vuln("other-pkg", ["GHSA-bbbb"])}})
+        self.assertEqual(rc, 1)
+        self.assertEqual((written["counts"]["high"], written["gating_counts"]["high"]), (2, 1))
+
+    def test_exception_does_not_cover_a_critical(self):
+        exc = [dict(self.EXC[0], severity="high")]
+        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"], sev="critical"), exc), [("critical", "npm-audit")])
+
+    def test_exception_does_not_cover_a_package_with_no_named_advisory(self):
+        vulns = {"image-size": {"severity": "high", "range": "1", "via": ["metro"]}}
+        self.assertEqual(self.run_audit(vulns, self.EXC), [("high", "npm-audit")])
+
+    def test_unusable_reports_fail_closed(self):
+        for report in ('not json', {"error": {"code": "ENOAUDIT"}}, {"advisories": {}}):
+            self.assertEqual(self.gate(report)[0], 1, report)
+
+    def test_missing_report_fails_closed(self):
+        A.F.clear()
+        A.ingest_npm_audit("does-not-exist.json", [], "2026-11-09")
+        self.assertEqual([(x["severity"], x["category"]) for x in A.F], [("high", "npm-audit-unavailable")])
+        A.F.clear()
+
+    def test_metadata_mismatch_fails_closed(self):
+        report = {"vulnerabilities": self.vuln("other-pkg", ["GHSA-bbbb"], sev="low"), "metadata": {"vulnerabilities": {"low": 1, "high": 1}}}
+        self.assertEqual(self.gate(report)[0], 1)
 
     def test_expired_exception_fails_again(self):
         self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"]), self.EXC, today="2026-12-09"), [("high", "npm-audit")])

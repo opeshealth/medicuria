@@ -11,7 +11,8 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(result['status'],'PASS')
         self.assertFalse(result['database_runtime_verified'])
         self.assertFalse(result['clinical_release_approved'])
-        self.assertEqual(result['migration_count'],14)
+        self.assertEqual(result['migration_count'],len(list(MIGRATIONS.glob('V*.sql'))))
+        self.assertEqual(result['immutable_lock_count'],result['migration_count'])
     def test_missing_lock_denied(self):
         with self.assertRaises(ValueError):preflight(MIGRATIONS,Path('/nonexistent/lock.json'))
     def test_mutated_migration_denied(self):

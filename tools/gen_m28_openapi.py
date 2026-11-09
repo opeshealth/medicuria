@@ -157,7 +157,7 @@ doc = {
             "and every download is audited. CSV cells that could be read as spreadsheet formulas are neutralised. "
             "IDEMPOTENCY: every POST needs Idempotency-Key. Export download replays revalidate access, expiry and checksum. Transitions carry expectedVersion (mismatch is 409 stale_version)."),
     },
-    "servers": [{"url": "/api/v1/hr"}], "security": [{"oidc": []}],
+    "servers": [{"url": "/api/v1/analytics"}], "security": [{"oidc": []}],
     "paths": paths,
     "components": {
         "securitySchemes": {"oidc": {"type": "openIdConnect", "openIdConnectUrl": "https://idp.invalid/.well-known/openid-configuration",
@@ -180,5 +180,5 @@ doc = {
     "x-permissions": {"vocabulary": perms, "checker": sorted(PERM_CONST[c] for c in ("SOURCE_VERIFY", "METRIC_APPROVE", "POLICY_APPROVE", "REPORT_APPROVE", "EXPORT_APPROVE"))},
 }
 out = ROOT / "contracts/openapi/synqoria-m28-analytics-v1.yaml"
-out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140), encoding="utf-8")
+out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=140), encoding="utf-8", newline=chr(10))
 print(f"wrote {out.relative_to(ROOT)}: {sum(len(v) for v in paths.values())} operations, {len(schemas)} request schemas, {len(perms)} permissions")

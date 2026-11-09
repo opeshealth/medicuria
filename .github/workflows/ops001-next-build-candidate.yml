@@ -2,6 +2,7 @@ name: OPS001 Next.js pinned-lock candidate build
 on:
   push:
     branches:
+      - main
       - work/ops001-shared-auth-patient-read-2026-11-06
   pull_request:
     paths:

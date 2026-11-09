@@ -1,6 +1,12 @@
 name: WCAG 2.2 AA automated audit (non-gating)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'tests/a11y_wcag_audit.mjs'
+      - 'tests/a11y/**'
   pull_request:
     paths:
       - 'apps/web/**'

@@ -1,5 +1,11 @@
 name: SYNQORIA M33 workforce grant administration PostgreSQL
 on:
+  push:
+    branches: [main]
+    paths:
+      - services/identity/db/workforce_grant_admin_v1.sql
+      - tests/workforce_grant_admin_postgres.test.mjs
+      - .github/workflows/m33-workforce-grant-admin-postgres.yml
   pull_request:
     paths:
       - services/identity/db/workforce_grant_admin_v1.sql

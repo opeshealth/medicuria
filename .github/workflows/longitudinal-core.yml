@@ -1,7 +1,7 @@
 name: P07 M04-M06 internal domain regression (not certification)
 on:
   push:
-    branches: ["work/clinical-encounter-documentation-v060"]
+    branches: [main, "work/clinical-encounter-documentation-v060"]
   pull_request:
     paths:
       - 'services/clinical-core/src/**'

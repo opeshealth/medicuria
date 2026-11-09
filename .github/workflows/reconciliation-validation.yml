@@ -1,5 +1,13 @@
 name: M01-M37 reconciliation evidence validation (inventory, not acceptance)
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'registers/reconciliation/**'
+      - 'docs/program/reconciliation/**'
+      - 'tests/reconciliation/**'
+      - 'tools/reconciliation/**'
+      - '.github/workflows/reconciliation-validation.yml'
   pull_request:
     paths:
       - 'registers/reconciliation/**'
