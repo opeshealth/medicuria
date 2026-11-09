@@ -75,5 +75,52 @@ class OperationsControllerOpenApiParityTest(unittest.TestCase):
                 self.assertIn("422", operation["responses"])
 
 
+def m23_enumeration():
+    return json.loads(CONTRACT.read_text(encoding="utf-8"))["components"]["x-module-field-enumerations"]["M23"]
+
+
+class M23FieldEnumerationParityTest(unittest.TestCase):
+    catalog = (JAVA / "domain/ModuleCatalog.java").read_text(encoding="utf-8")
+    rules = (JAVA / "domain/MaintenanceRules.java").read_text(encoding="utf-8")
+
+    def java_allowed(self):
+        found = re.search(r'Set\.of\("ASSET","WORK_ORDER","FACILITY_REQUEST"\),Set\.of\(([^)]+)\)', self.catalog)
+        self.assertIsNotNone(found, "M23 allowedFields not found in ModuleCatalog")
+        return sorted(re.findall(r'"(\w+)"', found.group(1)))
+
+    def java_pattern(self, name):
+        found = re.search(r'Pattern ' + name + r'=Pattern\.compile\("(.*?)"\)', self.rules)
+        self.assertIsNotNone(found, name)
+        return "^" + found.group(1).replace("\\\\", "\\") + "$"
+
+    def test_allowed_fields_match_module_catalog_exactly(self):
+        self.assertEqual(self.java_allowed(), m23_enumeration()["allowedFields"])
+
+    def test_five_constrained_fields_are_enumerated_and_allowed(self):
+        constrained = m23_enumeration()["constrained"]
+        self.assertEqual({"serial", "supplierName", "installedOn", "warrantyExpiresOn", "severity"}, set(constrained))
+        self.assertLessEqual(set(constrained), set(self.java_allowed()))
+
+    def test_constraints_match_maintenance_rules(self):
+        constrained = m23_enumeration()["constrained"]
+        self.assertEqual(self.java_pattern("SERIAL"), constrained["serial"]["pattern"])
+        self.assertEqual(self.java_pattern("MAKER"), constrained["supplierName"]["pattern"])
+        self.assertEqual(self.java_pattern("ISO_DATE"), constrained["installedOn"]["pattern"])
+        self.assertEqual(self.java_pattern("ISO_DATE"), constrained["warrantyExpiresOn"]["pattern"])
+        severities = re.search(r'WORK_SEVERITIES=Set\.of\(([^)]+)\)', self.rules).group(1)
+        self.assertEqual(sorted(re.findall(r'"(\w+)"', severities)), constrained["severity"]["enum"])
+        for field in constrained.values():
+            self.assertIn(field["violation"], self.rules)
+
+    def test_negative_a_field_the_catalog_rejects_is_not_enumerated(self):
+        self.assertNotIn("assetSeverity", m23_enumeration()["allowedFields"])
+        self.assertEqual(len(set(m23_enumeration()["allowedFields"])), len(m23_enumeration()["allowedFields"]))
+
+    def test_item_write_operations_reference_the_enumeration(self):
+        paths = json.loads(CONTRACT.read_text(encoding="utf-8"))["paths"]
+        for path in ("/api/v1/operations/{module}/items", "/api/v1/operations/{module}/items/{itemId}/transitions"):
+            self.assertEqual("#/components/x-module-field-enumerations", paths[path]["post"]["x-field-enumeration"])
+
+
 if __name__ == "__main__":
     unittest.main()
