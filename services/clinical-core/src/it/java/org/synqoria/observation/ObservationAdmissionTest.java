@@ -79,6 +79,37 @@ final class ObservationAdmissionTest {
   assertEquals(Outcome.ADMIT,eval(g,"observation.capture_text",capture("o","c","u","anything","2026-11-08T09:59:00Z")).outcome(),"bounds apply to numeric measurements only");
   assertEquals(Outcome.ADMIT,eval(g,"observation.capture_numeric",capture("o","c","u","not-a-number","2026-11-08T09:59:00Z")).outcome(),"the aggregate refuses malformed numerics itself");
  }
+ @Test void aReviewedReleaseSkipsTheQuarantineHoldsButKeepsTerminologyAndCriticalHandling(){
+  var plausible=policy(PolicyKind.PLAUSIBILITY,"0","1000",null,null);
+  var stale=policy(PolicyKind.STALENESS,null,null,60,0);
+  var critical=policy(PolicyKind.CRITICAL,null,"20",null,null);
+  var g=withPolicies(plausible,stale,critical);
+  var in=capture("o","c","u","1500","2026-11-08T08:00:00Z");
+  assertEquals(Outcome.QUARANTINE,g.evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,false).outcome(),"first pass: held");
+  var released=g.evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true);
+  assertEquals(Outcome.ADMIT_AND_ESCALATE,released.outcome(),"released: the hold is not re-applied but a critical breach still escalates");
+  assertEquals(Outcome.ADMIT,withPolicies(plausible,stale).evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true).outcome());
+  TerminologySource nothingKnown=new TerminologySource(){public Lookup code(String c){return Lookup.UNKNOWN;}public Lookup unit(String u){return Lookup.UNKNOWN;}};
+  assertEquals("UNKNOWN_CODE",new ObservationAdmissionGuard(nothingKnown,null,null).evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true).reasonCode(),"terminology is never bypassed");
+  var down=new ObservationAdmissionGuard(null,(t,f,c,u)->{throw new SourceUnavailableException("policy store");},null);
+  assertEquals("POLICY_UNAVAILABLE",down.evaluate(TENANT,FACILITY,"observation.capture_numeric",in,NOW,true).reasonCode(),"an unavailable policy store still fails closed");
+ }
+ @Test void reenterReleasedOnlyAcceptsCapturesWithTheNormalWriteAuthority(){
+  var store=new Store(scope);var rec=new Recorder();
+  var gw=gateway(store,withPolicies(policy(PolicyKind.PLAUSIBILITY,"0","100",null,null)),rec);
+  var in=capture(UUID.randomUUID().toString(),"c","u","101",NOW.minusSeconds(5).toString());
+  var cmd=new Command(UUID.randomUUID(),store.current.revision,NOW);
+  assertThrows(ObservationAdmissionGuard.Quarantined.class,()->gw.command(who(A),proof(A),scope,cmd,"observation.capture_numeric",in,NOW));
+  assertEquals(0,store.current.observations.size());
+  assertThrows(IllegalArgumentException.class,()->gw.reenterReleased(who(A),proof(A),scope,cmd,"observation.verify",Map.of("observationId",in.get("observationId")),NOW),"only captures re-enter");
+  var noWrite=new TrustedAccessContext(TENANT,FACILITY,B,Set.of("observation.read"),Set.of(PATIENT));
+  assertThrows(SecurityException.class,()->gw.reenterReleased(noWrite,proof(B),scope,cmd,"observation.capture_numeric",in,NOW),"observation.write is required in session and evidence");
+  assertThrows(SecurityException.class,()->gw.reenterReleased(who(A),proof(A),scope,new Command(cmd.id(),cmd.expectedRevision(),NOW.plusSeconds(1)),"observation.capture_numeric",in,NOW),"client-supplied time is refused");
+  var r=gw.reenterReleased(who(A),proof(A),scope,cmd,"observation.capture_numeric",in,NOW);
+  assertFalse(r.replay());assertEquals(1,store.current.observations.size(),"recorded although the plausibility hold would apply to a fresh capture");
+  var again=gw.reenterReleased(who(A),proof(A),scope,cmd,"observation.capture_numeric",in,NOW);
+  assertTrue(again.replay());assertEquals(1,store.current.observations.size(),"same original command id replays, never duplicates");
+ }
  @Test void aPolicyStoreFailureFailsClosed(){
   var g=new ObservationAdmissionGuard(null,(t,f,c,u)->{throw new SourceUnavailableException("policy store");},null);
   var d=eval(g,"observation.capture_numeric",capture("o","c","u","1","2026-11-08T09:59:00Z"));

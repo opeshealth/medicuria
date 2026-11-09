@@ -1,0 +1,148 @@
+{
+ "schemaVersion": "synqoria.m12-printable-id-map.v1",
+ "module": "M12",
+ "date": "2026-11-08",
+ "purpose": "Reconciles the two printable identifier schemes for imaging: DOC-M12-nn (registers/hospital-document-template-catalog-v1.json) and HT-RAD-nnn / P05 (apps/web/app/ui/printables/catalog-rad.json). A mapping table ONLY: no identifier is renamed, no template is merged, no content is approved.",
+ "canonicalScheme": null,
+ "renamePerformed": false,
+ "reviewDecision": "PENDING_INDEPENDENT_REVIEW",
+ "reviewNote": "Which scheme is canonical (item 7 of docs/program/mega600/M12_SAFE_TEST_AND_AUTHORIZATION_PLAN_2026-11-08.md) is the independent reviewer's decision under Issue #71. The relations below are title-level engineering observations, not a clinical or legal equivalence; every template remains BLANK_SPECIMEN_UNAPPROVED / SAMPLE_ONLY and production issuance stays denied.",
+ "relations": [
+  "EXACT_TITLE",
+  "SIMILAR_TITLE",
+  "PARTIAL_COVERAGE",
+  "CANONICAL_PRINT_CODE",
+  "UNMATCHED_DOC",
+  "UNMATCHED_HT"
+ ],
+ "rows": [
+  {
+   "docId": "DOC-M12-01",
+   "docTitle": "Diagnostic imaging request",
+   "htId": "HT-RAD-002",
+   "htTitle": "Diagnostic imaging request",
+   "relation": "EXACT_TITLE",
+   "note": "Same title in both catalogs."
+  },
+  {
+   "docId": "DOC-M12-03",
+   "docTitle": "Ultrasound findings report",
+   "htId": "HT-RAD-006",
+   "htTitle": "Ultrasound examination report",
+   "relation": "SIMILAR_TITLE",
+   "note": "Ultrasound findings report vs ultrasound examination report: same document, different wording."
+  },
+  {
+   "docId": "DOC-M12-04",
+   "docTitle": "CT or MRI safety screening",
+   "htId": "HT-RAD-004",
+   "htTitle": "MRI safety questionnaire",
+   "relation": "PARTIAL_COVERAGE",
+   "note": "The DOC template covers CT or MRI safety screening; HT-RAD-004 covers MRI only. CT safety screening has no HT counterpart."
+  },
+  {
+   "docId": "DOC-M12-05",
+   "docTitle": "Contrast administration consent and screening",
+   "htId": "HT-RAD-003",
+   "htTitle": "Contrast administration risk screening",
+   "relation": "PARTIAL_COVERAGE",
+   "note": "The DOC template combines contrast consent and screening; HT-RAD-003 is the risk screening only. Contrast consent has no HT counterpart."
+  },
+  {
+   "docId": "DOC-M12-06",
+   "docTitle": "Imaging study execution record",
+   "htId": null,
+   "htTitle": null,
+   "relation": "UNMATCHED_DOC",
+   "note": "No HT-RAD template records the imaging study execution."
+  },
+  {
+   "docId": "DOC-M12-07",
+   "docTitle": "Radiology report addendum",
+   "htId": "HT-RAD-011",
+   "htTitle": "Imaging report amendment",
+   "relation": "SIMILAR_TITLE",
+   "note": "Radiology report addendum vs imaging report amendment: the lifecycle names this an amendment (new report version)."
+  },
+  {
+   "docId": "DOC-M12-08",
+   "docTitle": "Contrast reaction and escalation",
+   "htId": null,
+   "htTitle": null,
+   "relation": "UNMATCHED_DOC",
+   "note": "No HT-RAD template records a contrast reaction and its escalation (HT-RAD-014 is a critical-finding call sheet, a different event)."
+  },
+  {
+   "docId": "P05",
+   "docTitle": "Radiology report",
+   "htId": "P05",
+   "htTitle": "Radiology diagnostic report",
+   "relation": "CANONICAL_PRINT_CODE",
+   "note": "P05 is the canonical radiology report print code and is the SAME id in both catalogs; the DOC numbering skips DOC-M12-02 because that slot is the canonical P05."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-005",
+   "htTitle": "Imaging pregnancy status screen",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-007",
+   "htTitle": "CT scan interpretation report",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-008",
+   "htTitle": "MRI interpretation report",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-009",
+   "htTitle": "Plain X-ray report",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-010",
+   "htTitle": "Mammography and breast imaging report",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-012",
+   "htTitle": "Imaging media export handover",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-013",
+   "htTitle": "Interventional radiology procedure summary",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  },
+  {
+   "docId": null,
+   "docTitle": null,
+   "htId": "HT-RAD-014",
+   "htTitle": "Imaging critical finding call sheet",
+   "relation": "UNMATCHED_HT",
+   "note": "No DOC-M12 template with this subject."
+  }
+ ]
+}

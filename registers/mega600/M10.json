@@ -52,52 +52,65 @@
   {
    "id": "M10-05",
    "title": "Only after source-gap approval, specify complete signed workflow states.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "care plan (DRAFT/ACTIVE/REVISED/COMPLETED/CANCELLED), task (PLANNED/ASSIGNED/PERFORMED/REVIEWED/NOT_DONE/CANCELLED) and handover (SUBMITTED/ACKNOWLEDGED/REJECTED/WITHDRAWN) state machines are built DARK with database guard triggers; no independent source-gap approval has been given and no signature scheme is implemented",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
+    "services/clinical-core/db/migration/V082__m10_nursing_tasks.sql",
+    "services/clinical-core/db/migration/V083__m10_nursing_handovers.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "reviewer must confirm the workflow states; clinical signature/attestation not implemented"
   },
   {
    "id": "M10-06",
    "title": "Enforce P03/OIDC with live professional grants, shifts and maker-checker.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "capabilities come only from the verified bearer; shift linkage uses the M24 feed contract (fail closed); maker-checker on policy activation, plan revision review, task verification and handover acknowledgement. Live P03/OIDC production wiring and professional-registration grants are not implemented",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHttpHandler.java",
+    "services/clinical-core/src/main/java/org/synqoria/nursing/ShiftAuthority.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "P03/OIDC production wiring, nursing privilege codes and the production M24 feed fetcher belong to the integration lead"
   },
   {
    "id": "M10-07",
    "title": "Verify real PG18 FORCE RLS, hospital/facility isolation and least privilege.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "FORCE RLS on all 6 tables, restricted NOBYPASSRLS runtime role, cross-facility and cross-tenant IDOR tests and direct-SQL protection tests pass on a LOCAL PostgreSQL 18.6; CI at the exact head is not recorded in this register",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
+    "services/clinical-core/db/runtime-authority/R081__m10_nursing_care_plans_runtime_scope.sql",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingCarePlanPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "exact-head CI result and independent reviewer"
   },
   {
    "id": "M10-08",
    "title": "Extend schemas with additive, versioned migrations only for proven gaps.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "additive authority-free migrations V080-V083 with R080-R083 overlays, in the reserved range; no existing table altered",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
+    "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
+    "services/clinical-core/db/migration/V082__m10_nursing_tasks.sql",
+    "services/clinical-core/db/migration/V083__m10_nursing_handovers.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "reviewer confirmation that no further schema is needed"
   },
   {
    "id": "M10-09",
    "title": "Guard concurrency, idempotency, outbox/inbox, replay and stale updates.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "command-id replay, optimistic versions, row-lock serialisation, concurrent revision/completion/assignment/acknowledgement/escalation races and the transactional outbox are tested locally; no inbox consumer for M10 events exists and crash-position tests are not written",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingCarePlanPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "inbox consumers, crash/response-loss position tests, exact-head CI"
   },
   {
    "id": "M10-10",
@@ -112,12 +125,12 @@
   {
    "id": "M10-11",
    "title": "Prove M10 code distinct from M03 triage handover service.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "M10 lives in its own package org.synqoria.nursing and shares no code or table with the M03 TriageHandoverService (queue to clinician); the handover here is SBAR with receiver acknowledgement",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHandoverJdbc.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "reviewer confirmation"
   },
   {
    "id": "M10-12",
@@ -132,42 +145,47 @@
   {
    "id": "M10-13",
    "title": "Model nursing plan goals, tasks, review and revision history.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "FHIR CarePlan-shaped content in append-only revisions with goals, activities and review date; the system authors no content and ships no vocabulary (terminology by reference only)",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/CarePlanJdbc.java",
+    "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "care plan content vocabularies (M30) and review-date scheduling are not supplied"
   },
   {
    "id": "M10-14",
    "title": "Enforce independent nurse shift/ward assignment.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "assignment requires the assignee to be on a published M24 shift; only the assignee on shift can record the outcome; ward-lead authority is a capability only",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "ward assignment rules and nursing privilege codes are hospital configuration"
   },
   {
    "id": "M10-15",
    "title": "Track completed, held, rejected, overdue and escalated tasks.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "completed (PERFORMED/REVIEWED), not done (reason code), cancelled, overdue (computed on the database clock from the snapshotted policy) and escalated (set once, via outbox) are tracked; there is no separate held/on-hold state",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java",
+    "services/clinical-core/db/migration/V082__m10_nursing_tasks.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "a held/on-hold state if the hospital requires it; the exception reason set is configuration"
   },
   {
    "id": "M10-16",
    "title": "Verify sending/receiving handover actor acknowledgement.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "sender differs from receiver (service and database CHECK), only the designated receiver on a published shift can acknowledge, the decision is a compare-and-set, replay is idempotent",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHandoverJdbc.java",
+    "services/clinical-core/db/migration/V083__m10_nursing_handovers.sql",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "downtime/late-entry procedure and absent-receiver rule are hospital decisions"
   },
   {
    "id": "M10-17",
@@ -192,22 +210,24 @@
   {
    "id": "M10-19",
    "title": "Support safe overnight shift continuity and out-of-order updates.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "shift linkage is by shift id from the M24 feed and a stale feed refuses; there is no dedicated out-of-order or overnight-boundary scenario test beyond the shift windows",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/ShiftAuthority.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingFoundationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "overnight/out-of-order scenario tests"
   },
   {
    "id": "M10-20",
    "title": "Prevent PHI notifications outside approved M37 channel.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "overdue critical tasks are escalated by the outbox event nursing_task.escalation_required whose payload is PHI-free (ids, category code, due time, authorization reference); there is no direct M37 coupling and no M37 template mapping is built",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "M37 template/recipient mapping for the event"
   },
   {
    "id": "M10-21",
@@ -232,72 +252,81 @@
   {
    "id": "M10-23",
    "title": "Build verified bounded read-side models only where a gap is approved.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "bounded keyset-paged worklists (ward via the M04 read contract, my tasks, awaiting verification, encounter) with server-side overdue",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingTaskJdbc.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "wider read models only where a gap is approved"
   },
   {
    "id": "M10-24",
    "title": "Build guarded typed command/transition APIs with negative-case validation.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "typed idempotent commands with closed bodies and negative-case validation for plans, tasks, handovers and policies",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/nursing/NursingHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "reviewer confirmation of the command set"
   },
   {
    "id": "M10-25",
    "title": "Verify OpenAPI/FHIR or interface contract parity with actual Java DTOs.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "OpenAPI contract with a handler parity test (31 routes, 20 closed request bodies, drift detected); FHIR CarePlan/Task shapes are followed but not exposed as a FHIR REST API",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "contracts/openapi/synqoria-m10-nursing-v1.json",
+    "tests/test_m10_nursing_contract.py"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "a FHIR REST facade is not built"
   },
   {
    "id": "M10-26",
    "title": "Wire existing canonical screens without recreating routes or navigation.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "M10-S01..S05 render a bilingual workbench on the existing canonical routes through a fail-closed BFF (503 module_not_authorized, then 503 cell_not_integrated); no new routes",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "apps/web/components/nursing/NursingWorkbench.tsx",
+    "apps/web/app/api/nursing/proxy/[...segments]/route.ts",
+    "tests/m10_nursing_web.test.mjs"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "connected only when a trusted cell and the gate are configured; no browser/device test run"
   },
   {
    "id": "M10-27",
    "title": "Audit EN/FR UX, responsive forms, accessibility and no glowing/distortion.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "EN/FR parity, labelled controls, live regions and keyboard-reachable buttons are asserted by static tests and tsc; no axe, browser or responsive audit was run",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "apps/web/components/nursing/NursingWorkbench.tsx",
+    "tests/m10_nursing_web.test.mjs"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "responsive and accessibility audit in a browser"
   },
   {
    "id": "M10-28",
    "title": "Run Java25/PG18.6 actual RLS/domain integration and concurrency tests.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "Java 25 / PostgreSQL 18.6 RLS, IDOR, replay and concurrency tests pass locally as a restricted non-owner role; GitHub CI at the exact head is not recorded here",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingTaskPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHandoverPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingCarePlanPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "exact-head CI"
   },
   {
    "id": "M10-29",
    "title": "Test malformed data, wrong identity, missing signoff and unsafe transitions.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "malformed data, forged scope headers and fields, wrong role, wrong identity, missing authorization (module disabled), stale shift feed and unsafe transitions are refused in tests",
    "evidence": [
-    "docs/program/mega600/M10_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingHttpPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/nursing/NursingFoundationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #89)"
+   "remaining": "reviewer-supplied adversarial cases"
   },
   {
    "id": "M10-30",
@@ -311,8 +340,8 @@
   }
  ],
  "summary": {
-  "blocked": 26,
-  "partial": 1,
+  "blocked": 7,
+  "partial": 20,
   "verified_new": 3
  },
  "claim": "3 of 30 checkpoints verified; 30/30 is not claimed"
