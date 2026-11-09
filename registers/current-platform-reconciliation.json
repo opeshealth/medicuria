@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T03:29:36+00:00",
-  "mainShaInspected": "935c51d92120d8f7b317bcd6e8236f638d2a77d4",
+  "generatedAtUtc": "2026-11-09T03:30:05+00:00",
+  "mainShaInspected": "0d95aa357935840c5d53292dc173520f5d909db9",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 20
   },
   "activeWork": {
     "claude": {
@@ -375,14 +375,6 @@
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
       "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 384,
-      "title": "Deploy: Dockerfiles and synthetic compose stack",
-      "head": "11bec52d27ee7180a7735ec980a0e76302d038cb",
-      "branch": "work/deploy-synthetic-compose-2026-11-09",
       "base": "main",
       "draft": false
     },
