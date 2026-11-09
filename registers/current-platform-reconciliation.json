@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T01:41:11+00:00",
-  "mainShaInspected": "630d0da6b2673f6764a991f333fdaf6680220e07",
+  "generatedAtUtc": "2026-11-09T02:04:13+00:00",
+  "mainShaInspected": "89799e22c1cd802386ec2b19c57b1ef4ba767a6a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 41
+    "openPrs": 40
   },
   "activeWork": {
     "claude": {
@@ -277,7 +277,7 @@
     {
       "number": 292,
       "title": "Mount M18-S07 proxy access workbench (Refs #175)",
-      "head": "f2859ab2125709c581355c0bcbe760c927297e46",
+      "head": "7eb3b3c4c1918edd490ee27e79af1b02cb1708d5",
       "branch": "work/claude3-shared-pass2-2026-11-08",
       "base": "main",
       "draft": false
@@ -341,7 +341,7 @@
     {
       "number": 329,
       "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
-      "head": "2eaabc7b2b099c896dbe12b321552dea272ecc97",
+      "head": "b5f35af268cf742bf23b152cdacc9810ffb3af9c",
       "branch": "supply-actions-pin",
       "base": "main",
       "draft": false
@@ -367,14 +367,6 @@
       "title": "chore(clinical-core): move two test mains out of src/main",
       "head": "b44f8d58232707673510deaeeb5ccd6e9bfbfc4d",
       "branch": "work/clinical-core-move-test-mains",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 356,
-      "title": "M35: HTTP FHIR R4 and HL7 v2 MLLP outbound adapters (dark by default)",
-      "head": "de96d047f04090b8ddb86a9bfe109d54a94eafa1",
-      "branch": "work/prod-m35-outbound-adapters-2026-11-09",
       "base": "main",
       "draft": false
     },
@@ -461,7 +453,7 @@
     {
       "number": 370,
       "title": "test(M38): live rig applies every migration and completes device enrollment",
-      "head": "b6058c20b99dfa850772933463fd740fb48ec393",
+      "head": "ca9bf2f8552bf7fc945c38f280ac1f02433f84ff",
       "branch": "fix/m38-live-rig-2026-11-09",
       "base": "main",
       "draft": false
@@ -469,16 +461,8 @@
     {
       "number": 371,
       "title": "feat(clinical-core): production composition root",
-      "head": "05c0fb374df084bce3ae1db0c7299f57fc95f558",
+      "head": "71e33251f662862c0e2804272595bb3f525e39c3",
       "branch": "work/clinical-core-prod-root",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 372,
-      "title": "M29: dedicated hierarchy tree and dependency-impact screens",
-      "head": "ec5f2ab07c4f12da06fae342a9fead50e2411a92",
-      "branch": "work/prod-m29-hierarchy-impact-2026-11-09",
       "base": "main",
       "draft": false
     },
@@ -509,7 +493,7 @@
     {
       "number": 376,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
-      "head": "941950ceb05b02f5a1af3c6a503b4dd9e5272aaa",
+      "head": "65be5c5a93f537a75b07937a9316bf5cc7379843",
       "branch": "gated/m13-pharmacy",
       "base": "main",
       "draft": false
@@ -541,7 +525,7 @@
     {
       "number": 380,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "25a425f3386602a69f879e27c4aaed92be75c9a0",
+      "head": "6f796cb11be902309aacb026c05086479cb72b61",
       "branch": "gated/m08-medication",
       "base": "main",
       "draft": false
@@ -549,8 +533,16 @@
     {
       "number": 381,
       "title": "feat(M04): encounter worklist index without clinical content (stacked on #371)",
-      "head": "9b75c27334623b11f267289603d00c8341c9e452",
+      "head": "0a3064653dd3179c352314d4f258ee68890ae3c2",
       "branch": "work/clinical-core-encounter-worklist",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 382,
+      "title": "test(cell): remove 1-in-16 flake in forged HMAC case",
+      "head": "eac1f9cc435b99d77e980c021b6b63d0f1d5f736",
+      "branch": "fix/cell-proof-test-flake-2026-11-09",
       "base": "main",
       "draft": false
     }
@@ -971,8 +963,13 @@
     },
     {
       "id": "M29",
-      "codeSignals": 2,
+      "codeSignals": 7,
       "exampleSourcePaths": [
+        "apps/web/components/m29/M29Hierarchy.tsx",
+        "apps/web/components/m29/M29Impact.tsx",
+        "apps/web/components/m29/M29ScreenFrame.tsx",
+        "apps/web/lib/m29/api.ts",
+        "apps/web/lib/m29/hierarchy.ts",
         "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql"
       ],
