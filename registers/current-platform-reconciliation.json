@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T08:07:51+00:00",
-  "mainShaInspected": "ecb2fb561f153cc647127aaf481571dfd776f944",
+  "generatedAtUtc": "2026-11-09T08:09:02+00:00",
+  "mainShaInspected": "7feac0cfc7733bf0ee50bfa17169e29bb0a47a0a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 15
+    "openPrs": 14
   },
   "activeWork": {
     "claude": {
@@ -320,14 +320,6 @@
       "head": "70b2e90d2b0f8a7b9d3987e1d7f6077b3f855da7",
       "branch": "work/claude3-m19-printables-2-2026-11-08",
       "base": "work/claude3-m19-print-relay-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 354,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
-      "head": "746feb6a9f64b293a8512a31793b947e6b3fe586",
-      "branch": "docs/m08-release-ticket-contract",
-      "base": "main",
       "draft": false
     },
     {
