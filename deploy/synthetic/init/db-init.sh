@@ -23,6 +23,7 @@ dir_for() {
     nutrition_synthetic_test) echo nutrition-core ;;
     offline_synthetic_test) echo offline-sync-core ;;
     operations_synthetic_test) echo operations-core ;;
+    pharmacy_synthetic_test) echo pharmacy-core ;;
     portal_synthetic_test) echo portal-core ;;
     privacy_synthetic_test) echo privacy-core ;;
     referrals_synthetic_test) echo referrals-core ;;

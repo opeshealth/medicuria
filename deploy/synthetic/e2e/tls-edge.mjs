@@ -20,6 +20,7 @@ const routes = {
   "integrations-api-synthetic.test": { host: "integration-management-core", port: 8135 },
   "offline-api-synthetic.test": { host: "offline-sync-core", port: 8099 },
   "reliability-api-synthetic.test": { host: "reliability-core", port: 8101 },
+  "pharmacy-api-synthetic.test": { host: "pharmacy-core", port: 8096 },
 };
 const dir = "/run/synqoria/";
 const listener = (port) => https.createServer(
