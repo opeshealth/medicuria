@@ -23,8 +23,8 @@ public final class Domain {
   private Perm(){}
   public static final String DEVICE_MANAGE="m38:device_manage", SYNC_SUBMIT="m38:sync_submit", SYNC_READ="m38:sync_read", CONTRACT_MANAGE="m38:contract_manage",
    CONTRACT_APPROVE="m38:contract_approve", HEAD_PUBLISH="m38:head_publish", CONFLICT_RESOLVE="m38:conflict_resolve", TRANSFER_PROPOSE="m38:transfer_propose",
-   TRANSFER_OPERATE="m38:transfer_operate", TRANSFER_APPROVE="m38:transfer_approve", HISTORY_READ="m38:history_read";
-  public static final Set<String> ALL=Set.of(DEVICE_MANAGE,SYNC_SUBMIT,SYNC_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,HEAD_PUBLISH,CONFLICT_RESOLVE,TRANSFER_PROPOSE,TRANSFER_OPERATE,TRANSFER_APPROVE,HISTORY_READ);
+   TRANSFER_OPERATE="m38:transfer_operate", TRANSFER_APPROVE="m38:transfer_approve", HISTORY_READ="m38:history_read", DOMAIN_CONFIRM="m38:domain_confirm";
+  public static final Set<String> ALL=Set.of(DEVICE_MANAGE,SYNC_SUBMIT,SYNC_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,HEAD_PUBLISH,CONFLICT_RESOLVE,TRANSFER_PROPOSE,TRANSFER_OPERATE,TRANSFER_APPROVE,HISTORY_READ,DOMAIN_CONFIRM);
  }
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
   public Actor{grants=Set.copyOf(grants);}

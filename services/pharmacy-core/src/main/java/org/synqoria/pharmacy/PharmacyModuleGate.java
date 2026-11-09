@@ -15,7 +15,8 @@ import org.synqoria.pharmacy.Domain.Violation;
 /**
  * M13 build-dark gate (Issue #71). DISABLED BY DEFAULT: every route and command refuses with module_not_authorized (HTTP 503) unless BOTH
  * SYNQORIA_M13_ENABLED=true AND a well-formed non-empty SYNQORIA_M13_AUTHORIZATION_REF are configured. The reference is recorded in the audit chain of every
- * command. The environment is read on every call, so revoking the reference closes the module without a restart.
+ * command. The configured source is read on every call and no decision is cached, but in production that source is the process environment, which cannot
+ * change while the process runs: revoking the reference closes the module only when the process is restarted with the new values.
  */
 public final class PharmacyModuleGate {
  public static final String ENABLED_ENV="SYNQORIA_M13_ENABLED", AUTHORIZATION_REF_ENV="SYNQORIA_M13_AUTHORIZATION_REF";

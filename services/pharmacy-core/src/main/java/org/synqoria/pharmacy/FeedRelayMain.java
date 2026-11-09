@@ -10,7 +10,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * java -jar app.jar feed-relay run | run-once | status | source-authority. GATED BUILD, Issue #71. Everything but source-authority refuses while the M13 gate is closed, and run waits for the gate,
+ * java -jar app.jar feed-relay run | run-once | status | source-authority. GATED BUILD, Issue #71. Everything but source-authority refuses while the M13 gate is closed, and run idles while it is closed (opening it needs a restart with the settings),
  * so a dark deployment needs no configuration at all. Settings come from deployment configuration; a missing one stops the process with a coded error. status exits 2 when unhealthy.
  */
 final class FeedRelayMain {

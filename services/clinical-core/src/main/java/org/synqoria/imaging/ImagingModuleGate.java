@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
  *   SYNQORIA_M12_ENABLED=true  AND  SYNQORIA_M12_AUTHORIZATION_REF=<non-empty reference of the written authorization>
  * are configured. Either one alone, a flag other than the exact text "true", or a reference of the wrong shape keeps every route and every service command refusing with
  * 503 module_not_authorized. The reference is recorded in the audit ledger (imaging_events.authorization_ref) and on every command row.
+ * The decision is fixed when the gate is built at startup, so revoking takes effect only when the process is restarted with the new values.
  * The gate never reads clinical configuration; empty governed configuration is a separate refusal (V100/V101 triggers and the service).
  */
 public final class ImagingModuleGate {

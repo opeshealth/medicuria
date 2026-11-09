@@ -19,7 +19,8 @@ import static org.synqoria.safety.SafetyPgFixture.*;
 final class DoseAdministrationHttpPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
  private final DoseAdministrationPgFixture m=new DoseAdministrationPgFixture();private final SafetyPgFixture fx=m.fx;
- private final UUID nurse=UUID.randomUUID(),second=UUID.randomUUID(),viewer=UUID.randomUUID(),elsewhere=UUID.randomUUID();
+ private final UUID nurse=UUID.randomUUID(),second=UUID.randomUUID(),viewer=UUID.randomUUID(),elsewhere=UUID.randomUUID(),policyAdmin=UUID.randomUUID(),policyAdmin2=UUID.randomUUID();
+ private static final Set<String> POLICY_CAPS=Set.of("medication:policy:propose","medication:policy:approve");
  private final Map<String,String> env=new HashMap<>();
  private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private static String tok(String n){return "SYNQORIA_M09_TEST_TOKEN_"+n+"_0123456789";}
@@ -27,9 +28,9 @@ final class DoseAdministrationHttpPgIntegrationTest {
   m.setup(false);
   m.grant(new TrustedAccessContext(fx.tenant,fx.fac,nurse,CAPS,Set.of()));m.grant(new TrustedAccessContext(fx.tenant,fx.fac,second,CAPS,Set.of()));
   if(enabled){env.put("SYNQORIA_M09_ENABLED","true");env.put("SYNQORIA_M09_AUTHORIZATION_REF",AUTH);}
-  Map<String,UUID> actors=Map.of(tok("NURSE"),nurse,tok("SECOND"),second,tok("VIEW"),viewer,tok("ELSE"),elsewhere);Instant now=Instant.now();
+  Map<String,UUID> actors=Map.of(tok("NURSE"),nurse,tok("SECOND"),second,tok("VIEW"),viewer,tok("ELSE"),elsewhere,tok("PADM"),policyAdmin,tok("PADM2"),policyAdmin2);Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,fx.tenant,a.equals(elsewhere)?fx.fac2:fx.fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
-   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("medication:read"):CAPS,Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
+   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("medication:read"):id.actor().equals(policyAdmin)||id.actor().equals(policyAdmin2)?POLICY_CAPS:CAPS,Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
   server.createContext("/",new DoseAdministrationHttpHandler(new BearerAdmission(session),a->fx.scoped(a),Clock.systemUTC(),new ModuleGate("M09",env::get),m.ports));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
@@ -46,6 +47,38 @@ final class DoseAdministrationHttpPgIntegrationTest {
  private static String checkBody(DoseAdministrationPorts.DoseOrder o,String extra){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"doseId\":\""+o.doseId()+"\",\"patientId\":\""+o.patientId()+"\",\"orderVersion\":1,\"identityMethod\":\"SYNTHETIC_SCAN\",\"scanRef\":\"SYNTHETIC-SCAN-0001\","+given()+extra+"}";}
  private static String giveBody(DoseAdministrationPorts.DoseOrder o,String check,long rev,String extra){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"doseId\":\""+o.doseId()+"\",\"patientId\":\""+o.patientId()+"\",\"checkId\":\""+check+"\",\"orderVersion\":1,\"safetyRevision\":"+rev+","+given()+",\"occurredAt\":\""+Instant.now()+"\",\"entryMode\":\"REALTIME\""+extra+"}";}
 
+ private static String proposePolicy(String cmd){return "{\"commandId\":\""+cmd+"\",\"evidenceRef\":\"SYNTHETIC-EVIDENCE-0002\",\"payload\":"+policyJson(true,DOWNTIME)+"}";}
+ private static String approve(){return "{\"commandId\":\""+UUID.randomUUID()+"\"}";}
+ private static final String POLICIES=P+"/medication-administration-policies";
+ @Test void policyRoutesAreDarkUntilTheGateOpens()throws Exception{
+  ready();start(false);try{
+   var r=call("POST",POLICIES,null,proposePolicy(UUID.randomUUID().toString()));
+   assertEquals(503,r.statusCode());assertTrue(r.body().contains("module_not_authorized"));
+   assertEquals(503,call("POST",POLICIES+"/1/approve",null,approve()).statusCode());
+  }finally{server.stop(0);}
+ }
+ @Test void policyIsProposedAndApprovedByTwoDifferentActorsOverHttp()throws Exception{
+  ready();start(true);try{
+   String cmd=UUID.randomUUID().toString();
+   assertEquals(401,call("POST",POLICIES,null,proposePolicy(cmd)).statusCode());
+   assertEquals(403,call("POST",POLICIES,tok("NURSE"),proposePolicy(cmd)).statusCode(),"no propose capability");
+   assertEquals(422,call("POST",POLICIES,tok("PADM"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"evidenceRef\":\"SYNTHETIC-EVIDENCE-0002\",\"payload\":{}}").statusCode(),"shape is validated");
+   var made=call("POST",POLICIES,tok("PADM"),proposePolicy(cmd));assertEquals(201,made.statusCode(),made.body());
+   String v=field(made.body(),"policyVersion");
+   assertEquals(409,call("POST",POLICIES,tok("PADM"),proposePolicy(cmd)).statusCode(),"a commandId is usable once");
+   assertEquals(1L,count("SELECT count(*) FROM medication_admin_policy WHERE tenant_id=? AND status='DRAFT'",fx.tenant),"the retry made no second draft");
+   String path=POLICIES+"/"+v+"/approve";
+   var self=call("POST",path,tok("PADM"),approve());assertEquals(403,self.statusCode());assertTrue(self.body().contains("maker_checker_violation"),self.body());
+   assertEquals(403,call("POST",path,tok("NURSE"),approve()).statusCode());
+   assertEquals(1L,count("SELECT count(*) FROM medication_admin_policy WHERE tenant_id=? AND status='DRAFT'",fx.tenant),"still a draft");
+   var ok=call("POST",path,tok("PADM2"),approve());assertEquals(200,ok.statusCode(),ok.body());
+   assertEquals(409,call("POST",path,tok("PADM2"),approve()).statusCode(),"policy_not_draft");
+   assertEquals(1L,count("SELECT count(*) FROM medication_admin_policy WHERE tenant_id=? AND status='ACTIVE' AND approved_by=? AND proposed_by=?",fx.tenant,policyAdmin2,policyAdmin));
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='medication.policy.propose' AND outcome='OK' AND authorization_ref=?",fx.tenant,policyAdmin,AUTH));
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='medication.policy.approve' AND outcome='OK'",fx.tenant,policyAdmin2));
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='medication.policy.approve' AND outcome='REFUSED' AND detail_code='maker_checker_violation'",fx.tenant,policyAdmin));
+  }finally{server.stop(0);}
+ }
  @Test void everyRouteRefusesUntilBothFlagsAreConfigured()throws Exception{
   ready();start(false);try{
    UUID p=fx.patient(),d=UUID.randomUUID();

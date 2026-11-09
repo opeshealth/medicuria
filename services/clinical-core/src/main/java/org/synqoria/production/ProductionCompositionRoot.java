@@ -29,6 +29,8 @@ import org.synqoria.facility.*;
 import org.synqoria.http.BearerAdmission;
 import org.synqoria.http.ClinicalResponse;
 import org.synqoria.imaging.*;
+import org.synqoria.laboratory.LabHttpHandler;
+import org.synqoria.laboratory.LabModuleGate;
 import org.synqoria.longitudinal.*;
 import org.synqoria.medication.MedicationHttpHandler;
 import org.synqoria.nursing.*;
@@ -50,7 +52,7 @@ import org.synqoria.triage.*;
  * the encrypted aggregates. It accepts no synthetic stand-in and does not use the test-deployment package.
  *
  * <p>Trust inputs: pinned JWKS OIDC verification, a KMS provider, and the M33 roster. All are required and verified before a port is bound. M32 consent and
- * patient care scope are ports that refuse when unconfigured. M07, M08, M09, M10 and M12 stay mounted behind their own enable flags, which answer 503 module_not_authorized
+ * patient care scope are ports that refuse when unconfigured. M07, M08, M09, M10, M11 and M12 stay mounted behind their own enable flags, which answer 503 module_not_authorized
  * unless both the flag and the written authorization reference are set. This class makes no production, clinical or security acceptance claim.
  *
  * <p>The server speaks plain HTTP on an explicit, non-wildcard address: TLS terminates at the cell edge in front of it.
@@ -251,8 +253,11 @@ public final class ProductionCompositionRoot {
   var medicationGate=new ModuleGate("M08",env::get);
   var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),MedicationHttpHandler.refusing(medicationGate),medicationGate,clock);
 
-  // M09 reads doses from M08 through the adapter, so it needs both gates. Bedside verification (M36) and M30 content stay unintegrated: check and administer refuse even with the gates open.
+  // M09 reads doses from M08 through the adapter, so it needs both gates. Bedside verification (M36) and M30 content stay unintegrated: check and administer refuse even with the gates open, DOWNTIME entry included (downtime_entry_unavailable).
   var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.ordersOnly(new MedicationDoseOrderAdapter(medicationGate)));
+
+  // M11: the handler answers 503 module_not_authorized before authentication unless the flag and reference are both set.
+  var laboratory=new LabHttpHandler(bearer,a->()->scoped.open(a),clock,new LabModuleGate(env::get));
 
   HttpHandler health=x->{
    String path=x.getRequestURI().getRawPath();
@@ -284,6 +289,7 @@ public final class ProductionCompositionRoot {
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
     route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
+    route("laboratory",u->startsWith(u,"/api/v1/clinical/lab/"),laboratory),
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));

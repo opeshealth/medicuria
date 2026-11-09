@@ -7,7 +7,7 @@ import {enumLabel,safetyLabel} from "../../lib/offline/i18n";
 
 type Cmd={id:string;deviceId:string;deviceLabel:string;clientCommandId:string;deviceSeq:number;operationType:string;recordType:string;recordKey:string;baseVersion:number;baseEpoch:number;fields:string[];
  payloadHash:string;createdLocalAt:string;expiresAt:string;receivedAt:string;status:string;outcomeCode:string;appliedVersion:number|null;payload?:Record<string,unknown>};
-const STATUSES=["APPLIED","CONFLICT","REJECTED","EXPIRED","RESOLVED"];
+const STATUSES=["ACCEPTED_PENDING_DOMAIN","APPLIED","CONFLICT","REJECTED","EXPIRED","RESOLVED"];
 
 function Body(){
  const {t,lang}=useOf();

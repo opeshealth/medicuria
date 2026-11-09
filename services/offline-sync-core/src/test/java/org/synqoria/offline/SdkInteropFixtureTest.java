@@ -40,7 +40,7 @@ class SdkInteropFixtureTest {
   admin = new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'm38-ci-only'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
-  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V003__m38_device_enrollment_verification.sql"))); }
+  try (Connection c = ads.getConnection(); Statement s = c.createStatement()) { s.execute(Files.readString(Path.of("db", "migration", "V001__m38_offline_sync.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V002__m38_device_lifecycle.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V003__m38_device_enrollment_verification.sql"))); s.execute(Files.readString(Path.of("db", "migration", "V004__m38_domain_confirmation.sql"))); }
   DriverManagerDataSource rds = new DriverManagerDataSource(url, "synqoria_offline_runtime", "m38-ci-only");
   clock = new MutableClock();
   db = new Db(new JdbcTemplate(rds), json, new DataSourceTransactionManager(rds), clock, "synqoria_offline_runtime", "UTC");
@@ -79,7 +79,7 @@ class SdkInteropFixtureTest {
   Instant later = clock.instant().plusSeconds(86400);
   List<Map<String, Object>> out = new ArrayList<>();
   CommandIn a = cmd("note.add", "r1", 1, 1, later);
-  out.add(scenario("applied", device, List.of(a)));
+  out.add(scenario("accepted-pending-domain", device, List.of(a)));
   out.add(scenario("duplicate", device, List.of(a)));
   Map<String, Object> head = ((List<Map<String, Object>>) sync.heads(maker, 0, 50).get("items")).stream().filter(h -> h.get("recordKey").equals("r2")).findFirst().orElseThrow();
   body(sync.publishRevision(maker, UUID.randomUUID(), id(head), new RevisionRequest(((Number) head.get("version")).longValue(), "b".repeat(64), List.of("text"))));
@@ -100,8 +100,8 @@ class SdkInteropFixtureTest {
    Map<String, Object> committed = json.readValue(Files.readString(FIXTURE), Map.class);
    assertEquals(shapeOf(committed), shape, "the server's reply shape drifted from the committed SDK fixture; regenerate with SDK_FIXTURE_WRITE=1 and review");
   }
-  assertTrue(shape.stream().anyMatch(s -> s.startsWith("applied|APPLIED:applied:v=true:c=false")), shape.toString());
-  assertTrue(shape.stream().anyMatch(s -> s.startsWith("duplicate|DUPLICATE:applied:v=true:c=false")), shape.toString());
+  assertTrue(shape.stream().anyMatch(s -> s.startsWith("accepted-pending-domain|ACCEPTED_PENDING_DOMAIN:accepted_pending_domain:v=false:c=false")), shape.toString());
+  assertTrue(shape.stream().anyMatch(s -> s.startsWith("duplicate|DUPLICATE:accepted_pending_domain:v=false:c=false")), shape.toString());
   assertTrue(shape.stream().anyMatch(s -> s.startsWith("conflict-stale-base|CONFLICT:stale_base:v=false:c=true")), shape.toString());
   assertTrue(shape.stream().anyMatch(s -> s.contains("REJECTED:safety_gate_required")), shape.toString());
   assertTrue(shape.stream().anyMatch(s -> s.contains("EXPIRED:command_expired")), shape.toString());

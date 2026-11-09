@@ -19,8 +19,8 @@ import org.synqoria.security.TrustedAccessContext;
 public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){
  public DoseAdministrationPorts{Objects.requireNonNull(orders);Objects.requireNonNull(bedside);Objects.requireNonNull(formulary);}
 
- /** What the order owner states about one dose. alertFlags null means "not known" and refuses; an empty set is an explicit statement that no flag applies. */
- public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId){}
+ /** What the order owner states about one dose. alertFlags null means "not known" and refuses; an empty set is an explicit statement that no flag applies. assessedPostRevision is the safety revision the order was last assessed at: null, or a value behind the patient's current revision, refuses as order_review_required. */
+ public record DoseOrder(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String orderStatus,Coded medication,String medicationVersion,String medicationDisplay,BigDecimal doseValue,Coded unit,Coded route,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPostRevision){}
  public static final String ORDER_ACTIVE="ACTIVE";
 
  public interface DoseOrderPort {
@@ -38,10 +38,14 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
 
  /** The given order source with bedside verification and M30 content unintegrated: every dose is refused at the bedside and content checks until those adapters are reviewed. */
  public static DoseAdministrationPorts ordersOnly(DoseOrderPort orders){var u=unintegrated();return new DoseAdministrationPorts(orders,u.bedside(),u.formulary());}
+ private static final BedsideVerificationPort NO_BEDSIDE=(a,d,p,r,m)->Verdict.UNKNOWN;
+ private static final FormularyPort NO_FORMULARY=(a,m,v)->ContentStatus.UNAVAILABLE;
+ /** False while either the M36 bedside port or the M30 content port is still the shipped refusing stand-in. DOWNTIME entry is refused until both exist. */
+ public boolean bedsideAndContentIntegrated(){return bedside!=NO_BEDSIDE&&formulary!=NO_FORMULARY;}
  public static DoseAdministrationPorts unintegrated(){
   return new DoseAdministrationPorts(new DoseOrderPort(){
    @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d){throw new SafetyRefused("dose_source_unavailable");}
    @Override public List<DoseOrder> dueDoses(Connection c,TrustedAccessContext a,UUID p){throw new SafetyRefused("dose_source_unavailable");}
-  },(a,d,p,r,m)->Verdict.UNKNOWN,(a,m,v)->ContentStatus.UNAVAILABLE);
+  },NO_BEDSIDE,NO_FORMULARY);
  }
 }

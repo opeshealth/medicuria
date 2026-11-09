@@ -413,15 +413,15 @@ final class ProductionCompositionRootPgIntegrationTest {
 
  @Test void gatedModulesStayDarkWithoutBothFlagAndReference()throws Exception{
   Assumptions.assumeTrue(on());
-  String allergies="/api/v1/clinical/patients/"+patient+"/allergies",imaging="/api/v1/imaging/worklists/requests",nursing="/api/v1/clinical/nursing/tasks",medication="/api/v1/medication/worklists/orders",mar="/api/v1/clinical/patients/"+patient+"/medication-administration-record";
+  String allergies="/api/v1/clinical/patients/"+patient+"/allergies",imaging="/api/v1/imaging/worklists/requests",nursing="/api/v1/clinical/nursing/tasks",medication="/api/v1/medication/worklists/orders",mar="/api/v1/clinical/patients/"+patient+"/medication-administration-record",lab="/api/v1/clinical/lab/worklist";
   int port=freePort();var server=boot(config(port));
   try{
-   for(String p:List.of(allergies,imaging,nursing,medication,mar)){
+   for(String p:List.of(allergies,imaging,nursing,medication,mar,lab)){
     var r=call(port,"GET",p,tok(clin),null);
     assertEquals(503,r.statusCode(),p);assertTrue(r.body().contains("module_not_authorized"),r.body());
    }
   }finally{server.stop(0);}
-  var flagOnly=config(freePort());flagOnly.put("SYNQORIA_M07_ENABLED","true");flagOnly.put("SYNQORIA_M12_ENABLED","true");flagOnly.put("SYNQORIA_M10_ENABLED","true");flagOnly.put("SYNQORIA_M08_ENABLED","true");flagOnly.put("SYNQORIA_M09_ENABLED","true");
+  var flagOnly=config(freePort());flagOnly.put("SYNQORIA_M07_ENABLED","true");flagOnly.put("SYNQORIA_M12_ENABLED","true");flagOnly.put("SYNQORIA_M10_ENABLED","true");flagOnly.put("SYNQORIA_M08_ENABLED","true");flagOnly.put("SYNQORIA_M09_ENABLED","true");flagOnly.put("SYNQORIA_M11_ENABLED","true");
   int p2=Integer.parseInt(flagOnly.get("SYNQORIA_CLINICAL_PORT"));server=boot(flagOnly);
   try{
    assertEquals(503,call(p2,"GET",allergies,tok(clin),null).statusCode(),"a flag without an authorization reference stays dark");
@@ -429,11 +429,12 @@ final class ProductionCompositionRootPgIntegrationTest {
    assertEquals(503,call(p2,"GET",nursing,tok(clin),null).statusCode());
    assertEquals(503,call(p2,"GET",medication,tok(clin),null).statusCode());
    assertEquals(503,call(p2,"GET",mar,tok(clin),null).statusCode());
+   assertEquals(503,call(p2,"GET",lab,tok(clin),null).statusCode());
   }finally{server.stop(0);}
-  var open=config(freePort());open.put("SYNQORIA_M07_ENABLED","true");open.put("SYNQORIA_M07_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M12_ENABLED","true");open.put("SYNQORIA_M12_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M10_ENABLED","true");open.put("SYNQORIA_M10_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M08_ENABLED","true");open.put("SYNQORIA_M08_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M09_ENABLED","true");open.put("SYNQORIA_M09_AUTHORIZATION_REF","synthetic-ref-0001");
+  var open=config(freePort());open.put("SYNQORIA_M07_ENABLED","true");open.put("SYNQORIA_M07_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M12_ENABLED","true");open.put("SYNQORIA_M12_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M10_ENABLED","true");open.put("SYNQORIA_M10_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M08_ENABLED","true");open.put("SYNQORIA_M08_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M09_ENABLED","true");open.put("SYNQORIA_M09_AUTHORIZATION_REF","synthetic-ref-0001");open.put("SYNQORIA_M11_ENABLED","true");open.put("SYNQORIA_M11_AUTHORIZATION_REF","synthetic-ref-0001");
   int p3=Integer.parseInt(open.get("SYNQORIA_CLINICAL_PORT"));server=boot(open);
   try{
-   for(String p:List.of(allergies,imaging,nursing,medication,mar))assertNotEquals(503,call(p3,"GET",p,tok(clin),null).statusCode(),"the gate opens with both inputs: "+p);
+   for(String p:List.of(allergies,imaging,nursing,medication,mar,lab))assertNotEquals(503,call(p3,"GET",p,tok(clin),null).statusCode(),"the gate opens with both inputs: "+p);
   }finally{server.stop(0);}
  }
 
@@ -478,6 +479,11 @@ final class ProductionCompositionRootPgIntegrationTest {
   samples.put("/api/v1/medication/worklists/orders","medication");
   samples.put("/api/v1/clinical/patients/"+u+"/medication-administration-record","dose-administration");
   samples.put("/api/v1/clinical/medication-dose-checks","dose-administration");
+  samples.put("/api/v1/clinical/medication-administration-policies","dose-administration");
+  samples.put("/api/v1/clinical/medication-administration-policies/2/approve","dose-administration");
+  samples.put("/api/v1/clinical/safety-config/SAFETY_INPUT_REGISTRY","allergies");
+  samples.put("/api/v1/clinical/safety-config/SAFETY_INPUT_REGISTRY/2/approve","allergies");
+  samples.put("/api/v1/clinical/lab/worklist","laboratory");
   samples.forEach((path,owner)->assertEquals(List.of(owner),router.owners(URI.create(path)),path));
  }
 

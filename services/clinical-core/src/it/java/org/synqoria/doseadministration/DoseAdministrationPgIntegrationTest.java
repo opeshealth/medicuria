@@ -44,7 +44,7 @@ final class DoseAdministrationPgIntegrationTest {
   var dark=new DoseAdministrationJdbc(fx.scoped(a),m.on,DoseAdministrationPorts.unintegrated());
   refused("dose_source_unavailable",()->dark.check(a,UUID.randomUUID(),check(o),fx.now));
   refused("dose_source_unavailable",()->dark.administrationRecord(a,p,fx.now));
-  var unknown=check(new DoseOrder(UUID.randomUUID(),p,UUID.randomUUID(),1,"ACTIVE",MED,null,null,DOSE,UNIT,ROUTE,fx.now,Set.of(),null));
+  var unknown=check(new DoseOrder(UUID.randomUUID(),p,UUID.randomUUID(),1,"ACTIVE",MED,null,null,DOSE,UNIT,ROUTE,fx.now,Set.of(),null,ASSESSED_AT_ANY_REVISION));
   refused("not_found",()->m.svc(a).check(a,UUID.randomUUID(),unknown,fx.now));
  }
 
@@ -291,6 +291,25 @@ final class DoseAdministrationPgIntegrationTest {
   var dt=new AdministerInput(d.doseId(),unassessed,null,1,1,MED,DOSE,UNIT,ROUTE,null,then,null,"DOWNTIME","SYNTHETIC_LATE",DOWNTIME);
   assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),dt,fx.now).outcome());
   assertEquals("NOT_EVALUATED",str("SELECT safety_snapshot_state FROM medication_dose_records WHERE dose_id=?",d.doseId()));
+ }
+
+ @Test void downtimeIsRefusedUntilBothBedsideAndContentPortsAreIntegrated()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var d=m.dose(p,Set.of());java.time.Instant then=fx.now.minusSeconds(1800);
+  var dt=new AdministerInput(d.doseId(),p,null,1,1,MED,DOSE,UNIT,ROUTE,null,then,null,"DOWNTIME","SYNTHETIC_LATE",DOWNTIME);
+  var u=DoseAdministrationPorts.unintegrated();
+  for(var ports:List.of(DoseAdministrationPorts.ordersOnly(m.orderPort),new DoseAdministrationPorts(m.orderPort,u.bedside(),m.ports.formulary()),new DoseAdministrationPorts(m.orderPort,m.ports.bedside(),u.formulary()))){
+   var svc=new DoseAdministrationJdbc(fx.scoped(a),m.on,ports);
+   refused("downtime_entry_unavailable",()->svc.administer(a,UUID.randomUUID(),dt,fx.now));
+  }
+  assertEquals(0L,records(d.doseId()),"no record, and no dose event, from an unverified entry");assertEquals(0L,events(d.doseId()));
+  assertEquals(3L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.administer' AND outcome='REFUSED' AND detail_code='downtime_entry_unavailable'",p));
+ }
+
+ @Test void anOrderWithNoAssessedRevisionIsReviewRequiredAtTheBedside()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();UUID id=UUID.randomUUID();
+  var never=new DoseOrder(id,p,UUID.randomUUID(),1,"ACTIVE",MED,null,"Synthetic M1",DOSE,UNIT,ROUTE,fx.now,Set.of(),null,null);m.doses.put(id,never);
+  refused("order_review_required",()->checked(a,never));
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",id));
  }
 
  @Test void t15AuditIsHashLinkedAndFhirShapeIsCorrect()throws Exception{

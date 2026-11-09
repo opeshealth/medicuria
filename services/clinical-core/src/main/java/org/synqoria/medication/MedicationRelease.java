@@ -54,7 +54,7 @@ public final class MedicationRelease extends MedicationSupport {
    long ttl=MedicationConfig.ticketTtlSeconds(c,a.tenantId()).orElseThrow(()->new SafetyRefused("release_policy_unconfigured"));
    Snapshot s=snapshot(c,a,patient,rules,now);
    if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
-   if(h.assessedPost()==null||s.safetyRevision()>h.assessedPost())throw new SafetyRefused("order_review_required");
+   if(PatientSafetyState.orderReviewRequired(h.assessedPost(),s.safetyRevision()))throw new SafetyRefused("order_review_required");
    if(SafetySql.one(c,"SELECT 1 FROM medication_release_tickets WHERE tenant_id=? AND facility_id=? AND dispense_id=?",r->1,a.tenantId(),a.facilityId(),dispense).isPresent())throw new SafetyRefused("dispense_already_ticketed");
    var limit=SafetySql.one(c,"SELECT dispense_quantity_value,dispense_unit_system,dispense_unit_code FROM medication_order_versions WHERE tenant_id=? AND order_id=? AND version=?",r->{BigDecimal v=r.getBigDecimal(1);return v==null?null:new Quantity(v,r.getString(2),r.getString(3));},a.tenantId(),order,h.version()).orElse(null);
    if(limit==null)throw new SafetyRefused("invalid_quantity");

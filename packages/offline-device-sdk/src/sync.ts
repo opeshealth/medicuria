@@ -19,8 +19,8 @@ import type { Clock, CommandIn, DeviceBinding, QueueEntry, Session } from "./typ
 import { parseBatchResult } from "./validate.ts";
 
 export type SyncStatus = "IDLE" | "PROGRESS" | "RETRY_LATER" | "SUSPENDED" | "LEADER_ELSEWHERE" | "OFFLINE" | "WIPED";
-export type SyncReport = { status: SyncStatus; reason?: string; delayMs?: number; sent: number; applied: number; duplicate: number; conflicted: number; denied: number; expired: number; requeued: number };
-type State = { cursor: number; inflight: { batchKey: string; seqs: number[] } | null; failures: number; lastProbe?: number };
+export type SyncReport = { status: SyncStatus; reason?: string; delayMs?: number; sent: number; pendingDomain: number; applied: number; duplicate: number; conflicted: number; denied: number; expired: number; requeued: number };
+type State = { cursor: number; inflight: { batchKey: string; seqs: number[] } | null; failures: number; lastProbe?: number; lastPendingCheck?: number };
 export const PROBE_INTERVAL_MS = 5 * 60_000;
 const STATE = "sync/state", SUSPENDED = "sync/suspended";
 
@@ -29,7 +29,7 @@ export type EngineDeps = {
  session: () => Session | null; clock: Clock; rng: () => number; diag: Diagnostics; leader: LeaderElector; online?: () => boolean; policy?: DevicePolicy;
  newBatchKey?: () => string;
 };
-const empty = (status: SyncStatus, reason?: string): SyncReport => ({ status, reason, sent: 0, applied: 0, duplicate: 0, conflicted: 0, denied: 0, expired: 0, requeued: 0 });
+const empty = (status: SyncStatus, reason?: string): SyncReport => ({ status, reason, sent: 0, pendingDomain: 0, applied: 0, duplicate: 0, conflicted: 0, denied: 0, expired: 0, requeued: 0 });
 
 export class SyncEngine {
  private d: EngineDeps;
@@ -101,7 +101,7 @@ export class SyncEngine {
     if (entries.length === 0) { st.inflight = null; await this.save(st); return this.syncOnce(); }
    } else {
     entries = (await d.queue.list(["QUEUED"])).slice(0, MAX_BATCH);
-    if (entries.length === 0) return (await this.probe(st)) ?? empty("IDLE");
+    if (entries.length === 0) { await this.reconcilePending(st); return (await this.probe(st)) ?? empty("IDLE"); }
     st.inflight = { batchKey: (d.newBatchKey ?? (() => globalThis.crypto.randomUUID()))(), seqs: entries.map(e => e.seq) };
     await this.save(st);
    }
@@ -128,8 +128,11 @@ export class SyncEngine {
     if (r.seq === null) continue;
     seen.add(r.seq);
     switch (r.status) {
+     case "ACCEPTED_PENDING_DOMAIN": await d.queue.transition(r.seq, "PENDING_DOMAIN", { code: r.code }); report.pendingDomain++; break;
      case "APPLIED": await d.queue.transition(r.seq, "APPLIED", { code: r.code, appliedVersion: r.appliedVersion }); report.applied++; break;
-     case "DUPLICATE": await d.queue.transition(r.seq, "DUPLICATE", { code: r.code, appliedVersion: r.appliedVersion }); report.duplicate++; break;
+     case "DUPLICATE":
+      if (r.originalStatus === "ACCEPTED_PENDING_DOMAIN") { await d.queue.transition(r.seq, "PENDING_DOMAIN", { code: r.code }); report.pendingDomain++; break; }  // a repeat of an unconfirmed command is still unconfirmed
+      await d.queue.transition(r.seq, "DUPLICATE", { code: r.code, appliedVersion: r.appliedVersion }); report.duplicate++; break;
      case "CONFLICT": await d.queue.transition(r.seq, "CONFLICTED", { code: r.code, conflictId: r.conflictId }); report.conflicted++; break;
      case "EXPIRED": await d.queue.transition(r.seq, "EXPIRED", { code: r.code }); report.expired++; break;
      case "REJECTED": case "INVALID": case "REJECTED_UNSTORED": await d.queue.transition(r.seq, "DENIED", { code: r.code }); report.denied++; break;
@@ -139,7 +142,7 @@ export class SyncEngine {
    for (const c of commands) if (!seen.has(c.seq)) { await d.queue.transition(c.seq, "QUEUED", { code: "no_result" }); report.requeued++; }   // never lose a command the server did not answer
    st.cursor = Math.max(st.cursor, parsed.value.cursor); st.inflight = null; st.failures = retry ? st.failures + 1 : 0;
    await this.save(st);
-   d.diag.log({ event: "batch_done", count: report.applied + report.duplicate, cursor: st.cursor, queued: report.requeued });
+   d.diag.log({ event: "batch_done", count: report.pendingDomain + report.applied + report.duplicate, cursor: st.cursor, queued: report.requeued });
    if (retry) { const delay = nextDelay(st.failures, d.rng); return { ...report, status: delay === null ? "SUSPENDED" : "RETRY_LATER", delayMs: delay ?? undefined, reason: "retryable_outcome" }; }
    return report;
   } catch (e) {
@@ -166,6 +169,30 @@ export class SyncEngine {
   return this.onFailure(r, st);
  }
 
+ /** Asks now for the verdict on commands awaiting their domain, ignoring the idle rate limit (for an explicit user refresh). */
+ async refreshPendingOutcomes(): Promise<void> { await this.reconcilePending(await this.state(), true); }
+
+ /** Learns the owning domain's verdict for commands still awaiting it. Read-only and rate-limited; an unreachable server leaves them honestly pending. */
+ private async reconcilePending(st: State, force = false): Promise<void> {
+  const d = this.d;
+  const waiting = await d.queue.list(["PENDING_DOMAIN"]);
+  if (waiting.length === 0 || (!force && st.lastPendingCheck !== undefined && d.clock() - st.lastPendingCheck < PROBE_INTERVAL_MS)) return;
+  const bySeqId = new Map(waiting.map(e => [e.commandId, e.seq]));
+  for (let page = 0; page < 10 && bySeqId.size > 0; page++) {
+   const r = await d.transport.call<{ items: { clientCommandId: string; status: string; outcomeCode: string; appliedVersion: number | null }[] }>("GET", "/commands", { query: { deviceId: d.binding.deviceId, page, size: 100 } });
+   if (!r.ok || !Array.isArray(r.data?.items)) return;
+   for (const c of r.data.items) {
+    const seq = bySeqId.get(c.clientCommandId);
+    if (seq === undefined || c.status === "ACCEPTED_PENDING_DOMAIN") continue;
+    if (c.status === "APPLIED") await d.queue.transition(seq, "APPLIED", { code: c.outcomeCode, appliedVersion: c.appliedVersion });
+    else if (c.status === "REJECTED") await d.queue.transition(seq, "DENIED", { code: c.outcomeCode });
+    bySeqId.delete(c.clientCommandId);
+   }
+   if (r.data.items.length < 100) break;
+  }
+  st.lastPendingCheck = d.clock(); await this.save(st);
+ }
+
  private async onFailure(f: { kind: string; status: number; code: string }, st: State): Promise<SyncReport> {
   const d = this.d;
   d.diag.log({ event: "batch_failed", kind: f.kind, status: f.status, code: f.code });
@@ -189,7 +216,7 @@ export class SyncEngine {
   const total = empty("IDLE");
   for (let i = 0; i < maxBatches; i++) {
    last = await this.syncOnce();
-   for (const k of ["sent", "applied", "duplicate", "conflicted", "denied", "expired", "requeued"] as const) total[k] += last[k];
+   for (const k of ["sent", "pendingDomain", "applied", "duplicate", "conflicted", "denied", "expired", "requeued"] as const) total[k] += last[k];
    if (last.status !== "PROGRESS") break;
   }
   return { ...total, status: last.status, reason: last.reason, delayMs: last.delayMs };

@@ -59,7 +59,7 @@ public final class FeedRelay {
  private <T> T source(Scope s,Work<T> w)throws SQLException{return scoped(sourceDb,"app.tenant_id",s.tenant().toString(),"app.facility_id",s.facility().toString(),w);}
  private static void report(Scope s,String code){System.err.println("{\"level\":\"ERROR\",\"event\":\"m13_feed_relay\",\"code\":\""+code+"\",\"cell\":\""+s.cell()+"\",\"facility\":\""+s.facility()+"\"}");}
 
- /** One pass over every scope. Re-reads the gate first, so revoking the authorization reference stops the relay without a restart. */
+ /** One pass over every scope. Checks the gate first. The gate reads the process environment, so revoking it takes effect when the process restarts. */
  public Summary runOnce(){
   if(gate.authorizationRef().isEmpty())return new Summary(true,0,0,0,0,0);
   int captured=0;int[] totals=new int[4];

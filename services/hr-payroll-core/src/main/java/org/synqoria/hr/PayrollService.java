@@ -123,7 +123,9 @@ public class PayrollService {
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"REQUESTED".equals(x.get("status")))throw new Violation("invalid_transition");
    if(a.id().equals(x.get("requestedBy")))throw new Violation("approver_must_be_independent");
-   if(!"OPEN".equals(db.one("SELECT status FROM synqoria_hr.pay_periods WHERE id=?",x.get("periodId")).get("status")))throw new Violation("period_locked");
+   // FOR SHARE serialises with calculate(), which holds the period FOR UPDATE: a run cannot appear between this check and the approval
+   if(!"OPEN".equals(db.one("SELECT status FROM synqoria_hr.pay_periods WHERE id=? FOR SHARE",x.get("periodId")).get("status")))throw new Violation("period_locked");
+   if(d.approve()&&!db.rows("SELECT 1 FROM synqoria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",x.get("periodId")).isEmpty())throw new Violation("run_already_live");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE synqoria_hr.pay_adjustments SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);

@@ -25,11 +25,13 @@ import org.synqoria.security.TrustedAccessContext;
  *   GET  /api/v1/clinical/medication-administrations/{doseId}              M09-S05 original record and correction history
  *   POST /api/v1/clinical/medication-administrations/{doseId}/corrections  M09-S05, If-Match: "correction sequence seen"
  *   GET  /api/v1/clinical/medication-administrations/{doseId}/fhir         HL7 FHIR R4 MedicationAdministration
+ *   POST /api/v1/clinical/medication-administration-policies               maker: propose a DRAFT policy (medication:policy:propose)
+ *   POST /api/v1/clinical/medication-administration-policies/{v}/approve   checker, a different actor (medication:policy:approve)
  */
 public final class DoseAdministrationHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/medication-administration-record|(medication-dose-checks|medication-dose-witnesses|medication-administrations|medication-dose-outcomes)|medication-administrations/("+U+")(/corrections|/fhir)?)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/medication-administration-record|(medication-dose-checks|medication-dose-witnesses|medication-administrations|medication-dose-outcomes)|medication-administrations/("+U+")(/corrections|/fhir)?|(medication-administration-policies)(?:/([1-9][0-9]{0,8})/approve)?)$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192;
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;private final DoseAdministrationPorts ports;
@@ -60,9 +62,9 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    case "permission_denied","maker_checker_violation","forbidden","no_active_privilege","witness_same_as_actor","check_not_own"->403;
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
-   case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","order_not_active","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","late_entry_required"->409;
-   case "invalid_check","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_dose_value","reason_not_allowed","terminology_system_not_allowed","escalation_required","downtime_not_approved","constraint_violation","invalid_safety_change"->422;
-   default->503;   // module_not_authorized, policy_unconfigured, safety_registry_unconfigured, dose_source_unavailable, content_unavailable, bedside_verification_unavailable, alert_flags_unavailable, lock_timeout, unavailable
+   case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","late_entry_required"->409;
+   case "invalid_check","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_dose_value","reason_not_allowed","terminology_system_not_allowed","escalation_required","downtime_not_approved","invalid_policy","constraint_violation","invalid_safety_change"->422;
+   default->503;   // module_not_authorized, downtime_entry_unavailable, policy_unconfigured, safety_registry_unconfigured, dose_source_unavailable, content_unavailable, bedside_verification_unavailable, alert_flags_unavailable, lock_timeout, unavailable
   };
  }
  private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
@@ -77,7 +79,8 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    var m=ROUTE.matcher(uri.getRawPath());
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod(),kind;UUID id=null;
-   if(m.group(1)!=null){id=UUID.fromString(m.group(1));kind=method.equals("GET")?"mar":"";}
+   if(m.group(5)!=null){kind=!method.equals("POST")?"":m.group(6)==null?"policy-propose":"policy-approve";}
+   else if(m.group(1)!=null){id=UUID.fromString(m.group(1));kind=method.equals("GET")?"mar":"";}
    else if(m.group(2)!=null){kind=method.equals("POST")?m.group(2):"";}
    else{id=UUID.fromString(m.group(3));String tail=m.group(4);kind=tail==null?(method.equals("GET")?"history":""):tail.equals("/fhir")?(method.equals("GET")?"fhir":""):(method.equals("POST")?"correct":"");}
    if(kind.isEmpty()){send(x,405,problem(405,"method_not_allowed"),rid);return;}
@@ -109,6 +112,19 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
      case "mar"->send(x,200,SafetyJson.render(svc.administrationRecord(a,id,now)),rid);
      case "history"->send(x,200,SafetyJson.render(svc.history(a,id,now)),rid);
      case "fhir"->send(x,200,SafetyJson.render(svc.fhir(a,id,now)),rid);
+     case "policy-propose"->{
+      allow(b,Set.of("commandId","evidenceRef","payload"),Set.of());
+      if(!(b.get("payload") instanceof Map<?,?> raw))throw new IllegalArgumentException("payload");
+      @SuppressWarnings("unchecked") var payload=(Map<String,Object>)raw;
+      int v=svc.proposePolicy(a,uuid(b.get("commandId")),payload,req(b,"evidenceRef"),now);
+      Map<String,Object> o=new LinkedHashMap<>();o.put("policyVersion",(long)v);o.put("status","DRAFT");
+      send(x,201,SafetyJson.render(o),rid);}
+     case "policy-approve"->{
+      allow(b,Set.of("commandId"),Set.of());
+      int v=Integer.parseInt(m.group(6));
+      svc.approvePolicy(a,uuid(b.get("commandId")),v,now);
+      Map<String,Object> o=new LinkedHashMap<>();o.put("policyVersion",(long)v);o.put("status","ACTIVE");
+      send(x,200,SafetyJson.render(o),rid);}
      case "medication-dose-checks"->{
       allow(b,Set.of("commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"),Set.of("scanRef"));
       var r=svc.check(a,uuid(b.get("commandId")),new CheckInput(uuid(b.get("doseId")),uuid(b.get("patientId")),num(b,"orderVersion"),req(b,"identityMethod"),opt(b,"scanRef"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route"))),now);

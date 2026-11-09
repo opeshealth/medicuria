@@ -8,7 +8,7 @@ import {makeClient, DEVICE} from "./helpers.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/m38-real-batch-replies.json", import.meta.url), "utf8"));
 const expected = {
- "applied": ["APPLIED"], "duplicate": ["DUPLICATE"], "conflict-stale-base": ["CONFLICTED"], "rejected-safety-gate": ["DENIED"], "expired": ["EXPIRED"],
+ "accepted-pending-domain": ["PENDING_DOMAIN"], "duplicate": ["PENDING_DOMAIN"], "conflict-stale-base": ["CONFLICTED"], "rejected-safety-gate": ["DENIED"], "expired": ["EXPIRED"],
  "retry-frozen-then-not-processed": ["QUEUED", "QUEUED"]
 };
 
