@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T11:01:03+00:00",
-  "mainShaInspected": "002c74db1de3bab8a5d22888bd85fe841dabaaa6",
+  "generatedAtUtc": "2026-11-09T11:02:38+00:00",
+  "mainShaInspected": "3c0687cbcac8350b5563d028520f809bc438e37d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 13
   },
   "activeWork": {
     "claude": {
@@ -327,14 +327,6 @@
       "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
       "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
       "branch": "i4/m32-consent-enforcement",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 409,
-      "title": "fix(clinical-core): separate login age from token freshness",
-      "head": "2fd7b7a5ebab1535a10ec3573d0b6b0cb1068bf5",
-      "branch": "fix/w1-session-age",
       "base": "main",
       "draft": false
     }
