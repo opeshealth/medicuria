@@ -238,6 +238,11 @@ public final class BloodStore {
   });
  }
 
+ /** A recorded mismatch is a hard stop for its reservation: the unit must be returned, reviewed and re-reserved. */
+ private void requireNoBedsideMismatch(UUID reservation){
+  Long n=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.blood_bedside_checks WHERE reservation_id=? AND outcome='MISMATCH'",Long.class,reservation);
+  if(n!=null&&n>0)throw new WorkflowViolation("bedside_mismatch_unresolved");
+ }
  private record Done(UnitView view,boolean mismatch){}
 
  public UnitView change(OperationWorkflow.Actor a,UUID unitId,Change req){
@@ -372,6 +377,7 @@ public final class BloodStore {
     case BEDSIDE_CHECK -> {
      var r=reservationFor(a,unitId,"ISSUED");reservation=r.id();patient=r.patient();
      UUID scannedPatient=req(req.scannedPatientRef());String scannedUnit=code(req.scannedUnitRef(),160);
+     requireNoBedsideMismatch(reservation);
      Long mine=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.blood_bedside_checks WHERE reservation_id=? AND actor_id=? AND outcome='PASS'",Long.class,reservation,a.actor());
      Long passed=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.blood_bedside_checks WHERE reservation_id=? AND outcome='PASS'",Long.class,reservation);
      if(mine!=null&&mine>0)throw new WorkflowViolation("bedside_checker_must_be_independent");
@@ -384,6 +390,7 @@ public final class BloodStore {
     }
     case ADMINISTER -> {
      var r=reservationFor(a,unitId,"ISSUED");reservation=r.id();patient=r.patient();
+     requireNoBedsideMismatch(reservation);
      Long passed=jdbc.queryForObject("SELECT count(DISTINCT actor_id) FROM synqoria_operations.blood_bedside_checks WHERE reservation_id=? AND outcome='PASS'",Long.class,reservation);
      if(passed==null||passed<2)throw new WorkflowViolation("bedside_checks_incomplete");
      closeReservation(a,reservation,"ADMINISTERED");
