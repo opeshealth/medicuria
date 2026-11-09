@@ -522,6 +522,7 @@
       "date": "2026-11-09",
       "note": "2026-11-09 consolidation: PR #373 enforcement is inert unless SYNQORIA_M32_ENFORCEMENT_ENABLED=true (PrivacyGate.forDeployment), pending a clinical and legal decision on care reads; existing behaviour is unchanged while off, and it fails closed once on. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
     },
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 wiring: V004 adds EXPIRED and SUPERSEDED directive states, S02 evidence, interpreter and withdrawal references, and re-evaluation: revocation or expiry moves AUTHORIZED disclosures to REVIEW_REQUIRED in the same transaction. POST directives/expire-due uses the existing m32:directive_revoke permission. A superseded directive leaves its disclosures in place because the same consent continues. Real PostgreSQL 18.6, restricted role. Statuses remain unverified."
   ]
 }

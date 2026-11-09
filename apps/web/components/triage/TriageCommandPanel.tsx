@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -41,7 +42,7 @@ const dict={
   notCertified:"Non certifié cliniquement ; preuves d'ingénierie uniquement."}
 } as const;
 export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
  const [patient,setPatient]=useState(""),[kase,setKase]=useState("");
  const [info,setInfo]=useState<Info|null>(null),[labels,setLabels]=useState<Label[]|null|undefined>(undefined);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");

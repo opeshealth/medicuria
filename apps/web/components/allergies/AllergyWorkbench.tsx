@@ -1,4 +1,7 @@
 "use client";
+import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
@@ -105,9 +108,9 @@ function EntryTable({items,lang,t,detailHref}:{items:Item[];lang:Lang;t:(k:Key)=
 }
 
 export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
- const [lang,setLang]=useState<Lang>("en");const t=useCallback((k:Key)=>dict[lang][k],[lang]);
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [patient,setPatient]=useState(""),[allergy,setAllergy]=useState("");
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"error">("idle");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"refused"|"error">("idle"),[refusal,setRefusal]=useState("");
  const [summary,setSummary]=useState<Summary|null>(null),[versions,setVersions]=useState<Item[]>([]),[recons,setRecons]=useState<Recon[]>([]);
  const [draft,setDraft]=useState<Draft>(emptyDraft());
  const [assess,setAssess]=useState({kind:"NO_KNOWN_ALLERGIES",reasonCode:"",sourceType:"PATIENT",sourceRef:""});
@@ -124,7 +127,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const changeLang=(v:string)=>{const next:Lang=v==="fr"?"fr":"en";setLang(next);try{window.localStorage.setItem("synq_lang",next);}catch{/* ignore */}};
  const fail=useCallback((status:number,error:string)=>{
-  setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":"error");
+  setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":isRefusalCode(error)?"refused":"error");setRefusal(error);
   setNotice(error==="offline"?t("offline"):t("denied")+errorText(lang,error));
  },[lang,t]);
  const patientOk=uuid.test(patient),allergyOk=uuid.test(allergy);
@@ -177,7 +180,7 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={here(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})})} aria-current={s.id===screen?"page":undefined}>{s.id} · {t(s.key)}</a>)}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="signin"&&<p role="alert">{t("signin")}</p>}{state==="forbidden"&&<p role="alert">{t("forbidden")}</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
 
   {(screen==="M07-S01"||screen==="M07-S02"||screen==="M07-S03")&&<div className={styles.panel}><div className={styles.grid}>
    <Field id="al-patient" label={t("patient")} value={patient} onChange={setPatient}/></div>

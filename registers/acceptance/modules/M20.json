@@ -546,6 +546,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
-    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #287, #316 integrated. Dark by default: /api/v1/insurance and /api/insurance/proxy answer 503 module_not_authorized unless SYNQORIA_M20_ENABLED=true and SYNQORIA_M20_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #287, #316 integrated. Dark by default: /api/v1/insurance and /api/insurance/proxy answer 503 module_not_authorized unless SYNQORIA_M20_ENABLED=true and SYNQORIA_M20_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified.",
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified."
   ]
 }

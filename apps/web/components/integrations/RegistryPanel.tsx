@@ -1,4 +1,5 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row} from "../../lib/integrations/client";
 import styles from "../../app/workforce/integrations/integrations.module.css";
@@ -88,8 +89,8 @@ export function RegistryPanel({lang}:{lang:Locale}){
    <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   <p className={styles.warning}>{t.noAdapter}</p>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<p role="alert">{t.error} ({notice})</p>}
   {state==="ready"&&<>
    <h3>{t.registry}</h3>

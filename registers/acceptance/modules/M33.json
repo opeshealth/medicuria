@@ -560,6 +560,7 @@
       "date": "2026-11-09",
       "note": "BFF per-service token exchange added at the staff session (RFC 8693). Status unchanged: unverified."
     },
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 wiring: deploy/synthetic/compose.yaml passes the M33 and identity-admin database settings through to web as empty values. The M33 routes still answer 503 m33_not_configured because the synthetic stack provisions neither the identity database nor PostgreSQL TLS, which the routes require. Statuses remain unverified."
   ]
 }

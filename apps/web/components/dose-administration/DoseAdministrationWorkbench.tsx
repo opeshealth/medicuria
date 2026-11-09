@@ -1,4 +1,7 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
@@ -29,13 +32,13 @@ function Choice({id,text,value,set,options,render,empty}:{id:string;text:string;
 }
 
 export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationScreen}){
- const [lang,setLang]=useState<Lang>("en");const t=useCallback((k:Key)=>dict[lang][k],[lang]);
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
  useEffect(()=>{let s:string|null=null;try{s=localStorage.getItem("synq_lang");}catch{}setLang(detectLang(s,navigator.language));},[]);
  const changeLang=(l:Lang)=>{setLang(l);try{localStorage.setItem("synq_lang",l);}catch{}};
- const fail=(code:string)=>{setNotice("");setError(t("denied")+errorText(lang,code));};
+ const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){
   if(!uuid.test(subject))return invalid();
@@ -77,7 +80,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{t(s.key)}</a>)}</nav>
   <p role="note" className={styles.muted}>{t("banner")}</p>
   <div aria-live="polite" role="status">{busy?t("loading"):notice}</div>
-  <div role="alert">{error}</div>
+  {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}<div role="alert">{error}</div>
   {screen==="M09-S01"&&<section><div className={styles.grid}><Field id="m09-pat" text={t("patient")} value={f.patient} set={up("patient")}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadMar()}>{t("load")}</button></div>
    {mar&&<>
     <h2>{t("safetyHeading")}</h2><p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")} · {t("safetyRevision")} {mar.safety.revision}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.join(", "):""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.join(", "):""}</p>
