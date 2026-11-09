@@ -17,7 +17,7 @@ export function configuredText(id:string,locale:Locale,part:"intro"|"footer"):st
  const v=(e as Record<string,unknown>)[part+(locale==="fr"?"Fr":"En")];
  return typeof v==="string"?[...v].filter(c=>c.charCodeAt(0)>=32||c==="\n").join("").trim():"";
 }
-const NONE:PrintEligibilityInput={
+export const NO_PRINT_EVIDENCE:PrintEligibilityInput={
  authenticated:false,tenantVerified:false,facilityVerified:false,resourceAuthorized:false,permittedDisclosure:false,
  currentServerVersion:false,sourceImmutable:false,templateVersionApproved:false,authorVerified:false,signerVerified:false,
  independentReviewCompleted:false,retentionPolicyResolved:false,clinicalApproval:false,jurisdictionVerified:false,
@@ -26,7 +26,7 @@ const NONE:PrintEligibilityInput={
  barcodePrinterValidated:false,nonceReplayProtected:false};
 /** Release gate. The renderer has no evidence source, so every flag is false: always blocked. */
 export function m18ReleaseGate(_id:M18DocId){
- return checkPrintGate({kind:"portal-document",context:"patient",status:"SAMPLE_ONLY"},NONE);
+ return checkPrintGate({kind:"portal-document",context:"patient",status:"SAMPLE_ONLY"},NO_PRINT_EVIDENCE);
 }
 export const DOC_STRINGS:Record<Locale,Record<string,string>>={
  en:{title:"Patient portal documents",sample:"SAMPLE TEMPLATE - NOT ISSUED OR VALID",
