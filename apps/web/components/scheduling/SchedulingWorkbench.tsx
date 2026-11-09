@@ -1,5 +1,7 @@
 "use client";
 import {PatientPicker} from "../shared-pickers/pickers";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
@@ -108,7 +110,7 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;
 }
 const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
 export function SchedulingWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en"),t=dict[lang];useShellLangSync(setLang);
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [cursor,setCursor]=useState<string|undefined>();
@@ -309,8 +311,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><h2>{t.records}</h2>
    <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.reload}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.session}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<p role="alert">{t.unavailable} ({message})</p>}
   {state==="ready"&&<div className={styles.panel}>
    <p className={styles.muted}>{t.work}</p>

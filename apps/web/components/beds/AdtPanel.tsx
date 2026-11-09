@@ -1,5 +1,6 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -56,9 +57,9 @@ export function CensusPanel({lang}:{lang:Locale}){
    <button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
   <p className={styles.warning} role="note">{t.note}</p>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&census&&th&&los&&<div aria-live="polite">
    <div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.ward}</th><th>{t.inService}</th><th>{t.occupied}</th><th>{t.free}</th><th>{t.rate}</th><th>{t.longest}</th><th>{t.average}</th></tr></thead>

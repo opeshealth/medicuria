@@ -1,5 +1,6 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
@@ -117,7 +118,7 @@ function Lineage({rows,x}:{rows:Row[];x:typeof t.en}){
 }
 
 export function ObservationVerification(){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
  const e=useEncounter();
  const [obs,setObs]=useState(""),[reason,setReason]=useState(""),[rows,setRows]=useState<Row[]>([]);
  const busy=e.phase==="loading"||e.phase==="saving";

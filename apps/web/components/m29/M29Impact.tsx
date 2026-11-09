@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {call,OperationsError} from "../../lib/m29/api";
@@ -10,7 +11,7 @@ type Item={id:string;recordType:string;status:string;version:number;fields:Recor
 const label=(t:Strings,prefix:"action_"|"blocker_",code:string)=>(t as Record<string,string>)[prefix+code]||code.replaceAll("_"," ");
 /** M29-S04: dependency impact of the selected change and its publication decision. */
 export function M29ImpactScreen({name,nameFr}:{name:string;nameFr:string}){
- const [locale,setLocale]=useState<Locale>("en");
+ const [locale,setLocale]=useState<Locale>("en");useShellLangSync(setLocale);
  const t=STRINGS[locale];
  const [state,setState]=useState<LoadState>("loading");
  const [notice,setNotice]=useState("");

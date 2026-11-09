@@ -18,6 +18,7 @@ import documents from "../../../../../../registers/hospital-document-template-ca
 import implementation from "../../../../../../registers/operational-screen-progress-v0.1.json";
 import {DOCUMENT_CATALOG} from "../../../ui/printables/registry";
 import modules from "../../../../../../registers/canonical-modules.json";
+import shellCatalog from "../../../../lib/app-shell/catalog.json";
 import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
@@ -213,5 +214,6 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const related=[...structured,...pdf] satisfies DocumentLink[];
  return <UnintegratedScreen screen={screen} detail={specific}
   moduleName={specific?.moduleName||moduleNames[screen.module]||screen.module}
-  peers={peers} flowPaths={flowPaths} documents={related}/>;
+  peers={peers} flowPaths={flowPaths} documents={related}
+  workingRoute={shellCatalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens).find(x=>x.id===screenId&&x.route!=="/workforce/clinical/"+screenId)?.route}/>;
 }

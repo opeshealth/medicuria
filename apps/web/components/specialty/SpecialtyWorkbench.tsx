@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row,type Detail,type History,type Config} from "../../lib/specialty/client";
@@ -59,7 +61,7 @@ function Field({label,value,onChange,type}:{label:string;value:string;onChange:(
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function SpecialtyWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dictionary[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dictionary[lang];
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
@@ -155,9 +157,9 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
   <nav className={styles.nav} aria-label="Specialty workstations">{screens.map(s=>
    <Link key={s.id} href={"/workforce/specialties/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
   {state==="loading"&&<p role="status">{t.loading}…</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&screen==="M17-S01"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
    <div className={styles.grid}>

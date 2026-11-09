@@ -1,5 +1,6 @@
 "use client";
 import {TriageCasePicker} from "../../../components/shared-pickers/pickers";
+import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,CalendarClock,ChevronRight,History,LockKeyhole,RefreshCcw,ShieldAlert} from "lucide-react";
@@ -32,7 +33,7 @@ function validPage(v:unknown,patientId:string,caseId:string,previous:number):v i
  return true;
 }
 export default function TriageReassessmentReview(){
- const [locale,setLocale]=useState<"en"|"fr">("en");
+ const [locale,setLocale]=useState<"en"|"fr">("en");useShellLangSync(setLocale);
  const [patientId,setPatientId]=useState(""),[caseId,setCaseId]=useState("");
  const [records,setRecords]=useState<RecordEntry[]>([]),[phase,setPhase]=useState<Phase>("idle");
  const [currentRevision,setCurrentRevision]=useState<number|null>(null),[facilityId,setFacilityId]=useState("");

@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -92,7 +93,7 @@ function Action({id,label,reason,busy,onClick}:{id:string;label:string;reason:st
 
 /** Follows the language of the screen this panel is mounted under, so a screen never carries two language controls. */
 function useHostLanguage():Locale{
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const host=useRef<MutationObserver|null>(null);
  useEffect(()=>{
   const main=document.querySelector("main");
@@ -119,7 +120,7 @@ export function EncounterStatePanel(){
 }
 
 export function AdmissionWorkbench(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();
+ const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
  const [reason,setReason]=useState(""),[bed,setBed]=useState(""),[ward,setWard]=useState("");
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S03">
@@ -168,7 +169,7 @@ export function TransferCommandsPanel({lang}:{lang:Locale}){
 
 /** M04-S06. The plan text is the clinician's own; the service enforces the stage, leave and responsible-clinician preconditions. */
 export function DischargePlanningWorkbench(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();
+ const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
  const [plan,setPlan]=useState("");
  const active=e.revision===null?t.needLoad:e.stage!=="ACTIVE"?t.needActive:"";
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S06">
@@ -185,7 +186,7 @@ export function DischargePlanningWorkbench(){
 
 /** M04-S07. Needs encounter.discharge.authorize at the service; the authority value is entered by the clinician and never defaulted. */
 export function DischargeAuthorizationWorkbench(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();
+ const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
  const [authority,setAuthority]=useState("");
  const planned=e.revision===null?t.needLoad:e.stage!=="DISCHARGE_PLANNED"?t.needPlanned2:"";
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S07">

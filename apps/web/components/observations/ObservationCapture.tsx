@@ -1,5 +1,6 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
@@ -37,7 +38,7 @@ type Step={operation:string;inputs:Record<string,string>};
 type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;status:string};
 type ListPhase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 export default function ObservationCapture(){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const [revision,setRevision]=useState<number|null>(null);
  const [code,setCode]=useState(""),[kind,setKind]=useState<Kind>("numeric"),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[at,setAt]=useState("");

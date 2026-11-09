@@ -1,4 +1,7 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
@@ -58,9 +61,9 @@ function Select({id,label:text,value,options,onChange,show}:{id:string;label:str
 }
 
 export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
- const [lang,setLang]=useState<Lang>("en");
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
  const t=useCallback((k:Key)=>dict[lang][k],[lang]);
- const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [error,setError]=useState("");
+ const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [error,setError]=useState("");const [refusal,setRefusal]=useState("");
  const [patient,setPatient]=useState("");const [encounter,setEncounter]=useState("");const [order,setOrder]=useState("");
  const [rows,setRows]=useState<Row[]>([]);const [detail,setDetail]=useState<Detail|null>(null);const [recons,setRecons]=useState<Recon[]>([]);
  const [lines,setLines]=useState<Line[]>([blankLine()]);const [editor,setEditor]=useState<Editor>(blankEditor);const [created,setCreated]=useState<{orderId:string;version:number}|null>(null);
@@ -72,7 +75,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   setLang(detectLang(stored,navigator.language));
   const q=new URLSearchParams(location.search);setPatient(q.get("patient")??"");setOrder(q.get("order")??"");
  },[]);
- const fail=(code:string)=>{setError(errorText(lang,code));setStatus("");};
+ const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setError(errorText(lang,code));setStatus("");};
  const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
   const commandId=pending.current[key]??(pending.current[key]=crypto.randomUUID());
   const r=await medicationCall<T>("POST",route,{commandId,...body});
@@ -112,7 +115,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
 
  return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M08 · {screen}</p><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
-  <p className={styles.muted}>{t("gated")}</p>
+  {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
   <nav aria-label="M08" className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}><a href={here(s.id)} aria-current={s.id===screen?"page":undefined}>{t(s.key)}</a></li>)}</ul></nav>
   <div aria-live="polite" aria-atomic="true">{status&&<p className={styles.notice} role="status">{status}</p>}</div>
   {error&&<p role="alert" className={styles.warning}>{error}</p>}

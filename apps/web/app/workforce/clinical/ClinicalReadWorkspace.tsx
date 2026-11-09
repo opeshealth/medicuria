@@ -1,5 +1,6 @@
 "use client";
 import {PatientPicker,TriageCasePicker} from "../../../components/shared-pickers/pickers";
+import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./clinical-read.css";
@@ -25,7 +26,7 @@ const messages={
 
 export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}){
  const info=definitions[screenId];
- const [lang,setLang]=useState<"en"|"fr">("en"),t=messages[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),t=messages[lang];useShellLangSync(setLang);
  const [patientId,setPatientId]=useState(""),[caseId,setCaseId]=useState("");
  const [status,setStatus]=useState<Status>("idle");
  const [data,setData]=useState<Facility|Patient|Triage|Health|null>(null);
