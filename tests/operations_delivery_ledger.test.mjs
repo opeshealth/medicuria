@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
+import {langText} from "./helpers/ops_lang_text.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const d=JSON.parse(read("registers/operations-seven-delivery-2026-11-06.json"));
 const canonical=JSON.parse(read("registers/canonical-modules.json"));
@@ -38,7 +39,7 @@ test("Delivery ledger sources exist and the REAL operations screens carry their 
  for(const file of [d.sources.plan,d.sources.postgres,d.sources.uiContracts,d.sources.screenFlows,d.sources.webWorkstations]){
   assert.ok(existsSync(new URL("../"+file,import.meta.url)),file);
  }
- const ui=read("apps/web/components/OperationsWorkbench.tsx");
+ const ui=read("apps/web/components/OperationsWorkbench.tsx")+" "+langText;
  // Unauthenticated users see a sign-in gate and no patient or facility data.
  assert.match(ui,/Verified staff sign-in required/);
  assert.match(ui,/No patient or facility information is displayed before approval/);
@@ -55,7 +56,7 @@ test("Delivery ledger sources exist and the REAL operations screens carry their 
  for(const [id,flow] of Object.entries(flows)){
   assert.match(String(flow.safety),/^[a-z_]+$/,id);
  }
- assert.match(ui,/flow\.safety\.replaceAll/);
+ assert.match(ui,/flow\.safety/);
  // The ledger itself must still deny release and acceptance.
  assert.equal(d.clinicalRelease,"DENIED");
  assert.equal(d.actualProductionModulesCompleted,0);

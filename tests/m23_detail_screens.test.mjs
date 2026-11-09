@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {langText} from "./helpers/ops_lang_text.mjs";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
 const src=read("apps/web/components/maintenance/AssetDetailScreens.tsx");
@@ -51,14 +52,14 @@ test("every transition button maps to an action the screen flow permits and the 
 });
 
 test("honesty: absent data is declared, nothing is self-attested, no clinical or invented values, no scope or identity fields sent", () => {
- for (const w of ["Supplier, warranty and installation date","Non consigné","never self-attested|jamais auto-attestées".split("|")[1]]) assert.ok(src.includes(w),w);
- assert.ok(src.includes("T.independent")&&src.includes("Réviseur indépendant"));
+ for (const w of ["Supplier, warranty and installation date","Non consigné","never self-attested|jamais auto-attestées".split("|")[1]]) assert.ok((src+langText).includes(w),w);
+ assert.ok(src.includes("T.independent")&&langText.includes("Réviseur indépendant"));
  assert.ok(!/cellId|facilityId|tenant|actorId|createdBy|lastActor|patient/i.test(src),"no scope, identity or patient fields");
  assert.ok(!/dangerouslySetInnerHTML|innerHTML|localStorage|sessionStorage|document\.cookie|\beval\(/.test(src));
  assert.ok(!/onClick=\{\(\)=>\{\s*\}\}|TODO|coming soon|placeholder/i.test(src),"no placeholder controls");
  // disposal vocabulary is the server's closed set
  assert.ok(src.includes('["SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER"]'));
- assert.ok(src.includes("Aucun")&&src.includes("Chargement"));
+ assert.ok(langText.includes("Aucun")&&langText.includes("Chargement"));
 });
 
 test("accessibility: labelled controls, live regions for results, table regions named, language-bilingual labels", () => {

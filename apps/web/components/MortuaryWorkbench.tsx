@@ -3,6 +3,8 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
+import {OpsLangSwitch,useOpsLang} from "./OpsLang";
+import {hasKey,lookup} from "../lib/ops-lang/i18n";
 
 type CaseView={
  caseId:string;decedentRef:string;originatingUnitRef:string;belongingsSealRef:string;
@@ -130,7 +132,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){
  const screen=screenId as Screen;
- const [language,setLanguage]=useState<"en"|"fr">("en");
+ const {lang:language,change:setLanguage}=useOpsLang();
  const [state,setState]=useState<State>("loading");
  const [records,setRecords]=useState<CaseView[]>([]);
  const [selectedId,setSelectedId]=useState("");
@@ -148,6 +150,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const selected=records.find(x=>x.caseId===selectedId)||null;
  const available=selected?(applicable[screen][selected.state]||[]):[];
  const say=(en:string,fr:string)=>language==="fr"?fr:en;
+ const codeText=(code:string)=>{const key="code."+code;return hasKey(key)?lookup(language,key).text:code.replaceAll("_"," ");};
  const load=useCallback(async()=>{
   const data=await request<CaseView[]>("cases?limit=100");
   setRecords(data);setState("authorized");
@@ -271,8 +274,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     </p>
    </div>
    <div className={styles.controls}>
-    <button type="button" onClick={()=>setLanguage(v=>v==="en"?"fr":"en")}
-     className={styles.quiet}>{language==="en"?"Français":"English"}</button>
+    <OpsLangSwitch lang={language} change={setLanguage}/>
     <button type="button" onClick={()=>load().catch(err=>setNotice(message(err)))}
      disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
    </div>
@@ -323,7 +325,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
       <div><dt>{say("Awaiting release authorization","En attente d'autorisation de remise")}</dt><dd>{summary.awaitingReleaseAuthorization}</dd></div>
       <div><dt>{say("Active legal holds","Oppositions légales actives")}</dt><dd>{summary.activeLegalHolds}</dd></div>
       <div><dt>{say("Oldest unreleased received","Plus ancien non remis, reçu le")}</dt><dd>{readableDate(summary.oldestUnreleasedReceivedAt)}</dd></div>
-      {Object.entries(summary.byState).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{v}</dd></div>)}
+      {Object.entries(summary.byState).map(([k,v])=><div key={k}><dt>{codeText(k)}</dt><dd>{v}</dd></div>)}
      </dl>
      <p className={styles.hint}>{say("Counts only; no identifiers.","Comptages uniquement ; aucun identifiant.")}</p>
     </section>}
@@ -437,16 +439,16 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
         <p className={styles.watermark} role="note">{say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé")}</p>
         <h3>{say("P17 custody and release record (preview)","P17 Registre de garde et de remise (aperçu)")}</h3>
         <dl className={styles.facts}>
-         <div><dt>{say("Document status","Statut du document")}</dt><dd>{record.documentStatus}</dd></div>
-         <div><dt>{say("Signatures","Signatures")}</dt><dd>{record.signatureStatus}</dd></div>
-         <div><dt>{say("Case state","État du dossier")}</dt><dd>{record.state.replaceAll("_"," ")} · v{record.version}</dd></div>
+         <div><dt>{say("Document status","Statut du document")}</dt><dd>{codeText(record.documentStatus)}</dd></div>
+         <div><dt>{say("Signatures","Signatures")}</dt><dd>{codeText(record.signatureStatus)}</dd></div>
+         <div><dt>{say("Case state","État du dossier")}</dt><dd>{codeText(record.state)} · v{record.version}</dd></div>
          <div><dt>{say("Custody events","Événements de garde")}</dt><dd>{record.custody.length}</dd></div>
          <div><dt>{say("Release approvals","Approbations de remise")}</dt><dd>{record.approvals.length}</dd></div>
          <div><dt>{say("Active legal holds","Oppositions légales actives")}</dt><dd>{record.activeLegalHolds}</dd></div>
          <div><dt>{say("Content digest (SHA-256)","Empreinte du contenu (SHA-256)")}</dt><dd>{record.contentSha256}</dd></div>
          <div><dt>{say("Prepared","Préparé le")}</dt><dd>{readableDate(record.generatedAt)}</dd></div>
         </dl>
-        <p className={styles.hint}>{say("Cannot be issued until: ","Ne peut pas être émis tant que : ")}{record.blockers.map(b=>b.replaceAll("_"," ").toLowerCase()).join(", ")}.</p>
+        <p className={styles.hint}>{say("Cannot be issued until: ","Ne peut pas être émis tant que : ")}{record.blockers.map(b=>codeText(b).toLowerCase()).join(", ")}.</p>
         <button type="button" className={styles.quiet} onClick={()=>window.print()}>{say("Print sample preview","Imprimer l'aperçu (exemple)")}</button>
        </section>}
        {selected.state==="RELEASED"&&<p className={styles.legal}>
