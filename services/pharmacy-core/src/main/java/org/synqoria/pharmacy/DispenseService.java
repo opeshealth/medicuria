@@ -1,0 +1,426 @@
+package org.synqoria.pharmacy;
+
+import static org.synqoria.pharmacy.Db.S;
+import static org.synqoria.pharmacy.Db.m;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.synqoria.pharmacy.Db.Reply;
+import org.synqoria.pharmacy.Domain.*;
+import org.synqoria.pharmacy.ReleaseAuthority.*;
+
+/**
+ * Dispensing lifecycle (architecture v2.1 section 22.2): reserve, request release, prepare, consume, hand over, reconcile. A reservation is never permission.
+ * The M08 port is only called with no transaction open. H03: one handover per dispense id, and a lost response never produces a second ticket or a repeat dispense.
+ */
+@Service
+public class DispenseService {
+ public record OrderFeed(UUID patientRef,String patientLabel,long orderVersion,String productCode,String quantity,String unit,String priority,String status,UUID sourceEventId){}
+ public record NewSubstitution(String substituteProductCode,String reason){}
+ public record Decide(boolean approve){}
+ public record Reserve(UUID orderRef,String productCode,String quantity,String unit,String locationCode,UUID substitutionId){}
+ public record Prepare(List<String> checks){}
+ public record Handover(String recipientRef,String recipientCheckCode,String quantity,boolean instructionsAcknowledged,UUID witnessId,String occurredAt){}
+ public record StopEvent(UUID sourceEventId,UUID dispenseId){}
+
+  private static final Set<String> RELEASABLE=Set.of("RESERVED","RELEASE_REQUESTED","PREPARED","DENIED");
+ private final Db db;
+ private final ReleaseAuthority authority;
+ public DispenseService(Db db,ReleaseAuthority authority){this.db=db;this.authority=authority;}
+
+ private Map<String,Object> lock(UUID id){return db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=? FOR UPDATE",id);}
+ private void move(UUID id,String to){db.jdbc.update("UPDATE "+S+"dispenses SET status=?,row_version=row_version+1 WHERE dispense_id=?",to,id);}
+
+ // ------------------------------------------------------------------- consumed M08 contracts
+ public Reply feedOrder(Actor a,UUID key,UUID order,OrderFeed b){
+  a.require(Perm.FEED);
+  Domain.code(b.productCode(),"invalid_code");Domain.text(b.patientLabel(),1,120,"invalid_text");Domain.text(b.unit(),1,20,"invalid_text");Domain.text(b.priority(),1,20,"invalid_text");
+  BigDecimal q=Domain.qty(b.quantity());
+  if(b.patientRef()==null||b.sourceEventId()==null||b.orderVersion()<1||!Set.of("ACTIVE","CANCELLED").contains(b.status()))throw new Violation("malformed_request");
+  return db.command(a,key,"order.feed",List.of(order,b),()->{
+   var cur=db.rows("SELECT order_version FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);
+   if(!cur.isEmpty()&&((Number)cur.getFirst().get("orderVersion")).longValue()>=b.orderVersion())throw new Violation("stale_order_version");
+   db.jdbc.update("INSERT INTO "+S+"order_feed(cell_id,facility_id,order_ref,patient_ref,patient_label,order_version,product_code,quantity,unit,priority,status,source_event_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) "+
+    "ON CONFLICT (cell_id,facility_id,order_ref) DO UPDATE SET patient_ref=EXCLUDED.patient_ref,patient_label=EXCLUDED.patient_label,order_version=EXCLUDED.order_version,product_code=EXCLUDED.product_code,quantity=EXCLUDED.quantity,unit=EXCLUDED.unit,priority=EXCLUDED.priority,status=EXCLUDED.status,source_event_id=EXCLUDED.source_event_id,updated_at=clock_timestamp()",
+    a.cell(),a.facility(),order,b.patientRef(),b.patientLabel(),b.orderVersion(),b.productCode(),q,b.unit(),b.priority(),b.status(),b.sourceEventId());
+   db.audit(a,key,"ORDER_FEED",order,"RECEIVED",null,b.status(),m("orderVersion",b.orderVersion()));
+   return new Reply(200,m("orderRef",order,"orderVersion",b.orderVersion()));
+  });
+ }
+
+ /** Inbound stop instruction, deduplicated by source event. M08 sends this when an order is cancelled after consumption or a new safety fact arrives. */
+ public Reply stopRequested(Actor a,UUID key,StopEvent b){
+  a.require(Perm.FEED);
+  if(b.sourceEventId()==null||b.dispenseId()==null)throw new Violation("malformed_request");
+  return db.command(a,key,"stop.requested",b,()->{
+   int fresh=db.jdbc.update("INSERT INTO "+S+"inbox(cell_id,facility_id,source_event_id,kind,dispense_id) VALUES (?,?,?,'STOP_REQUESTED',?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),b.sourceEventId(),b.dispenseId());
+   if(fresh==0)return new Reply(200,m("duplicate",true));
+   lock(b.dispenseId());
+   applyStop(a,key,b.dispenseId());
+   return new Reply(200,m("dispenseId",b.dispenseId(),"stopRequested",true));
+  });
+ }
+ private void applyStop(Actor a,UUID key,UUID id){
+  db.jdbc.update("UPDATE "+S+"dispenses SET stop_requested=true,row_version=row_version+1 WHERE dispense_id=?",id);
+  openException(a,key,id,"STOP_REQUESTED",m("note","handover may have occurred until reconciled"));
+ }
+ void openException(Actor a,UUID key,UUID dispense,String kind,Map<String,Object> evidence){
+  UUID ex=UUID.randomUUID();
+  int n=db.jdbc.update("INSERT INTO "+S+"dispense_exceptions(exception_id,cell_id,facility_id,dispense_id,kind,status,evidence) VALUES (?,?,?,?,?,'OPEN',?::jsonb) ON CONFLICT DO NOTHING",ex,a.cell(),a.facility(),dispense,kind,db.encode(evidence));
+  if(n==1)db.audit(a,key,"EXCEPTION",ex,"OPENED",null,"OPEN",m("kind",kind,"dispenseId",dispense.toString()));
+ }
+
+ // ------------------------------------------------------------------- M13-S02 substitution and reservation
+ public Reply proposeSubstitution(Actor a,UUID key,UUID order,NewSubstitution b){
+  a.require(Perm.RESERVE);
+  String sub=Domain.code(b.substituteProductCode(),"invalid_code");Domain.text(b.reason(),3,400,"invalid_text");
+  return db.command(a,key,"substitution.propose",List.of(order,b),()->{
+   Map<String,Object> o=db.one("SELECT order_version,product_code,status FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",order);
+   if(!"ACTIVE".equals(o.get("status")))throw new Violation("order_not_active");
+   if(sub.equals(o.get("productCode")))throw new Violation("substitution_same_product");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO "+S+"substitution_approvals(substitution_id,cell_id,facility_id,order_ref,order_version,original_product_code,substitute_product_code,reason,status,requested_by) VALUES (?,?,?,?,?,?,?,?,'PROPOSED',?)",
+    id,a.cell(),a.facility(),order,o.get("orderVersion"),o.get("productCode"),sub,b.reason(),a.id());
+   db.audit(a,key,"SUBSTITUTION",id,"PROPOSED",null,"PROPOSED",m());
+   return new Reply(201,m("substitutionId",id,"status","PROPOSED"));
+  });
+ }
+ public Reply decideSubstitution(Actor a,UUID key,UUID id,Decide b){
+  a.require(Perm.SUBSTITUTION_APPROVE);
+  return db.command(a,key,"substitution.decide",List.of(id,b),()->{
+   Map<String,Object> s=db.one("SELECT status,requested_by FROM "+S+"substitution_approvals WHERE substitution_id=? FOR UPDATE",id);
+   if(a.id().equals(s.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   if(!"PROPOSED".equals(s.get("status")))throw new Violation("invalid_transition");
+   String to=b.approve()?"APPROVED":"REJECTED";
+   db.jdbc.update("UPDATE "+S+"substitution_approvals SET status=?,decided_by=?,decided_at=? WHERE substitution_id=?",to,a.id(),db.ts(db.now()),id);
+   db.audit(a,key,"SUBSTITUTION",id,to,"PROPOSED",to,m());
+   return new Reply(200,m("substitutionId",id,"status",to));
+  });
+ }
+
+ /**
+  * Reserves on the earliest-expiring eligible batch (FEFO) with a unique dispense id. One dispense draws one batch: when the FEFO batch holds less than asked,
+  * the refusal states what it holds and the pharmacist reserves that as a partial dispense under its own id (section 22.2). The order row lock makes the aggregate check race-free.
+  */
+ public Reply reserve(Actor a,UUID key,Reserve b){
+  a.require(Perm.RESERVE);
+  BigDecimal q=Domain.qty(b.quantity());
+  String product=Domain.code(b.productCode(),"invalid_code"),location=Domain.code(b.locationCode(),"invalid_code");
+  if(b.orderRef()==null)throw new Violation("malformed_request");
+  return db.command(a,key,"reserve",b,()->{
+   Map<String,Object> o=db.one("SELECT * FROM "+S+"order_feed WHERE order_ref=? FOR UPDATE",b.orderRef());
+   if(!"ACTIVE".equals(o.get("status")))throw new Violation("order_not_active");
+   if(!Objects.equals(o.get("unit"),b.unit()))throw new Violation("unit_mismatch");
+   long orderVersion=((Number)o.get("orderVersion")).longValue();
+   if(!product.equals(o.get("productCode"))){
+    if(b.substitutionId()==null)throw new Violation("substitution_required");
+    Map<String,Object> s=db.one("SELECT status,order_ref,order_version,substitute_product_code FROM "+S+"substitution_approvals WHERE substitution_id=?",b.substitutionId());
+    if(!"APPROVED".equals(s.get("status"))||!b.orderRef().equals(s.get("orderRef"))||orderVersion!=((Number)s.get("orderVersion")).longValue()||!product.equals(s.get("substituteProductCode")))
+     throw new Violation("substitution_not_approved");
+   }else if(b.substitutionId()!=null)throw new Violation("substitution_not_applicable");
+   // Controlled-medicine classification and limits are governed configuration. No active version for the product refuses.
+   Map<String,Object> control=db.activeConfig("PRODUCT_CONTROL",product,"product_control_not_configured");
+   Map<String,Object> rule=db.map(control.get("body"));
+   if(!Objects.equals(rule.get("unit"),b.unit()))throw new Violation("unit_mismatch");
+   if(q.compareTo(new BigDecimal((String)rule.get("maxDispenseQuantity")))>0)throw new Violation("dispense_limit_exceeded");
+   BigDecimal used=db.jdbc.queryForObject("SELECT coalesce(sum(quantity),0) FROM "+S+"dispenses WHERE order_ref=? AND status NOT IN ('DENIED','RESERVATION_RELEASED')",BigDecimal.class,b.orderRef());
+   if(used.add(q).compareTo(new BigDecimal(o.get("quantity").toString()))>0)throw new Violation("order_quantity_exceeded");
+   var fefo=db.rows("SELECT s.batch_id,(s.on_hand-s.reserved) AS available FROM "+S+"stock_balances s JOIN "+S+"batches x ON x.cell_id=s.cell_id AND x.facility_id=s.facility_id AND x.batch_id=s.batch_id "+
+    "WHERE x.product_code=? AND s.location_code=? AND x.unit=? AND x.status='ACTIVE' AND x.expiry_date>? AND s.on_hand>s.reserved ORDER BY x.expiry_date,x.batch_id LIMIT 1 FOR UPDATE OF s",product,location,b.unit(),db.today());
+   if(fefo.isEmpty())throw new Violation("no_eligible_stock");
+   BigDecimal available=new BigDecimal(fefo.getFirst().get("available").toString());
+   UUID batch=Db.uuid(fefo.getFirst().get("batchId"));
+   if(available.compareTo(q)<0)throw new Violation("fefo_batch_insufficient",List.of(batch.toString(),available.toPlainString()));
+   UUID id=UUID.randomUUID();
+   UUID patient=Db.uuid(o.get("patientRef"));
+   String digest=Db.sha(String.join("|",id.toString(),b.orderRef().toString(),Long.toString(orderVersion),patient.toString(),product,batch.toString(),q.toPlainString(),b.unit()));
+   db.jdbc.update("INSERT INTO "+S+"dispenses(dispense_id,cell_id,facility_id,order_ref,order_version,patient_ref,product_code,batch_id,location_code,quantity,unit,substitution_id,control_config_id,witness_required,reservation_digest,status,reserved_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'RESERVED',?)",
+    id,a.cell(),a.facility(),b.orderRef(),orderVersion,patient,product,batch,location,q,b.unit(),b.substitutionId(),Db.uuid(control.get("configId")),Boolean.TRUE.equals(rule.get("witnessRequired")),digest,a.id());
+   ledger(a,batch,location,"RESERVE",BigDecimal.ZERO,q,id);
+   db.audit(a,key,"DISPENSE",id,"RESERVED",null,"RESERVED",m("orderVersion",orderVersion));
+   return new Reply(201,m("dispenseId",id,"batchId",batch,"status","RESERVED","reservationDigest",digest));
+  });
+ }
+ void ledger(Actor a,UUID batch,String location,String type,BigDecimal onHand,BigDecimal reserved,UUID dispense){
+  db.jdbc.update("INSERT INTO "+S+"stock_ledger(entry_id,cell_id,facility_id,batch_id,location_code,entry_type,on_hand_delta,reserved_delta,dispense_id,actor_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+   UUID.randomUUID(),a.cell(),a.facility(),batch,location,type,onHand,reserved,dispense,a.id());
+ }
+
+ /** Reservation release is a separate idempotent action from ticket expiry. */
+ public Reply releaseReservation(Actor a,UUID key,UUID id){
+  a.require(Perm.RESERVE);
+  return db.command(a,key,"reservation.release",id,()->{
+   Map<String,Object> d=lock(id);
+   String from=(String)d.get("status");
+   if(!RELEASABLE.contains(from))throw new Violation("invalid_transition");
+   db.jdbc.update("UPDATE "+S+"release_tickets SET status='EXPIRED' WHERE dispense_id=? AND status='ISSUED'",id);
+   unreserve(a,d);
+   move(id,"RESERVATION_RELEASED");
+   db.audit(a,key,"DISPENSE",id,"RESERVATION_RELEASED",from,"RESERVATION_RELEASED",m());
+   return new Reply(200,m("dispenseId",id,"status","RESERVATION_RELEASED"));
+  });
+ }
+ void unreserve(Actor a,Map<String,Object> d){
+  ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"UNRESERVE",BigDecimal.ZERO,new BigDecimal(d.get("quantity").toString()).negate(),Db.uuid(d.get("dispenseId")));
+ }
+
+ public Reply prepare(Actor a,UUID key,UUID id,Prepare b){
+  a.require(Perm.DISPENSE);
+  if(b.checks()==null||b.checks().size()>64)throw new Violation("malformed_request");
+  return db.command(a,key,"prepare",List.of(id,b),()->{
+   Map<String,Object> d=lock(id);
+   if(!"RELEASE_REQUESTED".equals(d.get("status")))throw new Violation("invalid_transition");
+   List<String> required=db.activeCodes("PREPARATION_CHECKS","DEFAULT","preparation_checks_not_configured");
+   if(!new HashSet<>(b.checks()).containsAll(required))throw new Violation("preparation_checks_incomplete");
+   db.jdbc.update("UPDATE "+S+"dispenses SET status='PREPARED',preparation_checks=?::text[],prepared_by=?,prepared_at=?,row_version=row_version+1 WHERE dispense_id=?",
+    "{"+String.join(",",b.checks().stream().map(c->Domain.code(c,"invalid_code")).toList())+"}",a.id(),db.ts(db.now()),id);
+   db.audit(a,key,"DISPENSE",id,"PREPARED","RELEASE_REQUESTED","PREPARED",m());
+   return new Reply(200,m("dispenseId",id,"status","PREPARED"));
+  });
+ }
+
+ // ------------------------------------------------------------------- M13-S03 release: remote calls happen with no transaction open
+ public Reply requestRelease(Actor a,UUID key,UUID id){
+  a.require(Perm.RELEASE_REQUEST);
+  if(key==null)throw new Violation("idempotency_key_required");
+  TicketRequest request=db.scoped(a,()->{
+   Map<String,Object> d=db.one("SELECT * FROM "+S+"dispenses WHERE dispense_id=?",id);
+   if(!db.rows("SELECT 1 FROM "+S+"release_tickets WHERE dispense_id=?",id).isEmpty()&&!"CONSUME_PENDING".equals(d.get("status")))throw new Violation("ticket_already_issued");
+   if(!"RESERVED".equals(d.get("status")))throw new Violation("invalid_transition");
+   if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
+   return new TicketRequest(id,Db.uuid(d.get("orderRef")),((Number)d.get("orderVersion")).longValue(),Db.uuid(d.get("patientRef")),(String)d.get("reservationDigest"),new BigDecimal(d.get("quantity").toString()));
+  });
+  Ticket t=authority.requestTicket(a,request);
+  if(t==null||!id.equals(t.dispenseId())||t.safetyRevision()<1||t.orderVersion()!=request.orderVersion()||!request.reservationDigest().equals(t.reservationDigest())||t.expiresAt()==null||!t.expiresAt().isAfter(db.now()))
+   throw new Violation("release_ticket_invalid");
+  return db.scoped(a,()->{
+   Map<String,Object> d=lock(id);
+   String from=(String)d.get("status");
+   if(!"RESERVED".equals(from))throw new Violation("invalid_transition");
+   if(!db.rows("SELECT 1 FROM "+S+"release_tickets WHERE dispense_id=?",id).isEmpty())throw new Violation("ticket_already_issued");
+   db.jdbc.update("INSERT INTO "+S+"release_tickets(ticket_id,cell_id,facility_id,dispense_id,safety_revision,order_version,reservation_digest,expires_at,status) VALUES (?,?,?,?,?,?,?,?,'ISSUED')",
+    t.ticketId(),a.cell(),a.facility(),id,t.safetyRevision(),t.orderVersion(),t.reservationDigest(),db.ts(t.expiresAt()));
+   String to="RELEASE_REQUESTED";
+   move(id,to);
+   db.audit(a,key,"DISPENSE",id,"RELEASE_TICKET_ISSUED",from,to,m("ticketId",t.ticketId().toString(),"safetyRevision",t.safetyRevision()));
+   return new Reply(201,m("dispenseId",id,"ticketId",t.ticketId(),"safetyRevision",t.safetyRevision(),"expiresAt",t.expiresAt().toString(),"status",to));
+  });
+ }
+
+ private record Consuming(ConsumeRequest request,Reply earlier,boolean expired){}
+
+ /**
+  * Consumes the one-use ticket immediately before handover. An expired ticket is refused here and is not replaced: contract v1 gives one ticket per dispense id, so the
+  * reservation is released and a new dispense id is used. Step one commits the intent, so a crash or lost response leaves CONSUME_PENDING: repeat attempts are refused
+  * and the only way forward is a status lookup by dispense id or human reconciliation. Consumed tickets are never reopened.
+  */
+ public Reply consume(Actor a,UUID key,UUID id){
+  a.require(Perm.RELEASE_CONSUME);
+  if(key==null)throw new Violation("idempotency_key_required");
+  Consuming step=db.scoped(a,()->{
+   Map<String,Object> d=lock(id);
+   String status=(String)d.get("status");
+   if("AUTHORIZED".equals(status)||"DENIED".equals(status))return new Consuming(null,new Reply(200,decisionView(id)),false);
+   if("CONSUME_PENDING".equals(status))throw new Violation("outcome_unknown_use_status_lookup");
+   if(!"PREPARED".equals(status))throw new Violation("invalid_transition");
+   if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
+   var live=db.rows("SELECT ticket_id,safety_revision,order_version,reservation_digest,expires_at,status FROM "+S+"release_tickets WHERE dispense_id=? AND status='ISSUED' FOR UPDATE",id);
+   if(live.isEmpty())throw new Violation("release_ticket_required");
+   Map<String,Object> t=live.getFirst();
+   UUID ticket=Db.uuid(t.get("ticketId"));
+   if(!Instant.parse((String)t.get("expiresAt")).isAfter(db.now())){
+    db.jdbc.update("UPDATE "+S+"release_tickets SET status='EXPIRED' WHERE ticket_id=?",ticket);
+    db.audit(a,key,"DISPENSE",id,"RELEASE_TICKET_EXPIRED",status,status,m("ticketId",ticket.toString()));
+    return new Consuming(null,null,true);
+   }
+   db.jdbc.update("UPDATE "+S+"release_tickets SET status='CONSUMING' WHERE ticket_id=?",ticket);
+   move(id,"CONSUME_PENDING");
+   db.audit(a,key,"DISPENSE",id,"RELEASE_CONSUME_STARTED",status,"CONSUME_PENDING",m("ticketId",ticket.toString()));
+   return new Consuming(new ConsumeRequest(ticket,id,((Number)t.get("safetyRevision")).longValue(),((Number)t.get("orderVersion")).longValue(),((String)t.get("reservationDigest")).trim()),null,false);
+  });
+  if(step.expired())throw new Violation("release_ticket_expired");
+  if(step.earlier()!=null)return step.earlier();
+  Decision decision;
+  try{decision=authority.consume(a,step.request());}
+  catch(RuntimeException e){ // any failure after the intent committed leaves the physical truth unknown: never retried, always reconciled
+   db.scoped(a,()->{openException(a,key,id,"OUTCOME_UNKNOWN",m("note","response to consume-release was lost"));return true;});
+   throw new Violation("outcome_unknown_use_status_lookup");
+  }
+  return record(a,key,id,step.request(),decision);
+ }
+
+ private Reply record(Actor a,UUID key,UUID id,ConsumeRequest request,Decision decision){
+  return db.scoped(a,()->{
+   Map<String,Object> d=lock(id);
+   if(!"CONSUME_PENDING".equals(d.get("status")))return new Reply(200,decisionView(id));
+   // A denial may report the newer revision that caused it (contract section 5). An authorization must carry the exact revision the ticket is bound to.
+   if(decision==null||decision.outcome()==null||!request.ticketId().equals(decision.ticketId())||!id.equals(decision.dispenseId())||(decision.outcome()==Outcome.AUTHORIZED&&decision.safetyRevision()!=request.safetyRevision())){
+    openException(a,key,id,"OUTCOME_UNKNOWN",m("note","release decision did not match the consumed ticket and safety revision"));
+    return new Reply(409,m("error","release_decision_mismatch","details",List.of()));
+   }
+   String outcome=decision.outcome().name();
+   String denial=decision.outcome()==Outcome.DENIED?(decision.denialCode()==null?"DENIED_UNSPECIFIED":decision.denialCode()):null;
+   db.jdbc.update("INSERT INTO "+S+"release_decisions(cell_id,facility_id,dispense_id,decision_id,ticket_id,outcome,safety_revision,denial_code,recorded_by) VALUES (?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),id,decision.decisionId(),request.ticketId(),outcome,request.safetyRevision(),denial,a.id());
+   db.jdbc.update("UPDATE "+S+"release_tickets SET status=? WHERE ticket_id=?",decision.outcome()==Outcome.AUTHORIZED?"CONSUMED":"DENIED",request.ticketId());
+   move(id,outcome);
+   db.audit(a,key,"DISPENSE",id,"RELEASE_DECISION_"+outcome,"CONSUME_PENDING",outcome,m("safetyRevision",request.safetyRevision()));
+   return new Reply(200,decisionView(id));
+  });
+ }
+ private Map<String,Object> decisionView(UUID id){
+  return db.one("SELECT d.dispense_id,d.status,r.outcome,r.safety_revision,r.denial_code,r.recorded_at FROM "+S+"dispenses d LEFT JOIN "+S+"release_decisions r ON r.cell_id=d.cell_id AND r.facility_id=d.facility_id AND r.dispense_id=d.dispense_id WHERE d.dispense_id=?",id);
+ }
+
+ /** After a lost response: asks M08 by dispense id. It never issues a new ticket and never infers success. */
+ public Reply statusLookup(Actor a,UUID key,UUID id){
+  a.require(Perm.RELEASE_READ);
+  if(key==null)throw new Violation("idempotency_key_required");
+  ConsumeRequest pending=db.scoped(a,()->{
+   Map<String,Object> d=db.one("SELECT status FROM "+S+"dispenses WHERE dispense_id=?",id);
+   if(!"CONSUME_PENDING".equals(d.get("status")))return new ConsumeRequest(null,id,0,0,"");
+   Map<String,Object> t=db.one("SELECT ticket_id,safety_revision,order_version,reservation_digest FROM "+S+"release_tickets WHERE dispense_id=? AND status='CONSUMING'",id);
+   return new ConsumeRequest(Db.uuid(t.get("ticketId")),id,((Number)t.get("safetyRevision")).longValue(),((Number)t.get("orderVersion")).longValue(),((String)t.get("reservationDigest")).trim());
+  });
+  if(pending.ticketId()==null)return new Reply(200,db.scoped(a,()->decisionView(id)));
+  Lookup found=authority.lookup(a,id);
+  if(found!=null&&(found.state()==LookupState.AUTHORIZED||found.state()==LookupState.DENIED))return record(a,key,id,pending,found.decision());
+  if(found!=null&&found.state()==LookupState.STOP_REQUESTED)return db.scoped(a,()->{lock(id);applyStop(a,key,id);return new Reply(200,decisionView(id));});
+  return new Reply(200,m("dispenseId",id,"status","CONSUME_PENDING","releaseState",found==null?"ABSENT":found.state().name()));
+ }
+
+ // ------------------------------------------------------------------- M13-S04 physical handover
+ public Reply handover(Actor a,UUID key,UUID id,Handover b){
+  a.require(Perm.DISPENSE);
+  Domain.text(b.recipientRef(),1,120,"invalid_text");
+  Domain.code(b.recipientCheckCode(),"invalid_code");
+  BigDecimal q=Domain.qty(b.quantity());
+  if(!b.instructionsAcknowledged())throw new Violation("instructions_acknowledgement_required");
+  Instant occurred;
+  try{occurred=Instant.parse(b.occurredAt());}catch(RuntimeException e){throw new Violation("invalid_text");}
+  Reply reply=db.command(a,key,"handover",List.of(id,b),()->{
+   Map<String,Object> d=lock(id);
+   if("HANDED_OVER".equals(d.get("status"))||"RECONCILED".equals(d.get("status")))throw new Violation("already_handed_over");
+   if(!"AUTHORIZED".equals(d.get("status")))throw new Violation("release_authorization_required");
+   if(Boolean.TRUE.equals(d.get("stopRequested")))throw new Violation("stop_requested");
+   if(new BigDecimal(d.get("quantity").toString()).compareTo(q)!=0)throw new Violation("handover_quantity_mismatch");
+   if(!db.activeCodes("RECIPIENT_CHECKS","DEFAULT","recipient_checks_not_configured").contains(b.recipientCheckCode()))throw new Violation("recipient_check_not_configured");
+   if(Boolean.TRUE.equals(d.get("witnessRequired"))&&b.witnessId()==null)throw new Violation("witness_required");
+   if(b.witnessId()!=null&&a.id().equals(b.witnessId()))throw new Violation("witness_must_be_independent");
+   db.jdbc.update("INSERT INTO "+S+"handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,witness_id,actor_id,occurred_at) VALUES (?,?,?,'NORMAL',?,?,?,true,?,?,?)",
+    a.cell(),a.facility(),id,b.recipientRef(),b.recipientCheckCode(),q,b.witnessId(),a.id(),db.ts(occurred));
+   ledger(a,Db.uuid(d.get("batchId")),(String)d.get("locationCode"),"DISPENSE",q.negate(),q.negate(),id);
+   db.jdbc.update("UPDATE "+S+"dispenses SET status='HANDED_OVER',handed_over_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),id);
+   db.audit(a,key,"DISPENSE",id,"HANDED_OVER","AUTHORIZED","HANDED_OVER",m());
+   return new Reply(200,m("dispenseId",id,"status","HANDED_OVER"));
+  });
+  return new Reply(reply.status(),withConfirmation(a,key,id,reply));
+ }
+ private Map<String,Object> withConfirmation(Actor a,UUID key,UUID id,Reply reply){
+  Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
+  out.put("m08Confirmed",reply.status()==200&&confirmToM08(a,key,id));
+  return out;
+ }
+ /** Contract 4.4, with no transaction open. The local handover is already durable, so a failure here is reported and retried, and never touches stock. */
+ private boolean confirmToM08(Actor a,UUID key,UUID id){
+  List<Map<String,Object>> pending=db.scoped(a,()->db.rows("SELECT t.ticket_id,h.actor_id,h.occurred_at,h.quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id "+
+   "JOIN "+S+"release_tickets t ON t.cell_id=h.cell_id AND t.facility_id=h.facility_id AND t.dispense_id=h.dispense_id WHERE h.dispense_id=? AND h.source='NORMAL' AND t.status='CONSUMED' AND d.m08_handover_confirmed_at IS NULL",id));
+  if(pending.isEmpty())return db.scoped(a,()->!db.rows("SELECT 1 FROM "+S+"dispenses WHERE dispense_id=? AND m08_handover_confirmed_at IS NOT NULL",id).isEmpty());
+  Map<String,Object> h=pending.getFirst();
+  try{authority.confirmHandover(a,Db.uuid(h.get("ticketId")),id,Db.uuid(h.get("actorId")),Instant.parse((String)h.get("occurredAt")),new BigDecimal(h.get("quantity").toString()));}
+  catch(RuntimeException e){return false;}
+  return db.scoped(a,()->{
+   db.jdbc.update("UPDATE "+S+"dispenses SET m08_handover_confirmed_at=?,row_version=row_version+1 WHERE dispense_id=? AND m08_handover_confirmed_at IS NULL",db.ts(db.now()),id);
+   db.audit(a,key,"DISPENSE",id,"M08_HANDOVER_CONFIRMED","HANDED_OVER","HANDED_OVER",m());
+   return true;
+  });
+ }
+ /** Retries the confirmation to M08 after a failure. Never moves stock and never repeats the handover. */
+ public Reply retryConfirmation(Actor a,UUID key,UUID id){
+  a.require(Perm.RELEASE_CONFIRM);
+  if(key==null)throw new Violation("idempotency_key_required");
+  db.scoped(a,()->db.one("SELECT dispense_id FROM "+S+"handovers WHERE dispense_id=?",id));
+  return new Reply(200,m("dispenseId",id,"m08Confirmed",confirmToM08(a,key,id)));
+ }
+ /** Contract 4.5, after the local outcome committed. Returns whether M08 accepted it. */
+ boolean resolveStopAtM08(Actor a,UUID id,boolean occurred){
+  var tickets=db.scoped(a,()->db.rows("SELECT ticket_id FROM "+S+"release_tickets WHERE dispense_id=? AND status='CONSUMED'",id));
+  if(tickets.isEmpty())return false;
+  try{authority.resolveStop(a,Db.uuid(tickets.getFirst().get("ticketId")),id,occurred);return true;}
+  catch(RuntimeException e){return false;}
+ }
+
+ /** Closes a completed dispense: a different person from the one who handed over, with no unresolved exception. */
+ public Reply reconcile(Actor a,UUID key,UUID id){
+  a.require(Perm.EXCEPTION_RESOLVE);
+  return db.command(a,key,"reconcile",id,()->{
+   Map<String,Object> d=lock(id);
+   if(!"HANDED_OVER".equals(d.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(d.get("handedOverBy")))throw new Violation("reconciler_must_be_independent");
+   if(!db.rows("SELECT 1 FROM "+S+"dispense_exceptions WHERE dispense_id=? AND status<>'RESOLVED'",id).isEmpty())throw new Violation("unresolved_exception");
+   db.jdbc.update("UPDATE "+S+"dispenses SET status='RECONCILED',reconciled_by=?,row_version=row_version+1 WHERE dispense_id=?",a.id(),id);
+   db.audit(a,key,"DISPENSE",id,"RECONCILED","HANDED_OVER","RECONCILED",m());
+   return new Reply(200,m("dispenseId",id,"status","RECONCILED"));
+  });
+ }
+
+ // ------------------------------------------------------------------- reads
+ public List<Map<String,Object>> queue(Actor a){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT o.order_ref,o.patient_ref,o.patient_label,o.order_version,o.product_code,o.quantity,o.unit,o.priority,o.status,"+
+   "(SELECT count(*) FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref) AS dispense_count,"+
+   "(SELECT d.status FROM "+S+"dispenses d WHERE d.cell_id=o.cell_id AND d.facility_id=o.facility_id AND d.order_ref=o.order_ref ORDER BY d.reserved_at DESC LIMIT 1) AS latest_dispense_status "+
+   "FROM "+S+"order_feed o WHERE o.status='ACTIVE' ORDER BY o.updated_at LIMIT 200"));
+ }
+ public List<Map<String,Object>> dispensesOf(Actor a,UUID order){
+  a.require(Perm.READ);
+  return db.scoped(a,()->db.rows("SELECT dispense_id,order_ref,order_version,product_code,batch_id,location_code,quantity,unit,status,stop_requested,witness_required,reserved_by,reserved_at FROM "+S+"dispenses WHERE order_ref=? ORDER BY reserved_at DESC LIMIT 100",order));
+ }
+ public Map<String,Object> detail(Actor a,UUID id){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{
+   Map<String,Object> out=new LinkedHashMap<>(db.one("SELECT d.dispense_id,d.order_ref,d.order_version,d.patient_ref,d.product_code,d.batch_id,b.batch_no,b.expiry_date,d.location_code,d.quantity,d.unit,d.substitution_id,d.witness_required,d.reservation_digest,d.status,d.stop_requested,d.preparation_checks,d.prepared_by,d.handed_over_by,d.reconciled_by,d.reserved_by,d.reserved_at FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id WHERE d.dispense_id=?",id));
+   out.put("tickets",db.rows("SELECT ticket_id,safety_revision,order_version,expires_at,status,issued_at FROM "+S+"release_tickets WHERE dispense_id=? ORDER BY issued_at DESC",id));
+   out.put("decision",db.rows("SELECT outcome,safety_revision,denial_code,recorded_by,recorded_at FROM "+S+"release_decisions WHERE dispense_id=?",id));
+   out.put("handover",db.rows("SELECT source,recipient_ref,recipient_check_code,quantity,witness_id,actor_id,occurred_at FROM "+S+"handovers WHERE dispense_id=?",id));
+   return out;
+  });
+ }
+
+ /** FHIR R4 MedicationDispense shape. Product is an opaque reference (M30 owns terminology); the batch sits on a contained Medication because R4 has no lot element here. */
+ public Map<String,Object> fhir(Actor a,UUID id){
+  a.require(Perm.READ);
+  return db.scoped(a,()->{
+   Map<String,Object> d=db.one("SELECT d.dispense_id,d.order_ref,d.patient_ref,d.product_code,d.quantity,d.unit,d.status,d.stop_requested,d.prepared_at,b.batch_no,b.expiry_date,h.occurred_at,h.actor_id,h.recipient_ref FROM "+S+"dispenses d JOIN "+S+"batches b ON b.cell_id=d.cell_id AND b.facility_id=d.facility_id AND b.batch_id=d.batch_id LEFT JOIN "+S+"handovers h ON h.cell_id=d.cell_id AND h.facility_id=d.facility_id AND h.dispense_id=d.dispense_id WHERE d.dispense_id=?",id);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("resourceType","MedicationDispense");
+   out.put("id",id.toString());
+   out.put("contained",List.of(m("resourceType","Medication","id","med","code",m("text",d.get("productCode")),"batch",m("lotNumber",d.get("batchNo"),"expirationDate",d.get("expiryDate")))));
+   out.put("status",fhirStatus((String)d.get("status"),Boolean.TRUE.equals(d.get("stopRequested")),d.get("occurredAt")!=null));
+   out.put("medicationReference",m("reference","#med"));
+   out.put("subject",m("reference","Patient/"+d.get("patientRef")));
+   out.put("authorizingPrescription",List.of(m("reference","MedicationRequest/"+d.get("orderRef"))));
+   out.put("quantity",m("value",new BigDecimal(d.get("quantity").toString()),"unit",d.get("unit")));
+   if(d.get("preparedAt")!=null)out.put("whenPrepared",d.get("preparedAt"));
+   if(d.get("occurredAt")!=null){
+    out.put("whenHandedOver",d.get("occurredAt"));
+    out.put("performer",List.of(m("actor",m("reference","Practitioner/"+d.get("actorId")))));
+    out.put("receiver",List.of(m("display",d.get("recipientRef"))));
+   }
+   return out;
+  });
+ }
+ static String fhirStatus(String status,boolean stop,boolean handed){
+  if(handed)return "completed";
+  if(stop)return "stopped";
+  return switch(status){
+   case "RESERVED","RELEASE_REQUESTED","PREPARED"->"preparation";
+   case "CONSUME_PENDING","AUTHORIZED"->"in-progress";
+   case "DENIED"->"declined";
+   case "RESERVATION_RELEASED"->"cancelled";
+   default->"unknown";
+  };
+ }
+}

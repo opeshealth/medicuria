@@ -10,7 +10,7 @@ function csrf(){
 }
 /** The double-submit header for state-changing same-origin clinical calls. */
 export function csrfHeader():Record<string,string>{return {"x-synq-ops-csrf":csrf()};}
-export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab"|"pharmacy",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
