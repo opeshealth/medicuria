@@ -14,11 +14,13 @@ const PERMS = {
  maker: ["m38:contract_manage", "m38:device_manage", "m38:head_publish", "m38:sync_read", "m38:history_read"],
  checker: ["m38:contract_approve", "m38:sync_read"],
  nurse: ["m38:sync_submit", "m38:sync_read"],
- resolver: ["m38:conflict_resolve", "m38:sync_read"]
+ resolver: ["m38:conflict_resolve", "m38:sync_read"],
+ enroller: ["m38:device_manage", "m38:sync_read"]   // the independent second person who presents the one-time enrolment code
 };
-const ids = {maker: randomUUID(), checker: randomUUID(), nurse: randomUUID(), nurse2: randomUUID(), resolver: randomUUID(), otherNurse: randomUUID()};
+const ids = {maker: randomUUID(), checker: randomUUID(), enroller: randomUUID(), nurse: randomUUID(), nurse2: randomUUID(), resolver: randomUUID(), otherNurse: randomUUID()};
 const tok = (who, perms, o = {}) => rig.token({sub: ids[who], ...A, perms, ...o});
 const maker = () => tok("maker", PERMS.maker), checker = () => tok("checker", PERMS.checker), resolver = () => tok("resolver", PERMS.resolver);
+const enroller = () => tok("enroller", PERMS.enroller);
 let contractsReady = false;
 const state = {devices: {}};
 
@@ -33,8 +35,10 @@ async function setupHospital() {
 }
 async function head(key) { return ok(rig.api(maker(), "POST", "/heads", {recordType: "note", recordKey: key, ownerRef: randomUUID(), headHash: "a".repeat(64)})); }
 async function device(who) {
- const d = await ok(rig.api(maker(), "POST", "/devices", {deviceKey: "live-" + randomUUID().slice(0, 8), label: "Live tablet", boundUser: ids[who], sessionMinutes: 120, queueLimit: 100}));
- return d;
+ // Registration returns a PENDING device and a one-time code; a different person with device_manage must present it before the device is ACTIVE.
+ const pending = await ok(rig.api(maker(), "POST", "/devices", {deviceKey: "live-" + randomUUID().slice(0, 8), label: "Live tablet", boundUser: ids[who], sessionMinutes: 120, queueLimit: 100}));
+ assert.equal(pending.status, "PENDING");
+ return ok(rig.api(enroller(), "POST", `/devices/${pending.id}/enrollment-verification`, {verificationCode: pending.enrollment.verificationCode}));
 }
 function client(who, dev, opts = {}) {
  const getToken = opts.token ?? (() => tok(who, PERMS.nurse));

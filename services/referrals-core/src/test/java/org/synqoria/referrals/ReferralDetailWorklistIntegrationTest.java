@@ -45,7 +45,7 @@ class ReferralDetailWorklistIntegrationTest{
    "THEN CREATE ROLE synqoria_referral_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql"))
+   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql","V004__m16_rejection_ownership_and_referral_fields.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
@@ -58,7 +58,7 @@ class ReferralDetailWorklistIntegrationTest{
   return id;
  }
  private UUID draft(){
-  return id(store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof(PATIENT,"PATIENT_CONSENT",null,DEST))));
+  return id(store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof(PATIENT,"PATIENT_CONSENT",null,DEST),"ROUTINE",ReferralTestData.deadline(),List.of())));
  }
  private UUID authorized(){UUID id=draft();store.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(1,null));return id;}
  private UUID sent(){UUID id=authorized();store.act(actor(SENDER,"m16:send"),key(),id,"send",new Action(2,null));return id;}

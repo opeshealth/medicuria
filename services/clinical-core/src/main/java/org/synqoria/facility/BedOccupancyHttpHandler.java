@@ -26,6 +26,8 @@ public final class BedOccupancyHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(wards)(?:/(occupancy)|/("+U+")/(beds))?|(beds)/("+U+")/(assignments|service)|(bed-assignments)/("+U+")/(release)|(encounters)/("+U+")/(bed-transfer|bed))$");
+ /** True when this handler owns the path; the production router dispatches on it. */
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final BedOccupancyJdbc.PlacementGuard guard;
  /** Historical constructor: bed exclusivity only (no ward privilege / consent / encounter-binding checks). Production wiring should use the guarded one. */
  public BedOccupancyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){

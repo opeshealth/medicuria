@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:04:13+00:00",
-  "mainShaInspected": "89799e22c1cd802386ec2b19c57b1ef4ba767a6a",
+  "generatedAtUtc": "2026-11-09T02:41:45+00:00",
+  "mainShaInspected": "d674f4b05dac3d964f87b5d1bc1bae2a0a87da3f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 30,
-    "modulesWithoutPathSignals": 10,
+    "modulesWithPathSignals": 31,
+    "modulesWithoutPathSignals": 9,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 40
+    "openPrs": 23
   },
   "activeWork": {
     "claude": {
@@ -275,17 +275,9 @@
       "draft": false
     },
     {
-      "number": 292,
-      "title": "Mount M18-S07 proxy access workbench (Refs #175)",
-      "head": "7eb3b3c4c1918edd490ee27e79af1b02cb1708d5",
-      "branch": "work/claude3-shared-pass2-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 293,
       "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
-      "head": "93a8e8abfabf05f82cb6105454daf38c6b6ea0cd",
+      "head": "416161f1c9586ad37522afb8700ea14bba6dfad0",
       "branch": "work/claude3-shared-conflicts-2026-11-08",
       "base": "main",
       "draft": false
@@ -304,14 +296,6 @@
       "head": "0d140e761bdcc8e8f377ff9c671fc43c62062bf1",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 310,
-      "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
-      "head": "fed67a3862442281b519a32c525c048a102bb25d",
-      "branch": "work/claude3-m38-native-adapters-2026-11-08",
-      "base": "main",
       "draft": false
     },
     {
@@ -347,14 +331,6 @@
       "draft": false
     },
     {
-      "number": 339,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
-      "head": "be128d5804317ae9147d054d8a851831a6d5b509",
-      "branch": "gated/m11-lab",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 354,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
       "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
@@ -363,106 +339,10 @@
       "draft": false
     },
     {
-      "number": 355,
-      "title": "chore(clinical-core): move two test mains out of src/main",
-      "head": "b44f8d58232707673510deaeeb5ccd6e9bfbfc4d",
-      "branch": "work/clinical-core-move-test-mains",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 357,
-      "title": "fix(M29): let the re-publish screen send supersedesRef",
-      "head": "1108fc4b9a27ceec3c0f89e6dc941a05ba535e8a",
-      "branch": "work/opsdef-m29-supersedes-ref",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 358,
-      "title": "M16: mandatory rejection reason, rejection returns ownership, missing spec fields",
-      "head": "09a88dc375577ab3812c21c28e4620488a741604",
-      "branch": "work/m16-reject-ownership-fields",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 361,
-      "title": "M34: durable signed audit evidence relay to /audit/ingest",
-      "head": "c0a30ff1ae12b2ca83effa28a4097f1c1b0b766a",
-      "branch": "i4/m34-audit-relay",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 362,
-      "title": "ci(M32,M34,M35): web lanes install from the committed lockfile",
-      "head": "a287b3bf7d3c2ec8bf8648d55f7acc039750ab26",
-      "branch": "fix/ci-web-lanes-npm-ci-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 363,
       "title": "fix(M29): renumber duplicate V030 migration to V031",
-      "head": "741276723e51402d0e72496839f1607078c849f5",
+      "head": "0821de1d922efcdc261168b324675f110e36c2d8",
       "branch": "work/opsdef-m29-migration-renumber",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 364,
-      "title": "test(M37): restore schedule assertions swallowed by a literal \\n comment",
-      "head": "58840eec7c8787322238ffe39ad6734fef3a5e11",
-      "branch": "fix/m37-parity-dead-assertions-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 365,
-      "title": "test(M06): assert PHI at rest on sealed bytes with a long random marker",
-      "head": "60d3c0f999486db1ca1a0ca6dabd4eae1264dc33",
-      "branch": "fix/m06-reentry-phi-marker-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 366,
-      "title": "test(routes): reconcile canonical 261 route test and progress register with screen-routes",
-      "head": "969e68a936d0d9dfae549b50f127fc0176e8a16a",
-      "branch": "fix/canonical-route-counts-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 368,
-      "title": "test(gates): repair stale migration gates, V140 mobile check and M33 audit ordering",
-      "head": "f3205962abb83248d3c49405234ba28d8063322f",
-      "branch": "fix/stale-gates-v140-m33-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 369,
-      "title": "test(ui): resolve repository root with fileURLToPath",
-      "head": "ce8a660baa15b6d3775cb2b570a6a7d38ae924ae",
-      "branch": "fix/ui-contracts-windows-path-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 370,
-      "title": "test(M38): live rig applies every migration and completes device enrollment",
-      "head": "ca9bf2f8552bf7fc945c38f280ac1f02433f84ff",
-      "branch": "fix/m38-live-rig-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 371,
-      "title": "feat(clinical-core): production composition root",
-      "head": "71e33251f662862c0e2804272595bb3f525e39c3",
-      "branch": "work/clinical-core-prod-root",
       "base": "main",
       "draft": false
     },
@@ -477,16 +357,8 @@
     {
       "number": 374,
       "title": "feat(operations): governed maker-checker evidence issuance",
-      "head": "5cbf663e6221d2355318182b8d78f6dd886b3c44",
+      "head": "f76c47fff8bc5b8a8ba936c0f1582a519dac7ef1",
       "branch": "work/opsdef-evidence-issuance",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 375,
-      "title": "M30: activation client with per-decision version pinning",
-      "head": "813923fcb21bc72b96d7691bd20c771cc83c7e52",
-      "branch": "i4/m30-activation-pinning",
       "base": "main",
       "draft": false
     },
@@ -501,7 +373,7 @@
     {
       "number": 377,
       "title": "M31: template designer, desktop/mobile/print preview, fail-closed e-signature port",
-      "head": "f0b65a1d5864fcc7d376db2724c4f86f0fc55928",
+      "head": "c8dafcfdc916f4d9eab4bca728c26d3f206f01d7",
       "branch": "work/prod-m31-designer-esign-2026-11-09",
       "base": "main",
       "draft": false
@@ -515,34 +387,26 @@
       "draft": false
     },
     {
-      "number": 379,
-      "title": "M28: analytics feed from module outbox events",
-      "head": "e422b9978fb7b01ab0787d580732d05c2ad65807",
-      "branch": "i4/m28-outbox-feed",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 380,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "6f796cb11be902309aacb026c05086479cb72b61",
+      "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
       "base": "main",
       "draft": false
     },
     {
-      "number": 381,
-      "title": "feat(M04): encounter worklist index without clinical content (stacked on #371)",
-      "head": "0a3064653dd3179c352314d4f258ee68890ae3c2",
-      "branch": "work/clinical-core-encounter-worklist",
+      "number": 384,
+      "title": "Deploy: Dockerfiles and synthetic compose stack",
+      "head": "004377bb4448efef92c72b4bbf5dff5ccba94836",
+      "branch": "work/deploy-synthetic-compose-2026-11-09",
       "base": "main",
       "draft": false
     },
     {
-      "number": 382,
-      "title": "test(cell): remove 1-in-16 flake in forged HMAC case",
-      "head": "eac1f9cc435b99d77e980c021b6b63d0f1d5f736",
-      "branch": "fix/cell-proof-test-flake-2026-11-09",
+      "number": 386,
+      "title": "fix(M34): map M11 lab_command_audit in the audit relay",
+      "head": "230371f6a1978fc7626583888330d420fbf165fc",
+      "branch": "fix/audit-relay-lab-source-2026-11-09",
       "base": "main",
       "draft": false
     }
@@ -608,16 +472,18 @@
     },
     {
       "id": "M04",
-      "codeSignals": 8,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
         "services/clinical-core/db/migration/V041__m04_encounter_outcomes.sql",
         "services/clinical-core/db/migration/V042__m04_bed_state_projection.sql",
+        "services/clinical-core/db/migration/V043__m04_encounter_worklist_index.sql",
         "services/clinical-core/db/runtime-authority/R004__m04_bed_occupancy_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R040__m04_ward_privilege_consent_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R041__m04_encounter_outcomes_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R042__m04_bed_state_projection_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R042__m04_bed_state_projection_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R043__m04_encounter_worklist_index_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -713,9 +579,18 @@
     },
     {
       "id": "M11",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 8,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
+        "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
+        "services/clinical-core/db/migration/V092__m11_lab_results_and_verification.sql",
+        "services/clinical-core/db/migration/V093__m11_lab_critical_results_and_reports.sql",
+        "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R092__m11_lab_results_verification_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R093__m11_lab_critical_reports_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -774,11 +649,12 @@
     },
     {
       "id": "M16",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
         "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
-        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql"
+        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+        "services/referrals-core/db/migration/V004__m16_rejection_ownership_and_referral_fields.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -951,9 +827,10 @@
     },
     {
       "id": "M28",
-      "codeSignals": 1,
+      "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/analytics-core/db/migration/V001__m28_analytics.sql"
+        "services/analytics-core/db/migration/V001__m28_analytics.sql",
+        "services/analytics-feed/db/migration/V001__m28_analytics_feed_state.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -1049,12 +926,13 @@
     },
     {
       "id": "M34",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
         "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
-        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql"
+        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql",
+        "services/audit-relay/db/migration/V001__m34_audit_relay_state.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -1108,7 +986,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 60,
+      "codeSignals": 62,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",

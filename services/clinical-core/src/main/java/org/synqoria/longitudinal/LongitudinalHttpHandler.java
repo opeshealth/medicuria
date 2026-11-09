@@ -27,6 +27,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   public record Route(UUID patient,UUID encounter,String resource,UUID member,Map<String,String> query) {}
   private static final Pattern ROOT=Pattern.compile(
     "/api/v1/clinical/patients/([0-9a-f-]{36})/encounters/([0-9a-f-]{36})/(commands|summary|audit|note-index|observations(?:/[0-9a-f-]{36}/lineage)?|notes(?:/[0-9a-f-]{36})?)");
+  /** True when this handler owns the path; the production router dispatches on it. */
+  public static boolean handles(String rawPath){return rawPath!=null&&ROOT.matcher(rawPath).matches();}
   private final BearerAdmission bearer;
   private final ClinicalEvidenceSource evidence;
   private final LongitudinalAuthenticatedGateway gateway;
