@@ -44,7 +44,7 @@ const dict={
   priority:"Priority (1 = served first, 9 = last)",prefFrom:"Preferred from (optional)",prefUntil:"Preferred until (optional)",
   offerExpiry:"Offer expires at (optional, within 30 days)",expire:"Return expired offer to queue",
   expiresAt:"Offer expires",preferredWindow:"Preferred window",blockSlot:"Block slot",unblockSlot:"Reopen slot",
-  blockReason:"Block reason code (UPPER_SNAKE_CASE, for example MAINTENANCE)",blockedWith:"Blocked with reason",
+  blockReason:"Block reason code (UPPER_SNAKE_CASE, for example MAINTENANCE)",closureReason:"Cancellation or no-show reason code (optional, UPPER_SNAKE_CASE)",blockedWith:"Blocked with reason",
   historyTitle:"Appointment history",historyEmpty:"No audit events recorded.",historyAction:"Action",historyVersion:"Version",
   historyTime:"Time",historyActor:"Staff identifier",
   governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected."},
@@ -78,7 +78,7 @@ const dict={
   priority:"Priorité (1 = servi en premier, 9 = en dernier)",prefFrom:"Souhaité à partir de (facultatif)",prefUntil:"Souhaité jusqu'à (facultatif)",
   offerExpiry:"Expiration de l'offre (facultatif, 30 jours au plus)",expire:"Remettre l'offre expirée dans la file",
   expiresAt:"Expiration de l'offre",preferredWindow:"Plage souhaitée",blockSlot:"Bloquer le créneau",unblockSlot:"Rouvrir le créneau",
-  blockReason:"Code du motif de blocage (MAJUSCULES_SOULIGNÉES, par exemple MAINTENANCE)",blockedWith:"Bloqué pour le motif",
+  blockReason:"Code du motif de blocage (MAJUSCULES_SOULIGNÉES, par exemple MAINTENANCE)",closureReason:"Code du motif d’annulation ou d’absence (facultatif, MAJUSCULES_SOULIGNÉES)",blockedWith:"Bloqué pour le motif",
   historyTitle:"Historique du rendez-vous",historyEmpty:"Aucun événement d'audit enregistré.",historyAction:"Action",historyVersion:"Version",
   historyTime:"Heure",historyActor:"Identifiant du personnel",
   governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés."}
@@ -87,12 +87,12 @@ type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;reso
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
  qualification:string;encounterRef:string;referralRef:string;availFrom:string;availTo:string;timeZone:string;
  ruleStart:string;ruleDuration:string;ruleDays:string;ruleFrom:string;ruleUntil:string;
- priority:string;prefFrom:string;prefUntil:string;offerExpiry:string;blockReason:string};
+ priority:string;prefFrom:string;prefUntil:string;offerExpiry:string;blockReason:string;closureReason:string};
 const initial:Form={patientRef:"",proofId:"",resourceId:"",slotId:"",
  resourceCode:"",resourceType:"ROOM",startsAt:"",endsAt:"",offeredSlotId:"",extraSlots:"",rosterRequired:"no",
  qualification:"",encounterRef:"",referralRef:"",availFrom:"",availTo:"",timeZone:"",
  ruleStart:"09:00",ruleDuration:"30",ruleDays:"1,2,3,4,5",ruleFrom:"",ruleUntil:"",
- priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:""};
+ priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:"",closureReason:""};
 type Page={items:Row[];nextCursor?:string};
 type Facility={configured:boolean;timeZone?:string;version?:number};
 type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:string;endsAt:string}[]};
@@ -206,7 +206,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    ...(until!==undefined?{preferredUntil:new Date(until).toISOString()}:{})});
  };
  const addResource=()=>{
-  if(!code.test(form.resourceCode)||!["CLINIC","ROOM","PROVIDER","EQUIPMENT"].includes(form.resourceType)||
+  if(!code.test(form.resourceCode)||!["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].includes(form.resourceType)||
    (form.qualification&&!code.test(form.qualification))){
    setMessage(t.invalid);return;
   }
@@ -269,9 +269,11 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
    if(!Number.isFinite(ms)||ms<=Date.now()||ms>Date.now()+30*86400000){setMessage(t.invalid);return;}
    expiresAt=new Date(ms).toISOString();
   }
+  const closing=name==="cancel"||name==="no-show";
+  if(closing&&form.closureReason&&!code.test(form.closureReason)){setMessage(t.invalid);return;}
   void run(base,slot?{expectedVersion:selected.version,slotId:form.offeredSlotId,
    ...(expiresAt?{expiresAt}:{})}:
-   {expectedVersion:selected.version});
+   {expectedVersion:selected.version,...(closing&&form.closureReason?{reasonCode:form.closureReason}:{})});
  };
  const blockAction=(name:"block"|"unblock")=>{
   if(!selected){setMessage(t.invalid);return;}
@@ -339,6 +341,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     </div><button type="submit" disabled={busy}>{t.book}</button></form>}
    {screen==="M02-S03"&&selected&&<div>
     <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({selected.status})</p>
+    <div className={styles.grid}><Field label={t.closureReason} value={form.closureReason} onChange={change("closureReason")}/></div>
     <div className={styles.actions}>
      {selected.status==="REQUESTED"&&<button type="button" disabled={busy}
       onClick={()=>action("confirm")}>{t.confirm}</button>}
@@ -423,7 +426,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.resourceCode} value={form.resourceCode} onChange={change("resourceCode")}/>
       <label className={styles.field}>{t.resourceType}<select value={form.resourceType}
        onChange={e=>change("resourceType")(e.target.value)}>
-       {["CLINIC","ROOM","PROVIDER","EQUIPMENT"].map(v=><option key={v}>{v}</option>)}</select></label>
+       {["CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING"].map(v=><option key={v}>{v}</option>)}</select></label>
       <label className={styles.field}>{t.rosterRequired}<select value={form.rosterRequired}
        onChange={e=>change("rosterRequired")(e.target.value)}>
        <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></label>

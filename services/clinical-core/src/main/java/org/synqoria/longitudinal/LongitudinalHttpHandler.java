@@ -34,7 +34,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
   public LongitudinalHttpHandler(BearerAdmission bearer,ClinicalEvidenceSource evidence,
                                   LongitudinalAuthenticatedGateway gateway,Clock clock){
     this.bearer=Objects.requireNonNull(bearer);this.evidence=Objects.requireNonNull(evidence);
-    this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);
+    // The ledger re-reads event times from PostgreSQL timestamptz (microseconds) and compares them for integrity, so command times must be exact to the microsecond.
+    this.gateway=Objects.requireNonNull(gateway);this.clock=java.time.Clock.tick(Objects.requireNonNull(clock),java.time.Duration.ofNanos(1000));
   }
   private static UUID canonicalUuid(String text){
     UUID v=UUID.fromString(text);if(!v.toString().equals(text))throw new IllegalArgumentException("noncanonical id");return v;
@@ -106,6 +107,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
       switch(c){
         case '"' -> b.append("\\\"");case '\\' -> b.append("\\\\");
         case '\n' -> b.append("\\n");case '\r' -> b.append("\\r");case '\t' -> b.append("\\t");
+        // defence in depth for note text: never emit markup-significant or JS-line-terminator characters raw, so a mis-typed or sniffed response cannot be read as HTML/script
+        case '<','>','&','\u2028','\u2029' -> b.append(String.format("\\u%04x",(int)c));
         default -> {if(c<0x20)b.append(String.format("\\u%04x",(int)c));else b.append(c);}
       }
     }

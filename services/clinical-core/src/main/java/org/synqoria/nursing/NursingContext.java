@@ -1,0 +1,30 @@
+package org.synqoria.nursing;
+
+import java.util.Objects;
+import java.util.UUID;
+import org.synqoria.facility.BedOccupancyJdbc;
+import org.synqoria.nursing.NursingDb.Refused;
+import org.synqoria.security.TrustedAccessContext;
+
+/**
+ * Encounter and bed context for M10, obtained ONLY through the existing M04 read contract (BedOccupancyJdbc.placementOf, which needs bed:read).
+ * M10 never reads the M04 tables itself and never copies bed state. An inpatient nursing record needs an encounter that currently holds a bed
+ * for the same patient; anything else is refused (an unknown encounter is not silently accepted).
+ */
+public interface NursingContext {
+ /** Throws Refused when the encounter has no active placement for the patient. */
+ void requireInpatient(TrustedAccessContext actor,UUID encounter,UUID patient);
+
+ final class Placement implements NursingContext {
+  private final BedOccupancyJdbc beds;
+  public Placement(BedOccupancyJdbc beds){this.beds=Objects.requireNonNull(beds);}
+  @Override public void requireInpatient(TrustedAccessContext actor,UUID encounter,UUID patient){
+   java.util.Map<String,Object> p;
+   try{p=beds.placementOf(actor,encounter);}
+   catch(BedOccupancyJdbc.Refused r){
+    throw new Refused(switch(r.code()){case "permission_denied"->"permission_denied";case "not_found"->"encounter_not_in_bed";default->"unavailable";});
+   }
+   if(!patient.toString().equals(String.valueOf(p.get("patientId"))))throw new Refused("encounter_patient_mismatch");
+  }
+ }
+}

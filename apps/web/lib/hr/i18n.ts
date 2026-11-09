@@ -73,7 +73,7 @@ const en = {
  "emp.toPos": "New position", "emp.requestAction": "Request change", "emp.applyDue": "Apply changes that are due", "emp.contracts": "Contracts", "emp.noContracts": "No contracts.",
  "emp.draftContract": "Draft a contract version", "emp.employer": "Employer code", "emp.country": "Country (2 letters)", "emp.currency": "Currency (3 letters)", "emp.basis": "Pay basis",
  "emp.base": "Base amount (decimal)", "emp.contractFrom": "Effective from", "emp.contractTo": "Effective until (optional)", "emp.draftAction": "Create draft", "emp.account": "Payment account",
- "emp.accountToken": "Vault token reference", "emp.accountMask": "Display mask (for example ****1234)", "emp.accountAction": "Save account reference",
+ "emp.accountToken": "Vault token reference", "emp.accountMask": "Display mask (for example ****1234)", "emp.accountAction": "Request account change", "emp.accountRequested": "Change requested. A different person must approve it before it applies.", "emp.accountApproved": "Account change approved", "emp.accountRejectedNote": "Rejected by approver", "emp.accountHistory": "Account change history (masks only)", "emp.requestedBy": "Requested by", "enum.acct.REQUESTED": "Awaiting approval", "enum.acct.APPROVED": "Approved", "enum.acct.REJECTED": "Rejected",
  "emp.accountHint": "Never type a bank account number. Enter the token issued by the payment vault.", "emp.compHidden": "Compensation is not shown for your role.",
  "emp.pending": "Awaiting approval", "emp.contractVersion": "Version {v}",
  // S03
@@ -86,7 +86,7 @@ const en = {
  // S04
  "at.title": "Attendance and leave review", "at.intro": "Review attendance, corrections and disputes, and decide leave requests. Approved records cannot be changed.",
  "at.tab.attendance": "Attendance", "at.tab.leave": "Leave", "at.tab.balances": "Balances and policy", "at.capture": "Record attendance", "at.in": "Clock in", "at.out": "Clock out",
- "at.dispute": "Dispute", "at.correct": "Correct", "at.approveRec": "Approve record", "at.noteReq": "Explain the dispute or correction", "at.original": "Corrects an earlier record",
+ "at.capturedBy": "Captured by", "at.approver": "Decided by", "at.dispute": "Dispute", "at.correct": "Correct", "at.approveRec": "Approve record", "at.noteReq": "Explain the dispute or correction", "at.original": "Corrects an earlier record",
  "at.leaveNew": "New leave request", "at.leaveType": "Leave type", "at.leaveFrom": "First day", "at.leaveTo": "Last day", "at.leaveRequest": "Request leave", "at.days": "{n} working days",
  "at.balance": "Balance (days)", "at.lookup": "Look up balances", "at.types": "Leave types", "at.code": "Code", "at.paid": "Paid", "at.accrual": "Accrual per month", "at.max": "Maximum balance",
  "at.addType": "Add leave type", "at.holidays": "Public holidays", "at.addHoliday": "Add holiday", "at.holidayName": "Holiday name",
@@ -105,7 +105,12 @@ const en = {
  "pa.confirm": "Record provider confirmation", "pa.providerRef": "Provider reference", "pa.confirmedAmount": "Confirmed amount (decimal)", "pa.confirmCurrency": "Currency", "pa.confirmAt": "Confirmed at",
  "pa.fail": "Record failure", "pa.failReason": "Failure reason", "pa.reconcile": "Reconcile run", "pa.reconciliation": "Reconciliation", "pa.expected": "Expected", "pa.confirmedTotal": "Confirmed",
  "pa.discrepancies": "Discrepancies", "pa.clean": "Every employee is confirmed with an exact match.", "pa.select": "Select a run.", "pa.reference": "Reference", "pa.mask": "Account",
- "pa.exportDone": "Export ready", "pa.download": "Download", "pa.mustDiffer": "You cannot approve a run you prepared."
+ "pa.exportDone": "Export ready", "pa.download": "Download", "pa.mustDiffer": "You cannot approve a run you prepared or submitted.",
+ "pa.auth.title": "Authorizations", "pa.auth.preparedBy": "Prepared by", "pa.auth.submittedBy": "Submitted by", "pa.auth.decidedBy": "Decided by", "pa.auth.reversedBy": "Reversed by", "pa.auth.pending": "Not yet recorded",
+ "pa.var.title": "Variance from the earlier approved run", "pa.var.intro": "Plain differences from the most recent earlier approved run for the same employer and country. No tolerance is applied: the approver judges every difference.",
+ "pa.var.none": "There is no earlier approved run to compare with.", "pa.var.previous": "Compared with", "pa.var.grossDelta": "Change in total gross", "pa.var.netDelta": "Change in total net", "pa.var.staffDelta": "Change in staff count",
+ "pa.var.currencyChanged": "The currency differs from the earlier run, so amounts are not compared.", "pa.var.truncated": "Only the first 500 differences are listed.", "pa.var.noLines": "No employee amount differs.",
+ "pa.var.prevNet": "Earlier net", "pa.var.curNet": "This run net", "pa.var.delta": "Difference", "pa.var.NEW": "New in this run", "pa.var.DROPPED": "Not in this run", "pa.var.CHANGED": "Changed"
 } as const;
 
 export type Key = keyof typeof en;
@@ -180,7 +185,7 @@ const fr: Record<Key, string> = {
  "emp.toPos": "Nouveau poste", "emp.requestAction": "Demander le changement", "emp.applyDue": "Appliquer les changements échus", "emp.contracts": "Contrats", "emp.noContracts": "Aucun contrat.",
  "emp.draftContract": "Rédiger une version de contrat", "emp.employer": "Code employeur", "emp.country": "Pays (2 lettres)", "emp.currency": "Devise (3 lettres)", "emp.basis": "Base de rémunération",
  "emp.base": "Montant de base (décimal)", "emp.contractFrom": "En vigueur à partir du", "emp.contractTo": "En vigueur jusqu’au (facultatif)", "emp.draftAction": "Créer le brouillon", "emp.account": "Compte de paiement",
- "emp.accountToken": "Référence du jeton du coffre", "emp.accountMask": "Masque d’affichage (par exemple ****1234)", "emp.accountAction": "Enregistrer la référence du compte",
+ "emp.accountToken": "Référence du jeton du coffre", "emp.accountMask": "Masque d’affichage (par exemple ****1234)", "emp.accountAction": "Demander le changement de compte", "emp.accountRequested": "Changement demandé. Une autre personne doit l’approuver avant qu’il s’applique.", "emp.accountApproved": "Changement de compte approuvé", "emp.accountRejectedNote": "Refusé par l’approbateur", "emp.accountHistory": "Historique des changements de compte (masques uniquement)", "emp.requestedBy": "Demandé par", "enum.acct.REQUESTED": "En attente d’approbation", "enum.acct.APPROVED": "Approuvé", "enum.acct.REJECTED": "Refusé",
  "emp.accountHint": "Ne saisissez jamais un numéro de compte bancaire. Saisissez le jeton émis par le coffre de paiement.", "emp.compHidden": "La rémunération n’est pas affichée pour votre rôle.",
  "emp.pending": "En attente d’approbation", "emp.contractVersion": "Version {v}",
  "ro.title": "Planning du personnel", "ro.intro": "Construisez un planning, vérifiez repos, chevauchements et couverture, puis publiez-le après une revue indépendante.", "ro.list": "Plannings", "ro.new": "Nouveau planning",
@@ -191,7 +196,7 @@ const fr: Record<Key, string> = {
  "ro.addTemplate": "Ajouter le modèle", "ro.coverage": "Couverture minimale", "ro.minStaff": "Effectif minimal", "ro.setCoverage": "Définir la couverture", "ro.revision": "Révision {n}", "ro.reviewNote": "Motif du refus",
  "at.title": "Présence et revue des congés", "at.intro": "Examinez la présence, les corrections et les contestations, et tranchez les demandes de congé. Les enregistrements approuvés ne peuvent plus être modifiés.",
  "at.tab.attendance": "Présence", "at.tab.leave": "Congés", "at.tab.balances": "Soldes et politique", "at.capture": "Enregistrer une présence", "at.in": "Arrivée", "at.out": "Départ",
- "at.dispute": "Contester", "at.correct": "Corriger", "at.approveRec": "Approuver l’enregistrement", "at.noteReq": "Expliquez la contestation ou la correction", "at.original": "Corrige un enregistrement antérieur",
+ "at.capturedBy": "Saisi par", "at.approver": "Décidé par", "at.dispute": "Contester", "at.correct": "Corriger", "at.approveRec": "Approuver l’enregistrement", "at.noteReq": "Expliquez la contestation ou la correction", "at.original": "Corrige un enregistrement antérieur",
  "at.leaveNew": "Nouvelle demande de congé", "at.leaveType": "Type de congé", "at.leaveFrom": "Premier jour", "at.leaveTo": "Dernier jour", "at.leaveRequest": "Demander le congé", "at.days": "{n} jours ouvrés",
  "at.balance": "Solde (jours)", "at.lookup": "Consulter les soldes", "at.types": "Types de congé", "at.code": "Code", "at.paid": "Payé", "at.accrual": "Acquisition par mois", "at.max": "Solde maximal",
  "at.addType": "Ajouter un type de congé", "at.holidays": "Jours fériés", "at.addHoliday": "Ajouter un jour férié", "at.holidayName": "Nom du jour férié",
@@ -208,7 +213,12 @@ const fr: Record<Key, string> = {
  "pa.confirm": "Enregistrer la confirmation du prestataire", "pa.providerRef": "Référence du prestataire", "pa.confirmedAmount": "Montant confirmé (décimal)", "pa.confirmCurrency": "Devise", "pa.confirmAt": "Confirmé le",
  "pa.fail": "Enregistrer un échec", "pa.failReason": "Motif de l’échec", "pa.reconcile": "Rapprocher le lot", "pa.reconciliation": "Rapprochement", "pa.expected": "Attendu", "pa.confirmedTotal": "Confirmé",
  "pa.discrepancies": "Écarts", "pa.clean": "Chaque employé est confirmé avec un montant exact.", "pa.select": "Sélectionnez un lot.", "pa.reference": "Référence", "pa.mask": "Compte",
- "pa.exportDone": "Export prêt", "pa.download": "Télécharger", "pa.mustDiffer": "Vous ne pouvez pas approuver un lot que vous avez préparé."
+ "pa.exportDone": "Export prêt", "pa.download": "Télécharger", "pa.mustDiffer": "Vous ne pouvez pas approuver un lot que vous avez préparé ou soumis.",
+ "pa.auth.title": "Autorisations", "pa.auth.preparedBy": "Préparé par", "pa.auth.submittedBy": "Soumis par", "pa.auth.decidedBy": "Décidé par", "pa.auth.reversedBy": "Annulé par", "pa.auth.pending": "Pas encore enregistré",
+ "pa.var.title": "Écart par rapport au lot approuvé précédent", "pa.var.intro": "Différences brutes avec le dernier lot approuvé antérieur du même employeur et du même pays. Aucune tolérance n’est appliquée : l’approbateur apprécie chaque écart.",
+ "pa.var.none": "Il n’existe aucun lot approuvé antérieur à comparer.", "pa.var.previous": "Comparé à", "pa.var.grossDelta": "Variation du brut total", "pa.var.netDelta": "Variation du net total", "pa.var.staffDelta": "Variation de l’effectif",
+ "pa.var.currencyChanged": "La devise diffère du lot précédent : les montants ne sont pas comparés.", "pa.var.truncated": "Seuls les 500 premiers écarts sont listés.", "pa.var.noLines": "Aucun montant d’employé ne diffère.",
+ "pa.var.prevNet": "Net précédent", "pa.var.curNet": "Net de ce lot", "pa.var.delta": "Différence", "pa.var.NEW": "Nouveau dans ce lot", "pa.var.DROPPED": "Absent de ce lot", "pa.var.CHANGED": "Modifié"
 };
 
 export const dictionaries: Record<Lang, Record<Key, string>> = { en, fr };

@@ -1,0 +1,133 @@
+package org.synqoria.nursing;
+
+import java.sql.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.synqoria.nursing.NursingFixture.refused;
+
+/** M10 SBAR handover with receiver acknowledgement (V083 + R083) on a REAL PostgreSQL 18.6 as the restricted runtime role. Synthetic data only. */
+final class NursingHandoverPgIntegrationTest {
+ private static void ready(){org.junit.jupiter.api.Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
+ private static NursingFixture fixture()throws java.sql.SQLException{ready();return new NursingFixture();}
+ private static NursingHandoverJdbc.Sbar sbar(){return new NursingHandoverJdbc.Sbar("synthetic situation","synthetic background","synthetic assessment","synthetic recommendation");}
+
+ @Test void aHandoverIsCompleteOnlyAfterTheDesignatedReceiverAcknowledges()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();var third=f.who();
+  f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());f.shifts.put(third.actorId());
+  f.activate("HO-1",60,false,false,null);var t=f.tasks(sender).create(sender,UUID.randomUUID(),new NursingTaskJdbc.Create(st.encounter(),st.patient(),null,f.cat("HO-1"),"synthetic","ROUTINE",f.now.plusSeconds(600)),f.now);
+  var hs=f.handovers(sender);UUID cmd=UUID.randomUUID();
+  var h=hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(t.taskId()),f.now);
+  assertEquals("SUBMITTED",h.status());assertFalse(h.replayed());
+  assertTrue(hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(t.taskId()),f.now).replayed());
+  refused("command_id_reused",()->hs.submit(sender,cmd,st.encounter(),st.patient(),receiver.actorId(),new NursingHandoverJdbc.Sbar("other","b","a","r"),List.of(t.taskId()),f.now));
+  refused("handover_open_exists",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  assertEquals(Boolean.FALSE,hs.get(sender,h.handoverId()).get("complete"),"not complete before acknowledgement");
+  assertEquals(1,f.handovers(receiver).inbox(receiver).size());assertEquals(0,f.handovers(third).inbox(third).size());
+  // maker-checker: the sender can never acknowledge; nobody but the designated receiver can
+  refused("maker_checker_violation",()->hs.acknowledge(sender,UUID.randomUUID(),h.handoverId(),f.now));
+  refused("not_designated_receiver",()->f.handovers(third).acknowledge(third,UUID.randomUUID(),h.handoverId(),f.now));
+  refused("not_sender",()->f.handovers(third).withdraw(third,UUID.randomUUID(),h.handoverId(),"NOT_THE_SENDER",f.now));
+  // the receiver must be on a published shift, and a stale feed fails closed
+  f.shifts.onShift.remove(receiver.actorId());
+  refused("not_on_shift",()->f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
+  f.shifts.put(receiver.actorId());f.shifts.stale=true;
+  refused("shift_authority_unavailable",()->f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
+  refused("shift_authority_unavailable",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  f.shifts.stale=false;
+  var noRole=f.who(Set.of("nursing_handover:read"));
+  refused("permission_denied",()->f.handovers(noRole).acknowledge(noRole,UUID.randomUUID(),h.handoverId(),f.now));
+  UUID ack=UUID.randomUUID();var rs=f.handovers(receiver);var done=rs.acknowledge(receiver,ack,h.handoverId(),f.now);
+  assertEquals("ACKNOWLEDGED",done.status());assertTrue(rs.acknowledge(receiver,ack,h.handoverId(),f.now).replayed());
+  refused("already_decided",()->rs.acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now));
+  refused("already_decided",()->hs.withdraw(sender,UUID.randomUUID(),h.handoverId(),"TOO_LATE",f.now));
+  refused("command_id_reused",()->rs.reject(receiver,ack,h.handoverId(),"WRONG_KIND",f.now));
+  var got=rs.get(receiver,h.handoverId());assertEquals(Boolean.TRUE,got.get("complete"));assertEquals(receiver.actorId().toString(),got.get("decidedBy"));assertEquals(List.of(t.taskId().toString()),got.get("outstandingTaskIds"));
+  assertNotNull(f.str("SELECT decision_shift_id::text FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
+  assertEquals(NursingFixture.AUTH,f.str("SELECT decision_authorization_ref FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
+  assertEquals(2L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type IN ('nursing_handover.submitted','nursing_handover.acknowledged')",h.handoverId()));
+  // a new handover is possible once the previous one is decided; rejection and withdrawal are explicit, reasoned
+  var h2=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  refused("invalid_reason",()->rs.reject(receiver,UUID.randomUUID(),h2.handoverId(),"nope",f.now));
+  assertEquals("REJECTED",rs.reject(receiver,UUID.randomUUID(),h2.handoverId(),"INCOMPLETE_INFORMATION",f.now).status());
+  var h3=hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  assertEquals("WITHDRAWN",hs.withdraw(sender,UUID.randomUUID(),h3.handoverId(),"WRONG_RECEIVER",f.now).status());
+  assertEquals(3,hs.forEncounter(sender,st.encounter()).size());
+ }
+
+ @Test void validationAndReferenceIntegrity()throws Exception{
+  var f=fixture();var st=f.admitted();var st2=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var hs=f.handovers(sender);
+  refused("maker_checker_violation",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),sender.actorId(),sbar(),List.of(),f.now));
+  refused("invalid_handover",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),new NursingHandoverJdbc.Sbar(" ","b","a","r"),List.of(),f.now));
+  refused("invalid_handover",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),new NursingHandoverJdbc.Sbar("s","b","a","x".repeat(1001)),List.of(),f.now));
+  UUID dup=UUID.randomUUID();
+  refused("invalid_handover",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(dup,dup),f.now));
+  refused("invalid_task_reference",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(UUID.randomUUID()),f.now));
+  f.activate("HO-2",60,false,false,null);
+  var other=f.tasks(sender).create(sender,UUID.randomUUID(),new NursingTaskJdbc.Create(st2.encounter(),st2.patient(),null,f.cat("HO-2"),"x","ROUTINE",f.now.plusSeconds(60)),f.now);
+  refused("invalid_task_reference",()->hs.submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(other.taskId()),f.now));
+  refused("encounter_not_in_bed",()->hs.submit(sender,UUID.randomUUID(),UUID.randomUUID(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  var readOnly=f.who(Set.of("nursing_handover:read"));
+  refused("permission_denied",()->f.handovers(readOnly).submit(readOnly,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now));
+  assertEquals(0L,f.count("SELECT count(*) FROM nursing_handovers WHERE encounter_id=?",st.encounter()),"refusals left nothing behind");
+ }
+
+ @Test void idorAcrossFacilitiesAndTenants()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  for(var other:List.of(f.who(f.tenant,f.fac2,NursingFixture.ALL),f.who(f.tenant2,f.fac3,NursingFixture.ALL))){
+   f.shifts.put(other.actorId());
+   refused("not_found",()->f.handovers(other).get(other,h.handoverId()));
+   refused("not_found",()->f.handovers(other).acknowledge(other,UUID.randomUUID(),h.handoverId(),f.now));
+   refused("not_found",()->f.handovers(other).withdraw(other,UUID.randomUUID(),h.handoverId(),"NOT_MINE",f.now));
+   assertTrue(f.handovers(other).forEncounter(other,st.encounter()).isEmpty());
+  }
+  // a copy of the receiver's identity in ANOTHER facility is not the receiver here
+  var impostor=new org.synqoria.security.TrustedAccessContext(f.tenant,f.fac2,receiver.actorId(),NursingFixture.ALL,Set.of());
+  refused("not_found",()->f.handovers(impostor).acknowledge(impostor,UUID.randomUUID(),h.handoverId(),f.now));
+  assertEquals("SUBMITTED",f.str("SELECT status FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
+ }
+
+ @Test void acknowledgementRacesAdmitExactlyOneDecision()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  int n=8;var pool=Executors.newFixedThreadPool(n);var go=new CountDownLatch(1);List<Future<String>> fs=new ArrayList<>();
+  for(int i=0;i<n;i++){final int k=i;fs.add(pool.submit(()->{go.await();try{
+    if(k==0)f.handovers(sender).withdraw(sender,UUID.randomUUID(),h.handoverId(),"RACE_WITHDRAW",f.now);
+    else if(k==1)f.handovers(receiver).reject(receiver,UUID.randomUUID(),h.handoverId(),"RACE_REJECT",f.now);
+    else f.handovers(receiver).acknowledge(receiver,UUID.randomUUID(),h.handoverId(),f.now);
+    return "won";}catch(NursingDb.Refused e){return e.code();}}));}
+  go.countDown();int won=0;Set<String> losers=new TreeSet<>();for(var x:fs){String r=x.get(60,TimeUnit.SECONDS);if(r.equals("won"))won++;else losers.add(r);}pool.shutdown();
+  assertEquals(1,won,"exactly one decision is recorded");assertEquals(Set.of("already_decided"),losers);
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_handovers WHERE handover_id=? AND status<>'SUBMITTED' AND decision_command_id IS NOT NULL",h.handoverId()));
+  assertEquals(1L,f.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND aggregate_revision=2",h.handoverId()),"one decision event only");
+  // the same receiver double-clicking with the SAME command id (response lost) is a replay, not an error
+  var h2=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now.plusSeconds(1));
+  UUID ack=UUID.randomUUID();var pool2=Executors.newFixedThreadPool(4);var go2=new CountDownLatch(1);List<Future<NursingHandoverJdbc.Result>> rs=new ArrayList<>();
+  for(int i=0;i<4;i++)rs.add(pool2.submit(()->{go2.await();return f.handovers(receiver).acknowledge(receiver,ack,h2.handoverId(),f.now);}));
+  go2.countDown();int replays=0;for(var x:rs){var r=x.get(60,TimeUnit.SECONDS);assertEquals("ACKNOWLEDGED",r.status());if(r.replayed())replays++;}pool2.shutdown();
+  assertEquals(3,replays);
+ }
+
+ @Test void theDatabaseEnforcesSenderNotReceiverWhateverTheServiceDoes()throws Exception{
+  var f=fixture();var st=f.admitted();var sender=f.who();var receiver=f.who();f.shifts.put(sender.actorId());f.shifts.put(receiver.actorId());
+  var h=f.handovers(sender).submit(sender,UUID.randomUUID(),st.encounter(),st.patient(),receiver.actorId(),sbar(),List.of(),f.now);
+  try(Connection c=NursingFixture.runtime()){
+   c.setAutoCommit(false);org.synqoria.facility.ScopedDbTransaction.bind(c,sender);
+   // sender == receiver at insert
+   assertThrows(SQLException.class,()->{try(PreparedStatement s=c.prepareStatement("INSERT INTO nursing_handovers (tenant_id,facility_id,handover_id,command_id,patient_id,encounter_id,sender_id,receiver_id,sender_shift_id,situation,background,assessment,recommendation,status,authorization_ref,submitted_at) VALUES (?,?,gen_random_uuid(),gen_random_uuid(),?,?,?,?,gen_random_uuid(),'s','b','a','r','SUBMITTED','SYN-TEST-AUTH-0001',now())")){
+    s.setObject(1,f.tenant);s.setObject(2,f.fac);s.setObject(3,st.patient());s.setObject(4,UUID.randomUUID());s.setObject(5,sender.actorId());s.setObject(6,sender.actorId());s.executeUpdate();}});
+   c.rollback();org.synqoria.facility.ScopedDbTransaction.bind(c,sender);
+   // the sender acknowledging its own handover (forged update), content rewrite, delete
+   for(String sql:List.of("UPDATE nursing_handovers SET status='ACKNOWLEDGED',decided_by=sender_id,decided_at=now(),decision_command_id=gen_random_uuid(),decision_shift_id=gen_random_uuid(),decision_authorization_ref='SYN-TEST-AUTH-0001'",
+     "UPDATE nursing_handovers SET situation='rewritten'","DELETE FROM nursing_handovers")){
+    assertThrows(SQLException.class,()->{try(Statement s=c.createStatement()){s.execute(sql);}},sql);
+    c.rollback();org.synqoria.facility.ScopedDbTransaction.bind(c,sender);
+   }
+  }
+  assertEquals("SUBMITTED",f.str("SELECT status FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
+  assertEquals("synthetic situation",f.str("SELECT situation FROM nursing_handovers WHERE handover_id=?",h.handoverId()));
+ }
+}
