@@ -27,6 +27,8 @@ import type {Screen as PatientScreen} from "../../../../components/m18/PatientPo
 import {GovernedConfigPanel} from "../../../../components/clinical/GovernedConfigPanel";
 import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbench";
 import {M14Workbench} from "../../../../components/m14/M14Workbench";
+import {SpecialtyPackageScreen} from "../../../../components/specialty/SpecialtyPackageScreen";
+import {packageScreen} from "../../../../lib/specialty/package-screens";
 import type {ScreenId as M14ScreenId} from "../../../../lib/m14/m14";
 import {InsuranceWorkbench,type Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
 import {BloodBankWorkbench} from "../../../../components/m15/BloodBankWorkbench";
@@ -140,7 +142,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screen.module==="M19")return <BillingWorkbench initial={screenId.slice(4) as BillingTab}/>;
  if(screen.module==="M20")return <InsuranceWorkbench screen={screenId as InsuranceScreen}/>;
  if(screen.module==="M36")return <M36Workbench screen={screenId as DeviceScreen}/>;
- if(screen.module==="M19")return <BillingWorkbench/>;
+ // M17 package screens (Issue #71 review pending): the M17 gate stays in the BFF and the service; no protocol content is built in.
+ const specialtyPackage=packageScreen(screenId);
+ if(specialtyPackage)return <SpecialtyPackageScreen screen={specialtyPackage}/>;
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;

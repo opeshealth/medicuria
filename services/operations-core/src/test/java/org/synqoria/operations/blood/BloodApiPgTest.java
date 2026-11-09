@@ -165,32 +165,29 @@ final class BloodApiPgTest {
   admin().update("UPDATE synqoria_operations.blood_patient_evidence SET revoked_at=NULL WHERE evidence_id=?",xm);
   step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-1"),200,null);
   step(mvc,id,nurseA,NA,act("ADMINISTER",4),409,"bedside_checks_incomplete");
-  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",UUID.randomUUID()),409,"bedside_identity_mismatch");
-  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.blood_outbox WHERE unit_id=? AND event_type='BEDSIDE_MISMATCH_ESCALATION'",Long.class,unit),"mismatch is escalated");
-  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",5),"scannedUnitRef","UNIT-OTHER","scannedPatientRef",patient),409,"bedside_identity_mismatch");
-  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",6),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
-  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",7),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_checker_must_be_independent");
-  step(mvc,id,nurseA,NA,act("ADMINISTER",7),409,"bedside_checks_incomplete");
-  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",7),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
-  step(mvc,id,nurseB,NB,act("ADMINISTER",8),403,null);
-  step(mvc,id,nurseA,NA,act("ADMINISTER",8),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_checker_must_be_independent");
+  step(mvc,id,nurseA,NA,act("ADMINISTER",5),409,"bedside_checks_incomplete");
+  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),200,null);
+  step(mvc,id,nurseB,NB,act("ADMINISTER",6),403,null);
+  step(mvc,id,nurseA,NA,act("ADMINISTER",6),200,null);
   assertTrue(view(mvc,nurseA,NA,id).contains("\"state\":\"ADMINISTERED\""));
-  step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",9),"observationCode","OBS-SYN","observationRef","OBSREF-1"),200,null);
-  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",10),"observationCode","RXN-SYN"),200,null);
+  step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",7),"observationCode","OBS-SYN","observationRef","OBSREF-1"),200,null);
+  step(mvc,id,nurseA,NA,with(act("REPORT_REACTION",8),"observationCode","RXN-SYN"),200,null);
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.blood_outbox WHERE unit_id=? AND event_type='REACTION_ESCALATION'",Long.class,unit));
-  step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",11),409,"reaction_review_pending");
-  step(mvc,id,nurseA,PH,with(act("REVIEW_REACTION",11),"observationCode","RXN-REVIEWED"),403,null);
-  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",11),"observationCode","RXN-REVIEWED"),200,null);
-  step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",12),200,null);
-  step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",13),"observationCode","OBS-LATE"),409,"invalid_state_transition");
+  step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",9),409,"reaction_review_pending");
+  step(mvc,id,nurseA,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),403,null);
+  step(mvc,id,physician,PH,with(act("REVIEW_REACTION",9),"observationCode","RXN-REVIEWED"),200,null);
+  step(mvc,id,nurseA,NA,act("COMPLETE_TRANSFUSION",10),200,null);
+  step(mvc,id,nurseA,NA,with(act("RECORD_OBSERVATION",11),"observationCode","OBS-LATE"),409,"invalid_state_transition");
   as(nurseA,fac,NA);
   mvc.perform(get(U+"/"+id+"/transfusion")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
   mvc.perform(get(U+"/"+id+"/trace")).andExpect(status().isForbidden());
   as(auditor,fac,"m15:read","m15:audit");
   var trace=mvc.perform(get(U+"/"+id+"/trace")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-  assertTrue(trace.contains("BEDSIDE_MISMATCH")&&trace.contains("ADMINISTER")&&trace.contains(patient.toString()));
+  assertTrue(trace.contains("ADMINISTER")&&trace.contains(patient.toString()));
   assertEquals(audits(unit),admin().queryForObject("SELECT count(*) FROM synqoria_operations.blood_outbox WHERE unit_id=?",Long.class,unit),"audit and outbox written together");
-  assertEquals(13L,audits(unit));
+  assertEquals(11L,audits(unit));
   var outbox=admin().queryForObject("SELECT string_agg(payload::text,' ') FROM synqoria_operations.blood_outbox WHERE unit_id=?",String.class,unit);
   assertFalse(outbox.contains(patient.toString()),"no patient reference in the outbox");
   roster(auditor,otherFac,"m15:read");as(auditor,otherFac,"m15:read");
@@ -261,6 +258,22 @@ final class BloodApiPgTest {
   assertTrue(view(mvc,reviewer,REV,id).contains("\"state\":\"DISCARDED\""));
   assertThrows(Exception.class,()->admin().update("UPDATE synqoria_operations.blood_units SET state='AVAILABLE',version=version+1,storage_code='STORE-R' WHERE unit_id=?",UUID.fromString(id)));
   assertThrows(Exception.class,()->admin().update("DELETE FROM synqoria_operations.blood_audit_events WHERE unit_id=?",UUID.fromString(id)));
+ }
+
+ @Test void bedsideMismatchIsAHardStopForLaterChecksAndAdministration()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();
+  policyStorage("STORE-H");policyScreening("PROD-H","T-ALPHA","R-OK");policyCompat("PROD-H","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
+  String ref="UNIT-HS-"+UUID.randomUUID();
+  String id=create(mvc,with(intakeBody(ref,"PROD-H","GRP-U",false),"results",List.of(Map.of("testCode","T-ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-H"),200,null);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-H"),200,null);
+  step(mvc,id,issuer,ISS,with(act("ISSUE",3),"receiverId",courier,"transportRef","TR-H"),200,null);
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",4),"scannedUnitRef",ref,"scannedPatientRef",UUID.randomUUID()),409,"bedside_identity_mismatch");
+  assertEquals(1L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.blood_outbox WHERE unit_id=? AND event_type='BEDSIDE_MISMATCH_ESCALATION'",Long.class,UUID.fromString(id)));
+  step(mvc,id,nurseA,NA,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_mismatch_unresolved");
+  step(mvc,id,nurseB,NB,with(act("BEDSIDE_CHECK",5),"scannedUnitRef",ref,"scannedPatientRef",patient),409,"bedside_mismatch_unresolved");
+  step(mvc,id,nurseA,NA,act("ADMINISTER",5),409,"bedside_mismatch_unresolved");
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.blood_bedside_checks WHERE unit_id=? AND outcome='PASS'",Long.class,UUID.fromString(id)));
  }
 
  @Test void returnReviewerMustDifferFromReturner()throws Exception{

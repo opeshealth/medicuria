@@ -38,13 +38,21 @@ public final class Issuer {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
   private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {}
   private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms, String sub) {}
-  private record Grant(Persona p, String challenge, String redirect) {}
+  private record Grant(Persona p, String challenge, String redirect, String client) {}
+  /** A public native client: no secret, one exact redirect, and only the listed service audiences. */
+  private record MobileClient(String id, String redirect, List<String> audiences) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
   private static String issuer, kid, clientId, clientSecret, clinicalAudience, redirectUri;
   private static List<ServiceClient> serviceClients;
   private static RSAPublicKey publicKey;
   private static PrivateKey key;
   private static Map<String, Persona> personas;
+  private static Map<String, MobileClient> mobileClients = Map.of();
+  private static boolean knownRedirect(String client, String redirect) {
+    if (clientId.equals(client)) return redirectUri.equals(redirect);
+    MobileClient m = client == null ? null : mobileClients.get(client);
+    return m != null && m.redirect.equals(redirect);
+  }
 
   private static String read(String path) throws IOException { return Files.readString(Path.of(path), StandardCharsets.UTF_8).strip(); }
   private static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;"); }
@@ -91,9 +99,9 @@ public final class Issuer {
   }
 
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint. */
-  private static String session(Persona p) throws Exception {
+  private static String session(Persona p, String client) throws Exception {
     long now = Instant.now().getEpochSecond();
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(clientId) + ",\"sub\":" + q(p.sub) + ",\"jti\":" + q(jti())
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
@@ -124,7 +132,7 @@ public final class Issuer {
     String m = x.getRequestMethod();
     if (m.equals("GET")) {
       var q = form(x.getRequestURI().getRawQuery());
-      if (!clientId.equals(q.get("client_id")) || !redirectUri.equals(q.get("redirect_uri")) || !"code".equals(q.get("response_type"))
+      if (!knownRedirect(q.get("client_id"), q.get("redirect_uri")) || !"code".equals(q.get("response_type"))
           || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null) { send(x, 400, "text/plain", "invalid synthetic authorization request"); return; }
       StringBuilder h = new StringBuilder("<!doctype html><html lang=en><meta charset=utf-8><title>Synthetic sign-in</title><h1>SYNTHETIC TEST SIGN-IN</h1><p>Throw-away stack. No real identities. Choose a synthetic staff member:</p>");
       for (Persona p : personas.values()) {
@@ -138,11 +146,11 @@ public final class Issuer {
     if (!m.equals("POST")) { send(x, 405, "text/plain", "method"); return; }
     var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
     Persona p = personas.get(f.get("persona"));
-    if (p == null || !redirectUri.equals(f.get("redirect_uri")) || !clientId.equals(f.get("client_id"))) { send(x, 400, "text/plain", "invalid"); return; }
+    if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri"))) { send(x, 400, "text/plain", "invalid"); return; }
     byte[] raw = new byte[32];
     new java.security.SecureRandom().nextBytes(raw);
     String code = B64.encodeToString(raw);
-    CODES.put(code, new Grant(p, f.get("code_challenge"), f.get("redirect_uri")));
+    CODES.put(code, new Grant(p, f.get("code_challenge"), f.get("redirect_uri"), f.get("client_id")));
     x.getResponseHeaders().set("Location", f.get("redirect_uri") + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&state=" + URLEncoder.encode(f.get("state"), StandardCharsets.UTF_8));
     x.sendResponseHeaders(303, -1);
     x.close();
@@ -158,7 +166,7 @@ public final class Issuer {
     return m.find() ? Long.parseLong(m.group(1)) : 0;
   }
   /** Verifies a session token this issuer minted and returns its persona, or null. */
-  private static Persona sessionPersona(String token) throws Exception {
+  private static Persona sessionPersona(String token, String client) throws Exception {
     String[] part = token == null ? new String[0] : token.split("\\.");
     if (part.length != 3) return null;
     Signature v = Signature.getInstance("SHA256withRSA");
@@ -166,15 +174,17 @@ public final class Issuer {
     v.update((part[0] + "." + part[1]).getBytes(StandardCharsets.US_ASCII));
     if (!v.verify(Base64.getUrlDecoder().decode(part[2]))) return null;
     String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
-    if (!issuer.equals(claim(body, "iss")) || !clientId.equals(claim(body, "aud")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
+    if (!issuer.equals(claim(body, "iss")) || !client.equals(claim(body, "aud")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
     String sub = claim(body, "sub");
     for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
     return null;
   }
   private static void exchange(HttpExchange x, Map<String, String> f) throws Exception {
-    if (!same(f.get("client_id"), clientId) || !same(f.get("client_secret"), clientSecret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
+    if (mobile == null && (!same(f.get("client_id"), clientId) || !same(f.get("client_secret"), clientSecret))) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    if (mobile != null && !mobile.audiences.contains(f.get("audience"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
     if (!"urn:ietf:params:oauth:token-type:access_token".equals(f.get("subject_token_type"))) { json(x, 400, "{\"error\":\"invalid_request\"}"); return; }
-    Persona p = sessionPersona(f.get("subject_token"));
+    Persona p = sessionPersona(f.get("subject_token"), f.get("client_id"));
     if (p == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
     String aud = f.get("audience");
     if (aud == null || !p.entitlements.containsKey(aud)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
@@ -197,9 +207,9 @@ public final class Issuer {
       if ("urn:ietf:params:oauth:grant-type:token-exchange".equals(grant)) { exchange(x, f); return; }
       if ("client_credentials".equals(grant)) { clientCredentials(x, f); return; }
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
-      if (g == null || !"authorization_code".equals(grant) || !clientId.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
+      if (g == null || !"authorization_code".equals(grant) || !g.client.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(session(g.p)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(session(g.p, g.client)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 
@@ -220,6 +230,12 @@ public final class Issuer {
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
     redirectUri = read(dir + "redirect_uri");
     personas = loadPersonas(dir + "personas.txt");
+    Map<String, MobileClient> mc = new LinkedHashMap<>();
+    if (Files.exists(Path.of(dir + "mobile_clients"))) for (String line : Files.readAllLines(Path.of(dir + "mobile_clients"), StandardCharsets.UTF_8)) {
+      String[] c = line.split("\\|", -1);
+      if (c.length == 3) mc.put(c[0], new MobileClient(c[0], c[1], List.of(c[2].split(","))));
+    }
+    mobileClients = Map.copyOf(mc);
     key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(Path.of(dir + "signing.pk8"))));
     char[] pass = read(dir + "tls.pass").toCharArray();
     KeyStore ks = KeyStore.getInstance("PKCS12");
