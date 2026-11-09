@@ -525,6 +525,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
-    "2026-11-09 M31-S02 and M31-S03 now expose renderVersion and fieldSchemaDigest, which OperationalRules requires for template APPROVE and PUBLISH; before this no template could be approved from the workbench. EN/FR labels added, French queued unreviewed. Status remains unverified."
+    "2026-11-09 M31-S02 and M31-S03 now expose renderVersion and fieldSchemaDigest, which OperationalRules requires for template APPROVE and PUBLISH; before this no template could be approved from the workbench. EN/FR labels added, French queued unreviewed. Status remains unverified.",
+    "2026-11-09 M31-S02 designer and M31-S03 desktop/mobile/print preview replace manual digest and storage reference entry on those screens; server derives digests on save (V073). ESignatureProvider port ships with no provider and fails closed. Restricted-role PostgreSQL tests with synthetic data only. Status stays unverified; no acceptance is claimed."
   ]
-}
+}
