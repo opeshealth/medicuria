@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T05:58:48+00:00",
-  "mainShaInspected": "dc789ea8c201d3f6395b072e339d60e6b6a382e8",
+  "generatedAtUtc": "2026-11-09T05:59:26+00:00",
+  "mainShaInspected": "95c5284c6865688b9b92470a90e795e89ea80cdb",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 17
   },
   "activeWork": {
     "claude": {
@@ -359,14 +359,6 @@
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
       "head": "9f1c2b178d2723c1e92bae26a446fd87c3528bad",
       "branch": "gated/m08-medication",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 399,
-      "title": "test(clinical-core): replay and concurrency for staff-cell, disclosure, provisioning and encounter commands",
-      "head": "9ea94734469ec9302e2406d786401624a830f148",
-      "branch": "work/staff-cell-replay-concurrency-2026-11-09",
       "base": "main",
       "draft": false
     }
