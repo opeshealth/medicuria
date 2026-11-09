@@ -42,6 +42,8 @@ import {OperationsWorkbench} from "../../../../components/OperationsWorkbench";
 import {TransportBoardPanel} from "../../../../components/transport/TransportBoardPanel";
 import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePanel";
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
+import {M29Hierarchy} from "../../../../components/m29/M29Hierarchy";
+import {M29ImpactScreen} from "../../../../components/m29/M29Impact";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
 import {AuditWorkbench,type Screen as AuditScreen} from "../../../../components/audit/AuditWorkbench";
 import {Directory} from "../../../../components/hr/Directory";
@@ -129,6 +131,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){
+  // M29-S01/S04 are dedicated hierarchy and dependency-impact screens on the canonical routes.
+  if(screenId==="M29-S01")return <M29Hierarchy name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
+  if(screenId==="M29-S04")return <M29ImpactScreen name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   const workbench=<OperationsWorkbench
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}
