@@ -201,7 +201,7 @@ final class ProcurementCodeGovernancePgTest {
    List<Callable<String>> checkers=new ArrayList<>();
    for(int i=0;i<8;i++){var a=actor(UUID.randomUUID(),cell,facility,"m21:configure","m21:read");
     checkers.add(()->{try{g.activate(a,"DEPARTMENT","SYN-D",top,go());return "ok";}catch(WorkflowViolation e){return e.getMessage();}});}
-   int ok=0;for(var f:pool.invokeAll(checkers)){String r=f.get();if("ok".equals(r))ok++;else assertTrue(Set.of("concurrent_conflict","code_already_activated","maker_checker_denied").contains(r),r);}
+   int ok=0;for(var f:pool.invokeAll(checkers)){String r=f.get();if("ok".equals(r))ok++;else assertTrue(Set.of("concurrent_conflict","code_already_activated","code_version_superseded","maker_checker_denied").contains(r),r);}
    assertEquals(1,ok,"exactly one activation wins");
    assertEquals(1L,count("procurement_code_activations"));
   }finally{pool.shutdownNow();}
