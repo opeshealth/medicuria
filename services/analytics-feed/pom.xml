@@ -18,5 +18,6 @@
  <build><plugins>
   <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-enforcer-plugin</artifactId><version>3.6.1</version><executions><execution><id>supply-chain-rules</id><phase>validate</phase><goals><goal>enforce</goal></goals><configuration><rules><dependencyConvergence/><requireUpperBoundDeps/></rules></configuration></execution></executions></plugin>
   <plugin><groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId><executions><execution><id>real-analytics-core-for-http-tests</id><phase>generate-test-sources</phase><goals><goal>add-test-source</goal></goals><configuration><sources><source>../analytics-core/src/main/java</source></sources></configuration></execution></executions></plugin>
+  <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><configuration><mainClass>org.synqoria.analyticsfeed.FeedMain</mainClass></configuration></plugin>
  </plugins></build>
 </project>
