@@ -51,7 +51,7 @@ Several sessions are changing this repo at once. Stale work is the main risk.
 | Services | `services/operations-core`, `services/hr-payroll-core`, `services/nutrition-core` for M21-M27 | `services/clinical-core` for M07-M12, `services/pharmacy-core`, and M14/M15 packages in `services/operations-core` only |
 | Web | Screens, components and BFF routes for M21-M27 | Screens, components and BFF routes for M07-M15 |
 | Tests | New files named `tests/e2e_workflow_laneA_*` | New files named `tests/e2e_workflow_laneB_*` |
-| Seed | New files only: `deploy/synthetic/seed/lane-a-*` | New files only: `deploy/synthetic/seed/lane-b-*` |
+| Seed | New files only, named `deploy/synthetic/lane-a-*` | New files only, named `deploy/synthetic/lane-b-*` |
 
 Shared files cause most conflicts. Handle them this way:
 
