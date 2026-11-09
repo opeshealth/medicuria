@@ -523,5 +523,8 @@
     "sourceMappedItems": 27,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+ "implementationProgress": [
+  "OperationsActor accepts m15:* grant shapes and CI applies all operations-core migrations (shared engineering change only, no requirement claimed verified). Issue #71 independent review still required."
+ ]
 }
