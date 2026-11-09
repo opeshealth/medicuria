@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T03:32:25+00:00",
-  "mainShaInspected": "fc89a63f29be8a6dc1936437f64eec609698f2b4",
+  "generatedAtUtc": "2026-11-09T04:12:25+00:00",
+  "mainShaInspected": "24b64915335a686687ba4bf15f9d5e6d79f89ec0",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 20
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -323,14 +323,6 @@
       "draft": false
     },
     {
-      "number": 329,
-      "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
-      "head": "64998559431f26a003a9554812f22fbd6ecb2008",
-      "branch": "supply-actions-pin",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 354,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
       "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
@@ -343,14 +335,6 @@
       "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
       "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
       "branch": "i4/m32-consent-enforcement",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 374,
-      "title": "feat(operations): governed maker-checker evidence issuance",
-      "head": "da0cd06349add2acd467a279721207f825a3c758",
-      "branch": "work/opsdef-evidence-issuance",
       "base": "main",
       "draft": false
     },
@@ -379,10 +363,18 @@
       "draft": false
     },
     {
-      "number": 387,
-      "title": "M03: refuse new evidence on merged or absent patients in existing triage cases",
-      "head": "6e283fac3d4346f5983b5f3be557030412262ea3",
-      "branch": "work/prod-m03-evidence-gate-2026-11-09",
+      "number": 388,
+      "title": "M06: read-model screen fields (source type, verifier, device, corrections, time range)",
+      "head": "2de26873a67f635e7f13109e305b68321ad0df79",
+      "branch": "work/prod-m06-screen-fields-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 393,
+      "title": "test(e2e): real-browser synthetic flows with synthetic staff sign-in",
+      "head": "9216e1bf2a73371c5ee7291b802bf599581fa2d9",
+      "branch": "work/e2e-synthetic-browser-2026-11-09",
       "base": "main",
       "draft": false
     }
@@ -390,14 +382,16 @@
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 7,
+      "codeSignals": 9,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
+        "services/clinical-core/db/migration/V031__m01_identity_attributes.sql",
         "services/clinical-core/db/migration/V053__platform_safety_state_m01_hook.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql",
+        "services/clinical-core/db/runtime-authority/R031__m01_identity_attributes_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R053__platform_safety_state_m01_hook_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
@@ -688,13 +682,14 @@
     },
     {
       "id": "M21",
-      "codeSignals": 5,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
         "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql",
         "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql",
         "services/operations-core/db/migration/V023__m21_procurement_policy_minimum_quotations.sql",
-        "services/operations-core/db/migration/V024__m21_supplier_contracts.sql"
+        "services/operations-core/db/migration/V024__m21_supplier_contracts.sql",
+        "services/operations-core/db/migration/V045__m21_procurement_governed_code_sets.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",

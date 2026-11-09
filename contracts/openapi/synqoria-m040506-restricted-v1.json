@@ -229,7 +229,7 @@
     },
     "/api/v1/clinical/patients/{patientId}/encounters/{encounterId}/notes/{noteId}": {
       "get": {
-        "summary": "Authorized clinical note content",
+        "summary": "Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body)",
         "security": [
           {
             "bearerAuth": []
@@ -266,7 +266,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Authorized clinical note content"
+            "description": "Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body)"
           },
           "400": {
             "description": "Invalid request envelope"

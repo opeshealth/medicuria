@@ -264,7 +264,7 @@ public final class ProcurementService {
     actor.cell(),actor.facility(),itemId);
    if(order.isEmpty())throw new WorkflowViolation("purchase_order_not_issued");
    var o=order.getFirst();
-   var base=jdbc.queryForMap("SELECT created_by,fields->>'costCentre' AS cc,fields->>'title' AS title "+
+   var base=jdbc.queryForMap("SELECT created_by,fields->>'costCentre' AS cc,fields->>'title' AS title,fields->>'urgencyCode' AS urgency,fields->>'departmentCode' AS department,fields->>'deliveryNeedCode' AS delivery,fields->>'paymentTermsCode' AS payment "+
     "FROM synqoria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),itemId);
    Map<String,Object> doc=new LinkedHashMap<>();
    doc.put("code",kind.equals("PO")?"P15":"P16");
@@ -276,6 +276,8 @@ public final class ProcurementService {
    doc.put("purchaseRef",o.get("purchase_ref"));
    doc.put("supplierRef",o.get("supplier_ref"));
    doc.put("costCentre",base.get("cc"));
+   doc.put("urgencyCode",base.get("urgency"));doc.put("departmentCode",base.get("department"));
+   doc.put("deliveryNeedCode",base.get("delivery"));doc.put("paymentTermsCode",base.get("payment"));
    doc.put("currency",((String)o.get("currency")).trim());
    doc.put("requesterId",base.get("created_by").toString());
    var approvals=jdbc.queryForList("SELECT actor_id FROM synqoria_operations.audit_events WHERE cell_id=? AND "+

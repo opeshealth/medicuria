@@ -165,6 +165,14 @@ public final class LongitudinalNoteHttpTest {
    ok(raw.indexOf('<')<0&&raw.indexOf('>')<0&&raw.indexOf('\u2028')<0,"no raw markup characters on the wire: "+raw);
    ok(raw.contains("\\u003cscript\\u003e"),"markup escaped as unicode escapes");
    ok(raw.contains("javascript:alert(3)"),"text content itself is preserved verbatim (escaping is the renderer job)");
+   ok(raw.endsWith(",\"sections\":{}}"),"a note with no sections reads as an empty object: "+raw);
+   status(f.write(TOKEN_A,"note.set_section",Map.of("noteId",NOTE.toString(),"section","plan","text",hostile)),200);
+   status(f.write(TOKEN_A,"note.set_section",Map.of("noteId",NOTE.toString(),"section","assessment","text","synthetic text")),200);
+   String withSections=f.get("/notes/"+NOTE).body();
+   ok(withSections.endsWith(",\"sections\":{\"assessment\":\"synthetic text\",\"plan\":"+withSections.substring(withSections.indexOf("\"plan\":")+7)),"sections are returned in stable key order");
+   ok(withSections.indexOf('<')<0&&withSections.contains("\\u003cscript\\u003e"),"section text is escaped like the body");
+   status(f.write(TOKEN_A,"note.remove_section",Map.of("noteId",NOTE.toString(),"section","plan")),200);
+   ok(!f.get("/notes/"+NOTE).body().contains("\"plan\""),"a removed section is no longer returned");
    // a template-like or script-like title in the index is likewise inert
    var idx=f.get("/note-index");status(idx,200);ok(idx.body().indexOf('<')<0,"index carries no raw markup");
   }
