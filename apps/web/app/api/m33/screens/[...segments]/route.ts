@@ -1,3 +1,4 @@
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import pg from "pg";
 import {OPS_COOKIE,opsConfig,opsCheckCsrf,opsCheckOrigin} from "../../../../../lib/operations-auth";
@@ -46,7 +47,9 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  }
  let identity;
  try{
-  identity=await resolveAdminIdentity(request.cookies.get(OPS_COOKIE.token)?.value,
+  const exchanged=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations");
+  if(!exchanged.ok)return out(exchanged.status,{error:exchanged.error});
+  identity=await resolveAdminIdentity(exchanged.token,
    {issuer:config.issuer,audience} as never);
  }catch{return out(401,{error:"identity_denied"});}
  const result=await handleScreens({method,segments,body,
