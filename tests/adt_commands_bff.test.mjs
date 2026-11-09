@@ -127,7 +127,7 @@ test("concurrent commands each resolve independently and a lost race is a confli
 });
 // Routes from #397: replay and concurrency at the browser boundary.
 const provision=(c,capabilities=ALL)=>writeEncounterProvisioning(new Request(WEB+"/x",{method:"POST",headers:{origin:WEB,cookie:"__Host-synq_ops_csrf="+CSRF,"x-synq-ops-csrf":CSRF}}),PATIENT,ENCOUNTER,{env,fetcher:c.fetcher,sessionResolver:resolver(capabilities)});
-const start=(c,body)=>writeEncounterStateCommand(new Request(WEB+"/x",{method:"POST",body:JSON.stringify(body),headers:{origin:WEB,"content-type":"application/json"}}),PATIENT,ENCOUNTER,{env,fetcher:c.fetcher,sessionResolver:resolver(ALL)});
+const start=(c,body)=>writeEncounterStateCommand(new Request(WEB+"/x",{method:"POST",body:JSON.stringify(body),headers:{origin:WEB,"content-type":"application/json",cookie:"__Host-synq_ops_csrf="+CSRF,"x-synq-ops-csrf":CSRF}}),PATIENT,ENCOUNTER,{env,fetcher:c.fetcher,sessionResolver:resolver(ALL)});
 test("repeated provisioning is a conflict, never a second success, including under concurrency",async()=>{
  let done=false;const c=cell(()=>{if(done)return json({code:"conflict"},409);done=true;return json({provisioned:true},201);});
  const all=await Promise.all(Array.from({length:6},()=>provision(c)));

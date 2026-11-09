@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./clinical-read.css";
+import {csrfHeader} from "../../../lib/clinical-bff";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const views=["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE"] as const;
 type View=typeof views[number];
@@ -39,7 +40,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  async function startAssessment(row:Row){
   setNote("");
   try{
-   const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({screen:"M03-S01",commandId:crypto.randomUUID(),expectedRevision:row.revision,action:"ASSESSMENT_BEGIN"}),credentials:"same-origin",cache:"no-store",redirect:"error"});
+   const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({screen:"M03-S01",commandId:crypto.randomUUID(),expectedRevision:row.revision,action:"ASSESSMENT_BEGIN"}),credentials:"same-origin",cache:"no-store",redirect:"error"});
    setNote(r.status===200?extra[locale].started:extra[locale].startFailed);
    if(r.status===200)await load();
   }catch{setNote(extra[locale].startFailed);}

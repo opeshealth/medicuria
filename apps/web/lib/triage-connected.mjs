@@ -3,6 +3,7 @@
  * Scope (tenant, facility, actor, time) is never read from the browser. Every route fails closed (503 cell_not_integrated) until a trusted clinical cell is
  * configured; the backend stays authoritative for stage guards, maker-checker policy labels and revisions. No priority label, score or interval exists here.
  */
+import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 
 /** action -> {capability (mirrors TriageAuthenticatedCommandGateway.capability), screens allowed to send it, extra members}. */
@@ -78,6 +79,7 @@ export function parseTriageCommand(v){
 export async function writeTriageCommand(request,patientId,caseId,options={}){
  if(!validUuid(patientId)||!validUuid(caseId))return reject(400,"invalid_request");
  const bad=originOk(request,options);if(bad)return bad;
+ if(!csrfMatches(request))return reject(403,"csrf_denied");
  const raw=await readBounded(request,8192);
  const cmd=parseTriageCommand(raw);
  if(!cmd)return reject(400,"invalid_request");

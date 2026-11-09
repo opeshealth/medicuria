@@ -17,7 +17,7 @@ const web="https://staff.examplehospital.cm",stamp=Date.now(),token="VerifiedOpa
 const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const mk=(url,{method="POST",body,caps,origin=web,type="application/json"}={})=>{
- const headers={cookie:STAFF_COOKIE+"="+cookie(caps)};
+ const headers={cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};
  if(origin&&method==="POST")headers.origin=origin;
  if(method==="POST")headers["Content-Type"]=type;
  return new Request(url,{method,headers,...(body===undefined?{}:{body:typeof body==="string"?body:JSON.stringify(body)})});
@@ -89,7 +89,7 @@ test("lifecycle command fails closed without a cell, origin, media type, session
  assert.equal((await writeLifecycleCommand(mk(url,{body,caps,type:"text/plain"}),patient,encounter,{env,fetcher:guardFetch})).status,415);
  assert.equal((await writeLifecycleCommand(mk(url,{body:"{",caps}),patient,encounter,{env,fetcher:guardFetch})).status,400);
  assert.equal((await writeLifecycleCommand(mk(url,{body,caps}),"not-a-uuid",encounter,{env,fetcher:guardFetch})).status,400);
- assert.equal((await writeLifecycleCommand(new Request(url,{method:"POST",headers:{origin:web,"Content-Type":"application/json"},body:JSON.stringify(body)}),patient,encounter,{env,fetcher:guardFetch})).status,401);
+ assert.equal((await writeLifecycleCommand(new Request(url,{method:"POST",headers:{origin:web,"Content-Type":"application/json",cookie:"__Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)},body:JSON.stringify(body)}),patient,encounter,{env,fetcher:guardFetch})).status,401);
  // wrong role: observation.write without observation.verify cannot verify, reject or verify a correction; without observation.invalidate cannot invalidate
  const calls=[];const f=upstream(calls,()=>good());
  for(const [op,inputs] of [["observation.verify",{observationId:obsId}],["observation.reject",{observationId:obsId,reason:"r"}],["observation.verify_correction",{observationId:obsId}]])

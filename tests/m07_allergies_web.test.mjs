@@ -17,7 +17,7 @@ const cookie=(caps,e=env)=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const entry=()=>({type:"allergy",verificationStatus:"confirmed",substance:{system:"urn:synthetic:substances",code:"S1",display:"Synthetic S1"},reactions:[{system:"urn:synthetic:manifestations",code:"R1",severity:"mild"}],sourceType:"PATIENT"});
 function req(method,verb,id,{body,caps=ALL,origin="https://staff.examplehospital.cm",headers={},e=env,search=""}={}){
- const h={cookie:STAFF_COOKIE+"="+cookie(caps,e),...headers};
+ const h={cookie:STAFF_COOKIE+"="+cookie(caps,e)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40),...headers};
  if(method==="POST"){h["Content-Type"]=h["Content-Type"]??"application/json";if(origin)h.origin=origin;}
  return new Request("https://staff.examplehospital.cm/api/allergies/proxy/"+verb+"/"+id+search,{method,headers:h,body:method==="POST"?(typeof body==="string"?body:JSON.stringify(body)):undefined});
 }

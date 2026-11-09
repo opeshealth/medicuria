@@ -472,6 +472,10 @@
       "sourceVerbatim": "Writers are named: M01 demographic corrections; M06 observations; M07 allergy commands; M08 medication commands; M09 administration; and the core ingress handlers accepting verified M11/M12 data. Integration adapters call these handlers; they never write safety tables directly. Waveform/raw device samples do not each acquire a patient lock: M36 validates and aggregates where the approved protocol allows, then publishes selected observations with source-time and freshness metadata.",
       "specificationId": "M06-ARCH-001",
       "sourceDerived": true
+    },
+    {
+      "date": "2026-11-09",
+      "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
     }
   ],
   "missingFullSpecExtraction": true,

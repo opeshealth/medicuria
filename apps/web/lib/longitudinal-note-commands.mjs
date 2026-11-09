@@ -3,6 +3,7 @@
  * time) is never read from the browser. Fails closed (503 cell_not_integrated) until a trusted clinical
  * cell with LongitudinalHttpHandler production wiring is configured. The backend remains authoritative.
  */
+import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,verifyPatient,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 export const NOTE_COMMANDS=Object.freeze({
@@ -73,6 +74,7 @@ export async function writeNoteCommand(request,patientId,encounterId,options={})
   web=u.origin;
  }catch{return reject(503,"web_origin_not_configured");}
  if(!originHeader||originHeader!==web)return reject(403,"origin_denied");
+ if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  const cmd=parseNoteCommand(await readBounded(request,32768));
  if(!cmd)return reject(400,"invalid_request");

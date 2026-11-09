@@ -1,6 +1,7 @@
 "use client";
 import {useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 export type TriageCommandScreen="M03-S03"|"M03-S04"|"M03-S05";
 type Info={caseId:string;stage:string;revision:number;arrivedAt:string;waitSeconds:number|null;priority:null|{code:string;rank:number|null;labelEn:string|null;labelFr:string|null};reassessmentDueAt:string|null;overdue:boolean};
@@ -49,7 +50,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const set=(k:keyof typeof f)=>(v:string)=>setF(s=>({...s,[k]:v}));
  const fail=(s:number)=>s===401?t.e401:s===404||s===403?t.e404:s===409?t.e409:s===412?t.e412:s===422?t.e422:t.e503;
  async function post(url:string,body:unknown){
-  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(body)});
+  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(body)});
   let value:unknown=null;try{value=await res.json();}catch{value=null;}
   return {status:res.status,value};
  }
