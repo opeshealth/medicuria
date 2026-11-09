@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'services/nutrition-core/**'
+      - 'services/privacy-client/**'
       - 'contracts/openapi/synqoria-m26-nutrition-v1.yaml'
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'
@@ -20,6 +21,7 @@ on:
   pull_request:
     paths:
       - 'services/nutrition-core/**'
+      - 'services/privacy-client/**'
       - 'contracts/openapi/synqoria-m26-nutrition-v1.yaml'
       - 'apps/web/components/nutrition/**'
       - 'apps/web/lib/nutrition/**'

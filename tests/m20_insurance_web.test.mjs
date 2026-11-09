@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8");
+const root="apps/web/";
+const ids=["M20-S01","M20-S02","M20-S03","M20-S04","M20-S05","M20-S06"];
+const U="20200000-0000-4000-8000-000000000001";
+test("M20 workbench covers all six canonical screens bilingually with states and confirmations",()=>{
+ const ui=read(root+"components/insurance/InsuranceWorkbench.tsx");
+ const canon=JSON.parse(read("registers/canonical-screens.json"));
+ assert.deepEqual(canon.screen_register.filter(r=>r.module==="M20").map(r=>r.id).sort(),ids);
+ for(const id of ids)assert.ok(ui.includes(id),id);
+ for(const s of ["Français","aria-current","aria-live",'role="alert"','role="status"',"window.confirm","aria-invalid","Demande d'autorisation au payeur","Chargement","Non accepté pour la production",'api<Row[]>("GET"','api<Row>("POST"'])
+  assert.ok(ui.includes(s),s);
+ assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
+});
+test("M20 BFF is authenticated, CSRF protected, origin pinned and never reaches payer configuration",async()=>{
+ const proxy=read(root+"app/api/insurance/proxy/[...segments]/route.ts");
+ for(const required of ["opsConfig","opsCheckCsrf","opsCheckOrigin","Idempotency-Key","Cache-Control",'redirect:"error"',"SYNQORIA_INSURANCE_API_ORIGIN"])assert.ok(proxy.includes(required),required);
+ const {policy,upstreamRoute,validSegments,scopedQuery}=await import("../apps/web/lib/insurance/proxy-policy.ts");
+ for(const r of ["payers","coverages","authorizations","claims","eligibility/"+U,"authorization/"+U,"auth-history/"+U,"claim/"+U,"claim-history/"+U])assert.ok(policy("GET",r),r);
+ for(const r of ["coverage-create","eligibility-record","auth-create","claim-prepare","auth-submit/"+U,"auth-decision/"+U,"auth-close/"+U+"/expire","auth-close/"+U+"/cancel",
+  "claim-validate/"+U,"claim-submit/"+U,"claim-revise/"+U,"claim-cancel/"+U,"adjudication/"+U,"adjudication-confirm/"+U,"appeal/"+U,"appeal-decision/"+U,"settlement/"+U])assert.ok(policy("POST",r),r);
+ // payer configuration, rules and activation are NOT browser routes
+ for(const r of ["payers","rules/"+U,"payer-create","rule-add/"+U,"payer-status/"+U,"auth-close/"+U+"/delete","claim/"+U,"x/"+U])assert.ok(!policy("POST",r),r);
+ assert.ok(!policy("GET","rules/"+U+"/x")&&!policy("GET","claim-submit/"+U));
+ const b="/api/v1/insurance";
+ assert.equal(upstreamRoute("claim-submit/"+U),b+"/claims/"+U+"/submit");
+ assert.equal(upstreamRoute("adjudication-confirm/"+U),b+"/adjudications/"+U+"/confirm");
+ assert.equal(upstreamRoute("appeal-decision/"+U),b+"/appeals/"+U+"/decision");
+ assert.equal(upstreamRoute("eligibility/"+U),b+"/coverages/"+U+"/eligibility");
+ assert.equal(upstreamRoute("auth-close/"+U+"/expire"),b+"/authorizations/"+U+"/expire");
+ assert.equal(upstreamRoute("settlement/"+U),b+"/claims/"+U+"/settlement");
+ assert.equal(upstreamRoute("eligibility-record"),b+"/eligibility");
+ assert.equal(upstreamRoute("nope"),null);
+ assert.ok(validSegments(["claim",U]));assert.ok(!validSegments(["../x"]));assert.ok(!validSegments(["a","b","c","d"]));
+ const q=s=>scopedQuery("GET",new URLSearchParams(s));
+ assert.equal(q("status=SUBMITTED&limit=50").get("status"),"SUBMITTED");
+ for(const bad of ["status=BOGUS","limit=0","limit=101","patientRef=x","cell=1","status=DRAFT&status=SENT"])assert.equal(q(bad),null,bad);
+ assert.equal(scopedQuery("POST",new URLSearchParams("status=DRAFT")),null);
+});
+test("M20 client parsers refuse malformed services and evidence instead of guessing",async()=>{
+ const {parseServices,parseEvidence}=await import("../apps/web/lib/insurance/client.ts");
+ assert.deepEqual(parseServices("LOCAL,SCAN,2,15000"),[{codeSystem:"LOCAL",serviceCode:"SCAN",quantity:2,estimatedMinor:15000}]);
+ for(const bad of ["","LOCAL,SCAN,0,1","LOCAL,SCAN,1","LOCAL,SC AN,1,1","LOCAL,SCAN,1,-5"])assert.equal(parseServices(bad),null,bad);
+ assert.deepEqual(parseEvidence("EV-1,"+"a".repeat(64)),[{ref:"EV-1",sha256:"a".repeat(64)}]);
+ for(const bad of ["EV-1,short","EV-1","EV-1,"+"A".repeat(64)])assert.equal(parseEvidence(bad),null,bad);
+});

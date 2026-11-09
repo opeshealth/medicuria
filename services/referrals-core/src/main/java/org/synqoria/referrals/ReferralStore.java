@@ -33,11 +33,12 @@ public class ReferralStore{
  public record EscalationRequest(String level,String reasonCode){}
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
  private final TransactionTemplate transaction;private final String expectedRole;
+ private final org.synqoria.privacyclient.PrivacyGate privacy;
  public ReferralStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
-   Clock clock,@Value("${synqoria.referrals.role}")String role){
+   Clock clock,@Value("${synqoria.referrals.role}")String role,org.synqoria.privacyclient.PrivacyGate privacy){
   if(!"synqoria_referral_runtime".equals(role))throw new IllegalStateException("m16_restricted_role_required");
   this.jdbc=jdbc;this.json=json;this.clock=clock;
-  this.expectedRole=role;this.transaction=new TransactionTemplate(manager);
+  this.expectedRole=role;this.transaction=new TransactionTemplate(manager);this.privacy=java.util.Objects.requireNonNull(privacy);
  }
  public static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -105,6 +106,11 @@ public class ReferralStore{
  private static String hash(String value){
   if(value==null||!value.matches("[0-9a-f]{64}"))throw new Problem("invalid_sha256");
   return value;
+ }
+ /** M32 authorization for sending a referral summary to another facility. Refused unless M32 explicitly allows it. */
+ private void disclosureAllowed(Actor actor,UUID patient){
+  try{privacy.require(new org.synqoria.privacyclient.PrivacyGate.Evaluation(actor.cell(),actor.facility(),patient,"referral.disclose"));}
+  catch(org.synqoria.privacyclient.PrivacyGate.Denied d){throw new Problem(d.code());}
  }
  private void proof(Actor actor,UUID proof,UUID patient,UUID recipient,UUID referral,String kind){
   if(proof==null||patient==null||recipient==null)throw new Problem("evidence_unavailable");
@@ -286,8 +292,10 @@ public class ReferralStore{
    if(!allowed)throw new Problem("invalid_transition");
    UUID patient=(UUID)r.get("patient_ref"),recipient=(UUID)r.get("recipient_facility");
    UUID consent=(UUID)r.get("consent_proof_id"),evidence=action.proofId();
-   if(Set.of("AUTHORIZED","SENT").contains(target))
+   if(Set.of("AUTHORIZED","SENT").contains(target)){
     proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
+    disclosureAllowed(a,patient);
+   }
    if("AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
       "SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
       "TRANSFERRED".equals(target)&&a.id().equals(r.get("acceptance_actor"))||

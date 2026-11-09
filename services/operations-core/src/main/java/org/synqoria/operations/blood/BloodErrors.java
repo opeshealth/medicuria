@@ -1,0 +1,44 @@
+package org.synqoria.operations.blood;
+
+import java.util.Map;
+import java.util.Set;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.synqoria.operations.OperationsErrors;
+import org.synqoria.operations.domain.WorkflowViolation;
+
+/** M15-scoped error mapping (does not touch the shared OperationsErrors). Unknown codes fall back to the shared mapping. */
+@RestControllerAdvice(assignableTypes=BloodApi.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class BloodErrors {
+ private static final Set<String> CONFLICT=Set.of("stale_version","idempotency_collision","idempotency_result_superseded","invalid_state_transition",
+  "maker_checker_denied","unit_expired","screening_incomplete","incompatible_unit","crossmatch_incompatible","crossmatch_evidence_required",
+  "patient_grouping_evidence_required","patient_grouping_conflict","evidence_revoked_or_expired","bedside_identity_mismatch","bedside_checker_must_be_independent",
+  "bedside_checks_complete","bedside_checks_incomplete","reaction_already_open","no_open_reaction","reaction_review_pending","storage_not_approved",
+  "custody_receiver_not_on_shift","custody_receiver_must_be_independent");
+ /** Configured-policy gaps: the workflow is blocked until an independent authority loads reviewed data. */
+ private static final Set<String> NOT_CONFIGURED=Set.of("compatibility_policy_not_configured","screening_policy_not_configured","storage_policy_not_configured");
+ private static final Set<String> BAD=Set.of("invalid_blood_action","invalid_blood_reference","missing_required_identifier","idempotency_key_required","invalid_limit","invalid_range");
+ @ExceptionHandler(WorkflowViolation.class)
+ public ResponseEntity<Map<String,String>> denied(WorkflowViolation ex){
+  String c=ex.getMessage();
+  if(NOT_CONFIGURED.contains(c))return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",c,"reason","policy_not_configured"));
+  if(CONFLICT.contains(c))return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",c));
+  if(BAD.contains(c))return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error",c));
+  return new OperationsErrors().denied(ex);
+ }
+ @ExceptionHandler(DataIntegrityViolationException.class)
+ public ResponseEntity<Map<String,String>> integrity(DataIntegrityViolationException ex){
+  return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error","blood_integrity_conflict"));
+ }
+ @ExceptionHandler(DataAccessException.class)
+ public ResponseEntity<Map<String,String>> unavailable(DataAccessException ex){
+  return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","operations_unavailable"));
+ }
+}

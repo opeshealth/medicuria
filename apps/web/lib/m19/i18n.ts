@@ -1,0 +1,160 @@
+// M19 EN/FR dictionaries (identical key sets and placeholders; enforced by tests/m19_billing_frontend.test.mjs).
+export type Lang = "en" | "fr";
+const en = {
+ "app.title": "Revenue: charges, invoices and cashier", "app.subtitle": "M19 billing",
+ "app.intro": "Every amount is an exact integer in minor currency units. Nothing is priced, taxed or posted until your facility has configured and approved it (Setup).",
+ "lang.label": "Language / Langue", "skip": "Skip to content",
+ "tab.S01": "Billing account", "tab.S02": "Charge capture", "tab.S03": "Invoice review and issue", "tab.S04": "Cashier payment",
+ "tab.S05": "Payment receipt", "tab.S06": "Refund and reversal", "tab.S07": "Cashier shift reconciliation", "tab.setup": "Setup",
+ "state.loading": "Loading…", "state.empty": "Nothing to show yet.", "state.retry": "Retry", "state.offline": "You are offline. Changes cannot be saved until you reconnect.",
+ "state.forbidden": "You do not have permission for this. Ask a supervisor to grant the required billing permission.",
+ "state.unauthorized": "Your session has expired. Sign in again.", "state.unavailable": "Billing is unavailable right now. Nothing was changed. Try again.",
+ "state.notconfigured": "Not configured: {code}. A facility administrator must create and approve this in Setup first.",
+ "state.conflict": "This action is not allowed in the current state: {code}.", "state.invalid": "Please correct the input: {code}.", "state.notfound": "Record not found.",
+ "common.status": "Status", "common.actions": "Actions", "common.cancel": "Cancel", "common.confirm": "Confirm", "common.close": "Close", "common.any": "Any",
+ "common.reason": "Reason", "common.currency": "Currency", "common.amount": "Amount", "common.total": "Total", "common.balance": "Balance due", "common.select": "Select…",
+ "common.refresh": "Refresh", "common.saved": "Saved.", "common.working": "Working…", "common.patient": "Patient reference", "common.encounter": "Encounter reference (optional)",
+ "common.created": "Created", "common.reference": "Reference", "common.version": "Version",
+ "s01.open": "Open billing account", "s01.list": "Billing accounts", "s01.review": "Review draft invoice", "s01.detail": "Account detail", "s01.charged": "Charged", "s01.close": "Close account",
+ "s01.closeBody": "Close this account? Only accounts with no open charges or invoices can be closed.",
+ "s01.reviewBody": "This collects every posted, uninvoiced charge into a draft invoice. Nothing is issued yet.",
+ "s02.title": "Capture a charge", "s02.account": "Billing account", "s02.code": "Charge code", "s02.qty": "Quantity", "s02.sourceKind": "Source type", "s02.sourceRef": "Source reference",
+ "s02.capture": "Calculate charge", "s02.post": "Post charge", "s02.reverse": "Reverse charge", "s02.discount": "Apply discount", "s02.discountAmount": "Discount amount",
+ "s02.discountBasis": "Approved discount basis reference", "s02.postBody": "Posting writes balanced ledger entries and cannot be edited afterwards, only reversed.",
+ "s02.reverseBody": "Reversal posts mirror ledger entries. Give the reason.", "s02.charges": "Charges", "s02.price": "Unit price", "s02.net": "Net", "s02.tax": "Tax",
+ "s02.discountNote": "A discount must be applied by a different person than the one who captured the charge.",
+ "s03.list": "Invoices", "s03.issue": "Issue invoice", "s03.issueBody": "Issuing assigns the next invoice number and cannot be undone. The person issuing must differ from the person who drafted it.",
+ "s03.cancel": "Cancel invoice", "s03.cancelBody": "Cancelling returns the charges to posted. Only invoices with no payment or payer allocation can be cancelled.",
+ "s03.dispute": "Raise dispute", "s03.lines": "Line items", "s03.number": "Invoice no.", "s03.subtotal": "Subtotal", "s03.payerShare": "Payer share", "s03.disputeOpen": "Dispute open",
+ "s03.allocations": "Payer allocations", "s03.payments": "Payments", "s03.resolve": "Resolve dispute", "s03.outcome": "Outcome", "s03.resolutionRef": "Resolution reference",
+ "s04.title": "Take a payment", "s04.invoice": "Issued invoice", "s04.tender": "Tender", "s04.amount": "Amount to pay", "s04.received": "Cash received", "s04.external": "Payment reference",
+ "s04.submit": "Submit payment", "s04.confirmBody": "Submit a payment of {amount}? A payment can only be undone through an approved refund.",
+ "s04.unknown": "The payment provider did not answer. Do NOT charge again. The amount is held; use Look up status.",
+ "s04.lookup": "Look up status", "s04.change": "Change due", "s04.noShift": "Cash needs an open shift. Open one in Shift reconciliation.", "s04.businessKey": "Payment key",
+ "s04.noTender": "No payment tender is configured and approved.",
+ "s05.title": "Receipt", "s05.print": "Print receipt", "s05.printBody": "Every print is recorded. Copies after the first are marked DUPLICATE.", "s05.number": "Receipt no.",
+ "s05.balanceAfter": "Balance after payment", "s05.duplicate": "DUPLICATE", "s05.pick": "Confirmed payment",
+ "s06.title": "Refund and reversal", "s06.request": "Request refund", "s06.payment": "Confirmed payment", "s06.approve": "Approve", "s06.reject": "Reject", "s06.settle": "Settle refund",
+ "s06.settleBody": "Settling records the payout and a ledger entry. The invoice balance reopens.", "s06.settlementRef": "Payout reference", "s06.list": "Refunds",
+ "s06.note": "The approver must differ from the requester.", "s06.decisionNote": "Decision note (optional)",
+ "s07.title": "Cashier shifts", "s07.open": "Open shift", "s07.float": "Opening float", "s07.close": "Close reconciled shift", "s07.counted": "Counted cash", "s07.expected": "Expected cash",
+ "s07.variance": "Variance", "s07.varianceReason": "Variance reason", "s07.closeBody": "Close this shift against the counted cash? The closer must differ from the cashier.", "s07.cashier": "Cashier",
+ "setup.title": "Facility setup (maker-checker)", "setup.kind": "Configuration", "setup.create": "Create draft", "setup.approve": "Approve", "setup.retire": "Retire",
+ "setup.empty": "Nothing configured. This facility must create and independently approve entries before billing works.",
+ "setup.note": "Entries are created as drafts by one person and approved by a different person. Nothing is pre-filled.",
+ "kind.currencies": "Currencies", "kind.ledger-accounts": "Ledger accounts", "kind.system-accounts": "Posting accounts", "kind.tax-rates": "Tax rates",
+ "kind.charge-codes": "Charge codes", "kind.tariff-prices": "Tariff prices", "kind.tender-types": "Tender types",
+ "status.DRAFT": "Draft", "status.CALCULATED": "Calculated", "status.OPEN": "Open", "status.ACTIVE": "Active", "status.POSTED": "Posted", "status.INVOICED": "Invoiced",
+ "status.ISSUED": "Issued", "status.SETTLED": "Settled", "status.CONFIRMED": "Confirmed", "status.APPROVED": "Approved", "status.INITIATED": "Initiated",
+ "status.UNKNOWN_PENDING_LOOKUP": "Unknown, pending lookup", "status.REQUESTED": "Requested", "status.REVERSED": "Reversed", "status.CANCELLED": "Cancelled",
+ "status.FAILED": "Failed", "status.REJECTED": "Rejected", "status.RETIRED": "Retired", "status.CLOSED": "Closed", "status.UPHELD": "Upheld", "status.WITHDRAWN": "Withdrawn"
+};
+const fr: Record<keyof typeof en, string> = {
+ "app.title": "Facturation : prestations, factures et caisse", "app.subtitle": "M19 facturation",
+ "app.intro": "Chaque montant est un entier exact en plus petite unite monetaire. Rien n'est tarife, taxe ou comptabilise tant que votre etablissement ne l'a pas configure et approuve (Parametrage).",
+ "lang.label": "Language / Langue", "skip": "Aller au contenu",
+ "tab.S01": "Compte de facturation", "tab.S02": "Saisie des prestations", "tab.S03": "Verification et emission de la facture", "tab.S04": "Paiement en caisse",
+ "tab.S05": "Recu de paiement", "tab.S06": "Remboursement et annulation", "tab.S07": "Rapprochement de la caisse", "tab.setup": "Parametrage",
+ "state.loading": "Chargement…", "state.empty": "Rien a afficher pour le moment.", "state.retry": "Reessayer", "state.offline": "Vous etes hors ligne. Les modifications ne peuvent pas etre enregistrees avant la reconnexion.",
+ "state.forbidden": "Vous n'avez pas l'autorisation. Demandez a un responsable de vous accorder la permission de facturation requise.",
+ "state.unauthorized": "Votre session a expire. Reconnectez-vous.", "state.unavailable": "La facturation est indisponible. Rien n'a ete modifie. Reessayez.",
+ "state.notconfigured": "Non configure : {code}. Un administrateur de l'etablissement doit d'abord le creer et l'approuver dans Parametrage.",
+ "state.conflict": "Cette action n'est pas permise dans l'etat actuel : {code}.", "state.invalid": "Veuillez corriger la saisie : {code}.", "state.notfound": "Enregistrement introuvable.",
+ "common.status": "Statut", "common.actions": "Actions", "common.cancel": "Annuler", "common.confirm": "Confirmer", "common.close": "Fermer", "common.any": "Tous",
+ "common.reason": "Motif", "common.currency": "Devise", "common.amount": "Montant", "common.total": "Total", "common.balance": "Solde du", "common.select": "Choisir…",
+ "common.refresh": "Actualiser", "common.saved": "Enregistre.", "common.working": "Traitement…", "common.patient": "Reference du patient", "common.encounter": "Reference de la rencontre (facultatif)",
+ "common.created": "Cree", "common.reference": "Reference", "common.version": "Version",
+ "s01.open": "Ouvrir un compte de facturation", "s01.list": "Comptes de facturation", "s01.review": "Verifier la facture provisoire", "s01.detail": "Detail du compte", "s01.charged": "Facture", "s01.close": "Fermer le compte",
+ "s01.closeBody": "Fermer ce compte ? Seuls les comptes sans prestation ni facture ouverte peuvent etre fermes.",
+ "s01.reviewBody": "Toutes les prestations comptabilisees et non facturees sont regroupees dans une facture provisoire. Rien n'est encore emis.",
+ "s02.title": "Saisir une prestation", "s02.account": "Compte de facturation", "s02.code": "Code de prestation", "s02.qty": "Quantite", "s02.sourceKind": "Type de source", "s02.sourceRef": "Reference de la source",
+ "s02.capture": "Calculer la prestation", "s02.post": "Comptabiliser la prestation", "s02.reverse": "Annuler la prestation", "s02.discount": "Appliquer une remise", "s02.discountAmount": "Montant de la remise",
+ "s02.discountBasis": "Reference de la base de remise approuvee", "s02.postBody": "La comptabilisation ecrit des ecritures equilibrees et ne peut plus etre modifiee, seulement annulee.",
+ "s02.reverseBody": "L'annulation comptabilise des ecritures miroir. Indiquez le motif.", "s02.charges": "Prestations", "s02.price": "Prix unitaire", "s02.net": "Net", "s02.tax": "Taxe",
+ "s02.discountNote": "Une remise doit etre appliquee par une autre personne que celle qui a saisi la prestation.",
+ "s03.list": "Factures", "s03.issue": "Emettre la facture", "s03.issueBody": "L'emission attribue le prochain numero de facture et est irreversible. La personne qui emet doit differer de celle qui a prepare la facture.",
+ "s03.cancel": "Annuler la facture", "s03.cancelBody": "L'annulation remet les prestations a l'etat comptabilise. Seules les factures sans paiement ni part du payeur peuvent etre annulees.",
+ "s03.dispute": "Ouvrir un litige", "s03.lines": "Lignes", "s03.number": "N° de facture", "s03.subtotal": "Sous-total", "s03.payerShare": "Part du payeur", "s03.disputeOpen": "Litige ouvert",
+ "s03.allocations": "Parts des payeurs", "s03.payments": "Paiements", "s03.resolve": "Resoudre le litige", "s03.outcome": "Decision", "s03.resolutionRef": "Reference de la resolution",
+ "s04.title": "Encaisser un paiement", "s04.invoice": "Facture emise", "s04.tender": "Mode de paiement", "s04.amount": "Montant a payer", "s04.received": "Especes recues", "s04.external": "Reference du paiement",
+ "s04.submit": "Soumettre le paiement", "s04.confirmBody": "Soumettre un paiement de {amount} ? Un paiement ne peut etre annule que par un remboursement approuve.",
+ "s04.unknown": "Le prestataire de paiement n'a pas repondu. NE REDEBITEZ PAS. Le montant est reserve ; utilisez Verifier le statut.",
+ "s04.lookup": "Verifier le statut", "s04.change": "Monnaie a rendre", "s04.noShift": "Les especes exigent une caisse ouverte. Ouvrez-en une dans Rapprochement de la caisse.", "s04.businessKey": "Cle du paiement",
+ "s04.noTender": "Aucun mode de paiement n'est configure et approuve.",
+ "s05.title": "Recu", "s05.print": "Imprimer le recu", "s05.printBody": "Chaque impression est enregistree. Les copies suivantes sont marquees DUPLICATA.", "s05.number": "N° de recu",
+ "s05.balanceAfter": "Solde apres paiement", "s05.duplicate": "DUPLICATA", "s05.pick": "Paiement confirme",
+ "s06.title": "Remboursement et annulation", "s06.request": "Demander un remboursement", "s06.payment": "Paiement confirme", "s06.approve": "Approuver", "s06.reject": "Rejeter", "s06.settle": "Regler le remboursement",
+ "s06.settleBody": "Le reglement enregistre le decaissement et une ecriture comptable. Le solde de la facture est rouvert.", "s06.settlementRef": "Reference du decaissement", "s06.list": "Remboursements",
+ "s06.note": "L'approbateur doit differer du demandeur.", "s06.decisionNote": "Note de decision (facultatif)",
+ "s07.title": "Caisses", "s07.open": "Ouvrir la caisse", "s07.float": "Fonds de caisse initial", "s07.close": "Cloturer la caisse rapprochee", "s07.counted": "Especes comptees", "s07.expected": "Especes attendues",
+ "s07.variance": "Ecart", "s07.varianceReason": "Motif de l'ecart", "s07.closeBody": "Cloturer cette caisse sur la base des especes comptees ? La personne qui cloture doit differer du caissier.", "s07.cashier": "Caissier",
+ "setup.title": "Parametrage de l'etablissement (maker-checker)", "setup.kind": "Configuration", "setup.create": "Creer un brouillon", "setup.approve": "Approuver", "setup.retire": "Retirer",
+ "setup.empty": "Rien n'est configure. L'etablissement doit creer et faire approuver des entrees par une autre personne avant que la facturation fonctionne.",
+ "setup.note": "Les entrees sont creees en brouillon par une personne et approuvees par une autre. Rien n'est pre-rempli.",
+ "kind.currencies": "Devises", "kind.ledger-accounts": "Comptes comptables", "kind.system-accounts": "Comptes d'imputation", "kind.tax-rates": "Taux de taxe",
+ "kind.charge-codes": "Codes de prestation", "kind.tariff-prices": "Prix du tarif", "kind.tender-types": "Modes de paiement",
+ "status.DRAFT": "Brouillon", "status.CALCULATED": "Calculee", "status.OPEN": "Ouvert", "status.ACTIVE": "Actif", "status.POSTED": "Comptabilisee", "status.INVOICED": "Facturee",
+ "status.ISSUED": "Emise", "status.SETTLED": "Reglee", "status.CONFIRMED": "Confirme", "status.APPROVED": "Approuve", "status.INITIATED": "Initie",
+ "status.UNKNOWN_PENDING_LOOKUP": "Inconnu, verification en attente", "status.REQUESTED": "Demande", "status.REVERSED": "Annulee", "status.CANCELLED": "Annulee",
+ "status.FAILED": "Echoue", "status.REJECTED": "Rejete", "status.RETIRED": "Retire", "status.CLOSED": "Ferme", "status.UPHELD": "Accepte", "status.WITHDRAWN": "Retire"
+};
+export type Key = keyof typeof en;
+export const dictionaries: Record<Lang, Record<string, string>> = { en, fr };
+export function translate(lang: Lang, key: Key | string, vars?: Record<string, string | number>): string {
+ const raw = dictionaries[lang][key] ?? dictionaries.en[key] ?? key;
+ return raw.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k] ?? ""));
+}
+export function detectLang(stored: string | null, nav: string | undefined): Lang {
+ if (stored === "fr" || stored === "en") return stored;
+ return (nav ?? "").toLowerCase().startsWith("fr") ? "fr" : "en";
+}
+/** Config form definitions: nothing is pre-filled; the facility supplies every value. */
+export type FieldDef = { name: string; label: { en: string; fr: string }; type: "text" | "int" | "minor" | "bool" | "select" | "instant"; options?: string[]; optional?: boolean };
+export const CONFIG_FIELDS: Record<string, FieldDef[]> = {
+ "currencies": [
+  { name: "code", label: { en: "Currency code (3 letters)", fr: "Code de devise (3 lettres)" }, type: "text" },
+  { name: "minorDigits", label: { en: "Minor unit digits (0-4)", fr: "Decimales de l'unite (0-4)" }, type: "int" }],
+ "ledger-accounts": [
+  { name: "code", label: { en: "Account code", fr: "Code du compte" }, type: "text" },
+  { name: "name", label: { en: "Name", fr: "Nom" }, type: "text" },
+  { name: "accountType", label: { en: "Type", fr: "Type" }, type: "select", options: ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"] },
+  { name: "normalSide", label: { en: "Normal side", fr: "Sens normal" }, type: "select", options: ["DEBIT", "CREDIT"] }],
+ "system-accounts": [
+  { name: "role", label: { en: "Posting role", fr: "Role d'imputation" }, type: "select", options: ["PATIENT_RECEIVABLE", "PAYER_RECEIVABLE", "PAYER_SETTLEMENT_CLEARING", "TAX_PAYABLE"] },
+  { name: "accountCode", label: { en: "Ledger account code", fr: "Code du compte comptable" }, type: "text" }],
+ "tax-rates": [
+  { name: "code", label: { en: "Tax code", fr: "Code de taxe" }, type: "text" },
+  { name: "rateBp", label: { en: "Rate in basis points (100 = 1%)", fr: "Taux en points de base (100 = 1 %)" }, type: "int" },
+  { name: "basisRef", label: { en: "Legal or policy basis reference", fr: "Reference de la base legale ou de politique" }, type: "text" }],
+ "charge-codes": [
+  { name: "code", label: { en: "Charge code", fr: "Code de prestation" }, type: "text" },
+  { name: "description", label: { en: "Description", fr: "Description" }, type: "text" },
+  { name: "currency", label: { en: "Currency", fr: "Devise" }, type: "text" },
+  { name: "taxCode", label: { en: "Tax code (optional)", fr: "Code de taxe (facultatif)" }, type: "text", optional: true },
+  { name: "revenueAccountCode", label: { en: "Revenue ledger account", fr: "Compte de produits" }, type: "text" }],
+ "tariff-prices": [
+  { name: "chargeCode", label: { en: "Charge code", fr: "Code de prestation" }, type: "text" },
+  { name: "currency", label: { en: "Currency", fr: "Devise" }, type: "text" },
+  { name: "unitPriceMinor", label: { en: "Unit price (minor units)", fr: "Prix unitaire (plus petite unite)" }, type: "minor" },
+  { name: "effectiveFrom", label: { en: "Effective from (ISO instant, e.g. 2026-01-01T00:00:00Z)", fr: "En vigueur a partir du (instant ISO)" }, type: "instant" },
+  { name: "effectiveUntil", label: { en: "Effective until (optional)", fr: "En vigueur jusqu'au (facultatif)" }, type: "instant", optional: true },
+  { name: "basisRef", label: { en: "Approved tariff reference", fr: "Reference du tarif approuve" }, type: "text" }],
+ "tender-types": [
+  { name: "code", label: { en: "Tender code", fr: "Code du mode de paiement" }, type: "text" },
+  { name: "kind", label: { en: "Kind", fr: "Nature" }, type: "select", options: ["CASH", "CARD", "MOBILE_MONEY", "BANK_TRANSFER", "OTHER"] },
+  { name: "requiresGateway", label: { en: "Needs a payment provider", fr: "Necessite un prestataire de paiement" }, type: "bool", optional: true },
+  { name: "ledgerAccountCode", label: { en: "Receiving ledger account", fr: "Compte comptable de reception" }, type: "text" }]
+};
+/** Builds a typed request body from form strings; returns an error code instead of guessing. */
+export function buildConfigBody(kind: string, values: Record<string, string>): { ok: true; body: Record<string, unknown> } | { ok: false; field: string } {
+ const body: Record<string, unknown> = {};
+ for (const f of CONFIG_FIELDS[kind] ?? []) {
+  const v = (values[f.name] ?? "").trim();
+  if (v === "") { if (f.optional) continue; return { ok: false, field: f.name }; }
+  if (f.type === "int" || f.type === "minor") { if (!/^\d{1,15}$/.test(v)) return { ok: false, field: f.name }; body[f.name] = Number(v); }
+  else if (f.type === "bool") body[f.name] = v === "true";
+  else if (f.type === "instant") { if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(v)) return { ok: false, field: f.name }; body[f.name] = v; }
+  else body[f.name] = v;
+ }
+ return { ok: true, body };
+}

@@ -1,0 +1,25 @@
+// M19 money helpers. Amounts are integers in MINOR units end to end; these functions never use floating point.
+export function formatMinor(minor: number | string | bigint, digits: number, currency = "", lang: "en" | "fr" = "en"): string {
+ const neg = String(minor).startsWith("-");
+ const abs = String(minor).replace("-", "");
+ const d = Math.max(0, Math.min(4, Math.trunc(digits)));
+ const padded = abs.padStart(d + 1, "0");
+ const whole = padded.slice(0, padded.length - d).replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? " " : ",");
+ const frac = d > 0 ? padded.slice(padded.length - d) : "";
+ const sep = lang === "fr" ? "," : ".";
+ return (neg ? "-" : "") + whole + (frac ? sep + frac : "") + (currency ? " " + currency : "");
+}
+/** Parses a user-typed major-unit amount ("12.50") into minor units; returns null for anything ambiguous. */
+export function parseMajor(input: string, digits: number): number | null {
+ const s = input.trim().replace(",", ".");
+ const d = Math.max(0, Math.min(4, Math.trunc(digits)));
+ if (!new RegExp("^\\d{1,12}(\\.\\d{1,4})?$").test(s)) return null;
+ const [w, f = ""] = s.split(".");
+ if (f.length > d) return null;
+ const minor = Number(w + f.padEnd(d, "0"));
+ return Number.isSafeInteger(minor) ? minor : null;
+}
+export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info"> = {
+ DRAFT: "info", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
+ INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", REVERSED: "bad", CANCELLED: "bad", FAILED: "bad", REJECTED: "bad", RETIRED: "bad", CLOSED: "info"
+};

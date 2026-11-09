@@ -23,7 +23,7 @@ import static org.synqoria.portal.Rules.*;
 public class PortalStore {
  public record Reply(int status,Object body){}
  private static final Set<String> TABLES=Set.of("config_values","accounts","proxy_grants",
-  "result_releases","correction_requests");
+  "result_releases","correction_requests","appointment_requests","message_threads","patient_preferences");
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;
@@ -73,16 +73,16 @@ public class PortalStore {
    return result;
   });
  }
- private Map<String,Object> row(String table,Actor actor,UUID id){
+ Map<String,Object> row(String table,Actor actor,UUID id){
   if(!TABLES.contains(table))throw new IllegalArgumentException("table");
   try{return jdbc.queryForMap("SELECT * FROM synqoria_portal."+table+
     " WHERE cell_id=? AND facility_id=? AND id=? FOR UPDATE",actor.cell(),actor.facility(),id);
   }catch(EmptyResultDataAccessException e){throw new Problem("not_found");}
  }
- private static void version(Map<String,Object> item,long expected){
+ static void version(Map<String,Object> item,long expected){
   if(((Number)item.get("version")).longValue()!=expected)throw new Problem("stale_version");
  }
- private Map<String,Object> result(String table,Actor actor,UUID id){
+ Map<String,Object> result(String table,Actor actor,UUID id){
   var row=row(table,actor,id);
   Map<String,Object> out=new LinkedHashMap<>();
   out.put("id",id.toString());
@@ -90,7 +90,7 @@ public class PortalStore {
   out.put("version",((Number)row.get("version")).longValue());
   return out;
  }
- private void event(Actor actor,UUID key,String type,UUID id,String action,long version){
+ void event(Actor actor,UUID key,String type,UUID id,String action,long version){
   UUID eventId=UUID.randomUUID();
   String payload=encode(Map.of("aggregateId",id.toString(),"action",action,"version",version));
   String digest=sha(type+"|"+id+"|"+action+"|"+version+"|"+actor.id()+"|"+key);
@@ -101,7 +101,7 @@ public class PortalStore {
    "VALUES(?,?,?,?,?,?::jsonb)",eventId,actor.cell(),actor.facility(),id,"m18."+type+"."+action,payload);
  }
  /** Applies a guarded transition: version check, then SET clause, then audit+outbox, one transaction. */
- private Reply step(Actor actor,UUID key,String table,String type,UUID id,long expected,String action,
+ Reply step(Actor actor,UUID key,String table,String type,UUID id,long expected,String action,
                     String set,Object... args){
   var current=row(table,actor,id);
   version(current,expected);
@@ -112,7 +112,7 @@ public class PortalStore {
   event(actor,key,type,id,action,expected+1);
   return new Reply(200,result(table,actor,id));
  }
- private Reply stepNoUpdatedAt(Actor actor,UUID key,String table,String type,UUID id,long expected,
+ Reply stepNoUpdatedAt(Actor actor,UUID key,String table,String type,UUID id,long expected,
                                String action,String set,Object... args){
   var current=row(table,actor,id);
   version(current,expected);
@@ -123,7 +123,7 @@ public class PortalStore {
   event(actor,key,type,id,action,expected+1);
   return new Reply(200,result(table,actor,id));
  }
- private static Timestamp ts(Instant i){return Timestamp.from(i);}
+ static Timestamp ts(Instant i){return Timestamp.from(i);}
 
  // ---- configuration (ships empty; no relationship type or scope exists until an operator adds it)
  public Reply configure(Actor actor,UUID key,ConfigValue c){
@@ -145,7 +145,7 @@ public class PortalStore {
    return step(actor,key,"config_values","config",id,v,c.active()?"ACTIVATE":"DEACTIVATE","active=?",c.active());
   });
  }
- private boolean configured(Actor actor,String kind,String code){
+ boolean configured(Actor actor,String kind,String code){
   Long n=jdbc.queryForObject("SELECT count(*) FROM synqoria_portal.config_values WHERE cell_id=? AND facility_id=? "+
    "AND kind=? AND code=? AND active",Long.class,actor.cell(),actor.facility(),kind,code);
   return n!=null&&n==1;
@@ -361,7 +361,7 @@ public class PortalStore {
    return out;
   });
  }
- private String decide(Actor actor,UUID acting,UUID subject,String scope,String resourceRef){
+ String decide(Actor actor,UUID acting,UUID subject,String scope,String resourceRef){
   var accounts=jdbc.queryForList("SELECT subject_ref,status FROM synqoria_portal.accounts "+
    "WHERE cell_id=? AND facility_id=? AND id=?",actor.cell(),actor.facility(),acting);
   if(accounts.isEmpty())return "ACCOUNT_NOT_FOUND";

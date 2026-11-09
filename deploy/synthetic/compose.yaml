@@ -188,7 +188,7 @@ services:
 
   nutrition-core:
     <<: [*spring, *gated]
-    build: { context: ../../services/nutrition-core }
+    build: { context: ../../services, dockerfile: nutrition-core/Dockerfile }
     image: synqoria-synthetic/nutrition-core
     environment:
       SYNQORIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
@@ -280,7 +280,7 @@ services:
 
   referrals-core:
     <<: *spring
-    build: { context: ../../services/referrals-core }
+    build: { context: ../../services, dockerfile: referrals-core/Dockerfile }
     image: synqoria-synthetic/referrals-core
     environment:
       SYNQORIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test

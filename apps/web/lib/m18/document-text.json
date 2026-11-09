@@ -1,0 +1,9 @@
+{
+ "_comment": "Facility-approved wording for DOC-M18 renderers. Ships EMPTY: nothing is shown until a facility configures and approves text. Never place patient data here.",
+ "DOC-M18-01": {"introEn": "", "introFr": "", "footerEn": "", "footerFr": ""},
+ "DOC-M18-02": {"introEn": "", "introFr": "", "footerEn": "", "footerFr": ""},
+ "DOC-M18-03": {"introEn": "", "introFr": "", "footerEn": "", "footerFr": ""},
+ "DOC-M18-04": {"introEn": "", "introFr": "", "footerEn": "", "footerFr": ""},
+ "DOC-M18-05": {"introEn": "", "introFr": "", "footerEn": "", "footerFr": ""},
+ "DOC-M18-06": {"introEn": "", "introFr": "", "footerEn": "", "footerFr": ""}
+}

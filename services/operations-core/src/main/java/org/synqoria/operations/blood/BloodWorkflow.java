@@ -1,0 +1,42 @@
+package org.synqoria.operations.blood;
+
+import java.util.EnumSet;
+import java.util.Set;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+
+/** M15 canonical lifecycle: received -> screened -> available -> reserved -> issued -> administered / returned / discarded. Pure, no I/O. */
+public final class BloodWorkflow {
+ private BloodWorkflow(){}
+ public enum State { RECEIVED, QUARANTINED, AVAILABLE, RESERVED, ISSUED, ADMINISTERED, RETURNED, DISCARDED }
+ public enum Action {
+  RECORD_SCREENING("m15:intake",EnumSet.of(State.RECEIVED)),
+  SCREEN_REVIEW("m15:screen_review",EnumSet.of(State.RECEIVED)),
+  QUARANTINE("m15:screen_review",EnumSet.of(State.RECEIVED,State.AVAILABLE)),
+  DISCARD("m15:discard",EnumSet.of(State.RECEIVED,State.QUARANTINED,State.AVAILABLE,State.RETURNED)),
+  RESERVE("m15:reserve",EnumSet.of(State.AVAILABLE)),
+  RELEASE_RESERVATION("m15:reserve",EnumSet.of(State.RESERVED)),
+  ISSUE("m15:issue",EnumSet.of(State.RESERVED)),
+  RETURN("m15:return",EnumSet.of(State.ISSUED)),
+  RETURN_REVIEW("m15:return_review",EnumSet.of(State.RETURNED)),
+  BEDSIDE_CHECK("m15:bedside_verify",EnumSet.of(State.ISSUED)),
+  ADMINISTER("m15:administer",EnumSet.of(State.ISSUED)),
+  RECORD_OBSERVATION("m15:monitor",EnumSet.of(State.ADMINISTERED)),
+  REPORT_REACTION("m15:monitor",EnumSet.of(State.ADMINISTERED)),
+  REVIEW_REACTION("m15:reaction_review",EnumSet.of(State.ADMINISTERED)),
+  COMPLETE_TRANSFUSION("m15:monitor",EnumSet.of(State.ADMINISTERED));
+  public final String permission; public final Set<State> from;
+  Action(String permission,Set<State> from){this.permission=permission;this.from=from;}
+ }
+ /** Throws for wrong permission, stale version or an action invalid from the current state. */
+ public static void authorize(Action action,State current,long actualVersion,long expectedVersion,OperationWorkflow.Actor actor){
+  actor.require(action.permission);
+  if(actualVersion!=expectedVersion)throw new WorkflowViolation("stale_version");
+  if(!action.from.contains(current))throw new WorkflowViolation("invalid_state_transition");
+ }
+ public static boolean terminal(State s){return s==State.DISCARDED;}
+ public static Set<String> permissions(){
+  return Set.of("m15:read","m15:intake","m15:screen_review","m15:discard","m15:reserve","m15:issue","m15:custody_receive",
+   "m15:return","m15:return_review","m15:bedside_verify","m15:administer","m15:monitor","m15:reaction_review","m15:audit");
+ }
+}

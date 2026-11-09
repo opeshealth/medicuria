@@ -22,6 +22,8 @@ import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
 import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbench";
+import {M14Workbench} from "../../../../components/m14/M14Workbench";
+import type {ScreenId as M14ScreenId} from "../../../../lib/m14/m14";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
@@ -116,6 +118,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
  // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
  if(screenId==="M18-S07")return <ProxyAccessWorkbench/>;
+ // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
+ if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
