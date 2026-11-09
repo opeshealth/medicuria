@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:39:51+00:00",
-  "mainShaInspected": "3e45f760d6932a6542853560af88215d8242a03c",
+  "generatedAtUtc": "2026-11-09T02:40:31+00:00",
+  "mainShaInspected": "34d37f114ce8c7f841a038f14c8b748f87db00a2",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 25
+    "openPrs": 23
   },
   "activeWork": {
     "claude": {
@@ -275,14 +275,6 @@
       "draft": false
     },
     {
-      "number": 292,
-      "title": "Mount M18-S07 proxy access workbench (Refs #175)",
-      "head": "7eb3b3c4c1918edd490ee27e79af1b02cb1708d5",
-      "branch": "work/claude3-shared-pass2-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 293,
       "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
       "head": "416161f1c9586ad37522afb8700ea14bba6dfad0",
@@ -304,14 +296,6 @@
       "head": "0d140e761bdcc8e8f377ff9c671fc43c62062bf1",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 310,
-      "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
-      "head": "fed67a3862442281b519a32c525c048a102bb25d",
-      "branch": "work/claude3-m38-native-adapters-2026-11-08",
-      "base": "main",
       "draft": false
     },
     {
@@ -1002,7 +986,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 60,
+      "codeSignals": 62,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",
