@@ -1,6 +1,7 @@
 """Tests for tools/certification (traceability, SBOM, dependency audit). Run: python -m unittest tests.certification.test_certification_tools -v
 Negative tests prove the generator FAILS on dishonest registers."""
 import copy, importlib.util, json, tempfile, unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -94,7 +95,8 @@ class Audit(unittest.TestCase):
             r = json.loads((Path(d) / "dependency-audit.json").read_text())
             self.assertTrue(any(f["category"] == "vuln-coverage" and "NOT a vulnerability database" in f["message"] for f in r["findings"]))
             A.F.clear()
-            self.assertEqual(A.main(["--out", d, "--fail-on", "medium"]), 1)  # known unpinned actions / maven lock findings exist
+            with mock.patch.object(A, "workflow_checks", lambda: A.add("medium", "actions-pin", "fixture", "injected finding")):
+                self.assertEqual(A.main(["--out", d, "--fail-on", "medium"]), 1)  # a medium finding must fail the medium threshold
             A.F.clear()
 
 
