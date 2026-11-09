@@ -208,7 +208,7 @@ export type Indicator = "NO_IDENTITY" | "UNAVAILABLE" | "LOCKED" | "READY" | "SY
 export type QueueRow = { seq: number; operationType: string; recordType: string; recordTag: string; idempotencyRef: string; state: string; code: string | null; attempts: number; createdLocalAt: string; expiresAt: string };
 export type OfflineView = {
  indicator: Indicator; reason: string | null; unlocked: boolean;
- counts: { queued: number; submitted: number; applied: number; duplicate: number; conflicted: number; denied: number; expired: number } | null;
+ counts: { queued: number; submitted: number; pendingDomain: number; applied: number; duplicate: number; conflicted: number; denied: number; expired: number } | null;
  lastSyncAt: number | null; referenceAt: number | null; rows: QueueRow[]; operations: { operationType: string; recordType: string; maxQueueAgeMinutes: number }[];
 };
 const emptyView = (indicator: Indicator, reason: string | null): OfflineView => ({ indicator, reason, unlocked: false, counts: null, lastSyncAt: null, referenceAt: null, rows: [], operations: [] });
@@ -441,7 +441,7 @@ export class MobileOfflineDevice {
   let entries: QueueEntry[] = [];
   try { entries = await b.queue.list(); } catch { return emptyView("SUSPENDED", "store_unreadable"); }
   const n = (s: string) => entries.filter(e => e.state === s).length;
-  const counts = { queued: n("QUEUED"), submitted: n("SUBMITTED"), applied: n("APPLIED"), duplicate: n("DUPLICATE"), conflicted: n("CONFLICTED"), denied: n("DENIED"), expired: n("EXPIRED") };
+  const counts = { queued: n("QUEUED"), submitted: n("SUBMITTED"), pendingDomain: n("PENDING_DOMAIN"), applied: n("APPLIED"), duplicate: n("DUPLICATE"), conflicted: n("CONFLICTED"), denied: n("DENIED"), expired: n("EXPIRED") };
   let lastSyncAt: number | null = null;
   try { const v = await b.enc.get(LAST_SYNC); lastSyncAt = v ? Number(v) : null; } catch { /* indicator only */ }
   let indicator: Indicator = "READY", reason: string | null = sus;

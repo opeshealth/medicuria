@@ -15,6 +15,7 @@ const PERMS = {
  checker: ["m38:contract_approve", "m38:sync_read"],
  nurse: ["m38:sync_submit", "m38:sync_read"],
  resolver: ["m38:conflict_resolve", "m38:sync_read"],
+ domain: ["m38:domain_confirm", "m38:sync_read"],
  enroller: ["m38:device_manage", "m38:sync_read"]   // the independent second person who presents the one-time enrolment code
 };
 const ids = {maker: randomUUID(), checker: randomUUID(), enroller: randomUUID(), nurse: randomUUID(), nurse2: randomUUID(), resolver: randomUUID(), otherNurse: randomUUID()};
@@ -76,13 +77,19 @@ T("end to end: contracts, heads and cursor are read from the real service; a cha
  assert.ok(c.cache.contract("note.add") && c.cache.contract("meds.give").requiresSafetyGate);
  const r = await c.engine.submit(cmd("e2e-1")); assert.ok(r.ok, JSON.stringify(r));
  const rep = await c.engine.drain();
- assert.equal(rep.applied, 1);
+ assert.equal(rep.pendingDomain, 1); assert.equal(rep.applied, 0, "acceptance is not saved centrally");
  assert.equal(await headVersion("e2e-1"), 2);
  const cur = await c.transport.cursor(dev.id);
  assert.ok(cur.ok && cur.data.cursor >= 1 && cur.data.status === "ACTIVE");
  const e = (await c.queue.list())[0];
- assert.equal(e.state, "APPLIED"); assert.equal(e.command, null);
- assert.equal((await ok(rig.api(maker(), "GET", "/reconciliations"))).items.filter(x => x.outcome === "APPLIED").length >= 1, true);
+ assert.equal(e.state, "PENDING_DOMAIN"); assert.equal(e.command, null);
+ assert.equal((await ok(rig.api(maker(), "GET", "/reconciliations"))).items.filter(x => x.outcome === "APPLIED").length, 0, "no terminal outcome before the domain confirms");
+ const row = (await ok(rig.api(maker(), "GET", `/commands?deviceId=${dev.id}`))).items.find(x => x.clientCommandId === e.commandId);
+ const owner = (await ok(rig.api(maker(), "GET", "/contracts"))).find(k => k.operationType === row.operationType && k.recordType === row.recordType).ownerDomain;
+ await ok(rig.api(tok("domain", PERMS.domain), "POST", `/commands/${row.id}/domain-confirmation`, {expectedVersion: row.version, ownerDomain: owner, outcome: "APPLIED", domainRef: "live-doc-1", reasonCode: null}));
+ await c.engine.drain();
+ assert.equal((await c.queue.list())[0].state, "APPLIED");
+ assert.equal((await ok(rig.api(maker(), "GET", "/reconciliations"))).items.filter(x => x.outcome === "APPLIED").length, 1);
 });
 
 T("crash after the real server applied the batch: the identical batch is resent and the record advances only once", async () => {
@@ -94,7 +101,7 @@ T("crash after the real server applied the batch: the identical batch is resent 
  assert.equal(first.status, "RETRY_LATER");
  assert.equal(await headVersion("crash-1"), 2, "the server did apply it");
  const second = await c.engine.syncOnce();
- assert.equal(second.applied, 1);
+ assert.equal(second.pendingDomain, 1);
  assert.equal(await headVersion("crash-1"), 2, "and the replay did not apply it again");
 });
 
@@ -181,7 +188,7 @@ T("two devices racing on the same base: exactly one is applied, the other become
  const a = await ready("nurse", d1), b = await ready("nurse2", d2, {token: () => tok("nurse2", PERMS.nurse)});
  await a.engine.submit(cmd("race-1")); await b.engine.submit(cmd("race-1"));
  const [x, y] = await Promise.all([a.engine.drain(), b.engine.drain()]);
- assert.equal(x.applied + y.applied, 1); assert.equal(x.conflicted + y.conflicted, 1);
+ assert.equal(x.pendingDomain + y.pendingDomain, 1); assert.equal(x.conflicted + y.conflicted, 1);
  assert.equal(await headVersion("race-1"), 2);
 });
 

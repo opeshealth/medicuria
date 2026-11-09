@@ -119,7 +119,7 @@ export default function DevicePanel(){
    <ActionButton label={t("dv.lock")} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={lock}/>
    <ActionButton label={t("dv.export")} tone="secondary" busy={busy} reason={noDevice??(unlocked?null:t("dv.locked"))} onClick={exportMeta}/>
   </div>
-  {report&&<p role="status">{t("dv.report",{sent:report.sent,applied:report.applied,duplicate:report.duplicate,conflicted:report.conflicted,denied:report.denied,expired:report.expired,requeued:report.requeued})}{report.delayMs?` ${t("dv.retry",{s:Math.ceil(report.delayMs/1000)})}`:""}</p>}
+  {report&&<p role="status">{t("dv.report",{sent:report.sent,pendingDomain:report.pendingDomain,applied:report.applied,duplicate:report.duplicate,conflicted:report.conflicted,denied:report.denied,expired:report.expired,requeued:report.requeued})}{report.delayMs?` ${t("dv.retry",{s:Math.ceil(report.delayMs/1000)})}`:""}</p>}
   <h3>{t("dv.enroll")}</h3>
   <p className={styles.hint}>{t("dv.enrollNote")}</p>
   <div className={styles.formGrid}>

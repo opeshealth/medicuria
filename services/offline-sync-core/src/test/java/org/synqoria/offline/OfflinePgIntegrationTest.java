@@ -42,7 +42,7 @@ class OfflinePgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m38_offline_sync.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m38_device_lifecycle.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m38_device_enrollment_verification.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_offline_runtime","UTC");
@@ -99,7 +99,7 @@ class OfflinePgIntegrationTest {
   baseline();UUID h=head("n1",ownerA);UUID dev=device(nurse);
   CommandIn c=cmd("note.add","n1",1,1);
   Reply r=ok(submit(nurse,dev,c));
-  assertEquals("APPLIED",status(r,0));assertEquals(2L,((Number)results(r).get(0).get("appliedVersion")).longValue());
+  assertEquals(PENDING,status(r,0));assertNull(results(r).get(0).get("appliedVersion"),"no applied version before the domain confirms");
   Reply again=ok(submit(nurse,dev,c));            // different batch key, same command id: a duplicate message
   assertEquals("DUPLICATE",status(again,0));
   assertEquals(2L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE id=?",h));
@@ -113,7 +113,7 @@ class OfflinePgIntegrationTest {
   baseline();UUID h=head("n1",ownerA);UUID dev=device(nurse);
   UUID key=k();BatchRequest b=new BatchRequest(dev,List.of(cmd("note.add","n1",1,1)));
   Reply a=sync.submitBatch(nurse,key,b),c=sync.submitBatch(nurse,key,b);
-  assertEquals(a.status(),c.status());assertEquals(results(a).get(0).get("commandId"),results(c).get(0).get("commandId"));assertEquals("APPLIED",status(c,0));
+  assertEquals(a.status(),c.status());assertEquals(results(a).get(0).get("commandId"),results(c).get(0).get("commandId"));assertEquals(PENDING,status(c,0));
   assertEquals(((Number)body(a).get("cursor")).longValue(),((Number)body(c).get("cursor")).longValue());assertEquals(body(a).get("serverTime"),body(c).get("serverTime"));
   assertEquals(2L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE id=?",h));
   assertEquals("idempotency_collision",code(()->sync.submitBatch(nurse,key,new BatchRequest(dev,List.of(cmd("note.add","n1",2,1))))));
@@ -124,7 +124,7 @@ class OfflinePgIntegrationTest {
   Reply sent=sync.submitBatch(nurse,key,new BatchRequest(dev,List.of(c)));           // the device never saw this reply
   @SuppressWarnings("unchecked") Map<String,Object> rec=(Map<String,Object>)sync.batchReceipt(nurse,key).get("receipt");
   assertEquals(((Number)body(sent).get("cursor")).longValue(),((Number)rec.get("cursor")).longValue());
-  assertEquals("APPLIED",((Map<?,?>)((List<?>)rec.get("results")).get(0)).get("status"));
+  assertEquals(PENDING,((Map<?,?>)((List<?>)rec.get("results")).get(0)).get("status"));
   assertEquals("not_found",code(()->sync.batchReceipt(nurse,UUID.randomUUID())));
   assertEquals("not_found",code(()->sync.batchReceipt(nurse2,key)),"another actor cannot read this receipt");
   assertEquals("permission_denied",code(()->sync.batchReceipt(new Actor(nurse.id(),cell,facility,Set.of(Perm.SYNC_READ)),key)));
@@ -136,7 +136,7 @@ class OfflinePgIntegrationTest {
   assertEquals("invalid_batch",code(()->sync.submitBatch(nurse,k(),new BatchRequest(dev,over))));
   assertEquals("invalid_batch",code(()->sync.submitBatch(nurse,k(),new BatchRequest(dev,List.of()))));
   Reply r=ok(submit(nurse,dev,cmd("note.add","n1",1,1),cmd("note.add","n1",2,1)));
-  assertEquals(List.of("APPLIED","APPLIED"),List.of(status(r,0),status(r,1)));
+  assertEquals(List.of(PENDING,PENDING),List.of(status(r,0),status(r,1)));
   long cursor=((Number)body(r).get("cursor")).longValue();
   assertEquals(cursor,((Number)sync.cursor(nurse,dev).get("cursor")).longValue());
   assertTrue(cursor>=2);
@@ -194,7 +194,7 @@ class OfflinePgIntegrationTest {
   ok(sync.publishRevision(maker,k(),h,new RevisionRequest(1,"b".repeat(64),List.of("allergy_note"))));
   CommandIn disjoint=new CommandIn(UUID.randomUUID(),++seq,"note.merge","note","m1",1,1,List.of("comment"),Map.of("c","x"),clock.instant().minusSeconds(60),clock.instant().plusSeconds(600));
   Reply r=ok(submit(nurse,dev,disjoint));
-  assertEquals("APPLIED",status(r,0));assertEquals("applied_merged",codeOf(r,0));
+  assertEquals(PENDING,status(r,0));assertEquals("accepted_pending_domain_merged",codeOf(r,0));
   CommandIn overlap=new CommandIn(UUID.randomUUID(),++seq,"note.merge","note","m1",1,1,List.of("allergy_note"),Map.of("c","y"),clock.instant().minusSeconds(60),clock.instant().plusSeconds(600));
   Reply o=ok(submit(nurse,dev,overlap));
   assertEquals("CONFLICT",status(o,0));assertEquals("incompatible_changes",codeOf(o,0));
@@ -257,7 +257,7 @@ class OfflinePgIntegrationTest {
   assertEquals(1L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE record_key='n1'"));
   // a writer that has learned the new epoch can write
   Reply moved=ok(submit(nurse,dev,cmd("note.add","n1",1,2)));
-  assertEquals("APPLIED",status(moved,0));
+  assertEquals(PENDING,status(moved,0));
   assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.reconciliations WHERE outcome='OWNERSHIP_TRANSFERRED'"));
  }
  @Test void transferGuardsEvidenceIndependenceAndSingleOpenTransfer(){
@@ -289,6 +289,91 @@ class OfflinePgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.record_heads SET ownership_epoch=1,owner_ref=? WHERE id=?",ownerA,h));
  }
 
+ // ------------------------------------------------------------------ domain confirmation: acceptance is not saving
+ static final String PENDING="ACCEPTED_PENDING_DOMAIN";
+ Actor domainActor(){return actor(cell,facility,Perm.DOMAIN_CONFIRM,Perm.SYNC_READ);}
+ Map<String,Object> commandRow(){return db.scoped(maker,()->db.one(SyncService.CMD+" ORDER BY c.received_at DESC LIMIT 1"));}
+ @Test void aCommandIsNotAppliedUntilTheOwningDomainConfirmsIt(){
+  baseline();head("n1",ownerA);UUID dev=device(nurse);
+  CommandIn c=cmd("note.add","n1",1,1,"text");
+  assertEquals(PENDING,status(ok(submit(nurse,dev,c)),0));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_offline.commands WHERE status='APPLIED'"),"acceptance must not be recorded as applied");
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_offline.reconciliations"),"acceptance is not a terminal outcome");
+  Map<String,Object> row=commandRow();UUID rid=id(row);long v=ver(row);
+  assertEquals(2L,((Number)row.get("acceptedVersion")).longValue());assertNull(row.get("appliedVersion"));
+  Map<?,?> dup=results(ok(submit(nurse,dev,c))).get(0);
+  assertEquals(PENDING,dup.get("originalStatus"));assertEquals("accepted_pending_domain",dup.get("code"));assertNull(dup.get("appliedVersion"));
+
+  Actor domain=domainActor();
+  DomainConfirmation good=new DomainConfirmation(v,"documentation","APPLIED","doc-rev-77",null);
+  assertEquals("permission_denied",code(()->sync.confirmDomain(nurse,k(),rid,good)));
+  assertEquals("confirmer_must_be_independent",code(()->sync.confirmDomain(new Actor(nurse.id(),cell,facility,Set.of(Perm.DOMAIN_CONFIRM)),k(),rid,good)));
+  assertEquals("domain_mismatch",code(()->sync.confirmDomain(domain,k(),rid,new DomainConfirmation(v,"pharmacy","APPLIED","x-1",null))));
+  assertEquals("evidence_required",code(()->sync.confirmDomain(domain,k(),rid,new DomainConfirmation(v,"documentation","APPLIED"," ",null))));
+  assertEquals("invalid_confirmation",code(()->sync.confirmDomain(domain,k(),rid,new DomainConfirmation(v,"documentation","MAYBE","x-1",null))));
+  assertEquals("stale_version",code(()->sync.confirmDomain(domain,k(),rid,new DomainConfirmation(v+5,"documentation","APPLIED","x-1",null))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.commands SET status='APPLIED',applied_version=2 WHERE id=?",rid),"APPLIED needs domain evidence");
+
+  UUID key=k();
+  Map<String,Object> done=body(ok(sync.confirmDomain(domain,key,rid,good)));
+  assertEquals("APPLIED",done.get("status"));assertEquals("applied",done.get("outcomeCode"));assertEquals(2L,((Number)done.get("appliedVersion")).longValue());assertEquals("doc-rev-77",done.get("domainRef"));
+  assertEquals(done.get("status"),body(sync.confirmDomain(domain,key,rid,good)).get("status"),"replay returns the stored reply");
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.reconciliations WHERE outcome='APPLIED' AND command_row=?",rid));
+  assertEquals(2L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE record_key='n1'"),"confirmation does not move the head again");
+  assertEquals("invalid_transition",code(()->sync.confirmDomain(domain,k(),rid,new DomainConfirmation(ver(done),"documentation","REJECTED","x-2","LATE"))));
+  assertEquals("APPLIED",results(ok(submit(nurse,dev,c))).get(0).get("originalStatus"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_offline.commands SET domain_ref='other' WHERE id=?",rid),"domain evidence is write-once");
+  assertEquals("not_found",code(()->sync.confirmDomain(actor(UUID.randomUUID(),UUID.randomUUID(),Perm.DOMAIN_CONFIRM),k(),rid,good)),"foreign scope sees nothing");
+ }
+ @Test void aDomainRefusalIsRejectedAndCompensatesTheReservedHeadVersion(){
+  baseline();UUID h=head("n1",ownerA);UUID dev=device(nurse);
+  ok(submit(nurse,dev,cmd("note.add","n1",1,1,"text")));
+  Map<String,Object> row=commandRow();Actor domain=domainActor();
+  assertEquals("reason_required",code(()->sync.confirmDomain(domain,k(),id(row),new DomainConfirmation(ver(row),"documentation","REJECTED","doc-9",null))));
+  Map<String,Object> done=body(ok(sync.confirmDomain(domain,k(),id(row),new DomainConfirmation(ver(row),"documentation","REJECTED","doc-9","PATIENT_MERGED"))));
+  assertEquals("REJECTED",done.get("status"));assertEquals("domain_rejected",done.get("outcomeCode"));assertNull(done.get("appliedVersion"));
+  assertEquals(3L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE id=?",h));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.record_revisions WHERE head_id=? AND head_version=3 AND source='DOMAIN' AND changed_fields='{text}'",h));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.reconciliations WHERE outcome='REJECTED' AND evidence->>'reasonCode'='PATIENT_MERGED'"));
+  assertEquals("CONFLICT",status(ok(submit(nurse,dev,cmd("note.add","n1",2,1,"text"))),0),"a writer based on the refused version must not pass silently");
+ }
+ @Test void migrationMovesRecordedAppliedRowsBackToPending()throws Exception{
+  admin.execute("DROP SCHEMA IF EXISTS synqoria_offline CASCADE");
+  DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);
+  UUID dev=UUID.randomUUID(),rowA=UUID.randomUUID();
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){
+   for(String f:List.of("V001__m38_offline_sync.sql","V002__m38_device_lifecycle.sql","V003__m38_device_enrollment_verification.sql"))s.execute(Files.readString(Path.of("db","migration",f)));
+   s.execute("SET session_replication_role=replica");
+   s.execute("INSERT INTO synqoria_offline.devices(id,cell_id,facility_id,device_key,label,bound_user,status,session_expires_at,queue_limit,registered_by,version) VALUES ('"+dev+"','"+cell+"','"+facility+"','legacy-dev','Legacy',gen_random_uuid(),'ACTIVE',now(),10,gen_random_uuid(),1)");
+   s.execute("INSERT INTO synqoria_offline.commands(id,cell_id,facility_id,device_id,command_id,device_seq,operation_type,record_type,record_key,base_version,base_epoch,fields,payload,payload_hash,created_local_at,expires_at,author_id,status,outcome_code,applied_version,version) VALUES ('"+rowA+"','"+cell+"','"+facility+"','"+dev+"',gen_random_uuid(),1,'note.add','note','n1',1,1,'{}','{}','"+HASH+"',now(),now()+interval '1 day',gen_random_uuid(),'APPLIED','applied_merged',2,1)");
+   s.execute("SET session_replication_role=DEFAULT");
+   s.execute(Files.readString(Path.of("db","migration","V004__m38_domain_confirmation.sql")));
+  }
+  assertEquals(PENDING,admin.queryForObject("SELECT status FROM synqoria_offline.commands WHERE id=?",String.class,rowA));
+  assertEquals("accepted_pending_domain_merged",admin.queryForObject("SELECT outcome_code FROM synqoria_offline.commands WHERE id=?",String.class,rowA));
+  assertEquals(2L,count("SELECT accepted_version FROM synqoria_offline.commands WHERE id=? AND applied_version IS NULL",rowA));
+ }
+ @Test void contractLookupMatchesRecordTypeAsWellAsOperation(){
+  baseline();
+  Map<String,Object> other=body(ok(sync.createContract(maker,k(),new ContractRequest("note.add","vitals","nursing",false,false,false,60))));   // same operation, different record type, not offline
+  ok(sync.decideContract(checker,k(),id(other),new Decision(ver(other),true)));
+  assertThrows(DataAccessException.class,()->sync.createContract(maker,k(),new ContractRequest("note.add","note","docs",true,false,false,60)),"the (operation, record type) pair stays unique");
+  head("n1",ownerA);ok(sync.registerHead(maker,k(),new HeadRequest("order","o1",ownerA,HASH)));ok(sync.registerHead(maker,k(),new HeadRequest("vitals","v1",ownerA,HASH)));
+  UUID dev=device(nurse);
+  CommandIn wrongType=new CommandIn(UUID.randomUUID(),++seq,"note.add","order","o1",1,1,List.of(),Map.of("t","x"),clock.instant().minusSeconds(60),clock.instant().plusSeconds(600));
+  assertEquals("no_offline_contract",codeOf(ok(submit(nurse,dev,wrongType)),0),"a contract for another record type must not authorize this one");
+  CommandIn notOffline=new CommandIn(UUID.randomUUID(),++seq,"note.add","vitals","v1",1,1,List.of(),Map.of("t","x"),clock.instant().minusSeconds(60),clock.instant().plusSeconds(600));
+  assertEquals("operation_not_offline",codeOf(ok(submit(nurse,dev,notOffline)),0),"the matching contract's own rules apply");
+  assertEquals(PENDING,status(ok(submit(nurse,dev,cmd("note.add","n1",1,1))),0));
+ }
+ @Test void aNullCommandElementIsRefusedWithA400Code(){
+  baseline();head("n1",ownerA);UUID dev=device(nurse);
+  List<CommandIn> withNull=Arrays.asList(cmd("note.add","n1",1,1),null);
+  assertEquals("malformed_command",code(()->sync.submitBatch(nurse,k(),new BatchRequest(dev,withNull))));
+  assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST,Platform.Errors.status("malformed_command"));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_offline.commands"));
+ }
+
  // ------------------------------------------------------------------ B10 concurrency
  @Test void concurrentWritersOnTheSameBaseYieldExactlyOneWinner() throws Exception{
   baseline();UUID h=head("n1",ownerA);UUID d1=device(nurse),d2=device(nurse2);
@@ -297,7 +382,7 @@ class OfflinePgIntegrationTest {
   Future<Reply> f1=ex.submit(()->{barrier.await();return submit(nurse,d1,c1);}),f2=ex.submit(()->{barrier.await();return submit(nurse2,d2,c2);});
   List<String> out=new ArrayList<>(List.of(status(f1.get(),0),status(f2.get(),0)));Collections.sort(out);
   ex.shutdown();
-  assertEquals(List.of("APPLIED","CONFLICT"),out);
+  assertEquals(List.of(PENDING,"CONFLICT"),out);
   assertEquals(2L,count("SELECT head_version FROM synqoria_offline.record_heads WHERE id=?",h));
   assertEquals(1L,count("SELECT count(*) FROM synqoria_offline.conflicts"));
  }

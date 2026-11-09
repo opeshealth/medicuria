@@ -17,6 +17,8 @@ import org.synqoria.offline.domain.Domain.*;
 public class SyncService {
  final Db db;
  static final int MAX_BATCH=50;
+ /** Accepted by the sync envelope, not yet confirmed by the owning domain. Never reported as saved centrally. */
+ static final String PENDING="ACCEPTED_PENDING_DOMAIN";
  static final Pattern FIELD=Pattern.compile("[a-z][a-z0-9_]{0,39}");
  static final Pattern HASH=Pattern.compile("[0-9a-f]{64}");
  static final Set<String> REASONS=Set.of("CLINICAL_REVIEW","DUPLICATE_ENTRY","SUPERSEDED_BY_NEWER","DATA_ERROR","OTHER");
@@ -32,6 +34,7 @@ public class SyncService {
    Map<String,Object> payload,Instant createdLocalAt,Instant expiresAt){}
  public record BatchRequest(UUID deviceId,List<CommandIn> commands){}
  public record Resolution(long expectedVersion,String resolution,String reasonCode,String note,long expectedHeadVersion){}
+ public record DomainConfirmation(long expectedVersion,String ownerDomain,String outcome,String domainRef,String reasonCode){}
 
  static <T> T req(T v){if(v==null)throw new Violation("malformed_request");return v;}
  static String lit(Collection<String> v){
@@ -302,6 +305,7 @@ public class SyncService {
  public Reply submitBatch(Actor a,UUID batchKey,BatchRequest b){
   a.require(Perm.SYNC_SUBMIT);req(b);
   if(b.deviceId()==null||b.commands()==null||b.commands().isEmpty()||b.commands().size()>MAX_BATCH)throw new Violation("invalid_batch");
+  if(b.commands().stream().anyMatch(Objects::isNull))throw new Violation("malformed_command");   // a null element cannot be sequenced or answered per record
   return db.command(a,batchKey,"SYNC_BATCH|"+b.deviceId(),b,()->{
    Instant now=db.clock.instant();
    Map<String,Object> dev=db.rows("SELECT * FROM synqoria_offline.devices WHERE id=? FOR UPDATE",b.deviceId()).stream().findFirst().orElseThrow(()->new Violation("not_found"));
@@ -350,7 +354,7 @@ public class SyncService {
   long open=db.jdbc.queryForObject("SELECT count(*) FROM synqoria_offline.commands WHERE device_id=? AND status='CONFLICT'",Long.class,deviceId);
   if(open>=queueLimit)return res(c,"RETRY","queue_full",null,null);
 
-  List<Map<String,Object>> ct=db.rows("SELECT status,offline_allowed,requires_safety_gate,mergeable,max_queue_age_minutes FROM synqoria_offline.contracts WHERE operation_type=?",c.operationType());
+  List<Map<String,Object>> ct=db.rows("SELECT status,offline_allowed,requires_safety_gate,mergeable,max_queue_age_minutes FROM synqoria_offline.contracts WHERE operation_type=? AND record_type=?",c.operationType(),c.recordType());
   Contract contract=ct.isEmpty()?null:new Contract("APPROVED".equals(ct.getFirst().get("status")),(Boolean)ct.getFirst().get("offlineAllowed"),(Boolean)ct.getFirst().get("requiresSafetyGate"),
    (Boolean)ct.getFirst().get("mergeable"),((Number)ct.getFirst().get("maxQueueAgeMinutes")).intValue());
   List<Map<String,Object>> hd=db.rows("SELECT * FROM synqoria_offline.record_heads WHERE record_type=? AND record_key=? FOR UPDATE",c.recordType(),c.recordKey());
@@ -362,18 +366,19 @@ public class SyncService {
   if(v.kind()==Kind.RETRY)return res(c,"RETRY",v.code(),null,null);
 
   UUID rowId=UUID.randomUUID();
-  String status=switch(v.kind()){case APPLY,MERGE->"APPLIED";case CONFLICT->"CONFLICT";case EXPIRED->"EXPIRED";default->"REJECTED";};
-  Long applied=null;UUID headId=hd.isEmpty()?null:(UUID)hd.getFirst().get("id");
-  if(v.kind()==Kind.APPLY||v.kind()==Kind.MERGE)applied=head.version()+1;
-  db.jdbc.update("INSERT INTO synqoria_offline.commands(id,cell_id,facility_id,device_id,command_id,device_seq,operation_type,record_type,record_key,base_version,base_epoch,fields,payload,payload_hash,created_local_at,expires_at,author_id,status,outcome_code,applied_version,version) "+
+  String status=switch(v.kind()){case APPLY,MERGE->PENDING;case CONFLICT->"CONFLICT";case EXPIRED->"EXPIRED";default->"REJECTED";};
+  // the head version is reserved so stale-base detection keeps working; it is NOT evidence that the owning domain has the change
+  Long reserved=null;UUID headId=hd.isEmpty()?null:(UUID)hd.getFirst().get("id");
+  if(v.kind()==Kind.APPLY||v.kind()==Kind.MERGE)reserved=head.version()+1;
+  String outcomeCode=v.kind()==Kind.APPLY?"accepted_pending_domain":v.kind()==Kind.MERGE?"accepted_pending_domain_merged":v.code();
+  db.jdbc.update("INSERT INTO synqoria_offline.commands(id,cell_id,facility_id,device_id,command_id,device_seq,operation_type,record_type,record_key,base_version,base_epoch,fields,payload,payload_hash,created_local_at,expires_at,author_id,status,outcome_code,accepted_version,version) "+
    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?::text[],?::jsonb,?,?,?,?,?,?,?,1)",rowId,a.cell(),a.facility(),deviceId,c.commandId(),c.seq(),c.operationType(),c.recordType(),c.recordKey(),c.baseVersion(),c.baseEpoch(),
-   lit(c.fields()),payloadJson,hash,ts(c.createdLocalAt()),ts(c.expiresAt()),a.id(),status,v.code(),applied);
+   lit(c.fields()),payloadJson,hash,ts(c.createdLocalAt()),ts(c.expiresAt()),a.id(),status,outcomeCode,reserved);
   UUID conflictId=null;
-  if(applied!=null){
+  if(reserved!=null){
    String nh=Domain.nextHash(String.valueOf(hd.getFirst().get("headHash")).trim(),hash);
-   db.jdbc.update("UPDATE synqoria_offline.record_heads SET head_version=?,head_hash=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",applied,nh,headId);
-   db.jdbc.update("INSERT INTO synqoria_offline.record_revisions(id,cell_id,facility_id,head_id,head_version,head_hash,changed_fields,source) VALUES (?,?,?,?,?,?,?::text[],'OFFLINE')",UUID.randomUUID(),a.cell(),a.facility(),headId,applied,nh,lit(c.fields()));
-   recon(a,rowId,null,headId,v.kind()==Kind.MERGE?"APPLIED_MERGED":"APPLIED",null,m("code",v.code(),"commandId",c.commandId().toString()),applied,head.epoch());
+   db.jdbc.update("UPDATE synqoria_offline.record_heads SET head_version=?,head_hash=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",reserved,nh,headId);
+   db.jdbc.update("INSERT INTO synqoria_offline.record_revisions(id,cell_id,facility_id,head_id,head_version,head_hash,changed_fields,source) VALUES (?,?,?,?,?,?,?::text[],'OFFLINE')",UUID.randomUUID(),a.cell(),a.facility(),headId,reserved,nh,lit(c.fields()));
   }else if(v.kind()==Kind.CONFLICT){
    conflictId=UUID.randomUUID();
    db.jdbc.update("INSERT INTO synqoria_offline.conflicts(id,cell_id,facility_id,command_row,head_id,kind,local_base_version,local_payload_hash,authoritative_version,authoritative_hash,authoritative_epoch,differing_fields,status,version) "+
@@ -382,8 +387,8 @@ public class SyncService {
   }else{
    recon(a,rowId,null,headId==null?noHead(a,c):headId,v.kind()==Kind.EXPIRED?"EXPIRED":"REJECTED",null,m("code",v.code(),"commandId",c.commandId().toString()),head==null?0:head.version(),head==null?0:head.epoch());
   }
-  db.audit(a,batchKey,"COMMAND",rowId,v.kind()==Kind.CONFLICT?"CONFLICT":status,null,status,1,m("code",v.code()));
-  return res(c,status,v.code(),applied,conflictId);
+  db.audit(a,batchKey,"COMMAND",rowId,v.kind()==Kind.CONFLICT?"CONFLICT":status,null,status,1,m("code",outcomeCode));
+  return res(c,status,outcomeCode,null,conflictId);
  }
  /** A command for an unknown record still needs a history subject: a sentinel head is NOT invented; history stores it against a deterministic placeholder id. */
  private UUID noHead(Actor a,CommandIn c){return UUID.nameUUIDFromBytes(("unknown|"+c.recordType()+"|"+c.recordKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
@@ -413,13 +418,55 @@ public class SyncService {
   });
  }
 
+ // ------------------------------------------------------------------ domain confirmation
+ /**
+  * The owning domain states what actually happened to an accepted command. Only this path produces APPLIED. On a domain refusal the reserved head
+  * version cannot be undone (versions are monotonic), so a compensating revision is published and later commands on the affected fields conflict.
+  */
+ public Reply confirmDomain(Actor a,UUID cmd,UUID id,DomainConfirmation r){
+  a.require(Perm.DOMAIN_CONFIRM);req(r);
+  if(!Set.of("APPLIED","REJECTED").contains(String.valueOf(r.outcome()))||r.ownerDomain()==null||r.ownerDomain().isBlank())throw new Violation("invalid_confirmation");
+  if(r.domainRef()==null||r.domainRef().isBlank()||r.domainRef().length()>160)throw new Violation("evidence_required");
+  boolean applied="APPLIED".equals(r.outcome());
+  if(!applied&&(r.reasonCode()==null||r.reasonCode().isBlank()||r.reasonCode().length()>64))throw new Violation("reason_required");
+  return db.command(a,cmd,"DOMAIN_CONFIRM|"+id,r,()->{
+   Map<String,Object> c=db.rows("SELECT * FROM synqoria_offline.commands WHERE id=? FOR UPDATE",id).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(((Number)c.get("version")).longValue()!=r.expectedVersion())throw new Violation("stale_version");
+   if(!PENDING.equals(c.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(c.get("authorId")))throw new Violation("confirmer_must_be_independent");
+   Map<String,Object> k=db.rows("SELECT owner_domain FROM synqoria_offline.contracts WHERE operation_type=? AND record_type=?",c.get("operationType"),c.get("recordType")).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   if(!r.ownerDomain().trim().equals(k.get("ownerDomain")))throw new Violation("domain_mismatch");
+   Map<String,Object> h=db.rows("SELECT * FROM synqoria_offline.record_heads WHERE record_type=? AND record_key=? FOR UPDATE",c.get("recordType"),c.get("recordKey")).stream().findFirst().orElseThrow(()->new Violation("not_found"));
+   UUID headId=(UUID)h.get("id");
+   long accepted=((Number)c.get("acceptedVersion")).longValue(),epoch=((Number)h.get("ownershipEpoch")).longValue();
+   Map<String,Object> evidence=m("domain",r.ownerDomain().trim(),"domainRef",r.domainRef().trim(),"commandId",String.valueOf(c.get("commandId")));
+   String to,code,outcome;long finalVersion;
+   if(applied){
+    boolean merged="accepted_pending_domain_merged".equals(c.get("outcomeCode"));
+    to="APPLIED";code=merged?"applied_merged":"applied";outcome=merged?"APPLIED_MERGED":"APPLIED";finalVersion=accepted;
+    db.jdbc.update("UPDATE synqoria_offline.commands SET status='APPLIED',outcome_code=?,applied_version=?,domain_ref=?,domain_confirmed_by=?,domain_confirmed_at=clock_timestamp(),version=version+1 WHERE id=?",code,accepted,r.domainRef().trim(),a.id(),id);
+   }else{
+    if(Boolean.TRUE.equals(h.get("frozen")))throw new Violation("record_frozen");     // a compensating revision must not move a record being transferred
+    to="REJECTED";code="domain_rejected";outcome="REJECTED";finalVersion=((Number)h.get("headVersion")).longValue()+1;
+    evidence.put("reasonCode",r.reasonCode().trim());
+    String nh=Domain.nextHash(String.valueOf(h.get("headHash")).trim(),"domain_rejected:"+String.valueOf(c.get("payloadHash")).trim());
+    db.jdbc.update("UPDATE synqoria_offline.record_heads SET head_version=?,head_hash=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",finalVersion,nh,headId);
+    db.jdbc.update("INSERT INTO synqoria_offline.record_revisions(id,cell_id,facility_id,head_id,head_version,head_hash,changed_fields,source) VALUES (?,?,?,?,?,?,?::text[],'DOMAIN')",UUID.randomUUID(),a.cell(),a.facility(),headId,finalVersion,nh,lit(castList(c.get("fields"))));
+    db.jdbc.update("UPDATE synqoria_offline.commands SET status='REJECTED',outcome_code=?,domain_ref=?,domain_confirmed_by=?,domain_confirmed_at=clock_timestamp(),version=version+1 WHERE id=?",code,r.domainRef().trim(),a.id(),id);
+   }
+   recon(a,id,null,headId,outcome,a.id(),evidence,finalVersion,epoch);
+   db.audit(a,cmd,"COMMAND",id,applied?"DOMAIN_CONFIRM":"DOMAIN_REJECT",PENDING,to,r.expectedVersion()+1,m("code",code));
+   return new Reply(200,db.one(CMD+" WHERE c.id=?",id));
+  });
+ }
+
  // ------------------------------------------------------------------ queue views (S02)
  static final String CMD="SELECT c.id,c.device_id,d.label AS device_label,c.command_id AS client_command_id,c.device_seq,c.operation_type,c.record_type,c.record_key,c.base_version,c.base_epoch,c.fields,c.payload_hash,"+
-  "c.created_local_at,c.expires_at,c.received_at,c.author_id,c.status,c.outcome_code,c.applied_version,c.version FROM synqoria_offline.commands c JOIN synqoria_offline.devices d ON d.id=c.device_id";
+  "c.created_local_at,c.expires_at,c.received_at,c.author_id,c.status,c.outcome_code,c.accepted_version,c.applied_version,c.domain_ref,c.domain_confirmed_by,c.domain_confirmed_at,c.version FROM synqoria_offline.commands c JOIN synqoria_offline.devices d ON d.id=c.device_id";
  public Map<String,Object> commands(Actor a,String status,UUID deviceId,int page,int size){
   a.require(Perm.SYNC_READ);
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
-  if(status!=null&&!Set.of("APPLIED","CONFLICT","REJECTED","EXPIRED","RESOLVED").contains(status))throw new Violation("invalid_status");
+  if(status!=null&&!Set.of(PENDING,"APPLIED","CONFLICT","REJECTED","EXPIRED","RESOLVED").contains(status))throw new Violation("invalid_status");
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
    if(status!=null){w.append(" AND c.status=?");args.add(status);}

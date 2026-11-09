@@ -2,7 +2,7 @@
 // happen in one store transaction, so a crash can never leave a gap, a duplicate sequence or a half-written command.
 import type { Store } from "./store.ts";
 import { sortKeys, validateCommand } from "./validate.ts";
-import { TERMINAL_STATES } from "./types.ts";
+import { PAYLOAD_RELEASED_STATES, TERMINAL_STATES } from "./types.ts";
 import type { Clock, CommandIn, LocalState, QueueEntry } from "./types.ts";
 
 export type QueuePolicy = { maxEntries: number; maxBytes: number; terminalRetentionMs: number; maxTerminalEntries: number };
@@ -79,7 +79,7 @@ export class DurableQueue {
    const e = JSON.parse(raw) as QueueEntry;
    if ((TERMINAL_STATES as readonly string[]).includes(e.state) && e.state !== to) return;   // terminal outcomes never regress
    const next: QueueEntry = { ...e, ...patch, state: to, updatedAt: new Date(this.clock()).toISOString() };
-   if ((TERMINAL_STATES as readonly string[]).includes(to)) {
+   if ((PAYLOAD_RELEASED_STATES as readonly string[]).includes(to)) {
     const m = await this.meta(tx);
     if (next.command) { next.command = null; await tx.put(META, JSON.stringify({ ...m, bytes: Math.max(0, m.bytes - e.bytes) })); next.bytes = 0; }
    }

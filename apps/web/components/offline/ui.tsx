@@ -121,7 +121,7 @@ export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
 export function toneFor(status:string|null|undefined):Tone{
  switch(status){
   case "OK":case "SUCCEEDED":case "READY":case "APPROVED":case "VERIFIED":case "APPLIED":case "RESOLVED":case "ACTIVE":case "COMPLETED":return "ok";
-  case "QUEUED":case "REQUESTED":case "PENDING":case "RUNNING":case "DRAFT":case "PROPOSED":return "info";
+  case "ACCEPTED_PENDING_DOMAIN":case "PENDING_DOMAIN":case "QUEUED":case "REQUESTED":case "PENDING":case "RUNNING":case "DRAFT":case "PROPOSED":return "info";
   case "INCOMPLETE":case "STALE":case "CONFLICT":case "OPEN":case "FROZEN":case "FENCED":case "RETRY":return "warn";
   case "FAILED":case "REJECTED":case "EXPIRED":case "SUSPENDED":case "REVOKED":case "ABORTED":return "danger";
   default:return "neutral";

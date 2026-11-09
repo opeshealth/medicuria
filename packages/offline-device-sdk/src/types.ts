@@ -27,14 +27,16 @@ export type CommandIn = {
  commandId: string; seq: number; operationType: string; recordType: string; recordKey: string; baseVersion: number; baseEpoch: number;
  fields: string[]; payload: Record<string, unknown>; createdLocalAt: string; expiresAt: string;
 };
-export type ServerStatus = "APPLIED" | "CONFLICT" | "REJECTED" | "EXPIRED" | "DUPLICATE" | "RETRY" | "INVALID" | "REJECTED_UNSTORED" | "NOT_PROCESSED";
-export const SERVER_STATUSES: readonly ServerStatus[] = ["APPLIED", "CONFLICT", "REJECTED", "EXPIRED", "DUPLICATE", "RETRY", "INVALID", "REJECTED_UNSTORED", "NOT_PROCESSED"];
+export type ServerStatus = "ACCEPTED_PENDING_DOMAIN" | "APPLIED" | "CONFLICT" | "REJECTED" | "EXPIRED" | "DUPLICATE" | "RETRY" | "INVALID" | "REJECTED_UNSTORED" | "NOT_PROCESSED";
+export const SERVER_STATUSES: readonly ServerStatus[] = ["ACCEPTED_PENDING_DOMAIN", "APPLIED", "CONFLICT", "REJECTED", "EXPIRED", "DUPLICATE", "RETRY", "INVALID", "REJECTED_UNSTORED", "NOT_PROCESSED"];
 export type CommandResult = { commandId: string | null; seq: number | null; status: ServerStatus; code: string; appliedVersion: number | null; conflictId: string | null; originalStatus?: string };
 export type BatchResult = { deviceId: string; results: CommandResult[]; cursor: number; serverTime: string };
 
 /** Local lifecycle of a queued command (package 14). */
-export type LocalState = "QUEUED" | "SUBMITTED" | "APPLIED" | "DUPLICATE" | "CONFLICTED" | "DENIED" | "EXPIRED";
+export type LocalState = "QUEUED" | "SUBMITTED" | "PENDING_DOMAIN" | "APPLIED" | "DUPLICATE" | "CONFLICTED" | "DENIED" | "EXPIRED";
 export const TERMINAL_STATES: readonly LocalState[] = ["APPLIED", "DUPLICATE", "CONFLICTED", "DENIED", "EXPIRED"];
+/** The server holds the command durably but its owning domain has not confirmed it. Never shown as saved; the device keeps no payload and only waits for the verdict. */
+export const PAYLOAD_RELEASED_STATES: readonly LocalState[] = [...TERMINAL_STATES, "PENDING_DOMAIN"];
 export type QueueEntry = {
  seq: number; commandId: string; operationType: string; recordType: string; recordKeyHash: string; baseVersion: number; baseEpoch: number;
  state: LocalState; attempts: number; code: string | null; appliedVersion: number | null; conflictId: string | null;
