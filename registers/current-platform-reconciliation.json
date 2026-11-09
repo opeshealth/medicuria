@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T04:12:25+00:00",
-  "mainShaInspected": "24b64915335a686687ba4bf15f9d5e6d79f89ec0",
+  "generatedAtUtc": "2026-11-09T04:16:20+00:00",
+  "mainShaInspected": "875f8eeb62b5ae3d1fa0d1c0fffb3278f87de21d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -365,7 +365,7 @@
     {
       "number": 388,
       "title": "M06: read-model screen fields (source type, verifier, device, corrections, time range)",
-      "head": "2de26873a67f635e7f13109e305b68321ad0df79",
+      "head": "683e2d32fb3c0942ad3207db230e159490da80a7",
       "branch": "work/prod-m06-screen-fields-2026-11-09",
       "base": "main",
       "draft": false
