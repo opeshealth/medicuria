@@ -1,0 +1,28 @@
+# Build context is the repository root (npm workspaces): docker build -f apps/web/Dockerfile .
+FROM node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS build
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY apps/staff-mobile/package.json apps/staff-mobile/package.json
+COPY apps/patient-mobile/package.json apps/patient-mobile/package.json
+COPY packages/ux-core/package.json packages/ux-core/package.json
+RUN npm ci --ignore-scripts --no-audit --no-fund --workspace apps/web --workspace packages/ux-core --include-workspace-root
+COPY packages/ux-core packages/ux-core
+COPY registers registers
+COPY packages/offline-device-sdk packages/offline-device-sdk
+COPY apps/web apps/web
+ENV NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=2048
+RUN npm run build --workspace packages/ux-core && npm run build --workspace apps/web && npm prune --omit=dev --ignore-scripts --workspace apps/web --workspace packages/ux-core --include-workspace-root
+
+FROM node:24-bookworm-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+COPY --from=build --chown=node:node /src/node_modules node_modules
+COPY --from=build --chown=node:node /src/package.json package.json
+COPY --from=build --chown=node:node /src/packages/ux-core packages/ux-core
+COPY --from=build --chown=node:node /src/apps/web apps/web
+USER node
+WORKDIR /app/apps/web
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 CMD node -e "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"
+CMD ["node","../../node_modules/next/dist/bin/next","start","-p","3000"]
