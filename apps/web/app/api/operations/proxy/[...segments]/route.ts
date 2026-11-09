@@ -162,12 +162,14 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
  return listing.test(path)||transitions.test(path)||stockMovement.test(path)||mortuaryList.test(path)||mortuaryActions.test(path)||m37Ack.test(path)||m37Redrive.test(path)||m37Schedule.test(path)||m37Writes.test(path)||extraPost.some(r=>r.test(path));
 }
+// Upper bound only; allow() stays the exact gate. The longest allow-listed route is the M21 code-set activation: M21/procurement/code-sets/{set}/codes/{code}/versions/{n}/activate (9).
+const MAX_PATH_SEGMENTS=9;
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
  let config;
  try{config=opsConfig();}catch{return send("operations_not_configured",503);}
  const parts=(await context.params).segments;
- if(!Array.isArray(parts)||parts.length>5||parts.some(p=>!p||p.length>80||p.includes("%")))
+ if(!Array.isArray(parts)||parts.length>MAX_PATH_SEGMENTS||parts.some(p=>!p||p.length>80||p.includes("%")))
   return send("invalid_path",404);
  const path=parts.join("/");
  if(!allow(path,method))return send("route_denied",404);

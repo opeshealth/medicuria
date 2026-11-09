@@ -13,6 +13,13 @@ const routes = {
   "ops-api-synthetic.test": { host: "operations-core", port: 8094 },
   "hr-api-synthetic.test": { host: "hr-payroll-core", port: 8097 },
   "nutrition-api-synthetic.test": { host: "nutrition-core", port: 8095 },
+  "analytics-api-synthetic.test": { host: "analytics-core", port: 8098 },
+  "audit-api-synthetic.test": { host: "audit-core", port: 8097 },
+  "content-api-synthetic.test": { host: "clinical-content-core", port: 8096 },
+  "fleet-api-synthetic.test": { host: "cell-lifecycle-core", port: 8100 },
+  "integrations-api-synthetic.test": { host: "integration-management-core", port: 8135 },
+  "offline-api-synthetic.test": { host: "offline-sync-core", port: 8099 },
+  "reliability-api-synthetic.test": { host: "reliability-core", port: 8101 },
 };
 const dir = "/run/synqoria/";
 const listener = (port) => https.createServer(
