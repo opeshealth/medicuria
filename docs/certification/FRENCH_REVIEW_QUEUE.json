@@ -9411,6 +9411,534 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "m21g.heading",
+   "en": "Procurement governance",
+   "fr": "Gouvernance des achats",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.policy",
+   "en": "Minimum-quotation policy",
+   "fr": "Règle de nombre minimal de devis",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.policyState",
+   "en": "Version in force: {version}. Minimum: {min}.",
+   "fr": "Version en vigueur : {version}. Minimum : {min}.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.notSet",
+   "en": "not set",
+   "fr": "non défini",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.minQuotes",
+   "en": "Minimum quotations (blank clears the rule)",
+   "fr": "Nombre minimal de devis (vide : règle supprimée)",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.reason",
+   "en": "Reason",
+   "fr": "Motif",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.propose",
+   "en": "Propose version",
+   "fr": "Proposer la version",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.proposed",
+   "en": "Proposal recorded. A different person must activate it.",
+   "fr": "Proposition enregistrée. Une autre personne doit l’activer.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.version",
+   "en": "Version",
+   "fr": "Version",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.activate",
+   "en": "Activate version",
+   "fr": "Activer la version",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.activated",
+   "en": "Version activated.",
+   "fr": "Version activée.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.versions",
+   "en": "Versions",
+   "fr": "Versions",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.audit",
+   "en": "Audit trail",
+   "fr": "Piste d’audit",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.codeSets",
+   "en": "Governed code sets",
+   "fr": "Jeux de codes gouvernés",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.emptyNote",
+   "en": "Code sets ship empty. An empty set leaves its field optional. Once a set has an active code, its field is required.",
+   "fr": "Les jeux de codes sont livrés vides. Un jeu vide laisse son champ facultatif. Dès qu’un jeu a un code actif, son champ est obligatoire.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.set",
+   "en": "Code set",
+   "fr": "Jeu de codes",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.code",
+   "en": "Code",
+   "fr": "Code",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.labelEn",
+   "en": "English label",
+   "fr": "Libellé anglais",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.labelFr",
+   "en": "French label",
+   "fr": "Libellé français",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.retire",
+   "en": "Propose retirement of this code",
+   "fr": "Proposer le retrait de ce code",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.noActive",
+   "en": "No active code.",
+   "fr": "Aucun code actif.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.load",
+   "en": "Load",
+   "fr": "Charger",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.budget",
+   "en": "Budget commitments",
+   "fr": "Engagements budgétaires",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.commitments",
+   "en": "Commitments",
+   "fr": "Engagements",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.performance",
+   "en": "Supplier delivery facts",
+   "fr": "Faits de livraison par fournisseur",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.factsOnly",
+   "en": "Facts only. No score, ranking or recommendation is calculated.",
+   "fr": "Faits uniquement. Aucune note, aucun classement ni recommandation n’est calculé.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.seams",
+   "en": "External integrations",
+   "fr": "Intégrations externes",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.seamNote",
+   "en": "Not connected. Dispatch is not available from this screen.",
+   "fr": "Non connectées. L’envoi n’est pas disponible depuis cet écran.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.comparison",
+   "en": "Quotation comparison",
+   "fr": "Comparaison des devis",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.awardNote",
+   "en": "Comparison of recorded facts only. The approver decides; the system recommends no supplier.",
+   "fr": "Comparaison des faits enregistrés uniquement. L’approbateur décide ; le système ne recommande aucun fournisseur.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.comparable",
+   "en": "Comparable quotations: {count}",
+   "fr": "Devis comparables : {count}",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.policyNeeded",
+   "en": "Minimum in force: {min}",
+   "fr": "Minimum en vigueur : {min}",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.contracts",
+   "en": "Supplier contracts",
+   "fr": "Contrats fournisseur",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.contractNote",
+   "en": "Evidence register only. A contract does not limit ordering.",
+   "fr": "Registre de preuves uniquement. Un contrat ne limite pas les commandes.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.contractRef",
+   "en": "Contract reference",
+   "fr": "Référence du contrat",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.ceiling",
+   "en": "Ceiling (minor units, optional)",
+   "fr": "Plafond (unités mineures, facultatif)",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.validFrom",
+   "en": "Valid from",
+   "fr": "Valide du",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.recordContract",
+   "en": "Record contract",
+   "fr": "Enregistrer le contrat",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.contractRecorded",
+   "en": "Contract recorded.",
+   "fr": "Contrat enregistré.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "m21g.unavailable",
+   "en": "Unavailable: {detail}",
+   "fr": "Indisponible : {detail}",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M21.urgencyCode",
+   "en": "Urgency code",
+   "fr": "Code d’urgence",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M21.departmentCode",
+   "en": "Department code",
+   "fr": "Code du service",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M21.deliveryNeedCode",
+   "en": "Delivery need code",
+   "fr": "Code de besoin de livraison",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M21.paymentTermsCode",
+   "en": "Payment terms code",
+   "fr": "Code de conditions de paiement",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }

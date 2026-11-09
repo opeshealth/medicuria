@@ -2,7 +2,7 @@ from pathlib import Path
 r=Path(__file__).resolve().parents[1]
 for app in ('staff-mobile','patient-mobile'):
  s=(r/'apps'/app/'App.tsx').read_text()
- for token in ('NativePrivacyCurtain','nativePrivacyAnnouncement','nativeAccessStatus','curtain.background()','curtain.resume()','setPrivacyCovered(true)','accessibilityLiveRegion','disabled={true}'):
+ for token in ('NativePrivacyCurtain','nativePrivacyAnnouncement','nativeAccessStatus','curtain.background()','curtain.resume()','setPrivacyCovered(true)','accessibilityLiveRegion','disabled={!nativeMoreCanOpen(tab.id,false)}'):
   assert token in s,(app,token)
  assert 'curtain.confirm(' not in s,app # no untrusted client unlock
  assert "#F7F5F0" in s and "#073656" in s
