@@ -49,7 +49,7 @@ keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"

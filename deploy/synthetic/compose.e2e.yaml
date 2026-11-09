@@ -28,7 +28,7 @@ services:
       net.ipv4.ip_unprivileged_port_start: "0"
     networks:
       backend:
-        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test]
+        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test]
       edge: {}
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -69,6 +69,20 @@ services:
       SYNQORIA_NUTRITION_API_ORIGIN: https://nutrition-api-synthetic.test:8443
       SYNQORIA_PRIVACY_API_ORIGIN: https://privacy-api-synthetic.test:8443
       SYNQORIA_PRIVACY_OIDC_AUDIENCE: synqoria-synthetic-privacy
+      # The staff BFF proxies for these services refuse a non-https origin, so they also go through the TLS edge.
+      SYNQORIA_ANALYTICS_API_ORIGIN: https://analytics-api-synthetic.test:8443
+      SYNQORIA_AUDIT_API_ORIGIN: https://audit-api-synthetic.test:8443
+      SYNQORIA_AUDIT_OIDC_AUDIENCE: synqoria-synthetic-audit
+      SYNQORIA_CONTENT_API_ORIGIN: https://content-api-synthetic.test:8443
+      SYNQORIA_CONTENT_OIDC_AUDIENCE: synqoria-synthetic-content
+      SYNQORIA_FLEET_API_ORIGIN: https://fleet-api-synthetic.test:8443
+      SYNQORIA_FLEET_OIDC_AUDIENCE: synqoria-synthetic-fleet
+      SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN: https://integrations-api-synthetic.test:8443
+      SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: synqoria-synthetic-integration
+      SYNQORIA_OFFLINE_API_ORIGIN: https://offline-api-synthetic.test:8443
+      SYNQORIA_OFFLINE_OIDC_AUDIENCE: synqoria-synthetic-offline
+      SYNQORIA_RELIABILITY_API_ORIGIN: https://reliability-api-synthetic.test:8443
+      SYNQORIA_RELIABILITY_OIDC_AUDIENCE: synqoria-synthetic-reliability
     entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: web } }

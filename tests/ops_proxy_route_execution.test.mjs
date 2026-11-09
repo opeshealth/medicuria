@@ -1,0 +1,91 @@
+// Executes the real operations proxy route with stubbed identity and upstream, so a path limit or allow-list regression shows up as behaviour, not as source text.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+
+const uuidA="11111111-1111-4111-8111-111111111111",uuidB="22222222-2222-4222-8222-222222222222";
+const stub=code=>"data:text/javascript,"+encodeURIComponent(code);
+const stubs={
+ "../../../../../lib/service-token":stub(`export async function serviceBearer(){globalThis.__opsProxy.exchanges++;return {ok:true,token:"t".repeat(120)};}`),
+ "next/server":stub(`export class NextRequest{}
+export class NextResponse extends Response{static json(body,init){return Response.json(body,init);}}`),
+ "../../../../../lib/bounded-body":stub(`export async function readBoundedBody(request){return {ok:true,text:await request.text()};}`),
+ "../../../../../lib/operations-auth":stub(`export const OPS_COOKIE={token:"ops_token"};
+export const opsConfig=()=>({apiOrigin:"https://ops.example.test"});
+export const opsCheckOrigin=()=>true;
+export const opsCheckCsrf=()=>true;`),
+};
+let source=readFileSync(resolve("apps/web/app/api/operations/proxy/[...segments]/route.ts"),"utf8");
+for(const [from,to] of Object.entries(stubs)){
+ assert.ok(source.includes('"'+from+'"'),"route still imports "+from);
+ source=source.replaceAll('"'+from+'"','"'+to+'"');
+}
+const dir=mkdtempSync(join(tmpdir(),"ops-proxy-route-"));
+writeFileSync(join(dir,"route.ts"),source);
+const route=await import(pathToFileURL(join(dir,"route.ts")).href);
+rmSync(dir,{recursive:true,force:true});
+
+async function call(method,segments){
+ const state=globalThis.__opsProxy={exchanges:0,upstream:[]};
+ const original=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>{state.upstream.push({url:String(url),method:init.method});return Response.json({ok:true},{status:200});};
+ try{
+  const href="https://web.example.test/api/operations/proxy/"+segments.join("/");
+  const request=new Request(href,method==="GET"?{method}:{method,headers:{"content-type":"application/json"},body:"{}"});
+  Object.assign(request,{cookies:{get:()=>({value:"session"})},nextUrl:new URL(href)});
+  const response=await route[method](request,{params:Promise.resolve({segments})});
+  return {status:response.status,body:await response.json(),...state};
+ }finally{globalThis.fetch=original;delete globalThis.__opsProxy;}
+}
+const reaches=async(method,path)=>{
+ const r=await call(method,path.split("/"));
+ assert.equal(r.status,200,path);
+ assert.deepEqual(r.upstream,[{url:"https://ops.example.test/api/v1/operations/"+path,method}]);
+};
+const refused=async(method,path,error)=>{
+ const r=await call(method,path.split("/"));
+ assert.equal(r.status,404,path);
+ assert.equal(r.body.error,error,path);
+ assert.equal(r.upstream.length,0,"no upstream call for "+path);
+ assert.equal(r.exchanges,0,"no token exchange for "+path);
+};
+const decision=`M21/items/${uuidA}/evidence-requests/${uuidB}/decision`;
+const activation="M21/procurement/code-sets/URGENCY/codes/STAT-1/versions/3/activate";
+
+test("the evidence decision route (6 segments) reaches the upstream",()=>reaches("POST",decision));
+test("the M21 code-set activation route (9 segments, as the governance panel builds it) reaches the upstream",()=>reaches("POST",activation));
+test("those routes stay POST only",async()=>{
+ await refused("GET",decision,"route_denied");
+ await refused("GET",activation,"route_denied");
+});
+test("unlisted paths of 6 to 9 segments are refused without any upstream call",async()=>{
+ for(const path of [
+  `M27/items/${uuidA}/evidence-requests/${uuidB}/decision`, // 6: module outside the evidence list
+  `M21/items/${uuidA}/evidence-requests/${uuidB}/approve`, // 6: wrong verb
+  `M21/items/not-a-uuid/evidence-requests/${uuidB}/decision`, // 6: malformed id
+  `M21/items/${uuidA}/evidence-requests/${uuidB}/decision/extra`, // 7
+  "M21/procurement/code-sets/URGENCY/codes/STAT-1/activate/now", // 8
+  "M21/procurement/code-sets/URGENCY/codes/STAT-1/versions/3", // 8
+  "provider-callbacks/M37/acme/cell/facility/x/y/z", // 8: provider callback is never proxied
+  "M21/procurement/code-sets/SECRET/codes/STAT-1/versions/3/activate", // 9: set outside the governed list
+  "M21/procurement/code-sets/URGENCY/codes/STAT-1/versions/0/activate", // 9: invalid version
+ ])await refused("POST",path,"route_denied");
+});
+test("anything longer than the longest allow-listed route is refused as an invalid path",()=>
+ refused("POST",activation+"/extra","invalid_path"));
+
+test("every https-only staff BFF proxy has a TLS edge route, certificate name and https origin in the e2e overlay",()=>{
+ const overlay=readFileSync("deploy/synthetic/compose.e2e.yaml","utf8");
+ const edge=readFileSync("deploy/synthetic/e2e/tls-edge.mjs","utf8");
+ const secrets=readFileSync("deploy/synthetic/init/secrets.sh","utf8");
+ for(const [name,env] of [["analytics","ANALYTICS"],["audit","AUDIT"],["content","CONTENT"],["fleet","FLEET"],["integrations","INTEGRATION_MANAGEMENT"],["offline","OFFLINE"],["reliability","RELIABILITY"]]){
+  const host=name+"-api-synthetic.test";
+  assert.ok(overlay.includes(`SYNQORIA_${env}_API_ORIGIN: https://${host}:8443`),env);
+  assert.match(overlay,new RegExp("aliases: \\[[^\\]]*"+host.replaceAll(".","\\.")),host);
+  assert.ok(edge.includes(`"${host}":`),host);
+  assert.ok(secrets.includes("dns:"+host),host);
+ }
+});
