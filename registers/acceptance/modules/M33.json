@@ -559,6 +559,7 @@
     {
       "date": "2026-11-09",
       "note": "BFF per-service token exchange added at the staff session (RFC 8693). Status unchanged: unverified."
-    }
+    },
+    "2026-11-09 wiring: deploy/synthetic/compose.yaml passes the M33 and identity-admin database settings through to web as empty values. The M33 routes still answer 503 m33_not_configured because the synthetic stack provisions neither the identity database nor PostgreSQL TLS, which the routes require. Statuses remain unverified."
   ]
 }

@@ -22,7 +22,7 @@ export function safeSegments(parts:unknown):parts is string[]{
 export function isAllowed(method:"GET"|"POST",path:string){
  if(method==="GET")return (COLLECTIONS as readonly string[]).includes(path)||
   path==="authorization/evaluate"||path==="disclosure-accounting";
- if(creatable.includes(path))return true;
+ if(creatable.includes(path)||path==="directives/expire-due")return true;
  const parts=path.split("/");
  if(parts.length!==3||!UUID.test(parts[1]))return false;
  return (transitions[parts[0]]||[]).includes(parts[2]);

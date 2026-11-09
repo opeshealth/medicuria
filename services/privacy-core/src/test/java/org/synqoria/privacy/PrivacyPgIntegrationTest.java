@@ -52,6 +52,7 @@ class PrivacyPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V001__m32_consent_privacy_governance.sql")));
    s.execute(Files.readString(Path.of("db","migration","V002__m32_evidence_revocation_advisory_fence.sql")));
    s.execute(Files.readString(Path.of("db","migration","V003__m32_retention_erasure_legal_hold.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V004__m32_directive_lifecycle_capture_fields.sql")));
   }
   var runtime=ds("synqoria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -134,6 +135,51 @@ class PrivacyPgIntegrationTest {
    "WHERE n.nspname='synqoria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
  }
+ private PrivacyStore.Reply authorizedDisclosure(UUID directive){
+  var req=store.requestDisclosure(request,key(),new Disclosure(SUBJECT,directive,"CARE","HOSPITAL","READ","CLINICAL_SUMMARY"));
+  return store.reviewDisclosure(review,key(),rid(req),new Decision(ver(req),true,"AUTHORIZED"));
+ }
+ @Test void captureFieldsArePersistedAndAnInterpreterReferenceIsValidated(){
+  var d=store.create(create,key(),new Directive(SUBJECT,"CARE","HOSPITAL","READ",Instant.now().minusSeconds(5),Instant.now().plusSeconds(600),
+   "EVID-REF-1","INTERP-REF-1","WITHDRAW-LEAFLET-1"));
+  var row=admin.queryForMap("SELECT evidence_ref,interpreter_ref,withdrawal_ref FROM synqoria_privacy.directives WHERE id=?",rid(d));
+  assertEquals("EVID-REF-1",row.get("evidence_ref"));assertEquals("INTERP-REF-1",row.get("interpreter_ref"));assertEquals("WITHDRAW-LEAFLET-1",row.get("withdrawal_ref"));
+  assertEquals("invalid_reference",assertThrows(Problem.class,()->new Directive(SUBJECT,"CARE","HOSPITAL","READ",Instant.now(),Instant.now().plusSeconds(60),"x",null,null)).code());
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_privacy.directives SET evidence_ref='CHANGED',version=version+1 WHERE id=?",rid(d)));
+ }
+ @Test void revocationMovesAuthorizedDisclosuresToReview(){
+  var active=authorized();UUID id=rid(active);
+  var disclosure=authorizedDisclosure(id);
+  assertEquals("AUTHORIZED",body(disclosure).get("status"));
+  store.revoke(revoke,key(),id,new Version(ver(active)));
+  var row=admin.queryForMap("SELECT status,reason,version FROM synqoria_privacy.disclosures WHERE id=?",rid(disclosure));
+  assertEquals("REVIEW_REQUIRED",row.get("status"));assertEquals("CONSENT_REVOKED",row.get("reason"));assertEquals(3L,((Number)row.get("version")).longValue());
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_privacy.audit_events WHERE aggregate_id=? AND action='REEVALUATE'",Integer.class,rid(disclosure)));
+  assertEquals("consent_not_active",assertThrows(Problem.class,()->store.reviewDisclosure(review,key(),rid(disclosure),new Decision(3,true,"AUTHORIZED"))).code());
+  var denied=store.reviewDisclosure(review,key(),rid(disclosure),new Decision(3,false,"CONSENT_REVOKED"));
+  assertEquals("DENIED",body(denied).get("status"));
+ }
+ @Test void expiryMarksTheDirectiveAndReevaluatesItsDisclosures(){
+  var active=authorized();UUID id=rid(active);var disclosure=authorizedDisclosure(id);
+  admin.execute("ALTER TABLE synqoria_privacy.directives DISABLE TRIGGER m32_directive_guard");
+  admin.update("UPDATE synqoria_privacy.directives SET expires_at=clock_timestamp()-interval '1 second' WHERE id=?",id);
+  admin.execute("ALTER TABLE synqoria_privacy.directives ENABLE TRIGGER m32_directive_guard");
+  assertEquals("permission_denied",assertThrows(Problem.class,()->store.expireDue(a(CREATOR,"m32:read"),key())).code());
+  assertEquals(1,body(store.expireDue(revoke,key())).get("expired"));
+  assertEquals("EXPIRED",admin.queryForObject("SELECT status FROM synqoria_privacy.directives WHERE id=?",String.class,id));
+  assertEquals("REVIEW_REQUIRED",admin.queryForObject("SELECT status FROM synqoria_privacy.disclosures WHERE id=?",String.class,rid(disclosure)));
+  assertEquals("CONSENT_EXPIRED",admin.queryForObject("SELECT reason FROM synqoria_privacy.disclosures WHERE id=?",String.class,rid(disclosure)));
+  assertEquals(0,body(store.expireDue(revoke,key())).get("expired"));
+  assertFalse((Boolean)store.evaluate(policy,SUBJECT,"CARE","HOSPITAL","READ").get("allowed"));
+ }
+ @Test void aNewActiveDirectiveSupersedesTheEarlierOneForTheSameScope(){
+  var first=authorized();UUID firstId=rid(first);var disclosure=authorizedDisclosure(firstId);
+  var second=authorized();
+  var row=admin.queryForMap("SELECT status,superseded_by FROM synqoria_privacy.directives WHERE id=?",firstId);
+  assertEquals("SUPERSEDED",row.get("status"));assertEquals(rid(second),row.get("superseded_by"));
+  assertEquals("AUTHORIZED",admin.queryForObject("SELECT status FROM synqoria_privacy.disclosures WHERE id=?",String.class,rid(disclosure)));
+  assertTrue((Boolean)store.evaluate(policy,SUBJECT,"CARE","HOSPITAL","READ").get("allowed"));
+ }
  @Test void disclosureNeedsCurrentConsentAndSeparateReviewer(){
   var granted=authorized();UUID consent=rid(granted);
   var requestBody=new Disclosure(SUBJECT,consent,"CARE","HOSPITAL","READ","CLINICAL_SUMMARY");
@@ -147,7 +193,8 @@ class PrivacyPgIntegrationTest {
   store.revoke(revoke,key(),consent,new Version(3));
   assertEquals("consent_not_active",assertThrows(Problem.class,()->
    store.requestDisclosure(request,key(),requestBody)).code());
-  assertEquals("invalid_transition",assertThrows(Problem.class,()->
+  // Revocation re-evaluates the authorization, so a decision against the version seen before it is stale.
+  assertEquals("stale_version",assertThrows(Problem.class,()->
    store.reviewDisclosure(review,key(),rid(requested),new Decision(2,true,"AUTHORIZED"))).code());
   // Authorization is M32 policy evidence only; no clinical export is ever performed here.
   assertEquals(1,store.listing(read,"disclosures",10).size());

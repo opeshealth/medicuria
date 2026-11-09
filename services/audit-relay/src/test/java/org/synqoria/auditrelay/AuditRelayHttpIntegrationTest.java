@@ -76,7 +76,7 @@ class AuditRelayHttpIntegrationTest {
   tokenRejected.set(false);
   exec("DROP SCHEMA IF EXISTS synqoria_audit CASCADE;DROP SCHEMA IF EXISTS synqoria_audit_relay CASCADE;DROP SCHEMA IF EXISTS synqoria_privacy CASCADE;");
   for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement"))apply("../audit-core/db/migration/"+v+".sql");
-  apply("db/migration/V001__m34_audit_relay_state.sql");
+  apply("db/migration/V001__m34_audit_relay_state.sql");apply("db/migration/V002__m34_capture_blocked.sql");
   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold"))apply("../privacy-core/db/migration/"+v+".sql");
   exec(Registry.authoritySql(source,"synqoria_audit_relay_reader"));
  }
@@ -231,6 +231,19 @@ class AuditRelayHttpIntegrationTest {
   var r=relay().runOnce();
   assertEquals(1,r.blocked());assertEquals(1,evidence(),"only the rival");assertEquals(1,status("BLOCKED"));assertEquals(1,status("PENDING")+status("AWAITING_ATTESTATION"));
   assertFalse(Relay.healthy(relay().status(),Instant.now(),Duration.ofMinutes(15)));
+ }
+ @Test void anUnusableSourceRowKeepsEarlierRowsAndReadsUnhealthyWithoutPassingOverIt()throws Exception{
+  UUID good=sourceEvent(FAC,"DIRECTIVE_CREATE");Thread.sleep(3);
+  UUID poison=sourceEvent(FAC,"1BAD");Thread.sleep(3);
+  UUID after=sourceEvent(FAC,"DIRECTIVE_CREATE");
+  relay().runOnce();
+  assertEquals(1,count("SELECT count(*) FROM synqoria_audit_relay.deliveries WHERE source_event_id='"+good+"'"),"rows before the bad one are not rolled back");
+  assertEquals(0,count("SELECT count(*) FROM synqoria_audit_relay.deliveries WHERE source_event_id IN ('"+poison+"','"+after+"')"),"nothing passes over the bad row");
+  var st=relay().status().getFirst();
+  assertEquals("source_action_unmappable",st.lastError());assertEquals(1,st.blocked());
+  assertFalse(Relay.healthy(List.of(st),Instant.now(),Duration.ofDays(1)),"a stalled capture must read unhealthy");
+  relay().runOnce();
+  assertEquals(1,count("SELECT count(*) FROM synqoria_audit_relay.deliveries"),"the next pass neither duplicates nor skips");
  }
  @Test void signatureVerifiesOverTheExactEvidence()throws Exception{
   sourceEvent(FAC,"DIRECTIVE_CREATE");relay().runOnce();

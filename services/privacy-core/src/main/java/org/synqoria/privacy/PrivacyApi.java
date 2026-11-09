@@ -36,6 +36,11 @@ public class PrivacyApi {
        @RequestBody Directive request){
   return reply(store.create(actor(jwt),key(key),request));
  }
+ @PostMapping("/directives/expire-due")
+ public ResponseEntity<Object> expireDue(@AuthenticationPrincipal Jwt jwt,
+       @RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(store.expireDue(actor(jwt),key(key)));
+ }
  @PostMapping("/directives/{id}/verify")
  public ResponseEntity<Object> verify(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
        @RequestHeader(value="Idempotency-Key",required=false)String key,

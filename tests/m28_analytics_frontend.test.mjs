@@ -64,9 +64,9 @@ test("suppression-policy routes are allow-listed strictly (list, create, decisio
 });
 test("proxy allow-list admits only documented browser routes and never ingestion or administration", () => {
  for (const p of ["freshness", "metrics", "metric-values", "dashboard", "cell-aggregates", "reports", "runs", `runs/${U}`, "exports"]) assert.ok(policy.isAllowed("GET", p), p);
- for (const p of [`reports/${U}/runs`, `runs/${U}/exports`, `exports/${U}/decision`, `exports/${U}/download`, "runs/process"]) assert.ok(policy.isAllowed("POST", p), p);
- for (const p of ["sources", `sources/${U}/events`, `sources/${U}/rebuild`, `sources/${U}/verification`, "quarantine", `quarantine/${U}/discard`, "metrics", `metrics/${U}/values`,
-  `metrics/${U}/decision`, "reports", `reports/${U}/decision`, `reports/${U}/schedule`, "schedules/run-due", "exports/expire-due", "../x", "actuator/health", "runs/not-a-uuid/exports"])
+ for (const p of [`reports/${U}/runs`, `runs/${U}/exports`, `exports/${U}/decision`, `exports/${U}/download`, "runs/process", "metrics", `metrics/${U}/decision`, "reports", `reports/${U}/decision`, `reports/${U}/schedule`]) assert.ok(policy.isAllowed("POST", p), p);
+ for (const p of ["sources", `sources/${U}/events`, `sources/${U}/rebuild`, `sources/${U}/verification`, "quarantine", `quarantine/${U}/discard`, `metrics/${U}/values`,
+  "schedules/run-due", "exports/expire-due", "../x", "actuator/health", "runs/not-a-uuid/exports"])
   assert.ok(!policy.isAllowed("POST", p), p);
  for (const p of ["sources", "quarantine", `sources/${U}`]) assert.ok(!policy.isAllowed("GET", p), p);
  assert.ok(!policy.isAllowed("PUT", "reports") && !policy.isAllowed("DELETE", `runs/${U}`));

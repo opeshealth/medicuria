@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,OfFrame,fmtTime,styles,toneFor,useLoad,useOf} from "./ui";
 import DevicePanel from "./DevicePanel";
+import OfflineAdmin from "./OfflineAdmin";
 import {call,newKey} from "../../lib/offline/client";
 import type {Failure} from "../../lib/offline/client";
 import {enumLabel} from "../../lib/offline/i18n";
@@ -66,6 +67,7 @@ function Body(){
    {msg&&<Notice>{msg}</Notice>}
   </section>
   <DevicePanel/>
+  <OfflineAdmin/>
  </>;
 }
 export default function StatusBoard(){return <OfFrame active="status" title="st.title" intro="st.intro"><Body/></OfFrame>;}
