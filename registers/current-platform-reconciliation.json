@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:14:39+00:00",
-  "mainShaInspected": "679e32b1ffbe22b17438fb8930fee362803e49f5",
+  "generatedAtUtc": "2026-11-09T02:41:45+00:00",
+  "mainShaInspected": "d674f4b05dac3d964f87b5d1bc1bae2a0a87da3f",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 26
+    "openPrs": 23
   },
   "activeWork": {
     "claude": {
@@ -275,14 +275,6 @@
       "draft": false
     },
     {
-      "number": 292,
-      "title": "Mount M18-S07 proxy access workbench (Refs #175)",
-      "head": "7eb3b3c4c1918edd490ee27e79af1b02cb1708d5",
-      "branch": "work/claude3-shared-pass2-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 293,
       "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
       "head": "416161f1c9586ad37522afb8700ea14bba6dfad0",
@@ -304,14 +296,6 @@
       "head": "0d140e761bdcc8e8f377ff9c671fc43c62062bf1",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
-      "draft": false
-    },
-    {
-      "number": 310,
-      "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
-      "head": "fed67a3862442281b519a32c525c048a102bb25d",
-      "branch": "work/claude3-m38-native-adapters-2026-11-08",
-      "base": "main",
       "draft": false
     },
     {
@@ -351,14 +335,6 @@
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
       "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
       "branch": "docs/m08-release-ticket-contract",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 358,
-      "title": "M16: mandatory rejection reason, rejection returns ownership, missing spec fields",
-      "head": "09a88dc375577ab3812c21c28e4620488a741604",
-      "branch": "work/m16-reject-ownership-fields",
       "base": "main",
       "draft": false
     },
@@ -413,7 +389,7 @@
     {
       "number": 380,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "858e37f2d7066891857d5ec8bca9ed1590531b69",
+      "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
       "base": "main",
       "draft": false
@@ -427,10 +403,10 @@
       "draft": false
     },
     {
-      "number": 385,
-      "title": "fix(M25): operations-core fails to start (TransportService constructor)",
-      "head": "d6715104bb992585df52c782efb834e0cf7cc53f",
-      "branch": "fix/transport-service-ctor-2026-11-09",
+      "number": 386,
+      "title": "fix(M34): map M11 lab_command_audit in the audit relay",
+      "head": "230371f6a1978fc7626583888330d420fbf165fc",
+      "branch": "fix/audit-relay-lab-source-2026-11-09",
       "base": "main",
       "draft": false
     }
@@ -673,11 +649,12 @@
     },
     {
       "id": "M16",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
         "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
-        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql"
+        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+        "services/referrals-core/db/migration/V004__m16_rejection_ownership_and_referral_fields.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -1009,7 +986,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 60,
+      "codeSignals": 62,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",
