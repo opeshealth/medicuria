@@ -465,9 +465,12 @@ public class M36Service {
     a.cell(),a.facility(),r.deviceId());
    if("RETIRED".equals(dev.get("state")))throw new WorkflowViolation("device_retired");
    // The same raw payload is never stored twice for a device (gateway redelivery): return the original outcome.
-   var dup=rows("SELECT reading_id FROM synqoria_operations.m36_readings WHERE cell_id=? AND facility_id=? AND device_id=? AND raw_digest=?",
-    a.cell(),a.facility(),r.deviceId(),r.rawDigest());
+   // The digest is caller-supplied, so a match is only a redelivery when the content matches too; a differing reading is refused, never dropped.
+   var dup=rows("SELECT reading_id,(source_code=? AND value_num=? AND unit=? AND raw_ref=? AND device_time=?) AS same_content "+
+    "FROM synqoria_operations.m36_readings WHERE cell_id=? AND facility_id=? AND device_id=? AND raw_digest=?",
+    src,value,r.unit(),ref,ts(r.deviceTime()),a.cell(),a.facility(),r.deviceId(),r.rawDigest());
    if(!dup.isEmpty()){
+    if(!Boolean.TRUE.equals(dup.getFirst().get("same_content")))throw new WorkflowViolation("raw_digest_conflict");
     UUID existing=(UUID)dup.getFirst().get("reading_id");
     finish(a,r.commandId(),existing,1);
     return one(q,a.cell(),a.facility(),existing);

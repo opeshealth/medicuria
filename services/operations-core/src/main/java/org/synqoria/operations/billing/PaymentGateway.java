@@ -16,6 +16,11 @@ public interface PaymentGateway {
  enum Outcome{CONFIRMED,DECLINED,TIMEOUT,ERROR,NOT_FOUND}
  record ChargeRequest(String businessKey,String tenderCode,long amountMinor,String currency,String externalRef){}
  record Result(Outcome outcome,String gatewayRef,Long confirmedAmountMinor,String detailCode){}
+ /**
+  * How long after initiation a lookup NOT_FOUND is final, per the provider's documented consistency window. Null (the default)
+  * means NOT_FOUND is never final: a lagging provider can still hold the charge, so the payment stays pending and the amount reserved.
+  */
+ default java.time.Duration notFoundFinalAfter(){return null;}
  boolean configured();
  Result charge(ChargeRequest request);
  Result lookup(String businessKey);

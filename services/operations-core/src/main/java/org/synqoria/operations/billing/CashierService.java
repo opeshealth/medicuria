@@ -171,6 +171,8 @@ public class CashierService {
   }
   core.jdbc.update("INSERT INTO synqoria_operations.m19_gateway_attempts(cell_id,facility_id,attempt_id,payment_id,kind,outcome,gateway_ref,detail_code,actor_id) VALUES(?,?,?,?,?,?,?,?,?)",
    a.cell(),a.facility(),UUID.randomUUID(),paymentId,kind,o.name(),r.gatewayRef(),detail,a.actor());
+  // NOT_FOUND may only be replication lag: failing it frees the amount for a second charge while the first can still surface.
+  if(o==PaymentGateway.Outcome.NOT_FOUND&&!notFoundIsFinal(kind,p))o=PaymentGateway.Outcome.ERROR;
   switch(o){
    case CONFIRMED->confirm(c,paymentId,r.gatewayRef());
    case DECLINED,NOT_FOUND->{
@@ -185,6 +187,11 @@ public class CashierService {
     }
    }
   }
+ }
+ private boolean notFoundIsFinal(String kind,Map<String,Object> p){
+  var window=gateway().notFoundFinalAfter();
+  if(window==null||!"LOOKUP".equals(kind))return false;
+  return !((java.sql.Timestamp)p.get("created_at")).toInstant().plus(window).isAfter(java.time.Instant.now());
  }
  /** INITIATED/UNKNOWN -> CONFIRMED: receipt number, balanced journal, receipt row, invoice totals, audit/outbox, settlement check. */
  private void confirm(Cmd c,UUID paymentId,String gatewayRef){
