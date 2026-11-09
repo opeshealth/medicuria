@@ -27,6 +27,7 @@ import org.synqoria.http.BearerAdmission;
 import org.synqoria.http.ClinicalResponse;
 import org.synqoria.imaging.*;
 import org.synqoria.longitudinal.*;
+import org.synqoria.nursing.*;
 import org.synqoria.observation.*;
 import org.synqoria.observation.ObservationPorts.*;
 import org.synqoria.registration.PatientExistence;
@@ -219,6 +220,9 @@ public final class ProductionCompositionRoot {
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
     connections->new ImagingJdbc(connections,imagingGate,new ImagingPorts.RefusingSchedulingReadContract(),new ImagingPorts.RefusingPacsViewerPort()),imagingGate,clock);
 
+  // M10: no M24 shift-feed fetcher exists, so shift-bound nursing commands are refused (shift_authority_unavailable) even when the gate is open.
+  var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),ShiftAuthority.UNAVAILABLE,new NursingModuleGate(env::get),clock);
+
   HttpHandler health=x->{
    String path=x.getRequestURI().getRawPath();
    if(!"GET".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"));return;}
@@ -245,6 +249,7 @@ public final class ProductionCompositionRoot {
     route("triage-worklist",u->TriageWorklistHttpHandler.route(u)!=null,triageWorklist),
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
+    route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
   return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings));
  }
