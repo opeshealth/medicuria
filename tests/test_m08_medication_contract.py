@@ -20,7 +20,7 @@ def migrations():
 class Contract(unittest.TestCase):
     def test_every_order_verb_is_in_the_spec(self):
         verbs = re.search(r"ORDER_CMD=Pattern\.compile\(P\+\"orders/\(\"\+U\+\"\)/\(([a-z|\-]+)\)", HANDLER).group(1).split("|")
-        self.assertEqual(len(verbs), 7)
+        self.assertEqual(len(verbs), 8)
         for verb in verbs:
             self.assertIn("/api/v1/medication/orders/{orderId}/" + verb, SPEC["paths"], verb)
 
@@ -64,7 +64,7 @@ class Database(unittest.TestCase):
     def test_range_and_pairing(self):
         versions, overlays = migrations()
         self.assertTrue(versions and overlays)
-        self.assertEqual([p.name[:4] for p in versions], ["V060", "V061", "V062", "V063"])
+        self.assertEqual([p.name[:4] for p in versions], ["V060", "V061", "V062", "V063", "V064"])
         self.assertEqual([p.name[1:4] for p in overlays], [p.name[1:4] for p in versions])
 
     def test_every_table_forces_rls_and_is_authority_free(self):

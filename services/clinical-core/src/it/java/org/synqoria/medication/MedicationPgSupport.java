@@ -15,7 +15,7 @@ import static org.synqoria.safety.SafetyPgFixture.*;
 /** Shared M08 test support. Every drug, unit, rule, reason and lifetime here is OBVIOUSLY SYNTHETIC (urn:synthetic:*, SYNTH_*): none of it is clinical content and none of it ships as a default. */
 final class MedicationPgSupport {
  static final String UNITS="urn:synthetic:units",ROUTES="urn:synthetic:routes",FREQ="urn:synthetic:frequencies",REQUIRED="m07.allergy_status";
- static final Set<String> CAPS=Set.of("medication:read","medication:prescribe","medication:assess","medication:authorize","medication:lifecycle","medication:reconcile","medication:config:propose","medication:config:approve");
+ static final Set<String> CAPS=Set.of("medication:read","medication:prescribe","medication:assess","medication:authorize","medication:lifecycle","medication:reconcile","medication:config:propose","medication:config:approve","medication:dose:issue");
  static final Set<String> RELEASE_CAPS=Set.of("medication:release:request","medication:release:consume","medication:release:confirm","medication:release:read","medication:read");
  static final String DIGEST="a".repeat(64);
  final SafetyPgFixture fx=new SafetyPgFixture();

@@ -32,6 +32,7 @@ final class MedicationHttpPgIntegrationTest {
   MedicationHttpHandler.Services services=withPorts?new MedicationHttpHandler.Services(){
    @Override public MedicationJdbc orders(BedOccupancyJdbc.Connections c){return new MedicationJdbc(c,gate,drugs(s),s.evaluator);}
    @Override public MedicationRelease release(BedOccupancyJdbc.Connections c){return new MedicationRelease(c,gate);}
+   @Override public MedicationDoses doses(BedOccupancyJdbc.Connections c){return new MedicationDoses(c,gate);}
   }:MedicationHttpHandler.refusing(gate);
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
   server.createContext("/",new MedicationHttpHandler(new BearerAdmission(session),a->s.fx.scoped(a),services,gate,Clock.systemUTC()));server.start();

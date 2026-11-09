@@ -39,7 +39,7 @@ Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own data
 
 | Suite | Command | Result |
 |---|---|---|
-| M08 PostgreSQL | `mvn test -Dtest=MedicationPgIntegrationTest` | 27 run, 0 failed, 0 skipped |
+| M08 PostgreSQL | `mvn test -Dtest=MedicationPgIntegrationTest` | 31 run, 0 failed, 0 skipped |
 | M08 HTTP over PostgreSQL | `mvn test -Dtest=MedicationHttpPgIntegrationTest` | 4 run, 0 failed, 0 skipped |
 | Safety regression | `PatientSafetyStatePgIntegrationTest` | 13 run, 0 failed, 0 skipped |
 | M07 regression | `AllergyPgIntegrationTest`, `AllergyHttpPgIntegrationTest` | 14 and 3 run, 0 failed, 0 skipped |
@@ -47,7 +47,7 @@ Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own data
 | Web | `node --test tests/m08_medication_web.test.mjs` | 9 run, 0 failed |
 | Types | `tsc` over the M08 files | no errors in M08 files; the scratch install reports existing React type-version errors in other files through `page.tsx` |
 
-R01 (architecture section 28): 100 paired allergy updates and order authorizations on one patient, released by a barrier. Latest run: authorization first 20, allergy first 80. The split depends on timing, so two further tests force each serial order with a barrier held before commit. Every assessment used a valid serialized revision, an order that lost the race stayed a draft with no assessment, and an order that won was queued for review by the later allergy.
+R01 (architecture section 28): 100 paired allergy updates and order authorizations on one patient, released by a barrier. Latest run: authorization first 21, allergy first 79. The split depends on timing, so two further tests force each serial order with a barrier held before commit. Every assessment used a valid serialized revision, an order that lost the race stayed a draft with no assessment, and an order that won was queued for review by the later allergy.
 
 ## (c) Source
 Branch `gated/m08-medication`. The PR and exact head SHA are in the PR itself; CI results are read on that head.
@@ -60,7 +60,7 @@ Branch `gated/m08-medication`. The PR and exact head SHA are in the PR itself; C
 | M30 formulary | no read adapter: `DrugReferencePort` refuses |
 | Rule engine | none: `RuleEvaluator` refuses |
 | M13 | consumes `M08_RELEASE_TICKET_CONTRACT_2026-11-09.md` |
-| M09 | not connected |
+| M09 | `MedicationDoses` matches its `DoseOrderPort`; the adapter is added once both PRs are on main |
 | Production OIDC and database wiring | integration lead |
 
 ## (e) Blocked and unblocked workflows
@@ -96,6 +96,7 @@ Nothing is enableable from configuration alone. A synthetic-data deployment woul
 7. The Issue #71 position. `AGENTS.md` and `ISSUE338_BRIEF.md` state that new high-risk implementation needs written authorization. `GATED_BUILD_BRIEF.md` records the owner's instruction to build dark. This build followed the latter and must not be merged or enabled on its own authority.
 
 ## Known engineering gaps
+* Dose issuance is API-only: no M08 screen in the specification issues doses, and the M09 adapter is added when #378 and this PR are both on main (`M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md`).
 * The unconfirmed-consumption exception and escalation in architecture 22.2 are not built (contract section 8 assigns them to M13).
 * R02 is covered except for losing each response in turn; replay and by-dispense queries are tested separately.
 * No browser, 320px or screenshot evidence.

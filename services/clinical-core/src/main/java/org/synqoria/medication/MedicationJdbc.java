@@ -168,9 +168,9 @@ public final class MedicationJdbc extends MedicationSupport {
 
  /** Independent double-check of one exact version. Bound to that version: any revision needs a fresh check. */
  public Map<String,Object> independentCheck(TrustedAccessContext a,UUID command,UUID order,int ifVersion,Instant now){
-  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:check");
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:order:check");
   String hash=MedicationModel.fingerprint(order,ifVersion);UUID patient=patientOf(a,order);
-  return guarded(a,patient,"medication.check",command,auth,"medication:check",c->{
+  return guarded(a,patient,"medication.check",command,auth,"medication:order:check",c->{
    PatientSafetyState.lock(c,a,patient);
    var prior=replay(c,a,command,"medication.check",hash);if(prior.isPresent())return prior.get();
    OrderHead h=lockOrder(c,a,order);

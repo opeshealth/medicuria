@@ -122,8 +122,8 @@ final class MedicationPgIntegrationTest {
   ready();s.configured();s.highAlert=true;var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);UUID enc=UUID.randomUUID();
   UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,enc),s.now()),"orderId");long r=rev(p);
   refused("independent_check_required",()->s.svc(a).authorize(a,UUID.randomUUID(),o,1,r,null,s.now()));
-  var chk=s.fx.who(Set.of("medication:check","medication:read"));
-  var selfDouble=s.fx.who(union(CAPS,Set.of("medication:check")));
+  var chk=s.fx.who(Set.of("medication:order:check","medication:read"));
+  var selfDouble=s.fx.who(union(CAPS,Set.of("medication:order:check")));
   refused("maker_checker_violation",()->new MedicationJdbc(s.fx.scoped(a),s.on,drugs(s),s.evaluator).independentCheck(new TrustedAccessContext(a.tenantId(),a.facilityId(),a.actorId(),selfDouble.capabilities(),Set.of()),UUID.randomUUID(),o,1,s.now()));
   s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());
   s.svc(a).revise(a,UUID.randomUUID(),o,1,input(p,enc),s.now());
@@ -364,5 +364,60 @@ final class MedicationPgIntegrationTest {
   assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("handover"));
   refused("not_found",()->s.rel(ph).byDispense(ph,UUID.randomUUID()));
   var far=s.fx.who(s.fx.tenant,s.fx.fac2,RELEASE_CAPS);refused("not_found",()->s.rel(far).byDispense(far,i.dispense()));
+ }
+
+ // ------------------------------------------------------------------------------------------------ dose issuance (M09 DoseOrderPort)
+ private static final Instant T1=Instant.parse("2026-11-10T08:00:00Z"),T2=Instant.parse("2026-11-10T20:00:00Z");
+ private MedicationDoses doses(TrustedAccessContext a){return new MedicationDoses(s.fx.scoped(a),s.on);}
+ @Test void dosesAreMintedByTheOrderOwnerAndReplay()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var au=s.authorized(a,p);UUID c=UUID.randomUUID();
+  var one=doses(a).issue(a,c,au.order(),au.version(),List.of(T2,T1),s.now());var two=doses(a).issue(a,c,au.order(),au.version(),List.of(T2,T1),s.now());
+  assertEquals(true,two.get("replay"));assertEquals(SafetyJson.render(one.get("doses")),SafetyJson.render(two.get("doses")));assertEquals(2,n("SELECT count(*) FROM medication_order_doses WHERE order_id=?",au.order()));
+  refused("command_id_reused",()->doses(a).issue(a,c,au.order(),au.version(),List.of(T1),s.now()));
+  refused("conflict",()->doses(a).issue(a,UUID.randomUUID(),au.order(),au.version(),List.of(T1),s.now()));
+  refused("invalid_order",()->doses(a).issue(a,UUID.randomUUID(),au.order(),au.version(),List.of(T1,T1),s.now()));
+  refused("stale_version",()->doses(a).issue(a,UUID.randomUUID(),au.order(),au.version()+1,List.of(Instant.parse("2026-11-11T08:00:00Z")),s.now()));
+  var none=s.fx.who(Set.of("medication:read"));refused("permission_denied",()->doses(none).issue(none,UUID.randomUUID(),au.order(),au.version(),List.of(T1),s.now()));
+  var off=new MedicationDoses(s.fx.scoped(a),new ModuleGate("M08",Map.<String,String>of()::get));refused("module_not_authorized",()->off.issue(a,UUID.randomUUID(),au.order(),au.version(),List.of(T1),s.now()));
+  assertEquals(0,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='medication_order_dose' AND correlation_id<>? AND aggregate_id IN (SELECT dose_id FROM medication_order_doses WHERE order_id=?)",c,au.order()));
+  assertEquals(2,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='medication_order_dose' AND correlation_id=?",c));
+ }
+ @Test void dosesRefuseDraftsAndReviewRequiredOrders()throws Exception{
+  ready();s.configured();var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);
+  UUID d=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");
+  refused("order_not_active",()->doses(a).issue(a,UUID.randomUUID(),d,1,List.of(T1),s.now()));
+  var au=s.authorized(a,p);s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),p,allergy("D1"),s.now());
+  refused("order_review_required",()->doses(a).issue(a,UUID.randomUUID(),au.order(),au.version(),List.of(T1),s.now()));
+  assertEquals("23514",txSqlState(()->s.fx.inTx(a,c->{exec(c,"INSERT INTO medication_order_doses (tenant_id,facility_id,dose_id,order_id,order_version,patient_id,scheduled_at,command_id,issued_by,issued_at,authorization_ref) VALUES (?,?,?,?,1,?,now(),?,?,now(),?)",s.fx.tenant,s.fx.fac,UUID.randomUUID(),d,p,UUID.randomUUID(),a.actorId(),AUTH);return null;})),"the database refuses a dose on a draft");
+ }
+ @SuppressWarnings("unchecked") private UUID firstDose(Map<String,Object> issued){return UUID.fromString((String)((Map<String,Object>)((List<Object>)issued.get("doses")).get(0)).get("doseId"));}
+ @Test void lockDoseLocksTheOrderOnTheCallersTransactionAndDueDosesIsScoped()throws Exception{
+  ready();s.configured();s.highAlert=false;var a=s.prescriber();UUID p=patient();s.assessAllergy(a,p);var au=s.authorized(a,p);
+  UUID dose=firstDose(doses(a).issue(a,UUID.randomUUID(),au.order(),au.version(),List.of(T1),s.now()));
+  try(Connection c=s.fx.scoped(a).open()){
+   PatientSafetyState.lock(c,a,p);
+   var v=doses(a).lockDose(c,a,dose).orElseThrow();
+   assertEquals(au.order(),v.orderId());assertEquals("AUTHORIZED",v.status());assertEquals(au.version(),v.orderVersion());assertEquals(Set.of(),v.alertFlags());assertEquals(p,v.patientId());
+   try(Connection other=s.fx.scoped(a).open()){
+    exec(other,"SET LOCAL lock_timeout='200ms'");
+    assertEquals("55P03",txSqlState(()->exec(other,"UPDATE medication_orders SET updated_at=now() WHERE order_id=?",au.order())),"the order row is held by the caller's transaction");
+    other.rollback();
+   }
+   c.rollback();
+  }
+  var far=s.fx.who(s.fx.tenant,s.fx.fac2,union(CAPS,M07_CAPS));
+  try(Connection c=s.fx.scoped(far).open()){assertTrue(doses(far).lockDose(c,far,dose).isEmpty());assertTrue(doses(far).dueDoses(c,far,p).isEmpty());c.rollback();}
+  assertEquals(1,s.fx.inTx(a,c->doses(a).dueDoses(c,a,p)).size());
+  s.svc(a).transition(a,UUID.randomUUID(),au.order(),au.version(),"HOLD","SYNTH_REASON",s.now(),s.now());
+  var held=s.fx.inTx(a,c->doses(a).lockDose(c,a,dose)).orElseThrow();
+  assertEquals("HELD",held.status());assertEquals(au.version()+1,held.orderVersion(),"the current version, so a stale M09 check is refused");
+ }
+ @Test void lockDoseReportsTheHighAlertFlagAndRefusesWhenDark()throws Exception{
+  ready();s.configured();s.highAlert=true;var a=s.prescriber();var chk=s.fx.who(Set.of("medication:order:check","medication:read"));UUID p=patient();s.assessAllergy(a,p);
+  UUID o=id(s.svc(a).draft(a,UUID.randomUUID(),input(p,UUID.randomUUID()),s.now()),"orderId");s.svc(chk).independentCheck(chk,UUID.randomUUID(),o,1,s.now());s.svc(a).authorize(a,UUID.randomUUID(),o,1,rev(p),null,s.now());
+  UUID dose=firstDose(doses(a).issue(a,UUID.randomUUID(),o,2,List.of(T1),s.now()));
+  assertEquals(Set.of(MedicationDoses.HIGH_ALERT_FLAG),s.fx.inTx(a,c->doses(a).lockDose(c,a,dose)).orElseThrow().alertFlags());
+  var off=new MedicationDoses(s.fx.scoped(a),new ModuleGate("M08",Map.<String,String>of()::get));
+  try(Connection c=s.fx.scoped(a).open()){refused("module_not_authorized",()->{try{off.lockDose(c,a,dose);}catch(SQLException e){throw new AssertionError(e);}});c.rollback();}
  }
 }
