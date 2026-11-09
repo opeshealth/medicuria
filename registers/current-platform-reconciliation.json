@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T09:33:55+00:00",
-  "mainShaInspected": "1598b596cac423d27b2e6a83c4ad31bfc5fbccdb",
+  "generatedAtUtc": "2026-11-09T10:51:20+00:00",
+  "mainShaInspected": "c0f4422678eb5bf4f38554c36e190b530e9c687a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 13
+    "openPrs": 14
   },
   "activeWork": {
     "claude": {
@@ -327,6 +327,14 @@
       "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
       "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
       "branch": "i4/m32-consent-enforcement",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 408,
+      "title": "fix(web): reach long operations routes; e2e TLS origins for seven BFF proxies",
+      "head": "0b5625bea7d25abfe49fc404bfa53370fd6362b3",
+      "branch": "fix/w1-proxy-paths",
       "base": "main",
       "draft": false
     }
