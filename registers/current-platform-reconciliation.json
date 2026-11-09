@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:38:12+00:00",
-  "mainShaInspected": "09fbad69983c4a45ec421cd9f1d128acb09e7185",
+  "generatedAtUtc": "2026-11-09T02:39:51+00:00",
+  "mainShaInspected": "3e45f760d6932a6542853560af88215d8242a03c",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 26
+    "openPrs": 25
   },
   "activeWork": {
     "claude": {
@@ -355,14 +355,6 @@
       "draft": false
     },
     {
-      "number": 358,
-      "title": "M16: mandatory rejection reason, rejection returns ownership, missing spec fields",
-      "head": "09a88dc375577ab3812c21c28e4620488a741604",
-      "branch": "work/m16-reject-ownership-fields",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 363,
       "title": "fix(M29): renumber duplicate V030 migration to V031",
       "head": "0821de1d922efcdc261168b324675f110e36c2d8",
@@ -673,11 +665,12 @@
     },
     {
       "id": "M16",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/referrals-core/db/migration/V001__m16_referral_transition_evidence.sql",
         "services/referrals-core/db/migration/V002__m16_recorded_lifecycle_guards.sql",
-        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql"
+        "services/referrals-core/db/migration/V003__m16_links_reasons_withdraw_escalation.sql",
+        "services/referrals-core/db/migration/V004__m16_rejection_ownership_and_referral_fields.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
