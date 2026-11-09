@@ -25,7 +25,7 @@ import org.synqoria.security.*;
  * grant.1.facilityActive=true   grant.1.shiftActive=true   grant.1.revoked=false
  * </pre>
  */
-public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeSource,SessionEpochFence {
+public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeSource,SessionEpochFence,org.synqoria.registration.PatientRegistryHttpHandler.Posture {
  private record Key(UUID actor,UUID tenant,UUID facility){}
  private record Grant(Set<String> capabilities,Set<UUID> patients,boolean facilityActive,boolean shiftActive,boolean revoked){}
  private static final Pattern CAP=Pattern.compile("^[a-z][a-z0-9._:-]{1,63}$");
@@ -81,6 +81,11 @@ public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeS
  @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity i,Instant now){
   Grant g=grants.get(new Key(i.actor(),i.tenant(),i.facility()));return g!=null&&!g.revoked();
  }
+ /** M01 registry posture from the synthetic roster: an unlisted or revoked actor fails every check. */
+ private Grant grantFor(TrustedAccessContext a){return grants.get(new Key(a.actorId(),a.tenantId(),a.facilityId()));}
+ @Override public boolean facilityActive(TrustedAccessContext a){Grant g=grantFor(a);return g!=null&&!g.revoked()&&g.facilityActive();}
+ @Override public boolean shiftValid(TrustedAccessContext a,Instant now){Grant g=grantFor(a);return g!=null&&!g.revoked()&&g.shiftActive();}
+ @Override public boolean grantsCurrent(TrustedAccessContext a,Instant now){Grant g=grantFor(a);return g!=null&&!g.revoked();}
  /** Synthetic consent/purpose evidence: only for a patient the roster lists for this actor and a capability the actor holds. Short-lived. */
  public LongitudinalHttpHandler.ClinicalEvidenceSource evidence(Clock clock){
   Objects.requireNonNull(clock);

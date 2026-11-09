@@ -87,7 +87,10 @@ public final class SyntheticTestCompositionRoot {
   Map<String,HttpHandler> routes=new LinkedHashMap<>();
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
   routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
-  routes.put("/api/v1/clinical/patients",marked(LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock)));
+  // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
+  HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
+  var registry=new org.synqoria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey());
+  routes.put("/api/v1/clinical/patients",marked(x->{if(org.synqoria.registration.PatientRegistryHttpHandler.handles(x.getRequestURI().getRawPath()))registry.handle(x);else longitudinal.handle(x);}));
   routes.put("/api/v1/clinical",marked(new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock))));
   return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
  }

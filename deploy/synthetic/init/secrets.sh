@@ -36,10 +36,24 @@ printf '%s' "$ISSUER" > "$OUT/issuer/issuer_url"
 export SYNQORIA_TEST_DEPLOYMENT=true SYNQORIA_PROFILE=test-deployment
 export SYNQORIA_SYNTHETIC_DATA_ACK=I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
 KIT=$(java -cp /app/app.jar org.synqoria.testdeployment.SyntheticTestKit generate-key "$OUT/probe/signing.pk8" "$KID")
+cp "$OUT/probe/signing.pk8" "$OUT/issuer/signing.pk8"
 N=$(printf '%s\n' "$KIT" | sed -n 's/^SYNQORIA_TEST_ISSUER_JWK_N=//p')
 THUMB=$(printf '%s\n' "$KIT" | sed -n 's/^SYNQORIA_TEST_ISSUER_JWK_THUMBPRINT=//p')
 printf '%s' "$N" > "$OUT/issuer/jwk_n"
 printf '%s' "$KID" > "$OUT/issuer/jwk_kid"
+
+# TLS edge for the browser and the web BFF (the BFFs require https upstreams): certificate from the same throw-away CA.
+EDGE_PASS=$(hex)
+mkdir -p "$OUT/tls-edge" "$OUT/web"
+keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN=web-synthetic.test" \
+  -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
+keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
+  keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
+    -ext san=dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
+keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
+printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
+cp "$TMP/ca.pem" "$OUT/web/ca.pem"
 
 ADMIN=$(hex)
 printf '%s' "$ADMIN" > "$OUT/db/postgres_password"
@@ -86,7 +100,7 @@ synthetic=true
 grant.1.actor=$ACTOR
 grant.1.tenant=$TENANT
 grant.1.facility=$FACILITY
-grant.1.capabilities=encounter.provision
+grant.1.capabilities=encounter.provision,patient:register,patient:read,patient:update,patient:identity-review
 grant.1.patients=$PATIENT
 grant.1.facilityActive=true
 grant.1.shiftActive=true
@@ -99,6 +113,28 @@ export SYNQORIA_TEST_ISSUER_JWK_THUMBPRINT='$THUMB'
 export SYNQORIA_TEST_DATA_KEY_B64='$(head -c32 /dev/urandom | base64 -w0)'
 export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError'
 EOF
+
+# Issuer client and synthetic staff personas: key|label|sub|tenant|facility|cell|aud|profile|perms. Per-persona tokens: services have different claim contracts.
+WEB_PORT=${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+printf 'synqoria-synthetic-web' > "$OUT/issuer/client_id"
+printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
+SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid)
+cat > "$OUT/issuer/personas.txt" <<PERS
+registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|synqoria-synthetic-clinical|clinical|
+wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|synqoria-synthetic-clinical|clinical|
+scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling|sched|m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings
+procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations|ops|m21:read,m21:create,m21:submit
+PERS
+cat >> "$OUT/clinical-core/roster.txt" <<EOF2
+grant.2.actor=$WARD
+grant.2.tenant=$TENANT
+grant.2.facility=$FACILITY
+grant.2.capabilities=bed:read,bed:manage,bed:assign,encounter.read
+grant.2.patients=$PATIENT
+grant.2.facilityActive=true
+grant.2.shiftActive=true
+grant.2.revoked=false
+EOF2
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
 for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher synqoria_operations_evidence_issuer; do
@@ -113,6 +149,9 @@ APPROVER=$APPROVER
 DECEDENT=$DECEDENT
 ISSUER_ACTOR=$ISSUER_ACTOR
 EOF
+printf 'TENANT=%s
+' "$TENANT" >> "$OUT/seed/ids.env"
+printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\n' "$SCHEDULER" "$STORES" "$WARD" >> "$OUT/seed/ids.env"
 printf '%s' "$ADMIN" > "$OUT/seed/postgres_password"
 
 cat > "$OUT/probe/ids.env" <<EOF
@@ -127,5 +166,6 @@ rm -rf "$TMP"
 # Ownership per consumer: services run as uid 10001, the postgres image as uid 999.
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
+chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge"
 touch "$OUT/.done"
 echo "throwaway secrets generated"
