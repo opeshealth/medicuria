@@ -10,14 +10,14 @@ import {takeEncounterContext} from "./encounter-context";
 type Locale="en"|"fr";
 type Phase="idle"|"loading"|"ready"|"saving"|"done"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
 const dict={
- en:{language:"Language",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load encounter",stage:"Status",revision:"Revision",idle:"No encounter loaded.",loading:"Loading",ready:"Encounter loaded.",saving:"Submitting",done:"Accepted by the service at revision",
+ en:{language:"Language",patient:"Patient identifier (UUID)",encounter:"Encounter identifier (UUID)",load:"Load encounter",stage:"Status",revision:"Revision",idle:"No encounter loaded.",loading:"Loading",ready:"Encounter loaded.",saving:"Submitting",done:"Accepted by the service at revision",
   signin:"Hospital sign-in required.",denied:"Not found, or your role is not permitted.",conflict:"Refused: the encounter is not in the required state, or it changed. Reload before retrying.",invalid:"Check the entered values.",unavailable:"Encounter service unavailable, or the command was refused. Nothing was changed.",
   needLoad:"Load the encounter first.",needPlanned:"Available only while the encounter status is PLANNED.",needActive:"Available only while the encounter status is ACTIVE.",
   stateTitle:"Encounter check-in and activation",checkin:"Check in",activate:"Activate encounter",
   admissionTitle:"Admission",reason:"Admission reason",needReason:"Enter the admission reason.",request:"Request admission",approve:"Approve admission",bed:"Bed UUID",needBed:"Enter a valid bed UUID.",propose:"Propose bed",
   makerChecker:"Approval needs its own right and is made by a different person from the requester; the server enforces this.",nav:"Encounter workstations",
   S01:"Encounter worklist",S02:"Encounter overview",S03:"Admission assessment",S04:"Bed board",title:"Admission assessment",notCertified:"Not clinically certified; synthetic engineering evidence only."},
- fr:{language:"Langue",patient:"UUID du patient",encounter:"UUID de la consultation",load:"Charger la consultation",stage:"Statut",revision:"Révision",idle:"Aucune consultation chargée.",loading:"Chargement",ready:"Consultation chargée.",saving:"Envoi",done:"Acceptée par le service à la révision",
+ fr:{language:"Langue",patient:"Identifiant du patient (UUID)",encounter:"Identifiant de la consultation (UUID)",load:"Charger la consultation",stage:"Statut",revision:"Révision",idle:"Aucune consultation chargée.",loading:"Chargement",ready:"Consultation chargée.",saving:"Envoi",done:"Acceptée par le service à la révision",
   signin:"Connexion hospitalière requise.",denied:"Introuvable, ou votre rôle n'est pas autorisé.",conflict:"Refusé : la consultation n'est pas dans l'état requis, ou elle a changé. Rechargez avant de réessayer.",invalid:"Vérifiez les valeurs saisies.",unavailable:"Service des consultations indisponible, ou commande refusée. Rien n'a été modifié.",
   needLoad:"Chargez d'abord la consultation.",needPlanned:"Disponible uniquement lorsque le statut de la consultation est PLANNED.",needActive:"Disponible uniquement lorsque le statut de la consultation est ACTIVE.",
   stateTitle:"Enregistrement et activation de la consultation",checkin:"Enregistrer l'arrivée",activate:"Activer la consultation",
