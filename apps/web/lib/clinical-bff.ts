@@ -8,7 +8,7 @@ function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
-export async function bff<T>(base:"registry"|"beds"|"diagnoses",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));

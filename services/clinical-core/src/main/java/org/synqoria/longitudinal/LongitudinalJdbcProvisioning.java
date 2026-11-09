@@ -40,6 +40,7 @@ public final class LongitudinalJdbcProvisioning {
      p.setString(5,keyId);p.setBytes(6,encrypted.value());p.setString(7,"0".repeat(64));
      if(p.executeUpdate()!=1)throw new IllegalStateException("planned encounter already exists or was denied");
     }
+    EncounterWorklistIndex.write(db,empty,serverNow);
     db.commit();
    }catch(Throwable failure){try{db.rollback();}catch(SQLException rollback){failure.addSuppressed(rollback);}
     if(failure instanceof Error e)throw e;if(failure instanceof RuntimeException r)throw r;
