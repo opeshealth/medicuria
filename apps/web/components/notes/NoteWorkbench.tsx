@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
@@ -37,7 +38,7 @@ const t={
   done:"Commande acceptée à la révision",note_:"Le serveur décide qui peut agir. Signature, révision et cosignature exigent une seconde personne le cas échéant ; aucune approbation clinique ici.",lang:"English"}
 };
 export default function NoteWorkbench({screen}:{screen:NoteScreen}){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[noteId,setNoteId]=useState("");
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});

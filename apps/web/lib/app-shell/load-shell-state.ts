@@ -1,0 +1,61 @@
+import {cache} from "react";
+import {cookies} from "next/headers";
+import {OPS_COOKIE,opsConfig} from "../operations-auth";
+import {serviceBearer,type ServiceName} from "../service-token";
+import {AUDIENCE_ENV} from "../service-token-exchange.mjs";
+import {fetchIssuerJwks} from "../verified-oidc-session.mjs";
+import {verifiedClaims,type VerifiedClaims} from "./verified-claims.mjs";
+import {moduleStatus,type ExchangeResult,type ModuleStatus} from "./module-status.mjs";
+import catalog from "./catalog.json";
+
+export type ShellState={
+ signedIn:boolean;identityReady:boolean;
+ user:string|null;facility:string|null;
+ statuses:Record<string,ModuleStatus>;
+};
+
+const short=(value:unknown)=>typeof value==="string"&&value?value.slice(0,8):null;
+const displayName=(claims:VerifiedClaims)=>{
+ for(const value of [claims.name,claims.preferred_username])
+  if(typeof value==="string"&&value.length>0&&value.length<=80)return value;
+ return short(claims.sub);
+};
+const modules=catalog.groups.flatMap(group=>group.modules);
+const services=[...new Set(modules.map(m=>m.service).filter((s):s is ServiceName=>!!s))];
+
+async function exchangeResult(token:string,service:ServiceName,issuer:string,jwks:unknown):Promise<{result:ExchangeResult;facility:string|null}>{
+ const bearer=await Promise.race([
+  serviceBearer(token,service),
+  new Promise<null>(resolve=>setTimeout(()=>resolve(null),3000)),
+ ]);
+ if(!bearer)return {result:{ok:false,status:503,error:"service_token_unavailable"},facility:null};
+ if(!bearer.ok)return {result:{ok:false,status:bearer.status,error:bearer.error},facility:null};
+ const audience=process.env[AUDIENCE_ENV[service]]||"";
+ const claims=verifiedClaims(bearer.token,{issuer,audience,jwks});
+ // A token without a permissions claim (the clinical contract) leaves access to be decided by the service.
+ const granted=claims&&Array.isArray(claims.synqoria_permissions)?claims.synqoria_permissions.filter((p):p is string=>typeof p==="string"):null;
+ return {result:{ok:true,permissions:granted},facility:short(claims?.synqoria_facility)||short(claims?.facility_id)};
+}
+
+/** Server only. Reads the HttpOnly session and turns real signals into module statuses; no token or grant reaches the browser. */
+export const loadShellState=cache(async():Promise<ShellState>=>{
+ const token=(await cookies()).get(OPS_COOKIE.token)?.value;
+ let config:ReturnType<typeof opsConfig>|null=null;
+ try{config=opsConfig();}catch{/* identity is not configured */}
+ const identityReady=!!config?.clientSecret;
+ let claims:VerifiedClaims|null=null,jwks:unknown=null;
+ if(token&&config){
+  try{jwks=await fetchIssuerJwks(config.issuer);claims=verifiedClaims(token,{issuer:config.issuer,audience:config.clientId,jwks});}
+  catch{/* issuer unreachable: treated as not signed in, the server refuses anyway */}
+ }
+ const signedIn=!!claims;
+ const exchanges:Record<string,ExchangeResult>={};
+ let facility:string|null=null;
+ if(signedIn&&token&&config){
+  const issuer=config.issuer;
+  const answers=await Promise.all(services.map(service=>exchangeResult(token,service,issuer,jwks)));
+  services.forEach((service,i)=>{exchanges[service]=answers[i].result;facility=facility||answers[i].facility;});
+ }
+ const statuses=Object.fromEntries(modules.map(m=>[m.id,moduleStatus(m,process.env,{signedIn,identityReady},exchanges)]));
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses};
+});

@@ -540,6 +540,7 @@
   },
   "implementationProgress": [
     "2026-11-08 cross-workspace React type isolation: browser CI exposed web @types/react 19.3.0 and mobile-root @types/react 19.1.0 loaded together by strict TS. Web tsconfig now directs React/JSX type resolution to its own declarations while preserving Expo dependencies. Not verified until current-head CI passes; no functional/clinical acceptance.",
-    "2026-11-09 timed encrypted restore drill: tools/m40_pitr_drill.py runs WAL archiving, base backup, KMS and object store shipping, and PITR with promotion on disposable PostgreSQL 18.6 containers. KMS and object store are configuration; local-test providers need explicit opt-in. Synthetic data only. Status stays unverified; no RPO/RTO or acceptance is claimed."
+    "2026-11-09 timed encrypted restore drill: tools/m40_pitr_drill.py runs WAL archiving, base backup, KMS and object store shipping, and PITR with promotion on disposable PostgreSQL 18.6 containers. KMS and object store are configuration; local-test providers need explicit opt-in. Synthetic data only. Status stays unverified; no RPO/RTO or acceptance is claimed.",
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified."
   ]
 }

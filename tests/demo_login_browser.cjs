@@ -23,6 +23,8 @@ const HOME = { doctor: "/workforce/clinical/M05-S01", nurse: "/workforce/clinica
 
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/synqoria/personas.txt"], { encoding: "utf8" });
 const subs = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[2]]; }));
+const labels = Object.fromEntries(personaFile.trim().split("
+").map(l => { const f = l.split("|"); return [f[0], f[1]]; }));
 const claims = jwt => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
 
 let failed = 0;
@@ -71,6 +73,9 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
       } else {
         const cl = claims(ops.value);
         check(`${role}: signed in as ${persona}`, cl.sub === subs[persona]);
+        await p.getByText(labels[persona], { exact: true }).first().waitFor({ timeout: 15000 }).catch(() => {});
+        const shown = await p.locator("body").innerText();
+        check(`${role}: shell shows role name, not raw id`, shown.includes(labels[persona]) && !shown.includes(cl.sub.slice(0, 8)), labels[persona]);
         // Procurement holds m21:read; every other role must be refused by token exchange or by operations-core.
         check(`${role}: M21 procurement API ${role === "procurement" ? "allowed" : "refused"}`, role === "procurement" ? probe === 200 : probe === 403, String(probe));
       }

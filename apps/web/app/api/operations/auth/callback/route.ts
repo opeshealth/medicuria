@@ -47,7 +47,7 @@ export async function GET(request:NextRequest){
    landing.cookies.set(cookieName,portal.token,{...opsCookieDefaults,maxAge});
    return landing;
   }
-  const response=clear(NextResponse.redirect(config.webOrigin+(demo?.home??"/workforce/operations"),303));
+  const response=clear(NextResponse.redirect(config.webOrigin+(demo?.home??"/workforce"),303));
   response.cookies.set(OPS_COOKIE.token,result.access_token,{
    ...opsCookieDefaults,sameSite:"strict",maxAge
   });

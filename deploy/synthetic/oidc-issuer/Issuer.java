@@ -93,7 +93,7 @@ public final class Issuer {
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint. */
   private static String session(Persona p) throws Exception {
     long now = Instant.now().getEpochSecond();
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(clientId) + ",\"sub\":" + q(p.sub) + ",\"jti\":" + q(jti())
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(clientId) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label) + ",\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
