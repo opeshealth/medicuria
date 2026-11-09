@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:16:10+00:00",
-  "mainShaInspected": "fc30d5116e6749985b732393a0765e4d1a62d8a0",
+  "generatedAtUtc": "2026-11-09T00:32:18+00:00",
+  "mainShaInspected": "e1160c2bab1defe0e6087197429dfc4b0fbcef3a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 27,
-    "modulesWithoutPathSignals": 13,
+    "modulesWithPathSignals": 29,
+    "modulesWithoutPathSignals": 11,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 18
   },
   "activeWork": {
     "claude": {
@@ -349,7 +349,7 @@
     {
       "number": 332,
       "title": "feat(i18n): complete EN/FR for ops panels, workbench body, clinical directory and mortuary switch",
-      "head": "3736996d59be624f80a1e386e0f63bcad6d35366",
+      "head": "8b73fb357e7391b620b9c1d651c4c841a721da64",
       "branch": "w11/ops-lang-complete",
       "base": "main",
       "draft": false
@@ -357,16 +357,8 @@
     {
       "number": 333,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
-      "head": "64897b8e3813ad201978d1fbfc1d209bbbff2d92",
+      "head": "ab3dd325eb4dc61f9286cc14cf42a0361055c787",
       "branch": "w10/m10-gated",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 337,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M12 imaging, radiology workflow and PACS references (dark)",
-      "head": "d97cc5102ec01f3b1a6713f5f0e067b45f3a42f0",
-      "branch": "gated/m12-imaging",
       "base": "main",
       "draft": false
     },
@@ -377,22 +369,6 @@
       "branch": "gated/m11-lab",
       "base": "main",
       "draft": true
-    },
-    {
-      "number": 347,
-      "title": "M03 Issue #338: queue annotations, arrival existence gate, connected triage screens, synthetic PG18.6 flow regression",
-      "head": "6895e14a9b30e5340c2c85b2e1456ee480767be5",
-      "branch": "w3/m03-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 353,
-      "title": "M27 Issue #338: M01 identity gate before release, P17 SAMPLE_ONLY record, summary, concurrency tests, synthetic seeds",
-      "head": "5a6a78588b2d42bfc75837c2e3377d968b4cce83",
-      "branch": "w3/m27-issue338",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
@@ -560,9 +536,20 @@
     },
     {
       "id": "M12",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
+        "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
+        "services/clinical-core/db/migration/V102__m12_imaging_booking_acquisition.sql",
+        "services/clinical-core/db/migration/V103__m12_imaging_reports.sql",
+        "services/clinical-core/db/migration/V104__m12_imaging_event_ledger.sql",
+        "services/clinical-core/db/runtime-authority/R100__m12_imaging_configuration_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R101__m12_imaging_requests_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R102__m12_imaging_booking_acquisition_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R103__m12_imaging_reports_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R104__m12_imaging_events_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -762,9 +749,14 @@
     },
     {
       "id": "M27",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 4,
+      "exampleSourcePaths": [
+        "services/operations-core/synthetic-data/m27/m27_synthetic_case_proof.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_incoming_proofs.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_legal_hold.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_roster.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,

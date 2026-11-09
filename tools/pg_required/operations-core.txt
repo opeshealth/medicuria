@@ -3,7 +3,11 @@
 M31ControlsPgTest
 MaintenancePgIntegrationTest
 MortuaryApiPgTest
+MortuaryConcurrencyPgTest
+MortuaryRecordAndReportPgTest
+MortuaryReleaseGatePgTest
 MortuaryStorePgIntegrationTest
+MortuarySyntheticSeedPgTest
 NotificationDeliveryPgTest
 OperationsAuthorityPgIntegrationTest
 OperationsBusinessPgIntegrationTest

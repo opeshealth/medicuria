@@ -14,7 +14,7 @@ public final class TriageAuditContinuityTest {
   static final TriagePersistencePort.Scope SCOPE=new TriagePersistencePort.Scope(T,F,P,C);
   static final class Fixture {
    final TriageFakeAtomicStore db=new TriageFakeAtomicStore();
-   final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(db);
+   final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(db,TestPatientGates.ALLOW_ALL);
    final TriageAuthenticatedCommandGateway gateway=new TriageAuthenticatedCommandGateway(coordinator);
    final TriageCommand arrival=new TriageCommand(UUID.randomUUID(),A,NOW,0,"synthetic intake");
    TriageCase state(){return db.cases.get(SCOPE);}

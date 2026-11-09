@@ -26,8 +26,10 @@ import {PatientIdentityPanel} from "../../../../components/registry/PatientIdent
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {NursingWorkbench,type Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
+import {ImagingWorkbench,type Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import {AllergyWorkbench,type AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
+import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPanel";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
 import {PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
@@ -112,6 +114,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
+ // M12 imaging (GATED BUILD, Issue #71): dark by default; the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
+ if(screen.module==="M12")return <ImagingWorkbench screen={screenId as ImagingScreen}/>;
  if(screen.module==="M35")return <IntegrationWorkbench screen={screenId as IntegrationScreen}/>;
  // Older independent backend modules now reuse their original components through one canonical screen.
  const ordinary=sourceScreenComponents[screenId as keyof typeof sourceScreenComponents];
@@ -154,8 +158,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
-  if(screenId==="M03-S04")return <TriageReassessmentReview/>;
-  if(screenId==="M03-S05")return <TriageQueueWorkspace screenId="M03-S05" initialView="PENDING_HANDOVERS" fixedView/>;
+  if(screenId==="M03-S03")return <><ClinicalReadWorkspace screenId="M03-S03"/><TriageCommandPanel screen="M03-S03"/></>;
+  if(screenId==="M03-S04")return <><TriageReassessmentReview/><TriageCommandPanel screen="M03-S04"/></>;
+  if(screenId==="M03-S05")return <><TriageQueueWorkspace screenId="M03-S05" initialView="PENDING_HANDOVERS" fixedView/><TriageCommandPanel screen="M03-S05"/></>;
   if(screenId==="G-S11")return <HelpAndSafeNavigation mode="help"/>;
   if(screenId==="G-S12")return <HelpAndSafeNavigation mode="notFound"/>;
   if(screenId==="M31-S01")redirect("/hospital-documents");
