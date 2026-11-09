@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
@@ -66,8 +67,10 @@ public final class SyntheticTestCompositionRoot {
 
  /** Builds the handlers. Validates the database role BEFORE anything is mounted. */
  public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock){return assemble(cfg,ds,clock,org.synqoria.production.ConsentEvidencePort.UNCONFIGURED);}
- public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.synqoria.production.ConsentEvidencePort consent){
-  Objects.requireNonNull(cfg);Objects.requireNonNull(ds);Objects.requireNonNull(clock);Objects.requireNonNull(consent);
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.synqoria.production.ConsentEvidencePort consent){return assemble(cfg,ds,clock,consent,System::getenv);}
+ /** {@code env} supplies only the M07-M12 gate flags. It is read by the production gates on every call, so a module is dark unless its flag and written reference are both set. */
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.synqoria.production.ConsentEvidencePort consent,Function<String,String> env){
+  Objects.requireNonNull(cfg);Objects.requireNonNull(ds);Objects.requireNonNull(clock);Objects.requireNonNull(consent);Objects.requireNonNull(env);
   // FINDING for any real composition root: the audit chain hashes command instants that PostgreSQL stores at microsecond precision, so a
   // nanosecond clock (Linux, JDK 25) breaks the chain on the next load. The server clock MUST be truncated to microseconds.
   clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
@@ -92,7 +95,23 @@ public final class SyntheticTestCompositionRoot {
   HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
   var registry=new org.synqoria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey());
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
-  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.synqoria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
+  // M07-M12 are the production handlers behind the production gates, wired as ProductionCompositionRoot wires them (M11 is not mounted there yet).
+  // Governed inputs stay absent: M08 keeps its refusing services, M09 its orders-only ports, M10 has no shift feed, M12 its refusing scheduling and PACS ports.
+  final Clock moduleClock=clock;
+  var allergies=new org.synqoria.allergy.AllergyHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.synqoria.safety.ModuleGate("M07",env::apply));
+  var medicationGate=new org.synqoria.safety.ModuleGate("M08",env::apply);
+  var medication=new org.synqoria.medication.MedicationHttpHandler(bearer,a->()->scoped.forActor(a).open(),org.synqoria.medication.MedicationHttpHandler.refusing(medicationGate),medicationGate,moduleClock);
+  var doses=new org.synqoria.doseadministration.DoseAdministrationHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.synqoria.safety.ModuleGate("M09",env::apply),org.synqoria.doseadministration.DoseAdministrationPorts.ordersOnly(new org.synqoria.doseadministration.MedicationDoseOrderAdapter(medicationGate)));
+  var nursing=new org.synqoria.nursing.NursingHttpHandler(bearer,a->()->scoped.forActor(a).open(),org.synqoria.nursing.ShiftAuthority.UNAVAILABLE,new org.synqoria.nursing.NursingModuleGate(env::apply),moduleClock);
+  var laboratory=new org.synqoria.laboratory.LabHttpHandler(bearer,a->()->scoped.forActor(a).open(),moduleClock,new org.synqoria.laboratory.LabModuleGate(env::apply));
+  var imagingGate=org.synqoria.imaging.ImagingModuleGate.fromEnvironment(env::apply);
+  var imaging=new org.synqoria.imaging.ImagingHttpHandler(bearer,a->()->scoped.forActor(a).open(),
+    connections->new org.synqoria.imaging.ImagingJdbc(connections,imagingGate,new org.synqoria.imaging.ImagingPorts.RefusingSchedulingReadContract(),new org.synqoria.imaging.ImagingPorts.RefusingPacsViewerPort()),imagingGate,moduleClock);
+  routes.put("/api/v1/clinical/nursing/",marked(nursing));
+  routes.put("/api/v1/clinical/lab/",marked(laboratory));
+  routes.put("/api/v1/medication/",marked(medication));
+  routes.put("/api/v1/imaging/",marked(imaging));
+  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(org.synqoria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.synqoria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.synqoria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
   // The staff read boundary and M03 run on the production handlers. Disclosure is decided by the M32 port only.
   var staffCell=marked(new org.synqoria.production.StaffCellHttpHandler(bearer,ds,consent,clock));
   routes.put("/api/v1/security",staffCell);routes.put("/api/v1/facility",staffCell);routes.put("/api/v1/patients",staffCell);
@@ -103,7 +122,8 @@ public final class SyntheticTestCompositionRoot {
   var emergency=new org.synqoria.triage.EmergencyIntakeHttpHandler(bearer,new org.synqoria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
   routes.put(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH,marked(emergency));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.synqoria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
-  routes.put("/api/v1/clinical",marked(new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock))));
+  var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock));
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.synqoria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.synqoria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
   return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
  }
 
@@ -112,7 +132,9 @@ public final class SyntheticTestCompositionRoot {
  }
 
  /** Starts the isolated test server. Refuses (throws) before binding a port if any gate fails. */
- public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{
+ public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{return start(cfg,ds,clock,System::getenv);}
+ /** As {@link #start(SyntheticDeploymentConfig,DataSource,Clock)}, reading the M07-M12 gate flags from {@code env}. */
+ public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,Function<String,String> env)throws IOException{
   org.synqoria.production.ConsentEvidencePort consent=org.synqoria.production.ConsentEvidencePort.UNCONFIGURED;
   String m32=System.getenv("SYNQORIA_M32_PROVIDER");
   if(m32!=null&&!m32.isBlank()){
@@ -120,7 +142,7 @@ public final class SyntheticTestCompositionRoot {
    if(factory==null)throw new SyntheticDeploymentRefused("m32_provider_unavailable");
    try{consent=factory.create(System.getenv());}catch(RuntimeException e){throw new SyntheticDeploymentRefused("m32_provider_unavailable");}
   }
-  Assembly a=assemble(cfg,ds,clock,consent);
+  Assembly a=assemble(cfg,ds,clock,consent,env);
   for(String line:a.banner()){System.err.println(line);System.getLogger("org.synqoria.testdeployment").log(System.Logger.Level.WARNING,line);}
   HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
   a.routes().forEach(server::createContext);

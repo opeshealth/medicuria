@@ -1,0 +1,290 @@
+package org.synqoria.insurance;
+
+import java.nio.file.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.*;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import tools.jackson.databind.json.JsonMapper;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.synqoria.insurance.InsuranceApplication.*;
+import static org.synqoria.insurance.InsuranceStore.*;
+
+/**
+ * M20 on a REAL PostgreSQL as the restricted non-owner runtime role with FORCE RLS. All payer rules/codes below are SYNTHETIC test data
+ * inserted by the tests themselves (the shipped schema is empty). The ledger and payer gateway are test doubles that exist only here.
+ */
+class InsurancePgIntegrationTest{
+ private static final UUID CELL=UUID.fromString("20000000-0000-4000-8000-000000000001");
+ private static final UUID FAC=UUID.fromString("20000000-0000-4000-8000-000000000002");
+ private static final UUID ADMIN=UUID.fromString("20000000-0000-4000-8000-0000000000a1");
+ private static final UUID CHECKER=UUID.fromString("20000000-0000-4000-8000-0000000000a2");
+ private static final UUID CLERK=UUID.fromString("20000000-0000-4000-8000-0000000000a3");
+ private static final UUID PEER=UUID.fromString("20000000-0000-4000-8000-0000000000a4");
+ private static final UUID PATIENT=UUID.fromString("20000000-0000-4000-8000-0000000000b1");
+ private static final String CUR="XTS";
+ private static final String SHA="a".repeat(64);
+ private static final Set<String> ALL=PERMISSIONS;
+ private DriverManagerDataSource runtimeDs;private JdbcTemplate admin;
+ private final AtomicInteger postings=new AtomicInteger();
+ private final List<String> sent=new CopyOnWriteArrayList<>();
+ private volatile boolean ledgerUp=true,gatewayUp=true;
+ private InsuranceStore store;
+ private final BillingLedgerPort ledger=new BillingLedgerPort(){
+  @Override public EncounterCharges chargesForEncounter(UUID c,UUID f,UUID e){
+   if(!ledgerUp)throw new Problem("billing_ledger_unavailable");
+   return new EncounterCharges(CUR,"SNAP-"+e,List.of(
+    new Charge(UUID.nameUUIDFromBytes((e+"1").getBytes()),"LOCAL","CONSULT",  "Consultation",1,5000,5000),
+    new Charge(UUID.nameUUIDFromBytes((e+"2").getBytes()),"LOCAL","SCAN",     "Imaging",2,7500,15000)));
+  }
+  @Override public String postPayerSettlement(UUID c,UUID f,UUID claim,long amount,String cur,String pay,UUID cmd){postings.incrementAndGet();return "LEDGER-"+cmd;}
+ };
+ private final PayerGateway gateway=(kind,payer,agg,sha,cmd)->{
+  if(!gatewayUp)throw new Problem("payer_endpoint_not_configured");
+  sent.add(kind+":"+agg+":"+sha);return "RECEIPT-"+kind+"-"+cmd;
+ };
+ private static UUID key(){return UUID.randomUUID();}
+ private Actor who(UUID id){return new Actor(id,CELL,FAC,ALL);}
+ private static Map<String,Object> body(Reply r){@SuppressWarnings("unchecked")Map<String,Object> m=(Map<String,Object>)r.body();return m;}
+ private static UUID id(Reply r){return UUID.fromString((String)body(r).get("id"));}
+ private static long ver(Reply r){return ((Number)body(r).get("version")).longValue();}
+ private static String code(Executable e){return assertThrows(Problem.class,e::run).code;}
+ private interface Executable{void run()throws Exception;}
+ private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_M20_PG_TEST")));}
+ private DriverManagerDataSource ds(String user,String pw){return new DriverManagerDataSource(System.getenv("SYNQORIA_M20_TEST_JDBC_URL"),user,pw);}
+ @BeforeEach void setup()throws Exception{
+  ready();
+  var adminDb=ds(System.getenv("SYNQORIA_M20_TEST_ADMIN_USER"),System.getenv("SYNQORIA_M20_TEST_ADMIN_PASSWORD"));
+  admin=new JdbcTemplate(adminDb);
+  admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_insurance_runtime') THEN CREATE ROLE synqoria_insurance_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm20-ci-only';END IF;END $$");
+  admin.execute("DROP SCHEMA IF EXISTS synqoria_insurance CASCADE");
+  try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
+   try(var files=Files.list(Path.of("db","migration"))){for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));}
+  }
+  runtimeDs=ds("synqoria_insurance_runtime","m20-ci-only");
+  ledgerUp=true;gatewayUp=true;postings.set(0);sent.clear();
+  store=newStore(ledger,gateway);
+ }
+ private InsuranceStore newStore(BillingLedgerPort l,PayerGateway g){
+  return new InsuranceStore(new JdbcTemplate(runtimeDs),JsonMapper.builder().build(),new DataSourceTransactionManager(runtimeDs),Clock.systemUTC(),"synqoria_insurance_runtime",l,g);
+ }
+ // ---- fixtures
+ private UUID activePayer(boolean withRules){
+  UUID payer=id(store.createPayer(who(ADMIN),key(),"Synthetic Payer"));
+  if(withRules){
+   for(String c:List.of("CONSULT","SCAN"))store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL",c,null,null);
+   store.addRule(who(ADMIN),key(),payer,"CODE","CURRENCY",CUR,null,null);
+   store.addRule(who(ADMIN),key(),payer,"AUTH_REQUIRED","LOCAL","SCAN",null,true);
+   store.addRule(who(ADMIN),key(),payer,"APPEAL_GROUND","APPEAL","MEDICAL_NECESSITY",null,null);
+   store.setPayerStatus(who(CHECKER),key(),payer,1,"ACTIVE");
+  }
+  return payer;
+ }
+ private UUID coverage(UUID payer){return id(store.createCoverage(who(CLERK),key(),PATIENT,payer,"POL-1","MEM-1",null,LocalDate.now().minusDays(30),null));}
+ private UUID eligible(UUID coverage){
+  return id(store.recordEligibility(who(CLERK),key(),coverage,"RESP-1",SHA,"ELIGIBLE",LocalDate.now().minusDays(10),LocalDate.now().plusDays(60),"none noted",Instant.now().plusSeconds(3600)));
+ }
+ private UUID approvedAuth(UUID elig,UUID enc){
+  UUID au=id(store.createAuthorization(who(CLERK),key(),elig,enc,LocalDate.now(),LocalDate.now().plusDays(5),
+   List.of(new ServiceLine("LOCAL","SCAN",2,15000)),"CLIN-1",SHA,Instant.now().plusSeconds(86400)));
+  store.submitAuthorization(who(CLERK),key(),au,1);
+  store.recordAuthorizationDecision(who(PEER),key(),au,2,"APPROVED","AUTH-REF-1",SHA,15000L,2,null,Instant.now().plusSeconds(86400));
+  return au;
+ }
+ private long claimVersion(UUID claim){return admin.queryForObject("SELECT version FROM synqoria_insurance.claims WHERE id=?",Long.class,claim);}
+ private UUID submittedClaim(UUID cov,UUID enc,UUID auth){
+  UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,auth==null?List.of():List.of(auth),List.of(new Evidence("EV-1",SHA))));
+  store.validateClaim(who(CHECKER),key(),claim,1);
+  store.submitClaim(who(PEER),key(),claim,2);
+  return claim;
+ }
+ private UUID adjudicatedClaim(UUID claim,String outcome,long approved){
+  UUID adj=id(store.recordAdjudication(who(CLERK),key(),claim,3,outcome,approved,
+   "PAID".equals(outcome)?List.of():List.of(Map.of("code","SCAN","reason","NOT_COVERED")),"REMIT-1",SHA));
+  store.confirmAdjudication(who(CHECKER),key(),adj,claim,3);
+  return adj;
+ }
+
+ @Test void shippedSchemaIsEmptyAndPayerCannotActivateWithoutConfiguredRulesOrIndependentChecker(){
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.payer_rules",Integer.class));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.payers",Integer.class));
+  UUID payer=activePayer(false);
+  assertEquals("payer_rules_not_configured",code(()->store.setPayerStatus(who(CHECKER),key(),payer,1,"ACTIVE")));
+  store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL","CONSULT",null,null);
+  assertEquals("independent_checker_required",code(()->store.setPayerStatus(who(ADMIN),key(),payer,1,"ACTIVE")));
+  assertEquals("duplicate_entry",code(()->store.addRule(who(ADMIN),key(),payer,"CODE","LOCAL","CONSULT",null,null)));
+  assertEquals("payer_not_active",code(()->coverage(payer)));
+  store.setPayerStatus(who(CHECKER),key(),payer,1,"ACTIVE");
+  assertNotNull(coverage(payer));
+  assertEquals("permission_denied",code(()->store.createPayer(new Actor(CLERK,CELL,FAC,Set.of("m20:read")),key(),"x")));
+ }
+
+ @Test void fullLifecycleEligibilityAuthorizationClaimAdjudicationAppealSettlement(){
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  UUID el=eligible(cov);
+  UUID auth=approvedAuth(el,enc);
+  UUID claim=submittedClaim(cov,enc,auth);
+  var detail=store.claim(who(CLERK),claim);
+  assertEquals("SUBMITTED",detail.get("status"));assertEquals(20000L,((Number)detail.get("total_minor")).longValue());
+  assertEquals(1,sent.stream().filter(s->s.startsWith("CLAIM:")).count());
+  UUID adj=adjudicatedClaim(claim,"PARTIAL",5000);
+  assertEquals("ADJUDICATED",store.claim(who(CLERK),claim).get("status"));
+  assertEquals("evidence_required",code(()->store.submitAppeal(who(CLERK),key(),claim,4,adj,"MEDICAL_NECESSITY",List.of())));
+  assertEquals("appeal_ground_not_configured",code(()->store.submitAppeal(who(CLERK),key(),claim,4,adj,"INVENTED_GROUND",List.of(new Evidence("E",SHA)))));
+  UUID appeal=id(store.submitAppeal(who(CLERK),key(),claim,4,adj,"MEDICAL_NECESSITY",List.of(new Evidence("LETTER-1",SHA))));
+  assertEquals("APPEALED",store.claim(who(CLERK),claim).get("status"));
+  assertEquals("independent_checker_required",code(()->store.recordAppealDecision(who(CLERK),key(),appeal,claim,5,"OVERTURNED",20000L,"DEC-1",SHA)));
+  assertEquals("invalid_adjudication_amount",code(()->store.recordAppealDecision(who(PEER),key(),appeal,claim,5,"OVERTURNED",19000L,"DEC-1",SHA)));
+  store.recordAppealDecision(who(PEER),key(),appeal,claim,5,"OVERTURNED",20000L,"DEC-1",SHA);
+  assertEquals("settlement_variance_refused",code(()->store.settleClaim(who(CLERK),key(),claim,6,"PAY-1",19999L)));
+  var settled=store.settleClaim(who(CLERK),key(),claim,6,"PAY-1",20000L);
+  assertEquals("SETTLED",body(settled).get("status"));assertEquals(1,postings.get());
+  assertEquals("invalid_transition",code(()->store.settleClaim(who(CLERK),key(),claim,7,"PAY-2",20000L)));
+  var full=store.claim(who(CLERK),claim);
+  assertNotNull(full.get("settlement"));assertEquals(1,((List<?>)full.get("versions")).size());
+  assertEquals(1,((List<?>)full.get("appeals")).size());
+  long audits=admin.queryForObject("SELECT count(*) FROM synqoria_insurance.audit_events",Long.class);
+  assertEquals(audits,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.outbox",Long.class));
+  assertTrue(audits>=20);
+  assertTrue(store.history(who(CLERK),"CLAIM",claim,50).size()>=7);
+ }
+
+ @Test void gatewayAndLedgerFailClosedAndFailedSendLeavesNoStateChange(){
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  InsuranceStore noLedger=newStore(new BillingLedgerPort.Unavailable(),gateway);
+  assertEquals("billing_ledger_unavailable",code(()->noLedger.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of())));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.claims",Integer.class));
+  UUID el=eligible(cov);
+  UUID auth=id(store.createAuthorization(who(CLERK),key(),el,enc,LocalDate.now(),LocalDate.now().plusDays(2),List.of(new ServiceLine("LOCAL","SCAN",1,100)),"C",SHA,null));
+  InsuranceStore noGateway=newStore(ledger,new PayerGateway.Unconfigured());
+  assertEquals("payer_endpoint_not_configured",code(()->noGateway.submitAuthorization(who(CLERK),key(),auth,1)));
+  assertEquals("DRAFT",admin.queryForObject("SELECT status FROM synqoria_insurance.authorizations WHERE id=?",String.class,auth));
+  assertEquals(1L,admin.queryForObject("SELECT version FROM synqoria_insurance.authorizations WHERE id=?",Long.class,auth));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.transition_events WHERE aggregate_id=? AND to_status='SUBMITTED'",Integer.class,auth));
+ }
+
+ @Test void unconfiguredEligibilityCodesCurrencyAndCoverageWindowFailClosed(){
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  UUID notElig=id(store.recordEligibility(who(CLERK),key(),cov,"RESP-2",SHA,"INCONCLUSIVE",null,null,null,Instant.now().plusSeconds(60)));
+  assertEquals("eligibility_not_confirmed",code(()->store.createAuthorization(who(CLERK),key(),notElig,enc,LocalDate.now(),LocalDate.now(),List.of(new ServiceLine("LOCAL","SCAN",1,1)),"C",SHA,null)));
+  UUID el=eligible(cov);
+  assertEquals("code_not_configured",code(()->store.createAuthorization(who(CLERK),key(),el,enc,LocalDate.now(),LocalDate.now(),List.of(new ServiceLine("LOCAL","UNKNOWN",1,1)),"C",SHA,null)));
+  assertEquals("outside_confirmed_coverage",code(()->store.createAuthorization(who(CLERK),key(),el,enc,LocalDate.now(),LocalDate.now().plusDays(200),List.of(new ServiceLine("LOCAL","SCAN",1,1)),"C",SHA,null)));
+  assertEquals("invalid_valid_until",code(()->store.recordEligibility(who(CLERK),key(),cov,"R",SHA,"ELIGIBLE",LocalDate.now(),null,null,Instant.now().minusSeconds(5))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_insurance.eligibility_checks SET decision='ELIGIBLE' WHERE id=?",notElig));
+  // a payer with no CURRENCY rule cannot price an estimate
+  UUID bare=id(store.createPayer(who(ADMIN),key(),"Bare payer"));
+  store.addRule(who(ADMIN),key(),bare,"CODE","LOCAL","SCAN",null,null);store.setPayerStatus(who(CHECKER),key(),bare,1,"ACTIVE");
+  UUID cov2=coverage(bare);UUID el2=eligible(cov2);
+  assertEquals("currency_not_configured",code(()->store.createAuthorization(who(CLERK),key(),el2,enc,LocalDate.now(),LocalDate.now(),List.of(new ServiceLine("LOCAL","SCAN",1,1)),"C",SHA,null)));
+ }
+
+ @Test void makerCheckerOnAuthorizationClaimValidationAdjudicationAndAppeal(){
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  UUID el=eligible(cov);
+  UUID au=id(store.createAuthorization(who(CLERK),key(),el,enc,LocalDate.now(),LocalDate.now().plusDays(1),List.of(new ServiceLine("LOCAL","SCAN",1,100)),"C",SHA,null));
+  store.submitAuthorization(who(CLERK),key(),au,1);
+  assertEquals("independent_checker_required",code(()->store.recordAuthorizationDecision(who(CLERK),key(),au,2,"DENIED","D",SHA,null,null,"NOT_COVERED",null)));
+  store.recordAuthorizationDecision(who(PEER),key(),au,2,"DENIED","D",SHA,null,null,"NOT_COVERED",null);
+  assertEquals("invalid_transition",code(()->store.recordAuthorizationDecision(who(PEER),key(),au,3,"APPROVED","D",SHA,1L,null,null,Instant.now().plusSeconds(60))));
+  UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of()));
+  assertEquals("independent_checker_required",code(()->store.validateClaim(who(CLERK),key(),claim,1)));
+  // SCAN requires authorization and none is APPROVED -> validation FAILS, is recorded, claim stays DRAFT and cannot be submitted
+  var failed=store.validateClaim(who(CHECKER),key(),claim,1);
+  assertEquals("FAIL",body(failed).get("outcome"));assertEquals("DRAFT",body(failed).get("status"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.claim_validations WHERE outcome='FAIL'",Integer.class));
+  assertEquals("invalid_transition",code(()->store.submitClaim(who(PEER),key(),claim,1)));
+  store.cancelClaim(who(CLERK),key(),claim,1);
+  // a clean claim with approved authorization
+  UUID enc2=UUID.randomUUID();UUID auth2=approvedAuth(el,enc2);
+  UUID c2=submittedClaim(cov,enc2,auth2);
+  UUID adj=id(store.recordAdjudication(who(CLERK),key(),c2,3,"DENIED",0L,List.of(Map.of("code","SCAN")),"R",SHA));
+  assertEquals("independent_checker_required",code(()->store.confirmAdjudication(who(CLERK),key(),adj,c2,3)));
+  assertEquals("duplicate_entry",code(()->store.recordAdjudication(who(PEER),key(),c2,3,"DENIED",0L,List.of(Map.of("code","SCAN")),"R2",SHA)));
+  store.confirmAdjudication(who(CHECKER),key(),adj,c2,3);
+  assertEquals("nothing_to_settle",code(()->store.settleClaim(who(CLERK),key(),c2,4,"P",0L)));
+ }
+
+ @Test void claimVersionsAreRetainedAndSubmittedHistoryIsImmutable(){
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of()));
+  assertEquals("duplicate_entry",code(()->store.prepareClaim(who(CLERK),key(),enc,cov,List.of(),List.of())));
+  var rev=store.reviseClaim(who(CLERK),key(),claim,1,List.of(),List.of(new Evidence("EV-2",SHA)));
+  assertEquals(2L,ver(rev));
+  assertEquals(2,((List<?>)store.claim(who(CLERK),claim).get("versions")).size());
+  store.validateClaim(who(CHECKER),key(),claim,2); // FAIL (SCAN needs auth) keeps DRAFT
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_insurance.claim_versions SET total_minor=1 WHERE claim_id=?",claim));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_insurance.claim_versions WHERE claim_id=?",claim));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_insurance.claims SET status='SETTLED',version=3,approved_minor=1 WHERE id=?",claim));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_insurance.claims WHERE id=?",claim));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_insurance.audit_events SET action='x'"));
+  // submitted claim can no longer be revised or changed
+  UUID enc2=UUID.randomUUID();UUID auth=approvedAuth(eligible(cov),enc2);UUID c2=submittedClaim(cov,enc2,auth);
+  assertEquals("invalid_transition",code(()->store.reviseClaim(who(CLERK),key(),c2,3,List.of(),List.of())));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_insurance.claims SET total_minor=1,version=4 WHERE id=?",c2));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_insurance.payer_rules SET code='X' WHERE true"));
+ }
+
+ @Test void idempotencyStaleVersionTenantIsolationAndRuntimePrivileges(){
+  UUID payer=activePayer(true);
+  UUID k=key();
+  var first=store.createPayer(who(ADMIN),k,"Replay payer");var replay=store.createPayer(who(ADMIN),k,"Replay payer");
+  assertEquals(id(first),id(replay));
+  assertEquals("idempotency_collision",code(()->store.createPayer(who(ADMIN),k,"Different")));
+  assertEquals("idempotency_key_required",code(()->store.createPayer(who(ADMIN),null,"x")));
+  assertEquals("stale_version",code(()->store.setPayerStatus(who(CHECKER),key(),payer,1,"SUSPENDED")));
+  Actor foreign=new Actor(ADMIN,CELL,UUID.randomUUID(),ALL);
+  assertTrue(store.payers(foreign,50).isEmpty());
+  assertEquals("not_found",code(()->store.claim(foreign,UUID.randomUUID())));
+  assertEquals(0,new JdbcTemplate(runtimeDs).queryForObject("SELECT count(*) FROM synqoria_insurance.payers",Integer.class));
+  assertEquals(16,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_insurance' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  assertFalse(admin.queryForObject("SELECT has_table_privilege('synqoria_insurance_runtime','synqoria_insurance.claim_versions','UPDATE')",Boolean.class));
+  assertFalse(admin.queryForObject("SELECT has_table_privilege('synqoria_insurance_runtime','synqoria_insurance.audit_events','DELETE')",Boolean.class));
+  assertFalse(admin.queryForObject("SELECT has_table_privilege('synqoria_insurance_runtime','synqoria_insurance.payers','DELETE')",Boolean.class));
+  // a superuser-style or owner connection is refused by the store
+  var owner=ds(System.getenv("SYNQORIA_M20_TEST_ADMIN_USER"),System.getenv("SYNQORIA_M20_TEST_ADMIN_PASSWORD"));
+  assertThrows(IllegalStateException.class,()->new InsuranceStore(new JdbcTemplate(owner),JsonMapper.builder().build(),new DataSourceTransactionManager(owner),Clock.systemUTC(),"postgres",ledger,gateway));
+  InsuranceStore asOwner=new InsuranceStore(new JdbcTemplate(owner),JsonMapper.builder().build(),new DataSourceTransactionManager(owner),Clock.systemUTC(),"synqoria_insurance_runtime",ledger,gateway);
+  assertEquals("db_role_denied",code(()->asOwner.payers(who(ADMIN),5)));
+ }
+
+ @Test void concurrentSettlementPostsToTheLedgerExactlyOnce()throws Exception{
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  UUID claim=submittedClaim(cov,enc,approvedAuth(eligible(cov),enc));
+  adjudicatedClaim(claim,"PAID",20000);
+  ExecutorService pool=Executors.newFixedThreadPool(4);
+  List<Future<String>> results=new ArrayList<>();
+  for(int i=0;i<4;i++)results.add(pool.submit(()->{
+   try{store.settleClaim(who(CLERK),key(),claim,4,"PAY-"+UUID.randomUUID(),20000L);return "ok";}
+   catch(Problem p){return p.code;}
+  }));
+  int ok=0;for(var f:results)if("ok".equals(f.get(10,TimeUnit.SECONDS)))ok++;
+  pool.shutdown();
+  assertEquals(1,ok);assertEquals(1,postings.get());
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_insurance.settlements",Integer.class));
+  assertEquals("SETTLED",admin.queryForObject("SELECT status FROM synqoria_insurance.claims WHERE id=?",String.class,claim));
+ }
+
+ @Test void authorizationExpiryIsDecidedByTheClockAndBlocksClaimValidation()throws Exception{
+  UUID payer=activePayer(true),cov=coverage(payer),enc=UUID.randomUUID();
+  UUID el=eligible(cov);
+  UUID au=id(store.createAuthorization(who(CLERK),key(),el,enc,LocalDate.now(),LocalDate.now().plusDays(1),List.of(new ServiceLine("LOCAL","SCAN",2,15000)),"C",SHA,Instant.now().minusSeconds(60)));
+  store.submitAuthorization(who(CLERK),key(),au,1);
+  assertTrue((Boolean)store.authorizations(who(CLERK),"SUBMITTED",10).get(0).get("overdue"));
+  store.recordAuthorizationDecision(who(PEER),key(),au,2,"APPROVED","A",SHA,15000L,null,null,Instant.now().plusMillis(2500));
+  assertEquals("not_yet_expired",code(()->store.closeAuthorization(who(PEER),key(),au,3,"expire")));
+  Thread.sleep(2800);
+  UUID claim=id(store.prepareClaim(who(CLERK),key(),enc,cov,List.of(au),List.of()));
+  var res=store.validateClaim(who(CHECKER),key(),claim,1);
+  assertEquals("FAIL",body(res).get("outcome"));
+  store.closeAuthorization(who(PEER),key(),au,3,"expire");
+  assertEquals("EXPIRED",store.authorization(who(CLERK),au).get("status"));
+  assertEquals("invalid_transition",code(()->store.closeAuthorization(who(CLERK),key(),au,4,"cancel")));
+ }
+}

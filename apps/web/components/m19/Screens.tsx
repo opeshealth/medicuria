@@ -1,0 +1,377 @@
+"use client";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {call,newKey,UUID_RE} from "../../lib/m19/client";
+import type {Failure,Result} from "../../lib/m19/client";
+import {parseMajor} from "../../lib/m19/format";
+import {buildConfigBody,CONFIG_FIELDS} from "../../lib/m19/i18n";
+import {Badge,Confirm,Empty,FailureView,Field,Loading,Money,styles,useBilling,useLoad} from "./ui";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row=Record<string,any>;
+
+/** One in-flight server action at a time; every POST gets ONE idempotency key per user attempt (retry reuses it). */
+function useAction(){
+ const [busy,setBusy]=useState(false);
+ const [failure,setFailure]=useState<Failure|null>(null);
+ const [done,setDone]=useState("");
+ const key=useRef(newKey());
+ const {t}=useBilling();
+ async function run<T>(fn:(k:string)=>Promise<Result<T>>,ok?:(d:T)=>void){
+  if(busy)return;setBusy(true);setFailure(null);setDone("");
+  const r=await fn(key.current);setBusy(false);
+  if(!r.ok){setFailure(r);return;}   // keep the key: a retry after a lost response is the same command
+  key.current=newKey();setDone(t("common.saved"));ok?.(r.data);
+ }
+ const fresh=()=>{key.current=newKey();setFailure(null);setDone("");};
+ return {busy,failure,done,run,fresh};
+}
+function Status({a,retry}:{a:ReturnType<typeof useAction>;retry?:()=>void}){
+ return <div aria-live="polite">{a.failure&&<FailureView failure={a.failure} onRetry={retry}/>}{a.done&&<p role="status" className={styles.notice}>{a.done}</p>}</div>;
+}
+function Listing({load,empty,children}:{load:{loading:boolean;failure?:Failure;data?:unknown;reload:()=>void};empty:boolean;children:React.ReactNode}){
+ if(load.loading&&!load.data)return <Loading/>;
+ if(load.failure)return <FailureView failure={load.failure} onRetry={load.reload}/>;
+ if(empty)return <Empty/>;
+ return <>{children}</>;
+}
+
+/* ------------------------------------------------------------------ S01 billing account */
+export function S01(){
+ const {t}=useBilling();const act=useAction();
+ const [status,setStatus]=useState("OPEN");const [sel,setSel]=useState("");
+ const [patient,setPatient]=useState("");const [enc,setEnc]=useState("");const [cur,setCur]=useState("");
+ const [dlg,setDlg]=useState<""|"draft"|"close">("");
+ const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
+ const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
+ const detail=useLoad<Row>(s=>sel?call("GET","accounts/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done]);
+ const active=(currencies.data??[]).filter(c=>c.status==="ACTIVE");
+ const reason=!UUID_RE.test(patient)||(enc!==""&&!UUID_RE.test(enc))||!cur?t("state.invalid",{code:"input"}):null;
+ return <>
+  <section className={styles.panel} aria-labelledby="s01-open"><h2 id="s01-open">{t("s01.open")}</h2>
+   {currencies.loading?<Loading/>:active.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.notconfigured",{code:"currency"})}</p>:
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(reason)return;void act.run(k=>call("POST","accounts",{key:k,body:{patientRef:patient,encounterRef:enc||undefined,currency:cur}}),()=>{setPatient("");setEnc("");});}}>
+    <Field id="s01-p" label={t("common.patient")}><input id="s01-p" className={styles.input} value={patient} onChange={e=>{setPatient(e.target.value);act.fresh();}} required inputMode="text" autoComplete="off"/></Field>
+    <Field id="s01-e" label={t("common.encounter")}><input id="s01-e" className={styles.input} value={enc} onChange={e=>{setEnc(e.target.value);act.fresh();}} autoComplete="off"/></Field>
+    <Field id="s01-c" label={t("common.currency")}><select id="s01-c" className={styles.input} value={cur} onChange={e=>{setCur(e.target.value);act.fresh();}} required>
+     <option value="">{t("common.select")}</option>{active.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
+    <button className={styles.btn} type="submit" disabled={!!reason||act.busy}>{act.busy?t("common.working"):t("s01.open")}</button>
+   </form>}
+   <Status a={act}/>
+  </section>
+  <section className={styles.panel} aria-labelledby="s01-list"><h2 id="s01-list">{t("s01.list")}</h2>
+   <div className={styles.row}><Field id="s01-f" label={t("common.status")}><select id="s01-f" className={styles.input} value={status} onChange={e=>setStatus(e.target.value)}>
+    <option value="">{t("common.any")}</option><option value="OPEN">{t("status.OPEN")}</option><option value="CLOSED">{t("status.CLOSED")}</option></select></Field>
+    <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={accounts.reload}>{t("common.refresh")}</button></div>
+   <Listing load={accounts} empty={(accounts.data??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s01.list")}</caption>
+     <thead><tr><th scope="col">{t("common.patient")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s01.charged")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(accounts.data??[]).map(a=><tr key={a.accountId}><td>{String(a.patientRef).slice(0,8)}…</td><td><Badge status={a.status}/></td>
+      <td className={styles.num}><Money minor={a.chargedMinor} currency={a.currency}/></td>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===a.accountId} onClick={()=>setSel(a.accountId)}>{t("s01.detail")}</button></td></tr>)}</tbody></table></div>
+   </Listing>
+  </section>
+  {sel&&<section className={styles.panel} aria-labelledby="s01-d"><h2 id="s01-d">{t("s01.detail")}</h2>
+   <Listing load={detail} empty={!detail.data?.accountId}>
+    <p className={styles.hint}>{detail.data?.currency} · <Badge status={detail.data?.status}/></p>
+    <ChargeTable rows={detail.data?.charges??[]} currency={detail.data?.currency}/>
+    <h3>{t("s03.list")}</h3>
+    <InvoiceTable rows={detail.data?.invoices??[]}/>
+    <div className={styles.row}>
+     <button type="button" className={styles.btn} disabled={detail.data?.status!=="OPEN"} onClick={()=>setDlg("draft")}>{t("s01.review")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={detail.data?.status!=="OPEN"} onClick={()=>setDlg("close")}>{t("s01.close")}</button></div>
+   </Listing>
+   <Status a={act}/>
+  </section>}
+  <Confirm open={dlg==="draft"} title={t("s01.review")} body={t("s01.reviewBody")} confirmLabel={t("common.confirm")} busy={act.busy} onCancel={()=>setDlg("")}
+   onConfirm={()=>void act.run(k=>call("POST","accounts/"+sel+"/invoices",{key:k}),()=>setDlg(""))}/>
+  <Confirm open={dlg==="close"} title={t("s01.close")} body={t("s01.closeBody")} confirmLabel={t("s01.close")} danger busy={act.busy} onCancel={()=>setDlg("")}
+   onConfirm={()=>void act.run(k=>call("POST","accounts/"+sel+"/close",{key:k}),()=>setDlg(""))}/>
+ </>;
+}
+function ChargeTable({rows,currency}:{rows:Row[];currency:string}){
+ const {t}=useBilling();
+ if(rows.length===0)return <Empty/>;
+ return <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s02.charges")}</caption>
+  <thead><tr><th scope="col">{t("s02.code")}</th><th scope="col" className={styles.num}>{t("s02.qty")}</th><th scope="col" className={styles.num}>{t("s02.net")}</th><th scope="col" className={styles.num}>{t("s02.tax")}</th><th scope="col">{t("common.status")}</th></tr></thead>
+  <tbody>{rows.map(c=><tr key={c.chargeId}><td>{c.chargeCode}</td><td className={styles.num}>{c.quantity}</td><td className={styles.num}><Money minor={c.netMinor} currency={currency}/></td>
+   <td className={styles.num}><Money minor={c.taxMinor} currency={currency}/></td><td><Badge status={c.status}/></td></tr>)}</tbody></table></div>;
+}
+function InvoiceTable({rows}:{rows:Row[]}){
+ const {t}=useBilling();
+ if(rows.length===0)return <Empty/>;
+ return <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s03.list")}</caption>
+  <thead><tr><th scope="col">{t("s03.number")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("common.total")}</th><th scope="col" className={styles.num}>{t("common.balance")}</th></tr></thead>
+  <tbody>{rows.map(i=><tr key={i.invoiceId}><td>{i.invoiceNumber??"—"}</td><td><Badge status={i.status}/></td>
+   <td className={styles.num}><Money minor={i.totalMinor} currency={i.currency}/></td><td className={styles.num}><Money minor={i.patientDueMinor-0} currency={i.currency}/></td></tr>)}</tbody></table></div>;
+}
+
+/* ------------------------------------------------------------------ S02 charge capture */
+export function S02(){
+ const {t,digits}=useBilling();const act=useAction();const rowAct=useAction();
+ const [acct,setAcct]=useState("");const [code,setCode]=useState("");const [qty,setQty]=useState("1");const [kind,setKind]=useState("");const [ref,setRef]=useState("");
+ const [dlg,setDlg]=useState<{kind:"post"|"reverse"|"discount";id:string;version:number;currency:string}|null>(null);
+ const [reason,setReason]=useState("");const [disc,setDisc]=useState("");const [basis,setBasis]=useState("");
+ const accounts=useLoad<Row[]>(s=>call("GET","accounts",{signal:s,query:{status:"OPEN",limit:50}}),[]);
+ const detail=useLoad<Row>(s=>acct?call("GET","accounts/"+acct,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[acct,act.done,rowAct.done]);
+ const codes=useLoad<Row[]>(s=>call("GET","config/charge-codes",{signal:s}),[]);
+ const activeCodes=(codes.data??[]).filter(c=>c.status==="ACTIVE");
+ const q=Number(qty);const bad=!acct||!code||!Number.isInteger(q)||q<1||q>100000||!/^[A-Za-z0-9_.:-]{1,40}$/.test(kind)||ref.trim()===""||ref.length>120;
+ const cur=dlg?.currency??"";const discMinor=dlg?.kind==="discount"?parseMajor(disc,digits[cur]??2):null;
+ return <>
+  <section className={styles.panel} aria-labelledby="s02-t"><h2 id="s02-t">{t("s02.title")}</h2>
+   {codes.loading?<Loading/>:activeCodes.length===0?<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.notconfigured",{code:"charge code"})}</p>:null}
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","charges",{key:k,body:{accountId:acct,chargeCode:code,quantity:q,sourceKind:kind,sourceRef:ref.trim()}}),()=>setRef(""));}}>
+    <Field id="s02-a" label={t("s02.account")}><select id="s02-a" className={styles.input} value={acct} onChange={e=>{setAcct(e.target.value);act.fresh();}} required>
+     <option value="">{t("common.select")}</option>{(accounts.data??[]).map(a=><option key={a.accountId} value={a.accountId}>{String(a.patientRef).slice(0,8)}… {a.currency}</option>)}</select></Field>
+    <Field id="s02-c" label={t("s02.code")}><select id="s02-c" className={styles.input} value={code} onChange={e=>{setCode(e.target.value);act.fresh();}} required>
+     <option value="">{t("common.select")}</option>{activeCodes.map(c=><option key={c.code} value={c.code}>{c.code} — {c.description}</option>)}</select></Field>
+    <Field id="s02-q" label={t("s02.qty")}><input id="s02-q" className={styles.input} type="number" min={1} max={100000} step={1} value={qty} onChange={e=>{setQty(e.target.value);act.fresh();}} required/></Field>
+    <Field id="s02-k" label={t("s02.sourceKind")}><input id="s02-k" className={styles.input} value={kind} onChange={e=>{setKind(e.target.value);act.fresh();}} required maxLength={40}/></Field>
+    <Field id="s02-r" label={t("s02.sourceRef")}><input id="s02-r" className={styles.input} value={ref} onChange={e=>{setRef(e.target.value);act.fresh();}} required maxLength={120}/></Field>
+    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{act.busy?t("common.working"):t("s02.capture")}</button>
+   </form><Status a={act}/>
+  </section>
+  {acct&&<section className={styles.panel} aria-labelledby="s02-l"><h2 id="s02-l">{t("s02.charges")}</h2>
+   <Listing load={detail} empty={(detail.data?.charges??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s02.discountNote")}</caption>
+     <thead><tr><th scope="col">{t("s02.code")}</th><th scope="col" className={styles.num}>{t("s02.net")}</th><th scope="col" className={styles.num}>{t("s02.tax")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(detail.data?.charges??[]).map((c:Row)=><tr key={c.chargeId}><td>{c.chargeCode} × {c.quantity}</td>
+      <td className={styles.num}><Money minor={c.netMinor} currency={c.currency}/></td><td className={styles.num}><Money minor={c.taxMinor} currency={c.currency}/></td><td><Badge status={c.status}/></td>
+      <td><div className={styles.row}>
+       {c.status==="CALCULATED"&&<><button type="button" className={styles.btn} onClick={()=>setDlg({kind:"post",id:c.chargeId,version:c.version,currency:c.currency})}>{t("s02.post")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setDisc("");setBasis("");setDlg({kind:"discount",id:c.chargeId,version:c.version,currency:c.currency});}}>{t("s02.discount")}</button></>}
+       {c.status==="POSTED"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setReason("");setDlg({kind:"reverse",id:c.chargeId,version:c.version,currency:c.currency});}}>{t("s02.reverse")}</button>}
+      </div></td></tr>)}</tbody></table></div>
+   </Listing><Status a={rowAct}/></section>}
+  <Confirm open={dlg?.kind==="post"} title={t("s02.post")} body={t("s02.postBody")} confirmLabel={t("s02.post")} busy={rowAct.busy} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST","charges/"+dlg!.id+"/post",{key:k,body:{expectedVersion:dlg!.version}}),()=>setDlg(null))}/>
+  <Confirm open={dlg?.kind==="reverse"} title={t("s02.reverse")} body={t("s02.reverseBody")} confirmLabel={t("s02.reverse")} danger busy={rowAct.busy} disabled={reason.trim()===""} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST","charges/"+dlg!.id+"/reverse",{key:k,body:{reason:reason.trim(),expectedVersion:dlg!.version}}),()=>setDlg(null))}>
+   <Field id="s02-rr" label={t("common.reason")}><input id="s02-rr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
+  <Confirm open={dlg?.kind==="discount"} title={t("s02.discount")} body={t("s02.discountNote")} confirmLabel={t("s02.discount")} busy={rowAct.busy} disabled={discMinor===null||basis.trim()===""} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST","charges/"+dlg!.id+"/discount",{key:k,body:{discountMinor:discMinor,basisRef:basis.trim(),expectedVersion:dlg!.version}}),()=>setDlg(null))}>
+   <Field id="s02-da" label={t("s02.discountAmount")}><input id="s02-da" className={styles.input} inputMode="decimal" value={disc} onChange={e=>setDisc(e.target.value)} required/></Field>
+   <Field id="s02-db" label={t("s02.discountBasis")}><input id="s02-db" className={styles.input} value={basis} onChange={e=>setBasis(e.target.value)} maxLength={160} required/></Field></Confirm>
+ </>;
+}
+
+/* ------------------------------------------------------------------ S03 invoice review and issue */
+export function S03(){
+ const {t}=useBilling();const act=useAction();
+ const [status,setStatus]=useState("DRAFT");const [sel,setSel]=useState("");
+ const [dlg,setDlg]=useState<""|"issue"|"cancel"|"dispute"|"resolve">("");const [reason,setReason]=useState("");const [outcome,setOutcome]=useState("REJECTED");
+ const list=useLoad<Row[]>(s=>call("GET","invoices",{signal:s,query:{status:status||undefined,limit:50}}),[status,act.done]);
+ const detail=useLoad<Row>(s=>sel?call("GET","invoices/"+sel,{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel,act.done]);
+ const disputes=useLoad<Row[]>(s=>sel?call("GET","disputes",{signal:s,query:{invoiceId:sel}}):Promise.resolve({ok:true as const,status:200,data:[]}),[sel,act.done]);
+ const d=detail.data??{};const openDispute=(disputes.data??[]).find(x=>x.status==="OPEN");
+ const post=(path:string,body?:Record<string,unknown>)=>void act.run(k=>call("POST",path,{key:k,body:{...body,expectedVersion:d.version}}),()=>{setDlg("");setReason("");});
+ return <>
+  <section className={styles.panel} aria-labelledby="s03-l"><h2 id="s03-l">{t("s03.list")}</h2>
+   <div className={styles.row}><Field id="s03-f" label={t("common.status")}><select id="s03-f" className={styles.input} value={status} onChange={e=>setStatus(e.target.value)}>
+    <option value="">{t("common.any")}</option>{["DRAFT","ISSUED","SETTLED","CANCELLED"].map(s=><option key={s} value={s}>{t("status."+s)}</option>)}</select></Field></div>
+   <Listing load={list} empty={(list.data??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s03.list")}</caption>
+     <thead><tr><th scope="col">{t("s03.number")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("common.total")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(list.data??[]).map(i=><tr key={i.invoiceId}><td>{i.invoiceNumber??"—"}</td><td><Badge status={i.status}/>{i.disputeOpen?" ⚑":""}</td>
+      <td className={styles.num}><Money minor={i.totalMinor} currency={i.currency}/></td>
+      <td><button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-pressed={sel===i.invoiceId} onClick={()=>setSel(i.invoiceId)}>{t("s03.lines")}</button></td></tr>)}</tbody></table></div>
+   </Listing></section>
+  {sel&&<section className={styles.panel} aria-labelledby="s03-d"><h2 id="s03-d">{t("s03.number")} {d.invoiceNumber??"—"} <Badge status={d.status??"DRAFT"}/></h2>
+   <Listing load={detail} empty={!d.invoiceId}>
+    <p>{t("s03.subtotal")}: <Money minor={d.subtotalMinor??0} currency={d.currency}/> · {t("s02.tax")}: <Money minor={d.taxMinor??0} currency={d.currency}/> · {t("common.total")}: <strong><Money minor={d.totalMinor??0} currency={d.currency}/></strong></p>
+    <p>{t("s03.payerShare")}: <Money minor={d.payerAllocatedMinor??0} currency={d.currency}/> · {t("common.balance")}: <Money minor={d.patientDueMinor??0} currency={d.currency}/> {d.disputeOpen&&<strong>· {t("s03.disputeOpen")}</strong>}</p>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s03.lines")}</caption>
+     <thead><tr><th scope="col">#</th><th scope="col">{t("common.reference")}</th><th scope="col" className={styles.num}>{t("s02.net")}</th><th scope="col" className={styles.num}>{t("s02.tax")}</th></tr></thead>
+     <tbody>{(d.lines??[]).map((l:Row)=><tr key={l.lineNo}><td>{l.lineNo}</td><td>{l.description} × {l.quantity}</td><td className={styles.num}><Money minor={l.netMinor} currency={d.currency}/></td><td className={styles.num}><Money minor={l.taxMinor} currency={d.currency}/></td></tr>)}</tbody></table></div>
+    {(d.allocations??[]).length>0&&<><h3>{t("s03.allocations")}</h3><ul>{(d.allocations as Row[]).map(a=><li key={a.allocationId}>{a.payerRef}: <Money minor={a.amountMinor} currency={d.currency}/> <Badge status={a.status==="ALLOCATED"?"REQUESTED":a.status}/></li>)}</ul></>}
+    <div className={styles.row}>
+     <button type="button" className={styles.btn} disabled={d.status!=="DRAFT"} onClick={()=>setDlg("issue")}>{t("s03.issue")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={d.status!=="DRAFT"&&d.status!=="ISSUED"} onClick={()=>{setReason("");setDlg("cancel");}}>{t("s03.cancel")}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} disabled={(d.status!=="ISSUED"&&d.status!=="SETTLED")||!!openDispute} onClick={()=>{setReason("");setDlg("dispute");}}>{t("s03.dispute")}</button>
+     {openDispute&&<button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>{setReason("");setDlg("resolve");}}>{t("s03.resolve")}</button>}
+    </div><Status a={act}/>
+   </Listing></section>}
+  <Confirm open={dlg==="issue"} title={t("s03.issue")} body={t("s03.issueBody")} confirmLabel={t("s03.issue")} busy={act.busy} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/issue")}/>
+  <Confirm open={dlg==="cancel"} title={t("s03.cancel")} body={t("s03.cancelBody")} confirmLabel={t("s03.cancel")} danger busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")} onConfirm={()=>post("invoices/"+sel+"/cancel",{reason:reason.trim()})}>
+   <Field id="s03-cr" label={t("common.reason")}><input id="s03-cr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
+  <Confirm open={dlg==="dispute"} title={t("s03.dispute")} body={t("common.reason")} confirmLabel={t("s03.dispute")} busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")}
+   onConfirm={()=>void act.run(k=>call("POST","invoices/"+sel+"/disputes",{key:k,body:{reason:reason.trim()}}),()=>{setDlg("");setReason("");})}>
+   <Field id="s03-dr" label={t("common.reason")}><input id="s03-dr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={240} required/></Field></Confirm>
+  <Confirm open={dlg==="resolve"} title={t("s03.resolve")} body={t("s06.note")} confirmLabel={t("s03.resolve")} busy={act.busy} disabled={reason.trim()===""} onCancel={()=>setDlg("")}
+   onConfirm={()=>void act.run(k=>call("POST","disputes/"+openDispute?.disputeId+"/resolve",{key:k,body:{outcome,resolutionRef:reason.trim()}}),()=>{setDlg("");setReason("");})}>
+   <Field id="s03-ro" label={t("s03.outcome")}><select id="s03-ro" className={styles.input} value={outcome} onChange={e=>setOutcome(e.target.value)}><option value="UPHELD">{t("status.UPHELD")}</option><option value="REJECTED">{t("status.REJECTED")}</option></select></Field>
+   <Field id="s03-rr" label={t("s03.resolutionRef")}><input id="s03-rr" className={styles.input} value={reason} onChange={e=>setReason(e.target.value)} maxLength={160} required/></Field></Confirm>
+ </>;
+}
+
+/* ------------------------------------------------------------------ S04 cashier payment */
+export function S04(){
+ const {t,digits}=useBilling();const act=useAction();const lookupAct=useAction();
+ const [inv,setInv]=useState("");const [tender,setTender]=useState("");const [amount,setAmount]=useState("");const [received,setReceived]=useState("");const [ext,setExt]=useState("");
+ const [confirming,setConfirming]=useState(false);const [result,setResult]=useState<Row|null>(null);
+ const bk=useRef(newKey());
+ const invoices=useLoad<Row[]>(s=>call("GET","invoices",{signal:s,query:{status:"ISSUED",limit:50}}),[act.done,lookupAct.done]);
+ const tenders=useLoad<Row[]>(s=>call("GET","config/tender-types",{signal:s}),[]);
+ const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s,query:{status:"OPEN"}}),[]);
+ const invoice=(invoices.data??[]).find(i=>i.invoiceId===inv);const cur=invoice?.currency??"";
+ const td=(tenders.data??[]).filter(x=>x.status==="ACTIVE");const tt=td.find(x=>x.code===tender);
+ const minor=parseMajor(amount,digits[cur]??2);const recMinor=received===""?null:parseMajor(received,digits[cur]??2);
+ const isCash=tt?.kind==="CASH";
+ const bad=!invoice||!tt||minor===null||minor<=0||(minor!==null&&invoice&&minor>Number(invoice.patientDueMinor))||(isCash&&(recMinor===null||(minor!==null&&recMinor<minor)))||(!isCash&&!tt?.requiresGateway&&ext.trim()==="");
+ const change=()=>{bk.current=newKey();act.fresh();setResult(null);};
+ const submit=()=>void act.run(()=>call<Row>("POST","payments",{key:newKey(),body:{invoiceId:inv,tenderCode:tender,amountMinor:minor,businessKey:bk.current,externalRef:ext.trim()||undefined,receivedMinor:isCash?recMinor:undefined}}),r=>{setResult(r);setConfirming(false);});
+ return <>
+  <section className={styles.panel} aria-labelledby="s04-t"><h2 id="s04-t">{t("s04.title")}</h2>
+   {tenders.loading?<Loading/>:td.length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("s04.noTender")}</p>}
+   {isCash&&(shifts.data??[]).length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("s04.noShift")}</p>}
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!bad)setConfirming(true);}}>
+    <Field id="s04-i" label={t("s04.invoice")}><select id="s04-i" className={styles.input} value={inv} onChange={e=>{setInv(e.target.value);change();}} required>
+     <option value="">{t("common.select")}</option>{(invoices.data??[]).map(i=><option key={i.invoiceId} value={i.invoiceId}>#{i.invoiceNumber} · {i.currency}</option>)}</select></Field>
+    <Field id="s04-te" label={t("s04.tender")}><select id="s04-te" className={styles.input} value={tender} onChange={e=>{setTender(e.target.value);change();}} required>
+     <option value="">{t("common.select")}</option>{td.map(x=><option key={x.code} value={x.code}>{x.code}</option>)}</select></Field>
+    <Field id="s04-a" label={`${t("s04.amount")} ${cur}`}><input id="s04-a" className={styles.input} inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);change();}} required aria-describedby="s04-due"/></Field>
+    {invoice&&<p id="s04-due" className={styles.hint}>{t("common.balance")}: <Money minor={invoice.patientDueMinor} currency={cur}/></p>}
+    {isCash&&<Field id="s04-r" label={t("s04.received")}><input id="s04-r" className={styles.input} inputMode="decimal" value={received} onChange={e=>{setReceived(e.target.value);change();}} required/></Field>}
+    {tt&&!isCash&&<Field id="s04-x" label={t("s04.external")}><input id="s04-x" className={styles.input} value={ext} onChange={e=>{setExt(e.target.value);change();}} maxLength={120} required={!tt.requiresGateway}/></Field>}
+    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{t("s04.submit")}</button>
+   </form>
+   {isCash&&minor!==null&&recMinor!==null&&recMinor>=minor&&<p className={styles.hint}>{t("s04.change")}: <Money minor={recMinor-minor} currency={cur}/></p>}
+   <Status a={act} retry={submit}/>
+   {result&&<div className={styles.notice} role="status"><p><Badge status={result.status}/> {result.receiptNumber?`${t("s05.number")} ${result.receiptNumber}`:""}</p>
+    {(result.status==="UNKNOWN_PENDING_LOOKUP"||result.status==="INITIATED")&&<>
+     <p className={styles.noticeWarn}>{t("s04.unknown")}</p>
+     <button type="button" className={styles.btn} disabled={lookupAct.busy} onClick={()=>void lookupAct.run(k=>call<Row>("POST","payments/"+result.paymentId+"/lookup",{key:k}),r=>setResult(r))}>{lookupAct.busy?t("common.working"):t("s04.lookup")}</button>
+     <Status a={lookupAct}/></>}
+   </div>}
+  </section>
+  <Confirm open={confirming} title={t("s04.submit")} body={t("s04.confirmBody",{amount:`${amount} ${cur}`})} confirmLabel={t("s04.submit")} busy={act.busy} onCancel={()=>setConfirming(false)} onConfirm={submit}/>
+ </>;
+}
+
+/* ------------------------------------------------------------------ S05 receipt */
+export function S05(){
+ const {t}=useBilling();const act=useAction();
+ const [sel,setSel]=useState("");const [dlg,setDlg]=useState(false);const [printed,setPrinted]=useState<Row|null>(null);
+ const pays=useLoad<Row[]>(s=>call("GET","payments",{signal:s,query:{status:"CONFIRMED"}}),[]);
+ const rec=useLoad<Row>(s=>sel?call("GET","payments/"+sel+"/receipt",{signal:s}):Promise.resolve({ok:true as const,status:200,data:{}}),[sel]);
+ const r=printed??rec.data??{};
+ return <section className={styles.panel} aria-labelledby="s05-t"><h2 id="s05-t">{t("s05.title")}</h2>
+  <Field id="s05-p" label={t("s05.pick")}><select id="s05-p" className={styles.input} value={sel} onChange={e=>{setSel(e.target.value);setPrinted(null);}}>
+   <option value="">{t("common.select")}</option>{(pays.data??[]).map(p=><option key={p.paymentId} value={p.paymentId}>#{p.receiptNumber} · {p.tenderCode}</option>)}</select></Field>
+  {pays.failure&&<FailureView failure={pays.failure} onRetry={pays.reload}/>}
+  {sel&&<Listing load={rec} empty={!rec.data?.receiptNumber}>
+   <div className={styles.receipt} aria-label={t("s05.title")}>
+    {printed?.duplicate&&<p><strong>{t("s05.duplicate")}</strong></p>}
+    <p>{t("s05.number")}: <strong>{r.receiptNumber}</strong> · {t("s03.number")}: {r.invoiceNumber}</p>
+    <p>{t("common.amount")}: <Money minor={r.amountMinor??0} currency={r.currency}/> ({r.tenderCode})</p>
+    {r.changeMinor!=null&&<p>{t("s04.change")}: <Money minor={r.changeMinor} currency={r.currency}/></p>}
+    <p>{t("s05.balanceAfter")}: <Money minor={r.balanceAfterMinor??0} currency={r.currency}/></p>
+    <p className={styles.hint}>{String(r.issuedAt??"")}</p></div>
+   <div className={`${styles.row} ${styles.noPrint}`}><button type="button" className={styles.btn} onClick={()=>setDlg(true)}>{t("s05.print")}</button></div>
+   <Status a={act}/></Listing>}
+  <Confirm open={dlg} title={t("s05.print")} body={t("s05.printBody")} confirmLabel={t("s05.print")} busy={act.busy} onCancel={()=>setDlg(false)}
+   onConfirm={()=>void act.run(k=>call<Row>("POST","payments/"+sel+"/receipt/print",{key:k}),p=>{setPrinted(p);setDlg(false);setTimeout(()=>window.print(),50);})}/>
+ </section>;
+}
+
+/* ------------------------------------------------------------------ S06 refund and reversal */
+export function S06(){
+ const {t,digits}=useBilling();const act=useAction();const rowAct=useAction();
+ const [pay,setPay]=useState("");const [amount,setAmount]=useState("");const [reason,setReason]=useState("");
+ const [dlg,setDlg]=useState<{kind:"approve"|"reject"|"settle";id:string}|null>(null);const [note,setNote]=useState("");const [ref,setRef]=useState("");
+ const pays=useLoad<Row[]>(s=>call("GET","payments",{signal:s,query:{status:"CONFIRMED"}}),[act.done,rowAct.done]);
+ const refunds=useLoad<Row[]>(s=>call("GET","refunds",{signal:s}),[act.done,rowAct.done]);
+ const p=(pays.data??[]).find(x=>x.paymentId===pay);const minor=parseMajor(amount,digits[p?.currency??""]??2);
+ const bad=!p||minor===null||minor<=0||minor>Number(p?.amountMinor)||reason.trim()==="";
+ return <>
+  <section className={styles.panel} aria-labelledby="s06-t"><h2 id="s06-t">{t("s06.title")}</h2>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(bad)return;void act.run(k=>call("POST","payments/"+pay+"/refunds",{key:k,body:{amountMinor:minor,reason:reason.trim()}}),()=>{setAmount("");setReason("");});}}>
+    <Field id="s06-p" label={t("s06.payment")}><select id="s06-p" className={styles.input} value={pay} onChange={e=>{setPay(e.target.value);act.fresh();}} required>
+     <option value="">{t("common.select")}</option>{(pays.data??[]).map(x=><option key={x.paymentId} value={x.paymentId}>#{x.receiptNumber} · {x.tenderCode}</option>)}</select></Field>
+    <Field id="s06-a" label={t("common.amount")}><input id="s06-a" className={styles.input} inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);act.fresh();}} required/></Field>
+    <Field id="s06-r" label={t("common.reason")}><input id="s06-r" className={styles.input} value={reason} onChange={e=>{setReason(e.target.value);act.fresh();}} maxLength={240} required/></Field>
+    <button className={styles.btn} type="submit" disabled={bad||act.busy}>{t("s06.request")}</button>
+   </form><p className={styles.hint}>{t("s06.note")}</p><Status a={act}/></section>
+  <section className={styles.panel} aria-labelledby="s06-l"><h2 id="s06-l">{t("s06.list")}</h2>
+   <Listing load={refunds} empty={(refunds.data??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s06.list")}</caption>
+     <thead><tr><th scope="col">{t("common.reason")}</th><th scope="col" className={styles.num}>{t("common.amount")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(refunds.data??[]).map(r=><tr key={r.refundId}><td>{r.reason}</td><td className={styles.num}><Money minor={r.amountMinor} currency={r.currency}/></td><td><Badge status={r.status}/></td>
+      <td><div className={styles.row}>
+       {r.status==="REQUESTED"&&<><button type="button" className={styles.btn} onClick={()=>{setNote("");setDlg({kind:"approve",id:r.refundId});}}>{t("s06.approve")}</button>
+        <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>{setNote("");setDlg({kind:"reject",id:r.refundId});}}>{t("s06.reject")}</button></>}
+       {r.status==="APPROVED"&&<button type="button" className={styles.btn} onClick={()=>{setRef("");setDlg({kind:"settle",id:r.refundId});}}>{t("s06.settle")}</button>}
+      </div></td></tr>)}</tbody></table></div>
+   </Listing><Status a={rowAct}/></section>
+  <Confirm open={dlg?.kind==="approve"||dlg?.kind==="reject"} title={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} body={t("s06.note")} confirmLabel={dlg?.kind==="approve"?t("s06.approve"):t("s06.reject")} danger={dlg?.kind==="reject"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST","refunds/"+dlg!.id+"/decision",{key:k,body:{decision:dlg!.kind==="approve"?"APPROVE":"REJECT",note:note.trim()||undefined}}),()=>setDlg(null))}>
+   <Field id="s06-n" label={t("s06.decisionNote")}><input id="s06-n" className={styles.input} value={note} onChange={e=>setNote(e.target.value)} maxLength={240}/></Field></Confirm>
+  <Confirm open={dlg?.kind==="settle"} title={t("s06.settle")} body={t("s06.settleBody")} confirmLabel={t("s06.settle")} busy={rowAct.busy} disabled={ref.trim()===""} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST","refunds/"+dlg!.id+"/settle",{key:k,body:{settlementRef:ref.trim()}}),()=>setDlg(null))}>
+   <Field id="s06-s" label={t("s06.settlementRef")}><input id="s06-s" className={styles.input} value={ref} onChange={e=>setRef(e.target.value)} maxLength={160} required/></Field></Confirm>
+ </>;
+}
+
+/* ------------------------------------------------------------------ S07 shifts */
+export function S07(){
+ const {t,digits}=useBilling();const act=useAction();const rowAct=useAction();
+ const [cur,setCur]=useState("");const [flt,setFlt]=useState("0");const [dlg,setDlg]=useState<{id:string;currency:string}|null>(null);const [counted,setCounted]=useState("");const [why,setWhy]=useState("");
+ const currencies=useLoad<Row[]>(s=>call("GET","config/currencies",{signal:s}),[]);
+ const shifts=useLoad<Row[]>(s=>call("GET","shifts",{signal:s}),[act.done,rowAct.done]);
+ const active=(currencies.data??[]).filter(c=>c.status==="ACTIVE");
+ const fl=parseMajor(flt,digits[cur]??2);const cm=parseMajor(counted,digits[dlg?.currency??""]??2);
+ return <>
+  <section className={styles.panel} aria-labelledby="s07-o"><h2 id="s07-o">{t("s07.open")}</h2>
+   {!currencies.loading&&active.length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("state.notconfigured",{code:"currency"})}</p>}
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(fl===null||!cur)return;void act.run(k=>call("POST","shifts",{key:k,body:{currency:cur,openingFloatMinor:fl}}));}}>
+    <Field id="s07-c" label={t("common.currency")}><select id="s07-c" className={styles.input} value={cur} onChange={e=>{setCur(e.target.value);act.fresh();}} required><option value="">{t("common.select")}</option>{active.map(c=><option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
+    <Field id="s07-f" label={t("s07.float")}><input id="s07-f" className={styles.input} inputMode="decimal" value={flt} onChange={e=>{setFlt(e.target.value);act.fresh();}} required/></Field>
+    <button className={styles.btn} type="submit" disabled={fl===null||!cur||act.busy}>{t("s07.open")}</button></form><Status a={act}/></section>
+  <section className={styles.panel} aria-labelledby="s07-l"><h2 id="s07-l">{t("s07.title")}</h2>
+   <Listing load={shifts} empty={(shifts.data??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("s07.title")}</caption>
+     <thead><tr><th scope="col">{t("s07.cashier")}</th><th scope="col">{t("common.status")}</th><th scope="col" className={styles.num}>{t("s07.expected")}</th><th scope="col" className={styles.num}>{t("s07.variance")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(shifts.data??[]).map(s=><tr key={s.shiftId}><td>{String(s.cashierId).slice(0,8)}…</td><td><Badge status={s.status}/></td>
+      <td className={styles.num}><Money minor={s.expectedCashMinor??0} currency={s.currency}/></td><td className={styles.num}>{s.varianceMinor==null?"—":<Money minor={s.varianceMinor} currency={s.currency}/>}</td>
+      <td>{s.status==="OPEN"&&<button type="button" className={styles.btn} onClick={()=>{setCounted("");setWhy("");setDlg({id:s.shiftId,currency:s.currency});}}>{t("s07.close")}</button>}</td></tr>)}</tbody></table></div>
+   </Listing><Status a={rowAct}/></section>
+  <Confirm open={!!dlg} title={t("s07.close")} body={t("s07.closeBody")} confirmLabel={t("s07.close")} busy={rowAct.busy} disabled={cm===null} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST","shifts/"+dlg!.id+"/close",{key:k,body:{countedCashMinor:cm,varianceReason:why.trim()||undefined}}),()=>setDlg(null))}>
+   <Field id="s07-cc" label={t("s07.counted")}><input id="s07-cc" className={styles.input} inputMode="decimal" value={counted} onChange={e=>setCounted(e.target.value)} required/></Field>
+   <Field id="s07-vr" label={t("s07.varianceReason")}><input id="s07-vr" className={styles.input} value={why} onChange={e=>setWhy(e.target.value)} maxLength={240}/></Field></Confirm>
+ </>;
+}
+
+/* ------------------------------------------------------------------ Setup (maker-checker configuration) */
+const KINDS=["currencies","ledger-accounts","system-accounts","tax-rates","charge-codes","tariff-prices","tender-types"];
+const keyOf=(kind:string,r:Row)=>kind==="system-accounts"?r.role:kind==="tariff-prices"?r.price_id:r.code;
+export function Setup(){
+ const {t,lang}=useBilling();const act=useAction();const rowAct=useAction();
+ const [kind,setKind]=useState(KINDS[0]);const [vals,setVals]=useState<Record<string,string>>({});const [dlg,setDlg]=useState<{op:"approve"|"retire";key:string}|null>(null);
+ const list=useLoad<Row[]>(s=>call("GET","config/"+kind,{signal:s}),[kind,act.done,rowAct.done]);
+ const built=useMemo(()=>buildConfigBody(kind,vals),[kind,vals]);
+ useEffect(()=>setVals({}),[kind]);
+ return <>
+  <section className={styles.panel} aria-labelledby="su-t"><h2 id="su-t">{t("setup.title")}</h2><p className={styles.hint}>{t("setup.note")}</p>
+   <Field id="su-k" label={t("setup.kind")}><select id="su-k" className={styles.input} value={kind} onChange={e=>setKind(e.target.value)}>{KINDS.map(k=><option key={k} value={k}>{t("kind."+k)}</option>)}</select></Field>
+   <form className={styles.grid} onSubmit={e=>{e.preventDefault();if(!built.ok)return;const body=built.body;void act.run(k=>call("POST","config/"+kind,{key:k,body}),()=>setVals({}));}}>
+    {CONFIG_FIELDS[kind].map(f=><Field key={f.name} id={"su-"+f.name} label={f.label[lang]}>
+     {f.type==="select"?<select id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}} required={!f.optional}><option value="">{t("common.select")}</option>{f.options!.map(o=><option key={o} value={o}>{o}</option>)}</select>
+     :f.type==="bool"?<select id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}}><option value="">—</option><option value="true">true</option><option value="false">false</option></select>
+     :<input id={"su-"+f.name} className={styles.input} value={vals[f.name]??""} onChange={e=>{setVals({...vals,[f.name]:e.target.value});act.fresh();}} required={!f.optional} autoComplete="off" inputMode={f.type==="int"||f.type==="minor"?"numeric":undefined}/>}
+    </Field>)}
+    <button className={styles.btn} type="submit" disabled={!built.ok||act.busy}>{t("setup.create")}</button></form><Status a={act}/></section>
+  <section className={styles.panel} aria-labelledby="su-l"><h2 id="su-l">{t("kind."+kind)}</h2>
+   <Listing load={list} empty={(list.data??[]).length===0}>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.hint}>{t("kind."+kind)}</caption>
+     <thead><tr><th scope="col">{t("common.reference")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("common.actions")}</th></tr></thead>
+     <tbody>{(list.data??[]).map(r=><tr key={String(keyOf(kind,r))}><td>{String(keyOf(kind,r)).slice(0,40)}</td><td><Badge status={r.status}/></td><td>
+      {r.status==="DRAFT"&&<button type="button" className={styles.btn} onClick={()=>setDlg({op:"approve",key:String(keyOf(kind,r))})}>{t("setup.approve")}</button>}
+      {r.status==="ACTIVE"&&<button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={()=>setDlg({op:"retire",key:String(keyOf(kind,r))})}>{t("setup.retire")}</button>}</td></tr>)}</tbody></table></div>
+   </Listing>
+   {!list.loading&&!list.failure&&(list.data??[]).length===0&&<p className={`${styles.notice} ${styles.noticeWarn}`}>{t("setup.empty")}</p>}
+   <Status a={rowAct}/></section>
+  <Confirm open={!!dlg} title={dlg?.op==="approve"?t("setup.approve"):t("setup.retire")} body={`${t("kind."+kind)}: ${dlg?.key??""}`} confirmLabel={dlg?.op==="approve"?t("setup.approve"):t("setup.retire")} danger={dlg?.op==="retire"} busy={rowAct.busy} onCancel={()=>setDlg(null)}
+   onConfirm={()=>void rowAct.run(k=>call("POST",`config/${kind}/${encodeURIComponent(dlg!.key)}/${dlg!.op}`,{key:k}),()=>setDlg(null))}/>
+ </>;
+}

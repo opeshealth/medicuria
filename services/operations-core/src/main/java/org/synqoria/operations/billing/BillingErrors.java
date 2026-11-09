@@ -1,0 +1,44 @@
+package org.synqoria.operations.billing;
+
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** Redacted M19 error mapping; database trigger codes (m19_*) become stable 409 codes, never SQL text. */
+@RestControllerAdvice(assignableTypes={BillingApi.class,PrintApi.class,RelayApi.class})
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class BillingErrors {
+ private static final Pattern CODE=Pattern.compile("(m19_[a-z_]+)");
+ @ExceptionHandler(BillingException.class)
+ public ResponseEntity<Map<String,String>> billing(BillingException ex){
+  return ResponseEntity.status(ex.status()).body(Map.of("error",ex.getMessage()));
+ }
+ @ExceptionHandler(DataIntegrityViolationException.class)
+ public ResponseEntity<Map<String,String>> integrity(DataIntegrityViolationException ex){
+  for(Throwable t=ex;t!=null;t=t.getCause()){
+   String m=t.getMessage();
+   if(m!=null){Matcher x=CODE.matcher(m);if(x.find())return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",x.group(1)));}
+  }
+  return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error","billing_integrity_conflict"));
+ }
+ @ExceptionHandler(org.springframework.transaction.TransactionSystemException.class)
+ public ResponseEntity<Map<String,String>> commitFailed(org.springframework.transaction.TransactionSystemException ex){
+  for(Throwable t=ex;t!=null;t=t.getCause()){
+   String m=t.getMessage();
+   if(m!=null){Matcher x=CODE.matcher(m);if(x.find())return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",x.group(1)));}
+  }
+  return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","billing_unavailable"));
+ }
+ @ExceptionHandler(DataAccessException.class)
+ public ResponseEntity<Map<String,String>> unavailable(DataAccessException ex){
+  return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error","billing_unavailable"));
+ }
+}

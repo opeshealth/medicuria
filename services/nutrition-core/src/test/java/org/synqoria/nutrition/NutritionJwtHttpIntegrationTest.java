@@ -50,6 +50,7 @@ class NutritionJwtHttpIntegrationTest {
  @Configuration(proxyBeanMethods=false) @EnableAutoConfiguration @EnableWebSecurity
  static class Cfg {
   @Bean Clock clock(){return Clock.systemUTC();}
+  @Bean ConsentEnforcement consent(){return new ConsentEnforcement(e->{});}
   @Bean javax.sql.DataSource dataSource(){
    return new DriverManagerDataSource(env("SYNQORIA_NUTRITION_TEST_JDBC_URL"),"synqoria_nutrition_runtime",
     System.getenv().getOrDefault("SYNQORIA_NUTRITION_TEST_DB_PASSWORD","m26-ci-only"));

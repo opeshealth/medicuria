@@ -49,7 +49,7 @@ keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
@@ -82,6 +82,7 @@ integration-management-core|INTEGRATION_MANAGEMENT|integration_synthetic_test|sy
 nutrition-core|NUTRITION|nutrition_synthetic_test|synqoria_nutrition_runtime
 offline-sync-core|OFFLINE|offline_synthetic_test|synqoria_offline_runtime
 operations-core|OPS|operations_synthetic_test|synqoria_operations_runtime
+pharmacy-core|PHARMACY|pharmacy_synthetic_test|synqoria_pharmacy_runtime
 portal-core|PORTAL|portal_synthetic_test|synqoria_portal_runtime
 privacy-core|PRIVACY|privacy_synthetic_test|synqoria_privacy_runtime
 referrals-core|REFERRAL|referrals_synthetic_test|synqoria_referral_runtime
@@ -131,6 +132,11 @@ printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
 SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
+# M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
+ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
+NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
+IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
+PHARM=synqoria-synthetic-pharmacy
 CLIN=synqoria-synthetic-clinical
 PRIV=synqoria-synthetic-privacy
 cat > "$OUT/issuer/personas.txt" <<PERS
@@ -145,6 +151,30 @@ directivechecker|SYNTHETIC M32 directive checker|$DIRCHECKER|$TENANT|$FACILITY|$
 directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
 scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings
 procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m21:read,m21:create,m21:submit
+allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
+allergychecker|SYNTHETIC M07 reconciliation checker|$ALLERGYCHK|$TENANT|$FACILITY|$CELL|$CLIN=
+prescriber|SYNTHETIC M08 prescriber|$PRESCRIBER|$TENANT|$FACILITY|$CELL|$CLIN=
+medauthorizer|SYNTHETIC M08 order authorizer|$MEDAUTH|$TENANT|$FACILITY|$CELL|$CLIN=
+medconfigmaker|SYNTHETIC M08 M09 configuration maker|$MEDCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
+medconfigchecker|SYNTHETIC M08 M09 configuration checker|$MEDCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+marnurse|SYNTHETIC M09 administering nurse|$MARNURSE|$TENANT|$FACILITY|$CELL|$CLIN=
+marwitness|SYNTHETIC M09 dose witness|$MARWITNESS|$TENANT|$FACILITY|$CELL|$CLIN=
+nurseplanner|SYNTHETIC M10 nurse planner|$NURSEPLAN|$TENANT|$FACILITY|$CELL|$CLIN=
+nursechecker|SYNTHETIC M10 nursing checker|$NURSECHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+labordering|SYNTHETIC M11 ordering clinician|$LABORDER|$TENANT|$FACILITY|$CELL|$CLIN=
+labtech|SYNTHETIC M11 laboratory technician|$LABTECH|$TENANT|$FACILITY|$CELL|$CLIN=
+labverifier|SYNTHETIC M11 result verifier|$LABVERIFIER|$TENANT|$FACILITY|$CELL|$CLIN=
+labconfigmaker|SYNTHETIC M11 configuration maker|$LABCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
+labconfigchecker|SYNTHETIC M11 configuration checker|$LABCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingorder|SYNTHETIC M12 ordering clinician|$IMGORDER|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingtech|SYNTHETIC M12 radiographer|$IMGTECH|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingreporter|SYNTHETIC M12 reporting radiologist|$IMGREPORT|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingverifier|SYNTHETIC M12 report verifier|$IMGVERIFY|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingconfigmaker|SYNTHETIC M12 configuration maker|$IMGCFGMAKER|$TENANT|$FACILITY|$CELL|$CLIN=
+imagingconfigchecker|SYNTHETIC M12 configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
+pharmtech|SYNTHETIC M13 pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
+pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
 PERS
 cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE
@@ -188,6 +218,40 @@ grant.6.facilityActive=true
 grant.6.shiftActive=true
 grant.6.revoked=false
 EOF2
+# M07-M12 roster grants, one line per persona: actor|patient scope (P = the synthetic patient, empty = none)|capabilities. No capability grants a clinical rule or governed value.
+n=7
+while IFS='|' read -r who scope caps; do
+  [ -n "$who" ] || continue
+  pats=; [ "$scope" = P ] && pats=$PATIENT
+  {
+    printf 'grant.%s.actor=%s\ngrant.%s.tenant=%s\ngrant.%s.facility=%s\n' "$n" "$who" "$n" "$TENANT" "$n" "$FACILITY"
+    printf 'grant.%s.capabilities=%s,patient:read,patient:view,facility:view\ngrant.%s.patients=%s\n' "$n" "$caps" "$n" "$pats"
+    printf 'grant.%s.facilityActive=true\ngrant.%s.shiftActive=true\ngrant.%s.revoked=false\n' "$n" "$n" "$n"
+  } >> "$OUT/clinical-core/roster.txt"
+  n=$((n+1))
+done <<EOF3
+$ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy:reconcile
+$ALLERGYCHK|P|allergy:read,allergy:reconcile:check
+$PRESCRIBER|P|medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle
+$MEDAUTH|P|medication:read,medication:authorize,medication:override,medication:order:check,medication:reconcile:check,medication:dose:issue
+$MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propose
+$MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve
+$MARNURSE|P|medication:read,medication:check,medication:administer,medication:correct,medication:dose:outcome
+$MARWITNESS|P|medication:read,medication:witness
+$NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose
+$NURSECHECK|P|nursing_plan:read,nursing_plan:review,nursing_plan:close,nursing_task:read,nursing_task:verify,nursing_task:escalate,nursing_task:cancel,nursing_handover:read,nursing_handover:acknowledge,nursing_policy:read,nursing_policy:review
+$LABORDER|P|lab:read,lab:order,lab:critical_ack
+$LABTECH|P|lab:read,lab:specimen,lab:result_enter,lab:result_submit
+$LABVERIFIER|P|lab:read,lab:verify,lab:release,lab:amend,lab:critical_sweep
+$LABCFGMAKER||lab:read,lab:config_propose
+$LABCFGCHECK||lab:read,lab:config_review
+$IMGORDER|P|imaging:read,imaging:request,imaging:schedule,imaging:cancel
+$IMGTECH|P|imaging:read,imaging:acquire,imaging:pacs-launch
+$IMGREPORT|P|imaging:read,imaging:report,imaging:screening-review
+$IMGVERIFY|P|imaging:read,imaging:verify
+$IMGCFGMAKER||imaging:read,imaging:config-draft
+$IMGCFGCHECK||imaging:read,imaging:config-approve
+EOF3
 # Non-secret actor ids the browser journey needs to name the ward clerk in a ward grant.
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 

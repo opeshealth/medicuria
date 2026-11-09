@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class ReferralApplication{
  public static void main(String[] args){SpringApplication.run(ReferralApplication.class,args);}
  @Bean Clock clock(){return Clock.systemUTC();}
+ @Bean org.synqoria.privacyclient.PrivacyGate privacyGate(){return org.synqoria.privacyclient.PrivacyGate.forDeployment(System.getenv());}
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> permissions){
   public Actor{
    Objects.requireNonNull(id);Objects.requireNonNull(cell);Objects.requireNonNull(facility);
@@ -85,11 +86,11 @@ public class ReferralApplication{
   ResponseEntity<Map<String,String>> problem(Problem e){
    int status=switch(e.code){
     case "identity_denied","grant_expired"->401;
-    case "grant_denied","permission_denied","independent_checker_required"->403;
+    case "grant_denied","permission_denied","independent_checker_required","consent_denied"->403;
     case "not_found"->404;
     case "invalid_transition","stale_version","evidence_unavailable","idempotency_collision",
          "proof_wrong_scope"->409;
-    case "db_role_denied"->503;
+    case "db_role_denied","consent_unavailable","consent_not_configured"->503;
     default->422;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",e.code));

@@ -20,8 +20,10 @@ TARGETS=("${CORE[@]}")
 if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ]; then TARGETS+=(hr-payroll-core); hr=1; else BLOCKED+=("hr-payroll-core: needs SYNQORIA_HR_MIN_REST_HOURS (governed labour-rule value)"); hr=0; fi
 if [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then TARGETS+=(nutrition-core); nu=1; else BLOCKED+=("nutrition-core: needs SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS and SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES (governed clinical values)"); nu=0; fi
 [ $((hr+nu)) -gt 0 ] && PROFILES=(--profile needs-governed-config)
+# M13 is opt-in, gated and dark by default.
+if [ "${SYNQORIA_M13_ENABLED:-}" = true ]; then TARGETS+=(pharmacy-core); PROFILES+=(--profile m13-pharmacy); fi
 
-"${DC[@]}" --profile tools --profile needs-governed-config down -v --remove-orphans >/dev/null 2>&1
+"${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1
 
 echo "== build (one image at a time)"
 for s in "${TARGETS[@]}"; do
@@ -71,6 +73,6 @@ if "${DC[@]}" --profile tools run --rm --no-deps seed; then report seed OK; else
 echo "== clinical-core authenticated probe"
 if "${DC[@]}" --profile tools run --rm --no-deps clinical-probe; then report clinical-probe OK; else report clinical-probe FAILED; fail=1; fi
 
-if [ "${1:-}" = "--down" ]; then "${DC[@]}" --profile tools --profile needs-governed-config down -v --remove-orphans >/dev/null 2>&1; fi
+if [ "${1:-}" = "--down" ]; then "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1; fi
 echo "== result: $([ "$fail" = 0 ] && echo PASS || echo FAIL) (blocked by governed configuration: ${#BLOCKED[@]})"
 exit "$fail"

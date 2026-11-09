@@ -10,9 +10,10 @@ import org.synqoria.nutrition.domain.Domain.*;
 /** M26-S01 dietary patient worklist. Read-only; exceptions are evaluated by the same pure safety gate. */
 @Service
 public class WorklistService {
+ private final ConsentEnforcement consent;
  private final Db db;
  private final Safety safety;
- public WorklistService(Db db,Safety safety){this.db=db;this.safety=safety;}
+ public WorklistService(Db db,Safety safety,ConsentEnforcement consent){this.consent=consent;this.db=db;this.safety=safety;}
 
  private static final Map<String,String> SORTS=Map.of(
   "ward","pc.ward_code %1$s,pc.bed_code %1$s,pc.patient_ref","patient","pc.patient_label %1$s,pc.patient_ref",
@@ -99,6 +100,7 @@ public class WorklistService {
 
  public Map<String,Object> detail(Actor a,UUID patient){
   a.require(Perm.WORKLIST_READ);
+  consent.require(a,patient,"nutrition.patient.read");
   return db.scoped(a,()->{
    Map<String,Object> pc=db.one("SELECT patient_ref,patient_label,ward_code,bed_code,admitted,identity_version,verified_at FROM synqoria_nutrition.patient_context WHERE patient_ref=?",patient);
    Map<String,Object> out=new LinkedHashMap<>(pc);

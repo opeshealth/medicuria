@@ -89,7 +89,8 @@ public class Platform {
     case "stale_version","idempotency_collision","duplicate_record","tray_already_issued","pending_order_exists",
      "approved_order_exists","meal_already_planned","batch_already_planned","invalid_transition",
      "diet_safety_block","identity_mismatch","stale_source_version"->HttpStatus.CONFLICT;
-    case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "database_role_denied","consent_unavailable","consent_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "consent_denied"->HttpStatus.FORBIDDEN;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","approver_must_be_independent","dispatch_must_be_independent",
      "ack_must_be_independent","decider_must_be_independent","resolver_must_be_independent"->HttpStatus.FORBIDDEN;

@@ -20,7 +20,7 @@ public final class Rules {
   "m18:account_invite","m18:account_verify","m18:account_activate","m18:account_manage",
   "m18:proxy_create","m18:proxy_verify","m18:proxy_activate","m18:proxy_revoke",
   "m18:release_request","m18:release_approve","m18:release_withdraw","m18:access_evaluate",
-  "m18:correction_open","m18:correction_resolve");
+  "m18:correction_open","m18:correction_resolve","m18:appointment_decide","m18:message_reply");
  public static final class Problem extends RuntimeException {
   private final String code;
   public Problem(String code){super(code);this.code=code;}
@@ -28,7 +28,7 @@ public final class Rules {
  }
  public record ConfigValue(String kind,String code,boolean active){
   public ConfigValue{
-   if(!Set.of("RELATIONSHIP","SCOPE").contains(kind))throw new Problem("invalid_config_kind");
+   if(!Set.of("RELATIONSHIP","SCOPE","SERVICE","TEAM").contains(kind))throw new Problem("invalid_config_kind");
    code=Rules.code(code);
   }
  }

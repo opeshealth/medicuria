@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T11:02:38+00:00",
-  "mainShaInspected": "3c0687cbcac8350b5563d028520f809bc438e37d",
+  "generatedAtUtc": "2026-11-09T12:04:56+00:00",
+  "mainShaInspected": "fe60f8121d1919040451c577a1eac04d6f56bda1",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 34,
-    "modulesWithoutPathSignals": 6,
+    "modulesWithPathSignals": 40,
+    "modulesWithoutPathSignals": 0,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 13
+    "openPrs": 6
   },
   "activeWork": {
     "claude": {
@@ -227,70 +227,6 @@
   },
   "openPullRequests": [
     {
-      "number": 282,
-      "title": "M17: Specialty clinical packages - episode service, maker-checker config, S01-S04 screens",
-      "head": "a78a89d9265db2e2c0f765530c64f9db3e9df6e7",
-      "branch": "work/claude3-m17-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 284,
-      "title": "M15: blood bank and transfusion build (V090)",
-      "head": "55843ac48ec6e5f4f5eb74d2d05981e232fb3bcf",
-      "branch": "work/claude3-m15-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 286,
-      "title": "M36: device, analyzer and bedside gateway integration (V140, Issue #71 gated)",
-      "head": "7ceb63829d1e1590dfba21b20973d539342cc1ef",
-      "branch": "work/claude3-m36-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 287,
-      "title": "M20 Insurance, payer authorization and claims: gated build (DO NOT MERGE before Issue #71 review)",
-      "head": "13ecfe91e6f6bcc2870523793a8dd8666c98f57e",
-      "branch": "work/claude3-m20-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 288,
-      "title": "M14: surgery, theatre, anaesthesia and recovery (S01-S06) - built at product owner direction, Issue #71 review pending",
-      "head": "ab78036021e2bcae7242545017890ee3fdecdcfa",
-      "branch": "work/claude3-m14-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 290,
-      "title": "M19: charges, invoices, cashier and payment reconciliation (built at product owner's direction; Issue #71 review pending)",
-      "head": "c633b8daaf7eb188cc28ee51687c19bd191ebd55",
-      "branch": "work/claude3-m19-build-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 293,
-      "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
-      "head": "416161f1c9586ad37522afb8700ea14bba6dfad0",
-      "branch": "work/claude3-shared-conflicts-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 302,
-      "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
-      "head": "94e0c53d3e2e8bfb36ae4671181cc9f52e27447c",
-      "branch": "work/claude3-m18-patient-screens-2026-11-08",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 309,
       "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
       "head": "0d140e761bdcc8e8f377ff9c671fc43c62062bf1",
@@ -323,10 +259,18 @@
       "draft": false
     },
     {
-      "number": 373,
-      "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
-      "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
-      "branch": "i4/m32-consent-enforcement",
+      "number": 410,
+      "title": "fix(ci): lock migrations, enable dormant lanes on main, fix dependency gate and M28 server",
+      "head": "736f48bf3e656de0357605da206777f1bd058048",
+      "branch": "fix/w1-ci-gates",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 412,
+      "title": "feat(synthetic): mount gated M07-M13 in the synthetic deployment, dark by default",
+      "head": "3ef4c102930b18bb3edf835b8f002be0dee8964d",
+      "branch": "feat/synthetic-gated-modules",
       "base": "main",
       "draft": false
     }
@@ -573,9 +517,16 @@
     },
     {
       "id": "M14",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 6,
+      "exampleSourcePaths": [
+        "apps/web/components/m14/M14Workbench.tsx",
+        "apps/web/lib/m14/m14.ts",
+        "services/operations-core/db/migration/V080__m14_surgery_config_and_audit.sql",
+        "services/operations-core/db/migration/V081__m14_theatre_cases.sql",
+        "services/operations-core/db/migration/V082__m14_readiness_checklist_emergency.sql",
+        "services/operations-core/db/migration/V083__m14_perioperative_records_and_gates.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -583,9 +534,16 @@
     },
     {
       "id": "M15",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 6,
+      "exampleSourcePaths": [
+        "apps/web/app/api/m15/proxy/[...segments]/route.ts",
+        "apps/web/components/m15/BloodBankWorkbench.tsx",
+        "apps/web/lib/m15/client.ts",
+        "apps/web/lib/m15/proxy-policy.ts",
+        "apps/web/lib/m15/screens.ts",
+        "services/operations-core/db/migration/V090__m15_blood_bank_transfusion.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -608,9 +566,12 @@
     },
     {
       "id": "M17",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/specialty-core/db/migration/V100__m17_specialty_episode_core.sql",
+        "services/specialty-core/db/migration/V101__m17_specialty_configuration_followups_links.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -618,15 +579,20 @@
     },
     {
       "id": "M18",
-      "codeSignals": 7,
+      "codeSignals": 17,
       "exampleSourcePaths": [
+        "apps/web/app/api/m18/patient/[...segments]/route.ts",
         "apps/web/app/api/m18/proxy/[...segments]/route.ts",
+        "apps/web/components/m18/M18DocumentView.tsx",
+        "apps/web/components/m18/PatientPortal.tsx",
         "apps/web/components/m18/ProxyAccessWorkbench.tsx",
         "apps/web/lib/m18/client.ts",
+        "apps/web/lib/m18/documents.ts",
+        "apps/web/lib/m18/patient-client.ts",
+        "apps/web/lib/m18/patient-i18n.ts",
+        "apps/web/lib/m18/patient-policy.ts",
         "apps/web/lib/m18/proxy-policy.ts",
-        "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql",
-        "services/portal-core/db/migration/V111__m18_portal_transition_guards.sql",
-        "services/portal-core/db/migration/V112__m18_portal_rls_grants.sql"
+        "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -636,9 +602,22 @@
     },
     {
       "id": "M19",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 18,
+      "exampleSourcePaths": [
+        "apps/web/app/api/m19/proxy/[...segments]/route.ts",
+        "apps/web/components/m19/BillingWorkbench.tsx",
+        "apps/web/components/m19/Screens.tsx",
+        "apps/web/components/m19/ui.tsx",
+        "apps/web/lib/m19/client.ts",
+        "apps/web/lib/m19/format.ts",
+        "apps/web/lib/m19/i18n.ts",
+        "apps/web/lib/m19/proxy-policy.ts",
+        "services/operations-core/db/migration/V120__m19_config_ledger_foundation.sql",
+        "services/operations-core/db/migration/V121__m19_accounts_charges_invoices.sql",
+        "services/operations-core/db/migration/V122__m19_cashier_payments_receipts.sql",
+        "services/operations-core/db/migration/V123__m19_refunds_disputes_payer_allocations.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -646,9 +625,12 @@
     },
     {
       "id": "M20",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/insurance-core/db/migration/V130__m20_insurance_claims_schema.sql",
+        "services/insurance-core/db/migration/V131__m20_lifecycle_and_immutability_guards.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -909,9 +891,16 @@
     },
     {
       "id": "M36",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 6,
+      "exampleSourcePaths": [
+        "apps/web/app/api/m36/proxy/[...segments]/route.ts",
+        "apps/web/components/m36/M36Workbench.tsx",
+        "apps/web/lib/m36/client.ts",
+        "apps/web/lib/m36/proxy-policy.mjs",
+        "apps/web/lib/m36/screens.ts",
+        "services/operations-core/db/migration/V140__m36_device_gateway_integration.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,

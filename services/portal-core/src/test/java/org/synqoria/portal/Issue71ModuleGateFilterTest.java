@@ -1,0 +1,70 @@
+package org.synqoria.portal;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.stereotype.Component;
+
+/** Issue #71 modules are dark by default: 503 module_not_authorized unless both settings are present and valid. */
+final class Issue71ModuleGateFilterTest {
+ private static final String REF="ISSUE-71/test-only-ref";
+ private static MockHttpServletResponse call(Map<String,String> env,String uri)throws Exception{
+  var filter=new Issue71ModuleGateFilter(env::get);
+  var response=new MockHttpServletResponse();
+  var chain=new MockFilterChain();
+  filter.doFilter(new MockHttpServletRequest("GET",uri),response,chain);
+  if(chain.getRequest()!=null)response.setStatus(299);
+  return response;
+ }
+ private static void assertDark(Map<String,String> env,String uri)throws Exception{
+  var r=call(env,uri);
+  assertEquals(503,r.getStatus(),uri);
+  assertTrue(r.getContentAsString().contains("module_not_authorized"),uri);
+ }
+ @Test void everyGatedPrefixIsDarkByDefault()throws Exception{
+  for(String prefix:Issue71ModuleGateFilter.GATED.keySet()){assertDark(Map.of(),prefix);assertDark(Map.of(),prefix+"/anything");}
+ }
+ @Test void bothSettingsAreRequiredAndValidated(){
+  Issue71ModuleGateFilter.GATED.forEach((prefix,m)->{try{
+   String on="SYNQORIA_"+m+"_ENABLED",ref="SYNQORIA_"+m+"_AUTHORIZATION_REF";
+   assertDark(Map.of(on,"true"),prefix);
+   assertDark(Map.of(ref,REF),prefix);
+   assertDark(Map.of(on,"TRUE",ref,REF),prefix);
+   assertDark(Map.of(on,"true",ref,"short"),prefix);
+   assertDark(Map.of(on,"true",ref,"has space in it"),prefix);
+   assertEquals(299,call(Map.of(on,"true",ref,REF),prefix+"/x").getStatus());
+  }catch(Exception e){throw new AssertionError(e);}});
+ }
+ @Test void revocationTakesEffectOnTheNextRequest()throws Exception{
+  var entry=Issue71ModuleGateFilter.GATED.entrySet().iterator().next();
+  var env=new HashMap<>(Map.of("SYNQORIA_"+entry.getValue()+"_ENABLED","true","SYNQORIA_"+entry.getValue()+"_AUTHORIZATION_REF",REF));
+  var filter=new Issue71ModuleGateFilter(env::get);
+  var chain=new MockFilterChain();
+  filter.doFilter(new MockHttpServletRequest("GET",entry.getKey()),new MockHttpServletResponse(),chain);
+  assertNotNull(chain.getRequest());
+  env.put("SYNQORIA_"+entry.getValue()+"_ENABLED","false");
+  assertDark(env,entry.getKey());
+ }
+ @Test void pathTricksDoNotReachAGatedRoute()throws Exception{
+  for(String prefix:Issue71ModuleGateFilter.GATED.keySet()){
+   assertDark(Map.of(),"/"+prefix);
+   assertDark(Map.of(),prefix+";v=1/x");
+   assertDark(Map.of(),prefix.replaceFirst("/api","/%61pi")+"/x");
+  }
+  assertDark(Map.of(),"/%zz");
+ }
+ @Test void ungatedRoutesAreUntouched()throws Exception{
+  assertEquals(299,call(Map.of(),"/api/v1/portal/proxy-grants").getStatus());
+  assertEquals(299,call(Map.of(),"/actuator/health").getStatus());
+ }
+ @Test void filterIsARegisteredBeanFirstInTheChain(){
+  assertNotNull(Issue71ModuleGateFilter.class.getAnnotation(Component.class));
+  assertEquals(org.springframework.core.Ordered.HIGHEST_PRECEDENCE,new Issue71ModuleGateFilter().getOrder());
+  assertTrue(Issue71ModuleGateFilter.class.getPackageName().startsWith(PortalPlatform.class.getPackageName()));
+ }
+}
