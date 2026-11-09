@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./billing.module.css";
@@ -13,7 +14,7 @@ const BillingContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),
 export function useBilling(){return useContext(BillingContext);}
 
 export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,setLang:(l:string)=>void)=>ReactNode}){
- const [lang,setLang]=useState<Lang>("en");
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
  const [online,setOnline]=useState(true);
  const [digits,setDigits]=useState<Record<string,number>>({});
  useEffect(()=>{

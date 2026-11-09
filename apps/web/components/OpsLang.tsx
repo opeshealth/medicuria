@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../lib/app-shell/lang-sync";
 import {createContext,useCallback,useContext,useEffect,useMemo,useState} from "react";
 import type {ReactNode} from "react";
 import {detectLang} from "../lib/analytics/i18n";
@@ -7,7 +8,7 @@ import "./ops-lang.css";
 
 /** Same storage key and html[lang] behaviour as the M24/M26/M28/M30 language switches. */
 export function useOpsLang(){
- const [lang,setLang]=useState<Lang>("en");
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
  useEffect(()=>{
   let stored:string|null=null;
   try{stored=window.localStorage.getItem("synq_lang");}catch{/* storage may be blocked */}

@@ -1,0 +1,2146 @@
+{
+ "shared": {
+  "en": "Workspace",
+  "fr": "Espace de travail",
+  "screens": [
+   {
+    "id": "G-S01",
+    "en": "Sign in",
+    "fr": "Connexion",
+    "route": "/workforce/clinical/G-S01"
+   },
+   {
+    "id": "G-S02",
+    "en": "MFA and account recovery",
+    "fr": "MFA et récupération du compte",
+    "route": "/workforce/clinical/G-S02"
+   },
+   {
+    "id": "G-S03",
+    "en": "Facility role and shift selection",
+    "fr": "Choix de l’établissement, du rôle et du poste",
+    "route": "/workforce/clinical/G-S03"
+   },
+   {
+    "id": "G-S04",
+    "en": "Role home and task hub",
+    "fr": "Accueil du rôle et tâches",
+    "route": "/workforce/clinical/G-S04"
+   },
+   {
+    "id": "G-S05",
+    "en": "Global patient search",
+    "fr": "Recherche globale de patient",
+    "route": "/workforce/clinical/G-S05"
+   },
+   {
+    "id": "G-S06",
+    "en": "Personal settings and accessibility",
+    "fr": "Paramètres personnels et accessibilité",
+    "route": "/workforce/clinical/G-S06"
+   },
+   {
+    "id": "G-S07",
+    "en": "Session lock and reauthentication",
+    "fr": "Verrouillage de session et réauthentification",
+    "route": "/workforce/clinical/G-S07"
+   },
+   {
+    "id": "G-S08",
+    "en": "Access denied and access request",
+    "fr": "Accès refusé et demande d’accès",
+    "route": "/workforce/clinical/G-S08"
+   },
+   {
+    "id": "G-S09",
+    "en": "Emergency access request",
+    "fr": "Demande d’accès d’urgence",
+    "route": "/workforce/clinical/G-S09"
+   },
+   {
+    "id": "G-S10",
+    "en": "Connectivity and service interruption",
+    "fr": "Connectivité et interruption de service",
+    "route": "/workforce/clinical/G-S10"
+   },
+   {
+    "id": "G-S11",
+    "en": "Help and support",
+    "fr": "Aide et assistance",
+    "route": "/workforce/clinical/G-S11"
+   },
+   {
+    "id": "G-S12",
+    "en": "Not found or retired feature",
+    "fr": "Page introuvable ou fonction retirée",
+    "route": "/workforce/clinical/G-S12"
+   }
+  ]
+ },
+ "groups": [
+  {
+   "id": "patient-access",
+   "en": "Patient access",
+   "fr": "Accueil des patients",
+   "modules": [
+    {
+     "id": "M01",
+     "en": "Patient registration",
+     "fr": "Enregistrement des patients",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m01:"
+     ],
+     "screens": [
+      {
+       "id": "M01-S01",
+       "en": "Patient search",
+       "fr": "Recherche de patient",
+       "route": "/workforce/clinical/M01-S01"
+      },
+      {
+       "id": "M01-S02",
+       "en": "New patient registration",
+       "fr": "Nouvel enregistrement de patient",
+       "route": "/workforce/clinical/M01-S02"
+      },
+      {
+       "id": "M01-S03",
+       "en": "Patient identity profile",
+       "fr": "Profil d’identité du patient",
+       "route": "/workforce/clinical/M01-S03"
+      },
+      {
+       "id": "M01-S04",
+       "en": "Demographic correction",
+       "fr": "Correction démographique",
+       "route": "/workforce/clinical/M01-S04"
+      },
+      {
+       "id": "M01-S05",
+       "en": "Duplicate identity review",
+       "fr": "Revue des identités en double",
+       "route": "/workforce/clinical/M01-S05"
+      },
+      {
+       "id": "M01-S06",
+       "en": "Merge approval and lineage",
+       "fr": "Approbation de fusion et lignage",
+       "route": "/workforce/clinical/M01-S06"
+      }
+     ]
+    },
+    {
+     "id": "M02",
+     "en": "Appointments and scheduling",
+     "fr": "Rendez-vous et planification",
+     "service": "scheduling",
+     "originEnv": "SYNQORIA_SCHEDULING_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m02:"
+     ],
+     "screens": [
+      {
+       "id": "M02-S01",
+       "en": "Appointment calendar",
+       "fr": "Calendrier des rendez-vous",
+       "route": "/workforce/clinical/M02-S01"
+      },
+      {
+       "id": "M02-S02",
+       "en": "Appointment booking",
+       "fr": "Prise de rendez-vous",
+       "route": "/workforce/clinical/M02-S02"
+      },
+      {
+       "id": "M02-S03",
+       "en": "Appointment detail",
+       "fr": "Détail du rendez-vous",
+       "route": "/workforce/clinical/M02-S03"
+      },
+      {
+       "id": "M02-S04",
+       "en": "Waitlist and rescheduling",
+       "fr": "Liste d’attente et report",
+       "route": "/workforce/clinical/M02-S04"
+      },
+      {
+       "id": "M02-S05",
+       "en": "Resource availability",
+       "fr": "Disponibilité des ressources",
+       "route": "/workforce/clinical/M02-S05"
+      }
+     ]
+    },
+    {
+     "id": "M03",
+     "en": "Triage and emergency intake",
+     "fr": "Triage et accueil des urgences",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m03:"
+     ],
+     "screens": [
+      {
+       "id": "M03-S01",
+       "en": "Triage queue",
+       "fr": "File de triage",
+       "route": "/workforce/clinical/M03-S01"
+      },
+      {
+       "id": "M03-S02",
+       "en": "Emergency intake",
+       "fr": "Accueil des urgences",
+       "route": "/workforce/clinical/M03-S02"
+      },
+      {
+       "id": "M03-S03",
+       "en": "Triage assessment",
+       "fr": "Évaluation de triage",
+       "route": "/workforce/clinical/M03-S03"
+      },
+      {
+       "id": "M03-S04",
+       "en": "Triage reassessment",
+       "fr": "Réévaluation de triage",
+       "route": "/workforce/clinical/M03-S04"
+      },
+      {
+       "id": "M03-S05",
+       "en": "Queue assignment and handover",
+       "fr": "Affectation de file et transmission",
+       "route": "/workforce/clinical/M03-S05"
+      }
+     ]
+    },
+    {
+     "id": "M16",
+     "en": "Referrals and transitions",
+     "fr": "Références et transitions",
+     "service": "referrals",
+     "originEnv": "SYNQORIA_REFERRAL_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m16:"
+     ],
+     "screens": [
+      {
+       "id": "M16-S01",
+       "en": "Referral worklist",
+       "fr": "Liste des références",
+       "route": "/workforce/clinical/M16-S01"
+      },
+      {
+       "id": "M16-S02",
+       "en": "Referral preparation",
+       "fr": "Préparation de la référence",
+       "route": "/workforce/clinical/M16-S02"
+      },
+      {
+       "id": "M16-S03",
+       "en": "Referral acceptance review",
+       "fr": "Revue d’acceptation de la référence",
+       "route": "/workforce/clinical/M16-S03"
+      },
+      {
+       "id": "M16-S04",
+       "en": "Transition handover",
+       "fr": "Transmission de transition",
+       "route": "/workforce/clinical/M16-S04"
+      },
+      {
+       "id": "M16-S05",
+       "en": "Referral follow-up and closure",
+       "fr": "Suivi et clôture de la référence",
+       "route": "/workforce/clinical/M16-S05"
+      }
+     ]
+    },
+    {
+     "id": "M18",
+     "en": "Patient portal",
+     "fr": "Portail patient",
+     "service": "portal",
+     "originEnv": "SYNQORIA_PORTAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m18:"
+     ],
+     "screens": [
+      {
+       "id": "M18-S01",
+       "en": "Patient home",
+       "fr": "Accueil du patient",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S02",
+       "en": "My health record",
+       "fr": "Mon dossier de santé",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S03",
+       "en": "Patient appointment booking",
+       "fr": "Prise de rendez-vous du patient",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S04",
+       "en": "Patient appointment detail",
+       "fr": "Détail du rendez-vous du patient",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S05",
+       "en": "Patient messages",
+       "fr": "Messages du patient",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S06",
+       "en": "Patient message composer",
+       "fr": "Rédaction d’un message du patient",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S07",
+       "en": "Proxy access management",
+       "fr": "Gestion des accès par procuration",
+       "route": "/workforce/clinical/M18-S07"
+      },
+      {
+       "id": "M18-S08",
+       "en": "Patient bills and payments",
+       "fr": "Factures et paiements du patient",
+       "route": "/portal/patient"
+      },
+      {
+       "id": "M18-S09",
+       "en": "Patient preferences and correction requests",
+       "fr": "Préférences et demandes de correction du patient",
+       "route": "/portal/patient"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clinical",
+   "en": "Clinical",
+   "fr": "Soins cliniques",
+   "modules": [
+    {
+     "id": "M04",
+     "en": "Encounters, admission and beds",
+     "fr": "Séjours, admissions et lits",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m04:"
+     ],
+     "screens": [
+      {
+       "id": "M04-S01",
+       "en": "Encounter worklist",
+       "fr": "Liste des séjours",
+       "route": "/workforce/clinical/M04-S01"
+      },
+      {
+       "id": "M04-S02",
+       "en": "Encounter overview",
+       "fr": "Vue d’ensemble du séjour",
+       "route": "/workforce/clinical/M04-S02"
+      },
+      {
+       "id": "M04-S03",
+       "en": "Admission assessment",
+       "fr": "Évaluation d’admission",
+       "route": "/workforce/clinical/M04-S03"
+      },
+      {
+       "id": "M04-S04",
+       "en": "Bed board",
+       "fr": "Tableau des lits",
+       "route": "/workforce/clinical/M04-S04"
+      },
+      {
+       "id": "M04-S05",
+       "en": "Transfer coordination",
+       "fr": "Coordination des transferts",
+       "route": "/workforce/clinical/M04-S05"
+      },
+      {
+       "id": "M04-S06",
+       "en": "Discharge planning",
+       "fr": "Planification de la sortie",
+       "route": "/workforce/clinical/M04-S06"
+      },
+      {
+       "id": "M04-S07",
+       "en": "Discharge authorization",
+       "fr": "Autorisation de sortie",
+       "route": "/workforce/clinical/M04-S07"
+      }
+     ]
+    },
+    {
+     "id": "M05",
+     "en": "Clinical notes and diagnoses",
+     "fr": "Notes cliniques et diagnostics",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m05:"
+     ],
+     "screens": [
+      {
+       "id": "M05-S01",
+       "en": "Clinical workspace",
+       "fr": "Espace clinique",
+       "route": "/workforce/clinical/M05-S01"
+      },
+      {
+       "id": "M05-S02",
+       "en": "Note editor",
+       "fr": "Éditeur de notes",
+       "route": "/workforce/clinical/M05-S02"
+      },
+      {
+       "id": "M05-S03",
+       "en": "Diagnosis and problem list",
+       "fr": "Diagnostics et liste de problèmes",
+       "route": "/workforce/clinical/M05-S03"
+      },
+      {
+       "id": "M05-S04",
+       "en": "Note signing review",
+       "fr": "Revue de signature des notes",
+       "route": "/workforce/clinical/M05-S04"
+      },
+      {
+       "id": "M05-S05",
+       "en": "Signed note and amendments",
+       "fr": "Note signée et amendements",
+       "route": "/workforce/clinical/M05-S05"
+      }
+     ]
+    },
+    {
+     "id": "M06",
+     "en": "Observations and vitals",
+     "fr": "Observations et constantes",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m06:"
+     ],
+     "screens": [
+      {
+       "id": "M06-S01",
+       "en": "Observation capture",
+       "fr": "Saisie des observations",
+       "route": "/workforce/clinical/M06-S01"
+      },
+      {
+       "id": "M06-S02",
+       "en": "Observation verification queue",
+       "fr": "File de vérification des observations",
+       "route": "/workforce/clinical/M06-S02"
+      },
+      {
+       "id": "M06-S03",
+       "en": "Observation verification",
+       "fr": "Vérification des observations",
+       "route": "/workforce/clinical/M06-S03"
+      },
+      {
+       "id": "M06-S04",
+       "en": "Longitudinal measurements",
+       "fr": "Mesures longitudinales",
+       "route": "/workforce/clinical/M06-S04"
+      },
+      {
+       "id": "M06-S05",
+       "en": "Observation correction",
+       "fr": "Correction d’observation",
+       "route": "/workforce/clinical/M06-S05"
+      }
+     ]
+    },
+    {
+     "id": "M07",
+     "en": "Allergies",
+     "fr": "Allergies",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m07:"
+     ],
+     "screens": [
+      {
+       "id": "M07-S01",
+       "en": "Allergy summary",
+       "fr": "Résumé des allergies",
+       "route": "/workforce/clinical/M07-S01"
+      },
+      {
+       "id": "M07-S02",
+       "en": "Allergy entry",
+       "fr": "Saisie d’allergie",
+       "route": "/workforce/clinical/M07-S02"
+      },
+      {
+       "id": "M07-S03",
+       "en": "Allergy reconciliation",
+       "fr": "Rapprochement des allergies",
+       "route": "/workforce/clinical/M07-S03"
+      },
+      {
+       "id": "M07-S04",
+       "en": "Allergy detail and history",
+       "fr": "Détail et historique des allergies",
+       "route": "/workforce/clinical/M07-S04"
+      },
+      {
+       "id": "M07-S05",
+       "en": "Allergy status correction",
+       "fr": "Correction du statut d’allergie",
+       "route": "/workforce/clinical/M07-S05"
+      }
+     ]
+    },
+    {
+     "id": "M08",
+     "en": "Medication prescribing",
+     "fr": "Prescription des médicaments",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m08:"
+     ],
+     "screens": [
+      {
+       "id": "M08-S01",
+       "en": "Medication worklist",
+       "fr": "Liste des médicaments",
+       "route": "/workforce/clinical/M08-S01"
+      },
+      {
+       "id": "M08-S02",
+       "en": "Medication reconciliation",
+       "fr": "Rapprochement médicamenteux",
+       "route": "/workforce/clinical/M08-S02"
+      },
+      {
+       "id": "M08-S03",
+       "en": "Prescription editor",
+       "fr": "Éditeur de prescription",
+       "route": "/workforce/clinical/M08-S03"
+      },
+      {
+       "id": "M08-S04",
+       "en": "Medication safety review",
+       "fr": "Revue de sécurité médicamenteuse",
+       "route": "/workforce/clinical/M08-S04"
+      },
+      {
+       "id": "M08-S05",
+       "en": "Medication order detail",
+       "fr": "Détail de l’ordonnance",
+       "route": "/workforce/clinical/M08-S05"
+      },
+      {
+       "id": "M08-S06",
+       "en": "Medication hold and cancellation",
+       "fr": "Suspension et annulation de médicament",
+       "route": "/workforce/clinical/M08-S06"
+      },
+      {
+       "id": "M08-S07",
+       "en": "Medication reassessment queue",
+       "fr": "File de réévaluation médicamenteuse",
+       "route": "/workforce/clinical/M08-S07"
+      }
+     ]
+    },
+    {
+     "id": "M09",
+     "en": "Medication administration",
+     "fr": "Administration des médicaments",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m09:"
+     ],
+     "screens": [
+      {
+       "id": "M09-S01",
+       "en": "Medication administration record",
+       "fr": "Registre d’administration des médicaments",
+       "route": "/workforce/clinical/M09-S01"
+      },
+      {
+       "id": "M09-S02",
+       "en": "Bedside dose verification",
+       "fr": "Vérification de dose au lit du patient",
+       "route": "/workforce/clinical/M09-S02"
+      },
+      {
+       "id": "M09-S03",
+       "en": "Administration recording",
+       "fr": "Enregistrement de l’administration",
+       "route": "/workforce/clinical/M09-S03"
+      },
+      {
+       "id": "M09-S04",
+       "en": "Omitted refused or held dose",
+       "fr": "Dose omise, refusée ou suspendue",
+       "route": "/workforce/clinical/M09-S04"
+      },
+      {
+       "id": "M09-S05",
+       "en": "Administration correction",
+       "fr": "Correction d’administration",
+       "route": "/workforce/clinical/M09-S05"
+      }
+     ]
+    },
+    {
+     "id": "M10",
+     "en": "Nursing care",
+     "fr": "Soins infirmiers",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m10:"
+     ],
+     "screens": [
+      {
+       "id": "M10-S01",
+       "en": "Ward nursing worklist",
+       "fr": "Liste de travail infirmière du service",
+       "route": "/workforce/clinical/M10-S01"
+      },
+      {
+       "id": "M10-S02",
+       "en": "Nursing care plan",
+       "fr": "Plan de soins infirmiers",
+       "route": "/workforce/clinical/M10-S02"
+      },
+      {
+       "id": "M10-S03",
+       "en": "Nursing task execution",
+       "fr": "Exécution des tâches infirmières",
+       "route": "/workforce/clinical/M10-S03"
+      },
+      {
+       "id": "M10-S04",
+       "en": "Shift handover",
+       "fr": "Transmission de fin de poste",
+       "route": "/workforce/clinical/M10-S04"
+      },
+      {
+       "id": "M10-S05",
+       "en": "Care plan review",
+       "fr": "Revue du plan de soins",
+       "route": "/workforce/clinical/M10-S05"
+      }
+     ]
+    },
+    {
+     "id": "M14",
+     "en": "Surgery and theatre",
+     "fr": "Chirurgie et bloc opératoire",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m14:"
+     ],
+     "screens": [
+      {
+       "id": "M14-S01",
+       "en": "Theatre schedule",
+       "fr": "Planning du bloc opératoire",
+       "route": "/workforce/clinical/M14-S01"
+      },
+      {
+       "id": "M14-S02",
+       "en": "Surgical booking",
+       "fr": "Réservation chirurgicale",
+       "route": "/workforce/clinical/M14-S02"
+      },
+      {
+       "id": "M14-S03",
+       "en": "Preoperative readiness",
+       "fr": "Préparation préopératoire",
+       "route": "/workforce/clinical/M14-S03"
+      },
+      {
+       "id": "M14-S04",
+       "en": "Anesthesia assessment and record",
+       "fr": "Évaluation et dossier d’anesthésie",
+       "route": "/workforce/clinical/M14-S04"
+      },
+      {
+       "id": "M14-S05",
+       "en": "Intraoperative record",
+       "fr": "Dossier peropératoire",
+       "route": "/workforce/clinical/M14-S05"
+      },
+      {
+       "id": "M14-S06",
+       "en": "Recovery and handover",
+       "fr": "Salle de réveil et transmission",
+       "route": "/workforce/clinical/M14-S06"
+      }
+     ]
+    },
+    {
+     "id": "M17",
+     "en": "Specialty clinical packages",
+     "fr": "Modules de spécialités",
+     "service": null,
+     "originEnv": "SYNQORIA_SPECIALTY_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m17:"
+     ],
+     "screens": [
+      {
+       "id": "M17-S01",
+       "en": "Specialty service worklist",
+       "fr": "Liste de travail du service spécialisé",
+       "route": "/workforce/specialties/M17-S01"
+      },
+      {
+       "id": "M17-S02",
+       "en": "Specialty episode enrolment",
+       "fr": "Inscription à un épisode spécialisé",
+       "route": "/workforce/specialties/M17-S02"
+      },
+      {
+       "id": "M17-S03",
+       "en": "Specialty longitudinal overview",
+       "fr": "Vue longitudinale spécialisée",
+       "route": "/workforce/specialties/M17-S03"
+      },
+      {
+       "id": "M17-S04",
+       "en": "Specialty outcome and closure",
+       "fr": "Résultat et clôture spécialisés",
+       "route": "/workforce/specialties/M17-S04"
+      },
+      {
+       "id": "M17-P01-S01",
+       "en": "Obstetrics and gynecology assessment",
+       "fr": "Obstétrique et gynécologie : évaluation",
+       "route": "/workforce/clinical/M17-P01-S01"
+      },
+      {
+       "id": "M17-P01-S02",
+       "en": "Obstetrics and gynecology treatment record",
+       "fr": "Obstétrique et gynécologie : dossier de traitement",
+       "route": "/workforce/clinical/M17-P01-S02"
+      },
+      {
+       "id": "M17-P01-S03",
+       "en": "Obstetrics and gynecology follow-up",
+       "fr": "Obstétrique et gynécologie : suivi",
+       "route": "/workforce/clinical/M17-P01-S03"
+      },
+      {
+       "id": "M17-P02-S01",
+       "en": "Pediatrics and neonatology assessment",
+       "fr": "Pédiatrie et néonatologie : évaluation",
+       "route": "/workforce/clinical/M17-P02-S01"
+      },
+      {
+       "id": "M17-P02-S02",
+       "en": "Pediatrics and neonatology treatment record",
+       "fr": "Pédiatrie et néonatologie : dossier de traitement",
+       "route": "/workforce/clinical/M17-P02-S02"
+      },
+      {
+       "id": "M17-P02-S03",
+       "en": "Pediatrics and neonatology follow-up",
+       "fr": "Pédiatrie et néonatologie : suivi",
+       "route": "/workforce/clinical/M17-P02-S03"
+      },
+      {
+       "id": "M17-P03-S01",
+       "en": "Cardiology assessment",
+       "fr": "Cardiologie : évaluation",
+       "route": "/workforce/clinical/M17-P03-S01"
+      },
+      {
+       "id": "M17-P03-S02",
+       "en": "Cardiology treatment record",
+       "fr": "Cardiologie : dossier de traitement",
+       "route": "/workforce/clinical/M17-P03-S02"
+      },
+      {
+       "id": "M17-P03-S03",
+       "en": "Cardiology follow-up",
+       "fr": "Cardiologie : suivi",
+       "route": "/workforce/clinical/M17-P03-S03"
+      },
+      {
+       "id": "M17-P04-S01",
+       "en": "Dentistry assessment",
+       "fr": "Dentisterie : évaluation",
+       "route": "/workforce/clinical/M17-P04-S01"
+      },
+      {
+       "id": "M17-P04-S02",
+       "en": "Dentistry treatment record",
+       "fr": "Dentisterie : dossier de traitement",
+       "route": "/workforce/clinical/M17-P04-S02"
+      },
+      {
+       "id": "M17-P04-S03",
+       "en": "Dentistry follow-up",
+       "fr": "Dentisterie : suivi",
+       "route": "/workforce/clinical/M17-P04-S03"
+      },
+      {
+       "id": "M17-P05-S01",
+       "en": "Dermatology assessment",
+       "fr": "Dermatologie : évaluation",
+       "route": "/workforce/clinical/M17-P05-S01"
+      },
+      {
+       "id": "M17-P05-S02",
+       "en": "Dermatology treatment record",
+       "fr": "Dermatologie : dossier de traitement",
+       "route": "/workforce/clinical/M17-P05-S02"
+      },
+      {
+       "id": "M17-P05-S03",
+       "en": "Dermatology follow-up",
+       "fr": "Dermatologie : suivi",
+       "route": "/workforce/clinical/M17-P05-S03"
+      },
+      {
+       "id": "M17-P06-S01",
+       "en": "Endocrinology and chronic disease assessment",
+       "fr": "Endocrinologie et maladies chroniques : évaluation",
+       "route": "/workforce/clinical/M17-P06-S01"
+      },
+      {
+       "id": "M17-P06-S02",
+       "en": "Endocrinology and chronic disease treatment record",
+       "fr": "Endocrinologie et maladies chroniques : dossier de traitement",
+       "route": "/workforce/clinical/M17-P06-S02"
+      },
+      {
+       "id": "M17-P06-S03",
+       "en": "Endocrinology and chronic disease follow-up",
+       "fr": "Endocrinologie et maladies chroniques : suivi",
+       "route": "/workforce/clinical/M17-P06-S03"
+      },
+      {
+       "id": "M17-P07-S01",
+       "en": "Oncology assessment",
+       "fr": "Oncologie : évaluation",
+       "route": "/workforce/clinical/M17-P07-S01"
+      },
+      {
+       "id": "M17-P07-S02",
+       "en": "Oncology treatment record",
+       "fr": "Oncologie : dossier de traitement",
+       "route": "/workforce/clinical/M17-P07-S02"
+      },
+      {
+       "id": "M17-P07-S03",
+       "en": "Oncology follow-up",
+       "fr": "Oncologie : suivi",
+       "route": "/workforce/clinical/M17-P07-S03"
+      },
+      {
+       "id": "M17-P08-S01",
+       "en": "Rehabilitation assessment",
+       "fr": "Réadaptation : évaluation",
+       "route": "/workforce/clinical/M17-P08-S01"
+      },
+      {
+       "id": "M17-P08-S02",
+       "en": "Rehabilitation treatment record",
+       "fr": "Réadaptation : dossier de traitement",
+       "route": "/workforce/clinical/M17-P08-S02"
+      },
+      {
+       "id": "M17-P08-S03",
+       "en": "Rehabilitation follow-up",
+       "fr": "Réadaptation : suivi",
+       "route": "/workforce/clinical/M17-P08-S03"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "diagnostics",
+   "en": "Diagnostics and pharmacy",
+   "fr": "Diagnostics et pharmacie",
+   "modules": [
+    {
+     "id": "M11",
+     "en": "Laboratory",
+     "fr": "Laboratoire",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m11:"
+     ],
+     "screens": [
+      {
+       "id": "M11-S01",
+       "en": "Laboratory orders",
+       "fr": "Demandes de laboratoire",
+       "route": "/workforce/clinical/M11-S01"
+      },
+      {
+       "id": "M11-S02",
+       "en": "Laboratory request",
+       "fr": "Demande de laboratoire",
+       "route": "/workforce/clinical/M11-S02"
+      },
+      {
+       "id": "M11-S03",
+       "en": "Specimen collection",
+       "fr": "Prélèvement d’échantillons",
+       "route": "/workforce/clinical/M11-S03"
+      },
+      {
+       "id": "M11-S04",
+       "en": "Specimen receipt and rejection",
+       "fr": "Réception et rejet d’échantillons",
+       "route": "/workforce/clinical/M11-S04"
+      },
+      {
+       "id": "M11-S05",
+       "en": "Laboratory bench worklist",
+       "fr": "Liste de travail de paillasse",
+       "route": "/workforce/clinical/M11-S05"
+      },
+      {
+       "id": "M11-S06",
+       "en": "Result entry",
+       "fr": "Saisie des résultats",
+       "route": "/workforce/clinical/M11-S06"
+      },
+      {
+       "id": "M11-S07",
+       "en": "Result verification and release",
+       "fr": "Vérification et publication des résultats",
+       "route": "/workforce/clinical/M11-S07"
+      },
+      {
+       "id": "M11-S08",
+       "en": "Critical result acknowledgement",
+       "fr": "Accusé de résultat critique",
+       "route": "/workforce/clinical/M11-S08"
+      },
+      {
+       "id": "M11-S09",
+       "en": "Laboratory report and amendment",
+       "fr": "Rapport de laboratoire et amendement",
+       "route": "/workforce/clinical/M11-S09"
+      }
+     ]
+    },
+    {
+     "id": "M12",
+     "en": "Imaging and radiology",
+     "fr": "Imagerie et radiologie",
+     "service": "clinical",
+     "originEnv": "SYNQORIA_CLINICAL_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m12:"
+     ],
+     "screens": [
+      {
+       "id": "M12-S01",
+       "en": "Imaging requests",
+       "fr": "Demandes d’imagerie",
+       "route": "/workforce/clinical/M12-S01"
+      },
+      {
+       "id": "M12-S02",
+       "en": "Imaging request and screening",
+       "fr": "Demande et dépistage d’imagerie",
+       "route": "/workforce/clinical/M12-S02"
+      },
+      {
+       "id": "M12-S03",
+       "en": "Imaging schedule",
+       "fr": "Planning d’imagerie",
+       "route": "/workforce/clinical/M12-S03"
+      },
+      {
+       "id": "M12-S04",
+       "en": "Acquisition worklist",
+       "fr": "Liste d’acquisition",
+       "route": "/workforce/clinical/M12-S04"
+      },
+      {
+       "id": "M12-S05",
+       "en": "Study viewer launch",
+       "fr": "Ouverture du visualiseur d’études",
+       "route": "/workforce/clinical/M12-S05"
+      },
+      {
+       "id": "M12-S06",
+       "en": "Radiology report editor",
+       "fr": "Éditeur de compte rendu radiologique",
+       "route": "/workforce/clinical/M12-S06"
+      },
+      {
+       "id": "M12-S07",
+       "en": "Radiology verification and amendment",
+       "fr": "Vérification radiologique et amendement",
+       "route": "/workforce/clinical/M12-S07"
+      }
+     ]
+    },
+    {
+     "id": "M13",
+     "en": "Pharmacy dispensing",
+     "fr": "Dispensation en pharmacie",
+     "service": "pharmacy",
+     "originEnv": "SYNQORIA_PHARMACY_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "pharmacy.",
+      "medication:"
+     ],
+     "screens": [
+      {
+       "id": "M13-S01",
+       "en": "Dispensing queue",
+       "fr": "File de dispensation",
+       "route": "/workforce/clinical/M13-S01"
+      },
+      {
+       "id": "M13-S02",
+       "en": "Dispensing workbench",
+       "fr": "Poste de dispensation",
+       "route": "/workforce/clinical/M13-S02"
+      },
+      {
+       "id": "M13-S03",
+       "en": "Clinical release review",
+       "fr": "Revue de libération clinique",
+       "route": "/workforce/clinical/M13-S03"
+      },
+      {
+       "id": "M13-S04",
+       "en": "Dispensing handover",
+       "fr": "Remise de la dispensation",
+       "route": "/workforce/clinical/M13-S04"
+      },
+      {
+       "id": "M13-S05",
+       "en": "Dispensing exceptions",
+       "fr": "Exceptions de dispensation",
+       "route": "/workforce/clinical/M13-S05"
+      },
+      {
+       "id": "M13-S06",
+       "en": "Medication stock and expiry",
+       "fr": "Stock de médicaments et péremption",
+       "route": "/workforce/clinical/M13-S06"
+      },
+      {
+       "id": "M13-S07",
+       "en": "Medication receipt return and adjustment",
+       "fr": "Réception, retour et ajustement des médicaments",
+       "route": "/workforce/clinical/M13-S07"
+      }
+     ]
+    },
+    {
+     "id": "M15",
+     "en": "Blood bank",
+     "fr": "Banque de sang",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m15:"
+     ],
+     "screens": [
+      {
+       "id": "M15-S01",
+       "en": "Blood unit inventory",
+       "fr": "Inventaire des unités de sang",
+       "route": "/workforce/blood-bank/M15-S01"
+      },
+      {
+       "id": "M15-S02",
+       "en": "Blood unit intake and screening",
+       "fr": "Réception et dépistage des unités de sang",
+       "route": "/workforce/blood-bank/M15-S02"
+      },
+      {
+       "id": "M15-S03",
+       "en": "Compatibility and reservation",
+       "fr": "Compatibilité et réservation",
+       "route": "/workforce/blood-bank/M15-S03"
+      },
+      {
+       "id": "M15-S04",
+       "en": "Blood unit issue and return",
+       "fr": "Délivrance et retour d’unités de sang",
+       "route": "/workforce/blood-bank/M15-S04"
+      },
+      {
+       "id": "M15-S05",
+       "en": "Bedside transfusion verification",
+       "fr": "Vérification transfusionnelle au lit du patient",
+       "route": "/workforce/blood-bank/M15-S05"
+      },
+      {
+       "id": "M15-S06",
+       "en": "Transfusion monitoring and reaction",
+       "fr": "Surveillance transfusionnelle et réaction",
+       "route": "/workforce/blood-bank/M15-S06"
+      }
+     ]
+    },
+    {
+     "id": "M36",
+     "en": "Devices and gateways",
+     "fr": "Appareils et passerelles",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m36:"
+     ],
+     "screens": [
+      {
+       "id": "M36-S01",
+       "en": "Device and gateway fleet",
+       "fr": "Parc d’appareils et passerelles",
+       "route": "/workforce/devices/M36-S01"
+      },
+      {
+       "id": "M36-S02",
+       "en": "Device enrolment and mapping",
+       "fr": "Enrôlement et correspondance des appareils",
+       "route": "/workforce/devices/M36-S02"
+      },
+      {
+       "id": "M36-S03",
+       "en": "Patient device association",
+       "fr": "Association appareil-patient",
+       "route": "/workforce/devices/M36-S03"
+      },
+      {
+       "id": "M36-S04",
+       "en": "Device data review and quarantine",
+       "fr": "Revue et quarantaine des données d’appareils",
+       "route": "/workforce/devices/M36-S04"
+      },
+      {
+       "id": "M36-S05",
+       "en": "Gateway diagnostics",
+       "fr": "Diagnostics des passerelles",
+       "route": "/workforce/devices/M36-S05"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "support",
+   "en": "Support services",
+   "fr": "Services de soutien",
+   "modules": [
+    {
+     "id": "M21",
+     "en": "Procurement and suppliers",
+     "fr": "Achats et fournisseurs",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m21:"
+     ],
+     "screens": [
+      {
+       "id": "M21-S01",
+       "en": "Procurement requisitions",
+       "fr": "Demandes d’achat",
+       "route": "/workforce/clinical/M21-S01"
+      },
+      {
+       "id": "M21-S02",
+       "en": "Requisition editor",
+       "fr": "Édition de la demande",
+       "route": "/workforce/clinical/M21-S02"
+      },
+      {
+       "id": "M21-S03",
+       "en": "Purchase approval",
+       "fr": "Approbation d’achat",
+       "route": "/workforce/clinical/M21-S03"
+      },
+      {
+       "id": "M21-S04",
+       "en": "Purchase order",
+       "fr": "Bon de commande",
+       "route": "/workforce/clinical/M21-S04"
+      },
+      {
+       "id": "M21-S05",
+       "en": "Goods receipt and invoice matching",
+       "fr": "Réception et rapprochement des factures",
+       "route": "/workforce/clinical/M21-S05"
+      },
+      {
+       "id": "M21-S06",
+       "en": "Supplier directory and qualification",
+       "fr": "Fournisseurs et qualification",
+       "route": "/workforce/clinical/M21-S06"
+      }
+     ]
+    },
+    {
+     "id": "M22",
+     "en": "Stores",
+     "fr": "Magasins",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m22:"
+     ],
+     "screens": [
+      {
+       "id": "M22-S01",
+       "en": "Stores inventory",
+       "fr": "Inventaire des stocks",
+       "route": "/workforce/clinical/M22-S01"
+      },
+      {
+       "id": "M22-S02",
+       "en": "Stores receipt",
+       "fr": "Réception en magasin",
+       "route": "/workforce/clinical/M22-S02"
+      },
+      {
+       "id": "M22-S03",
+       "en": "Stock request and issue",
+       "fr": "Demande et sortie de stock",
+       "route": "/workforce/clinical/M22-S03"
+      },
+      {
+       "id": "M22-S04",
+       "en": "Stock transfer and return",
+       "fr": "Transfert et retour de stock",
+       "route": "/workforce/clinical/M22-S04"
+      },
+      {
+       "id": "M22-S05",
+       "en": "Stock count and adjustment",
+       "fr": "Comptage et ajustement",
+       "route": "/workforce/clinical/M22-S05"
+      }
+     ]
+    },
+    {
+     "id": "M23",
+     "en": "Assets and maintenance",
+     "fr": "Équipements et maintenance",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m23:"
+     ],
+     "screens": [
+      {
+       "id": "M23-S01",
+       "en": "Asset register",
+       "fr": "Registre des équipements",
+       "route": "/workforce/clinical/M23-S01"
+      },
+      {
+       "id": "M23-S02",
+       "en": "Asset detail and commissioning",
+       "fr": "Détails et mise en service",
+       "route": "/workforce/clinical/M23-S02"
+      },
+      {
+       "id": "M23-S03",
+       "en": "Maintenance work orders",
+       "fr": "Ordres de maintenance",
+       "route": "/workforce/clinical/M23-S03"
+      },
+      {
+       "id": "M23-S04",
+       "en": "Maintenance execution",
+       "fr": "Exécution de la maintenance",
+       "route": "/workforce/clinical/M23-S04"
+      },
+      {
+       "id": "M23-S05",
+       "en": "Asset return to service or retirement",
+       "fr": "Remise en service ou retrait",
+       "route": "/workforce/clinical/M23-S05"
+      }
+     ]
+    },
+    {
+     "id": "M25",
+     "en": "Transport and ambulances",
+     "fr": "Transport et ambulances",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m25:"
+     ],
+     "screens": [
+      {
+       "id": "M25-S01",
+       "en": "Transport dispatch board",
+       "fr": "Tableau de répartition",
+       "route": "/workforce/clinical/M25-S01"
+      },
+      {
+       "id": "M25-S02",
+       "en": "Transport request",
+       "fr": "Demande de transport",
+       "route": "/workforce/clinical/M25-S02"
+      },
+      {
+       "id": "M25-S03",
+       "en": "Dispatch assignment",
+       "fr": "Affectation et départ",
+       "route": "/workforce/clinical/M25-S03"
+      },
+      {
+       "id": "M25-S04",
+       "en": "Transport execution and handover",
+       "fr": "Exécution et transfert de responsabilité",
+       "route": "/workforce/clinical/M25-S04"
+      },
+      {
+       "id": "M25-S05",
+       "en": "Transport history and exceptions",
+       "fr": "Historique et incidents",
+       "route": "/workforce/clinical/M25-S05"
+      }
+     ]
+    },
+    {
+     "id": "M26",
+     "en": "Catering and diets",
+     "fr": "Restauration et régimes",
+     "service": "nutrition",
+     "originEnv": "SYNQORIA_NUTRITION_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m26:"
+     ],
+     "screens": [
+      {
+       "id": "M26-S01",
+       "en": "Dietary patient worklist",
+       "fr": "Liste de travail diététique",
+       "route": "/workforce/clinical/M26-S01"
+      },
+      {
+       "id": "M26-S02",
+       "en": "Dietary order",
+       "fr": "Commande diététique",
+       "route": "/workforce/clinical/M26-S02"
+      },
+      {
+       "id": "M26-S03",
+       "en": "Meal production plan",
+       "fr": "Plan de production des repas",
+       "route": "/workforce/clinical/M26-S03"
+      },
+      {
+       "id": "M26-S04",
+       "en": "Meal delivery and acknowledgement",
+       "fr": "Livraison et accusé des repas",
+       "route": "/workforce/clinical/M26-S04"
+      }
+     ]
+    },
+    {
+     "id": "M27",
+     "en": "Mortuary",
+     "fr": "Morgue",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m27:"
+     ],
+     "screens": [
+      {
+       "id": "M27-S01",
+       "en": "Mortuary register",
+       "fr": "Registre mortuaire",
+       "route": "/workforce/clinical/M27-S01"
+      },
+      {
+       "id": "M27-S02",
+       "en": "Mortuary intake",
+       "fr": "Admission au service mortuaire",
+       "route": "/workforce/clinical/M27-S02"
+      },
+      {
+       "id": "M27-S03",
+       "en": "Storage and custody transfer",
+       "fr": "Conservation et transferts de garde",
+       "route": "/workforce/clinical/M27-S03"
+      },
+      {
+       "id": "M27-S04",
+       "en": "Decedent release review",
+       "fr": "Examen de l'autorisation de remise",
+       "route": "/workforce/clinical/M27-S04"
+      },
+      {
+       "id": "M27-S05",
+       "en": "Decedent handover record",
+       "fr": "Procès-verbal de remise du défunt",
+       "route": "/workforce/clinical/M27-S05"
+      }
+     ]
+    },
+    {
+     "id": "M37",
+     "en": "Notifications",
+     "fr": "Notifications",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m37:"
+     ],
+     "screens": [
+      {
+       "id": "M37-S01",
+       "en": "Notification inbox",
+       "fr": "Boîte de notifications",
+       "route": "/workforce/clinical/M37-S01"
+      },
+      {
+       "id": "M37-S02",
+       "en": "Notification detail and acknowledgement",
+       "fr": "Détails et accusé de réception",
+       "route": "/workforce/clinical/M37-S02"
+      },
+      {
+       "id": "M37-S03",
+       "en": "Communication template and routing",
+       "fr": "Modèles de communication et acheminement",
+       "route": "/workforce/clinical/M37-S03"
+      },
+      {
+       "id": "M37-S04",
+       "en": "Delivery failures and escalation",
+       "fr": "Échecs et escalade",
+       "route": "/workforce/clinical/M37-S04"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "revenue",
+   "en": "Revenue",
+   "fr": "Recettes",
+   "modules": [
+    {
+     "id": "M19",
+     "en": "Billing and cashier",
+     "fr": "Facturation et caisse",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m19:"
+     ],
+     "screens": [
+      {
+       "id": "M19-S01",
+       "en": "Billing account",
+       "fr": "Compte de facturation",
+       "route": "/workforce/revenue/billing#S01"
+      },
+      {
+       "id": "M19-S02",
+       "en": "Charge capture",
+       "fr": "Saisie des charges",
+       "route": "/workforce/revenue/billing#S02"
+      },
+      {
+       "id": "M19-S03",
+       "en": "Invoice review and issue",
+       "fr": "Revue et émission des factures",
+       "route": "/workforce/revenue/billing#S03"
+      },
+      {
+       "id": "M19-S04",
+       "en": "Cashier payment",
+       "fr": "Paiement en caisse",
+       "route": "/workforce/revenue/billing#S04"
+      },
+      {
+       "id": "M19-S05",
+       "en": "Payment receipt",
+       "fr": "Reçu de paiement",
+       "route": "/workforce/revenue/billing#S05"
+      },
+      {
+       "id": "M19-S06",
+       "en": "Refund and reversal",
+       "fr": "Remboursement et annulation",
+       "route": "/workforce/revenue/billing#S06"
+      },
+      {
+       "id": "M19-S07",
+       "en": "Cashier shift reconciliation",
+       "fr": "Rapprochement du poste de caisse",
+       "route": "/workforce/revenue/billing#S07"
+      }
+     ]
+    },
+    {
+     "id": "M20",
+     "en": "Insurance and claims",
+     "fr": "Assurance et remboursements",
+     "service": null,
+     "originEnv": "SYNQORIA_INSURANCE_API_ORIGIN",
+     "gated": true,
+     "permissionPrefixes": [
+      "m20:"
+     ],
+     "screens": [
+      {
+       "id": "M20-S01",
+       "en": "Payer eligibility review",
+       "fr": "Revue d’éligibilité du payeur",
+       "route": "/workforce/insurance/M20-S01"
+      },
+      {
+       "id": "M20-S02",
+       "en": "Payer authorization request",
+       "fr": "Demande d’autorisation au payeur",
+       "route": "/workforce/insurance/M20-S02"
+      },
+      {
+       "id": "M20-S03",
+       "en": "Authorization tracking",
+       "fr": "Suivi des autorisations",
+       "route": "/workforce/insurance/M20-S03"
+      },
+      {
+       "id": "M20-S04",
+       "en": "Claim preparation",
+       "fr": "Préparation de la demande de remboursement",
+       "route": "/workforce/insurance/M20-S04"
+      },
+      {
+       "id": "M20-S05",
+       "en": "Claim submission and adjudication",
+       "fr": "Soumission et décision de la demande",
+       "route": "/workforce/insurance/M20-S05"
+      },
+      {
+       "id": "M20-S06",
+       "en": "Claim appeal and settlement",
+       "fr": "Recours et règlement de la demande",
+       "route": "/workforce/insurance/M20-S06"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "workforce",
+   "en": "Workforce",
+   "fr": "Personnel",
+   "modules": [
+    {
+     "id": "M24",
+     "en": "Human resources and payroll",
+     "fr": "Ressources humaines et paie",
+     "service": "hr",
+     "originEnv": "SYNQORIA_HR_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m24:"
+     ],
+     "screens": [
+      {
+       "id": "M24-S01",
+       "en": "Staff directory",
+       "fr": "Annuaire du personnel",
+       "route": "/workforce/clinical/M24-S01"
+      },
+      {
+       "id": "M24-S02",
+       "en": "Employment record",
+       "fr": "Dossier d’emploi",
+       "route": "/workforce/clinical/M24-S02"
+      },
+      {
+       "id": "M24-S03",
+       "en": "Staff roster",
+       "fr": "Planning du personnel",
+       "route": "/workforce/clinical/M24-S03"
+      },
+      {
+       "id": "M24-S04",
+       "en": "Attendance and leave review",
+       "fr": "Revue des présences et congés",
+       "route": "/workforce/clinical/M24-S04"
+      },
+      {
+       "id": "M24-S05",
+       "en": "Payroll preparation",
+       "fr": "Préparation de la paie",
+       "route": "/workforce/clinical/M24-S05"
+      },
+      {
+       "id": "M24-S06",
+       "en": "Payroll approval and payment reconciliation",
+       "fr": "Approbation de la paie et rapprochement des paiements",
+       "route": "/workforce/clinical/M24-S06"
+      }
+     ]
+    },
+    {
+     "id": "M33",
+     "en": "Identity and access",
+     "fr": "Identités et accès",
+     "service": null,
+     "originEnv": "SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL",
+     "gated": false,
+     "permissionPrefixes": [
+      "m33:"
+     ],
+     "screens": [
+      {
+       "id": "M33-S01",
+       "en": "Workforce accounts",
+       "fr": "Comptes du personnel",
+       "route": "/workforce/access-admin/M33-S01"
+      },
+      {
+       "id": "M33-S02",
+       "en": "Account onboarding and verification",
+       "fr": "Intégration et vérification des comptes",
+       "route": "/workforce/access-admin/M33-S02"
+      },
+      {
+       "id": "M33-S03",
+       "en": "Role and permission policy",
+       "fr": "Politique de rôles et permissions",
+       "route": "/workforce/access-admin/M33-S03"
+      },
+      {
+       "id": "M33-S04",
+       "en": "Clinical privilege review",
+       "fr": "Revue des privilèges cliniques",
+       "route": "/workforce/access-admin/M33-S04"
+      },
+      {
+       "id": "M33-S05",
+       "en": "Access reviews and revocation",
+       "fr": "Revues d’accès et révocation",
+       "route": "/workforce/access-admin/M33-S05"
+      },
+      {
+       "id": "M33-S06",
+       "en": "Sessions and authentication security",
+       "fr": "Sessions et sécurité d’authentification",
+       "route": "/workforce/access-admin/M33-S06"
+      },
+      {
+       "id": "M33-S07",
+       "en": "Emergency access review",
+       "fr": "Revue des accès d’urgence",
+       "route": "/workforce/access-admin/M33-S07"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "platform",
+   "en": "Platform",
+   "fr": "Plateforme",
+   "modules": [
+    {
+     "id": "M28",
+     "en": "Operations and analytics",
+     "fr": "Opérations et analyses",
+     "service": null,
+     "originEnv": "SYNQORIA_ANALYTICS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m28:"
+     ],
+     "screens": [
+      {
+       "id": "M28-S01",
+       "en": "Hospital operations dashboard",
+       "fr": "Tableau de bord des opérations",
+       "route": "/workforce/clinical/M28-S01"
+      },
+      {
+       "id": "M28-S02",
+       "en": "Clinical service analytics",
+       "fr": "Analyses des services cliniques",
+       "route": "/workforce/clinical/M28-S02"
+      },
+      {
+       "id": "M28-S03",
+       "en": "Financial analytics",
+       "fr": "Analyses financières",
+       "route": "/workforce/clinical/M28-S03"
+      },
+      {
+       "id": "M28-S04",
+       "en": "Report catalogue and execution",
+       "fr": "Catalogue et exécution des rapports",
+       "route": "/workforce/clinical/M28-S04"
+      },
+      {
+       "id": "M28-S05",
+       "en": "Report export and history",
+       "fr": "Export et historique des rapports",
+       "route": "/workforce/clinical/M28-S05"
+      }
+     ]
+    },
+    {
+     "id": "M29",
+     "en": "Facility configuration",
+     "fr": "Configuration de l’établissement",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m29:"
+     ],
+     "screens": [
+      {
+       "id": "M29-S01",
+       "en": "Facility hierarchy",
+       "fr": "Hiérarchie de l’établissement",
+       "route": "/workforce/clinical/M29-S01"
+      },
+      {
+       "id": "M29-S02",
+       "en": "Location and service editor",
+       "fr": "Éditeur des lieux et services",
+       "route": "/workforce/clinical/M29-S02"
+      },
+      {
+       "id": "M29-S03",
+       "en": "Service catalogue",
+       "fr": "Catalogue des prestations",
+       "route": "/workforce/clinical/M29-S03"
+      },
+      {
+       "id": "M29-S04",
+       "en": "Configuration impact and publication",
+       "fr": "Publication et analyse d’impact",
+       "route": "/workforce/clinical/M29-S04"
+      }
+     ]
+    },
+    {
+     "id": "M30",
+     "en": "Terminology and clinical content",
+     "fr": "Terminologie et contenu clinique",
+     "service": "content",
+     "originEnv": "SYNQORIA_CONTENT_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m30:"
+     ],
+     "screens": [
+      {
+       "id": "M30-S01",
+       "en": "Terminology browser",
+       "fr": "Navigateur de terminologie",
+       "route": "/workforce/clinical/M30-S01"
+      },
+      {
+       "id": "M30-S02",
+       "en": "Formulary editor",
+       "fr": "Éditeur de formulaire thérapeutique",
+       "route": "/workforce/clinical/M30-S02"
+      },
+      {
+       "id": "M30-S03",
+       "en": "Clinical rule package workbench",
+       "fr": "Atelier des règles cliniques",
+       "route": "/workforce/clinical/M30-S03"
+      },
+      {
+       "id": "M30-S04",
+       "en": "Content validation and approval",
+       "fr": "Validation et approbation du contenu",
+       "route": "/workforce/clinical/M30-S04"
+      },
+      {
+       "id": "M30-S05",
+       "en": "Content activation and rollback",
+       "fr": "Activation et retour arrière du contenu",
+       "route": "/workforce/clinical/M30-S05"
+      }
+     ]
+    },
+    {
+     "id": "M31",
+     "en": "Forms and documents",
+     "fr": "Formulaires et documents",
+     "service": "operations",
+     "originEnv": "SYNQORIA_OPS_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m31:"
+     ],
+     "screens": [
+      {
+       "id": "M31-S01",
+       "en": "Template catalogue",
+       "fr": "Catalogue des modèles",
+       "route": "/workforce/clinical/M31-S01"
+      },
+      {
+       "id": "M31-S02",
+       "en": "Template editor",
+       "fr": "Éditeur de modèles",
+       "route": "/workforce/clinical/M31-S02"
+      },
+      {
+       "id": "M31-S03",
+       "en": "Template preview and approval",
+       "fr": "Aperçu et approbation",
+       "route": "/workforce/clinical/M31-S03"
+      },
+      {
+       "id": "M31-S04",
+       "en": "Document workbench",
+       "fr": "Espace de travail documentaire",
+       "route": "/workforce/clinical/M31-S04"
+      },
+      {
+       "id": "M31-S05",
+       "en": "Document signature and amendment",
+       "fr": "Signature et modification",
+       "route": "/workforce/clinical/M31-S05"
+      },
+      {
+       "id": "M31-S06",
+       "en": "Document archive and print",
+       "fr": "Archives et impression",
+       "route": "/workforce/clinical/M31-S06"
+      }
+     ]
+    },
+    {
+     "id": "M32",
+     "en": "Consent and privacy",
+     "fr": "Consentement et confidentialité",
+     "service": "privacy",
+     "originEnv": "SYNQORIA_PRIVACY_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m32:"
+     ],
+     "screens": [
+      {
+       "id": "M32-S01",
+       "en": "Consent and privacy overview",
+       "fr": "Vue d’ensemble du consentement et de la confidentialité",
+       "route": "/workforce/clinical/M32-S01"
+      },
+      {
+       "id": "M32-S02",
+       "en": "Consent directive capture",
+       "fr": "Saisie de la directive de consentement",
+       "route": "/workforce/clinical/M32-S02"
+      },
+      {
+       "id": "M32-S03",
+       "en": "Consent verification and revocation",
+       "fr": "Vérification et révocation du consentement",
+       "route": "/workforce/clinical/M32-S03"
+      },
+      {
+       "id": "M32-S04",
+       "en": "Disclosure request review",
+       "fr": "Revue des demandes de divulgation",
+       "route": "/workforce/clinical/M32-S04"
+      },
+      {
+       "id": "M32-S05",
+       "en": "Privacy requests and incidents",
+       "fr": "Demandes et incidents de confidentialité",
+       "route": "/workforce/clinical/M32-S05"
+      }
+     ]
+    },
+    {
+     "id": "M34",
+     "en": "Audit and provenance",
+     "fr": "Audit et provenance",
+     "service": "audit",
+     "originEnv": "SYNQORIA_AUDIT_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m34:"
+     ],
+     "screens": [
+      {
+       "id": "M34-S01",
+       "en": "Audit search",
+       "fr": "Recherche d’audit",
+       "route": "/workforce/clinical/M34-S01"
+      },
+      {
+       "id": "M34-S02",
+       "en": "Audit event detail",
+       "fr": "Détail de l’événement d’audit",
+       "route": "/workforce/clinical/M34-S02"
+      },
+      {
+       "id": "M34-S03",
+       "en": "Clinical provenance timeline",
+       "fr": "Chronologie de provenance clinique",
+       "route": "/workforce/clinical/M34-S03"
+      },
+      {
+       "id": "M34-S04",
+       "en": "Audit evidence export",
+       "fr": "Export des preuves d’audit",
+       "route": "/workforce/clinical/M34-S04"
+      },
+      {
+       "id": "M34-S05",
+       "en": "Retention hold and disposal review",
+       "fr": "Revue de conservation et de destruction",
+       "route": "/workforce/clinical/M34-S05"
+      }
+     ]
+    },
+    {
+     "id": "M35",
+     "en": "Interoperability",
+     "fr": "Interopérabilité",
+     "service": "integrations",
+     "originEnv": "SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m35:"
+     ],
+     "screens": [
+      {
+       "id": "M35-S01",
+       "en": "Partner integration directory",
+       "fr": "Annuaire des intégrations partenaires",
+       "route": "/workforce/clinical/M35-S01"
+      },
+      {
+       "id": "M35-S02",
+       "en": "Developer API catalogue",
+       "fr": "Catalogue des API développeurs",
+       "route": "/workforce/clinical/M35-S02"
+      },
+      {
+       "id": "M35-S03",
+       "en": "Developer application and credentials",
+       "fr": "Application développeur et identifiants",
+       "route": "/workforce/clinical/M35-S03"
+      },
+      {
+       "id": "M35-S04",
+       "en": "Integration message monitor",
+       "fr": "Suivi des messages d’intégration",
+       "route": "/workforce/clinical/M35-S04"
+      },
+      {
+       "id": "M35-S05",
+       "en": "Mapping and contract validation",
+       "fr": "Validation des correspondances et contrats",
+       "route": "/workforce/clinical/M35-S05"
+      },
+      {
+       "id": "M35-S06",
+       "en": "Quarantine and replay review",
+       "fr": "Revue de quarantaine et de rejeu",
+       "route": "/workforce/clinical/M35-S06"
+      }
+     ]
+    },
+    {
+     "id": "M38",
+     "en": "Offline synchronization",
+     "fr": "Synchronisation hors ligne",
+     "service": "offline",
+     "originEnv": "SYNQORIA_OFFLINE_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m38:"
+     ],
+     "screens": [
+      {
+       "id": "M38-S01",
+       "en": "Offline synchronization status",
+       "fr": "État de la synchronisation hors ligne",
+       "route": "/workforce/offline/status"
+      },
+      {
+       "id": "M38-S02",
+       "en": "Pending changes queue",
+       "fr": "File des changements en attente",
+       "route": "/workforce/offline/queue"
+      },
+      {
+       "id": "M38-S03",
+       "en": "Synchronization conflict review",
+       "fr": "Revue des conflits de synchronisation",
+       "route": "/workforce/offline/conflicts"
+      },
+      {
+       "id": "M38-S04",
+       "en": "Ownership transfer review",
+       "fr": "Revue des transferts de propriété",
+       "route": "/workforce/offline/transfers"
+      },
+      {
+       "id": "M38-S05",
+       "en": "Reconciliation history",
+       "fr": "Historique de rapprochement",
+       "route": "/workforce/offline/history"
+      }
+     ]
+    },
+    {
+     "id": "M39",
+     "en": "Tenant and cell fleet",
+     "fr": "Parc de locataires et cellules",
+     "service": "fleet",
+     "originEnv": "SYNQORIA_FLEET_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m39:"
+     ],
+     "screens": [
+      {
+       "id": "M39-S01",
+       "en": "Tenant and cell fleet",
+       "fr": "Parc de locataires et cellules",
+       "route": "/workforce/fleet/fleet"
+      },
+      {
+       "id": "M39-S02",
+       "en": "Tenant provisioning",
+       "fr": "Provisionnement des locataires",
+       "route": "/workforce/fleet/provisioning"
+      },
+      {
+       "id": "M39-S03",
+       "en": "Cell qualification",
+       "fr": "Qualification des cellules",
+       "route": "/workforce/fleet/qualification"
+      },
+      {
+       "id": "M39-S04",
+       "en": "Fleet release rollout",
+       "fr": "Déploiement des versions du parc",
+       "route": "/workforce/fleet/releases"
+      },
+      {
+       "id": "M39-S05",
+       "en": "Cell migration and routing",
+       "fr": "Migration et routage des cellules",
+       "route": "/workforce/fleet/migration"
+      }
+     ]
+    },
+    {
+     "id": "M40",
+     "en": "Reliability and recovery",
+     "fr": "Fiabilité et reprise",
+     "service": "reliability",
+     "originEnv": "SYNQORIA_RELIABILITY_API_ORIGIN",
+     "gated": false,
+     "permissionPrefixes": [
+      "m40:"
+     ],
+     "screens": [
+      {
+       "id": "M40-S01",
+       "en": "Service health and capacity",
+       "fr": "Santé et capacité des services",
+       "route": "/workforce/reliability/health"
+      },
+      {
+       "id": "M40-S02",
+       "en": "Incident workspace",
+       "fr": "Espace de gestion des incidents",
+       "route": "/workforce/reliability/incidents"
+      },
+      {
+       "id": "M40-S03",
+       "en": "Backup catalogue and verification",
+       "fr": "Catalogue et vérification des sauvegardes",
+       "route": "/workforce/reliability/backups"
+      },
+      {
+       "id": "M40-S04",
+       "en": "Recovery plan and execution",
+       "fr": "Plan et exécution de reprise",
+       "route": "/workforce/reliability/recovery"
+      },
+      {
+       "id": "M40-S05",
+       "en": "Recovery validation and reopening",
+       "fr": "Validation de reprise et réouverture",
+       "route": "/workforce/reliability/validation"
+      },
+      {
+       "id": "M40-S06",
+       "en": "Operational telemetry explorer",
+       "fr": "Explorateur de télémétrie opérationnelle",
+       "route": "/workforce/reliability/telemetry"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

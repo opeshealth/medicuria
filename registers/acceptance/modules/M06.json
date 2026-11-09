@@ -23,7 +23,8 @@
     {
       "date": "2026-11-09",
       "note": "M06-S01 now lists recorded observations for a code on its own screen through the existing observations read route, EN/FR with a live region and role-denied state. Engineering evidence on synthetic data only. Status unchanged: unverified."
-    }
+    },
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified."
   ],
   "coverageComplete": false,
   "coverageReview": null,

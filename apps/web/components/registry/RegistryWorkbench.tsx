@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff,uuid,reason,evidence} from "../../lib/clinical-bff";
@@ -45,7 +47,7 @@ function Field({label,value,onChange,id}:{label:string;value:string;onChange:(v:
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function RegistryWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
  const [rows,setRows]=useState<Patient[]>([]),[next,setNext]=useState<string|undefined>();
  const [sel,setSel]=useState<Detail|null>(null);
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
@@ -110,9 +112,9 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&<div className={styles.panel}>
    {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.revision}</th></tr></thead>

@@ -29,7 +29,7 @@ export async function GET(request:NextRequest){
      !Number.isFinite(Number(result.expires_in))||Number(result.expires_in)<60)
    return NextResponse.json({error:"invalid_oidc_response"},{status:401});
   const maxAge=Math.min(Math.floor(Number(result.expires_in)),900);
-  const response=NextResponse.redirect(config.webOrigin+"/workforce/operations",303);
+  const response=NextResponse.redirect(config.webOrigin+"/workforce",303);
   response.cookies.set(OPS_COOKIE.token,result.access_token,{
    ...opsCookieDefaults,sameSite:"strict",maxAge
   });

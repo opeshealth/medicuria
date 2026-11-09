@@ -1,5 +1,7 @@
 "use client";
 
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,code,uuid,type RecordRow} from "../../lib/privacy/client";
@@ -90,7 +92,7 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
    spellCheck={false} autoComplete="off"/></label>;
 }
 export function PrivacyWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
  const [rows,setRows]=useState<RecordRow[]>([]);
@@ -208,7 +210,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {status==="loading"&&<p role="status">{t.loading}</p>}
   {status==="signin"&&<p role="alert">{t.signIn} — <Link href="/api/operations/auth/login">{t.logout}</Link></p>}
-  {status==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {status==="error"&&<p role="alert">{t.notConfigured} ({message})</p>}
   {status==="ready"&&<>
    <label className={styles.filter}>{t.status}

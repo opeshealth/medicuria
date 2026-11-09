@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import type {ReactNode} from "react";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
@@ -53,7 +55,7 @@ function Field({id,label,value,onChange,area}:{id:string;label:string;value:stri
 const title=(t:typeof dict["en"]|typeof dict["fr"],s:Screen)=>({"M12-S01":t.s01,"M12-S02":t.s02,"M12-S03":t.s03,"M12-S04":t.s04,"M12-S05":t.s05,"M12-S06":t.s06,"M12-S07":t.s07})[s];
 const label=(v:string)=>v.replaceAll("_"," ");
 export function ImagingWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
  const [f,setF]=useState({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"CLEARED",answers:"{}",
   appointment:"",reasonCode:"",study:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
  const [rows,setRows]=useState<Row[]>([]),[queue,setQueue]=useState<VerifyRow[]>([]),[review,setReview]=useState<Row[]>([]),[protocols,setProtocols]=useState<ConfigRow[]|null>(null);
@@ -157,7 +159,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {refuse&&<p role="alert">{refuse}</p>}
+  {refuse&&<div role="alert"><RefusalState kind={state==="dark"?"off":state==="cell"?"setup":state==="signin"?"signin":"role"}/></div>}
 
   {(screen==="M12-S01"||screen==="M12-S03"||screen==="M12-S04")&&<div className={styles.panel}>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadList()}>{t.refresh}</button></div>

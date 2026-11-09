@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {
@@ -47,8 +48,8 @@ function ScreenBody({screen,fields,locale}:{screen:CanonicalRouteSpec;fields:Ret
  if(screen.layout==="T")return <section><div className="syn-route-table-wrap" role="region" aria-label={screen.name} tabIndex={0}><table><caption>{screen.name} · {t.data}</caption><thead><tr>{fields.slice(0,5).map(f=><th key={f.key} scope="col">{f.label}</th>)}</tr></thead><tbody><tr><td colSpan={Math.max(1,Math.min(fields.length,5))}>{t.noRecords}</td></tr></tbody></table></div><EmptySource message={t.noData} detail={t.noPermission}/></section>;
  return <section className="syn-route-cols"><div className="syn-route-check"><h3>{t.summary}</h3><dl className="syn-route-descriptors">{fields.map(f=><div key={f.key}><dt>{f.label}</dt><dd>{t.none}</dd></div>)}</dl></div><div className="syn-route-check"><h3>{t.clinical}</h3><EmptySource message={t.noRecords} detail={t.noPermission}/></div></section>;
 }
-export default function UnintegratedScreen({screen,moduleName,detail,peers,flowPaths,documents}:{screen:CanonicalRouteSpec;moduleName:string;detail?:ExtendedSpec;peers:readonly {id:string;name:string}[];flowPaths:readonly FlowPath[];documents:readonly DocumentLink[]}){
- const [locale,setLocale]=useState<"en"|"fr">("en");
+export default function UnintegratedScreen({screen,moduleName,detail,peers,flowPaths,documents,workingRoute}:{workingRoute?:string;screen:CanonicalRouteSpec;moduleName:string;detail?:ExtendedSpec;peers:readonly {id:string;name:string}[];flowPaths:readonly FlowPath[];documents:readonly DocumentLink[]}){
+ const [locale,setLocale]=useState<"en"|"fr">("en");useShellLangSync(setLocale);
  const [tab,setTab]=useState<"screen"|"workflows"|"documents">("screen");
  const [query,setQuery]=useState("");
  const [staff,setStaff]=useState<SafeStaffState>("not-checked");
@@ -81,6 +82,7 @@ export default function UnintegratedScreen({screen,moduleName,detail,peers,flowP
  },[]);
  const scopeMsg=staff==="not-checked"?t.notChecked:staff==="checking"?t.checking:staff==="authenticated"?t.authenticated:staff==="login-required"?t.login:staff==="not-disclosed"?t.denied:t.offline;
  return <main id="main" className="syn-route" lang={locale} data-canonical-route={screen.id} data-domain-state="unintegrated" data-layout={screen.layout}>
+  {workingRoute&&<p className="syn-route-working"><Link href={workingRoute}>{locale==="fr"?"Ouvrir l’écran opérationnel de ce module":"Open the working screen for this module"}</Link></p>}
   <a href="#route-main" className="syn-route-skip">{t.skip}</a>
   <div className="syn-route-shell">
    <aside className="syn-route-aside" aria-label={t.nav}>

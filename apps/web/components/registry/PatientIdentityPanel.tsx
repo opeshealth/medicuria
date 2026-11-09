@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff} from "../../lib/clinical-bff";
@@ -20,7 +22,7 @@ const dict={
   dup:"Indicateur de doublon",dupOff:"La recherche de doublons n'est pas reliée à cet écran. Aucune correspondance n'est supposée ; utilisez M01-S05 pour l'examen fondé sur des preuves.",dupUnknown:"Ouvrez un patient pour lire l'indicateur de doublon.",dupNone:"Aucune piste de doublon indexée. L'absence de piste ne prouve pas l'unicité.",dupLeads:"piste(s) de doublon possible(s) dans l'index à clé nom et date de naissance. Une piste n'est jamais un doublon confirmé ; examinez-la dans M01-S05.",dupUnavailable:"Indicateur de doublon indisponible (rôle de réviseur requis ou service indisponible). Ce n'est pas un résultat négatif.",review:"Examiner les doublons (M01-S05)",more:"Charger la suite"}
 } as const;
 export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
- const [lang,setLang]=useState<"en"|"fr">("en");const t=dict[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en");useShellLangSync(setLang);const t=dict[lang];
  const [rows,setRows]=useState<Row[]>([]),[next,setNext]=useState<string|undefined>();
  const [q,setQ]=useState(""),[st,setSt]=useState<StatusFilter>("ALL");
  const [sel,setSel]=useState<Detail|null>(null),[picked,setPicked]=useState("");
@@ -52,9 +54,9 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
    <label className={styles.field} htmlFor="pi-st">{t.status}<select id="pi-st" value={st} onChange={e=>setSt(e.target.value as StatusFilter)}>{STATUSES.map(s=><option key={s} value={s}>{s}</option>)}</select></label></div>
   <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable}</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState kind="unreachable"/></div>}
   {state==="ready"&&(!shown.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
    <thead><tr><th>ID</th><th>{t.status}</th><th>#</th></tr></thead>
    <tbody>{shown.map(p=><tr key={p.patientId}><td><button type="button" aria-pressed={picked===p.patientId} onClick={()=>setPicked(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{p.identityStatus}</td><td>{p.revision}</td></tr>)}</tbody></table></div>)}
