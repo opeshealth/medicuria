@@ -137,7 +137,70 @@ async function M04(page, lang) {
   if (!r || r.status() !== 200) throw new Error(`occupancy read answered ${r ? r.status() : "no response"}${r ? ": " + (await r.text()).slice(0, 160) : ""}`);
   await page.getByText("SYN-W1").first().waitFor({ timeout: 8000 });
   record(lang, "M04-board", "PASS", "seeded ward read from the real database through the BFF");
-  throw new Blocked("admission and placement: bed board reads the real database, but placement needs an encounter and no browser route provisions one: the provisioning handler has no BFF, and clinical-cell admission requires /api/v1/facility/context and /api/v1/security/patient-disclosure, which clinical-core does not serve");
+  await page.close().catch(() => {});
+  const admission = await page.context().newPage();
+  await step(lang, "M04-admission", () => M04admission(admission, lang));
+  await admission.close();
+  throw new Blocked("bed placement: needs a ward staff grant, admission consent evidence and an approved, bed-proposed encounter; those ADT commands have no browser route in this stack");
+}
+
+async function csrfPost(page, url, body) {
+  return page.evaluate(async ([u, b]) => {
+    const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=")[1] || "";
+    const r = await fetch(u, { method: "POST", headers: b ? { "Content-Type": "application/json", "x-synq-ops-csrf": csrf } : { "x-synq-ops-csrf": csrf }, body: b ? JSON.stringify(b) : undefined });
+    return { status: r.status, text: await r.text() };
+  }, [url, body]);
+}
+const seededPatient = () => sql("privacy_synthetic_test", "SELECT subject_ref FROM synqoria_privacy.directives LIMIT 1");
+function caseRow(patient, encounter) { return sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_longitudinal_cases_quarantine WHERE patient_id='${patient}' AND encounter_id='${encounter}'`); }
+async function provision(page, lang, persona) {
+  const patient = seededPatient(), encounter = crypto.randomUUID();
+  await signIn(page, persona);
+  const r = await csrfPost(page, `/api/clinical/longitudinal/${patient}/${encounter}/provision`);
+  if (r.status !== 200) throw new Error(`provision answered ${r.status}: ${r.text.slice(0, 200)}`);
+  if (caseRow(patient, encounter) !== "1") throw new Error("provisioned case row not in database");
+  state[lang] = { ...state[lang], encounter: { patient, encounter } };
+  return { patient, encounter };
+}
+async function started(page, lang) {
+  if (!state[lang]?.encounter) throw new Blocked("no provisioned encounter from M04-admission in this run");
+  const { patient, encounter } = state[lang].encounter;
+  await signIn(page, "clinician");
+  let revision = 0;
+  for (const operation of ["encounter.checkin", "encounter.activate"]) {
+    const r = await csrfPost(page, `/api/clinical/longitudinal/${patient}/${encounter}/encounter-commands`, { commandId: crypto.randomUUID(), expectedRevision: revision, operation, inputs: {} });
+    if (r.status !== 200) throw new Error(`${operation} answered ${r.status}: ${r.text.slice(0, 200)}`);
+    revision = JSON.parse(r.text).revision;
+  }
+  return { patient, encounter, revision };
+}
+async function M04admission(page, lang) { await provision(page, lang, "wardclerk"); }
+async function M03(page, lang) {
+  await signIn(page, "triagenurse");
+  const r = await csrfPost(page, "/api/clinical/triage/emergency-intake", { commandId: crypto.randomUUID(), arrivalMode: "WALK_IN", birthInformation: "UNKNOWN", language: lang });
+  if (r.status !== 200) throw new Error(`emergency intake answered ${r.status}: ${r.text.slice(0, 200)}`);
+  const b = JSON.parse(r.text);
+  if (sql("clinical_synthetic_test", `SELECT count(*) FROM patient_master_index WHERE patient_id='${b.patientId}'`) !== "1") throw new Error("intake patient not in database");
+  if (sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_triage_secure_cases_quarantine WHERE case_id='${b.caseId}'`) !== "1") throw new Error("triage case not in database");
+}
+async function M05(page, lang) {
+  const s = await started(page, lang);
+  const noteId = crypto.randomUUID();
+  const r = await csrfPost(page, `/api/clinical/longitudinal/${s.patient}/${s.encounter}/commands`, { commandId: crypto.randomUUID(), expectedRevision: s.revision, operation: "note.create_draft", inputs: { noteId } });
+  if (r.status !== 200) throw new Error(`note.create_draft answered ${r.status}: ${r.text.slice(0, 200)}`);
+  const list = await page.evaluate(async u => { const x = await fetch(u); return { status: x.status, text: await x.text() }; }, `/api/clinical/longitudinal/${s.patient}/${s.encounter}/note-index`);
+  if (list.status !== 200 || !list.text.includes(noteId)) throw new Error(`note-index answered ${list.status}: ${list.text.slice(0, 200)}`);
+  if (caseRow(s.patient, s.encounter) !== "1") throw new Error("case row not in database");
+  state[lang].revision = JSON.parse(r.text).revision;
+}
+async function M06(page, lang) {
+  if (!state[lang]?.encounter || !state[lang].revision) throw new Blocked("no active encounter from M05 in this run");
+  const { patient, encounter } = state[lang].encounter, id = crypto.randomUUID(), code = "SYNTHETIC-E2E";
+  await signIn(page, "clinician");
+  const r = await csrfPost(page, `/api/clinical/longitudinal/${patient}/${encounter}/observation-commands`, { commandId: crypto.randomUUID(), expectedRevision: state[lang].revision, operation: "observation.capture_text", inputs: { observationId: id, code, unit: "synthetic", value: "synthetic-value", measuredAt: new Date().toISOString() } });
+  if (r.status !== 200) throw new Error(`observation capture answered ${r.status}: ${r.text.slice(0, 200)}`);
+  const list = await page.evaluate(async u => { const x = await fetch(u); return { status: x.status, text: await x.text() }; }, `/api/clinical/longitudinal/${patient}/${encounter}/observations?code=${code}`);
+  if (list.status !== 200 || !list.text.includes(id)) throw new Error(`observations answered ${list.status}: ${list.text.slice(0, 200)}`);
 }
 
 async function M21(page, lang) {
@@ -158,18 +221,7 @@ async function M21(page, lang) {
   if (n !== "1") throw new Error(`requisition not in database (count=${n})`);
 }
 
-const CELL_GAP = "clinical-cell BFF (apps/web/lib/clinical-cell.mjs admission) reads the sealed staff cookie, which nothing issues, or with identity bootstrap on needs an opaque session resolver no route passes; it then needs /api/v1/facility/context, /api/v1/patients/{id} and /api/v1/security/*-disclosure, which clinical-core does not serve";
-async function probeBlocked(page, lang, method, url, body) {
-  await signIn(page, "registrar");
-  const status = await page.evaluate(async ([m, u, b]) => (await fetch(u, { method: m, headers: b ? { "Content-Type": "application/json" } : {}, body: b ? JSON.stringify(b) : undefined })).status, [method, url, body]);
-  if (status >= 200 && status < 300) throw new Error(`${url} answered ${status}: the recorded blocker is stale, write the real flow`);
-  throw new Blocked(`live probe ${method} ${url.split("/").slice(0, 5).join("/")} answered ${status}. ${CELL_GAP}`);
-}
-const flows = { M01, M02, M04, M21,
-  M03: (page, lang) => probeBlocked(page, lang, "POST", "/api/clinical/triage/emergency-intake", { commandId: crypto.randomUUID(), arrivalMode: "WALK_IN", birthInformation: "UNKNOWN", language: lang }),
-  M05: (page, lang) => probeBlocked(page, lang, "GET", `/api/clinical/longitudinal/${crypto.randomUUID()}/${crypto.randomUUID()}/summary`),
-  M06: (page, lang) => probeBlocked(page, lang, "GET", `/api/clinical/longitudinal/${crypto.randomUUID()}/${crypto.randomUUID()}/observations?code=SYNTHETIC`),
-};
+const flows = { M01, M02, M03, M04, M05, M06, M21 };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

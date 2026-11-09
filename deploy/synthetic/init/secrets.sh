@@ -49,7 +49,7 @@ keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
@@ -111,25 +111,56 @@ export SYNQORIA_TEST_DB_PASSWORD='$CC_PW'
 export SYNQORIA_TEST_ISSUER_JWK_N='$N'
 export SYNQORIA_TEST_ISSUER_JWK_THUMBPRINT='$THUMB'
 export SYNQORIA_TEST_DATA_KEY_B64='$(head -c32 /dev/urandom | base64 -w0)'
-export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError'
+export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=$TRUST_PASS'
 EOF
+cp "$TMP/truststore.p12" "$OUT/clinical-core/truststore.p12"
+# SYNTHETIC policy lines for the M32 port (capability|purpose|recipient|operation). A real deployment supplies its own governed mapping.
+for R in patient.demographics encounter.summary encounter.audit note.read observation.read; do
+  printf '%s|SYNTHETIC_E2E_CARE|SYNTHETIC_CARE_TEAM|READ\n' "$R"
+done > "$OUT/clinical-core/m32_policy.txt"
 
 # Issuer client and synthetic staff personas: key|label|sub|tenant|facility|cell|aud|profile|perms. Per-persona tokens: services have different claim contracts.
 WEB_PORT=${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
 printf 'synqoria-synthetic-web' > "$OUT/issuer/client_id"
+WEB_CLIENT_SECRET=$(hex)
+printf '%s' "$WEB_CLIENT_SECRET" > "$OUT/issuer/client_secret"
+printf "export SYNQORIA_OPS_OIDC_CLIENT_SECRET='%s'\n" "$WEB_CLIENT_SECRET" > "$OUT/web/service.env"
+printf 'synqoria-synthetic-clinical' > "$OUT/issuer/clinical_audience"
+M32_CLIENT_SECRET=$(hex)
+printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY" > "$OUT/issuer/service_client"
+printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
-SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid)
+SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid)
+CLIN=synqoria-synthetic-clinical
 cat > "$OUT/issuer/personas.txt" <<PERS
-registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|synqoria-synthetic-clinical|clinical|
-wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|synqoria-synthetic-clinical|clinical|
-scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling|sched|m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings
-procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations|ops|m21:read,m21:create,m21:submit
+registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
+wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
+triagenurse|SYNTHETIC triage nurse|$TRIAGE|$TENANT|$FACILITY|$CELL|$CLIN=
+clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=
+scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings
+procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m21:read,m21:create,m21:submit
 PERS
 cat >> "$OUT/clinical-core/roster.txt" <<EOF2
+grant.3.actor=$TRIAGE
+grant.3.tenant=$TENANT
+grant.3.facility=$FACILITY
+grant.3.capabilities=triage:emergency-intake,triage:intake,patient:register,patient:identity-review,patient:read,patient:view,facility:view
+grant.3.patients=
+grant.3.facilityActive=true
+grant.3.shiftActive=true
+grant.3.revoked=false
+grant.4.actor=$CLINICIAN
+grant.4.tenant=$TENANT
+grant.4.facility=$FACILITY
+grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.write,note.read,note.write,observation.read,observation.write
+grant.4.patients=$PATIENT
+grant.4.facilityActive=true
+grant.4.shiftActive=true
+grant.4.revoked=false
 grant.2.actor=$WARD
 grant.2.tenant=$TENANT
 grant.2.facility=$FACILITY
-grant.2.capabilities=bed:read,bed:manage,bed:assign,encounter.read
+grant.2.capabilities=bed:read,bed:manage,bed:assign,encounter.read,encounter.provision,patient:read,patient:view,facility:view
 grant.2.patients=$PATIENT
 grant.2.facilityActive=true
 grant.2.shiftActive=true
@@ -151,7 +182,7 @@ ISSUER_ACTOR=$ISSUER_ACTOR
 EOF
 printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
-printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\n' "$SCHEDULER" "$STORES" "$WARD" >> "$OUT/seed/ids.env"
+printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
 printf '%s' "$ADMIN" > "$OUT/seed/postgres_password"
 
 cat > "$OUT/probe/ids.env" <<EOF

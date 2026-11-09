@@ -13,6 +13,9 @@ import java.security.KeyFactory;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
+import java.security.interfaces.RSAPublicKey;
+import java.security.spec.RSAPublicKeySpec;
+import java.math.BigInteger;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Instant;
@@ -33,10 +36,13 @@ import javax.net.ssl.SSLContext;
  */
 public final class Issuer {
   private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
-  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, String aud, String profile, List<String> perms) {}
+  private record Persona(String key, String label, String sub, String tenant, String facility, String cell, Map<String, List<String>> entitlements) {}
+  private record ServiceClient(String id, String secret, String aud, String cell, String facility, List<String> perms) {}
   private record Grant(Persona p, String challenge, String redirect) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
-  private static String issuer, kid, clientId, redirectUri;
+  private static String issuer, kid, clientId, clientSecret, clinicalAudience, redirectUri;
+  private static ServiceClient serviceClient;
+  private static RSAPublicKey publicKey;
   private static PrivateKey key;
   private static Map<String, Persona> personas;
 
@@ -72,28 +78,41 @@ public final class Issuer {
     for (String line : Files.readAllLines(Path.of(file), StandardCharsets.UTF_8)) {
       if (line.isBlank() || line.startsWith("#")) continue;
       String[] f = line.split("\\|", -1);
-      if (f.length != 9) throw new IOException("bad persona line");
-      out.put(f[0], new Persona(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8].isEmpty() ? List.of() : List.of(f[8].split(","))));
+      if (f.length != 7) throw new IOException("bad persona line");
+      Map<String, List<String>> ent = new LinkedHashMap<>();
+      for (String pair : f[6].split(";")) {
+        int eq = pair.indexOf('=');
+        if (eq < 1) throw new IOException("bad entitlement");
+        ent.put(pair.substring(0, eq), pair.length() == eq + 1 ? List.of() : List.of(pair.substring(eq + 1).split(",")));
+      }
+      out.put(f[0], new Persona(f[0], f[1], f[2], f[3], f[4], f[5], Map.copyOf(ent)));
     }
     return out;
   }
 
-  private static String mint(Persona p) throws Exception {
-    long now = Instant.now().getEpochSecond(), exp = now + 900;
-    String jti = UUID.randomUUID().toString().replace("-", "");
-    String header, payload;
-    if (p.profile.equals("clinical")) {
-      header = "{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}";
-      payload = "{\"iss\":" + q(issuer) + ",\"aud\":" + q(p.aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-          + ",\"jti\":" + q(jti) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + exp + ",\"auth_time\":" + now + ",\"mfa\":true,\"synthetic\":true}";
-    } else {
-      List<String> ps = new ArrayList<>();
-      for (String v : p.perms) ps.add(q(v));
-      header = "{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}";
-      payload = "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(p.aud) + "],\"sub\":" + q(p.sub) + ",\"synqoria_cell\":" + q(p.cell) + ",\"synqoria_facility\":" + q(p.facility)
-          + ",\"synqoria_permissions\":[" + String.join(",", ps) + "],\"synqoria_grant_expires\":" + (now + 600) + ",\"synqoria_grant_revision\":1,\"jti\":" + q(jti)
-          + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + exp + ",\"auth_time\":" + now + ",\"synthetic\":true}";
-    }
+  /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint. */
+  private static String session(Persona p) throws Exception {
+    long now = Instant.now().getEpochSecond();
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(clientId) + ",\"sub\":" + q(p.sub) + ",\"jti\":" + q(jti())
+        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
+  }
+  private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
+  private static String platform(String aud, String sub, String cell, String facility, List<String> perms) throws Exception {
+    long now = Instant.now().getEpochSecond();
+    List<String> ps = new ArrayList<>();
+    for (String v : perms) ps.add(q(v));
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":[" + q(aud) + "],\"sub\":" + q(sub) + ",\"synqoria_cell\":" + q(cell) + ",\"synqoria_facility\":" + q(facility)
+        + ",\"synqoria_permissions\":[" + String.join(",", ps) + "],\"synqoria_grant_expires\":" + (now + 600) + ",\"synqoria_grant_revision\":1,\"jti\":" + q(jti())
+        + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
+  }
+  /** A token for exactly one service, in that service's own claim contract. The claims come from the issuer's persona file, never from the request. */
+  private static String mint(Persona p, String aud) throws Exception {
+    if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud));
+    long now = Instant.now().getEpochSecond();
+    return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"mfa\":true,\"synthetic\":true}");
+  }
+  private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
     Signature s = Signature.getInstance("SHA256withRSA");
     s.initSign(key);
@@ -129,14 +148,55 @@ public final class Issuer {
     x.close();
   }
 
+  private static boolean same(String a, String b) { return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8)); }
+  private static String claim(String json, String name) {
+    var m = java.util.regex.Pattern.compile("\"" + name + "\":\"([^\"]*)\"").matcher(json);
+    return m.find() ? m.group(1) : null;
+  }
+  private static long number(String json, String name) {
+    var m = java.util.regex.Pattern.compile("\"" + name + "\":([0-9]+)").matcher(json);
+    return m.find() ? Long.parseLong(m.group(1)) : 0;
+  }
+  /** Verifies a session token this issuer minted and returns its persona, or null. */
+  private static Persona sessionPersona(String token) throws Exception {
+    String[] part = token == null ? new String[0] : token.split("\\.");
+    if (part.length != 3) return null;
+    Signature v = Signature.getInstance("SHA256withRSA");
+    v.initVerify(publicKey);
+    v.update((part[0] + "." + part[1]).getBytes(StandardCharsets.US_ASCII));
+    if (!v.verify(Base64.getUrlDecoder().decode(part[2]))) return null;
+    String body = new String(Base64.getUrlDecoder().decode(part[1]), StandardCharsets.UTF_8);
+    if (!issuer.equals(claim(body, "iss")) || !clientId.equals(claim(body, "aud")) || number(body, "exp") <= Instant.now().getEpochSecond()) return null;
+    String sub = claim(body, "sub");
+    for (Persona p : personas.values()) if (p.sub.equals(sub)) return p;
+    return null;
+  }
+  private static void exchange(HttpExchange x, Map<String, String> f) throws Exception {
+    if (!same(f.get("client_id"), clientId) || !same(f.get("client_secret"), clientSecret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    if (!"urn:ietf:params:oauth:token-type:access_token".equals(f.get("subject_token_type"))) { json(x, 400, "{\"error\":\"invalid_request\"}"); return; }
+    Persona p = sessionPersona(f.get("subject_token"));
+    if (p == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
+    String aud = f.get("audience");
+    if (aud == null || !p.entitlements.containsKey(aud)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    json(x, 200, "{\"access_token\":" + q(mint(p, aud)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+  }
+  private static void clientCredentials(HttpExchange x, Map<String, String> f) throws Exception {
+    if (!same(f.get("client_id"), serviceClient.id) || !same(f.get("client_secret"), serviceClient.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    if (!serviceClient.aud.equals(f.get("audience")) || !serviceClient.facility.equals(f.get("synqoria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    String token = platform(serviceClient.aud, UUID.nameUUIDFromBytes(serviceClient.id.getBytes(StandardCharsets.UTF_8)).toString(), serviceClient.cell, serviceClient.facility, serviceClient.perms);
+    json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+  }
   private static void token(HttpExchange x) throws IOException {
     try {
       if (!x.getRequestMethod().equals("POST")) { json(x, 405, "{\"error\":\"method\"}"); return; }
       var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
+      String grant = f.get("grant_type");
+      if ("urn:ietf:params:oauth:grant-type:token-exchange".equals(grant)) { exchange(x, f); return; }
+      if ("client_credentials".equals(grant)) { clientCredentials(x, f); return; }
       Grant g = f.get("code") == null ? null : CODES.remove(f.get("code"));
-      if (g == null || !"authorization_code".equals(f.get("grant_type")) || !clientId.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
+      if (g == null || !"authorization_code".equals(grant) || !clientId.equals(f.get("client_id")) || !g.redirect.equals(f.get("redirect_uri"))
           || f.get("code_verifier") == null || !challenge(f.get("code_verifier")).equals(g.challenge)) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(mint(g.p)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      json(x, 200, "{\"access_token\":" + q(session(g.p)) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
     } catch (Exception e) { json(x, 500, "{\"error\":\"server_error\"}"); }
   }
 
@@ -145,6 +205,11 @@ public final class Issuer {
     issuer = read(dir + "issuer_url");
     kid = read(dir + "jwk_kid");
     clientId = read(dir + "client_id");
+    clientSecret = read(dir + "client_secret");
+    clinicalAudience = read(dir + "clinical_audience");
+    String[] sc = read(dir + "service_client").split("\\|", -1);
+    serviceClient = new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")));
+    publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
     redirectUri = read(dir + "redirect_uri");
     personas = loadPersonas(dir + "personas.txt");
     key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(Path.of(dir + "signing.pk8"))));
@@ -158,7 +223,7 @@ public final class Issuer {
 
     String discovery = "{\"issuer\":" + q(issuer) + ",\"jwks_uri\":" + q(issuer + "/jwks") + ",\"subject_types_supported\":[\"public\"],"
         + "\"id_token_signing_alg_values_supported\":[\"RS256\"],\"response_types_supported\":[\"code\"],\"code_challenge_methods_supported\":[\"S256\"],"
-        + "\"grant_types_supported\":[\"authorization_code\"],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
+        + "\"grant_types_supported\":[\"authorization_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\",\"client_credentials\"],\"authorization_endpoint\":" + q(issuer + "/authorize") + ",\"token_endpoint\":" + q(issuer + "/token") + "}";
     String jwks = "{\"keys\":[{\"kty\":\"RSA\",\"use\":\"sig\",\"alg\":\"RS256\",\"kid\":" + q(kid) + ",\"e\":\"AQAB\",\"n\":" + q(read(dir + "jwk_n")) + "}]}";
 
     HttpsServer server = HttpsServer.create(new InetSocketAddress(443), 0);

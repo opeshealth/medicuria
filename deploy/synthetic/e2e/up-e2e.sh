@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
 DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
-CORE=(oidc-issuer clinical-core operations-core scheduling-core web tls-edge)
+CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web tls-edge)
 PROFILES=()
 if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then
   CORE+=(hr-payroll-core nutrition-core); PROFILES=(--profile needs-governed-config)
