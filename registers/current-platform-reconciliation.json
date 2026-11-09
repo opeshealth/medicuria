@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T05:59:26+00:00",
-  "mainShaInspected": "95c5284c6865688b9b92470a90e795e89ea80cdb",
+  "generatedAtUtc": "2026-11-09T06:19:57+00:00",
+  "mainShaInspected": "306bd80d01158c318d56384b63a8803348e95a2d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -341,7 +341,7 @@
     {
       "number": 376,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
-      "head": "d67c518d2a4e5f02f8ef44b548adebec21bd5938",
+      "head": "313254cc40eafd5e62bb2478c474affed537fb28",
       "branch": "gated/m13-pharmacy",
       "base": "main",
       "draft": false
@@ -349,7 +349,7 @@
     {
       "number": 378,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M09 medication administration and dose records (dark)",
-      "head": "fd447d671e56ef8b4c28857f291f8c3d6ff0c91c",
+      "head": "38754c05268d5c69ac0235b8e571c7b868fc79e3",
       "branch": "gated/m09-administration",
       "base": "main",
       "draft": false
