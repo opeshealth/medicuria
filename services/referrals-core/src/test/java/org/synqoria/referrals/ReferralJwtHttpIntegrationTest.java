@@ -55,7 +55,7 @@ class ReferralJwtHttpIntegrationTest{
    return new DriverManagerDataSource(System.getenv("SYNQORIA_M16_TEST_JDBC_URL"),"synqoria_referral_runtime","m16-ci-only");
   }
   @Bean ReferralStore store(javax.sql.DataSource ds,Clock clock){
-   return new ReferralStore(new JdbcTemplate(ds),JsonMapper.builder().build(),new DataSourceTransactionManager(ds),clock,"synqoria_referral_runtime");
+   return new ReferralStore(new JdbcTemplate(ds),JsonMapper.builder().build(),new DataSourceTransactionManager(ds),clock,"synqoria_referral_runtime",e->{});
   }
   @Bean SecurityFilterChain chain(HttpSecurity http)throws Exception{
    http.csrf(AbstractHttpConfigurer::disable).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

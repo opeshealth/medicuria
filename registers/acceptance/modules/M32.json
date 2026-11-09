@@ -513,6 +513,10 @@
     {
       "date": "2026-11-09",
       "note": "Replay and concurrency tests added for the staff-cell reads, the M32-backed disclosure decisions, provisioning and encounter commands (ProductionCompositionRootPgIntegrationTest). Tests only. Status unchanged: unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "services/privacy-client enforces GET /authorization/evaluate from one shared source; verified against the real privacy-core over HTTP. Allow requires explicit allowed=true; unmapped paths, missing config, errors and malformed replies are refused. No purpose/recipient/operation mapping ships. Statuses remain unverified."
     }
   ]
 }

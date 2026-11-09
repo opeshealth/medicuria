@@ -22,7 +22,8 @@ public class PrintService {
   "legalReviewNotRecorded","productionIssuanceServiceNotImplemented");
  private final Db db;
  private final Safety safety;
- public PrintService(Db db,Safety safety){this.db=db;this.safety=safety;}
+ private final ConsentEnforcement consent;
+ public PrintService(Db db,Safety safety,ConsentEnforcement consent){this.db=db;this.safety=safety;this.consent=consent;}
 
  private static Map<String,Object> field(String label,Object value,String source){
   return m("label",label,"value",value,"source",value==null?"NOT_HELD_BY_M26":source);
@@ -42,6 +43,7 @@ public class PrintService {
   a.require(Perm.ORDER_READ);
   return db.scoped(a,()->{
    Map<String,Object> o=db.one("SELECT * FROM synqoria_nutrition.dietary_orders WHERE id=?",orderId);
+   consent.require(a,(UUID)o.get("patientRef"),"nutrition.print.order");
    List<String> extra=new ArrayList<>();
    if(!"APPROVED".equals(o.get("status")))extra.add("ORDER_NOT_CURRENT_APPROVED:"+o.get("status"));
    var s01=section("s01","Diet",List.of(
@@ -68,6 +70,7 @@ public class PrintService {
    Map<String,Object> t=db.one("SELECT * FROM synqoria_nutrition.trays WHERE id=?",trayId);
    Map<String,Object> meal=db.one("SELECT * FROM synqoria_nutrition.meal_services WHERE id=?",t.get("mealServiceId"));
    UUID patient=(UUID)meal.get("patientRef");
+   consent.require(a,patient,"nutrition.print.tray");
    Map<String,Object> pc=db.one("SELECT patient_label,ward_code,bed_code FROM synqoria_nutrition.patient_context WHERE patient_ref=?",patient);
    Map<String,Object> o=db.one("SELECT status,diet_category,texture,restrictions,excluded_allergens FROM synqoria_nutrition.dietary_orders WHERE id=?",meal.get("orderId"));
    List<String> block=safety.forMeal(a,meal);
