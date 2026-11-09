@@ -27,6 +27,8 @@ import org.synqoria.security.TrustedAccessContext;
 public final class AttachmentAuthorityHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:(encounters)/("+U+")/attachments|(notes)/("+U+")/attachments|attachments/("+U+")/(scan-result|consent-withdrawal|release)|(authority-grants)|authority-grants/("+U+")/(revocation))$");
+ /** True when this handler owns the path; the production router dispatches on it. */
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final DiagnosisHttpHandler.ScopedConnections connections;private final Clock clock;
  public AttachmentAuthorityHttpHandler(BearerAdmission bearer,DiagnosisHttpHandler.ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
