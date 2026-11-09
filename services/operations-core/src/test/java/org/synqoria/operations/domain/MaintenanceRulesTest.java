@@ -79,6 +79,23 @@ final class MaintenanceRulesTest {
   assertEquals(MaintenanceRules.Projection.DONE,MaintenanceRules.project(late,due,24,"COMPLETED","RETIRED"));
   assertEquals(MaintenanceRules.Projection.CANCELLED,MaintenanceRules.project(late,due,24,"CANCELLED","ACTIVE"));
  }
+ @Test void workOrderSeverityIsAClosedAdministrativeList(){
+  MaintenanceRules.validateFacilityAndDisposal(Map.of("severity","HIGH"));
+  MaintenanceRules.validateFacilityAndDisposal(Map.of("title","no severity"));
+  denied("invalid_work_severity",()->MaintenanceRules.validateFacilityAndDisposal(Map.of("severity","high")));
+  denied("invalid_work_severity",()->MaintenanceRules.validateFacilityAndDisposal(Map.of("severity","EXTREME")));
+  denied("invalid_work_severity",()->MaintenanceRules.validateFacilityAndDisposal(Map.of("severity",3)));
+ }
+ @Test void assetSupplierWarrantyInstallationAreValidated(){
+  MaintenanceRules.validateAssetMetadata(Map.of("supplierName","Acme Distribution Ltd","installedOn","2025-03-01","warrantyExpiresOn","2028-03-01"));
+  MaintenanceRules.validateAssetMetadata(Map.of("installedOn","2025-03-01"));
+  denied("invalid_asset_supplier",()->MaintenanceRules.validateAssetMetadata(Map.of("supplierName","<b>x</b>")));
+  denied("invalid_asset_supplier",()->MaintenanceRules.validateAssetMetadata(Map.of("supplierName",42)));
+  for(String bad:new String[]{"2025-02-30","2025-3-1","01/03/2025","2025-03-01T00:00:00Z","1960-01-01","2101-01-01",""})
+   denied("invalid_asset_installation_date",()->MaintenanceRules.validateAssetMetadata(Map.of("installedOn",bad)));
+  denied("invalid_asset_warranty_date",()->MaintenanceRules.validateAssetMetadata(Map.of("warrantyExpiresOn","soon")));
+  denied("warranty_before_installation",()->MaintenanceRules.validateAssetMetadata(Map.of("installedOn","2025-03-01","warrantyExpiresOn","2025-02-28")));
+ }
  @Test void assetMetadataAcceptsTechnicalIdentityOnly(){
   MaintenanceRules.validateAssetMetadata(Map.of("serial","SN-2026/0042","manufacturer","Acme Medical (EU)","model","IP-200","safetyClass","HIGH"));
   MaintenanceRules.validateAssetMetadata(Map.of("title","anything"));

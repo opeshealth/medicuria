@@ -1,0 +1,24 @@
+import {handleAllergyRequest,moduleAuthorized} from "../../../../../lib/allergies/allergy-bff.mjs";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+type Context={params:Promise<{segments:string[]}>};
+const headers={"Cache-Control":"no-store, private","Content-Type":"application/json; charset=utf-8","X-Content-Type-Options":"nosniff"};
+function fail(status:number,code:string):Response{return new Response(JSON.stringify({status,code}),{status,headers});}
+/** M07 allergies BFF [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]: /api/allergies/proxy/<verb>/<uuid>. Every route is 503 module_not_authorized until SYNQORIA_M07_ENABLED=true AND SYNQORIA_M07_AUTHORIZATION_REF are set. */
+async function run(request:Request,context:Context,method:"GET"|"POST"):Promise<Response>{
+ if(!moduleAuthorized())return fail(503,"module_not_authorized");
+ const segments=(await context.params).segments;
+ if(!Array.isArray(segments)||segments.length!==2||!segments.every(x=>typeof x==="string"&&/^[a-zA-Z0-9-]{1,40}$/.test(x)))return fail(404,"not_found");
+ let body:string|null=null;
+ if(method==="POST"){
+  const length=Number(request.headers.get("content-length")||"0");
+  if(!Number.isFinite(length)||length>8192)return fail(413,"payload_too_large");
+  const read=await readBoundedBody(request,8192);
+  if(!read.ok)return fail(read.status,read.status===413?"payload_too_large":"invalid_request");
+  body=read.text;
+ }
+ return handleAllergyRequest(request,segments[0],segments[1],body);
+}
+export async function GET(request:Request,context:Context):Promise<Response>{return run(request,context,"GET");}
+export async function POST(request:Request,context:Context):Promise<Response>{return run(request,context,"POST");}

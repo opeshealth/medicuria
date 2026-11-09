@@ -19,6 +19,7 @@ type Props={screenId:string;item:M23Item;steps:M23Step[];call:Call;onChanged:()=
 type Phase="loading"|"ready"|"denied"|"unavailable";
 
 export const T={
+ supplierNote:"Supplier, warranty and installation date are optional administrative records entered by staff; an empty value means not recorded · Le fournisseur, la garantie et la date d'installation sont des enregistrements administratifs facultatifs saisis par le personnel ; une valeur vide signifie non consigné.",
  absent:"Not recorded in this system · Non consigné dans ce système",
  none:"None · Aucun",loading:"Loading… · Chargement…",
  denied:"You do not have permission to view this · Vous n'avez pas l'autorisation de voir ceci",
@@ -100,7 +101,7 @@ function useAction(onDone:()=>void){
 }
 function Live({notice}:{notice:string}){return <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>;}
 
-type Spec={key:string;label:string;options?:string[];type?:string};
+type Spec={key:string;label:string;options?:string[];type?:string;optional?:boolean};
 /** One lifecycle decision wired to the item transition endpoint. Renders nothing actionable when the server offers no such step. */
 function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;label:string;specs:Spec[];
  defaults?:Record<string,string>;call:Call;onChanged:()=>void}){
@@ -109,14 +110,14 @@ function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:
  const {busy,notice,run}=useAction(onChanged);
  const val=(k:string)=>v[k]!==undefined?v[k]:(defaults?.[k]||"");
  if(!step)return <p className={styles.caption}><strong>{label}</strong>: {T.noStep}</p>;
- const ready=specs.every(s=>val(s.key).trim());
+ const ready=specs.every(s=>s.optional||val(s.key).trim());
  return <form aria-label={label} onSubmit={e=>{e.preventDefault();
   run(async()=>{
    const fields=compact(Object.fromEntries(specs.map(s=>[s.key,val(s.key)])));
    await call("M23/items/"+item.id+"/transitions",{method:"POST",body:{action,expectedVersion:item.version,commandId:crypto.randomUUID(),fields}});
   },label+" recorded · enregistré");}}>
   <div className={styles.opsFields}>{specs.map(s=><Field key={s.key} id={"m23d-"+action+"-"+s.key} label={s.label} value={val(s.key)}
-   onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required/>)}</div>
+   onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required={!s.optional}/>)}</div>
   <p className={styles.caption}>{"→ "+step.to.replaceAll("_"," ")}{step.makerChecker?" · "+T.independent:""}{step.evidence?" · "+T.evidence:""}</p>
   <button type="submit" className={styles.opsPrimary} disabled={busy||!ready}>{busy?"…":label}</button>
   <Live notice={notice}/>
@@ -188,7 +189,8 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
   <Section id="m23d-identity" title="Identity and installation · Identité et installation">
    <Dl rows={[["Status · Statut",item.status.replaceAll("_"," ")],["Serial · N° de série",f.serial],["Manufacturer · Fabricant",f.manufacturer],
     ["Model · Modèle",f.model],["Location · Emplacement",f.locationRef],["Safety class · Classe de sécurité",f.safetyClass]]}/>
-   <p className={styles.caption}>Supplier, warranty and installation date: {T.absent}</p>
+   <Dl rows={[["Supplier · Fournisseur",f.supplierName],["Installation date · Date d'installation",f.installedOn],["Warranty expiry · Fin de garantie",f.warrantyExpiresOn]]}/>
+   <p className={styles.caption}>{T.supplierNote}</p>
   </Section>
   <Section id="m23d-evidence" title="Commissioning evidence · Preuve de mise en service">
    <Dl rows={[["Independent inspection reference · Référence d'inspection indépendante",f.inspectionRef]]}/>
@@ -198,8 +200,11 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
   <AssetHistory assetId={item.id} call={call} tick={item.version}/>
   <Section id="m23d-decision" title="Record commissioning decision · Enregistrer la décision de mise en service">
    <Decision item={item} steps={steps} action="COMMISSION" label="Commission asset · Mettre en service (réception)" call={call} onChanged={onChanged}
-    specs={[{key:"serial",label:"Serial · N° de série"},{key:"locationRef",label:"Location · Emplacement"},{key:"inspectionRef",label:"Inspection reference · Référence d'inspection"}]}
-    defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||"")}}/>
+    specs={[{key:"serial",label:"Serial · N° de série"},{key:"locationRef",label:"Location · Emplacement"},{key:"inspectionRef",label:"Inspection reference · Référence d'inspection"},
+     {key:"supplierName",label:"Supplier (optional) · Fournisseur (facultatif)",optional:true},
+     {key:"installedOn",label:"Installation date, YYYY-MM-DD (optional) · Date d'installation (facultatif)",optional:true},
+     {key:"warrantyExpiresOn",label:"Warranty expiry, YYYY-MM-DD (optional) · Fin de garantie (facultatif)",optional:true}]}
+    defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||""),supplierName:String(f.supplierName||""),installedOn:String(f.installedOn||""),warrantyExpiresOn:String(f.warrantyExpiresOn||"")}}/>
    <Decision item={item} steps={steps} action="ACTIVATE" label="Activate asset · Activer l'équipement" specs={[]} call={call} onChanged={onChanged}/>
   </Section>
  </section>;
@@ -222,7 +227,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
  return <section className={styles.opsPanel} aria-labelledby="m23-s04-h">
   <h3 id="m23-s04-h">Maintenance execution · Exécution de la maintenance</h3>
   <Section id="m23x-order" title="Work order · Ordre de travail">
-   <Dl rows={[["Status · Statut",item.status.replaceAll("_"," ")],["Asset · Équipement",f.assetRef],["Technician · Technicien",f.technicianRef],
+   <Dl rows={[["Status · Statut",item.status.replaceAll("_"," ")],["Asset · Équipement",f.assetRef],["Technician · Technicien",f.technicianRef],["Severity · Gravité",f.severity],
     ["Due · Échéance",stamp(f.dueAt)],["Findings and work · Constats et travaux",f.description]]}/>
   </Section>
   <Section id="m23x-parts" title="Parts used · Pièces utilisées">

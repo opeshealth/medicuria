@@ -46,6 +46,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  const [expiry,setExpiry]=useState<Row[]>([]);
  const [pending,setPending]=useState<Row[]>([]);
  const [returns,setReturns]=useState<Row[]>([]);
+ const [review,setReview]=useState<Row[]>([]);
  const [note,setNote]=useState<{referenceCode:string;totalQuantity:number;provenance:string;lines:Row[]}|null>(null);
  const [v,setV]=useState<Record<string,string>>({});
  const set=(k:string)=>(e:{target:{value:string}})=>setV(o=>({...o,[k]:e.target.value}));
@@ -81,6 +82,10 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    <Table rows={reorder} label="Reorder report"/>
    <h4>Expired and expiring lots (30 days) / Péremption</h4>
    <Table rows={expiry} label="Expiry report"/>
+   <h4>Classification review queue / File de revue de classification</h4>
+   <p className={styles.caption}>Read-only. Lists items with no declared class and items whose name looks clinical. It decides nothing; a reviewer owns the stock class. / Lecture seule : aucune décision n&apos;est prise.</p>
+   <button type="button" disabled={busy} onClick={()=>run(async()=>{setReview(await call<Row[]>("M22/stores/reports/classification-review?limit=100"));},"Classification review queue loaded.")}>Load review queue</button>
+   <Table rows={review.map(r=>({...r,reasons:Array.isArray(r.reasons)?(r.reasons as unknown as string[]).join(", "):r.reasons,matchedTokens:Array.isArray(r.matchedTokens)?(r.matchedTokens as unknown as string[]).join(", "):r.matchedTokens}))} label="Classification review queue"/>
    {need}
    {selectedItemId&&<>
     <form onSubmit={e=>{e.preventDefault();run(()=>call("M22/stores/items/"+selectedItemId+"/lots",{method:"POST",

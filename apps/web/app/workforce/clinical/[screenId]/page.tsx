@@ -26,10 +26,12 @@ import {PatientIdentityPanel} from "../../../../components/registry/PatientIdent
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {ImagingWorkbench,type Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
+import {AllergyWorkbench,type AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
 import {PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
+import {ObservationCorrection,ObservationVerification} from "../../../../components/observations/ObservationLifecycle";
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
@@ -103,6 +105,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
+ // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
+ if(screen.module==="M07")return <AllergyWorkbench screen={screenId as AllergyScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
@@ -144,7 +148,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // Preserve the real, independently tested subset rather than replacing it with a generic renderer.
  if(operational.has(screenId)){
   // M06 governance panels coexist with the existing read workspace.
-  if(screenId==="M06-S02"||screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>{screenId==="M06-S02"?<QuarantineQueue/>:<PolicyReview/>}</>;
+  if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><QuarantineQueue/></>;
+  if(screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationVerification/><PolicyReview/></>;
+  if(screenId==="M06-S05")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationCorrection/></>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;

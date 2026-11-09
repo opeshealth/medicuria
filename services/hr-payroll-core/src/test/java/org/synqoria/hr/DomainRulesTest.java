@@ -159,4 +159,14 @@ class DomainRulesTest {
   assertEquals(403,Platform.Errors.status("confirmer_must_be_independent").value());
   assertEquals(409,Platform.Errors.status("period_locked").value());assertEquals(404,Platform.Errors.status("not_found").value());
  }
+ @Test void governedRosterSettingsAreRangeCheckedAndNoLabourRuleDefaultIsAssumed(){
+  assertThrows(IllegalStateException.class,()->new TimeService(null,25),"a rest period above 24h is a configuration error");
+  assertThrows(IllegalStateException.class,()->new TimeService(null,-1));
+  assertNotNull(new TimeService(null,0));assertNotNull(new TimeService(null,24));
+  // the 11h figure that used to be a silent default is no longer anywhere in the production configuration
+  String yml=assertDoesNotThrow(()->java.nio.file.Files.readString(java.nio.file.Path.of("src","main","resources","application.yml")));
+  assertTrue(yml.contains("min-rest-hours: ${SYNQORIA_HR_MIN_REST_HOURS}")&&yml.contains("facility-zone: ${SYNQORIA_HR_FACILITY_ZONE}"));
+  String ts=assertDoesNotThrow(()->java.nio.file.Files.readString(java.nio.file.Path.of("src","main","java","org","synqoria","hr","TimeService.java")));
+  assertFalse(ts.contains("min-rest-hours:11"),"no assumed legal default");
+ }
 }

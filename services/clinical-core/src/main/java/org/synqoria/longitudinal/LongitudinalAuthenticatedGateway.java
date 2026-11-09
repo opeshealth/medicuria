@@ -27,6 +27,7 @@ public final class LongitudinalAuthenticatedGateway {
   private final ObservationAdmissionGuard guard;
   private final QuarantineSink quarantine;
   private final CriticalResultEscalation escalation;
+  private final NoteSigningPolicy signing;
   public LongitudinalAuthenticatedGateway(Persistence persistence){
     this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation());
   }
@@ -34,14 +35,28 @@ public final class LongitudinalAuthenticatedGateway {
    *  (null: a quarantine decision refuses the command instead); @param escalation M37 port, called BEFORE a critical value is committed so it is never recorded un-escalated */
   public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
                                           CriticalResultEscalation escalation){
+    this(persistence,guard,quarantine,escalation,NoteSigningPolicy.denyAll());
+  }
+  /** Default observation wiring with an explicit M05 signing-authority policy. */
+  public LongitudinalAuthenticatedGateway(Persistence persistence,NoteSigningPolicy signing){
+    this(persistence,ObservationAdmissionGuard.unconfigured(),null,new UnavailableEscalation(),signing);
+  }
+  /** @param signing M05 signing-authority policy; the shorter constructors use {@link NoteSigningPolicy#denyAll()}, so nobody can sign until the hospital configures it */
+  public LongitudinalAuthenticatedGateway(Persistence persistence,ObservationAdmissionGuard guard,QuarantineSink quarantine,
+                                          CriticalResultEscalation escalation,NoteSigningPolicy signing){
+    this.signing=Objects.requireNonNull(signing);
     this.persistence=Objects.requireNonNull(persistence);this.core=new ClinicalCaseCore(persistence);
     this.guard=Objects.requireNonNull(guard);this.quarantine=quarantine;this.escalation=Objects.requireNonNull(escalation);
   }
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now){
+    return observationCommand(identity,scope,actor,command,operation,inputs,now,false);
+  }
+  private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
+                                    Map<String,String> inputs,Instant now,boolean reviewedRelease){
     try{
       return ObservationActions.run(core,scope,actor,command,operation,inputs,in->{
-        var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now);
+        var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
         switch(d.outcome()){
           case ADMIT -> {}
           case REJECT -> throw new ObservationAdmissionGuard.Refusal(d.reasonCode());
@@ -81,8 +96,26 @@ public final class LongitudinalAuthenticatedGateway {
     // The action timestamp must be supplied by the trusted server clock, not from a client request.
     if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
     if(operation.startsWith("encounter."))return EncounterActions.run(core,scope,actor,command,operation,inputs);
-    if(operation.startsWith("note."))return NoteActions.run(core,scope,actor,command,operation,inputs);
+    if(operation.startsWith("note.")){
+      // Signature operations need positive registry authority for the AUTHENTICATED actor, checked before any state change; refusal is indistinguishable from not-found.
+      if(!signing.permits(identity,operation,serverNow))throw new SecurityException("signing authority unavailable");
+      return NoteActions.run(core,scope,actor,command,operation,inputs);
+    }
     return observationCommand(identity,scope,actor,command,operation,inputs,serverNow);
+  }
+  /**
+   * M06 quarantine re-entry: records a measurement that a DIFFERENT person released from quarantine. The caller (ObservationReentryService) supplies the
+   * original command id and the exact reviewed inputs read back from the sealed quarantine row, never client values. Same authorization as a normal
+   * capture (observation.write in the session AND the signed-off evidence); the staleness / plausibility holds are not re-applied, every other check is.
+   * Only capture operations qualify. The result is an ordinary unverified capture that still needs independent verification.
+   */
+  public Result reenterReleased(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,Command command,
+                                String operation,Map<String,String> reviewedInputs,Instant serverNow){
+    Objects.requireNonNull(command);Objects.requireNonNull(reviewedInputs);
+    if(!guard.isCapture(operation))throw new IllegalArgumentException("only capture operations can be re-entered");
+    Actor actor=authorize(identity,proof,scope,"observation.write",serverNow);
+    if(!serverNow.equals(command.at()))throw new SecurityException("untrusted command timestamp");
+    return observationCommand(identity,scope,actor,command,operation,reviewedInputs,serverNow,true);
   }
   private State read(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,Scope scope,String cap,Instant now){
     authorize(identity,proof,scope,cap,now);

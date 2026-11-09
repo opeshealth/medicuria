@@ -3,6 +3,7 @@ import {useRef,useState} from "react";
 import {call,newKey,showMoney,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
+import type {Key} from "../../lib/hr/i18n";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 function download(name:string,content:string){
@@ -75,6 +76,27 @@ function Inner(){
       <div className={styles.actions}><ActionButton label={mode.kind==="reject"?t("pa.reject"):t("pa.reverse")} tone="danger" busy={busy} reason={note.trim()?null:t("err.reason_required")}
        onClick={()=>void run(()=>mode.kind==="reject"?call("POST",`runs/${r.id}/decision`,{body:{expectedVersion:r.version,approve:false,note:note.trim()}}):call("POST",`runs/${r.id}/reversal`,{body:{expectedVersion:r.version,reason:note.trim()}}),()=>{setMode(null);setDone(t("common.updated"));})}/>
        <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>setMode(null)}>{t("common.cancel")}</button></div></div>}
+     <h3>{t("pa.auth.title")}</h3>
+     <dl className={styles.kv}>
+      <dt>{t("pa.auth.preparedBy")}</dt><dd className={styles.mono}>{r.preparedBy??t("pa.auth.pending")}</dd>
+      <dt>{t("pa.auth.submittedBy")}</dt><dd className={styles.mono}>{r.submittedBy??t("pa.auth.pending")}</dd>
+      <dt>{t("pa.auth.decidedBy")}</dt><dd className={styles.mono}>{r.approvedBy??t("pa.auth.pending")}</dd>
+      {r.reversedBy&&<><dt>{t("pa.auth.reversedBy")}</dt><dd className={styles.mono}>{r.reversedBy}</dd></>}
+     </dl>
+     <h3>{t("pa.var.title")}</h3>
+     <p className={styles.hint}>{t("pa.var.intro")}</p>
+     {(!r.variance||!r.variance.previousRunId)?<p>{t("pa.var.none")}</p>:<>
+      <dl className={styles.kv}>
+       <dt>{t("pa.var.previous")}</dt><dd>{r.variance.previousPeriodStart} → {r.variance.previousPeriodEnd}</dd>
+       {r.variance.currencyChanged?null:<><dt>{t("pa.var.grossDelta")}</dt><dd className={styles.mono}>{showMoney(r.variance.totalGrossDelta,lang)}</dd>
+       <dt>{t("pa.var.netDelta")}</dt><dd className={styles.mono}>{showMoney(r.variance.totalNetDelta,lang)}</dd></>}
+       <dt>{t("pa.var.staffDelta")}</dt><dd className={styles.mono}>{r.variance.staffCountDelta}</dd>
+      </dl>
+      {r.variance.currencyChanged&&<div className={`${styles.banner} ${styles.bannerInfo}`} role="note">{t("pa.var.currencyChanged")}</div>}
+      {!r.variance.currencyChanged&&r.variance.lines.length===0&&<p>{t("pa.var.noLines")}</p>}
+      {r.variance.lines.length>0&&<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("common.staff")}</th><th scope="col">{t("common.status")}</th><th scope="col">{t("pa.var.prevNet")}</th><th scope="col">{t("pa.var.curNet")}</th><th scope="col">{t("pa.var.delta")}</th></tr></thead>
+       <tbody>{r.variance.lines.map((v:any)=><tr key={v.staffId}><th scope="row">{v.staffNumber?<span className={styles.mono}>{v.staffNumber}</span>:t("common.hidden")}</th><td>{t(("pa.var."+v.kind) as Key)}</td><td className={styles.mono}>{showMoney(v.previousNet,lang)}</td><td className={styles.mono}>{showMoney(v.net,lang)}</td><td className={styles.mono}><strong>{showMoney(v.netDelta,lang)}</strong></td></tr>)}</tbody></table></div>}
+      {r.variance.truncated&&<p className={styles.hint}>{t("pa.var.truncated")}</p>}</>}
      <h3>{t("pp.lines")}</h3>
      <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("common.staff")}</th><th scope="col">{t("pp.gross")}</th><th scope="col">{t("pp.deductions")}</th><th scope="col">{t("pp.net")}</th></tr></thead>
       <tbody>{r.lines.map((l:any)=><tr key={l.id}><th scope="row">{l.familyName} <span className={styles.mono}>{l.staffNumber}</span></th><td className={styles.mono}>{showMoney(l.gross,lang)}</td><td className={styles.mono}>{showMoney(l.totalDeductions,lang)}</td><td className={styles.mono}><strong>{showMoney(l.net,lang)}</strong></td></tr>)}</tbody></table></div>
