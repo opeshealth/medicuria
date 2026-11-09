@@ -46,7 +46,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
    try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
-  store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime");
+  store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime",e->{});
  }
  private UUID proof(UUID patient,String kind,UUID referral,UUID recipient){
   UUID id=key();

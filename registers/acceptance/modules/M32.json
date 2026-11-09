@@ -500,5 +500,8 @@
     "sourceMappedItems": 26,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 integration: services/privacy-client enforces GET /authorization/evaluate from one shared source; verified against the real privacy-core over HTTP. Allow requires explicit allowed=true; unmapped paths, missing config, errors and malformed replies are refused. No purpose/recipient/operation mapping ships. Statuses remain unverified."
+  ]
 }

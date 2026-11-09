@@ -70,7 +70,7 @@ class NutritionPgIntegrationTest {
   db=new Db(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_nutrition_runtime",24,120,"UTC");
   Safety safety=new Safety(db);
   orders=new OrderService(db);production=new ProductionService(db,safety);delivery=new DeliveryService(db,safety);
-  worklist=new WorklistService(db,safety);
+  worklist=new WorklistService(db,safety,new ConsentEnforcement(e->{}));
   clinician=actor(clinicianId,cell,facility,Perm.ORDER_PRESCRIBE,Perm.ORDER_AMEND,Perm.ORDER_CANCEL,Perm.ORDER_REVOKE,Perm.ORDER_READ,Perm.WORKLIST_READ);
   approver=actor(approverId,cell,facility,Perm.ORDER_APPROVE,Perm.ORDER_READ,Perm.SUBST_DECIDE,Perm.WORKLIST_READ);
   planner=actor(plannerId,cell,facility,Perm.PLAN_MANAGE,Perm.PLAN_RELEASE,Perm.SUBST_PROPOSE,Perm.WORKLIST_READ);
@@ -749,10 +749,25 @@ class NutritionPgIntegrationTest {
   assertTrue(b.contains("templateApprovalNotRecorded")&&b.contains("clinicalApproval")&&b.contains("legalReviewNotRecorded")&&b.contains("productionIssuanceServiceNotImplemented"),b.toString());
  }
 
+ @Test void refusedM32DecisionStopsPatientReadAndBothPrintModels()throws Exception{
+  baseline();
+  Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p1);Map<String,Object> t=loadTray(meal,"TRAY-0001");
+  UUID order=admin.queryForObject("SELECT id FROM synqoria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",UUID.class,p1);
+  for(String denial:List.of("consent_denied","consent_unavailable","consent_not_configured")){
+   var refused=new ConsentEnforcement(e->{throw new org.synqoria.privacyclient.PrivacyGate.Denied(denial);});
+   assertEquals(denial,code(()->new WorklistService(db,new Safety(db),refused).detail(planner,p1)));
+   assertEquals(denial,code(()->new PrintService(db,new Safety(db),refused).dietOrder(approver,order)));
+   assertEquals(denial,code(()->new PrintService(db,new Safety(db),refused).trayVerification(porter,id(t))));
+  }
+  List<String> asked=new ArrayList<>();
+  new WorklistService(db,new Safety(db),new ConsentEnforcement(e->asked.add(e.path()+"|"+e.subject()+"|"+e.facility()))).detail(planner,p1);
+  assertEquals(List.of("nutrition.patient.read|"+p1+"|"+facility),asked);
+ }
+
  @Test void dietOrderPrintModelIsBoundToTheCatalogAndNeverIssuable()throws Exception{
   baseline();
   UUID order=admin.queryForObject("SELECT id FROM synqoria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",UUID.class,p1);
-  PrintService print=new PrintService(db,new Safety(db));
+  PrintService print=new PrintService(db,new Safety(db),new ConsentEnforcement(e->{}));
   Map<String,Object> model=print.dietOrder(approver,order);
   assertSampleOnly(model,"HT-REH-001");
   assertEquals(bindings().get("HT-REH-001").keySet(),labels(model));
@@ -775,7 +790,7 @@ class NutritionPgIntegrationTest {
   baseline();
   Map<String,Object> b=dispatchedBatch();UUID meal=mealOf(b,p1);
   Map<String,Object> t=loadTray(meal,"TRAY-0001");
-  PrintService print=new PrintService(db,new Safety(db));
+  PrintService print=new PrintService(db,new Safety(db),new ConsentEnforcement(e->{}));
   Map<String,Object> model=print.trayVerification(porter,id(t));
   assertSampleOnly(model,"HT-REH-002");
   assertEquals(bindings().get("HT-REH-002").keySet(),labels(model));

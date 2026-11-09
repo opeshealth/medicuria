@@ -49,7 +49,7 @@ class ReferralLifecycleExtensionsIntegrationTest{
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
-  store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime");
+  store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime",e->{});
  }
  private UUID proof(UUID patient,String kind,UUID referral,UUID recipient){
   UUID id=key();

@@ -50,7 +50,7 @@ class ReferralPgIntegrationTest{
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
   store=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
-   new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime");
+   new DataSourceTransactionManager(runtime),Clock.systemUTC(),"synqoria_referral_runtime",e->{});
  }
  private UUID proof(UUID ref,String kind,UUID referral,UUID receiver){
   UUID id=key();
@@ -109,6 +109,17 @@ class ReferralPgIntegrationTest{
    "UPDATE synqoria_referral.referrals SET recipient_facility=? WHERE id=?",key(),id));
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM synqoria_referral.transition_events WHERE referral_id=?",id));
+ }
+ @Test void authorizeAndSendRequireAnM32Decision(){
+  UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
+  UUID id=UUID.fromString((String)body(create(PATIENT,DEST,consent)).get("id"));
+  for(String denial:List.of("consent_denied","consent_unavailable","consent_not_configured")){
+   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
+   var refusing=new ReferralStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),new DataSourceTransactionManager(runtime),Clock.systemUTC(),
+    "synqoria_referral_runtime",e->{throw new org.synqoria.privacyclient.PrivacyGate.Denied(denial);});
+   assertEquals(denial,assertThrows(Problem.class,()->refusing.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(1,null))).code);
+  }
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_referral.referrals WHERE id=? AND status<>'DRAFT'",Integer.class,id));
  }
  @Test void wrongRecipientAndRevokedConsentFailClosed(){
   UUID wrong=proof(PATIENT,"PATIENT_CONSENT",null,UUID.randomUUID());

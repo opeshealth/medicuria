@@ -17,6 +17,7 @@ asr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asr)
 REQ = ROOT / "tools/pg_required"
 ALLOW = asr.read_allow(ROOT / "tools/pg_skip_allowlist.txt")
+SERVICES = SERVICES + ["privacy-client"]
 
 
 def scan(service):
