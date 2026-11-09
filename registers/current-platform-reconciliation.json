@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T04:16:20+00:00",
-  "mainShaInspected": "875f8eeb62b5ae3d1fa0d1c0fffb3278f87de21d",
+  "generatedAtUtc": "2026-11-09T04:25:32+00:00",
+  "mainShaInspected": "76ec2fb22d132597892cf00bbdf81f1e720419a9",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 17
   },
   "activeWork": {
     "claude": {
@@ -359,22 +359,6 @@
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
       "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 388,
-      "title": "M06: read-model screen fields (source type, verifier, device, corrections, time range)",
-      "head": "683e2d32fb3c0942ad3207db230e159490da80a7",
-      "branch": "work/prod-m06-screen-fields-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 393,
-      "title": "test(e2e): real-browser synthetic flows with synthetic staff sign-in",
-      "head": "9216e1bf2a73371c5ee7291b802bf599581fa2d9",
-      "branch": "work/e2e-synthetic-browser-2026-11-09",
       "base": "main",
       "draft": false
     }
