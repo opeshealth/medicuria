@@ -17,7 +17,8 @@ test("M31 template APPROVE/PUBLISH screen carries every field the server require
  assert.ok(flows["M31-S03"].actions.includes("APPROVE")&&flows["M31-S03"].actions.includes("PUBLISH"));
  for(const f of required)assert.ok(flows["M31-S03"].fields.includes(f),"M31-S03 missing "+f);
  const wb=read("apps/web/components/OperationsWorkbench.tsx");
- for(const f of ["renderVersion","fieldSchemaDigest"])assert.match(wb,new RegExp("M31:\{recordTypes[\s\S]*?D\(\""+f+"\","));
+ const m31=wb.slice(wb.indexOf("M31:{recordTypes"),wb.indexOf("M37:{recordTypes"));
+ for(const f of ["renderVersion","fieldSchemaDigest"])assert.ok(m31.includes("D(\""+f+"\","),"workbench M31 field "+f);
 });
 test("negative: render-binding fields stay off document signing screens",()=>{
  const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
