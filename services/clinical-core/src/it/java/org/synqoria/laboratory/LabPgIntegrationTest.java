@@ -227,7 +227,8 @@ final class LabPgIntegrationTest {
   var sweeper = fx.ctx(tech);
   critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(86400 * 30L));
   assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1), "without a timer the clock never escalates");
-  assertTrue(attempt(sweeper, "UPDATE lab_critical_notifications SET status='ACKNOWLEDGED_BY_TIMEOUT', version=version+1, acknowledged_at=now() WHERE notification_id=?", UUID.fromString(n1)).startsWith("23514"), "there is no timeout status: direct SQL cannot close by time");
+  for (String notAStatus : new String[] {"CLOSED", "EXPIRED", "RESOLVED"}) assertTrue(attempt(sweeper, "UPDATE lab_critical_notifications SET status='" + notAStatus + "', version=version+1, acknowledged_at=now() WHERE notification_id=?", UUID.fromString(n1)).startsWith("23514"), "OPEN and ACKNOWLEDGED are the only statuses: direct SQL cannot close by time");
+  assertEquals("OPEN", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit1), "a refused close leaves the notification unacknowledged");
   assertEquals("not_recipient", refusal(() -> critical(tech).acknowledge(sweeper, UUID.randomUUID(), UUID.fromString(n1), true, null, Instant.now())), "only the addressed recipient before escalation");
   var cca = fx.ctx(clinician);
   assertEquals("read_back_required", refusal(() -> critical(clinician).acknowledge(cca, UUID.randomUUID(), UUID.fromString(n1), false, null, Instant.now())));

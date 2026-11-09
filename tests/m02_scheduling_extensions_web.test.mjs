@@ -15,7 +15,7 @@ test("M02 BFF allowlist covers availability, links, paging, facility zone and re
  // machine-to-machine and fail-closed governance routes are never reachable from a browser
  for(const r of ["roster/shifts","roster/shifts/"+id+"/revoke","appointments/"+id+"/override","appointments/"+id+"/reminders","patient_proofs","outbox","audit_events"])
   assert.ok(!policy.allowed("POST",r),"POST "+r);
- for(const r of ["patient_proofs/page","audit_events","outbox/page","resources/"+id+"/links","appointments/"+id+"/availability","recurrence-rules"])
+ for(const r of ["appointments/"+id,"patient_proofs/page","audit_events","outbox/page","resources/"+id+"/links","appointments/"+id+"/availability","recurrence-rules"])
   assert.ok(!policy.allowed("GET",r),"GET "+r);
 });
 
@@ -82,4 +82,11 @@ test("M02 round-2 workbench exposes waitlist fields, expire, block/unblock with 
    "reasonCode","code.test(form.blockReason)","/history","historyTitle","offer_expires_at","block_reason"])
   assert.ok(ui.includes(needle),needle);
  assert.ok(!ui.includes("scope")||!/cell[_A-Za-z]*:|facility[_A-Za-z]*:/.test(ui.slice(ui.indexOf("const run="))),"no scope fields sent by browser");
+});
+
+test("M02 Issue 338: workbench offers the IMAGING resource kind and an optional coded cancel/no-show reason, EN/FR",()=>{
+ assert.ok(ui.includes('"EQUIPMENT","IMAGING"'));
+ assert.match(ui,/closureReason:"Cancellation or no-show reason code/);
+ assert.match(ui,/closureReason:"Code du motif d.annulation ou d.absence/);
+ assert.ok(ui.includes("reasonCode:form.closureReason"));
 });

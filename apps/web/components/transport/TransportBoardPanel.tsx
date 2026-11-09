@@ -2,6 +2,8 @@
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {TransportActionsPanel} from "./TransportActionsPanel";
+import {codeLabel,useLabels,useT} from "../OpsLang";
+import type {Key} from "../../lib/ops-lang/i18n";
 
 /**
  * Read-only M25 dispatch board and trip timeline mounted on the EXISTING canonical screens (no new route):
@@ -12,17 +14,17 @@ import {TransportActionsPanel} from "./TransportActionsPanel";
 type Row=Record<string,string|number|boolean|null>;
 type Board={gpsProvider:string;trips:Row[];vehicles:Row[]};
 type Phase="loading"|"ready"|"denied"|"unavailable";
-const L={
- board:"Dispatch board · Tableau de répartition",trips:"Active trips · Courses en cours",vehicles:"Vehicle positions · Positions des véhicules",
- timeline:"Trip timeline · Chronologie de la course",none:"No active trips · Aucune course en cours",noEvents:"No recorded events · Aucun événement enregistré",
- denied:"You do not have permission to view this · Vous n'avez pas l'autorisation de voir ceci",
- unavailable:"Transport data is temporarily unavailable · Données de transport indisponibles",loading:"Loading… · Chargement…",
- refresh:"Refresh · Actualiser",gps:"GPS provider · Fournisseur GPS",
- gpsOff:"Not configured: positions only arrive from signed provider callbacks · Non configuré : les positions n'arrivent que par rappels signés",
- tripId:"Trip identifier · Identifiant de la course",show:"Show timeline · Afficher la chronologie",
- patientProofs:"Patient-transfer consent and receiving-facility acceptance are external proofs; handover is refused without them · Le consentement du patient et l'acceptation de l'établissement receveur sont des preuves externes ; le transfert est refusé sans elles"
+const L_K:Record<string,Key>={
+ board:"board.dispatchBoard",trips:"board.activeTrips",vehicles:"board.vehiclePositions",
+ timeline:"board.tripTimeline",none:"board.noActiveTrips",noEvents:"board.noRecordedEvents",
+ denied:"board.youDoNotHavePermission",
+ unavailable:"board.transportDataIsTemporarilyUnavailable",loading:"board.loading",
+ refresh:"board.refresh",gps:"board.gpsProvider",
+ gpsOff:"board.notConfiguredPositionsOnlyArrive",
+ tripId:"board.tripIdentifier",show:"board.showTimeline",
+ patientProofs:"board.patientTransferConsentAndReceiving"
 };
-const FRESH:Record<string,string>={CURRENT:"Current · Actuelle",STALE:"Stale · Périmée",NO_FIX:"No fix · Aucune position"};
+const FRESH_K:Record<string,Key>={CURRENT:"board.current",STALE:"board.stale",NO_FIX:"board.noFix"};
 const uuid=/^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}$/;
 const base="/api/operations/proxy/M25/transport/";
 async function get<T>(path:string):Promise<T>{
@@ -39,6 +41,7 @@ function when(value:unknown){
  return Number.isNaN(date.getTime())?"—":date.toISOString().replace("T"," ").slice(0,16)+" UTC";
 }
 function Gate({phase}:{phase:Phase}){
+ const {t}=useT();const L=useLabels(L_K);
  if(phase==="loading")return <p role="status">{L.loading}</p>;
  if(phase==="denied")return <p role="alert">{L.denied}</p>;
  if(phase==="unavailable")return <p role="alert">{L.unavailable}</p>;
@@ -58,6 +61,7 @@ function useRead<T>(path:string|null){
  return {phase,data,reload:useCallback(()=>setTick(n=>n+1),[])};
 }
 function BoardView(){
+ const {t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
  const {phase,data,reload}=useRead<Board>("board?limit=50&staleAfterMinutes=15");
  return <section className={styles.opsPanel} aria-labelledby="m25-board-h">
   <div className={styles.opsHeader}><h3 id="m25-board-h">{L.board}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
@@ -68,25 +72,26 @@ function BoardView(){
    {data.trips.length===0?<p>{L.none}</p>:
     <div className={styles.opsTableWrap} role="region" aria-label={L.trips} tabIndex={0}>
      <table className={styles.opsTable}>
-      <thead><tr><th scope="col">Trip · Course</th><th scope="col">State · État</th><th scope="col">Priority · Priorité</th><th scope="col">Route · Trajet</th><th scope="col">Driver response · Réponse</th><th scope="col">Kind · Nature</th></tr></thead>
+      <thead><tr><th scope="col">{t("board.trip")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.priority")}</th><th scope="col">{t("board.route")}</th><th scope="col">{t("board.driverResponse")}</th><th scope="col">{t("board.kind")}</th></tr></thead>
       <tbody>{data.trips.map(r=><tr key={text(r.trip_id)}>
-       <td>{text(r.title)}<br/><small>{text(r.trip_id)}</small></td><td>{text(r.status).replaceAll("_"," ")}</td><td>{text(r.priority)}</td>
+       <td>{text(r.title)}<br/><small>{text(r.trip_id)}</small></td><td>{codeLabel(t,text(r.status))}</td><td>{text(r.priority)}</td>
        <td>{text(r.origin_ref)} → {text(r.destination_ref)}</td><td>{text(r.driver_response)}</td><td>{text(r.transfer_kind)}</td></tr>)}</tbody>
      </table></div>}
    <h4>{L.vehicles}</h4>
    <div className={styles.opsTableWrap} role="region" aria-label={L.vehicles} tabIndex={0}>
     <table className={styles.opsTable}>
-     <thead><tr><th scope="col">Vehicle · Véhicule</th><th scope="col">State · État</th><th scope="col">Position · Position</th><th scope="col">Fix time · Heure</th><th scope="col">Freshness · Fraîcheur</th><th scope="col">On trip · En course</th></tr></thead>
+     <thead><tr><th scope="col">{t("board.vehicle")}</th><th scope="col">{t("board.state")}</th><th scope="col">{t("board.position")}</th><th scope="col">{t("board.fixTime")}</th><th scope="col">{t("board.freshness")}</th><th scope="col">{t("board.onTrip")}</th></tr></thead>
      <tbody>{data.vehicles.map(r=><tr key={text(r.vehicle_id)}>
-      <td>{text(r.plate)}</td><td>{text(r.vehicle_status).replaceAll("_"," ")}</td>
+      <td>{text(r.plate)}</td><td>{codeLabel(t,text(r.vehicle_status))}</td>
       <td>{r.freshness==="NO_FIX"?"—":text(r.latitude)+", "+text(r.longitude)}</td>
       <td>{r.freshness==="NO_FIX"?"—":when(r.recorded_at)}</td>
-      <td>{FRESH[text(r.freshness)]||text(r.freshness)}</td><td>{r.on_trip?"Yes · Oui":"No · Non"}</td></tr>)}</tbody>
+      <td>{FRESH[text(r.freshness)]||text(r.freshness)}</td><td>{r.on_trip?t("board.yes"):t("board.no")}</td></tr>)}</tbody>
     </table></div>
   </>}
  </section>;
 }
 function TimelineView(){
+ const {t}=useT();const L=useLabels(L_K);
  const [input,setInput]=useState("");
  const [trip,setTrip]=useState<string|null>(null);
  const {phase,data,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
@@ -103,8 +108,8 @@ function TimelineView(){
   {trip!==null&&phase==="ready"&&data&&(data.length===0?<p>{L.noEvents}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.timeline} tabIndex={0}>
     <table className={styles.opsTable}>
-     <thead><tr><th scope="col">Time · Heure</th><th scope="col">Source · Source</th><th scope="col">Event · Événement</th><th scope="col">Detail · Détail</th><th scope="col">Actor · Acteur</th></tr></thead>
-     <tbody>{data.map((r,i)=><tr key={i}><td>{when(r.at)}</td><td>{text(r.source).replaceAll("_"," ")}</td><td>{text(r.kind).replaceAll("_"," ")}</td><td>{text(r.detail).replaceAll("_"," ")}</td><td><small>{text(r.actor_id)}</small></td></tr>)}</tbody>
+     <thead><tr><th scope="col">{t("board.time")}</th><th scope="col">{t("board.source")}</th><th scope="col">{t("board.event")}</th><th scope="col">{t("board.detail")}</th><th scope="col">{t("board.actor")}</th></tr></thead>
+     <tbody>{data.map((r,i)=><tr key={i}><td>{when(r.at)}</td><td>{codeLabel(t,text(r.source))}</td><td>{codeLabel(t,text(r.kind))}</td><td>{text(r.detail).replaceAll("_"," ")}</td><td><small>{text(r.actor_id)}</small></td></tr>)}</tbody>
     </table></div>)}
  </section>;
 }
