@@ -26,7 +26,7 @@ const POST_ROUTES:RegExp[]=[
  new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
  new RegExp("^results/submissions$"),
  new RegExp("^results/"+U+"/(supersede|verifications|amendments)$"),
- new RegExp("^critical/"+U+"/(attempts|acknowledge|timeout)$"),
+ new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
  new RegExp("^critical/sweep$"),
  new RegExp("^reports/"+U+"/amendments$"),
 ];

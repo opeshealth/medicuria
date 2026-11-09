@@ -40,6 +40,7 @@ test("the laboratory BFF allows exactly the documented routes", () => {
  for (const r of ["delete/"+ID,"orders/"+ID+"/purge","orders/not-a-uuid","config/test","config/TEST/extra","results/"+ID+"/verifications/x","../orders","orders//accept","critical/"+ID+"/sweep","specimens/"+ID]) {
   assert.ok(!lab.policy("POST",r)&&!lab.policy("GET",r), r);
  }
+ assert.ok(!lab.policy("POST","critical/"+ID+"/timeout")&&!lab.policy("GET","critical/"+ID+"/timeout"),"no route closes a critical result by time");
  assert.ok(!lab.policy("GET","orders/"+ID+"/accept")&&!lab.policy("POST","worklist")&&!lab.policy("POST","orders/"+ID+"/results"));
  assert.ok(lab.validSegments(["orders",ID,"accept"])&&!lab.validSegments([])&&!lab.validSegments(["..",ID])&&!lab.validSegments(["a","b","c","d","e"])&&!lab.validSegments(["a b"]));
  assert.equal(lab.scopedQuery("GET",new URLSearchParams("x=1")),null);

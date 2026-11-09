@@ -208,7 +208,7 @@ final class LabPgIntegrationTest {
  }
 
  // ------------------------------------------------------------------ slice 4: critical results (H05)
- @Test void criticalResultNotificationEscalationAndTimeoutAreConfigurationGoverned() throws Exception {
+ @Test void criticalResultNotificationAndEscalationTimerAreConfigurationGoverned() throws Exception {
   ready();
   setUpTest("SYN-T1");
   fx.configure(maker, checker, "CRITICAL_LIMIT", LabFixture.interval("SYN-T1", "SYN-A1", "SYN-U", "2.0", "9.0"));
