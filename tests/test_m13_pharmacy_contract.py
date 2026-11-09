@@ -75,9 +75,11 @@ class SafetyGuards(unittest.TestCase):
 
     def test_production_wiring_of_the_m08_port_is_the_refusal(self):
         platform = (SVC / "src/main/java/org/synqoria/pharmacy/Platform.java").read_text(encoding="utf-8")
-        self.assertIn("new ReleaseAuthority.Unavailable()", platform)
-        implementers = [p.name for p in (SVC / "src/main").rglob("*.java") if "implements ReleaseAuthority" in p.read_text(encoding="utf-8")]
-        self.assertEqual(implementers, ["ReleaseAuthority.java"], "no production implementation may appear before the M08 contract exists")
+        adapter = (SVC / "src/main/java/org/synqoria/pharmacy/HttpReleaseAuthority.java").read_text(encoding="utf-8")
+        self.assertIn("HttpReleaseAuthority.select(System::getenv", platform, "the port is chosen only by configuration")
+        self.assertRegex(adapter, r"if\(config\.isEmpty\(\)\)return new ReleaseAuthority\.Unavailable\(\);", "with no configuration the wiring refuses")
+        implementers = sorted(p.name for p in (SVC / "src/main").rglob("*.java") if "implements ReleaseAuthority" in p.read_text(encoding="utf-8"))
+        self.assertEqual(implementers, ["HttpReleaseAuthority.java", "ReleaseAuthority.java"], "the configured M08 adapter and the refusing default are the only implementations")
 
     def test_gate_filter_is_ordered_before_security(self):
         self.assertIn("Ordered.HIGHEST_PRECEDENCE", MAIN)

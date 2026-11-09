@@ -1428,6 +1428,12 @@
          },
          "unit": {
           "type": "string"
+         },
+         "unitCode": {
+          "type": "string"
+         },
+         "unitSystem": {
+          "type": "string"
          }
         },
         "required": [
@@ -1437,6 +1443,8 @@
          "productCode",
          "quantity",
          "unit",
+         "unitSystem",
+         "unitCode",
          "priority",
          "status",
          "sourceEventId"
