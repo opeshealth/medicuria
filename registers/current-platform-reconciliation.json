@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:34:01+00:00",
-  "mainShaInspected": "15fda7fc97dbc2db110d1c159337bf6e485b5ed5",
+  "generatedAtUtc": "2026-11-09T02:38:12+00:00",
+  "mainShaInspected": "09fbad69983c4a45ec421cd9f1d128acb09e7185",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 27
+    "openPrs": 26
   },
   "activeWork": {
     "claude": {
@@ -423,14 +423,6 @@
       "title": "Deploy: Dockerfiles and synthetic compose stack",
       "head": "004377bb4448efef92c72b4bbf5dff5ccba94836",
       "branch": "work/deploy-synthetic-compose-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 385,
-      "title": "fix(M25): operations-core fails to start (TransportService constructor)",
-      "head": "d6715104bb992585df52c782efb834e0cf7cc53f",
-      "branch": "fix/transport-service-ctor-2026-11-09",
       "base": "main",
       "draft": false
     },
