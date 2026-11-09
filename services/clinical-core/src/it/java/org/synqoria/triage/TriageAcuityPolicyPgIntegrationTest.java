@@ -108,7 +108,7 @@ final class TriageAcuityPolicyPgIntegrationTest {
   UUID patient=UUID.randomUUID(),caseId=UUID.randomUUID();
   var clin=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),CLIN,Set.of(patient));
   var port=new TriageJdbcPersistence(runtimeSource(),KEYS);
-  var coordinator=new TriageCommandCoordinator(port);
+  var coordinator=new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL);
   var enforcing=new TriageAuthenticatedCommandGateway(coordinator,s);
   var scope=new TriagePersistencePort.Scope(tenant,fac,patient,caseId);
   java.util.function.Function<Integer,TriageCommand> cmd=rev->new TriageCommand(UUID.randomUUID(),clin.actorId(),rev==0?Instant.now():Instant.now().plusSeconds(5),rev,"Reviewed rationale");

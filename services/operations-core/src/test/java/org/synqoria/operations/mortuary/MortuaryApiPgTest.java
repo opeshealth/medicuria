@@ -162,4 +162,48 @@ final class MortuaryApiPgTest {
   admin().update("UPDATE synqoria_operations.mortuary_authority_evidence SET revoked_at=clock_timestamp() WHERE decedent_ref=? AND proof_kind='DEATH_CONFIRMED'",subject);
   mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.deathProofCurrent").value(false)).andExpect(jsonPath("$.identityProofCurrent").value(true));
  }
+ @Test void releaseRecordSummaryAndTheUnconfiguredM01GateOverHttp()throws Exception{
+  pgOnly();
+  UUID officer2=UUID.randomUUID();
+  roster(intake,fac,"m27:intake");roster(receiver,fac,"m27:custody_receive");
+  roster(officer2,fac,"m27:read","m27:identify","m27:store");roster(reviewer,fac,"m27:read","m27:review");
+  roster(reviewer,otherFac,"m27:read","m27:review");
+  var mvc=mvc();UUID subject=UUID.randomUUID();
+  String base="/api/v1/operations/M27/cases";
+  evidence(subject,null,"RECEIVE",0,"DEATH_CONFIRMED","DEATH-HTTP-M27",null,null);
+  evidence(subject,null,"RECEIVE",0,"IDENTITY_ATTESTED","INCOMING-HTTP-M27",null,null);
+  evidence(subject,null,"RECEIVE",0,"INTAKE_AUTHORIZED","INTAKE-AUTH-HTTP",null,null);
+  evidence(subject,null,"RECEIVE",0,"BELONGINGS_SEALED","BELONG-SEAL-HTTP",null,null);
+  as(intake,fac,1,"m27:intake");
+  String created=mvc.perform(post(base).contentType("application/json").content(json(intakeBody(subject,UUID.randomUUID())))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  String caseId=field(created,"caseId");
+  evidence(subject,UUID.fromString(caseId),"IDENTIFY",1,"IDENTITY_VERIFIED","ID-HTTP",null,null);
+  as(officer2,fac,1,"m27:read","m27:identify","m27:store");
+  mvc.perform(post(base+"/"+caseId+"/actions").contentType("application/json").content(json(actionBody("IDENTIFY",1,"ID-HTTP",UUID.randomUUID())))).andExpect(status().isOk());
+  evidence(subject,UUID.fromString(caseId),"STORE",2,"STORAGE_SAFE","SAFE-HTTP","BAY-HTTP-"+caseId.substring(0,8),null);
+  var store=actionBody("STORE",2,"SAFE-HTTP",UUID.randomUUID());store.put("storageCode","BAY-HTTP-"+caseId.substring(0,8));store.put("receivingStaffId",receiver);store.put("sealRef","SEAL-HTTP");store.put("conditionCode","SEALED_OK");
+  mvc.perform(post(base+"/"+caseId+"/actions").contentType("application/json").content(json(store))).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("STORED"));
+
+  // release-critical step with no M01 gate configured: refused, 503, nothing written
+  evidence(subject,UUID.fromString(caseId),"REVIEW_RELEASE",3,"LEGAL_RELEASE","AUTH-HTTP",null,"RCPT-HTTP");
+  evidence(subject,UUID.fromString(caseId),"REVIEW_RELEASE",3,"RECIPIENT_VERIFIED","RCPT-HTTP",null,"RCPT-HTTP");
+  as(reviewer,fac,1,"m27:read","m27:review");
+  var review=actionBody("REVIEW_RELEASE",3,null,UUID.randomUUID());review.put("authorityRef","AUTH-HTTP");review.put("recipientRef","RCPT-HTTP");
+  mvc.perform(post(base+"/"+caseId+"/actions").contentType("application/json").content(json(review))).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("patient_identity_gate_not_configured"));
+  mvc.perform(get(base+"/"+caseId)).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("STORED"));
+
+  // P17 record: SAMPLE_ONLY, review permission, facility scoped
+  var rec=mvc.perform(get(base+"/"+caseId+"/release-record")).andExpect(status().isOk()).andExpect(jsonPath("$.printId").value("P17"))
+   .andExpect(jsonPath("$.documentStatus").value("SAMPLE_ONLY")).andExpect(jsonPath("$.issuable").value(false)).andExpect(jsonPath("$.signatureStatus").value("UNVERIFIED"))
+   .andReturn().getResponse().getContentAsString();
+  assertFalse(rec.contains("DEATH-HTTP-M27"),"the death record reference is not part of the record (custody evidence refs are, exactly as in the custody read)");
+  mvc.perform(get(base+"/reports/summary")).andExpect(status().isOk()).andExpect(jsonPath("$.totalCases").value(1)).andExpect(jsonPath("$.byState.STORED").value(1));
+  as(officer2,fac,1,"m27:read","m27:identify","m27:store");
+  mvc.perform(get(base+"/"+caseId+"/release-record")).andExpect(status().isForbidden());
+  mvc.perform(get(base+"/reports/summary")).andExpect(status().isForbidden());
+  as(reviewer,otherFac,1,"m27:read","m27:review");
+  mvc.perform(get(base+"/"+caseId+"/release-record")).andExpect(status().isNotFound());
+  mvc.perform(get(base+"/reports/summary")).andExpect(status().isOk()).andExpect(jsonPath("$.totalCases").value(0));
+  mvc.perform(post(base+"/"+caseId+"/release-record")).andExpect(status().is4xxClientError());
+ }
 }

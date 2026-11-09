@@ -41,8 +41,9 @@ final class MortuaryStorePgIntegrationTest {
  }
  private MortuaryStore store(){
   var ds=runtime();
+  // Release-critical transitions require an M01 verdict; these legacy tests assume a VERIFIED identity (the gate itself is tested in MortuaryReleaseGatePgTest).
   return new MortuaryStore(new JdbcTemplate(ds),new DataSourceTransactionManager(ds),
-   JsonMapper.builder().build(),"synqoria_operations_runtime");
+   JsonMapper.builder().build(),"synqoria_operations_runtime",ref->PatientIdentityGate.Verdict.VERIFIED);
  }
  private OperationWorkflow.Actor who(UUID id,String...permissions){
   return new OperationWorkflow.Actor(id,CELL,FAC,Set.of(permissions));
@@ -407,7 +408,7 @@ final class MortuaryStorePgIntegrationTest {
    "shift_from,shift_until,valid_until,approved_by,source_ref) "+
    "VALUES(?,?,?,1,ARRAY['m27:custody_receive']::text[],true,"+
    "clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 hour',"+
-   "clock_timestamp()+interval '2 hours',?,'independent-roster-ci')",
+   "clock_timestamp()+interval '2 hours',?,'independent-roster-ci') ON CONFLICT(cell_id,facility_id,actor_id) DO NOTHING",
    CELL,FAC,otherReceiver,AUTHORITY);
   String bay="BOUND-BAY-"+c.caseId().toString().substring(0,8);
   evidence(c.decedentRef(),c.caseId(),"STORE",c.version(),"STORAGE_SAFE",

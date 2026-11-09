@@ -1,7 +1,8 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
-import {OpsLangSwitch,Tx,useOpsLang} from "./OpsLang";
+import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./OpsLang";
+import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
 // ===== import slot M21 begin =====
@@ -41,7 +42,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("requestedByRef","Requester reference"),D("adjustmentReason","Count adjustment reason"),D("description","Details")]},
  M23:{recordTypes:["ASSET","WORK_ORDER","FACILITY_REQUEST"],fields:[
   D("title","Asset / work order","text",true),D("serial","Serial number"),D("manufacturer","Manufacturer"),
-  D("model","Equipment model"),D("serviceRef","Service identifier"),D("locationRef","Facility location"),
+  D("model","Equipment model"),D("severity","Work order severity (LOW, MEDIUM, HIGH, CRITICAL)"),D("supplierName","Supplier"),D("installedOn","Installation date (YYYY-MM-DD)"),D("warrantyExpiresOn","Warranty expiry (YYYY-MM-DD)"),D("serviceRef","Service identifier"),D("locationRef","Facility location"),
   D("safetyClass","Biomedical safety class"),D("assetRef","Asset UUID"),D("technicianRef","Assigned technician (workforce member UUID on shift)"),
   D("workOrderRef","Work order reference"),D("inspectionRef","Independent inspection"),D("conditionCode","Condition"),
   D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes"),
@@ -83,6 +84,7 @@ const SCREENS:Record<string,string>={
  M37:"Notifications, communication and escalation"
 };
 const endpoint="/api/operations/proxy/";
+const RESP_INVALID="Response unavailable or invalid.";
 function csrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
@@ -96,7 +98,7 @@ async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise
   ...(init?.method?{body:JSON.stringify(init.body)}:{})
  });
  let value:unknown;
- try{value=await res.json();}catch{throw new Error("Response unavailable or invalid.");}
+ try{value=await res.json();}catch{throw new Error(RESP_INVALID);}
  if(!res.ok){
   const code=value&&typeof value==="object"&&"error" in value?
    String((value as {error:unknown}).error):"operations_unavailable";
@@ -105,26 +107,26 @@ async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise
  }
  return value as T;
 }
-function readForm(values:Record<string,string>,fields:Field[]){
+function readForm(values:Record<string,string>,fields:Field[],t:TFn){
  const typed:Record<string,string|number>={};
  for(const {key,kind} of fields){
   const value=(values[key]||"").trim();
   if(!value)continue;
   if(kind==="number"){
    const num=Number(value);
-   if(!Number.isSafeInteger(num)||num<0)throw Error("Invalid quantity or amount: "+key);
+   if(!Number.isSafeInteger(num)||num<0)throw Error(t("wb.invalidAmount",{field:key}));
    typed[key]=num;
   }else if(kind==="datetime"){
    const date=new Date(value);
-   if(Number.isNaN(date.getTime()))throw Error("Invalid date: "+key);
+   if(Number.isNaN(date.getTime()))throw Error(t("wb.invalidDate",{field:key}));
    typed[key]=date.toISOString();
   }else typed[key]=value;
  }
  return typed;
 }
-function friendly(error:unknown){
- if(error instanceof Error)return m22RefusalMessage(error.message)||error.message.replaceAll("_"," ");
- return "Request failed";
+function friendly(error:unknown,t:TFn,lang:Lang){
+ if(error instanceof Error)return error.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(error.message,lang)||error.message.replaceAll("_"," "));
+ return t("common.requestFailed");
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string};
 export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputGroups}:Props){
@@ -138,6 +140,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   "M23-S01","M23-S03","M25-S01","M25-S02","M29-S02","M31-S02","M31-S04",
   "M37-S01","M37-S03"]).has(screenId);
  const {lang,change:changeLang}=useOpsLang();
+ const t:TFn=(k,vars)=>lookup(lang,k,vars).text;
+ const fieldLabel=(f:Field)=>t(("wbf."+moduleId+"."+f.key) as Key);
  const [moduleSpec,setSpec]=useState<Module|null>(null);
  const [items,setItems]=useState<Item[]>([]);
  const [selected,setSelected]=useState<Item|null>(null);
@@ -170,7 +174,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
    })
    .catch(err=>{if(!current)return;
     setState((err as {status?:number}).status===401?"signin":"unavailable");
-    setNotice(friendly(err));
+    setNotice(friendly(err,t,lang));
    });
   return ()=>{current=false;};
  },[moduleId,moduleRoute]);
@@ -188,7 +192,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   setBusy(true);setNotice("");
   try{await operation();await refresh();setChangeValues({});setNewValues({});
    setNotice(success);
-  }catch(err){setNotice("Request not completed: "+friendly(err));}
+  }catch(err){setNotice(t("wb.notCompleted",{detail:friendly(err,t,lang)}));}
   finally{setBusy(false);}
  };
  function open(item:Item){
@@ -203,11 +207,11 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   const path=moduleRoute+"/"+item.id;
   call<DomainDetails>(path+"/details")
    .then(data=>{if(current)setDetails(data);})
-   .catch(error=>{if(current){setDetails(null);setNotice("Operational details unavailable: "+friendly(error));}});
+   .catch(error=>{if(current){setDetails(null);setNotice(t("wb.detailsUnavailable",{detail:friendly(error,t,lang)}));}});
   if(moduleId==="M22"&&item.recordType==="STOCK_ITEM"){
    call<Balance[]>(path+"/balances")
     .then(data=>{if(current)setBalances(data);})
-    .catch(error=>{if(current){setBalances([]);setNotice("Stock balances unavailable: "+friendly(error));}});
+    .catch(error=>{if(current){setBalances([]);setNotice(t("wb.balancesUnavailable",{detail:friendly(error,t,lang)}));}});
   }
   return ()=>{current=false;};
  },[selected?.id,selected?.version,state,moduleId,moduleRoute]);
@@ -215,27 +219,27 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   const id=prefix+"-"+moduleId+"-"+field.key;
   if(field.key==="stockClass"){
    return <label className={styles.opsField} htmlFor={id} key={field.key}>
-    <span>{field.label}{prefix==="create"&&recordType==="STOCK_ITEM"?" *":""}</span>
+    <span>{fieldLabel(field)}{prefix==="create"&&recordType==="STOCK_ITEM"?" *":""}</span>
     <select id={id} name={field.key} value={value} required={prefix==="create"&&recordType==="STOCK_ITEM"}
      aria-describedby={id+"-hint"} onChange={e=>handler(field.key,e.target.value)}>
-     <option value="">{lang==="fr"?<>Choisir une classe</>:"Select a class / Choisir une classe"}</option>
-     {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{c.en} / {c.fr}</option>)}
+     <option value="">{t("wb.selectClass")}</option>
+     {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{lang==="fr"?c.fr:c.en}</option>)}
     </select>
-    <small id={id+"-hint"} className={styles.caption}>{lang==="fr"?<span lang="fr">Magasins non médicaux uniquement.</span>:"Non-medication stores only. / Magasins non médicaux uniquement."}</small>
+    <small id={id+"-hint"} className={styles.caption}><Tx lang={lang} k="wb.stockHint"/></small>
    </label>;
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
-   <span>{field.label}</span>
+   <span>{fieldLabel(field)}</span>
    <input id={id} name={field.key} type={field.kind==="number"?"number":
     field.kind==="datetime"?"datetime-local":field.kind==="email"?"email":"text"}
     min={field.kind==="number"?"0":undefined}
     step={field.kind==="number"?"1":undefined}
     value={value} onChange={e=>handler(field.key,e.target.value)}
     maxLength={field.kind==="number"?undefined:2048} autoComplete="off"
-    placeholder={field.kind==="text"?"Enter "+field.label.toLowerCase():undefined}/>
+    placeholder={field.kind==="text"?t("wb.enter",{label:fieldLabel(field).toLowerCase()}):undefined}/>
   </label>;
  };
- return <main className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang="en">
+ return <OpsLangProvider lang={lang}><main className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang={lang}>
   <div className={styles.opsHeader}>
    <div>
     <p className={styles.eyebrow}>{moduleId} · {screenId}</p>
@@ -247,69 +251,68 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      <h1 id="workbench-heading">{name}</h1>
      <p lang="fr" className={styles.fr}>{nameFr}</p>
     </>}
-    <p className={styles.caption}>Canonical action: {action}. Required information: {inputGroups}.</p>
-    <p className={styles.caption}>Workflow gate: {flow.safety.replaceAll("_"," ")}. Server-side role and independent evidence controls apply.</p>
+    <p className={styles.caption}>{t("wb.canonical",{action,groups:inputGroups})}</p>
+    <p className={styles.caption}>{t("wb.workflowGate",{gate:codeLabel(t,flow.safety,"gate.")})}</p>
    </div>
    <div className={styles.opsToolbar}>
     <button type="button" onClick={()=>refresh().catch(err=>{
      setState((err as {status?:number}).status===401?"signin":"unavailable");
-     setNotice(friendly(err));
-    })} disabled={busy}>Refresh</button>
+     setNotice(friendly(err,t,lang));
+    })} disabled={busy}>{t("common.refresh")}</button>
     <button type="button" onClick={()=>execute(async()=>{
      await call("catalog");
      const res=await fetch("/api/operations/auth/logout",{method:"POST",
       credentials:"same-origin",headers:{"x-synq-ops-csrf":csrf()}});
      if(!res.ok)throw Error("logout_failed");
      setItems([]);setSelected(null);setState("signin");
-    },"Signed out")} disabled={busy||state!=="authorized"}>Sign out</button>
+    },t("wb.signedOut"))} disabled={busy||state!=="authorized"}>{t("wb.signOut")}</button>
    </div>
   </div>
   {notice&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
-  {state==="loading"&&<p role="status">Loading authorized hospital records…</p>}
+  {state==="loading"&&<p role="status">{t("wb.loading")}</p>}
   {state==="signin"&&<div className={styles.opsGate}>
-   <h3>Verified staff sign-in required</h3>
-   <p>Use your authorized hospital identity. No patient or facility information is displayed before approval.</p>
-   <a href="/api/operations/auth/start" className={styles.opsLink}>Sign in with hospital identity</a>
+   <h3>{t("wb.signinRequired")}</h3>
+   <p>{t("wb.signinNote")}</p>
+   <a href="/api/operations/auth/start" className={styles.opsLink}>{t("wb.signinLink")}</a>
   </div>}
   {state==="unavailable"&&<div className={styles.opsGate} role="status">
-   <h3>Hospital operations temporarily unavailable</h3>
-   <p>This workspace requires an HTTPS identity provider, a protected facility API, a trusted workforce roster,
-    and an approved staff shift. Operations remain blocked if any requirement is missing.</p>
+   <h3>{t("wb.unavailableTitle")}</h3>
+   <p>{t("wb.unavailableNote")}</p>
   </div>}
   {state==="authorized"&&<>
    <div className={canCreate?styles.opsColumns:styles.opsSingle}>
-    <section className={styles.opsPanel} aria-label="Records">
-     <h3>{lang==="fr"?<span lang="fr">Dossiers</span>:<><Tx lang={lang} k="wb.records"/> · <span lang="fr">Dossiers</span></>}</h3>
-     <p className={styles.caption}>{viewItems.length} scoped records of the screen-specific record types (up to 50 shown)</p>
-     {viewItems.length===0?<p>No authorized records are available for this workstation.</p>:
+    <section className={styles.opsPanel} aria-label={t("wb.records")}>
+     <h3><Tx lang={lang} k="wb.records"/></h3>
+     <p className={styles.caption}>{t("wb.scopedRecords",{n:viewItems.length})}</p>
+     {viewItems.length===0?<p>{t("wb.noRecords")}</p>:
       <ul className={styles.opsRecords}>{viewItems.map(item=><li key={item.id}>
        <button type="button" onClick={()=>open(item)} className={styles.opsRecord}
         aria-pressed={selected?.id===item.id}>
         <strong>{String(item.fields.title||item.recordType)}</strong>
-        <small>{item.recordType} · {item.status} · v{item.version}</small>
+        <small>{codeLabel(t,item.recordType)} · {codeLabel(t,item.status)} · v{item.version}</small>
        </button>
       </li>)}</ul>}
     </section>
     {canCreate&&<section className={styles.opsPanel} aria-labelledby="create-record-heading">
-     <h3 id="create-record-heading">Create authorized record</h3>
-     <p className={styles.caption}>Complete the relevant fields. Approvals and external evidence cannot be self-attested.</p>
-     <label className={styles.opsField}>Record type
+     <h3 id="create-record-heading">{t("wb.createTitle")}</h3>
+     <p className={styles.caption}>{t("wb.createNote")}</p>
+     <label className={styles.opsField}>{t("wb.recordType")}
       <select value={recordType} onChange={e=>setRecordType(e.target.value)}>
-       {allowedTypes.map(t=><option key={t} value={t}>{t}</option>)}
+       {allowedTypes.map(rt=><option key={rt} value={rt}>{codeLabel(t,rt)}</option>)}
       </select>
      </label>
      <form onSubmit={e=>{e.preventDefault();execute(async()=>{
-      const parsed=readForm(newValues,fields);
+      const parsed=readForm(newValues,fields,t);
       const created=await call<Item>(moduleRoute,{method:"POST",body:{
        recordType,fields:parsed,commandId:crypto.randomUUID()}});
       setSelected(created);
-     },"Record created. Audit and outbox transaction recorded.");}}>
+     },t("wb.created"));}}>
       <div className={styles.opsFields}>
        {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}
       </div>
       <button type="submit" disabled={busy||!newValues.title?.trim()||(moduleId==="M22"&&recordType==="STOCK_ITEM"&&!newValues.stockClass)} className={styles.opsPrimary}>
-       {busy?"Processing…":"Create record"}
+       {busy?t("wb.processing"):t("wb.createRecord")}
       </button>
      </form>
     </section>}
@@ -317,18 +320,18 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
    {selected&&<section className={styles.opsPanel} aria-labelledby="record-detail-heading">
     <div className={styles.opsHeader}>
      <div><h3 id="record-detail-heading">{String(selected.fields.title||selected.recordType)}</h3>
-      <p className={styles.caption}>{selected.id} · {selected.status} · version {selected.version}</p></div>
-     <button type="button" onClick={()=>setSelected(null)}>Close detail</button>
+      <p className={styles.caption}>{selected.id} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
+     <button type="button" onClick={()=>setSelected(null)}>{t("wb.closeDetail")}</button>
     </div>
     <dl className={styles.opsDetails}>
-     {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>)}
+     {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):key;})()}</dt><dd>{String(value)}</dd></div>)}
     </dl>
-    <h4>Authoritative domain records and history</h4>
-    {!details||details.itemId!==selected.id?<p className={styles.caption}>Loading authorized details…</p>:
-     details.rows.length===0?<p className={styles.caption}>No supplementary domain projection has been recorded for this item type.</p>:
-      <div className={styles.opsTableWrap} role="region" aria-label="Domain-specific operational details">
+    <h4>{t("wb.domainTitle")}</h4>
+    {!details||details.itemId!==selected.id?<p className={styles.caption}>{t("wb.loadingDetails")}</p>:
+     details.rows.length===0?<p className={styles.caption}>{t("wb.noProjection")}</p>:
+      <div className={styles.opsTableWrap} role="region" aria-label={t("wb.domainRegion")}>
        <table className={styles.opsTable}>
-        <thead><tr><th>Field</th>{details.rows.map((_,i)=><th key={i}>Record {i+1}</th>)}</tr></thead>
+        <thead><tr><th>{t("wb.field")}</th>{details.rows.map((_,i)=><th key={i}>{t("wb.recordN",{n:i+1})}</th>)}</tr></thead>
         <tbody>{Object.keys(details.rows[0]).map(key=><tr key={key}>
          <th scope="row">{key.replaceAll("_"," ")}</th>
          {details.rows.map((row,i)=><td key={i}>{row[key]===null?"—":String(row[key])}</td>)}
@@ -343,8 +346,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     {moduleId==="M21"&&selected.recordType==="SUPPLIER"&&<SupplierDocumentsPanel call={call} supplierId={selected.id} screenId={screenId}/>}
     {moduleId==="M23"&&<M23DetailScreens screenId={screenId} item={selected} steps={actions}
      call={call} onChanged={()=>{refresh().catch(()=>undefined);}}/>}
-    <h4>Update details for the next authorized action</h4>
-    <p className={styles.caption}>Provide additional evidence references or values; unchanged fields are preserved.</p>
+    <h4>{t("wb.updateTitle")}</h4>
+    <p className={styles.caption}>{t("wb.updateNote")}</p>
     <div className={styles.opsFields}>
      {fields.filter(f=>(f.key!=="title"||selected.status.endsWith("DRAFT"))&&f.key!=="stockClass")
       .map(f=>printField(f,changeValues[f.key]||"",(k,v)=>setField(k,v,true),"change"))}
@@ -354,28 +357,28 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      const shown=actions.filter(a=>!hidden.includes(a.action));
      if(hidden.length>0&&shown.length===0)return null;
      return <>
-    <h4>Available lifecycle transitions</h4>
-    {shown.length===0?<p>No further transition is defined for this record state.</p>:
+    <h4>{t("wb.transitionsTitle")}</h4>
+    {shown.length===0?<p>{t("wb.noTransition")}</p>:
      <div className={styles.opsActions}>
       {shown.map(step=><div className={styles.opsAction} key={step.action}>
        <button type="button" disabled={busy} onClick={()=>execute(async()=>{
-        const fields=readForm(changeValues,fieldsForScreen);
+        const fields=readForm(changeValues,fieldsForScreen,t);
         const updated=await call<Item>(moduleRoute+"/"+selected.id+"/transitions",{
          method:"POST",body:{action:step.action,expectedVersion:selected.version,
           commandId:crypto.randomUUID(),fields}});
         setSelected(updated);
-       },step.action+" recorded. Transactional state updated.")}>{step.action.replaceAll("_"," ")}</button>
-       <small>{step.to}{step.makerChecker?" · independent reviewer":""}
-        {step.evidence?" · verified "+step.evidence:""}</small>
+       },t("wb.actionRecorded",{action:codeLabel(t,step.action)}))}>{codeLabel(t,step.action)}</button>
+       <small>{codeLabel(t,step.to)}{step.makerChecker?" · "+t("wb.independentReviewer"):""}
+        {step.evidence?" · "+t("wb.verified",{evidence:step.evidence}):""}</small>
       </div>)}
      </div>}
      </>;})()}
     {moduleId==="M22"&&selected.recordType==="STOCK_ITEM"&&allowedMovements.length>0&&
-     <section className={styles.opsStock} aria-label="Inventory movements">
-      <h4>Lot/bin stock ledger</h4>
-      {balances.length===0?<p>No stock balance recorded yet.</p>:
+     <section className={styles.opsStock} aria-label={t("wb.inventoryRegion")}>
+      <h4>{t("wb.ledger")}</h4>
+      {balances.length===0?<p>{t("wb.noBalance")}</p>:
        <div className={styles.opsTableWrap}><table className={styles.opsTable}><thead><tr>
-        <th>Lot</th><th>Bin</th><th>On hand</th><th>Reserved</th><th>Available</th></tr></thead>
+        <th>{t("wb.lot")}</th><th>{t("wb.bin")}</th><th>{t("wb.onHand")}</th><th>{t("wb.reserved")}</th><th>{t("wb.available")}</th></tr></thead>
         <tbody>{balances.map(b=><tr key={b.lot+"/"+b.bin}><td>{b.lot}</td><td>{b.bin}</td>
          <td>{b.onHand}</td><td>{b.reserved}</td><td>{b.available}</td></tr>)}</tbody></table></div>}
       <form onSubmit={e=>{e.preventDefault();execute(async()=>{
@@ -385,34 +388,31 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
          quantity:Number(stockValues.quantity),referenceCode:stockValues.referenceCode,
          expectedVersion:selected.version,commandId:crypto.randomUUID()}});
        setBalances(old=>[...old.filter(b=>!(b.lot===result.lot&&b.bin===result.bin)),result]);
-      },"Stock movement recorded atomically.");}}>
+      },t("wb.movementRecorded"));}}>
        <div className={styles.opsFields}>
-        <label className={styles.opsField}>Movement
+        <label className={styles.opsField}>{t("wb.movement")}
          <select value={movement} onChange={e=>setMovement(e.target.value)}>
-          {allowedMovements.map(v=><option key={v}>{v}</option>)}
+          {allowedMovements.map(v=><option key={v} value={v}>{codeLabel(t,v)}</option>)}
          </select>
         </label>
         {["lot","bin","quantity","referenceCode"].map(k=><label className={styles.opsField} key={k}>
-         <span>{k}</span>
+         <span>{t(("wb.stock."+k) as Key)}</span>
          <input type={k==="quantity"?"number":"text"} min={k==="quantity"?"1":undefined}
           value={stockValues[k]||""} onChange={e=>setStockValues(old=>({...old,[k]:e.target.value}))}
           required maxLength={160}/></label>)}
        </div>
-       <p className={styles.caption}>Goods receipt and returns require independently attested references.
-        Adjustments cannot be performed through this interface.</p>
+       <p className={styles.caption}>{t("wb.stockNote")}</p>
        <button disabled={busy||!stockValues.lot||!stockValues.bin||!stockValues.referenceCode||
-        !(Number(stockValues.quantity)>0)} type="submit">Record stock movement</button>
+        !(Number(stockValues.quantity)>0)} type="submit">{t("wb.recordMovement")}</button>
       </form>
      </section>}
    </section>}
    {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementReportPanel call={call}/>}
    {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
-   <p className={styles.caption}>All commands require a signed hospital session, a current facility/shift grant,
-    module capability, transactional PostgreSQL isolation and an immutable audit/outbox event.
-    No action executes without backend verification.</p>
+   <p className={styles.caption}>{t("wb.footer")}</p>
   </>}
-  <nav className={styles.opsBack} aria-label="Operations navigation">
-   <Link href="/workforce/operations">All seven modules / Tous les modules</Link>
+  <nav className={styles.opsBack} aria-label={t("wb.operationsNavigation")}>
+   <Link href="/workforce/operations">{t("wb.allModules")}</Link>
   </nav>
- </main>;
+ </main></OpsLangProvider>;
 }

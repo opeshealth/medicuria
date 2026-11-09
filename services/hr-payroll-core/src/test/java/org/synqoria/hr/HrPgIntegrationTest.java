@@ -51,7 +51,9 @@ class HrPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_hr_runtime') THEN CREATE ROLE synqoria_hr_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_hr CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m24_hr_payroll.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement();var files=Files.list(Path.of("db","migration"))){
+   for(Path f:files.filter(x->x.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));   // V001, V002, ... exactly as the migration role applies them
+  }
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_hr_runtime","UTC");
@@ -87,7 +89,8 @@ class HrPgIntegrationTest {
   ok(staff.decideChange(manager,k(),id(ch),new StaffService.Decision(ver(ch),true,null)));
   Map<String,Object> c=body(ok(staff.draftContract(officer,k(),id(s),new ContractRequest(EMP,CTRY,CUR,"MONTHLY",base,pos,HIRE,null))));
   ok(staff.decideContract(manager,k(),id(c),new StaffService.Decision(ver(c),true,null)));
-  ok(staff.setPaymentAccount(officer,k(),id(s),new AccountRequest("vault:tok:"+number+"00000","****"+number)));
+  Map<String,Object> acc=body(ok(staff.setPaymentAccount(officer,k(),id(s),new AccountRequest("vault:tok:"+number+"00000","****"+number))));
+  ok(staff.decideAccountChange(manager,k(),id(acc),new StaffService.Decision(ver(acc),true,null)));   // an account takes effect only when a different person approves
   return id(s);
  }
  Map<String,Object> synthRules(){
@@ -190,6 +193,10 @@ class HrPgIntegrationTest {
    try(Statement q=c.createStatement();ResultSet rs=q.executeQuery("SELECT count(*) FROM synqoria_hr.staff WHERE classification='CONFIDENTIAL'")){rs.next();assertEquals(0,rs.getInt(1));}
    c.rollback();
   }
+  // KNOWN GAP pinned honestly (see M24 gap document, PII at rest): the idempotency store keeps full reply bodies, which include names and contract amounts.
+  // Audit and outbox are minimal (asserted above) but command_idempotency is not; there is no retention job and no column encryption. If this assertion starts failing,
+  // someone fixed the gap: update the document and flip the assertion.
+  assertTrue(db.encode(admin.queryForList("SELECT response::text FROM synqoria_hr.command_idempotency")).contains("400000"),"idempotency replies currently retain contract amounts");
   assertEquals("invalid_account",code(()->staff.setPaymentAccount(officer,k(),s,new AccountRequest("1234 5678 9012","****"))),"raw account numbers are refused; only vault tokens");
   assertEquals(0L,count("SELECT count(*) FROM synqoria_hr.payment_accounts WHERE account_token ~ '^[0-9 ]+$'"));
  }
@@ -465,6 +472,8 @@ class HrPgIntegrationTest {
   assertEquals(a1.toString(),String.valueOf(fixed.get("correctsId")));
   assertEquals("CORRECTED",st("attendance_records",a1),"the original is kept");
   assertEquals("APPROVED",body(ok(time.decideAttendance(attReviewer,k(),id(fixed),new TimeService.Decision(ver(fixed),true,null)))).get("status"));
+  @SuppressWarnings("unchecked") var approvedRows=(List<Map<String,Object>>)time.listAttendance(attReviewer,s,"APPROVED",null,null,0,10).get("items");
+  assertEquals(attRevId,approvedRows.getFirst().get("decidedBy"),"S04 shows the approver");assertEquals(attId,approvedRows.getFirst().get("capturedBy"));assertNotNull(approvedRows.getFirst().get("decidedAt"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_hr.attendance_records SET clock_out=clock_out+interval '1 hour' WHERE id=?",id(fixed)));
   assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_hr.attendance_records"));
   assertEquals("invalid_attendance",code(()->time.capture(attendance,k(),new AttendanceRequest(s,LocalDate.parse("2026-10-06"),out,in,"MANUAL",null))));
@@ -487,6 +496,196 @@ class HrPgIntegrationTest {
   UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
   Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,LocalDate.parse("2026-11-16"),LocalDate.parse("2026-11-22")))));
   assertEquals("roster_conflict",code(()->time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,LocalDate.parse("2026-11-17"),false))));
+ }
+
+ // ---------------------------------------------------------------- V002: maker-checker bound to the authenticated actor IN THE DATABASE
+ /** Runs one statement as the restricted runtime role with the given transaction-local scope and actor; always rolled back. Returns "OK" or the PostgreSQL message. */
+ String asRuntime(UUID actor,String sql){
+  try(Connection c=runtimeDs.getConnection()){
+   c.setAutoCommit(false);
+   try(PreparedStatement ps=c.prepareStatement("SELECT set_config('synqoria.cell',?,true),set_config('synqoria.facility',?,true),set_config('synqoria.hr_conf','on',true),set_config('synqoria.actor',?,true)")){
+    ps.setString(1,cell.toString());ps.setString(2,facility.toString());ps.setString(3,actor==null?"":actor.toString());ps.execute();
+   }
+   try(Statement q=c.createStatement()){q.execute(sql);return "OK";}
+   catch(SQLException e){return String.valueOf(e.getMessage());}
+   finally{c.rollback();}
+  }catch(SQLException e){return "CONNECT:"+e.getMessage();}
+ }
+ @Test void payrollRunMakerCheckerIsBoundToTheAuthenticatedActorInTheDatabase(){
+  activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Map<String,Object> sub=submittedRun(p);UUID run=id(sub);
+  UUID stranger=UUID.randomUUID();
+  String approveAs="UPDATE synqoria_hr.payroll_runs SET status='APPROVED',approved_by='%s',approved_at=now(),version=version+1 WHERE id='"+run+"'";
+  // the runtime role cannot name somebody else as approver (a forged checker id would satisfy the V001 CHECKs; V002 refuses it)
+  assertTrue(asRuntime(stranger,approveAs.formatted(approverId)).contains("m24_maker_checker"),"approved_by must be the session actor");
+  assertTrue(asRuntime(null,approveAs.formatted(approverId)).contains("no authenticated actor"),"no actor in the session => fail closed");
+  assertTrue(asRuntime(prepId,approveAs.formatted(prepId)).contains("m24_maker_checker"),"the preparer cannot approve, even as themselves");
+  assertEquals("OK",asRuntime(approverId,approveAs.formatted(approverId)),"an independent authenticated approver can");
+  assertEquals("SUBMITTED",st("payroll_runs",run),"every attempt above was rolled back");
+  // the submitter cannot approve either: prepared by A, submitted by B, approve by B is refused by the service and by the database
+  UUID otherPrep=UUID.randomUUID();
+  Actor submitterB=a(otherPrep,Perm.PAYROLL_PREPARE,Perm.PAYROLL_APPROVE);
+  UUID p2=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-11-01"),LocalDate.parse("2026-11-30"))))));
+  Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),p2)));
+  Map<String,Object> s2=body(ok(payroll.submit(submitterB,k(),id(r2),new PayrollService.Transition(ver(r2)))));
+  assertEquals(otherPrep.toString(),String.valueOf(s2.get("submittedBy")));
+  assertEquals("approver_must_be_independent",code(()->payroll.decide(submitterB,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))),"service refuses submitter-approver");
+  assertTrue(asRuntime(otherPrep,"UPDATE synqoria_hr.payroll_runs SET status='APPROVED',approved_by='"+otherPrep+"',approved_at=now(),version=version+1 WHERE id='"+id(s2)+"'").contains("m24_maker_checker"),"database refuses submitter-approver");
+  // a run cannot be inserted in another person's name
+  assertTrue(asRuntime(stranger,"INSERT INTO synqoria_hr.payroll_runs(id,cell_id,facility_id,period_id,rule_set_id,run_no,status,currency,staff_count,total_gross,total_net,batch_hash,prepared_by,version) "+
+   "SELECT gen_random_uuid(),cell_id,facility_id,period_id,rule_set_id,9,'CALCULATED',currency,staff_count,total_gross,total_net,batch_hash,prepared_by,1 FROM synqoria_hr.payroll_runs WHERE id='"+run+"'").contains("m24_maker_checker"),"maker must be the session actor");
+  // approve for real, then the decision identity is frozen and reversal is bound to an independent actor
+  Map<String,Object> ap=body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),true,null))));
+  assertEquals(approverId.toString(),String.valueOf(ap.get("approvedBy")));
+  assertTrue(asRuntime(approverId,"UPDATE synqoria_hr.payroll_runs SET approved_by='"+stranger+"' WHERE id='"+run+"'").contains("m24_maker_checker"),"recorded decider is immutable");
+  String reverseAs="UPDATE synqoria_hr.payroll_runs SET status='REVERSED',reversed_by='%s',reversed_at=now(),decision_note='x',version=version+1 WHERE id='"+run+"'";
+  assertTrue(asRuntime(stranger,reverseAs.formatted(approverId)).contains("m24_maker_checker"),"reversed_by must be the session actor");
+  assertTrue(asRuntime(prepId,reverseAs.formatted(prepId)).contains("m24_maker_checker"),"the preparer cannot reverse their own run");
+  assertTrue(asRuntime(approverId,"UPDATE synqoria_hr.payroll_runs SET status='REVERSED',decision_note='x',version=version+1 WHERE id='"+run+"'").contains("m24_maker_checker"),"reversal without an actor record is refused");
+  Map<String,Object> rev=body(ok(payroll.reverse(approver,k(),id(ap),new ReverseRequest(ver(ap),"input error"))));
+  assertEquals(approverId.toString(),String.valueOf(rev.get("reversedBy")));assertNotNull(rev.get("reversedAt"));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_hr.payroll_runs WHERE approved_by=prepared_by OR approved_by=submitted_by OR reversed_by=prepared_by"));
+ }
+ @Test void everyOtherDecisionRecordAndOvertimeAuthorityIsBoundToTheAuthenticatedActor(){
+  UUID stranger=UUID.randomUUID();
+  // payment confirmation: the evidence recorder is the session actor, never the instructor
+  Map<String,Object> run=approvedRun("400000");
+  UUID s1=admin.queryForObject("SELECT id FROM synqoria_hr.staff WHERE staff_number='S1'",UUID.class),s2=activeStaff("S2","400000");
+  ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
+  UUID ins=admin.queryForObject("SELECT id FROM synqoria_hr.payment_instructions WHERE status='INSTRUCTED' LIMIT 1",UUID.class);
+  String conf="UPDATE synqoria_hr.payment_instructions SET status='CONFIRMED',provider_ref='PROV-DB-0001',confirmed_amount=amount,confirmed_by='%s',confirmed_at=now(),version=version+1 WHERE id='"+ins+"'";
+  assertTrue(asRuntime(stranger,conf.formatted(confirmerId)).contains("m24_maker_checker"));
+  assertTrue(asRuntime(instructorId,conf.formatted(instructorId)).contains("m24_maker_checker"),"the instructor cannot confirm");
+  assertEquals("OK",asRuntime(confirmerId,conf.formatted(confirmerId)));
+  // rosters: the independent reviewer recorded in reviewed_by is what the shift-authority feed publishes as approved_by
+  UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  Map<String,Object> shift=body(ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s1,mon,true))));
+  String publish="UPDATE synqoria_hr.rosters SET status='PUBLISHED',reviewed_by='%s',reviewed_at=now(),version=version+1 WHERE id='"+id(ro)+"'";
+  assertTrue(asRuntime(stranger,publish.formatted(rosterRevId)).contains("m24_maker_checker"),"reviewed_by must be the session actor");
+  assertTrue(asRuntime(rosterMgrId,publish.formatted(rosterMgrId)).contains("m24_maker_checker"),"the roster author cannot publish");
+  // overtime authorisation: session actor, not the roster author, and not at insert
+  String authorise="UPDATE synqoria_hr.roster_shifts SET overtime_authorized_by='%s',overtime_authorized_at=now() WHERE id='"+id(shift)+"'";
+  assertTrue(asRuntime(stranger,authorise.formatted(rosterRevId)).contains("m24_maker_checker"));
+  assertTrue(asRuntime(rosterMgrId,authorise.formatted(rosterMgrId)).contains("m24_maker_checker"),"the roster author cannot authorise overtime");
+  assertEquals("OK",asRuntime(rosterRevId,authorise.formatted(rosterRevId)));
+  assertTrue(asRuntime(rosterMgrId,"INSERT INTO synqoria_hr.roster_shifts(id,cell_id,facility_id,roster_id,template_id,staff_id,starts_at,ends_at,overtime,overtime_authorized_by,overtime_authorized_at) "+
+   "SELECT gen_random_uuid(),cell_id,facility_id,roster_id,template_id,NULL,starts_at,ends_at,true,'"+rosterRevId+"',now() FROM synqoria_hr.roster_shifts WHERE id='"+id(shift)+"'").contains("m24_maker_checker"),"a shift cannot be created pre-authorised");
+  // the V001 CHECK ended in OR true; the replacement is a real constraint (admin session: triggers do not apply, the CHECK does)
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_hr.roster_shifts SET overtime_authorized_by=? WHERE id=?",rosterRevId,id(shift)),"authoriser without timestamp");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_hr.roster_shifts SET overtime=false,overtime_authorized_by=?,overtime_authorized_at=now() WHERE id=?",rosterRevId,id(shift)),"authorisation on a non-overtime shift");
+  // leave, rules, contracts, attendance: forged checker ids are refused
+  Map<String,Object> lt=body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0"))));
+  Map<String,Object> lr=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(s2,id(lt),LocalDate.parse("2026-12-14"),LocalDate.parse("2026-12-14")))));
+  assertTrue(asRuntime(stranger,"UPDATE synqoria_hr.leave_requests SET status='APPROVED',decided_by='"+managerId+"',decided_at=now(),version=version+1 WHERE id='"+id(lr)+"'").contains("m24_maker_checker"));
+  assertTrue(asRuntime(rosterMgrId,"UPDATE synqoria_hr.leave_requests SET status='APPROVED',decided_by='"+rosterMgrId+"',decided_at=now(),version=version+1 WHERE id='"+id(lr)+"'").contains("m24_maker_checker"),"requester cannot decide");
+  Map<String,Object> rs=body(ok(payroll.createRuleSet(rulesMaker,k(),new RuleSetRequest(CTRY,EMP,CUR,LocalDate.parse("2027-01-01"),synthRules(),"synthetic"))));
+  assertTrue(asRuntime(stranger,"UPDATE synqoria_hr.rule_sets SET status='APPROVED',approved_by='"+rulesCheckerId+"',approved_at=now(),version=version+1 WHERE id='"+id(rs)+"'").contains("m24_maker_checker"));
+  assertEquals("OK",asRuntime(rulesCheckerId,"UPDATE synqoria_hr.rule_sets SET status='APPROVED',approved_by='"+rulesCheckerId+"',approved_at=now(),version=version+1 WHERE id='"+id(rs)+"'"));
+  Map<String,Object> c2=body(ok(staff.draftContract(officer,k(),s1,new ContractRequest(EMP,CTRY,CUR,"MONTHLY","450000",pos,LocalDate.parse("2026-07-01"),null))));
+  assertTrue(asRuntime(stranger,"UPDATE synqoria_hr.contracts SET status='ACTIVE',approved_by='"+managerId+"',approved_at=now(),version=version+1 WHERE id='"+id(c2)+"'").contains("m24_maker_checker"));
+  UUID a1=id(body(ok(time.capture(attendance,k(),new AttendanceRequest(s1,LocalDate.parse("2026-10-05"),Instant.parse("2026-10-05T07:00:00Z"),Instant.parse("2026-10-05T15:00:00Z"),"MANUAL",null)))));
+  assertTrue(asRuntime(stranger,"UPDATE synqoria_hr.attendance_records SET status='APPROVED',decided_by='"+attRevId+"',decided_at=now(),version=version+1 WHERE id='"+a1+"'").contains("m24_maker_checker"));
+  assertTrue(asRuntime(attId,"UPDATE synqoria_hr.attendance_records SET status='APPROVED',decided_by='"+attId+"',decided_at=now(),version=version+1 WHERE id='"+a1+"'").contains("m24_maker_checker"));
+  // no actor at all => every maker-checker table refuses the runtime role
+  assertTrue(asRuntime(null,"UPDATE synqoria_hr.attendance_records SET note='x' WHERE id='"+a1+"'").contains("no authenticated actor"));
+  assertTrue(asRuntime(null,"UPDATE synqoria_hr.rosters SET review_note='x' WHERE id='"+id(ro)+"'").contains("no authenticated actor"));
+ }
+
+ // ---------------------------------------------------------------- M24-S06 variance
+ @SuppressWarnings("unchecked")
+ @Test void runVarianceIsFactualDeltasAgainstTheEarlierApprovedRunWithNoInventedThreshold(){
+  UUID s1=activeStaff("S1","400000");activeStaff("S2","300000");approvedRules();
+  UUID sept=id(body(ok(payroll.createPeriod(prep,k(),new PeriodRequest(EMP,CTRY,CUR,LocalDate.parse("2026-09-01"),LocalDate.parse("2026-09-30"))))));
+  UUID oct=openPeriod();
+  Map<String,Object> r1=body(ok(payroll.calculate(prep,k(),sept)));
+  assertEquals("NO_EARLIER_APPROVED_RUN",((Map<String,Object>)payroll.getRun(prep,id(r1)).get("variance")).get("basis"),"nothing to compare with yet");
+  Map<String,Object> s1r=body(ok(payroll.submit(prep,k(),id(r1),new PayrollService.Transition(ver(r1)))));
+  ok(payroll.decide(approver,k(),id(s1r),new PayrollService.Decision(ver(s1r),true,null)));
+  // October: a new employee, an approved arrears adjustment for S1, and S2 unchanged
+  activeStaff("S3","500000");
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(oct,s1,"ARREARS","20000","Q3 correction"))));
+  ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
+  Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),oct)));
+  Map<String,Object> v=(Map<String,Object>)payroll.getRun(prep,id(r2)).get("variance");
+  assertEquals("EARLIER_APPROVED_RUN",v.get("basis"));assertEquals(id(r1).toString(),v.get("previousRunId"));assertEquals(false,v.get("currencyChanged"));
+  assertEquals(1,((Number)v.get("staffCountDelta")).intValue());
+  List<Map<String,Object>> lines=(List<Map<String,Object>>)v.get("lines");
+  assertEquals(List.of("S1","S3"),lines.stream().map(l->(String)l.get("staffNumber")).toList(),"S2 is unchanged and absent");
+  Map<String,Object> l1=lines.get(0),l3=lines.get(1);
+  assertEquals("CHANGED",l1.get("kind"));
+  // arrears 20000 raises gross; the synthetic 10% of gross takes 2000 back => net +18000 (exact decimals)
+  assertEquals(0,new BigDecimal("18000").compareTo((BigDecimal)l1.get("netDelta")));
+  assertEquals("NEW",l3.get("kind"));assertNull(l3.get("previousNet"));
+  assertEquals(0,((BigDecimal)v.get("totalNetDelta")).compareTo(((BigDecimal)l1.get("netDelta")).add((BigDecimal)l3.get("net"))),"total delta = changed + new employees");
+  // no tolerance, threshold or flag is encoded: the approver judges
+  String text=v.toString().toLowerCase();
+  assertFalse(text.contains("threshold")||text.contains("percent")||text.contains("flag"));
+  // another facility sees nothing of it
+  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.PAYROLL_READ));
+  assertEquals("not_found",code(()->payroll.getRun(other,id(r2))));
+ }
+
+ // ---------------------------------------------------------------- V003: payment-account change is maker-checker, append-only, DB-bound
+ @Test void paymentAccountChangeNeedsAnIndependentApprovalKeepsHistoryAndNeverRedirectsARunMidChange(){
+  Map<String,Object> run=approvedRun("400000");
+  UUID s=admin.queryForObject("SELECT id FROM synqoria_hr.staff WHERE staff_number='S1'",UUID.class);
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // request a different account: nothing changes until approved
+  Map<String,Object> req=body(ok(staff.setPaymentAccount(officer,k(),s,new AccountRequest("vault:tok:NEWACCT0001","****9999"))));
+  assertEquals("REQUESTED",req.get("status"));assertFalse(req.containsKey("accountToken"),"the vault token is never returned");
+  assertEquals("duplicate_record",code(()->staff.setPaymentAccount(officer,k(),s,new AccountRequest("vault:tok:OTHER000002","****8888"))),"one open change per employee");
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // a payroll run instructed mid-change pays the CURRENT approved account
+  ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_instructions WHERE staff_id=?",String.class,s));
+  // maker-checker: requester cannot approve; wrong role cannot; the service enforces and PostgreSQL repeats it
+  assertEquals("approver_must_be_independent",code(()->staff.decideAccountChange(a(officerId,Perm.CONTRACT_APPROVE),k(),id(req),new StaffService.Decision(ver(req),true,null))));
+  assertEquals("permission_denied",code(()->staff.decideAccountChange(officer,k(),id(req),new StaffService.Decision(ver(req),true,null))));
+  assertEquals("reason_required",code(()->staff.decideAccountChange(manager,k(),id(req),new StaffService.Decision(ver(req),false,""))));
+  // direct SQL attempts to bypass, as the restricted runtime role
+  UUID stranger=UUID.randomUUID();
+  String set="INSERT INTO synqoria_hr.payment_accounts(cell_id,facility_id,staff_id,account_token,account_mask,set_by) VALUES ('"+cell+"','"+facility+"','"+s+"','vault:tok:NEWACCT0001','****9999','"+officerId+"') ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET account_token=EXCLUDED.account_token,account_mask=EXCLUDED.account_mask,set_by=EXCLUDED.set_by";
+  assertTrue(asRuntime(officerId,set).contains("m24_maker_checker"),"no approved change => the current account cannot be overwritten");
+  assertTrue(asRuntime(null,set).contains("no authenticated actor"));
+  assertTrue(asRuntime(officerId,"UPDATE synqoria_hr.payment_accounts SET account_token='vault:tok:EVIL0000001',account_mask='****6666' WHERE staff_id='"+s+"'").contains("m24_maker_checker"));
+  assertTrue(asRuntime(officerId,"UPDATE synqoria_hr.payment_account_changes SET status='APPROVED',decided_by='"+officerId+"',decided_at=now(),version=version+1 WHERE id='"+id(req)+"'").contains("m24_maker_checker"),"self-approval");
+  assertTrue(asRuntime(stranger,"UPDATE synqoria_hr.payment_account_changes SET status='APPROVED',decided_by='"+managerId+"',decided_at=now(),version=version+1 WHERE id='"+id(req)+"'").contains("m24_maker_checker"),"forged approver id");
+  // approved by the manager, but a DIFFERENT token/mask than requested cannot be applied
+  assertTrue(asRuntime(managerId,"UPDATE synqoria_hr.payment_account_changes SET status='APPROVED',decided_by='"+managerId+"',decided_at=now(),version=version+1 WHERE id='"+id(req)+"';"+
+   "INSERT INTO synqoria_hr.payment_accounts(cell_id,facility_id,staff_id,account_token,account_mask,set_by) VALUES ('"+cell+"','"+facility+"','"+s+"','vault:tok:DIFFERENT01','****0000','"+officerId+"') ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET account_token=EXCLUDED.account_token,account_mask=EXCLUDED.account_mask,set_by=EXCLUDED.set_by").contains("m24_maker_checker"),"applied content must equal the approved request");
+  assertEquals("****S1",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // legitimate approval applies the account and marks the change applied
+  Map<String,Object> ap=body(ok(staff.decideAccountChange(manager,k(),id(req),new StaffService.Decision(ver(req),true,null))));
+  assertEquals("APPROVED",ap.get("status"));assertNotNull(ap.get("appliedAt"));
+  assertEquals("****9999",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_accounts WHERE staff_id=?",String.class,s));
+  // an approved change cannot be re-applied (replaying it later would revert a newer account)
+  assertTrue(asRuntime(managerId,set.replace("****9999","****9999")).contains("m24_maker_checker"),"already applied");
+  // append-only history: the first (fixture) request and this one are both kept; nothing deletable or editable
+  assertEquals(2L,count("SELECT count(*) FROM synqoria_hr.payment_account_changes WHERE staff_id=?",s));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_hr.payment_account_changes"));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_hr.payment_account_changes SET account_mask='****0' WHERE id=?",id(req)));
+  assertTrue(asRuntime(managerId,"DELETE FROM synqoria_hr.payment_account_changes").contains("permission denied"));
+  // audit + outbox exist, without the token
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_hr.audit_events e JOIN synqoria_hr.outbox o USING(event_id) WHERE e.aggregate_type='ACCOUNTCHANGE' AND e.action='APPROVE' AND e.aggregate_id=?",id(req)));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_hr.audit_events WHERE details::text LIKE '%NEWACCT%'"));
+  // the list returns masks, never tokens; a payroll reader without comp_read cannot list; another facility sees nothing
+  var page=staff.listAccountChanges(officer,s,null,0,10);
+  assertFalse(page.toString().contains("NEWACCT"));assertEquals(2L,((Number)page.get("total")).longValue());
+  assertEquals("permission_denied",code(()->staff.listAccountChanges(approver,s,null,0,10)));
+  Actor other=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.COMP_READ,Perm.CONTRACT_APPROVE));
+  assertEquals(0L,((Number)staff.listAccountChanges(other,null,null,0,10).get("total")).longValue());
+  assertEquals("not_found",code(()->staff.decideAccountChange(other,k(),id(req),new StaffService.Decision(1,true,null))));
+  // after approval the NEXT run's instructions use the new account
+  Map<String,Object> cur=payroll.getRun(prep,id(run));
+  ok(payroll.reverse(approver,k(),id(run),new ReverseRequest(ver(cur),"redo")));
+  UUID period=(UUID)cur.get("periodId");
+  Map<String,Object> r2=body(ok(payroll.calculate(prep,k(),period)));
+  Map<String,Object> s2=body(ok(payroll.submit(prep,k(),id(r2),new PayrollService.Transition(ver(r2)))));
+  Map<String,Object> a2=body(ok(payroll.decide(approver,k(),id(s2),new PayrollService.Decision(ver(s2),true,null))));
+  ok(payroll.instruct(instructor,k(),id(a2),new PayrollService.Transition(ver(a2))));
+  assertEquals("****9999",admin.queryForObject("SELECT account_mask FROM synqoria_hr.payment_instructions WHERE staff_id=? AND status='INSTRUCTED'",String.class,s));
  }
 
  // ---------------------------------------------------------------- tenancy, privileges, idempotency
@@ -567,6 +766,26 @@ class HrPgIntegrationTest {
   assertEquals("invalid_pagination",code(()->time.shiftAuthority(feed,1441)));
   Actor otherCell=new Actor(UUID.randomUUID(),UUID.randomUUID(),facility,Set.of(Perm.SHIFT_AUTHORITY_READ));
   assertEquals(0,((List<?>)time.shiftAuthority(otherCell,1440).get("shifts")).size());
+ }
+ @Test void shiftAuthorityWithholdsAShiftWhoseRosterWasReviewedByTheStaffMemberThemself(){
+  UUID s1=activeStaff("S1","400000"),s2=activeStaff("S2","400000");
+  UUID u2=UUID.randomUUID();
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",rosterRevId,s1);admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",u2,s2);
+  UUID day=UUID.fromString((String)body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("DAY","07:00",480)))).get("id"));
+  LocalDate mon=LocalDate.parse("2026-11-09");
+  Map<String,Object> ro=body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,mon,mon))));
+  for(UUID s:List.of(s1,s2))ok(time.addShift(rosterMgr,k(),id(ro),new ShiftRequest(day,s,mon,false)));
+  Map<String,Object> sub=body(ok(time.submit(rosterMgr,k(),id(ro),new TimeService.Transition(1))));
+  ok(time.review(rosterRev,k(),id(sub),new TimeService.Decision(ver(sub),true,null)));       // the reviewer is also the person on shift S1
+  clock.now=Instant.parse("2026-11-09T07:30:00Z");
+  Actor feed=a(UUID.randomUUID(),Perm.SHIFT_AUTHORITY_READ);
+  Map<String,Object> f=time.shiftAuthority(feed,60);
+  List<?> shifts=(List<?>)f.get("shifts"),withheld=(List<?>)f.get("withheld");
+  assertEquals(1,shifts.size(),"only the shift reviewed by somebody else is offered");
+  assertEquals(u2.toString(),String.valueOf(((Map<?,?>)shifts.getFirst()).get("actor_id")));
+  assertEquals(1,withheld.size());
+  assertEquals("SELF_REVIEWED",((Map<?,?>)withheld.getFirst()).get("reason"));
+  assertEquals(rosterRevId.toString(),String.valueOf(((Map<?,?>)withheld.getFirst()).get("actor_id")));
  }
  @Test void runtimeRoleIsLeastPrivilegedRlsForcedAndOwnerLoginIsRefused(){
   assertEquals(List.of(),admin.queryForList("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_hr' AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)",String.class));
