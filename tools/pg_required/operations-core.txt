@@ -2,6 +2,7 @@
 # Full inventory of self-skipping PostgreSQL classes of services/operations-core (checked by tests/test_pg_skip_inventory.py)
 BloodApiPgTest
 EvidenceIssuancePgTest
+M14SurgeryPgTest
 M29HierarchyImpactPgTest
 M31ControlsPgTest
 M31TemplateDesignerPgTest
