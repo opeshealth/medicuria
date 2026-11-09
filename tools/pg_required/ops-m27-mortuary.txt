@@ -2,3 +2,7 @@
 # m27-pg18-rls-integration.yml -Dtest subset
 MortuaryStorePgIntegrationTest
 MortuaryApiPgTest
+MortuaryReleaseGatePgTest
+MortuaryRecordAndReportPgTest
+MortuaryConcurrencyPgTest
+MortuarySyntheticSeedPgTest
