@@ -79,6 +79,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '27'
+          cache: maven
+          cache-dependency-path: services/operations-core/pom.xml
       - name: Compile and unit verification
         working-directory: services/operations-core
         run: mvn -B -ntp test
