@@ -37,7 +37,16 @@ def record_fields(name):
     src = (JAVA / "MortuaryModels.java").read_text(encoding="utf-8")
     m = re.search(r"public record %s\(([^)]*)\)" % name, src, re.S)
     assert m, name
-    return [p.strip().split()[-1] for p in m.group(1).split(",") if p.strip()]
+    parts, depth, cur = [], 0, ""
+    for ch in m.group(1):  # split on top-level commas only (generic arguments such as Map<String,Long> contain commas)
+        depth += (ch == "<") - (ch == ">")
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return [p.strip().split()[-1] for p in parts if p.strip()]
 
 
 class M27ContractParity(unittest.TestCase):
@@ -56,7 +65,8 @@ class M27ContractParity(unittest.TestCase):
         schemas = doc["components"]["schemas"]
         for schema, record in [("CaseView", "CaseView"), ("Intake", "Intake"), ("Change", "Change"), ("CustodyView", "CustodyView"),
                                ("ApprovalView", "ApprovalView"), ("HoldView", "HoldView"), ("AuditView", "AuditView"),
-                               ("MortalityReferenceView", "MortalityReferenceView")]:
+                               ("MortalityReferenceView", "MortalityReferenceView"),
+                               ("SummaryView", "SummaryView"), ("ReleaseRecordView", "ReleaseRecordView")]:
             self.assertEqual(sorted(schemas[schema]["properties"]), sorted(record_fields(record)), schema)
             if schema in ("Intake", "Change"):
                 self.assertIs(schemas[schema].get("additionalProperties"), False, schema + " must reject unknown fields")

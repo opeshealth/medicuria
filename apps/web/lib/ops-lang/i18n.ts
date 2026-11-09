@@ -848,7 +848,18 @@ const panelsEn = {
  "stores.classificationReviewQueue": "Classification review queue",
  "stores.classificationReviewNote": "Read-only. Lists items with no declared class and items whose name looks clinical. It decides nothing; a reviewer owns the stock class.",
  "stores.classificationReviewLoaded": "Classification review queue loaded.",
- "stores.loadReviewQueue": "Load review queue"
+ "stores.loadReviewQueue": "Load review queue",
+ "code.IDENTIFIED": "IDENTIFIED",
+ "code.STORED": "STORED",
+ "code.RELEASE_REVIEWED": "RELEASE REVIEWED",
+ "code.RELEASE_AUTHORIZED": "RELEASE AUTHORIZED",
+ "code.RELEASED": "RELEASED",
+ "code.SAMPLE_ONLY": "SAMPLE ONLY",
+ "code.UNVERIFIED": "UNVERIFIED",
+ "code.TEMPLATE_SAMPLE_ONLY": "TEMPLATE SAMPLE ONLY",
+ "code.LEGAL_REVIEW_PENDING": "LEGAL REVIEW PENDING",
+ "code.SIGNATURES_UNVERIFIED": "SIGNATURES UNVERIFIED",
+ "code.RETENTION_POLICY_REQUIRED": "RETENTION POLICY REQUIRED"
 } as const;
 const panelsFr: Record<keyof typeof panelsEn, string> = {
  "common.yes": "oui",
@@ -1669,7 +1680,18 @@ const panelsFr: Record<keyof typeof panelsEn, string> = {
  "stores.classificationReviewQueue": "File de revue de classification",
  "stores.classificationReviewNote": "Lecture seule : aucune décision n'est prise. Liste les articles sans classe déclarée et ceux dont le nom semble clinique ; un réviseur est responsable de la classe de stock.",
  "stores.classificationReviewLoaded": "File de revue de classification chargée.",
- "stores.loadReviewQueue": "Charger la file de revue"
+ "stores.loadReviewQueue": "Charger la file de revue",
+ "code.IDENTIFIED": "Identifié",
+ "code.STORED": "Entreposé",
+ "code.RELEASE_REVIEWED": "Remise examinée",
+ "code.RELEASE_AUTHORIZED": "Remise autorisée",
+ "code.RELEASED": "Remis",
+ "code.SAMPLE_ONLY": "Exemple uniquement",
+ "code.UNVERIFIED": "Non vérifié",
+ "code.TEMPLATE_SAMPLE_ONLY": "Modèle d'exemple uniquement",
+ "code.LEGAL_REVIEW_PENDING": "Revue juridique en attente",
+ "code.SIGNATURES_UNVERIFIED": "Signatures non vérifiées",
+ "code.RETENTION_POLICY_REQUIRED": "Politique de conservation requise"
 };
 // ===== generated panel strings end =====
 export const en = {...baseEn, ...panelsEn} as const;

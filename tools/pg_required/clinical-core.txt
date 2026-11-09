@@ -2,6 +2,8 @@
 # Full inventory of self-skipping PostgreSQL classes of services/clinical-core (checked by tests/test_pg_skip_inventory.py)
 AdtWorkflowHttpPgIntegrationTest
 AdtWorkflowPgIntegrationTest
+AllergyHttpPgIntegrationTest
+AllergyPgIntegrationTest
 AttachmentAndAuthorityPgIntegrationTest
 AttachmentAuthorityHttpPgIntegrationTest
 BedOccupancyHttpPgIntegrationTest
@@ -23,6 +25,7 @@ PatientJourneySeamPgIntegrationTest
 PatientLookupIndexPgIntegrationTest
 PatientReferenceIntegrityPgIntegrationTest
 PatientRegistryHttpPgIntegrationTest
+PatientSafetyStatePgIntegrationTest
 PersistenceStateLoaderPgIntegrationTest
 RegistrationPgIntegrationTest
 TriageAcuityPolicyPgIntegrationTest

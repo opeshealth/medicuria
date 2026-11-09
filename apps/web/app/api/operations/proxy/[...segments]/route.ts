@@ -129,6 +129,12 @@ const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
 extraGet.push(m31Retention);
 extraLimited.push(m31Retention);
 // ===== proxy slot M31 end =====
+// ===== proxy slot M27 begin =====
+// M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.
+const m27ReleaseRecord=new RegExp("^M27/cases/"+uuid+"/release-record$");
+const m27Summary=/^M27\/cases\/reports\/summary$/;
+extraGet.push(m27ReleaseRecord,m27Summary);
+// ===== proxy slot M27 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));

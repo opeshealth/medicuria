@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:06:35+00:00",
-  "mainShaInspected": "d40da1e7b1a9639e0221eec5293234b7bf467807",
+  "generatedAtUtc": "2026-11-09T00:16:10+00:00",
+  "mainShaInspected": "fc30d5116e6749985b732393a0765e4d1a62d8a0",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 26,
-    "modulesWithoutPathSignals": 14,
+    "modulesWithPathSignals": 27,
+    "modulesWithoutPathSignals": 13,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 22
+    "openPrs": 21
   },
   "activeWork": {
     "claude": {
@@ -349,7 +349,7 @@
     {
       "number": 332,
       "title": "feat(i18n): complete EN/FR for ops panels, workbench body, clinical directory and mortuary switch",
-      "head": "bf7aa71eefde12e4636de50528fb3daffcec4213",
+      "head": "3736996d59be624f80a1e386e0f63bcad6d35366",
       "branch": "w11/ops-lang-complete",
       "base": "main",
       "draft": false
@@ -379,14 +379,6 @@
       "draft": true
     },
     {
-      "number": 340,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] Platform patient_safety_state + M07 allergies (dark)",
-      "head": "7d546a0a0ab9d27a7027ebc60aa87251c535f65d",
-      "branch": "w/platform-m07",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 347,
       "title": "M03 Issue #338: queue annotations, arrival existence gate, connected triage screens, synthetic PG18.6 flow regression",
       "head": "6895e14a9b30e5340c2c85b2e1456ee480767be5",
@@ -397,7 +389,7 @@
     {
       "number": 353,
       "title": "M27 Issue #338: M01 identity gate before release, P17 SAMPLE_ONLY record, summary, concurrency tests, synthetic seeds",
-      "head": "9285f3bae05903fe6a8177aacae226c686a9d0c7",
+      "head": "5a6a78588b2d42bfc75837c2e3377d968b4cce83",
       "branch": "w3/m27-issue338",
       "base": "main",
       "draft": false
@@ -406,13 +398,15 @@
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 5,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
+        "services/clinical-core/db/migration/V053__platform_safety_state_m01_hook.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql"
+        "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql",
+        "services/clinical-core/db/runtime-authority/R053__platform_safety_state_m01_hook_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -513,9 +507,12 @@
     },
     {
       "id": "M07",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
+        "services/clinical-core/db/runtime-authority/R052__m07_allergy_intolerance_reconciliation_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,

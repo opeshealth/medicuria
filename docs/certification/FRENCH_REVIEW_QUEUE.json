@@ -9268,6 +9268,127 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "code.IDENTIFIED",
+   "en": "IDENTIFIED",
+   "fr": "Identifié",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.STORED",
+   "en": "STORED",
+   "fr": "Entreposé",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RELEASE_REVIEWED",
+   "en": "RELEASE REVIEWED",
+   "fr": "Remise examinée",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RELEASE_AUTHORIZED",
+   "en": "RELEASE AUTHORIZED",
+   "fr": "Remise autorisée",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RELEASED",
+   "en": "RELEASED",
+   "fr": "Remis",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.SAMPLE_ONLY",
+   "en": "SAMPLE ONLY",
+   "fr": "Exemple uniquement",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.UNVERIFIED",
+   "en": "UNVERIFIED",
+   "fr": "Non vérifié",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.TEMPLATE_SAMPLE_ONLY",
+   "en": "TEMPLATE SAMPLE ONLY",
+   "fr": "Modèle d'exemple uniquement",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.LEGAL_REVIEW_PENDING",
+   "en": "LEGAL REVIEW PENDING",
+   "fr": "Revue juridique en attente",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.SIGNATURES_UNVERIFIED",
+   "en": "SIGNATURES UNVERIFIED",
+   "fr": "Signatures non vérifiées",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "code.RETENTION_POLICY_REQUIRED",
+   "en": "RETENTION POLICY REQUIRED",
+   "fr": "Politique de conservation requise",
+   "source": [
+    "apps/web/components/MortuaryWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }
