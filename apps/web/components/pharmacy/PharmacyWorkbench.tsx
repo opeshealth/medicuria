@@ -1,0 +1,234 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import type {ReactNode} from "react";
+import {bff,uuid} from "../../lib/clinical-bff";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+/**
+ * M13 pharmacy screens S01-S07 (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off). Every action goes through /api/pharmacy/proxy, which answers
+ * 503 module_not_authorized until enabled and authorised and 503 cell_not_integrated until a trusted origin exists; the screen then shows an unavailable state.
+ * No clinical content is built in: controlled-medicine rules, limits, reason codes and checks come only from the server's governed configuration, which ships empty.
+ * A reservation is never shown as authorization; a lost consume response shows "Outcome unknown" with a status lookup, not a new command (UI/UX v1.1).
+ */
+export type Screen="M13-S01"|"M13-S02"|"M13-S03"|"M13-S04"|"M13-S05"|"M13-S06"|"M13-S07";
+type Locale="en"|"fr";
+type Row=Record<string,unknown>;
+const dict={
+ en:{language:"Language",warning:"Gated build: not clinically certified and disabled until the independent review. Controlled-medicine rules, limits, reason codes and checks are governed configuration; with none configured the module refuses to act.",
+  names:{"M13-S01":"Dispensing queue","M13-S02":"Dispensing workbench","M13-S03":"Clinical release review","M13-S04":"Dispensing handover","M13-S05":"Dispensing exceptions","M13-S06":"Medication stock and expiry","M13-S07":"Medication receipt return and adjustment"},
+  states:{RESERVED:"Stock reserved",RELEASE_REQUESTED:"Release review pending",PREPARED:"Release review pending",CONSUME_PENDING:"Outcome unknown",AUTHORIZED:"Authorized for handover",DENIED:"Release denied",HANDED_OVER:"Handed over",RECONCILED:"Reconciled",RESERVATION_RELEASED:"Reservation released"} as Record<string,string>,
+  patient:"Patient",prescription:"Authorized prescription",priority:"Priority",reservation:"Reservation and release status",open:"Open dispensing workbench",select:"Select",load:"Load",empty:"Nothing to show.",
+  order:"Order UUID",quantity:"Quantity",unit:"Unit",location:"Location code",product:"Product code",batch:"Batch",expiry:"Expiry",substitution:"Substitution approval UUID (optional)",reserve:"Reserve selected stock",fefo:"The server selects the earliest-expiring eligible batch. Reservation is not permission to dispense.",
+  subProduct:"Substitute product code",subReason:"Substitution reason",subPropose:"Propose substitution",subId:"Substitution UUID",subApprove:"Approve substitution (different person)",
+  checks:"Preparation checks (codes, space separated)",prepare:"Record preparation checks",requestRelease:"Request clinical release",releaseReservation:"Release reservation",
+  dispense:"Dispense UUID",orderVersion:"Order version",safety:"Safety review (revision)",ticketExpiry:"Ticket expiry",decision:"Current decision",consume:"Consume release authorization",lookup:"Look up status by dispense ID",unknown:"Outcome unknown: do not hand over and do not request another ticket. Look up the status or reconcile.",none:"None",
+  durable:"Durable authorization",recipient:"Patient or recipient reference",recipientCheck:"Recipient check code",instructions:"Instructions given to the recipient",witness:"Witness UUID (required for products configured as needing one)",occurred:"Handover time",handover:"Confirm physical handover",reconcile:"Reconcile (different person)",retry:"Retry confirmation to prescribing service",stop:"Stop requested: do not hand over. Handover may have occurred until reconciled; this does not recall medication.",
+  kind:"Exception",evidence:"Actual handover evidence / stock discrepancy",outcome:"Reconciled outcome",propose:"Submit reconciled outcome",resolve:"Confirm outcome (different person)",openDiscrepancy:"Record stock discrepancy",opened:"Opened",escalated:"Escalated",noClose:"Time alone never resolves an exception and never repeats a dispense.",
+  available:"Available",reserved:"Reserved",onHand:"On hand",status:"Status",openBatch:"Open batch record",ledger:"Immutable stock ledger",reason:"Reason",quarantine:"Quarantine batch",quarantineRelease:"Release quarantine (different person)",recall:"Recall batch",newBatch:"Register batch",batchNo:"Batch number",
+  movementType:"Movement type",source:"Source",reasonCode:"Reason code",approval:"Approval",submit:"Submit stock movement",approve:"Approve (different person)",rejectIt:"Reject",batchId:"Batch UUID",types:{RECEIPT:"Receipt",RETURN:"Return",ADJUST_IN:"Adjustment in",ADJUST_OUT:"Adjustment out"} as Record<string,string>,
+  invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this.",dark:"The pharmacy module is not authorized in this deployment (Issue #71 sign-off pending). Nothing is available.",noCell:"No trusted pharmacy service is connected to this deployment."},
+ fr:{language:"Langue",warning:"Version sous réserve : non certifiée cliniquement et désactivée jusqu'à la revue indépendante. Les règles des médicaments contrôlés, les limites, les codes de motif et les contrôles sont une configuration gouvernée ; sans configuration, le module refuse d'agir.",
+  names:{"M13-S01":"File de dispensation","M13-S02":"Poste de dispensation","M13-S03":"Revue clinique de libération","M13-S04":"Remise de la dispensation","M13-S05":"Exceptions de dispensation","M13-S06":"Stock de médicaments et péremption","M13-S07":"Réception, retour et ajustement de médicaments"},
+  states:{RESERVED:"Stock réservé",RELEASE_REQUESTED:"Revue de libération en attente",PREPARED:"Revue de libération en attente",CONSUME_PENDING:"Résultat inconnu",AUTHORIZED:"Autorisé pour la remise",DENIED:"Libération refusée",HANDED_OVER:"Remis",RECONCILED:"Rapproché",RESERVATION_RELEASED:"Réservation libérée"} as Record<string,string>,
+  patient:"Patient",prescription:"Prescription autorisée",priority:"Priorité",reservation:"État de la réservation et de la libération",open:"Ouvrir le poste de dispensation",select:"Sélectionner",load:"Charger",empty:"Rien à afficher.",
+  order:"UUID de la prescription",quantity:"Quantité",unit:"Unité",location:"Code d'emplacement",product:"Code du produit",batch:"Lot",expiry:"Péremption",substitution:"UUID de l'approbation de substitution (facultatif)",reserve:"Réserver le stock sélectionné",fefo:"Le serveur choisit le lot admissible qui périme en premier. La réservation n'est pas une autorisation de dispenser.",
+  subProduct:"Code du produit de substitution",subReason:"Motif de la substitution",subPropose:"Proposer la substitution",subId:"UUID de la substitution",subApprove:"Approuver la substitution (autre personne)",
+  checks:"Contrôles de préparation (codes séparés par des espaces)",prepare:"Enregistrer les contrôles de préparation",requestRelease:"Demander la libération clinique",releaseReservation:"Libérer la réservation",
+  dispense:"UUID de la dispensation",orderVersion:"Version de la prescription",safety:"Revue de sécurité (révision)",ticketExpiry:"Expiration du ticket",decision:"Décision actuelle",consume:"Consommer l'autorisation de libération",lookup:"Rechercher l'état par identifiant de dispensation",unknown:"Résultat inconnu : ne remettez pas et ne demandez pas d'autre ticket. Recherchez l'état ou effectuez le rapprochement.",none:"Aucune",
+  durable:"Autorisation durable",recipient:"Référence du patient ou du destinataire",recipientCheck:"Code de vérification du destinataire",instructions:"Instructions données au destinataire",witness:"UUID du témoin (requis pour les produits ainsi configurés)",occurred:"Heure de la remise",handover:"Confirmer la remise physique",reconcile:"Rapprocher (autre personne)",retry:"Relancer la confirmation au service de prescription",stop:"Arrêt demandé : ne remettez pas. La remise a pu avoir lieu jusqu'au rapprochement ; ceci ne rappelle pas le médicament.",
+  kind:"Exception",evidence:"Preuve de la remise réelle / écart de stock",outcome:"Résultat rapproché",propose:"Soumettre le résultat rapproché",resolve:"Confirmer le résultat (autre personne)",openDiscrepancy:"Enregistrer un écart de stock",opened:"Ouverte",escalated:"Escaladée",noClose:"Le temps seul ne résout jamais une exception et ne répète jamais une dispensation.",
+  available:"Disponible",reserved:"Réservé",onHand:"En stock",status:"État",openBatch:"Ouvrir la fiche du lot",ledger:"Registre de stock immuable",reason:"Motif",quarantine:"Mettre le lot en quarantaine",quarantineRelease:"Lever la quarantaine (autre personne)",recall:"Rappeler le lot",newBatch:"Enregistrer un lot",batchNo:"Numéro de lot",
+  movementType:"Type de mouvement",source:"Source",reasonCode:"Code du motif",approval:"Approbation",submit:"Soumettre le mouvement de stock",approve:"Approuver (autre personne)",rejectIt:"Rejeter",batchId:"UUID du lot",types:{RECEIPT:"Réception",RETURN:"Retour",ADJUST_IN:"Ajustement positif",ADJUST_OUT:"Ajustement négatif"} as Record<string,string>,
+  invalid:"Vérifiez les valeurs saisies.",denied:"Action refusée : ",ok:"Action acceptée par le serveur.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",dark:"Le module de pharmacie n'est pas autorisé dans ce déploiement (validation Issue #71 en attente). Rien n'est disponible.",noCell:"Aucun service de pharmacie de confiance n'est connecté à ce déploiement."},
+};
+type T=(typeof dict)["en"];
+type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void};
+const s=(v:unknown)=>v==null?"":String(v);
+const qty=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
+const label=(t:T,v:unknown)=>t.states[s(v)]??s(v).replaceAll("_"," ");
+function Field({id,label:text,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
+ return <label className={styles.field} htmlFor={id}>{text}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNode[][];pick?:(i:number)=>void;selected?:number;idKey?:string;empty:string}){
+ if(!rows.length)return <p role="status">{empty}</p>;
+ return <div className={styles.tableWrap}><table className={styles.table}><thead><tr>{pick&&<th scope="col">{idKey}</th>}{head.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
+  <tbody>{rows.map((r,i)=><tr key={i}>{pick&&<td><button type="button" aria-pressed={selected===i} onClick={()=>pick(i)}>{idKey}</button></td>}{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></div>;
+}
+export function PharmacyWorkbench({screen}:{screen:Screen}){
+ const [lang,setLang]=useState<Locale>("en");const t=dict[lang] as T;
+ const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
+ const explain=useCallback((status:number,error:string)=>{
+  if(error==="module_not_authorized"){setBlocked("dark");return;}
+  if(error==="cell_not_integrated"){setBlocked("nocell");return;}
+  if(status===401){setBlocked("signin");return;}
+  if(status===403&&error==="permission_denied"){setBlocked("forbidden");return;}
+  setNotice(t.denied+error.replaceAll("_"," "));
+ },[t.denied]);
+ const get=useCallback(async<X,>(route:string):Promise<X|null>=>{
+  const r=await bff<X>("pharmacy","GET",route);
+  if(r.ok){setBlocked("");return r.data;}
+  explain(r.status,r.error);return null;
+ },[explain]);
+ const post=async(route:string,body:Record<string,unknown>):Promise<boolean>=>{
+  if(busy)return false;setBusy(true);setNotice("");
+  try{
+   const r=await bff<Row>("pharmacy","POST",route,{body});
+   if(!r.ok){explain(r.status,r.error);return false;}
+   setNotice(t.ok);return true;
+  }finally{setBusy(false);}
+ };
+ const num=screen.slice(4);
+ const p:Props={t,get,post,busy,setNotice};
+ return <main className={styles.root} lang={lang} data-testid={"pharmacy-"+screen}>
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M13 · {screen}</p><h1>{t.names[screen]}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.warning} role="note">{t.warning}</p>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {blocked==="dark"&&<p role="alert">{t.dark}</p>}
+  {blocked==="nocell"&&<p role="alert">{t.noCell}</p>}
+  {blocked==="signin"&&<p role="alert">{t.signin}</p>}
+  {blocked==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {num==="S01"&&<Queue {...p}/>}
+  {num==="S02"&&<Workbench {...p}/>}
+  {num==="S03"&&<Release {...p}/>}
+  {num==="S04"&&<HandoverScreen {...p}/>}
+  {num==="S05"&&<Exceptions {...p}/>}
+  {num==="S06"&&<Stock {...p}/>}
+  {num==="S07"&&<Movements {...p}/>}
+ </main>;
+}
+function Queue({t,get}:Props){
+ const [rows,setRows]=useState<Row[]>([]);
+ const load=useCallback(async()=>{const r=await get<Row[]>("queue");if(r)setRows(r);},[get]);
+ useEffect(()=>{void load();},[load]);
+ return <Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<a key="o" href="/workforce/clinical/M13-S02">{t.open}</a>])}/>;
+}
+function Workbench({t,get,post,busy,setNotice}:Props){
+ const [f,setF]=useState({order:"",product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
+ const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
+ const [rows,setRows]=useState<Row[]>([]);
+ const load=useCallback(async()=>{if(!uuid.test(f.order))return;const r=await get<Row[]>("orders/"+f.order.toLowerCase()+"/dispenses");if(r)setRows(r);},[get,f.order]);
+ const reserve=()=>{
+  if(!uuid.test(f.order)||!f.product.trim()||!qty.test(f.quantity)||!f.unit.trim()||!f.location.trim()||(f.substitution&&!uuid.test(f.substitution))){setNotice(t.invalid);return;}
+  void post("dispenses",{orderRef:f.order.toLowerCase(),productCode:f.product.trim(),quantity:f.quantity,unit:f.unit.trim(),locationCode:f.location.trim(),substitutionId:f.substitution?f.substitution.toLowerCase():null}).then(ok=>{if(ok)void load();});
+ };
+ const act=(path:string,body:Record<string,unknown>={})=>{if(!uuid.test(f.dispense)){setNotice(t.invalid);return;}void post("dispenses/"+f.dispense.toLowerCase()+"/"+path,body).then(ok=>{if(ok)void load();});};
+ return <>
+  <div className={styles.panel}><div className={styles.grid}>
+   <Field id="pw-order" label={t.order} value={f.order} onChange={set("order")}/><Field id="pw-product" label={t.product} value={f.product} onChange={set("product")}/>
+   <Field id="pw-qty" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="pw-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
+   <Field id="pw-loc" label={t.location} value={f.location} onChange={set("location")}/><Field id="pw-sub" label={t.substitution} value={f.substitution} onChange={set("substitution")}/></div>
+   <p>{t.fefo}</p>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={reserve}>{t.reserve}</button><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
+  <div className={styles.panel}><div className={styles.grid}>
+   <Field id="pw-subp" label={t.subProduct} value={f.subProduct} onChange={set("subProduct")}/><Field id="pw-subr" label={t.subReason} value={f.subReason} onChange={set("subReason")}/><Field id="pw-subi" label={t.subId} value={f.subId} onChange={set("subId")}/></div>
+   <div className={styles.actions}>
+    <button type="button" disabled={busy} onClick={()=>{if(!uuid.test(f.order)||!f.subProduct.trim()||f.subReason.trim().length<3){setNotice(t.invalid);return;}void post("orders/"+f.order.toLowerCase()+"/substitutions",{substituteProductCode:f.subProduct.trim(),reason:f.subReason.trim()});}}>{t.subPropose}</button>
+    <button type="button" disabled={busy} onClick={()=>{if(!uuid.test(f.subId)){setNotice(t.invalid);return;}void post("substitutions/"+f.subId.toLowerCase()+"/decision",{approve:true});}}>{t.subApprove}</button></div></div>
+  <Table head={[t.dispense,t.product,t.batch,t.quantity,t.status]} empty={t.empty} rows={rows.map(r=>[s(r.dispenseId),s(r.productCode),s(r.batchId).slice(0,8),s(r.quantity)+" "+s(r.unit),label(t,r.status)])}/>
+  <div className={styles.panel}><div className={styles.grid}><Field id="pw-disp" label={t.dispense} value={f.dispense} onChange={set("dispense")}/><Field id="pw-checks" label={t.checks} value={f.checks} onChange={set("checks")}/></div>
+   <div className={styles.actions}>
+    <button type="button" disabled={busy} onClick={()=>act("release-request")}>{t.requestRelease}</button>
+    <button type="button" disabled={busy} onClick={()=>act("preparation",{checks:f.checks.split(/\s+/).filter(Boolean)})}>{t.prepare}</button>
+    <button type="button" disabled={busy} onClick={()=>act("reservation-release")}>{t.releaseReservation}</button></div></div>
+ </>;
+}
+function useDispense(get:Props["get"]){
+ const [id,setId]=useState("");const [d,setD]=useState<Row|null>(null);
+ const load=useCallback(async()=>{if(!uuid.test(id))return;const r=await get<Row>("dispenses/"+id.toLowerCase());if(r)setD(r);},[get,id]);
+ return {id:id.toLowerCase(),setId,d,load};
+}
+function Release({t,get,post,busy,setNotice}:Props){
+ const {id,setId,d,load}=useDispense(get);
+ const tickets=(d?.tickets as Row[]|undefined)??[];const decision=((d?.decision as Row[]|undefined)??[])[0];
+ const live=tickets.find(x=>x.status!=="EXPIRED")??tickets[0];
+ const act=(path:string)=>{if(!uuid.test(id)){setNotice(t.invalid);return;}void post("dispenses/"+id+"/"+path,{}).then(()=>void load());};
+ return <>
+  <div className={styles.panel}><div className={styles.grid}><Field id="pr-id" label={t.dispense} value={id} onChange={setId}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
+  {d&&<div className={styles.panel}>
+   <dl><dt>{t.dispense}</dt><dd>{s(d.dispenseId)}</dd><dt>{t.orderVersion}</dt><dd>{s(d.orderVersion)}</dd><dt>{t.safety}</dt><dd>{live?s(live.safetyRevision):t.none}</dd><dt>{t.ticketExpiry}</dt><dd>{live?s(live.expiresAt):t.none}</dd><dt>{t.decision}</dt><dd>{decision?s(decision.outcome):label(t,d.status)}</dd></dl>
+   {d.status==="CONSUME_PENDING"&&<p role="alert">{t.unknown}</p>}
+   {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
+   <div className={styles.actions}>
+    {d.status==="CONSUME_PENDING"?<button type="button" disabled={busy} onClick={()=>act("status-lookup")}>{t.lookup}</button>
+     :<button type="button" disabled={busy||d.status!=="PREPARED"} onClick={()=>act("release-consumption")}>{t.consume}</button>}</div></div>}
+ </>;
+}
+function HandoverScreen({t,get,post,busy,setNotice}:Props){
+ const {id,setId,d,load}=useDispense(get);
+ const [f,setF]=useState({recipient:"",check:"",quantity:"",witness:"",occurred:new Date().toISOString()});const [ack,setAck]=useState(false);
+ const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
+ const decision=((d?.decision as Row[]|undefined)??[])[0];
+ const confirm=()=>{
+  if(!uuid.test(id)||!f.recipient.trim()||!f.check.trim()||!qty.test(f.quantity)||(f.witness&&!uuid.test(f.witness))||Number.isNaN(Date.parse(f.occurred))||!ack){setNotice(t.invalid);return;}
+  void post("dispenses/"+id+"/handover",{recipientRef:f.recipient.trim(),recipientCheckCode:f.check.trim(),quantity:f.quantity,instructionsAcknowledged:ack,witnessId:f.witness?f.witness.toLowerCase():null,occurredAt:new Date(f.occurred).toISOString()}).then(()=>void load());
+ };
+ return <>
+  <div className={styles.panel}><div className={styles.grid}><Field id="ph-id" label={t.dispense} value={id} onChange={setId}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
+  {d&&<div className={styles.panel}>
+   <p>{t.durable}: {decision?.outcome==="AUTHORIZED"?t.states.AUTHORIZED:t.none} · {t.status}: {label(t,d.status)}</p>
+   {Boolean(d.stopRequested)&&<p role="alert">{t.stop}</p>}
+   <div className={styles.grid}><Field id="ph-r" label={t.recipient} value={f.recipient} onChange={set("recipient")}/><Field id="ph-c" label={t.recipientCheck} value={f.check} onChange={set("check")}/><Field id="ph-q" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="ph-w" label={t.witness} value={f.witness} onChange={set("witness")}/><Field id="ph-o" label={t.occurred} value={f.occurred} onChange={set("occurred")}/>
+    <label className={styles.field} htmlFor="ph-a"><input id="ph-a" type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/>{t.instructions}</label></div>
+   <div className={styles.actions}><button type="button" disabled={busy||d.status!=="AUTHORIZED"||Boolean(d.stopRequested)} onClick={confirm}>{t.handover}</button>
+    <button type="button" disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/reconciliation",{}).then(()=>void load())}>{t.reconcile}</button>
+    <button type="button" disabled={busy||d.status!=="HANDED_OVER"} onClick={()=>void post("dispenses/"+id+"/handover-confirmation",{}).then(()=>void load())}>{t.retry}</button></div></div>}
+ </>;
+}
+function Exceptions({t,get,post,busy,setNotice}:Props){
+ const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const [outcome,setOutcome]=useState("HANDED_OVER");const [evidence,setEvidence]=useState("");const [disp,setDisp]=useState("");
+ const load=useCallback(async()=>{const r=await get<Row[]>("exceptions");if(r){setRows(r);setSel(-1);}},[get]);
+ useEffect(()=>{void load();},[load]);
+ const id=sel>=0?s(rows[sel]?.exceptionId):"";
+ return <>
+  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows.map(r=>[s(r.kind).replaceAll("_"," "),s(r.status),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",s(r.proposedOutcome).replaceAll("_"," ")||"—"])}/>
+  <div className={styles.panel}><div className={styles.grid}>
+   <label className={styles.field} htmlFor="pe-o">{t.outcome}<select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
+   <Field id="pe-e" label={t.evidence} value={evidence} onChange={setEvidence}/><Field id="pe-d" label={t.dispense} value={disp} onChange={setDisp}/></div>
+   <div className={styles.actions}>
+    <button type="button" disabled={busy||sel<0} onClick={()=>{if(evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.propose}</button>
+    <button type="button" disabled={busy||sel<0} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(ok=>{if(ok)void load();})}>{t.resolve}</button>
+    <button type="button" disabled={busy} onClick={()=>{if(!uuid.test(disp)||evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions",{dispenseId:disp.toLowerCase(),evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.openDiscrepancy}</button></div>
+   <p>{t.noClose}</p></div>
+ </>;
+}
+function Stock({t,get,post,busy,setNotice}:Props){
+ const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const [batch,setBatch]=useState<Row|null>(null);const [reasonText,setReason]=useState("");
+ const load=useCallback(async()=>{const r=await get<Row[]>("stock");if(r){setRows(r);setSel(-1);setBatch(null);}},[get]);
+ useEffect(()=>{void load();},[load]);
+ const open=async(i:number)=>{setSel(i);const d=await get<Row>("batches/"+s(rows[i].batchId));if(d)setBatch(d);};
+ const id=sel>=0?s(rows[sel]?.batchId):"";
+ const hold=(path:string)=>{if(reasonText.trim().length<3){setNotice(t.invalid);return;}void post("batches/"+id+"/"+path,{reason:reasonText.trim()}).then(ok=>{if(ok)void load();});};
+ return <>
+  <Table head={[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status]} idKey={t.openBatch} selected={sel} pick={i=>void open(i)} empty={t.empty}
+   rows={rows.map(r=>[s(r.productCode),s(r.batchNo),s(r.locationCode)||"—",s(r.available)||"0",s(r.reserved)||"0",s(r.expiryDate),s(r.status)])}/>
+  {batch&&<div className={styles.panel}><h2>{s(batch.batchNo)}</h2>
+   <div className={styles.grid}><Field id="ps-r" label={t.reason} value={reasonText} onChange={setReason}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>hold("quarantine")}>{t.quarantine}</button>
+    <button type="button" disabled={busy} onClick={()=>void post("batches/"+id+"/quarantine-release",{}).then(ok=>{if(ok)void load();})}>{t.quarantineRelease}</button>
+    <button type="button" disabled={busy} onClick={()=>hold("recall")}>{t.recall}</button></div>
+   <h3>{t.ledger}</h3>
+   <Table head={["",t.onHand,t.reserved,t.status]} empty={t.empty} rows={((batch.ledger as Row[])??[]).map(r=>[s(r.entryType),s(r.onHandDelta),s(r.reservedDelta),s(r.createdAt)])}/></div>}
+ </>;
+}
+function Movements({t,get,post,busy,setNotice}:Props){
+ const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
+ const [f,setF]=useState({type:"RECEIPT",batch:"",location:"",quantity:"",source:"",reason:"",product:"",batchNo:"",expiry:"",unit:""});
+ const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
+ const load=useCallback(async()=>{const r=await get<Row[]>("movements");if(r){setRows(r);setSel(-1);}},[get]);
+ useEffect(()=>{void load();},[load]);
+ const id=sel>=0?s(rows[sel]?.movementId):"";
+ const submit=()=>{if(!uuid.test(f.batch)||!f.location.trim()||!qty.test(f.quantity)||!f.source.trim()||!f.reason.trim()){setNotice(t.invalid);return;}
+  void post("movements",{movementType:f.type,batchId:f.batch.toLowerCase(),locationCode:f.location.trim(),quantity:f.quantity,sourceRef:f.source.trim(),reasonCode:f.reason.trim()}).then(ok=>{if(ok)void load();});};
+ const decide=(approve:boolean)=>void post("movements/"+id+"/decision",{approve,note:null}).then(ok=>{if(ok)void load();});
+ return <>
+  <div className={styles.panel}><div className={styles.grid}>
+   <label className={styles.field} htmlFor="pm-t">{t.movementType}<select id="pm-t" value={f.type} onChange={e=>set("type")(e.target.value)}>{Object.entries(t.types).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+   <Field id="pm-b" label={t.batchId} value={f.batch} onChange={set("batch")}/><Field id="pm-l" label={t.location} value={f.location} onChange={set("location")}/><Field id="pm-q" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="pm-s" label={t.source} value={f.source} onChange={set("source")}/><Field id="pm-r" label={t.reasonCode} value={f.reason} onChange={set("reason")}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={submit}>{t.submit}</button></div></div>
+  <div className={styles.panel}><div className={styles.grid}><Field id="pm-p" label={t.product} value={f.product} onChange={set("product")}/><Field id="pm-n" label={t.batchNo} value={f.batchNo} onChange={set("batchNo")}/><Field id="pm-e" label={t.expiry} value={f.expiry} onChange={set("expiry")}/><Field id="pm-u" label={t.unit} value={f.unit} onChange={set("unit")}/></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>{if(!f.product.trim()||!f.batchNo.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(f.expiry)||!f.unit.trim()){setNotice(t.invalid);return;}void post("batches",{productCode:f.product.trim(),batchNo:f.batchNo.trim(),expiryDate:f.expiry,unit:f.unit.trim()});}}>{t.newBatch}</button></div></div>
+  <Table head={[t.movementType,t.batch,t.quantity,t.source,t.reason,t.approval]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows.map(r=>[t.types[s(r.movementType)]??s(r.movementType),s(r.batchId).slice(0,8),s(r.quantity),s(r.sourceRef),s(r.reasonCode),s(r.status)])}/>
+  <div className={styles.actions}><button type="button" disabled={busy||sel<0} onClick={()=>decide(true)}>{t.approve}</button><button type="button" disabled={busy||sel<0} onClick={()=>decide(false)}>{t.rejectIt}</button></div>
+ </>;
+}

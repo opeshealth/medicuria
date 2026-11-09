@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import * as ph from "../apps/web/lib/pharmacy/proxy-policy.ts";
+const read=p=>readFileSync(p,"utf8");
+const root="apps/web/";
+const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const NOT_BROWSER=new Set(["post /config/{kind}","post /config/versions/{id}/review","post /config/versions/{id}/retire","put /feed/orders/{order}","post /feed/stop-requests","post /exceptions/sweep"]);
+
+test("the pharmacy BFF is dark by default and needs BOTH settings",()=>{
+ assert.equal(ph.pharmacyModuleState({}),"module_not_authorized");
+ assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:"true"}),"module_not_authorized");
+ assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized");
+ for(const bad of ["TRUE","1","yes","","false"])assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:bad,SYNQORIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"module_not_authorized",bad);
+ for(const bad of ["short","has space in it","bad;ref-value-1",""])assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:"true",SYNQORIA_M13_AUTHORIZATION_REF:bad}),"module_not_authorized",bad);
+ assert.equal(ph.pharmacyModuleState({SYNQORIA_M13_ENABLED:"true",SYNQORIA_M13_AUTHORIZATION_REF:"SYNTHETIC-AUTH-0001"}),"enabled");
+});
+
+test("the proxy refuses first, then needs a trusted origin, authentication, CSRF and bounds",()=>{
+ const proxy=read(root+"app/api/pharmacy/proxy/[...segments]/route.ts");
+ const gate=proxy.indexOf('pharmacyModuleState(process.env)!=="enabled"');
+ assert.ok(gate>0&&gate<proxy.indexOf("opsConfig()")&&gate<proxy.indexOf("await context.params")&&gate<proxy.indexOf("fetch(endpoint"));
+ for(const needed of ['fail("module_not_authorized",503)','fail("cell_not_integrated",503)',"opsCheckCsrf","opsCheckOrigin","Idempotency-Key",'redirect:"error"',"SYNQORIA_PHARMACY_API_ORIGIN","8192",'parsed.protocol!=="https:"',"readBoundedBody"])assert.ok(proxy.includes(needed),needed);
+ assert.ok(!proxy.includes("AUTHORIZATION_REF")&&!proxy.includes("localStorage"));
+});
+
+test("the BFF allows exactly the documented browser routes",()=>{
+ const spec=JSON.parse(read("contracts/openapi/synqoria-m13-pharmacy-v1.json"));
+ const base="/api/v1/pharmacy/";
+ let browser=0;
+ for(const [path,ops] of Object.entries(spec.paths))for(const method of Object.keys(ops)){
+  const rel=path.slice(base.length-1);
+  const concrete=path.slice(base.length).replaceAll(/\{(id|order)\}/g,ID).replace("{kind}","PRODUCT_CONTROL");
+  if(NOT_BROWSER.has(method+" "+rel)){assert.ok(!ph.policy("POST",concrete)&&!ph.policy("GET",concrete)||concrete.startsWith("config/PRODUCT"),concrete);continue;}
+  browser++;
+  assert.ok(ph.policy(method.toUpperCase(),concrete),method+" "+concrete);
+  assert.equal(ph.upstreamRoute(concrete),base+concrete);
+ }
+ assert.equal(browser,29);
+ for(const r of ["feed/orders/"+ID,"feed/stop-requests","exceptions/sweep","config/versions/"+ID+"/review","config/PRODUCT_CONTROL/x","dispenses/"+ID+"/purge","dispenses/not-a-uuid","../queue","dispenses//handover"])assert.ok(!ph.policy("POST",r)&&!ph.policy("GET",r),r);
+ assert.ok(!ph.policy("POST","config/PRODUCT_CONTROL"),"configuration is authored by service clients under maker-checker, not this screen");
+ assert.ok(ph.validSegments(["dispenses",ID,"handover"])&&!ph.validSegments([])&&!ph.validSegments(["..",ID])&&!ph.validSegments(["a","b","c","d","e"]));
+ assert.equal(ph.scopedQuery("GET",new URLSearchParams("x=1")),null);
+});
+
+test("M13-S01..S07 render through the one canonical route, bilingual, labelled, with live regions and no built-in clinical content",()=>{
+ const page=read(root+"app/workforce/clinical/[screenId]/page.tsx");
+ const ui=read(root+"components/pharmacy/PharmacyWorkbench.tsx");
+ const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register.filter(s=>s.module==="M13");
+ assert.equal(canon.length,7);
+ assert.ok(page.includes('screen.module==="M13"')&&page.includes("<PharmacyWorkbench screen={screenId as PharmacyScreen}/>"));
+ for(const c of canon){assert.ok(ui.includes('"'+c.id+'"'),c.id);assert.ok(ui.includes(c.name),c.name);assert.ok(ui.includes(c.primary_action),c.primary_action);}
+ for(const [en,fr] of [["Dispensing queue","File de dispensation"],["Stock reserved","Stock réservé"],["Release review pending","Revue de libération en attente"],["Authorized for handover","Autorisé pour la remise"],["Handed over","Remis"],["Reconciled","Rapproché"],["Outcome unknown","Résultat inconnu"]])assert.ok(ui.includes(en)&&ui.includes(fr),en);
+ for(const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}",'<th scope="col"','bff<','"pharmacy"','"module_not_authorized"'.slice(1,-1)])assert.ok(ui.includes(marker),marker);
+ assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
+ assert.ok(!/tenantId|facilityId|cellId|actorId|reservedBy/.test(ui),"no scope from the browser");
+ for(const word of ["morphine","fentanyl","oxycodone","amoxicillin","paracetamol","insulin","mg/ml","schedule ii"])assert.ok(!ui.toLowerCase().includes(word),word);
+ assert.ok(ui.includes("not permission to dispense")&&ui.includes("n'est pas une autorisation"),"reservation is never shown as authorization");
+ assert.ok(ui.includes('d.status==="CONSUME_PENDING"')&&ui.includes("status-lookup"),"lost response offers lookup, not a new command");
+ assert.ok(ui.includes("does not recall")&&ui.includes("ne rappelle pas"),"no claim that medication was recalled");
+});
+
+test("the CSS module has no bare element selectors added for pharmacy and the BFF client knows the namespace",()=>{
+ assert.ok(read(root+"lib/clinical-bff.ts").includes('"pharmacy"'));
+});

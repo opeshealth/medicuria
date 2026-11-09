@@ -26,7 +26,7 @@ public final class MedicationRelease extends MedicationSupport {
  }
  private static Map<String,Object> ticketJson(Ticket t){
   return map("ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"orderId",t.orderId().toString(),"orderVersion",(long)t.orderVersion(),"patientId",t.patientId().toString(),"safetyRevision",t.safetyRevision(),
-   "rulePackageVersion",(long)t.ruleVersion(),"rulePackageHash",t.ruleHash(),"quantity",t.quantity().json(),"issuedAt",t.issuedAt().toString(),"expiresAt",t.expiresAt().toString(),"status","ISSUED");
+   "rulePackageVersion",(long)t.ruleVersion(),"rulePackageHash",t.ruleHash(),"reservationDigest",t.digest(),"quantity",t.quantity().json(),"issuedAt",t.issuedAt().toString(),"expiresAt",t.expiresAt().toString(),"status","ISSUED");
  }
  private static void digest(String d){if(d==null||!MedicationModel.DIGEST.matcher(d).matches())throw new SafetyRefused("invalid_request");}
  private Ticket find(TrustedAccessContext a,UUID ticket){
@@ -95,10 +95,10 @@ public final class MedicationRelease extends MedicationSupport {
     if(s.safetyRevision()!=t.safetyRevision())denial="safety_revision_changed";
     else if(!s.complete())denial="safety_inputs_incomplete";
    }
-   String decision=denial==null?"AUTHORIZED_FOR_HANDOVER":"DENIED";
-   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision,denial_code,safety_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),ticketId,decision,denial,revision,a.actorId(),now,command,auth);
+   String decision=denial==null?"AUTHORIZED_FOR_HANDOVER":"DENIED";UUID decisionId=UUID.randomUUID();
+   SafetySql.exec(c,"INSERT INTO medication_release_decisions (tenant_id,facility_id,ticket_id,decision_id,decision,denial_code,safety_revision,decided_by,decided_at,command_id,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)",a.tenantId(),a.facilityId(),ticketId,decisionId,decision,denial,revision,a.actorId(),now,command,auth);
    event(c,a,"medication_release",ticketId,2,"medication.release.decision_recorded",command,map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"orderId",t.orderId().toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision));
-   return finish(c,a,command,"medication.release.consume",hash,auth,t.patientId(),map("ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision,"decidedAt",now.toString()));
+   return finish(c,a,command,"medication.release.consume",hash,auth,t.patientId(),map("decisionId",decisionId.toString(),"ticketId",ticketId.toString(),"dispenseId",dispense.toString(),"decision",decision,"denialCode",denial,"safetyRevision",revision,"decidedAt",now.toString()));
   });
  }
 
@@ -145,7 +145,7 @@ public final class MedicationRelease extends MedicationSupport {
   return tx(c->{
    Ticket t=SafetySql.one(c,TICKET+"facility_id=? AND dispense_id=?",MedicationRelease::ticket,a.tenantId(),a.facilityId(),dispense).orElseThrow(()->new SafetyRefused("not_found"));
    Map<String,Object> out=new LinkedHashMap<>();out.put("ticket",ticketJson(t));
-   out.put("decision",SafetySql.one(c,"SELECT decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->map("decision",r.getString(1),"denialCode",r.getString(2),"safetyRevision",r.getLong(3),"decidedAt",r.getTimestamp(4).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
+   out.put("decision",SafetySql.one(c,"SELECT decision_id,decision,denial_code,safety_revision,decided_at FROM medication_release_decisions WHERE tenant_id=? AND ticket_id=?",r->map("decisionId",r.getObject(1,UUID.class).toString(),"ticketId",t.ticketId().toString(),"dispenseId",t.dispenseId().toString(),"decision",r.getString(2),"denialCode",r.getString(3),"safetyRevision",r.getLong(4),"decidedAt",r.getTimestamp(5).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
    out.put("handover",SafetySql.one(c,"SELECT handed_over_by,occurred_at FROM medication_release_handovers WHERE tenant_id=? AND ticket_id=?",r->map("handedOverBy",r.getObject(1,UUID.class).toString(),"occurredAt",r.getTimestamp(2).toInstant().toString()),a.tenantId(),t.ticketId()).orElse(null));
    out.put("stop",SafetySql.one(c,"SELECT reason_code,requested_at,resolution FROM medication_release_stops WHERE tenant_id=? AND ticket_id=?",r->map("reasonCode",r.getString(1),"requestedAt",r.getTimestamp(2).toInstant().toString(),"resolution",r.getString(3)),a.tenantId(),t.ticketId()).orElse(null));
    return out;

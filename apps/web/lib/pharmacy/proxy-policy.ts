@@ -1,0 +1,45 @@
+/**
+ * M13 pharmacy browser BFF policy (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
+ * Documented routes only, canonical lower-case ids, no query parameters, no scope from the browser. DARK by default: 503 module_not_authorized unless BOTH
+ * SYNQORIA_M13_ENABLED=true and a well-formed SYNQORIA_M13_AUTHORIZATION_REF are set, and 503 cell_not_integrated until a trusted pharmacy origin is configured.
+ * Routes mirror contracts/openapi/synqoria-m13-pharmacy-v1.json under /api/v1/pharmacy. Service-to-service feeds, the sweep and configuration authoring are not browser routes.
+ */
+const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+const K="[A-Z_]{4,30}";
+const GET_ROUTES:RegExp[]=[
+ new RegExp("^config/"+K+"$"),
+ new RegExp("^queue$"),
+ new RegExp("^orders/"+U+"/dispenses$"),
+ new RegExp("^dispenses/"+U+"$"),
+ new RegExp("^dispenses/"+U+"/fhir$"),
+ new RegExp("^exceptions$"),
+ new RegExp("^stock$"),
+ new RegExp("^batches/"+U+"$"),
+ new RegExp("^movements$"),
+];
+const POST_ROUTES:RegExp[]=[
+ new RegExp("^orders/"+U+"/substitutions$"),
+ new RegExp("^substitutions/"+U+"/decision$"),
+ new RegExp("^dispenses$"),
+ new RegExp("^dispenses/"+U+"/(reservation-release|preparation|release-request|release-consumption|status-lookup|handover|handover-confirmation|reconciliation)$"),
+ new RegExp("^exceptions$"),
+ new RegExp("^exceptions/"+U+"/(proposal|resolution)$"),
+ new RegExp("^batches$"),
+ new RegExp("^batches/"+U+"/(quarantine|quarantine-release|recall)$"),
+ new RegExp("^movements$"),
+ new RegExp("^movements/"+U+"/decision$"),
+];
+export const PHARMACY_UPSTREAM_BASE="/api/v1/pharmacy/";
+const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;
+export type PharmacyModuleState="enabled"|"module_not_authorized";
+/** Both settings are required; the literal string "true" only. Read on every request so revoking the reference closes the module without a restart. */
+export function pharmacyModuleState(env:Record<string,string|undefined>):PharmacyModuleState{
+ return env.SYNQORIA_M13_ENABLED==="true"&&typeof env.SYNQORIA_M13_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M13_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
+}
+export function validSegments(parts:unknown):parts is string[]{
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
+  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+}
+export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_ROUTES:POST_ROUTES).some(r=>r.test(route));}
+export function upstreamRoute(route:string){return PHARMACY_UPSTREAM_BASE+route;}
+export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
