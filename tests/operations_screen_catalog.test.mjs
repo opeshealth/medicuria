@@ -25,6 +25,19 @@ test("seven admin module UI preview contracts preserve all 35 canonical screen I
   assert.ok(s.nameFr.length>4);
  }
 });
+test("M29 re-publish screen can send supersedesRef, and only that screen offers it",()=>{
+ const flows=JSON.parse(read("apps/web/lib/operations-screen-flows.json")).flows;
+ assert.ok(flows["M29-S04"].actions.includes("PUBLISH"));
+ assert.ok(flows["M29-S04"].fields.includes("supersedesRef"));
+ assert.match(read("apps/web/components/OperationsWorkbench.tsx"),/M29:\{recordTypes[\s\S]*?D\("supersedesRef",/);
+ assert.match(read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java"),/"retiredReason","supersedesRef"/);
+ for(const [id,flow] of Object.entries(flows))if(id!=="M29-S04")assert.ok(!flow.fields.includes("supersedesRef"),id);
+});
+test("negative: the server refuses a re-publish whose supersedesRef is missing or wrong",()=>{
+ const s=read("services/operations-core/src/main/java/org/synqoria/operations/M29Supersession.java");
+ assert.match(s,/rollback\|\|supersedesRef==null\)throw new WorkflowViolation\("configuration_key_currently_published"\)/);
+ assert.match(s,/configuration_key_holder_changed/);
+});
 test("operational UI preview is responsive and cannot execute unverified privileged actions",()=>{
  assert.ok(existsSync(new URL("apps/web/app/workforce/operations/page.tsx",root)));
  assert.ok(existsSync(new URL("apps/web/app/workforce/operations/[module]/[screen]/page.tsx",root)));

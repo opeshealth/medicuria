@@ -62,7 +62,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("departmentRef","Department identifier"),D("serviceCode","Service catalogue code"),
   D("schemaVersion","Configuration schema version"),D("changeImpact","Reviewed impact summary"),
   D("parentRef","Parent hierarchy node"),D("effectiveAt","Effective date","datetime"),
-  D("retiredReason","Retirement reason"),D("description","Change notes")]},
+  D("supersedesRef","Currently published item UUID to supersede"),D("retiredReason","Retirement reason"),D("description","Change notes")]},
  M31:{recordTypes:["TEMPLATE","DOCUMENT"],fields:[
   D("title","Template / document title","text",true),D("templateRef","Approved template UUID"),
   D("schemaVersion","Template schema version"),D("documentRef","Document reference"),

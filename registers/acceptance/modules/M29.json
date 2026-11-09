@@ -427,5 +427,8 @@
     "sourceMappedItems": 21,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 M29-S04 now exposes supersedesRef so re-publishing a configuration key can name the current holder that M29Supersession requires; EN/FR labels added, French queued unreviewed. Status remains unverified."
+  ]
 }

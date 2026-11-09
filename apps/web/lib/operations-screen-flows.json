@@ -492,7 +492,8 @@
         "changeImpact",
         "serviceCode",
         "effectiveAt",
-        "retiredReason"
+        "retiredReason",
+        "supersedesRef"
       ],
       "movements": [],
       "safety": "signed_impact_approval_required"
