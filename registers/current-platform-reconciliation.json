@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T09:32:56+00:00",
-  "mainShaInspected": "3d119865bc1eb32c172ecfc3073534ea7163ab51",
+  "generatedAtUtc": "2026-11-09T09:33:55+00:00",
+  "mainShaInspected": "1598b596cac423d27b2e6a83c4ad31bfc5fbccdb",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 13
   },
   "activeWork": {
     "claude": {
@@ -327,14 +327,6 @@
       "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
       "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
       "branch": "i4/m32-consent-enforcement",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 406,
-      "title": "test(e2e): drive encounter, admission, ward and M06 steps through their screens",
-      "head": "32abcdfbfd8db793803c43d296567003805f15c2",
-      "branch": "feat/e2e-click-screens-2026-11-09",
       "base": "main",
       "draft": false
     }
