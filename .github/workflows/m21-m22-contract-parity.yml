@@ -10,6 +10,7 @@ on:
     paths:
       - 'services/operations-core/src/main/java/**'
       - 'contracts/openapi/synqoria-operations-*.json'
+      - 'contracts/openapi/synqoria-m21-*.json'
       - 'tests/test_m21_*.py'
       - 'tests/test_m22_*.py'
       - '.github/workflows/m21-m22-contract-parity.yml'
@@ -26,4 +27,4 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install 'PyYAML==6.0.3' 'pytest==9.0.2'
       - name: Collected parity tests
-        run: python -m pytest -q tests/test_m21_procurement_openapi_parity.py tests/test_m21_procurement_ext_openapi_parity.py tests/test_m21_procurement_governance_openapi_parity.py tests/test_m22_stores_openapi_parity.py
+        run: python -m pytest -q tests/test_m21_procurement_openapi_parity.py tests/test_m21_procurement_ext_openapi_parity.py tests/test_m21_procurement_governance_openapi_parity.py tests/test_m21_procurement_code_openapi_parity.py tests/test_m22_stores_openapi_parity.py

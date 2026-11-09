@@ -57,6 +57,13 @@ const m21Compare=new RegExp("^M21/procurement/"+uuid+"/quotation-comparison$");
 const m21Contracts=new RegExp("^M21/procurement/suppliers/"+uuid+"/contracts$");
 extraGet.push(m21Policy,m21Compare,m21Contracts,/^M21\/procurement\/reports\/(?:budget-commitments|supplier-performance)$/,/^M21\/procurement\/integrations\/status$/);
 extraPost.push(m21Policy,m21Contracts);
+// M21 maker-checker activation of a proposed policy and governed code sets (hospital-supplied vocabularies; nothing is seeded).
+const m21CodeSet="(?:URGENCY|DEPARTMENT|DELIVERY_NEED|PAYMENT_TERMS)";
+const m21Code="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}";
+extraGet.push(/^M21\/procurement\/code-sets$/);
+extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
+ new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes$"),
+ new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes/"+m21Code+"/versions/[1-9][0-9]{0,8}/activate$"));
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
