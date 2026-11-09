@@ -20,7 +20,7 @@
     {
       "id": "M40-LIFECYCLE",
       "type": "invariant",
-      "description": "protected → monitored → incident → recovered → verified; independent restore evidence",
+      "description": "protected \u2192 monitored \u2192 incident \u2192 recovered \u2192 verified; independent restore evidence",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -145,7 +145,7 @@
     {
       "id": "M40-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -181,12 +181,12 @@
     {
       "id": "M40-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "protected → monitored → incident → recovered → verified; independent restore evidence",
+      "description": "protected \u2192 monitored \u2192 incident \u2192 recovered \u2192 verified; independent restore evidence",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 357,
-      "sourceVerbatim": "| M40 | Reliability, backup, recovery and operational telemetry | SRE / per-cell agents and operations tools | A | protected → monitored → incident → recovered → verified; independent restore evidence |",
+      "sourceVerbatim": "| M40 | Reliability, backup, recovery and operational telemetry | SRE / per-cell agents and operations tools | A | protected \u2192 monitored \u2192 incident \u2192 recovered \u2192 verified; independent restore evidence |",
       "specificationId": "M40-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -373,12 +373,12 @@
     {
       "id": "M40-FLOW-W14",
       "type": "cross_module_journey",
-      "description": "Platform recovery | normal: M40-S01/S02 → M40-S03/S04 → M40-S05 | exceptions: External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening",
+      "description": "Platform recovery | normal: M40-S01/S02 \u2192 M40-S03/S04 \u2192 M40-S05 | exceptions: External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1118,
-      "sourceVerbatim": "| W14 Platform recovery | M40-S01/S02 → M40-S03/S04 → M40-S05 | External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening |",
+      "sourceVerbatim": "| W14 Platform recovery | M40-S01/S02 \u2192 M40-S03/S04 \u2192 M40-S05 | External side effects remain disabled until reconciliation; incomplete audit/object/key recovery blocks reopening |",
       "specificationId": "M40-FLOW-W14",
       "sourceDerived": true
     },
@@ -540,6 +540,7 @@
   },
   "implementationProgress": [
     "2026-11-08 cross-workspace React type isolation: browser CI exposed web @types/react 19.3.0 and mobile-root @types/react 19.1.0 loaded together by strict TS. Web tsconfig now directs React/JSX type resolution to its own declarations while preserving Expo dependencies. Not verified until current-head CI passes; no functional/clinical acceptance.",
-    "2026-11-09 timed encrypted restore drill: tools/m40_pitr_drill.py runs WAL archiving, base backup, KMS and object store shipping, and PITR with promotion on disposable PostgreSQL 18.6 containers. KMS and object store are configuration; local-test providers need explicit opt-in. Synthetic data only. Status stays unverified; no RPO/RTO or acceptance is claimed."
+    "2026-11-09 timed encrypted restore drill: tools/m40_pitr_drill.py runs WAL archiving, base backup, KMS and object store shipping, and PITR with promotion on disposable PostgreSQL 18.6 containers. KMS and object store are configuration; local-test providers need explicit opt-in. Synthetic data only. Status stays unverified; no RPO/RTO or acceptance is claimed.",
+    "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed."
   ]
-}
+}
