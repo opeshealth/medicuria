@@ -98,5 +98,39 @@ class Audit(unittest.TestCase):
             A.F.clear()
 
 
+class AuditExceptions(unittest.TestCase):
+    EXC = [{"package": "image-size", "advisories": ["GHSA-aaaa"], "reason": "r", "owner": "o", "expires": "2026-12-08"}]
+
+    def run_audit(self, vulns, exceptions, today="2026-11-09"):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.json"
+            f.write_text(json.dumps({"vulnerabilities": vulns}))
+            A.F.clear()
+            A.ingest_npm_audit(str(f), exceptions, today)
+            res = [(x["severity"], x["category"]) for x in A.F if x["category"].startswith("npm-audit")]
+            A.F.clear()
+            return res
+
+    def vuln(self, name, ids, sev="high"):
+        return {name: {"severity": sev, "range": "1", "fixAvailable": False, "isDirect": False,
+                       "via": [{"url": "https://github.com/advisories/" + i} for i in ids]}}
+
+    def test_non_excepted_high_stays_high(self):
+        self.assertIn(("high", "npm-audit"), self.run_audit(self.vuln("other-pkg", ["GHSA-aaaa"]), self.EXC))
+
+    def test_excepted_high_is_downgraded_with_record(self):
+        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"]), self.EXC), [("info", "npm-audit-excepted")])
+
+    def test_expired_exception_fails_again(self):
+        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"]), self.EXC, today="2026-12-09"), [("high", "npm-audit")])
+
+    def test_new_advisory_on_excepted_package_fails(self):
+        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa", "GHSA-new"]), self.EXC), [("high", "npm-audit")])
+
+    def test_exception_without_owner_or_reason_ignored(self):
+        bad = [dict(self.EXC[0], owner="")]
+        self.assertEqual(self.run_audit(self.vuln("image-size", ["GHSA-aaaa"]), bad), [("high", "npm-audit")])
+
+
 if __name__ == "__main__":
     unittest.main()

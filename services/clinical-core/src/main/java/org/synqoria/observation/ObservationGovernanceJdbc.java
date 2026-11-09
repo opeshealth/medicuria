@@ -20,6 +20,8 @@ import org.synqoria.security.TrustedAccessContext;
  * outbox event in the same transaction. Tenant, facility and actor come from the trusted context bound to the connection, never from arguments.
  */
 public final class ObservationGovernanceJdbc implements PolicySource, QuarantineSink {
+ /** A RELEASED quarantine whose reviewed payload may be re-entered once: the ORIGINAL command id, operation and the exact sealed inputs. */
+ public record Reentry(UUID quarantineId,UUID commandId,UUID patient,UUID encounter,String operation,Map<String,String> inputs){}
  public static final class Refused extends RuntimeException {
   private final String code;
   public Refused(String code){super(code);this.code=code;}
@@ -35,9 +37,12 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
  private static final Pattern REASON=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
  private final BedOccupancyJdbc.Connections connections;
  private final UnaryOperator<byte[]> seal;
+ private final UnaryOperator<byte[]> open;
  /** @param seal envelope-seals the clear payload bytes (production: LongitudinalEnvelopeCrypto with the tenant key); null disables quarantine writes */
- public ObservationGovernanceJdbc(BedOccupancyJdbc.Connections connections,UnaryOperator<byte[]> seal){
-  this.connections=Objects.requireNonNull(connections);this.seal=seal;
+ public ObservationGovernanceJdbc(BedOccupancyJdbc.Connections connections,UnaryOperator<byte[]> seal){this(connections,seal,null);}
+ /** @param open the inverse of seal (throws on a wrong key or tampered payload); null disables re-entry, which then refuses with seal_unavailable */
+ public ObservationGovernanceJdbc(BedOccupancyJdbc.Connections connections,UnaryOperator<byte[]> seal,UnaryOperator<byte[]> open){
+  this.connections=Objects.requireNonNull(connections);this.seal=seal;this.open=open;
  }
 
  private interface Work<T> { T run(Connection c) throws SQLException; }
@@ -190,6 +195,15 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
  }
 
  // --------------------------------------------------------------- quarantine -------------------------------------------------------------
+ /** Deterministic JSON object of string members (sorted): the clear form of the sealed payload that re-entry parses back. */
+ static String payloadJson(Map<String,String> inputs){
+  StringBuilder b=new StringBuilder("{");boolean first=true;
+  for(var e:new TreeMap<>(inputs).entrySet()){
+   if(!first)b.append(',');first=false;
+   b.append(ObservationGovernanceHttpHandler.json(e.getKey())).append(':').append(ObservationGovernanceHttpHandler.json(e.getValue()));
+  }
+  return b.append('}').toString();
+ }
  private static String digest(Map<String,String> inputs){
   try{
    StringBuilder b=new StringBuilder();
@@ -202,7 +216,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
   need(a,"observation.write");
   if(seal==null)throw new Refused("seal_unavailable");
   if(q==null||!REASON.matcher(q.reasonCode()).matches())throw new Refused("invalid_quarantine");
-  byte[] clear=q.inputs().toString().getBytes(StandardCharsets.UTF_8);
+  byte[] clear=payloadJson(q.inputs()).getBytes(StandardCharsets.UTF_8);
   byte[] sealed=seal.apply(clear);
   if(sealed==null||sealed.length==0||Arrays.equals(sealed,clear))throw new Refused("seal_unavailable"); // never persist clear text
   String digest=digest(q.inputs());
@@ -222,7 +236,7 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return null;
   });
  }
- /** A different person decides the quarantine: RELEASED (reviewed, plausible) or DISCARDED. Neither writes an observation; re-entry uses the normal command path. */
+ /** A different person decides the quarantine: RELEASED (reviewed, plausible) or DISCARDED. Neither writes an observation; a RELEASED item is re-entered once through ObservationReentryService (V054). */
  public void resolve(TrustedAccessContext a,UUID quarantineId,boolean release,String resolutionCode,Instant now){
   need(a,"observation:quarantine_resolve");
   if(resolutionCode==null||!REASON.matcher(resolutionCode).matches())throw new Refused("invalid_resolution");
@@ -240,12 +254,67 @@ public final class ObservationGovernanceJdbc implements PolicySource, Quarantine
    return null;
   });
  }
+ /**
+  * The reviewed payload of a RELEASED quarantine that has not been re-entered, for the re-entry service. Needs observation:quarantine_reenter.
+  * The sealed payload is opened and re-checked against its stored digest (a tampered or foreign payload fails closed). Scope comes from the bound context
+  * (row level security): another facility's or tenant's quarantine is simply not found.
+  */
+ public Reentry releasedForReentry(TrustedAccessContext a,UUID quarantineId){
+  need(a,"observation:quarantine_reenter");
+  if(open==null)throw new Refused("seal_unavailable");
+  return tx(c->{
+   try(PreparedStatement s=c.prepareStatement("SELECT command_id,patient_id,encounter_id,operation,payload_digest,sealed_payload,status,reentered_at FROM observation_quarantine WHERE quarantine_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,quarantineId);
+    try(ResultSet r=s.executeQuery()){
+     if(!r.next())throw new Refused("not_found");
+     if(!"RELEASED".equals(r.getString(7)))throw new Refused("quarantine_not_released");
+     if(r.getTimestamp(8)!=null)throw new Refused("already_reentered");
+     Map<String,String> inputs=new LinkedHashMap<>();
+     try{
+      byte[] clear=open.apply(r.getBytes(6));
+      for(var e:org.synqoria.registration.PatientRegistryHttpHandler.parse(clear).entrySet()){
+       if(!(e.getValue() instanceof String v))throw new Refused("payload_invalid");
+       inputs.put(e.getKey(),v);
+      }
+     }catch(Refused x){throw x;}catch(RuntimeException x){throw new Refused("payload_invalid");}
+     if(!digest(inputs).equals(r.getString(5)))throw new Refused("payload_invalid");
+     return new Reentry(quarantineId,r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),Map.copyOf(inputs));
+    }
+   }
+  });
+ }
+ /** Marks the quarantine re-entered exactly once (after the observation command succeeded or replayed). A second mark is an idempotent no-op. */
+ public void markReentered(TrustedAccessContext a,UUID quarantineId,Instant now){
+  need(a,"observation:quarantine_reenter");
+  tx(c->{
+   if(exec(c,"UPDATE observation_quarantine SET reentered_by=?,reentered_at=? WHERE quarantine_id=? AND status='RELEASED' AND reentered_at IS NULL",a.actorId(),now,quarantineId)==1){
+    outbox(c,a,"observation_quarantine",quarantineId,"observation.quarantine_reentered",UUID.randomUUID());
+    return null;
+   }
+   try(PreparedStatement s=c.prepareStatement("SELECT status FROM observation_quarantine WHERE quarantine_id=?")){
+    s.setQueryTimeout(5);s.setObject(1,quarantineId);
+    try(ResultSet r=s.executeQuery()){
+     if(!r.next())throw new Refused("not_found");
+     if(!"RELEASED".equals(r.getString(1)))throw new Refused("quarantine_not_released");
+    }
+   }
+   return null; // already re-entered
+  });
+ }
+ /** Released quarantines awaiting re-entry, oldest first (same cursor convention as listOpen). Never returns the sealed payload. */
+ public QuarantinePage listReleased(TrustedAccessContext a,UUID afterId,int limit){
+  need(a,"observation:quarantine_read");
+  return page(a,"RELEASED' AND reentered_at IS NULL",afterId,limit);
+ }
  /** Open quarantines, oldest first, cursor-paged by the id of the last row of the previous page. Never returns the sealed payload. */
  public QuarantinePage listOpen(TrustedAccessContext a,UUID afterId,int limit){
   need(a,"observation:quarantine_read");
+  return page(a,"QUARANTINED'",afterId,limit);
+ }
+ private QuarantinePage page(TrustedAccessContext a,String statusClause,UUID afterId,int limit){
   if(limit<1||limit>100)throw new Refused("invalid_page");
   return tx(c->{
-   String sql="SELECT quarantine_id,patient_id,encounter_id,operation,observation_code,unit,reason_code,status,quarantined_at FROM observation_quarantine WHERE status='QUARANTINED'"
+   String sql="SELECT quarantine_id,patient_id,encounter_id,operation,observation_code,unit,reason_code,status,quarantined_at FROM observation_quarantine WHERE status='"+statusClause
     +(afterId==null?"":" AND (quarantined_at,quarantine_id) > (SELECT quarantined_at,quarantine_id FROM observation_quarantine WHERE quarantine_id=?)")
     +" ORDER BY quarantined_at,quarantine_id LIMIT ?";
    List<QuarantineRow> rows=new ArrayList<>();

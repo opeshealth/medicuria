@@ -19,7 +19,7 @@ public final class TriageGenesisBatchesTest {
  static TriageCommand command(){return new TriageCommand(UUID.randomUUID(),A,NOW,0,"reviewed arrival");}
  static final class Fixture {
   final TriageFakeAtomicStore db=new TriageFakeAtomicStore();
-  final TriageCommandCoordinator gateway=new TriageCommandCoordinator(db);
+  final TriageCommandCoordinator gateway=new TriageCommandCoordinator(db,TestPatientGates.ALLOW_ALL);
   final TriageCommand cmd=command();
   final UUID appointment=UUID.randomUUID();
   void created(){ok(db.cases.size()==1&&db.audits.size()==1&&db.outbox.size()==1&&db.receipts.size()==1);
@@ -44,7 +44,7 @@ public final class TriageGenesisBatchesTest {
     public void saveReceipt(Scope s,Receipt r){tx.saveReceipt(s,r);failure(3);}
    }));}
   };
-  denied(()->new TriageCommandCoordinator(fault).arrive(CTX,PROOF,SCOPE,f.cmd,f.appointment));f.empty();
+  denied(()->new TriageCommandCoordinator(fault,TestPatientGates.ALLOW_ALL).arrive(CTX,PROOF,SCOPE,f.cmd,f.appointment));f.empty();
  }
  static void scenario(String id){Fixture f=new Fixture();switch(id){
   case "P06-B0229" -> {var r=f.gateway.arrive(CTX,PROOF,SCOPE,f.cmd,f.appointment);ok(r.revision()==1&&!r.replay());f.created();}
