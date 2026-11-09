@@ -839,7 +839,7 @@
         "apps/web/components/m29/M29ScreenFrame.tsx",
         "apps/web/lib/m29/api.ts",
         "apps/web/lib/m29/hierarchy.ts",
-        "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql",
+        "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql"
       ],
       "sourceEvidence": "located",
