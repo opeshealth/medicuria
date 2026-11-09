@@ -39,7 +39,7 @@ final class AdtWorkflowHttpPgIntegrationTest {
   var bearer=new BearerAdmission(session);
   BedOccupancyHttpHandler.ScopedConnections sc=a->AdtWorkflowPgIntegrationTest.scoped(a);
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/api/v1/clinical/adt",new AdtWorkflowHttpHandler(bearer,sc,Clock.systemUTC(),gateway));
+  server.createContext("/api/v1/clinical/adt",new AdtWorkflowHttpHandler(bearer,sc,Clock.systemUTC(),gateway,GatedPlacementGuard.PatientGate.NONE));
   server.createContext("/api/v1/clinical",new BedOccupancyHttpHandler(bearer,sc,Clock.systemUTC(),new GatedPlacementGuard(gateway,Clock.systemUTC())));
   server.start();base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }

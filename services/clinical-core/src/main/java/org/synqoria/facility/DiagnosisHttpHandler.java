@@ -24,6 +24,8 @@ public final class DiagnosisHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:encounters/("+U+")/diagnoses|diagnoses/("+U+")/(correction|error))$");
+ /** True when this handler owns the path; the production router dispatches on it. */
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;
  public DiagnosisHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);

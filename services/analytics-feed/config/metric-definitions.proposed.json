@@ -1,0 +1,16 @@
+{
+ "status": "PROPOSED_NOT_AGREED",
+ "comment": "Engineering proposals so the feed can be exercised. Nobody has agreed these. They load as DRAFT and take effect only through M28 maker-checker approval by people with that authority. Operational event counts only; no clinical measure, threshold or target. minCell 5 is the existing M28 fallback, not a regulatory value.",
+ "metrics": [
+  {
+   "metricKey": "ops.privacy_events.count",
+   "nameEn": "Privacy module events",
+   "nameFr": "Evenements du module confidentialite",
+   "domain": "OPERATIONS",
+   "unit": "COUNT",
+   "minCell": 5,
+   "effectiveFrom": "2026-11-09",
+   "definition": {"schemaVersion": 1, "source": "m32.privacy", "numerator": {"agg": "COUNT"}, "groupBy": "event_type", "requireFields": ["event_type"]}
+  }
+ ]
+}

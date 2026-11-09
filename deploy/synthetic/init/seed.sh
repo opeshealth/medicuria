@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs the repository's existing synthetic seed scripts against the disposable operations database.
+# m27_synthetic_case_proof.sql and m27_synthetic_legal_hold.sql need a mortuary case created through the API first, so they are not run here.
+set -eu
+. /run/synqoria/ids.env
+export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/synqoria/postgres_password)"
+export PGOPTIONS="-c synqoria.synthetic_only=yes"
+DB=operations_synthetic_test
+S=/services/operations-core/synthetic-data/m27
+PSQL="psql -d $DB -v ON_ERROR_STOP=1 -q -v cell=$CELL -v facility=$FACILITY"
+
+$PSQL -v approver="$APPROVER" -v actor="$ACTOR" -v perms="m27:read,m27:review" -f "$S/m27_synthetic_roster.sql"
+$PSQL -v decedent="$DECEDENT" -v issuer="$ISSUER_ACTOR" -v death=DEATH-SYN-1 -v intake=INCOMING-SYN-1 \
+  -v authorization=INTAKE-AUTH-SYN-1 -v seal=SEAL-SYN-1 -f "$S/m27_synthetic_incoming_proofs.sql"
+$PSQL -v approver="$APPROVER" -v actor="$STORES" -v perms="m21:read,m21:create,m21:submit" -f "$S/m27_synthetic_roster.sql"
+# Clinical reference data the registry and bed board need; there is no admin API for facilities or wards. Synthetic codes only.
+CL="psql -d clinical_synthetic_test -v ON_ERROR_STOP=1 -q"
+$CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')"
+$CL -c "INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES('$TENANT','$CELL','ACTIVE')"
+$CL -c "INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES('$TENANT','$CELL','$FACILITY','SYNTHETIC-FACILITY','ACTIVE')"
+WARD_ID=$(cat /proc/sys/kernel/random/uuid)
+$CL -c "INSERT INTO ward_units(tenant_id,facility_id,ward_id,ward_code,ward_name,status,created_at) VALUES('$TENANT','$FACILITY','$WARD_ID','SYN-W1','SYNTHETIC ward','ACTIVE',now())"
+$CL -c "INSERT INTO ward_beds(tenant_id,facility_id,bed_id,ward_id,bed_code,status,created_at) VALUES('$TENANT','$FACILITY',gen_random_uuid(),'$WARD_ID','SYN-B1','IN_SERVICE',now())"
+# The one synthetic patient the synthetic roster assigns to staff, and an active M32 directive for it. Synthetic policy codes only.
+$CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,identity_status) VALUES('$TENANT','$PATIENT','$FACILITY','PROVISIONAL')"
+PV="psql -d privacy_synthetic_test -v ON_ERROR_STOP=1 -q"
+PROOF=$(cat /proc/sys/kernel/random/uuid)
+$PV -c "INSERT INTO synqoria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '7 days',repeat('a',64))"
+$PV -c "INSERT INTO synqoria_privacy.directives(id,cell_id,facility_id,subject_ref,purpose,recipient,operation,effective_at,expires_at,status,creator_id,verified_by,activated_by,proof_id) VALUES(gen_random_uuid(),'$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ',now()-interval '1 minute',now()+interval '7 days','ACTIVE',gen_random_uuid(),'$APPROVER',gen_random_uuid(),'$PROOF')"
+echo "seeded: workforce_grants=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.workforce_grants') authority_evidence=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.mortuary_authority_evidence')"

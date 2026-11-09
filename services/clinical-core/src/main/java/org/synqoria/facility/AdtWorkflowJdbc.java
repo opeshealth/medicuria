@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
 import org.synqoria.longitudinal.ClinicalCaseCore.Stage;
+import org.synqoria.registration.PatientIdentityJdbc;
 import org.synqoria.security.TrustedAccessContext;
 
 /**
@@ -24,9 +25,10 @@ public final class AdtWorkflowJdbc {
  private static final Pattern REF=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9 _./:#-]{2,199}$");
  public record Outcome(UUID outcomeId,UUID encounterId,String outcome,String status,boolean replayed){}
 
- private final BedOccupancyJdbc.Connections connections;private final EncounterAdmissionGateway gateway;private final BedOccupancyJdbc beds;
- public AdtWorkflowJdbc(BedOccupancyJdbc.Connections connections,EncounterAdmissionGateway gateway){
-  this.connections=Objects.requireNonNull(connections);this.gateway=Objects.requireNonNull(gateway);this.beds=new BedOccupancyJdbc(connections);
+ private final BedOccupancyJdbc.Connections connections;private final EncounterAdmissionGateway gateway;private final BedOccupancyJdbc beds;private final GatedPlacementGuard.PatientGate patients;
+ /** The M01 patient gate is mandatory: consent and outcome intake refuse a merged, unknown or out-of-scope patient before anything is written. */
+ public AdtWorkflowJdbc(BedOccupancyJdbc.Connections connections,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
+  this.connections=Objects.requireNonNull(connections);this.gateway=Objects.requireNonNull(gateway);this.patients=Objects.requireNonNull(patients,"patient gate required");this.beds=new BedOccupancyJdbc(connections);
  }
 
  private interface Work<T> { T run(Connection c) throws SQLException; }
@@ -59,10 +61,18 @@ public final class AdtWorkflowJdbc {
   exec(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'encounter_outcome',?,?,?,1,?,'{}'::jsonb)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),aggregate,revision,type,correlation);
  }
- private static void patientUsable(Connection c,UUID patient) throws SQLException {
-  try(PreparedStatement s=c.prepareStatement("SELECT identity_status FROM patient_master_index WHERE patient_id=?")){
+ /**
+  * M01 identity gate for intake. The gate answers on its own connection, so the row is then re-read here under FOR SHARE: a merge that commits after the gate
+  * answered is seen and refused, and a merge that starts later waits for this transaction. Another facility or tenant is not_found, the same as an unknown patient.
+  */
+ private void patientUsable(Connection c,TrustedAccessContext a,UUID patient) throws SQLException {
+  try{patients.requireActive(a,patient);}
+  catch(PatientIdentityJdbc.Refused r){
+   throw new BedOccupancyJdbc.Refused(switch(r.code()){case "patient_merged","permission_denied"->r.code();case "patient_not_found"->"not_found";default->"unavailable";});
+  }
+  try(PreparedStatement s=c.prepareStatement("SELECT identity_status,merged_into_patient_id FROM patient_master_index WHERE patient_id=? FOR SHARE")){
    s.setQueryTimeout(5);s.setObject(1,patient);
-   try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");if("MERGED".equals(r.getString(1)))throw new BedOccupancyJdbc.Refused("patient_merged");}
+   try(ResultSet r=s.executeQuery()){if(!r.next())throw new BedOccupancyJdbc.Refused("not_found");if("MERGED".equals(r.getString(1))||r.getObject(2)!=null)throw new BedOccupancyJdbc.Refused("patient_merged");}
   }
  }
  private EncounterAdmissionGateway.AdmissionFacts facts(TrustedAccessContext a,UUID encounter,UUID patient){
@@ -130,7 +140,7 @@ public final class AdtWorkflowJdbc {
      if(!encounter.equals(r.getObject(1,UUID.class))||!patient.equals(r.getObject(2,UUID.class))||!decision.equals(r.getString(3)))throw new BedOccupancyJdbc.Refused("command_id_reused");
      return true;}}
    }
-   patientUsable(c,patient);
+   patientUsable(c,a,patient);
    facts(a,encounter,patient);
    exec(c,"INSERT INTO admission_consents (tenant_id,facility_id,consent_id,command_id,encounter_id,patient_id,decision,basis,evidence_ref,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),command,encounter,patient,decision,basis,evidenceRef.strip(),a.actorId(),now);
@@ -165,7 +175,7 @@ public final class AdtWorkflowJdbc {
      if(!encounter.equals(r.getObject(2,UUID.class))||!outcome.equals(r.getString(3)))throw new BedOccupancyJdbc.Refused("command_id_reused");
      return new Outcome(r.getObject(1,UUID.class),encounter,outcome,r.getString(4),true);}}
    }
-   patientUsable(c,patient);
+   patientUsable(c,a,patient);
    var f=facts(a,encounter,patient);
    if(outcome.equals("DISCHARGED")){
     if(f.stage()!=Stage.DISCHARGED||!f.dischargeAuthorized())throw new BedOccupancyJdbc.Refused("discharge_not_authorized");

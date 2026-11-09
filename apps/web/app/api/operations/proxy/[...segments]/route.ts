@@ -1,3 +1,4 @@
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
@@ -40,6 +41,11 @@ const extraGet:RegExp[]=[];
 const extraPost:RegExp[]=[];
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
+// Evidence issuance requests and decisions (maker-checker). Mortuary is deliberately absent: M27 evidence has its own path.
+const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests$");
+const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
+extraGet.push(evidenceRequests);
+extraPost.push(evidenceRequests,evidenceDecision);
 // ===== proxy slot M21 begin =====
 // M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
 const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");
@@ -57,6 +63,13 @@ const m21Compare=new RegExp("^M21/procurement/"+uuid+"/quotation-comparison$");
 const m21Contracts=new RegExp("^M21/procurement/suppliers/"+uuid+"/contracts$");
 extraGet.push(m21Policy,m21Compare,m21Contracts,/^M21\/procurement\/reports\/(?:budget-commitments|supplier-performance)$/,/^M21\/procurement\/integrations\/status$/);
 extraPost.push(m21Policy,m21Contracts);
+// M21 maker-checker activation of a proposed policy and governed code sets (hospital-supplied vocabularies; nothing is seeded).
+const m21CodeSet="(?:URGENCY|DEPARTMENT|DELIVERY_NEED|PAYMENT_TERMS)";
+const m21Code="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}";
+extraGet.push(/^M21\/procurement\/code-sets$/);
+extraPost.push(/^M21\/procurement\/policy\/[1-9][0-9]{0,8}\/activate$/,
+ new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes$"),
+ new RegExp("^M21/procurement/code-sets/"+m21CodeSet+"/codes/"+m21Code+"/versions/[1-9][0-9]{0,8}/activate$"));
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
@@ -122,12 +135,21 @@ extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],
 // M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
 const m29InForce=/^M29\/publications\/in-force$/;
 extraGet.push(m29InForce);
+// M29 hierarchy tree and change impact read models (read-only).
+const m29Hierarchy=/^M29\/hierarchy$/;
+const m29Impact=new RegExp("^M29/items/"+uuid+"/impact$");
+extraGet.push(m29Hierarchy,m29Impact);
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
 const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
 extraGet.push(m31Retention);
 extraLimited.push(m31Retention);
+// M31 template designer storage and the e-signature request (fails closed without a configured provider).
+const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
+const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
+extraGet.push(m31Definition);
+extraPost.push(m31Definition,m31SignatureRequest);
 // ===== proxy slot M31 end =====
 // ===== proxy slot M27 begin =====
 // M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.
@@ -149,7 +171,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   return send("invalid_path",404);
  const path=parts.join("/");
  if(!allow(path,method))return send("route_denied",404);
- const token=request.cookies.get(OPS_COOKIE.token)?.value;
+ const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations");
+ if(!exchange.ok)return send(exchange.error,exchange.status);
+ const token=exchange.token;
  if(!token||token.length>16000||token.length<80)return send("sign_in_required",401);
  if(method!=="GET"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return send("csrf_denied",403);

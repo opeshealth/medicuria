@@ -18,8 +18,11 @@ public final class LongitudinalAuthenticatedGateway {
                             boolean admissionRequested,boolean dischargeAuthorized,int notes,int observations,String auditHead) {}
   public record AuditPage(List<AuditRow> rows,Long nextRevision) {}
   public record AuditRow(long revision,String operation,Instant at,String digest) {}
-  public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent) {}
-  public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces) {}
+ public record NoteView(UUID id,Note.Status status,UUID author,String title,String body,boolean confidential,UUID parent,Map<String,String> sections) {}
+ /** sourceType is only the typed head (never the free-text detail); device is the staff-attested reference or null, not a registry fact; verifier is null until a second person decides. */
+ public record ObservationView(UUID id,String code,String value,String unit,Instant measuredAt,Observation.Status status,UUID replaces,String sourceType,UUID verifier,String device) {
+  static ObservationView of(Observation o){return new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces,ObservationActions.sourceType(o),o.verifier,o.device==null||o.device.isEmpty()?null:o.device);}
+ }
   public record NoteIndexRow(UUID id,Note.Status status,String title,boolean confidential) {}
   public record NoteIndexPage(List<NoteIndexRow> rows,UUID nextId) {}
   private final Persistence persistence;
@@ -145,7 +148,7 @@ public final class LongitudinalAuthenticatedGateway {
     Objects.requireNonNull(noteId);State s=read(caller,proof,scope,"note.read",now);
     Note n=ClinicalCaseCore.note(s,noteId);
     if(n.confidential)authorize(caller,proof,scope,"note.read.confidential",now);
-    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent);
+    return new NoteView(n.id,n.status,n.author,n.title,n.body,n.confidential,n.parent,Map.copyOf(n.sections));
   }
   /** Bounded note metadata listing; confidential notes must be omitted without explicit privilege. */
   public NoteIndexPage noteIndex(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
@@ -166,8 +169,7 @@ public final class LongitudinalAuthenticatedGateway {
                                                    Scope scope,UUID selected,Instant now){
     Objects.requireNonNull(selected);State s=read(caller,proof,scope,"observation.read",now);
     Actor a=authorize(caller,proof,scope,"observation.read",now);
-    return ObservationActions.correctionLineage(s,scope,a,selected).stream().map(o->
-      new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces)).toList();
+    return ObservationActions.correctionLineage(s,scope,a,selected).stream().map(ObservationView::of).toList();
   }
   public record ObservationPage(List<ObservationView> rows,UUID nextCursor) {}
   /** Cursor-paged observation list for one code (afterId = last id of the previous page). */
@@ -176,14 +178,12 @@ public final class LongitudinalAuthenticatedGateway {
     State s=read(caller,proof,scope,"observation.read",now);
     Actor actor=authorize(caller,proof,scope,"observation.read",now);
     var page=ObservationActions.timelinePage(s,scope,actor,code,afterId,limit);
-    return new ObservationPage(page.rows().stream().map(o->
-      new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces)).toList(),page.next());
+    return new ObservationPage(page.rows().stream().map(ObservationView::of).toList(),page.next());
   }
   public List<ObservationView> observationTimeline(TrustedAccessContext caller,TrustedClinicalAccessEvidence proof,Scope scope,
                                                    String code,int limit,Instant now){
     State s=read(caller,proof,scope,"observation.read",now);
     Actor actor=authorize(caller,proof,scope,"observation.read",now);
-    return ObservationActions.timeline(s,scope,actor,code,limit).stream().map(o->
-      new ObservationView(o.id,o.code,o.value,o.unit,o.measuredAt,o.status,o.replaces)).toList();
+    return ObservationActions.timeline(s,scope,actor,code,limit).stream().map(ObservationView::of).toList();
   }
 }

@@ -8,6 +8,7 @@ import screenFlows from "../lib/operations-screen-flows.json";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
+import {ProcurementCodeDatalists,ProcurementContractsPanel,ProcurementGovernancePanel,QuotationComparisonPanel} from "./ProcurementGovernancePanel";
 // ===== import slot M21 end =====
 // ===== import slot M22 begin =====
 import {StoresControlPanel} from "./StoresControlPanel";
@@ -29,7 +30,7 @@ type Field={key:string;label:string;kind?:"number"|"datetime"|"email"|"text";req
 const D=(key:string,label:string,kind:Field["kind"]="text",required=false):Field=>({key,label,kind,required});
 const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
  M21:{recordTypes:["REQUISITION","SUPPLIER"],fields:[
-  D("title","Requisition / supplier name","text",true),D("supplierRef","Qualified supplier UUID"),D("costCentre","Cost centre"),
+  D("title","Requisition / supplier name","text",true),D("supplierRef","Qualified supplier UUID"),D("costCentre","Cost centre"),D("urgencyCode","Urgency code"),D("departmentCode","Department code"),D("deliveryNeedCode","Delivery need code"),D("paymentTermsCode","Payment terms code"),
   D("amountMinor","Amount (minor currency units)","number"),D("currency","Currency (ISO code)"),
   D("purchaseRef","Purchase order reference"),D("receiptRef","Goods receipt reference"),
   D("invoiceRef","Invoice reference"),D("registrationRef","Supplier registration"),
@@ -69,7 +70,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("contentDigest","SHA-256 content digest"),D("storageRef","Immutable object-storage reference"),
   D("signatureRef","Independently verified signature reference"),D("previousRef","Previous signed version"),
   D("retentionCode","Legal retention class"),D("language","Document language"),
-  D("amendmentReason","Amendment reason"),D("description","Description")]},
+  D("renderVersion","Renderer version"),D("fieldSchemaDigest","SHA-256 field schema digest"),D("amendmentReason","Amendment reason"),D("description","Description")]},
  M37:{recordTypes:["MESSAGE","ROUTE"],fields:[
   D("title","Notification / route title","text",true),D("recipientRef","Authorized recipient reference"),
   D("templateRef","Approved message template"),D("channel","internal / email / sms / push"),
@@ -233,6 +234,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
    <input id={id} name={field.key} type={field.kind==="number"?"number":
     field.kind==="datetime"?"datetime-local":field.kind==="email"?"email":"text"}
     min={field.kind==="number"?"0":undefined}
+    list={moduleId==="M21"&&field.key.endsWith("Code")?"m21-codes-"+field.key:undefined}
     step={field.kind==="number"?"1":undefined}
     value={value} onChange={e=>handler(field.key,e.target.value)}
     maxLength={field.kind==="number"?undefined:2048} autoComplete="off"
@@ -343,7 +345,9 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      onChanged={()=>{refresh().catch(()=>undefined);}}/>}
     {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<RequisitionExtPanel call={call} itemId={selected.id}
      status={selected.status} screenId={screenId}/>}
+    {moduleId==="M21"&&screenId==="M21-S03"&&selected.recordType==="REQUISITION"&&<QuotationComparisonPanel call={call} itemId={selected.id} status={selected.status}/>}
     {moduleId==="M21"&&selected.recordType==="SUPPLIER"&&<SupplierDocumentsPanel call={call} supplierId={selected.id} screenId={screenId}/>}
+    {moduleId==="M21"&&screenId==="M21-S06"&&selected.recordType==="SUPPLIER"&&<ProcurementContractsPanel call={call} supplierId={selected.id}/>}
     {moduleId==="M23"&&<M23DetailScreens screenId={screenId} item={selected} steps={actions}
      call={call} onChanged={()=>{refresh().catch(()=>undefined);}}/>}
     <h4>{t("wb.updateTitle")}</h4>
@@ -408,6 +412,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      </section>}
    </section>}
    {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementReportPanel call={call}/>}
+   {moduleId==="M21"&&screenId==="M21-S01"&&<ProcurementGovernancePanel call={call}/>}
+   {moduleId==="M21"&&<ProcurementCodeDatalists call={call}/>}
    {moduleId==="M22"&&<StoresControlPanel screenId={screenId} selectedItemId={selected&&selected.recordType==="STOCK_ITEM"?selected.id:null}/>}
    <p className={styles.caption}>{t("wb.footer")}</p>
   </>}

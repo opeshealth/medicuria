@@ -1,0 +1,48 @@
+/**
+ * M11 laboratory browser BFF policy (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off).
+ * Documented routes only, canonical lower-case ids, no query parameters, no scope from the browser. The module is DARK by default: it answers
+ * 503 module_not_authorized unless BOTH SYNQORIA_M11_ENABLED=true and a well-formed SYNQORIA_M11_AUTHORIZATION_REF are set, and 503 cell_not_integrated
+ * until a trusted clinical cell origin is configured. The routes mirror contracts/openapi/synqoria-m11-laboratory-v1.json under /api/v1/clinical/lab.
+ */
+const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+const K="[A-Z_]{4,30}";
+const GET_ROUTES:RegExp[]=[
+ new RegExp("^config/"+K+"$"),
+ new RegExp("^orders$"),
+ new RegExp("^orders/status/"+K+"$"),
+ new RegExp("^patients/"+U+"/orders$"),
+ new RegExp("^orders/"+U+"$"),
+ new RegExp("^orders/"+U+"/results$"),
+ new RegExp("^orders/"+U+"/reports$"),
+ new RegExp("^worklist$"),
+ new RegExp("^critical$"),
+ new RegExp("^critical/open$"),
+];
+const POST_ROUTES:RegExp[]=[
+ new RegExp("^config/"+K+"$"),
+ new RegExp("^config/versions/"+U+"/(review|retire)$"),
+ new RegExp("^orders$"),
+ new RegExp("^orders/"+U+"/(accept|cancel|report)$"),
+ new RegExp("^specimens/"+U+"/(collect|receive|reject|results)$"),
+ new RegExp("^results/submissions$"),
+ new RegExp("^results/"+U+"/(supersede|verifications|amendments)$"),
+ new RegExp("^critical/"+U+"/(attempts|acknowledge)$"),
+ new RegExp("^critical/sweep$"),
+ new RegExp("^reports/"+U+"/amendments$"),
+];
+export const LAB_UPSTREAM_BASE="/api/v1/clinical/lab/";
+export const LAB_GET_ROUTE_COUNT=GET_ROUTES.length;
+export const LAB_POST_ROUTE_COUNT=POST_ROUTES.length;
+const REF=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,255}$/;
+export type LabModuleState="enabled"|"module_not_authorized";
+/** Both settings are required; the literal string "true" only. Read on every request so revoking the reference closes the module without a restart. */
+export function labModuleState(env:Record<string,string|undefined>):LabModuleState{
+ return env.SYNQORIA_M11_ENABLED==="true"&&typeof env.SYNQORIA_M11_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M11_AUTHORIZATION_REF)?"enabled":"module_not_authorized";
+}
+export function validSegments(parts:unknown):parts is string[]{
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=4&&
+  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+}
+export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_ROUTES:POST_ROUTES).some(r=>r.test(route));}
+export function upstreamRoute(route:string){return LAB_UPSTREAM_BASE+route;}
+export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}

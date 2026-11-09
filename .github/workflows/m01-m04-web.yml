@@ -18,7 +18,8 @@ on:
       - 'apps/web/app/api/beds/**'
       - 'tests/m01_m04_web.test.mjs'
       - 'tests/m01_s01_s03_web.test.mjs'
-      - 'tests/m01_identity_extensions_contract.test.mjs'
+      - 'tests/m01_attributes_web.test.mjs'
+      - 'tests/m01_identity_extensions_contract.test.mjs tests/m01_attributes_web.test.mjs'
       - 'tests/m01_document_catalog.test.mjs'
       - 'tests/m05_note_commands_web.test.mjs'
       - '.github/workflows/m01-m04-web.yml'
@@ -29,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '26'
       - name: BFF policy, proxy hardening and screen wiring contract tests

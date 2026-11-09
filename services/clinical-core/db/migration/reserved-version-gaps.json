@@ -1,0 +1,33 @@
+{
+ "note": "Flyway versions deliberately left unused in clinical-core: module number bands reserved per worker (see WORKER_BRIEF.md). A gap outside these ranges fails tools/migration_inventory_gate.py.",
+ "reserved": [
+  [
+   27,
+   29
+  ],
+  [
+   31,
+   34
+  ],
+  [
+   37,
+   39
+  ],
+  [
+   43,
+   44
+  ],
+  [
+   47,
+   49
+  ],
+  [
+   55,
+   99
+  ],
+  [
+   105,
+   999
+  ]
+ ]
+}

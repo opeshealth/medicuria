@@ -35,6 +35,16 @@ export function buildTrend(rows: readonly TrendRow[]): Trend {
   return { kind: "ok", unit: [...units][0], points, min, max, excluded };
 }
 
+/**
+ * Inclusive measurement-time window over rows already loaded. Bounds are UTC instants or null; this never fetches and never computes clinical gaps.
+ * An unparseable bound or from > to is "invalid" and returns no rows, so a typing error can never look like a complete series.
+ */
+export function filterByTimeRange<T extends { measuredAt: string }>(rows: readonly T[], from: string | null, to: string | null): { rows: T[]; invalid: boolean } {
+  const lo = from ? Date.parse(from) : -Infinity, hi = to ? Date.parse(to) : Infinity;
+  if (Number.isNaN(lo) || Number.isNaN(hi) || lo > hi) return { rows: [], invalid: true };
+  return { rows: rows.filter((r) => { const t = Date.parse(r.measuredAt); return Number.isFinite(t) && t >= lo && t <= hi; }), invalid: false };
+}
+
 export type Geometry = { width: number; height: number; padLeft: number; padRight: number; padTop: number; padBottom: number };
 export const DEFAULT_GEOMETRY: Geometry = { width: 640, height: 240, padLeft: 56, padRight: 16, padTop: 16, padBottom: 40 };
 

@@ -35,6 +35,8 @@ public final class ObservationGovernanceHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String BASE="/api/v1/clinical/";
  private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:(observation-policies)(?:/("+U+")/(activate|reject|retire))?|(observation-quarantine)(?:/("+U+")/(resolve|reenter))?)$");
+ /** True when this handler owns the path; the production router dispatches on it. */
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final Pattern CODE=Pattern.compile("^[A-Za-z0-9._:\\-]{1,128}$");
  private static final Pattern DECIMAL=Pattern.compile("^-?(0|[1-9][0-9]{0,17})(\\.[0-9]{1,12})?$");
  private final BearerAdmission bearer;private final Governance governance;private final Clock clock;private final ObservationReentryService reentry;
