@@ -33,6 +33,10 @@ const dictionary={
   withdraw:"Withdraw referral",withdrawReason:"Withdrawal reason code",reasonCol:"Reason",linkTitle:"Encounter / appointment link",
   encounter:"Encounter UUID",appointment:"Appointment UUID",bind:"Bind link (set once)",noLink:"Not linked.",
   escalations:"Escalations",escalate:"Raise escalation",level:"Level",ack:"Acknowledge",noEsc:"No escalations.",
+  urgency:"Urgency",deadline:"Response deadline",owner:"Responsible side",attachments:"Attachments (one per line: document UUID, kind code, SHA-256)",
+  rejectReason:"Rejection reason code",capacity:"Capacity code",transport:"Transport code",risks:"Clinical risk codes (comma separated; empty if none)",
+  outstanding:"Outstanding result codes (comma separated; empty if none)",advice:"Returned advice SHA-256",reopen:"Reopen as draft",reopenReason:"Reopen reason code",
+  returned:"Rejected: responsibility is back with the referring team. Reopen or withdraw this referral.",recorded:"Recorded step data",
   more:"Load more",loadingDetail:"Loading detail",detailFailed:"Could not load detail: ",openEsc:"open"},
  fr:{language:"Langue",refresh:"Actualiser",subject:"UUID du patient vérifié",recipient:"UUID de l'établissement receveur",
   reason:"Code du motif de référence",summary:"Empreinte SHA-256 du résumé médical signé",
@@ -54,12 +58,19 @@ const dictionary={
   withdraw:"Retirer la référence",withdrawReason:"Code du motif de retrait",reasonCol:"Motif",linkTitle:"Lien consultation / rendez-vous",
   encounter:"UUID de la consultation",appointment:"UUID du rendez-vous",bind:"Lier (une seule fois)",noLink:"Aucun lien.",
   escalations:"Escalades",escalate:"Déclencher une escalade",level:"Niveau",ack:"Accuser réception",noEsc:"Aucune escalade.",
+  urgency:"Urgence",deadline:"Date limite de réponse",owner:"Partie responsable",attachments:"Pièces jointes (une par ligne : UUID du document, code du type, SHA-256)",
+  rejectReason:"Code du motif de refus",capacity:"Code de capacité",transport:"Code de transport",risks:"Codes de risque clinique (séparés par des virgules ; vide si aucun)",
+  outstanding:"Codes des résultats en attente (séparés par des virgules ; vide si aucun)",advice:"SHA-256 de l'avis retourné",reopen:"Rouvrir en brouillon",reopenReason:"Code du motif de réouverture",
+  returned:"Refusée : la responsabilité revient à l'équipe référente. Rouvrez ou retirez cette référence.",recorded:"Données enregistrées",
   more:"Charger plus",loadingDetail:"Chargement du détail",detailFailed:"Détail indisponible : ",openEsc:"ouvertes"}
 } as const;
 type Form={patientRef:string;recipientFacility:string;reasonCode:string;summarySha256:string;
- consentProofId:string;transitionProofId:string;withdrawReason:string;encounterRef:string;appointmentRef:string;escReason:string;escLevel:string};
+ consentProofId:string;transitionProofId:string;withdrawReason:string;encounterRef:string;appointmentRef:string;escReason:string;escLevel:string;
+ urgency:string;responseDeadline:string;attachments:string;rejectReason:string;capacity:string;transport:string;risks:string;outstanding:string;advice:string;reopenReason:string};
 const initial:Form={patientRef:"",recipientFacility:"",reasonCode:"SPECIALIST_REVIEW",
- summarySha256:"",consentProofId:"",transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",escLevel:"URGENT"};
+ summarySha256:"",consentProofId:"",transitionProofId:"",withdrawReason:"",encounterRef:"",appointmentRef:"",escReason:"",escLevel:"URGENT",
+ urgency:"ROUTINE",responseDeadline:"",attachments:"",rejectReason:"",capacity:"",transport:"",risks:"",outstanding:"",advice:"",reopenReason:""};
+const codeList=(value:string)=>value.split(",").map(x=>x.trim()).filter(Boolean);
 function Field({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field}>{label}<input value={value} spellCheck={false}
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
@@ -119,8 +130,15 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     !code.test(form.reasonCode)||!hex.test(form.summarySha256)){
    setNotice(t.invalid);return;
   }
+  const deadline=new Date(form.responseDeadline);
+  const attachments=form.attachments.split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{
+   const [documentRef,kindCode,sha256]=line.split(",").map(x=>x.trim());return {documentRef,kindCode,sha256};});
+  if(Number.isNaN(deadline.getTime())||attachments.some(x=>!uuid.test(x.documentRef??"")||!code.test(x.kindCode??"")||!hex.test(x.sha256??""))){
+   setNotice(t.invalid);return;
+  }
   void run("create",{patientRef:form.patientRef,recipientFacility:form.recipientFacility,
-   reasonCode:form.reasonCode,summarySha256:form.summarySha256,consentProofId:form.consentProofId});
+   reasonCode:form.reasonCode,summarySha256:form.summarySha256,consentProofId:form.consentProofId,
+   urgency:form.urgency,responseDeadline:deadline.toISOString(),attachments});
  };
  const action=(name:string,external=false)=>{
   if(!selected){setNotice(t.noSelection);return;}
@@ -129,6 +147,34 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    proofId:external?form.transitionProofId:null});
  };
  const options=rows;
+ const reject=()=>{
+  if(!selected){setNotice(t.noSelection);return;}
+  if(!uuid.test(form.transitionProofId)||!code.test(form.rejectReason)||(form.capacity&&!code.test(form.capacity))){setNotice(t.invalid);return;}
+  void run("action/"+selected.id+"/reject",{expectedVersion:selected.version,proofId:form.transitionProofId,
+   reasonCode:form.rejectReason,capacityCode:form.capacity||null});
+ };
+ const accept=()=>{
+  if(!selected){setNotice(t.noSelection);return;}
+  if(!uuid.test(form.transitionProofId)||!code.test(form.capacity)){setNotice(t.invalid);return;}
+  void run("action/"+selected.id+"/accept",{expectedVersion:selected.version,proofId:form.transitionProofId,capacityCode:form.capacity});
+ };
+ const handover=()=>{
+  if(!selected){setNotice(t.noSelection);return;}
+  const riskCodes=codeList(form.risks),outstandingResultCodes=codeList(form.outstanding);
+  if(!uuid.test(form.transitionProofId)||!code.test(form.transport)||![...riskCodes,...outstandingResultCodes].every(x=>code.test(x))){setNotice(t.invalid);return;}
+  void run("action/"+selected.id+"/transfer",{expectedVersion:selected.version,proofId:form.transitionProofId,
+   transportCode:form.transport,riskCodes,outstandingResultCodes});
+ };
+ const closeReferral=()=>{
+  if(!selected){setNotice(t.noSelection);return;}
+  if(!hex.test(form.advice)){setNotice(t.invalid);return;}
+  void run("action/"+selected.id+"/close",{expectedVersion:selected.version,proofId:null,returnedAdviceSha256:form.advice});
+ };
+ const reopen=()=>{
+  if(!selected){setNotice(t.noSelection);return;}
+  if(!code.test(form.reopenReason)){setNotice(t.invalid);return;}
+  void run("action/"+selected.id+"/reopen",{expectedVersion:selected.version,proofId:null,reasonCode:form.reopenReason});
+ };
  const withdraw=()=>{
   if(!selected){setNotice(t.noSelection);return;}
   if(!code.test(form.withdrawReason)){setNotice(t.invalid);return;}
@@ -168,11 +214,12 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     {["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"].map(x=><option key={x}>{x}</option>)}</select></label>
    {!options.length?<p role="status">{t.empty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>
-     <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.subject}</th><th>{t.time}</th></tr></thead>
+     <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.subject}</th><th>{t.urgency}</th><th>{t.deadline}</th><th>{t.owner}</th><th>{t.time}</th></tr></thead>
      <tbody>{options.map(row=><tr key={row.id}>
       <td><button type="button" aria-pressed={selected?.id===row.id}
        onClick={()=>void select(row)}>{row.id.slice(0,8)}</button></td>
       <td>{row.status}</td><td><code>{row.patient_ref.slice(0,12)}…</code></td>
+      <td>{row.urgency??"—"}</td><td>{row.response_deadline?new Date(row.response_deadline).toLocaleString(lang):"—"}</td><td>{row.owner_side}</td>
       <td>{new Date(row.created_at).toLocaleString(lang)}</td></tr>)}</tbody>
     </table></div>}
    {cursor&&<button type="button" disabled={busy} onClick={()=>void refresh(cursor)}>{t.more}</button>}
@@ -190,6 +237,15 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <tbody>{history.map(h=><tr key={h.version}>
       <td>{h.from_status}</td><td>{h.to_status}</td><td>{h.version}</td><td>{h.reason_code??"—"}</td></tr>)}</tbody>
     </table></div>
+   </details>}
+   {selected&&detail&&(detail.attachments.length>0||detail.stepDetails.length>0)&&<details className={styles.details}>
+    <summary>{t.recorded}</summary>
+    {detail.attachments.length>0&&<ul>{detail.attachments.map(x=><li key={x.document_ref}>{x.kind_code} · <code>{x.document_ref}</code> · <code>{x.digest_sha256.slice(0,16)}…</code></li>)}</ul>}
+    {detail.stepDetails.length>0&&<ul>{detail.stepDetails.map(x=><li key={x.version}>v{x.version}
+     {x.capacity_code&&<> · {t.capacity}: {x.capacity_code}</>}
+     {x.transport_code&&<> · {t.transport}: {x.transport_code}</>}
+     {x.transport_code&&<> · {t.risks}: {x.risk_codes||"—"} · {t.outstanding}: {x.outstanding_result_codes||"—"}</>}
+     {x.returned_advice_sha256&&<> · {t.advice}: <code>{x.returned_advice_sha256.slice(0,16)}…</code></>}</li>)}</ul>}
    </details>}
    {selected&&detail&&<details className={styles.details}>
     <summary>{t.linkTitle}</summary>
@@ -211,6 +267,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      <Field label={t.reason} value={form.reasonCode} onChange={change("reasonCode")}/>
      <Field label={t.summary} value={form.summarySha256} onChange={change("summarySha256")}/>
      <Field label={t.consent} value={form.consentProofId} onChange={change("consentProofId")}/>
+     <label className={styles.field}>{t.urgency}<select value={form.urgency} onChange={e=>change("urgency")(e.target.value)}>
+      <option>ROUTINE</option><option>URGENT</option><option>EMERGENCY</option></select></label>
+     <label className={styles.field}>{t.deadline}<input type="datetime-local" value={form.responseDeadline} onChange={e=>change("responseDeadline")(e.target.value)}/></label>
+     <label className={styles.field}>{t.attachments}<textarea rows={3} spellCheck={false} autoComplete="off" value={form.attachments} onChange={e=>change("attachments")(e.target.value)}/></label>
     </div><button disabled={busy} type="submit">{t.create}</button></form>
     <div className={styles.actions}>
      {selected?.status==="DRAFT"&&<button type="button" disabled={busy}
@@ -220,7 +280,10 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
      {selected&&["DRAFT","AUTHORIZED"].includes(selected.status)&&
       <button type="button" disabled={busy} onClick={()=>action("cancel")}>{t.cancel}</button>}
     </div>
-    {selected&&["AUTHORIZED","SENT"].includes(selected.status)&&<div className={styles.actions}>
+    {selected?.status==="REJECTED"&&<><p role="status">{t.returned}</p><div className={styles.actions}>
+     <Field label={t.reopenReason} value={form.reopenReason} onChange={change("reopenReason")}/>
+     <button type="button" disabled={busy} onClick={reopen}>{t.reopen}</button></div></>}
+    {selected&&["AUTHORIZED","SENT","REJECTED"].includes(selected.status)&&<div className={styles.actions}>
      <Field label={t.withdrawReason} value={form.withdrawReason} onChange={change("withdrawReason")}/>
      <button type="button" disabled={busy} onClick={withdraw}>{t.withdraw}</button></div>}
     {selected&&<form onSubmit={e=>{e.preventDefault();bind();}}><h3>{t.linkTitle}</h3>
@@ -236,25 +299,31 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
    {screen==="M16-S03"&&<>
     <h2>{t.review}</h2>
     <Field label={t.proof} value={form.transitionProofId} onChange={change("transitionProofId")}/>
+    <Field label={t.capacity} value={form.capacity} onChange={change("capacity")}/>
+    <Field label={t.rejectReason} value={form.rejectReason} onChange={change("rejectReason")}/>
     {selected?.status==="SENT"&&<div className={styles.actions}>
-     <button type="button" disabled={busy} onClick={()=>action("accept",true)}>{t.accept}</button>
-     <button type="button" disabled={busy} onClick={()=>action("reject",true)}>{t.reject}</button>
+     <button type="button" disabled={busy} onClick={accept}>{t.accept}</button>
+     <button type="button" disabled={busy||!form.rejectReason} onClick={reject}>{t.reject}</button>
     </div>}
    </>}
    {screen==="M16-S04"&&<>
     <h2>{t.transfer}</h2><p className={styles.muted}>{t.review}</p>
     <Field label={t.proof} value={form.transitionProofId} onChange={change("transitionProofId")}/>
+    <Field label={t.transport} value={form.transport} onChange={change("transport")}/>
+    <Field label={t.risks} value={form.risks} onChange={change("risks")}/>
+    <Field label={t.outstanding} value={form.outstanding} onChange={change("outstanding")}/>
     {selected?.status==="ACCEPTED"&&<button type="button" disabled={busy}
-     onClick={()=>action("transfer",true)}>{t.transfer}</button>}
+     onClick={handover}>{t.transfer}</button>}
    </>}
    {screen==="M16-S05"&&<>
     <h2>{t.history}</h2>
     <Field label={t.proof} value={form.transitionProofId} onChange={change("transitionProofId")}/>
+    <Field label={t.advice} value={form.advice} onChange={change("advice")}/>
     <div className={styles.actions}>
      {selected?.status==="TRANSFERRED"&&<button type="button" disabled={busy}
       onClick={()=>action("attend",true)}>{t.attend}</button>}
      {selected?.status==="ATTENDED"&&<button type="button" disabled={busy}
-      onClick={()=>action("close")}>{t.close}</button>}
+      onClick={closeReferral}>{t.close}</button>}
     </div>
    </>}
    {screen==="M16-S01"&&<p className={styles.muted}>{t.work}. {t.notCertified}</p>}
