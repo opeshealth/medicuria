@@ -773,7 +773,7 @@
       "id": "M29",
       "codeSignals": 2,
       "exampleSourcePaths": [
-        "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql",
+        "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql"
       ],
       "sourceEvidence": "located",
