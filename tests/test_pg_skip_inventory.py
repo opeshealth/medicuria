@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICES = ["clinical-core", "operations-core", "scheduling-core", "nutrition-core", "referrals-core", "hr-payroll-core"]
+SERVICES = ["clinical-core", "operations-core", "scheduling-core", "nutrition-core", "pharmacy-core", "referrals-core", "hr-payroll-core"]
 spec = importlib.util.spec_from_file_location("asr", ROOT / "tools/assert_surefire_ran.py")
 asr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asr)

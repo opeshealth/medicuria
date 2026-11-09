@@ -584,5 +584,8 @@
     "sourceMappedItems": 31,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 GATED BUILD, DARK (Issue #71 sign-off pending, never enabled by this change): independent service services/pharmacy-core with own V001-V003/R001, immutable stock ledger, FEFO reservation, maker-checker in service and database, consumer port for the M08 one-use release ticket bound to safety revision and order version (production wiring refuses: no M08 implementation exists), FHIR R4 MedicationDispense shape, BFF and screens M13-S01..S07 EN/FR. Controlled-medicine rules, limits, reason codes, checks and timers are empty governed configuration. Requirement statuses stay unverified; see docs/program/mega600/M13_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md."
+  ]
 }

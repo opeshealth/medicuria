@@ -1,0 +1,30 @@
+server:
+  port: ${SYNQORIA_PHARMACY_PORT:8096}
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  max-http-request-header-size: 16KB
+spring:
+  application:
+    name: synqoria-pharmacy-core
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  datasource:
+    url: ${SYNQORIA_PHARMACY_JDBC_URL}
+    username: ${SYNQORIA_PHARMACY_DB_USERNAME}
+    password: ${SYNQORIA_PHARMACY_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+      connection-timeout: 5000
+  sql:
+    init:
+      mode: never
+synqoria:
+  pharmacy:
+    issuer: ${SYNQORIA_PHARMACY_OIDC_ISSUER}
+    audience: ${SYNQORIA_PHARMACY_OIDC_AUDIENCE}
+    db-runtime-role: ${SYNQORIA_PHARMACY_DB_RUNTIME_ROLE:synqoria_pharmacy_runtime}
+    facility-zone: ${SYNQORIA_PHARMACY_FACILITY_ZONE}

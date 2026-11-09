@@ -1,0 +1,3 @@
+# M13 pharmacy (GATED BUILD, Issue #71): classes that must EXECUTE (tests>0, skipped=0) in .github/workflows/m13-pharmacy-gated-ci.yml
+PharmacyHttpPgIntegrationTest
+PharmacyPgIntegrationTest
