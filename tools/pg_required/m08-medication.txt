@@ -1,0 +1,4 @@
+# Classes that must EXECUTE (tests>0, skipped=0) in .github/workflows/m08-medication-ci.yml, run with -Dtest
+# GATED BUILD - DO NOT ENABLE until Issue #71 sign-off. Also part of the full inventory in clinical-core.txt.
+MedicationPgIntegrationTest
+MedicationHttpPgIntegrationTest
