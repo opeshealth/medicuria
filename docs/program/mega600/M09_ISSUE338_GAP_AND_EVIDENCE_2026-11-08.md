@@ -1,0 +1,87 @@
+# M09 Medication administration and dose records - Issue #338 gap and evidence
+
+**[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off.]** Engineering evidence only. Nothing here is clinical, security or operational acceptance, and no reviewer has signed anything.
+
+Built dark on the owner instruction in `GATED_BUILD_BRIEF.md`. `AGENTS.md` and Issue #71 still require documented external authorization before any enablement; none exists for M09. The PR must not be enabled, and the coordinator decides whether it merges.
+
+## (a) Requirement status
+
+Status vocabulary: **built-tested** = code and a passing test on real PostgreSQL or node; **partial** = built but a named part is missing; **blocked** = needs an input listed in (d).
+These are not `verified` in `registers/acceptance`: every status there stays `unverified`.
+
+| # | Requirement | Source paths | Tests | Status |
+|---|---|---|---|---|
+| 1 | Lifecycle due -> checked -> administered | `DoseAdministrationJdbc.check/administer/administrationRecord` | T06 | built-tested |
+| 2 | Omitted, refused, held are distinct and exclusive | `recordNotGiven`, V070 outcome checks | T06 | built-tested |
+| 3 | One final effect per `(tenant_id, dose_id)` | V070 primary key | T01, T02 | built-tested |
+| 4 | Correction is a separate linked record | `medication_dose_corrections`, append-only triggers, no UPDATE/DELETE grant | T07 | built-tested |
+| 5 | Dose-time safety re-check under the shared lock | `PatientSafetyState.lockAndRead`, then order port, then dose rows | T04, T05, T12 | built-tested |
+| 6 | `safety_revision` advances when the registry lists the M09 input | `advanceIfRegistered` | T02, T15 | built-tested |
+| 7 | `POST /medication-administrations`, `medication:administer`, `MedicationAdministered` | `DoseAdministrationHttpHandler`, OpenAPI | HTTP, T17 | built-tested |
+| 8 | Downtime and late entry provenance | `entry_mode`, `occurred_at` vs `recorded_at`, `downtime_ref` | T14 | partial: the downtime procedure itself is not supplied |
+| 9 | H01 wrong patient, identity and wristband | order patient equality, `BedsideVerificationPort`, merged refusal | T09, T11 | partial: M36 adapter absent, test double only |
+| 10 | H03 duplicate dose | stable ids, replay, crash matrix | T01, T02, T03 | built-tested |
+| 11 | H04 unit and dose | equality with the order, governed unit systems, `FormularyPort` | T11, T13 | partial: M30 adapter absent, test double only |
+| 12 | Witness differs from actor, enforced in the database | V070 CHECK, attestation trigger, R070 `witness_id = app.actor_id` | T08, T07 | built-tested; which doses need a witness is policy, not supplied |
+| 13 | Screens M09-S01..S05, EN/FR | `DoseAdministrationWorkbench`, `dose-administration-i18n` | T16 node, tsc | partial: no real-browser run |
+| 14 | Printables P07, DOC-M09-02..07 | none | none | blocked on printable sign-off |
+
+**Denominators: built-tested 9 of 14, partial 4 of 14, blocked 1 of 14. Screens 5 of 5 built (not browser-tested). Printables 0 of 7. Plan T01-T17: 15 of 17 fully exercised, T11/T13 use test doubles, T16 has no browser run; none of that is clinical evidence.**
+
+`dose_id` is never minted by M09: there is no code path that creates one, and `DoseAdministrationContractTest` checks this at source level.
+
+## (b) Commands and results
+
+Local, PostgreSQL 18.6 (`m26-pg`), own database `w_m09_admin` (dropped afterwards), JDK 25.0.5, all migrations then all overlays. The runtime connection was a throwaway `NOBYPASSRLS` login role that inherits `synqoria_clinical_runtime`, because the shared role's password is not available and must not be changed. CI uses the role itself.
+
+See the PR body for exact counts and the head they ran on.
+
+## (c) PR and source SHA
+
+Recorded in the PR body and on the exact-head CI run.
+
+## (d) Dependencies
+
+| Dependency | State | Effect |
+|---|---|---|
+| **M08 orders and `dose_id` issuance** | **No M08 implementation PR exists. The only open M08 PR (#354, docs) covers the one-use release ticket and never mentions doses. The uncommitted M08 work in progress on 2026-11-09 has orders and release tables but no dose or schedule table and no `dose_id`.** There is no dose contract to read, and M08 must add dose issuance. | `DoseAdministrationPorts.DoseOrderPort` states what M09 needs. It is M09's request, not an agreed contract. The shipped port refuses with `dose_source_unavailable`, so **no dose can be recorded until M08 is integrated**. Adding a foreign key to the order table is part of that work. |
+| Platform `patient_safety_state` (#340) | Merged | Consumed through `lockAndRead`, `lock`, `advance`, `readForDisplay` |
+| M36 bedside device (#286 open) | Not integrated | `BedsideVerificationPort` answers UNKNOWN, which refuses |
+| M30 formulary | Separate service, no adapter | `FormularyPort` answers UNAVAILABLE, which refuses |
+| M05 privilege grants (V046) | Merged | Read at dose time; the codes are policy |
+| M10 escalation consumer, M13 | Not integrated | Events are written to the outbox; no consumer yet |
+
+## (e) Blocked and unblocked workflows
+
+Nothing is usable end to end today: every dose flow needs M08. With a test double in place of M08, all flows in (a) run against real PostgreSQL.
+
+## (f) SAFE TO ENABLE IN SYNTHETIC-DATA TESTING ONLY
+
+None of the flows can run on a deployed system yet, because no production `DoseOrderPort` exists and `DoseAdministrationHttpHandler` is not mounted by a service entry point. Once M08 is integrated, a synthetic-data environment would need: `SYNQORIA_M09_ENABLED=true`, a non-empty `SYNQORIA_M09_AUTHORIZATION_REF`, an ACTIVE `medication_admin_policy`, an ACTIVE safety registry, privilege grants, and a trusted cell origin for the BFF.
+
+### DISABLED / NOT ENABLEABLE
+
+| Flow | Reason |
+|---|---|
+| All M09 routes and screens in any patient setting | Issue #71 |
+| All dose flows on a deployed system | M08 missing, handler not wired |
+| Device-based identity | M36 not integrated |
+| Medication content check | M30 adapter missing |
+| Printables | Sign-off and data source missing |
+
+## (g) What the independent reviewer must verify
+
+1. Whether M08's real contract matches `DoseOrderPort`, including that the order lock is taken on the same transaction.
+2. **Equality rule:** an actual dose differing from the order is refused. Whether partial doses or variances need a clinical pathway.
+3. **Finality:** HELD, REFUSED and OMITTED end that `dose_id`; a later dose needs a new id from the order owner. Is that right for held doses?
+4. **Downtime:** retrospective entries bypass the safety snapshot and the formulary check, and are stored as `NOT_EVALUATED`. Is that acceptable?
+5. **Non-administration** does not require a complete safety snapshot, so a refusal can still be documented.
+6. **Revision advance:** one registry input (`m09.dose_event`) applies to all dose events.
+7. **Witness rule:** the check performer gives the dose and the witness attests under their own session. Whether a witness is also needed for omissions.
+8. Reading the policy before the safety lock (it is governed configuration, not a patient input).
+9. Lock budgets inherited from the platform (500 ms, two retries), still subject to benchmark.
+10. The FHIR R4 mapping, including `statusReason` carrying a policy code as text.
+
+## Clinical content that is configuration and NOT supplied
+
+Identity methods; unit, route and site terminology systems; check validity and time windows; late-entry threshold; witness flags; correction witness rule; privilege codes; omission, refusal, hold, correction and late reason sets; escalation rules; downtime procedure; safety input registry and freshness rules. Policy ships empty and refuses.
