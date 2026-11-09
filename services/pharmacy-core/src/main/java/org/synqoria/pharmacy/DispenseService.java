@@ -63,14 +63,20 @@ public class DispenseService {
   return db.command(a,key,"stop.requested",b,()->{
    int fresh=db.jdbc.update("INSERT INTO "+S+"inbox(cell_id,facility_id,source_event_id,kind,dispense_id) VALUES (?,?,?,'STOP_REQUESTED',?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),b.sourceEventId(),b.dispenseId());
    if(fresh==0)return new Reply(200,m("duplicate",true));
-   lock(b.dispenseId());
-   applyStop(a,key,b.dispenseId());
-   return new Reply(200,m("dispenseId",b.dispenseId(),"stopRequested",true));
+   String status=applyStop(a,key,b.dispenseId());
+   return new Reply(200,m("dispenseId",b.dispenseId(),"stopRequested",true,"dispenseStatus",status,"handoverBlocked",!Set.of("HANDED_OVER","RECONCILED").contains(status)));
   });
  }
- private void applyStop(Actor a,UUID key,UUID id){
+ /**
+  * Takes the dispense row lock that handover also takes, so a stop and a handover are always ordered. If the stop is first, handover refuses (here and in the database). If handover is first, the dispense is
+  * recorded as handed over and the exception tells a person the handover happened before the stop. M08 sends a stop whatever the state, so every state is accepted and recorded. Returns the status at the moment of the stop.
+  */
+ private String applyStop(Actor a,UUID key,UUID id){
+  String status=(String)lock(id).get("status");
   db.jdbc.update("UPDATE "+S+"dispenses SET stop_requested=true,row_version=row_version+1 WHERE dispense_id=?",id);
-  openException(a,key,id,"STOP_REQUESTED",m("note","handover may have occurred until reconciled"));
+  openException(a,key,id,"STOP_REQUESTED",m("note","handover may have occurred until reconciled","dispenseStatusAtStop",status));
+  db.audit(a,key,"DISPENSE",id,"STOP_REQUESTED",status,status,m());
+  return status;
  }
  void openException(Actor a,UUID key,UUID dispense,String kind,Map<String,Object> evidence){
   UUID ex=UUID.randomUUID();
@@ -300,7 +306,7 @@ public class DispenseService {
   Lookup found;
   try{found=authority.lookup(a,id);}catch(OutcomeUnknown e){throw new Violation("release_outcome_unknown",List.of(e.reason()));} // contract 4.3: unknown is never "no"
   if(found!=null&&(found.state()==LookupState.AUTHORIZED||found.state()==LookupState.DENIED))return record(a,key,id,pending,found.decision());
-  if(found!=null&&found.state()==LookupState.STOP_REQUESTED)return db.scoped(a,()->{lock(id);applyStop(a,key,id);return new Reply(200,decisionView(id));});
+  if(found!=null&&found.state()==LookupState.STOP_REQUESTED)return db.scoped(a,()->{applyStop(a,key,id);return new Reply(200,decisionView(id));});
   return new Reply(200,m("dispenseId",id,"status","CONSUME_PENDING","releaseState",found==null?"ABSENT":found.state().name()));
  }
 

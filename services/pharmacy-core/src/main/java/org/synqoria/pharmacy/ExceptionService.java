@@ -77,7 +77,7 @@ public class ExceptionService {
    }
    db.jdbc.update("UPDATE "+S+"dispense_exceptions SET status='RESOLVED',resolved_by=?,resolved_at=?,row_version=row_version+1 WHERE exception_id=?",a.id(),db.ts(db.now()),id);
    db.audit(a,key,"EXCEPTION",id,"RESOLVED","PROPOSED","RESOLVED",m("outcome",outcome,"dispenseId",did.toString()));
-   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome","STOP_REQUESTED".equals(e.get("kind"))?outcome:null));
+   return new Reply(200,m("exceptionId",id,"status","RESOLVED","dispenseId",did,"stopOutcome","STOP_REQUESTED".equals(e.get("kind"))?("RESERVATION_RELEASED".equals(status)?"NOT_HANDED_OVER":outcome):null)); // a released reservation was never handed over, whatever the settled label
   });
   Map<String,Object> out=new LinkedHashMap<>(db.map(reply.body()));
   Object stop=out.remove("stopOutcome");

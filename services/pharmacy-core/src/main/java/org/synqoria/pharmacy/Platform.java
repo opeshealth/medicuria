@@ -34,7 +34,10 @@ import org.synqoria.pharmacy.Domain.*;
 /** Independent M13 service (GATED BUILD, Issue #71). Never writes M22 stores, M08 orders or M07 safety state. */
 @SpringBootApplication
 public class Platform {
- public static void main(String[] args){SpringApplication.run(Platform.class,args);}
+ public static void main(String[] args){
+  if(args.length>0&&"feed-relay".equals(args[0])){FeedRelayMain.launch(Arrays.copyOfRange(args,1,args.length));return;} // same image, no Spring context
+  SpringApplication.run(Platform.class,args);
+ }
 
  @Bean Clock clock(){return Clock.systemUTC();}
  @Bean PharmacyModuleGate pharmacyModuleGate(){return PharmacyModuleGate.fromEnvironment();}

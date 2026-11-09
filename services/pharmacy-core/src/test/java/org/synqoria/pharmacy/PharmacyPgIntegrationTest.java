@@ -40,9 +40,9 @@ class PharmacyPgIntegrationTest {
    return d;
   }
   @Override public Lookup lookup(Actor a,UUID id){Decision d=decided.get(id);return d==null?new Lookup(LookupState.ABSENT,null):new Lookup(LookupState.valueOf(d.outcome().name()),d);}
-  final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;
+  final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;volatile Boolean lastOccurred=null;
   @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
-  @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred){stops.incrementAndGet();}
+  @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred){stops.incrementAndGet();lastOccurred=occurred;}
  }
  static final class AtomicLong2 extends java.util.concurrent.atomic.AtomicLong {}
 
@@ -378,6 +378,80 @@ class PharmacyPgIntegrationTest {
   int before=m08.stops.get();
   assertEquals(true,body(exceptions.resolve(second,k(),ex)).get("m08StopResolved"));
   assertEquals(before+1,m08.stops.get());
+ }
+
+ /** Stop and handover take the same row lock, so exactly one of two orderings happens, and each leaves a truthful record. */
+ @Test void aStopRacingAHandoverIsAlwaysOrderedAndNeverLeavesAnUnsafeOrFalseRecord()throws Exception{
+  configure();
+  batch(PROD,"B",days(30),"200");
+  UUID o=order("100");
+  ExecutorService pool=Executors.newFixedThreadPool(2);
+  int handedFirst=0,stoppedFirst=0;
+  try{
+   for(int round=0;round<30;round++){
+    UUID d=prepared(o,"1");
+    dispense.consume(pharm,k(),d);
+    var go=new CountDownLatch(2);
+    Future<String> hand=pool.submit(()->{go.countDown();go.await();
+     try{dispense.handover(pharm,k(),d,hand("1",null));return "HANDED";}catch(Violation v){return v.code();}});
+    Future<Map<String,Object>> stop=pool.submit(()->{go.countDown();go.await();
+     return body(dispense.stopRequested(feed,k(),new DispenseService.StopEvent(UUID.randomUUID(),d)));});
+    String handResult=hand.get(60,TimeUnit.SECONDS);
+    Map<String,Object> stopResult=stop.get(60,TimeUnit.SECONDS);
+    long handovers=count("SELECT count(*) FROM synqoria_pharmacy.handovers WHERE dispense_id=?",d);
+    long dispensed=count("SELECT count(*) FROM synqoria_pharmacy.stock_ledger WHERE dispense_id=? AND entry_type='DISPENSE'",d);
+    assertEquals("true",scalar("SELECT stop_requested::text FROM synqoria_pharmacy.dispenses WHERE dispense_id=?",d),"the stop is always recorded");
+    assertEquals(1L,count("SELECT count(*) FROM synqoria_pharmacy.dispense_exceptions WHERE dispense_id=? AND kind='STOP_REQUESTED' AND status='OPEN'",d));
+    if("HANDED".equals(handResult)){
+     handedFirst++;
+     assertEquals(1L,handovers);assertEquals(1L,dispensed);
+     assertEquals("HANDED_OVER",stopResult.get("dispenseStatus"),"the stop that arrived second reports the truth");
+     assertEquals(false,stopResult.get("handoverBlocked"));
+     assertEquals("HANDED_OVER",scalar("SELECT status FROM synqoria_pharmacy.dispenses WHERE dispense_id=?",d));
+    }else{
+     stoppedFirst++;
+     assertEquals("stop_requested",handResult);
+     assertEquals(0L,handovers,"a stopped dispense has no handover row");assertEquals(0L,dispensed,"and no stock movement");
+     assertEquals("AUTHORIZED",stopResult.get("dispenseStatus"));
+     assertEquals(true,stopResult.get("handoverBlocked"));
+     assertEquals("AUTHORIZED",scalar("SELECT status FROM synqoria_pharmacy.dispenses WHERE dispense_id=?",d));
+    }
+   }
+  }finally{pool.shutdownNow();}
+  assertEquals(30,handedFirst+stoppedFirst);
+  verifyAuditChain();
+ }
+
+ @Test void theDatabaseItselfRefusesHandoverAfterAStop(){
+  configure();
+  batch(PROD,"B",days(30),"10");
+  UUID o=order("9");
+  UUID d=prepared(o,"2");
+  dispense.consume(pharm,k(),d);
+  dispense.stopRequested(feed,k(),new DispenseService.StopEvent(UUID.randomUUID(),d));
+  assertEquals("23514",attempt(pharm,"UPDATE synqoria_pharmacy.dispenses SET status='HANDED_OVER' WHERE dispense_id=?",d),"AUTHORIZED to HANDED_OVER is refused once stopped");
+  assertEquals("23514",attempt(pharm,"INSERT INTO synqoria_pharmacy.handovers(cell_id,facility_id,dispense_id,source,recipient_ref,recipient_check_code,quantity,instructions_acknowledged,actor_id,occurred_at) VALUES (?,?,?,'NORMAL','R','C',2,true,?,now())",cell,fac,d,pharm.id()));
+  assertEquals("AUTHORIZED",scalar("SELECT status FROM synqoria_pharmacy.dispenses WHERE dispense_id=?",d));
+ }
+
+ @Test void aStopWithAReconciliationOfANeverHandedOverDispenseTellsM08ItDidNotOccur(){
+  configure();
+  batch(PROD,"B",days(30),"10");
+  UUID o=order("9");
+  UUID d=prepared(o,"2");
+  dispense.consume(pharm,k(),d);
+  // a person first closes the dispense as not handed over, then a later safety fact raises a stop for the same ticket
+  m08.lastOccurred=null;
+  dispense.stopRequested(feed,k(),new DispenseService.StopEvent(UUID.randomUUID(),d));
+  UUID first=UUID.fromString(scalar("SELECT exception_id::text FROM synqoria_pharmacy.dispense_exceptions WHERE dispense_id=? AND kind='STOP_REQUESTED'",d));
+  exceptions.propose(pharm,k(),first,new ExceptionService.Propose("NOT_HANDED_OVER","synthetic evidence"));
+  exceptions.resolve(second,k(),first);
+  assertEquals("RESERVATION_RELEASED",scalar("SELECT status FROM synqoria_pharmacy.dispenses WHERE dispense_id=?",d));
+  dispense.stopRequested(feed,k(),new DispenseService.StopEvent(UUID.randomUUID(),d));
+  UUID again=UUID.fromString(scalar("SELECT exception_id::text FROM synqoria_pharmacy.dispense_exceptions WHERE dispense_id=? AND status='OPEN'",d));
+  exceptions.propose(pharm,k(),again,new ExceptionService.Propose("NO_STOCK_EFFECT","synthetic evidence"));
+  exceptions.resolve(second,k(),again);
+  assertEquals(false,m08.lastOccurred,"a released reservation was never handed over");
  }
 
  @Test void concurrentReservationsNeverOversellAndConcurrentHandoversDispenseOnce()throws Exception{

@@ -57,6 +57,7 @@ services:
       SYNQORIA_SCHEDULING_OIDC_AUDIENCE: synqoria-synthetic-scheduling
       SYNQORIA_HR_OIDC_AUDIENCE: synqoria-synthetic-hr
       SYNQORIA_NUTRITION_OIDC_AUDIENCE: synqoria-synthetic-nutrition
+      SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
       SYNQORIA_OPS_WEB_ORIGIN: https://web-synthetic.test:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
       SYNQORIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
       SYNQORIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443

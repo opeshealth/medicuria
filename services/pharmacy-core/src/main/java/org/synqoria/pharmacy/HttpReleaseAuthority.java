@@ -38,7 +38,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  private static final int MAX_BODY=65536;
  private static final Pattern CODE=Pattern.compile("^[a-z][a-z0-9_]{2,63}$"),DIGEST=Pattern.compile("^[0-9a-f]{64}$"),AUDIENCE=Pattern.compile("^[A-Za-z0-9_.:/-]{3,180}$");
 
- record Config(URI base,String audience,URI tokenEndpoint,String clientId,String clientSecret){
+ record Config(URI base,String audience,URI tokenEndpoint,String clientId,String clientSecret,String maxLoginAgeSeconds){
   @Override public String toString(){return "Config["+base+"]";}
  }
 
@@ -48,7 +48,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
   if(base==null||base.isBlank())return Optional.empty();
   String audience=env.apply(AUDIENCE_ENV),endpoint=env.apply(TOKEN_ENDPOINT_ENV),id=env.apply(CLIENT_ID_ENV),secret=env.apply(CLIENT_SECRET_ENV);
   if(audience==null||!AUDIENCE.matcher(audience).matches()||id==null||id.isBlank()||secret==null||secret.length()<16)throw new IllegalStateException("m08_release_adapter_not_configured");
-  return Optional.of(new Config(origin(base),audience,https(endpoint),id,secret));
+  return Optional.of(new Config(origin(base),audience,https(endpoint),id,secret,env.apply("SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS")));
  }
  private static URI https(String value){
   try{
@@ -79,7 +79,7 @@ final class HttpReleaseAuthority implements ReleaseAuthority {
  HttpReleaseAuthority(Config config,SSLContext tls,JwtDecoder exchangedTokenDecoder,PharmacyModuleGate gate,Clock clock,JsonMapper json){
   this.base=config.base();this.gate=gate;this.clock=clock;this.json=json;
   this.client=HttpClient.newBuilder().sslContext(tls).version(HttpClient.Version.HTTP_1_1).followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build();
-  this.exchange=new ServiceTokenExchange(client,config.tokenEndpoint(),config.audience(),config.clientId(),config.clientSecret(),exchangedTokenDecoder,clock,json);
+  this.exchange=new ServiceTokenExchange(client,config.tokenEndpoint(),config.audience(),config.clientId(),config.clientSecret(),config.maxLoginAgeSeconds(),exchangedTokenDecoder,clock,json);
  }
 
  private record Reply(int status,JsonNode body){}

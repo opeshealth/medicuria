@@ -24,6 +24,15 @@ test("the proxy refuses first, then needs a trusted origin, authentication, CSRF
  assert.ok(!proxy.includes("AUTHORIZATION_REF")&&!proxy.includes("localStorage"));
 });
 
+test("the proxy exchanges the session token per service and never forwards it",()=>{
+ const proxy=read(root+"app/api/pharmacy/proxy/[...segments]/route.ts");
+ assert.ok(proxy.includes('serviceBearer(access,"pharmacy")'));
+ assert.ok(proxy.includes('"Bearer "+exchanged.token'));
+ assert.ok(!proxy.includes('"Bearer "+access'),"the session token never leaves the BFF");
+ assert.ok(proxy.indexOf("opsCheckCsrf")<proxy.indexOf("serviceBearer(access"),"the exchange runs only after the CSRF check");
+ assert.ok(proxy.includes("if(!exchanged.ok)return fail(exchanged.error,exchanged.status)"),"an exchange failure refuses the call");
+});
+
 test("the BFF allows exactly the documented browser routes",()=>{
  const spec=JSON.parse(read("contracts/openapi/synqoria-m13-pharmacy-v1.json"));
  const base="/api/v1/pharmacy/";
