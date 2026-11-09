@@ -1,0 +1,30 @@
+# npm advisories and upgrade path (security review F-04)
+
+Engineering evidence only. Source: `npm audit --package-lock-only` (registry data of 2026-11-08), repo lock at main a75eabbc.
+
+## Counts
+| | total | low | moderate | high | critical |
+|---|---|---|---|---|---|
+| Before (main a75eabbc) | 15 | 1 | 12 | 2 | 0 |
+| After this PR (postcss override) | 14 | 1 | 12 | 1 | 0 |
+
+`npm audit fix` (non-breaking) was run with `--package-lock-only`: it changes no vulnerable version (only glob 13.0.6 -> 13.0.7, still inside the vulnerable range, plus hoisting reshuffles of identical versions), so it was NOT applied.
+
+## Applied: PostCSS (high, GHSA-qx2v-qp2m-jg93, GHSA-6g55-p6wh-862q, GHSA-fxqj-rqcc-2cmp, GHSA-r28c-9q8g-f849)
+`@expo/metro-config@54.0.0` pins `postcss ~8.4.32` (resolved 8.4.49). Root `package.json` `overrides: { "postcss": "^8.5.23" }` moves it to 8.5.32 (same major; `next` already used 8.5.23, which is now deduped to the same copy). Lock diff is only the postcss entries. Verified: `npm ci --ignore-scripts` clean, `npm run check:ux` 298/298 pass, `npm run check:source` all PASS, `next build` of apps/web succeeds. Risk: Metro (mobile bundler) runs with PostCSS 8.5 instead of 8.4 for CSS handling; native/Metro bundling was not run here (no device or Expo build in this environment). Drop the override once Expo is bumped (below).
+
+## Remaining: image-size (high, GHSA-5p2g-fcmc-qvqq, GHSA-w3rx-r6r6-pgpr) and 12 moderate/1 low
+All are transitive build tooling of `expo@54.0.0` (`@expo/cli`, `@expo/config*`, `@expo/metro-config`, `@expo/fingerprint`, `expo-asset`, `expo-constants`, `expo-modules-autolinking`, `glob`, `minimatch`, `deepmerge`, `expo`). They are dev/build-time (Metro, CLI), not shipped in the app bundle or the Next web app.
+
+- image-size 1.2.1 comes from `metro@0.83.1` (`node_modules/metro/src/Assets.js:6` does `require("image-size")`); the fix is `>=2.0.3`, a major bump. Overriding it is not safe: v2 changed its API (CJS build exports `imageSize`/`default` on an object, file reads moved to `image-size/fromFile`), so Metro 0.83's call would break. Not applied.
+- `npm audit fix --force` proposes `expo@58.0.23` (four majors above 54). Trial in a scratch branch: `npm install --package-lock-only` resolves, but audit still reports 6 (5 moderate, 1 high) and the SDK requires a matching React Native, React and `react-native-safe-area-context` set (`npx expo install --fix`), which changes the locked native shells (`tests/test_locked_mobile_shells.py`). No native build or device test is available here, so the bump was NOT attempted as a PR.
+
+## Exact upgrade path (needs owner decision and a native build lane)
+1. Choose target Expo SDK (e.g. 55 -> 58 stepwise per Expo's upgrade guide); read each SDK's breaking changes.
+2. In `apps/staff-mobile` and `apps/patient-mobile`: bump `expo`, then `npx expo install --fix` to align `react-native`, `react`, `react-native-safe-area-context`, `@types/react`.
+3. Regenerate the lock with `npm install`, re-run `npm audit`, remove the postcss override if no longer needed.
+4. Gates: `npm ci`, `npm run check:ux`, `npm run check:source`, `tsc` for both apps, then `expo prebuild`/EAS build and device smoke (offline queue, secure-store, AsyncStorage seams).
+Risk: native module ABI changes, locked-shell test updates, offline-sync behaviour on device. Severity of the residual: Low-Med (build-time DoS/path issues in tooling), per F-04.
+
+## Gate and explicit exception
+`registers/certification/gating.json` keeps `dependency_audit_fail_on = "high"` (not weakened). The one remaining high advisory (image-size, GHSA-5p2g-fcmc-qvqq and GHSA-w3rx-r6r6-pgpr) is covered by a time-boxed entry in `registers/certification/audit_exceptions.json`: build-time only (Metro under expo 54), breaking Expo bump needed, owner "Integration lead (mobile/Expo upgrade owner)", granted 2026-11-08, **expires 2026-12-08**. `audit_deps.py` honours an exception only when the package matches, every advisory id currently reported for it is listed, reason and owner are set, and it is unexpired; a new advisory or an expired entry makes the gate fail at `high` again. Tests: `tests/certification/test_certification_tools.py::AuditExceptions` (non-excepted high fails, expired fails, new advisory on excepted package fails, missing owner/reason ignored, valid exception downgraded and recorded).

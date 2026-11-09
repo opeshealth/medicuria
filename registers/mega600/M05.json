@@ -107,11 +107,12 @@
    "id": "M05-10",
    "title": "Implement immutable evidence, audit, consent, redaction and maker-checker",
    "status": "partial",
-   "rationale": "signed notes are immutable, the audit chain verifies on every load, review and co-signature need a second person, and note text never appears in the database (tested); consent and redaction of confidential notes are not implemented (a confidential flag exists but nothing filters on it)",
+   "rationale": "signed notes are immutable, the audit chain verifies on every load, review and co-signature need a second person, and note text never appears in the database (tested). Confidential notes are redacted by the existing note.read.confidential privilege (note read returns not-found, note-index omits them; HTTP-tested). Patient consent is an input of the trusted clinical-access evidence (consentOrLegalBasisVerified) produced by an evidence source that is not wired in production; the consent semantics (M32) are a design decision documented in docs/program/mega600/M05_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java"
    ],
-   "remaining": "consent and redaction"
+   "remaining": "M32 consent semantics and a production consent/evidence source"
   },
   {
    "id": "M05-11",
@@ -137,15 +138,18 @@
    "id": "M05-13",
    "title": "Enforce signing privileges and professional authority",
    "status": "partial",
-   "rationale": "signing needs the note.sign capability and the author (tested); professional authority (licence, specialty) is not modelled; V046 adds an EMPTY, append-only professional_authority_grants registry (evidence reference required, self-grant refused, one-way revocation, FORCE RLS) and ProfessionalAuthorityJdbc implements the fail-closed SigningAuthorityGate (no row, expiry, revocation, unknown privilege and database errors all deny), tested on PostgreSQL as the restricted role. The gate is NOT yet called from NoteActions (the encrypted aggregate behind the unwired LongitudinalHttpHandler) and no privilege vocabulary is defined: both are hospital/integration decisions",
+   "rationale": "signing needs the note.sign capability and the author (tested); V046 adds an EMPTY, append-only professional_authority_grants registry and ProfessionalAuthorityJdbc implements the fail-closed SigningAuthorityGate. Issue #338: the gate is now CALLED by LongitudinalAuthenticatedGateway through NoteSigningPolicy for note.sign, note.sign_amendment and note.cosign, for the authenticated actor only, before any state change; the default policy (and every shorter constructor and LongitudinalClinicalWiring.jdbcHandler without a policy) denies all signatures. No privilege vocabulary is defined by the software: the accepted codes per operation are hospital configuration and must equal codes recorded in the registry. Tested over HTTP (synthetic registry: unknown, revoked, outage, other practitioner, co-sign, amendment signature) and on PostgreSQL 18.6 as the restricted role (empty registry, other practitioner, other code, expired, not yet valid, other facility under FORCE RLS, revocation, unconfigured gateway, unreachable registry). Professional licence/specialty verification itself remains a hospital credentialing process",
    "evidence": [
-    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
     "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
     "services/clinical-core/db/runtime-authority/R046__m05_professional_authority_runtime_scope.sql",
+    "services/clinical-core/src/it/java/org/synqoria/facility/AttachmentAndAuthorityPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteDocumentationPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/longitudinal/NoteSigningAuthorityPgIntegrationTest.java",
     "services/clinical-core/src/main/java/org/synqoria/facility/ProfessionalAuthorityJdbc.java",
-    "services/clinical-core/src/it/java/org/synqoria/facility/AttachmentAndAuthorityPgIntegrationTest.java"
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/NoteSigningPolicy.java",
+    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java"
    ],
-   "remaining": "call SigningAuthorityGate from NoteActions sign/co-sign once the longitudinal adapter has production wiring; hospital-supplied privilege codes and a credentialing feed"
+   "remaining": "hospital-supplied privilege codes and credentialing feed; production composition root that passes a NoteSigningPolicy built on ProfessionalAuthorityJdbc.scopedRegistryGate"
   },
   {
    "id": "M05-14",
@@ -190,10 +194,15 @@
   {
    "id": "M05-18",
    "title": "Review clinical templates for XSS and version consistency",
-   "status": "unverified",
-   "rationale": "note text is stored as plain strings; template rendering in the web app was not reviewed in this PR",
-   "evidence": [],
-   "remaining": "web template review"
+   "status": "partial",
+   "rationale": "Issue #338 static review of every web path that renders note, diagnosis or DOC-M05 template text: no HTML/script sink exists anywhere in apps/web (dangerouslySetInnerHTML, innerHTML, document.write, eval, new Function, srcDoc, ...); note text is bound only as a React child or controlled value; the 7 DOC-M05 catalog templates contain no markup and render as blank SAMPLE specimens; the BFF re-validates upstream note JSON; the Java JSON writer now escapes < > & U+2028 U+2029 as unicode escapes and answers with application/json, nosniff and CSP default-src 'none' (tested with a hostile payload). Static and API-level only: no browser run with an injected payload and no external penetration test; template version consistency is not modelled (no editable template engine exists)",
+   "evidence": [
+    "tests/m05_note_rendering_security.test.mjs",
+    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java",
+    "apps/web/components/notes/NoteWorkbench.tsx",
+    "apps/web/app/documents/DocumentRenderer.tsx"
+   ],
+   "remaining": "browser-level injected-payload run of the live screen once a cell is connected; independent security review; template version model if an editable template engine is ever added"
   },
   {
    "id": "M05-19",
@@ -222,11 +231,12 @@
    "id": "M05-21",
    "title": "Implement privacy-safe note search and redact unauthorized records",
    "status": "partial",
-   "rationale": "a note-index read exists in the contract (reused, not re-verified); search and confidentiality-based redaction are not implemented",
+   "rationale": "a cursor-paged note-index read exists and omits confidential notes without the privilege (HTTP-tested). Free-text search over note text is deliberately NOT implemented: note text exists only inside the envelope-encrypted aggregate, so any search needs a documented privacy design (options and recommendation in the Issue #338 evidence document)",
    "evidence": [
-    "contracts/openapi/synqoria-m040506-restricted-v1.json"
+    "contracts/openapi/synqoria-m040506-restricted-v1.json",
+    "services/clinical-core/src/test/java/org/synqoria/longitudinal/LongitudinalNoteHttpTest.java"
    ],
-   "remaining": "search and redaction"
+   "remaining": "owner decision on encounter-scoped decrypt-and-filter search versus none; no blind index without privacy review"
   },
   {
    "id": "M05-22",
@@ -324,9 +334,9 @@
   }
  ],
  "summary": {
-  "partial": 15,
-  "unverified": 2,
-  "verified_new": 13
+  "verified_new": 13,
+  "partial": 16,
+  "unverified": 1
  },
  "claim": "13 of 30 checkpoints verified; 30/30 is not claimed"
 }

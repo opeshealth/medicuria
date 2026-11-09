@@ -19,10 +19,17 @@ import org.synqoria.security.TrustedAccessContext;
  * Nothing here decides clinical eligibility; it only refuses when the recorded facts are missing. There is no emergency or override path.
  */
 public final class GatedPlacementGuard implements BedOccupancyJdbc.PlacementGuard {
- private final EncounterAdmissionGateway gateway;private final Clock clock;
- public GatedPlacementGuard(EncounterAdmissionGateway gateway,Clock clock){this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);}
+ /** M01 identity gate (PatientExistence.requireActive): refuses a merged, unknown or other-facility/tenant patient before anything else. */
+ @FunctionalInterface public interface PatientGate { void requireActive(TrustedAccessContext a,UUID patientId); PatientGate NONE=(a,p)->{}; }
+ private final EncounterAdmissionGateway gateway;private final Clock clock;private final PatientGate patients;
+ public GatedPlacementGuard(EncounterAdmissionGateway gateway,Clock clock){this(gateway,clock,PatientGate.NONE);}
+ public GatedPlacementGuard(EncounterAdmissionGateway gateway,Clock clock,PatientGate patients){this.gateway=Objects.requireNonNull(gateway);this.clock=Objects.requireNonNull(clock);this.patients=Objects.requireNonNull(patients);}
 
  @Override public void check(Connection c,TrustedAccessContext a,Kind kind,UUID wardId,UUID bedId,UUID encounter,UUID patient) throws SQLException {
+  try{patients.requireActive(a,patient);}
+  catch(org.synqoria.registration.PatientIdentityJdbc.Refused r){
+   throw new BedOccupancyJdbc.Refused(switch(r.code()){case "patient_merged","patient_not_found","permission_denied"->r.code();default->"unavailable";});
+  }
   String privilege=kind==Kind.ADMIT?"ADMIT":"TRANSFER";
   try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM ward_staff_grants WHERE ward_id=? AND staff_id=? AND privilege=? AND revoked_at IS NULL AND (valid_until IS NULL OR valid_until>?)")){
    s.setQueryTimeout(5);s.setObject(1,wardId);s.setObject(2,a.actorId());s.setString(3,privilege);s.setTimestamp(4,Timestamp.from(clock.instant()));

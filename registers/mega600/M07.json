@@ -72,32 +72,41 @@
   {
    "id": "M07-07",
    "title": "Verify real PG18 FORCE RLS, hospital/facility isolation and least privilege.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: FORCE RLS on every new table, restricted NOBYPASSRLS non-owner runtime role, tenant and facility scope bound from the verified identity only; IDOR and forged-scope tests pass on the local PostgreSQL 18.6",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/db/migration/V051__platform_patient_safety_state.sql",
+    "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
+    "services/clinical-core/db/runtime-authority/R051__platform_patient_safety_state_runtime_scope.sql",
+    "services/clinical-core/db/runtime-authority/R052__m07_allergy_intolerance_reconciliation_runtime_scope.sql",
+    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-08",
    "title": "Extend schemas with additive, versioned migrations only for proven gaps.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: additive migrations V051-V053 with matching runtime-authority overlays R051-R053; the shared patient_safety_state platform plus the M07 domain",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/db/migration/V051__platform_patient_safety_state.sql",
+    "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
+    "services/clinical-core/db/migration/V053__platform_safety_state_m01_hook.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-09",
    "title": "Guard concurrency, idempotency, outbox/inbox, replay and stale updates.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: lock-then-read-then-increment writer, idempotent command ids, optimistic If-Match versions, transactional outbox with +1 revisions, R01 two-writer race and 100 paired writer/decider submissions",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/safety/PatientSafetyState.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-10",
@@ -112,72 +121,82 @@
   {
    "id": "M07-11",
    "title": "Map allergy substances, codes and provenance; reject unknown as safe.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: substance and reaction are terminology REFERENCES only (system, code, optional version, bounded display) or explicit uncoded text; accepted systems are governed configuration and an empty configuration refuses",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java",
+    "services/clinical-core/src/main/java/org/synqoria/safety/SafetyGovernedConfig.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-12",
    "title": "Distinguish allergy, intolerance, unverified and none-known attestations.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: allergy vs intolerance (FHIR type), unconfirmed/presumed/confirmed/refuted/entered-in-error verification and an explicit attributed NO_KNOWN_ALLERGIES act are kept apart",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-13",
    "title": "Preserve reaction, severity, certainty, onset and source details.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: FHIR reaction manifestation references, FHIR severity value set, criticality, onset date and source attribution are stored per version",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-14",
    "title": "Separate patient-reported and verified clinician-authored data.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: source type (patient, caregiver, clinician, external record, transfer document) is mandatory on every entry and assessment; machine-derived rows are marked SYSTEM_DERIVED and cannot assert no-known-allergies",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-15",
    "title": "Review reconciliation and duplicate/conflicting allergy reports.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: maker-checker reconciliation: the maker submits reviewed lines and incoming entries, a different actor confirms or rejects (enforced by a table constraint and by the row policy), stale basis voids it, duplicates are refused",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-16",
    "title": "Ensure severe reactions cannot be silently removed or overwritten.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: entries are append-only versions; entered-in-error is terminal and never deletes; closing the last live entry returns the list to UNKNOWN, never to none; the database refuses UPDATE and DELETE",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-17",
    "title": "Version allergy history, withdrawal and correction with clinician signoff.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: allergy history is an immutable version chain with reason codes, author and time; corrections need If-Match; a clinician sign-off step beyond the actor's capability is not modelled",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-18",
@@ -192,12 +211,15 @@
   {
    "id": "M07-19",
    "title": "Handle empty/missing allergy sources with explicit unknown warnings.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: not assessed (no row), unknown (explicit with reason) and no known allergies (explicit act) are distinct; an empty list is never presented as none; the snapshot reports missing and stale inputs and the feed refuses to invent an empty list",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-20",
@@ -212,22 +234,22 @@
   {
    "id": "M07-21",
    "title": "Define safe FHIR AllergyIntolerance mappings and consent.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: FHIR R4 AllergyIntolerance shape including invariants ait-1 and ait-2 as table constraints; no FHIR resource endpoint or consent mapping is built",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-22",
    "title": "Verify clinician allergy and high-risk alert screens.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: screens M07-S01..S05 exist (EN/FR, labelled controls, live regions); no high-risk alert screen is built",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "apps/web/components/allergies/AllergyWorkbench.tsx"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-23",
@@ -242,32 +264,39 @@
   {
    "id": "M07-24",
    "title": "Build guarded typed command/transition APIs with negative-case validation.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: typed guarded commands record, correct, assess, prepare and decide reconciliation with closed bodies and negative tests",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyHttpHandler.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyHttpPgIntegrationTest.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyJdbc.java",
+    "services/clinical-core/src/main/java/org/synqoria/allergy/AllergyModel.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-25",
    "title": "Verify OpenAPI/FHIR or interface contract parity with actual Java DTOs.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: OpenAPI contract with handler parity, vocabulary parity with the SQL checks and M26 AllergyFeed schema parity are machine-checked",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "contracts/openapi/synqoria-m07-allergies-v1.json",
+    "tests/test_m07_allergy_contract.py"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-26",
    "title": "Wire existing canonical screens without recreating routes or navigation.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: M07-S01..S05 are wired on the existing canonical routes through the BFF; 503 module_not_authorized and cell_not_integrated until enabled and integrated",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "apps/web/components/allergies/AllergyWorkbench.tsx",
+    "apps/web/lib/allergies/allergy-bff.mjs",
+    "tests/m07_allergies_web.test.mjs",
+    "apps/web/app/api/allergies/proxy/[...segments]/route.ts"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-27",
@@ -282,22 +311,27 @@
   {
    "id": "M07-28",
    "title": "Run Java25/PG18.6 actual RLS/domain integration and concurrency tests.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: PostgreSQL 18.6 integration classes run as the restricted role; CI lane m07-safety-state-ci.yml provisions it; CI result is recorded in the pull request, not here",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyHttpPgIntegrationTest.java",
+    ".github/workflows/m07-safety-state-ci.yml"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-29",
    "title": "Test malformed data, wrong identity, missing signoff and unsafe transitions.",
-   "status": "blocked",
-   "rationale": "implementation, tests and integration for this checkpoint are not authorized until the module is cleared; nothing was generated",
+   "status": "partial",
+   "rationale": "GATED BUILD, dark by default: negative tests: malformed bodies, unknown fields, forged scope headers and fields, wrong role, wrong tenant or facility, replay with changed content, direct-SQL bypass attempts, maker equals checker",
    "evidence": [
-    "docs/program/mega600/M07_EVIDENCE_DOSSIER_2026-11-07.md"
+    "services/clinical-core/src/it/java/org/synqoria/safety/PatientSafetyStatePgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyPgIntegrationTest.java",
+    "services/clinical-core/src/it/java/org/synqoria/allergy/AllergyHttpPgIntegrationTest.java"
    ],
-   "remaining": "independent human review under Issue #71 and a module-specific, grounded authorization from the integration lead (Issue #86)"
+   "remaining": "independent reviewer sign-off under Issue #71 before enablement; the build is dark by default (SYNQORIA_M07_ENABLED and SYNQORIA_M07_AUTHORIZATION_REF); clinical content (terminology bindings, feed policy and code map, safety input registry, freshness rules, privilege assignment) is governed configuration that is NOT supplied; engineering evidence only, no clinical acceptance"
   },
   {
    "id": "M07-30",
@@ -311,8 +345,8 @@
   }
  ],
  "summary": {
-  "blocked": 26,
-  "partial": 1,
+  "blocked": 8,
+  "partial": 19,
   "verified_new": 3
  },
  "claim": "3 of 30 checkpoints verified; 30/30 is not claimed"
