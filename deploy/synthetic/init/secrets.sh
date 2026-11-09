@@ -361,5 +361,7 @@ rm -rf "$TMP"
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
 chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge"
+# feed-token runs as root with all capabilities dropped, so it can read only files root owns.
+chown -R 0:0 "$OUT/feed-token"
 touch "$OUT/.done"
 echo "throwaway secrets generated"

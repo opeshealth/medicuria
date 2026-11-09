@@ -41,6 +41,7 @@ for s in "${CORE[@]}"; do
     sleep 3
   done
   printf '%-22s %s\n' "$s" "$st"
+  case "$st" in */healthy|running/) ;; *) "${DC[@]}" logs --tail 15 --no-log-prefix "$s" 2>&1 | cut -c1-240 ;; esac
 done
 "${DC[@]}" --profile tools run --rm --no-deps seed || ok=0
 [ "$ok" = 1 ] && { echo "STACK READY"; exit 0; }

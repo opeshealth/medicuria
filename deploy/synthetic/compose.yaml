@@ -396,6 +396,10 @@ services:
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: analytics-feed } }
       - { type: volume, source: feed-token, target: /feed-token, read_only: true }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      oidc-issuer: { condition: service_healthy }
+      feed-token: { condition: service_healthy }
 
   feed-token:
     profiles: [workers]
@@ -409,6 +413,12 @@ services:
     environment:
       NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
     entrypoint: ["node", "/e2e/mint-feed-token.mjs"]
+    # Healthy once the first token exists, so analytics-feed never starts without one.
+    healthcheck:
+      test: ["CMD", "sh", "-c", "test -n \"$$(ls /feed-token)\""]
+      interval: 3s
+      timeout: 3s
+      retries: 40
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: feed-token } }
       - feed-token:/feed-token
