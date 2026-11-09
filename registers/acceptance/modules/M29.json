@@ -427,5 +427,8 @@
     "sourceMappedItems": 21,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
-}
+  },
+  "implementationProgress": [
+    "2026-11-09 dedicated M29-S01 hierarchy tree and M29-S04 dependency impact screens on read-only hierarchy and impact APIs. Restricted-role PostgreSQL tests only with synthetic data. Status stays unverified; no acceptance is claimed."
+  ]
+}
