@@ -45,6 +45,7 @@ final class ObservationPgIntegrationTest {
   Instant now=Instant.now();
   var id=new TrustedAccessContext(scope.tenant(),scope.facility(),NURSE,Set.of("encounter.provision"),Set.of(scope.patient()));
   var proof=new TrustedClinicalAccessEvidence(scope.tenant(),scope.facility(),NURSE,scope.patient(),now.minusSeconds(10),now.plusSeconds(60),true,true,true,true,true,true,true,Set.of("encounter.provision"));
+  TestScopeSeed.seed(scope);
   new LongitudinalJdbcProvisioning(source(),KEYS).initialize(id,proof,scope,now);
   enc("encounter.checkin",Map.of());enc("encounter.activate",Map.of());
  }
@@ -155,6 +156,7 @@ final class ObservationPgIntegrationTest {
   ready();Instant now=Instant.now();
   var id=new TrustedAccessContext(scope.tenant(),scope.facility(),NURSE,Set.of("encounter.provision"),Set.of(scope.patient()));
   var proof=new TrustedClinicalAccessEvidence(scope.tenant(),scope.facility(),NURSE,scope.patient(),now.minusSeconds(10),now.plusSeconds(60),true,true,true,true,true,true,true,Set.of("encounter.provision"));
+  TestScopeSeed.seed(scope);
   new LongitudinalJdbcProvisioning(source(),KEYS).initialize(id,proof,scope,now);
   assertThrows(IllegalStateException.class,()->obs(nurse,"observation.capture_numeric",num(UUID.randomUUID(),"local:pulse","82","/min",MEASURED)),"no measurement before the encounter is active");
   enc("encounter.checkin",Map.of());enc("encounter.activate",Map.of());enc("encounter.assign_clinician",Map.of("clinicianId",NURSE.toString()));

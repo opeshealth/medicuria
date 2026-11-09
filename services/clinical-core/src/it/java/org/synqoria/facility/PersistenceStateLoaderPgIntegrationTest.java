@@ -41,6 +41,7 @@ final class PersistenceStateLoaderPgIntegrationTest {
   Instant now=Instant.now();
   var id=new TrustedAccessContext(scope.tenant(),scope.facility(),A,Set.of("encounter.provision"),Set.of(scope.patient()));
   var proof=new TrustedClinicalAccessEvidence(scope.tenant(),scope.facility(),A,scope.patient(),now.minusSeconds(10),now.plusSeconds(60),true,true,true,true,true,true,true,Set.of("encounter.provision"));
+  org.synqoria.longitudinal.TestScopeSeed.seed(scope);
   new LongitudinalJdbcProvisioning(source(),keys((byte)7)).initialize(id,proof,scope,now);
  }
  private long revision()throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT revision FROM synqoria_longitudinal_cases_quarantine WHERE encounter_id=?")){s.setObject(1,scope.encounter());try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}

@@ -17,10 +17,17 @@ import static org.synqoria.referrals.ReferralApplication.*;
 @Component
 public class ReferralStore{
  public record Reply(int status,Object body){}
+ public record Attachment(UUID documentRef,String kindCode,String sha256){}
  public record Request(UUID patientRef,UUID recipientFacility,String reasonCode,
-                       String summarySha256,UUID consentProofId){}
- public record Action(long expectedVersion,UUID proofId,String reasonCode){
+                       String summarySha256,UUID consentProofId,String urgency,
+                       Instant responseDeadline,List<Attachment> attachments){}
+ public record Action(long expectedVersion,UUID proofId,String reasonCode,String capacityCode,
+                      String transportCode,List<String> riskCodes,List<String> outstandingResultCodes,
+                      String returnedAdviceSha256){
   public Action(long expectedVersion,UUID proofId){this(expectedVersion,proofId,null);}
+  public Action(long expectedVersion,UUID proofId,String reasonCode){
+   this(expectedVersion,proofId,reasonCode,null,null,null,null,null);
+  }
  }
  public record LinkRequest(UUID encounterRef,UUID appointmentRef){}
  public record EscalationRequest(String level,String reasonCode){}
@@ -77,6 +84,24 @@ public class ReferralStore{
    throw new Problem("invalid_reason_code");
   return value;
  }
+ private static void codes(List<String> values,String problem){
+  if(values==null||values.size()>32)throw new Problem(problem);
+  for(String value:values)if(value==null||!value.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem(problem);
+ }
+ /** The fields UI/UX master M16-S03, S04 and S05 require before the decision, handover or closure can be recorded. */
+ private static void requireStepFields(String operation,Action action){
+  if(action.capacityCode()!=null||"accept".equals(operation)){
+   if(action.capacityCode()==null||!action.capacityCode().matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem("capacity_required");
+  }
+  if("transfer".equals(operation)){
+   if(action.transportCode()==null||!action.transportCode().matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem("transport_required");
+   codes(action.riskCodes(),"risks_required");
+   codes(action.outstandingResultCodes(),"outstanding_results_required");
+  }
+  if("close".equals(operation)){
+   if(action.returnedAdviceSha256()==null||!action.returnedAdviceSha256().matches("[0-9a-f]{64}"))throw new Problem("returned_advice_required");
+  }
+ }
  private static String hash(String value){
   if(value==null||!value.matches("[0-9a-f]{64}"))throw new Problem("invalid_sha256");
   return value;
@@ -121,7 +146,7 @@ public class ReferralStore{
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(a,()->jdbc.queryForList("SELECT id,patient_ref,recipient_facility,reason_code,"+
-   "summary_sha256,status,version,created_at,updated_at FROM synqoria_referral.referrals "+
+   "summary_sha256,status,version,created_at,updated_at,urgency,response_deadline,owner_side FROM synqoria_referral.referrals "+
    "WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",
    a.cell(),a.facility(),status,status,limit));
  }
@@ -141,7 +166,7 @@ public class ReferralStore{
     after=java.sql.Timestamp.from(java.time.Instant.parse(parts[1]));afterId=UUID.fromString(parts[2]);
    }catch(IllegalArgumentException|java.time.format.DateTimeParseException e){throw new Problem("invalid_cursor");}
   }
-  final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at";
+  final String columns="id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,created_at,updated_at,urgency,response_deadline,owner_side";
   return scoped(a,()->{
    List<Map<String,Object>> rows=after==null
     ?jdbc.queryForList("SELECT "+columns+" FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND (?::text IS NULL OR status=?) ORDER BY created_at DESC,id LIMIT ?",a.cell(),a.facility(),status,status,limit+1)
@@ -160,13 +185,14 @@ public class ReferralStore{
   });
  }
 
+ private static final Set<String> URGENCIES=Set.of("ROUTINE","URGENT","EMERGENCY");
  private static final Set<String> STATUSES=Set.of("DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN");
  /** Single scoped referral for the preparation/review/closure screens: state, set-once links, open escalations and the latest recorded reason. Proof ids are never exposed. */
  public Map<String,Object> detail(Actor a,UUID id){
   a.require("m16:read");
   return scoped(a,()->{
    List<Map<String,Object>> rows=jdbc.queryForList("SELECT id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,"+
-    "authorized_by,sent_by,acceptance_actor,decision,decision_at,transferred_at,attended_at,closed_at,created_at,updated_at "+
+    "authorized_by,sent_by,acceptance_actor,decision,decision_at,transferred_at,attended_at,closed_at,created_at,updated_at,urgency,response_deadline,owner_side,reopened_by "+
     "FROM synqoria_referral.referrals WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new Problem("not_found");
    Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
@@ -175,6 +201,8 @@ public class ReferralStore{
    out.put("openEscalations",jdbc.queryForObject("SELECT count(*) FROM synqoria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? AND acknowledged_at IS NULL",Long.class,a.cell(),a.facility(),id));
    var reason=jdbc.queryForList("SELECT reason_code FROM synqoria_referral.transition_events WHERE cell_id=? AND facility_id=? AND referral_id=? AND reason_code IS NOT NULL ORDER BY version DESC LIMIT 1",a.cell(),a.facility(),id);
    out.put("lastTransitionReason",reason.isEmpty()?null:reason.get(0).get("reason_code"));
+   out.put("attachments",jdbc.queryForList("SELECT document_ref,kind_code,digest_sha256,added_at FROM synqoria_referral.referral_attachments WHERE cell_id=? AND facility_id=? AND referral_id=? ORDER BY added_at,document_ref",a.cell(),a.facility(),id));
+   out.put("stepDetails",jdbc.queryForList("SELECT version,capacity_code,transport_code,array_to_string(risk_codes,',') AS risk_codes,array_to_string(outstanding_result_codes,',') AS outstanding_result_codes,returned_advice_sha256,recorded_at FROM synqoria_referral.transition_details WHERE cell_id=? AND facility_id=? AND referral_id=? ORDER BY version DESC",a.cell(),a.facility(),id));
    return out;
   });
  }
@@ -195,14 +223,26 @@ public class ReferralStore{
    throw new Problem("invalid_referral");
   return command(a,key,"CREATE",req,()->{
    code(req.reasonCode());hash(req.summarySha256());
+   if(req.urgency()==null||!URGENCIES.contains(req.urgency()))throw new Problem("invalid_urgency");
+   if(req.responseDeadline()==null||!req.responseDeadline().isAfter(clock.instant()))throw new Problem("invalid_response_deadline");
+   List<Attachment> attachments=req.attachments()==null?List.of():req.attachments();
+   if(attachments.size()>20)throw new Problem("invalid_attachment");
+   var documents=new HashSet<UUID>();
+   for(Attachment x:attachments){
+    if(x==null||x.documentRef()==null||!documents.add(x.documentRef())||x.kindCode()==null||!x.kindCode().matches("[A-Z][A-Z0-9_]{1,63}")
+      ||x.sha256()==null||!x.sha256().matches("[0-9a-f]{64}"))throw new Problem("invalid_attachment");
+   }
    proof(a,req.consentProofId(),req.patientRef(),req.recipientFacility(),null,"PATIENT_CONSENT");
    UUID uuid=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_referral.referrals(id,cell_id,facility_id,patient_ref,"+
-    "recipient_facility,reason_code,summary_sha256,consent_proof_id,creator_id) "+
-    "VALUES(?,?,?,?,?,?,?,?,?)",
+    "recipient_facility,reason_code,summary_sha256,consent_proof_id,creator_id,urgency,response_deadline) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     uuid,a.cell(),a.facility(),req.patientRef(),req.recipientFacility(),req.reasonCode(),
-    req.summarySha256(),req.consentProofId(),a.id());
+    req.summarySha256(),req.consentProofId(),a.id(),req.urgency(),java.sql.Timestamp.from(req.responseDeadline()));
    history(a,key,uuid,"NONE","DRAFT",1,req.consentProofId());
+   for(Attachment x:attachments)
+    jdbc.update("INSERT INTO synqoria_referral.referral_attachments(cell_id,facility_id,referral_id,document_ref,kind_code,digest_sha256,added_by) VALUES(?,?,?,?,?,?,?)",
+     a.cell(),a.facility(),uuid,x.documentRef(),x.kindCode(),x.sha256(),a.id());
    return result(201,uuid,"DRAFT",1);
   });
  }
@@ -212,12 +252,14 @@ public class ReferralStore{
    case "accept","reject"->"m16:receiving_review";
    case "transfer"->"m16:transfer";case "attend"->"m16:attend";
    case "close"->"m16:close";case "cancel"->"m16:cancel";case "withdraw"->"m16:withdraw";
+   case "reopen"->"m16:create";
    default->throw new Problem("invalid_action");
   };
   a.require(permission);
   if(action!=null&&action.reasonCode()!=null)code(action.reasonCode());
-  if("withdraw".equals(operation)&&(action==null||action.reasonCode()==null))throw new Problem("reason_required");
+  if(Set.of("withdraw","reject","reopen").contains(operation)&&(action==null||action.reasonCode()==null))throw new Problem("reason_required");
   if(action==null||action.expectedVersion()<1)throw new Problem("invalid_version");
+  requireStepFields(operation,action);
   return command(a,key,"ACTION_"+operation,List.of(id,action),()->{
    var r=row(a,id);
    if(((Number)r.get("version")).longValue()!=action.expectedVersion())
@@ -228,12 +270,14 @@ public class ReferralStore{
     case "accept"->"ACCEPTED";case "reject"->"REJECTED";
     case "transfer"->"TRANSFERRED";case "attend"->"ATTENDED";
     case "close"->"CLOSED";case "cancel"->"CANCELLED";case "withdraw"->"WITHDRAWN";
+    case "reopen"->"DRAFT";
     default->throw new Problem("invalid_action");
    };
    boolean allowed=switch(previous){
     case "DRAFT"->Set.of("AUTHORIZED","CANCELLED").contains(target);
     case "AUTHORIZED"->Set.of("SENT","CANCELLED","WITHDRAWN").contains(target);
     case "SENT"->Set.of("ACCEPTED","REJECTED","WITHDRAWN").contains(target);
+    case "REJECTED"->Set.of("DRAFT","WITHDRAWN").contains(target);
     case "ACCEPTED"->"TRANSFERRED".equals(target);
     case "TRANSFERRED"->"ATTENDED".equals(target);
     case "ATTENDED"->"CLOSED".equals(target);
@@ -244,7 +288,7 @@ public class ReferralStore{
    UUID consent=(UUID)r.get("consent_proof_id"),evidence=action.proofId();
    if(Set.of("AUTHORIZED","SENT").contains(target))
     proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
-   if("AUTHORIZED".equals(target)&&a.id().equals(r.get("creator_id"))||
+   if("AUTHORIZED".equals(target)&&(a.id().equals(r.get("creator_id"))||a.id().equals(r.get("reopened_by")))||
       "SENT".equals(target)&&a.id().equals(r.get("authorized_by"))||
       "TRANSFERRED".equals(target)&&a.id().equals(r.get("acceptance_actor"))||
       "CLOSED".equals(target)&&a.id().equals(r.get("attended_by")))
@@ -267,7 +311,12 @@ public class ReferralStore{
     case "CLOSED"->"closed_by=?";
     default->"updated_at=clock_timestamp()";
    };
-   if(target.equals("CANCELLED")||target.equals("WITHDRAWN")){
+   if("DRAFT".equals(target)){
+    jdbc.update("UPDATE synqoria_referral.referrals SET status='DRAFT',version=version+1,reopened_by=?,authorized_by=NULL,"+
+     "sent_by=NULL,acceptance_actor=NULL,receiving_proof_id=NULL,decision=NULL,decision_at=NULL,"+
+     "updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+     a.id(),id,a.cell(),a.facility());
+   }else if(target.equals("CANCELLED")||target.equals("WITHDRAWN")){
     jdbc.update("UPDATE synqoria_referral.referrals SET status=?,version=version+1,"+
      "updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
      target,id,a.cell(),a.facility());
@@ -281,6 +330,13 @@ public class ReferralStore{
      params(target,a,id,evidence));
    }
    history(a,key,id,previous,target,action.expectedVersion()+1,evidence,action.reasonCode());
+   if(action.capacityCode()!=null||action.transportCode()!=null||action.returnedAdviceSha256()!=null)
+    jdbc.update("INSERT INTO synqoria_referral.transition_details(cell_id,facility_id,referral_id,version,capacity_code,transport_code,"+
+     "risk_codes,outstanding_result_codes,returned_advice_sha256,recorded_by) VALUES(?,?,?,?,?,?,string_to_array(?,','),string_to_array(?,','),?,?)",
+     a.cell(),a.facility(),id,action.expectedVersion()+1,action.capacityCode(),action.transportCode(),
+     action.riskCodes()==null?null:String.join(",",action.riskCodes()),
+     action.outstandingResultCodes()==null?null:String.join(",",action.outstandingResultCodes()),
+     action.returnedAdviceSha256(),a.id());
    return result(200,id,target,action.expectedVersion()+1);
   });
  }

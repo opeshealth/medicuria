@@ -488,5 +488,8 @@
     "sourceMappedItems": 25,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 integration: services/content-client reads active activations and pins subject versions per decision, verified against the real clinical-content-core over HTTP. No content is added and no decision path calls it yet; clinical-core decision points and an M08 service are still required. Statuses remain unverified."
+  ]
 }

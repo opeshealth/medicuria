@@ -10,8 +10,17 @@ import org.springframework.web.bind.annotation.*;
 public final class M29InForceApi {
  private final WorkforceAdmission admission;
  private final M29InForceService service;
- public M29InForceApi(WorkforceAdmission admission,M29InForceService service){
-  this.admission=admission;this.service=service;
+ private final M29HierarchyService hierarchy;
+ public M29InForceApi(WorkforceAdmission admission,M29InForceService service,M29HierarchyService hierarchy){
+  this.admission=admission;this.service=service;this.hierarchy=hierarchy;
+ }
+ @GetMapping("/hierarchy")
+ public M29HierarchyService.Hierarchy hierarchy(@AuthenticationPrincipal Jwt jwt){
+  return hierarchy.hierarchy(admission.requireAuthoritativeGrant(jwt));
+ }
+ @GetMapping("/items/{itemId}/impact")
+ public M29HierarchyService.Impact impact(@PathVariable java.util.UUID itemId,@AuthenticationPrincipal Jwt jwt){
+  return hierarchy.impact(admission.requireAuthoritativeGrant(jwt),itemId);
  }
  @GetMapping("/publications/in-force")
  public M29InForceService.Page inForce(@RequestParam(required=false)String at,

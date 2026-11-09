@@ -427,5 +427,9 @@
     "sourceMappedItems": 21,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
-}
+  },
+  "implementationProgress": [
+    "2026-11-09 OperationsStore.transition now runs the capability and maker-checker gates before the evidence lookup, so an unauthorized caller receives capability_denied or maker_checker_denied instead of a trusted_evidence_required answer that disclosed evidence state. Applies to every OperationsStore transition (M21/M22/M23/M25/M29/M31/M37). Negative test OperationsAuthorityPgIntegrationTest.permissionAndMakerCheckerAreDecidedBeforeEvidenceIsConsulted, PostgreSQL 18.6 restricted role. Status remains unverified.",
+    "2026-11-09 dedicated M29-S01 hierarchy tree and M29-S04 dependency impact screens on read-only hierarchy and impact APIs. Restricted-role PostgreSQL tests only with synthetic data. Status stays unverified; no acceptance is claimed."
+  ]
+}

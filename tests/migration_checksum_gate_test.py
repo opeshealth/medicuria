@@ -17,7 +17,7 @@ class ChecksumGateTests(unittest.TestCase):
   next(self.folder.glob('V014__*.sql')).unlink()
   with self.assertRaises(ValueError):verify(self.folder,self.lock)
  def test_unlocked_migration_fails(self):
-  (self.folder/'V018__unreviewed.sql').write_text('SELECT 1;')
+  (self.folder/'V999__unreviewed.sql').write_text('SELECT 1;')
   with self.assertRaisesRegex(ValueError,'inventory mismatch'):verify(self.folder,self.lock)
  def test_bad_digest_fails(self):
   data=json.loads(self.lock.read_text());key=next(iter(data['files']));data['files'][key]='not-a-digest';self.lock.write_text(json.dumps(data))
