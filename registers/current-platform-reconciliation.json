@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:04:13+00:00",
-  "mainShaInspected": "89799e22c1cd802386ec2b19c57b1ef4ba767a6a",
+  "generatedAtUtc": "2026-11-09T02:05:44+00:00",
+  "mainShaInspected": "1703cab20b375ad216b8f6e3c52b33135c0dbb0e",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 40
+    "openPrs": 39
   },
   "activeWork": {
     "claude": {
@@ -363,14 +363,6 @@
       "draft": false
     },
     {
-      "number": 355,
-      "title": "chore(clinical-core): move two test mains out of src/main",
-      "head": "b44f8d58232707673510deaeeb5ccd6e9bfbfc4d",
-      "branch": "work/clinical-core-move-test-mains",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 357,
       "title": "fix(M29): let the re-publish screen send supersedesRef",
       "head": "1108fc4b9a27ceec3c0f89e6dc941a05ba535e8a",
@@ -533,7 +525,7 @@
     {
       "number": 381,
       "title": "feat(M04): encounter worklist index without clinical content (stacked on #371)",
-      "head": "0a3064653dd3179c352314d4f258ee68890ae3c2",
+      "head": "beab957e5e1e898c6a00cb7f4aa893a7a58a6536",
       "branch": "work/clinical-core-encounter-worklist",
       "base": "main",
       "draft": false
