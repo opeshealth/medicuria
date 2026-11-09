@@ -122,6 +122,10 @@ extraQuery.push({test:p=>p==="M25/transport/exceptions",keys:["state","tripId"],
 // M29 in-force publication read model (read-only; publish, rollback and decisions stay on the generic item routes).
 const m29InForce=/^M29\/publications\/in-force$/;
 extraGet.push(m29InForce);
+// M29 hierarchy tree and change impact read models (read-only).
+const m29Hierarchy=/^M29\/hierarchy$/;
+const m29Impact=new RegExp("^M29/items/"+uuid+"/impact$");
+extraGet.push(m29Hierarchy,m29Impact);
 // ===== proxy slot M29 end =====
 // ===== proxy slot M31 begin =====
 // M31 retention review: read-only catalogue and review-due views (no deletion route is proxied).
