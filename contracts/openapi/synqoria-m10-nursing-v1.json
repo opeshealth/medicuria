@@ -1,0 +1,2376 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "SYNQORIA M10 nursing care plans, inpatient tasks and handovers (GATED BUILD, DISABLED BY DEFAULT)",
+  "version": "1.0.0",
+  "description": "Engineering contract for NursingHttpHandler. Issue #71 GATED BUILD - DO NOT ENABLE until independent sign-off. Every route answers 503 module_not_authorized unless SYNQORIA_M10_ENABLED=true AND SYNQORIA_M10_AUTHORIZATION_REF are configured. Resource shapes follow HL7 FHIR R4 CarePlan and Task; the handover is SBAR-structured. Tenant, facility and actor come only from the verified bearer. No clinical content (vocabularies, interventions, thresholds, grace, escalation, reason sets) is supplied: policies are governed configuration, empty by default. Shift linkage uses the M24 shift-authority feed contract and fails closed."
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "Coding": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "system",
+     "code",
+     "display"
+    ],
+    "properties": {
+     "system": {
+      "type": "string",
+      "pattern": "^(https?://[A-Za-z0-9./_#-]{3,180}|urn:[A-Za-z0-9:._-]{3,180})$"
+     },
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "display": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     }
+    },
+    "description": "Terminology REFERENCE only; meaning belongs to the M30 terminology service"
+   },
+   "CarePlanContent": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "category": {
+      "$ref": "#/components/schemas/Coding"
+     },
+     "addresses": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/Coding"
+        },
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "diagnosisRef"
+         ],
+         "properties": {
+          "diagnosisRef": {
+           "type": "string",
+           "format": "uuid"
+          }
+         }
+        }
+       ]
+      }
+     },
+     "goals": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "description"
+       ],
+       "properties": {
+        "description": {
+         "type": "string",
+         "maxLength": 500
+        },
+        "code": {
+         "$ref": "#/components/schemas/Coding"
+        },
+        "targetDate": {
+         "type": "string",
+         "format": "date"
+        }
+       }
+      }
+     },
+     "activities": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "description"
+       ],
+       "properties": {
+        "description": {
+         "type": "string",
+         "maxLength": 500
+        },
+        "code": {
+         "$ref": "#/components/schemas/Coding"
+        },
+        "frequencyText": {
+         "type": "string",
+         "maxLength": 100
+        },
+        "responsibleActorId": {
+         "type": "string",
+         "format": "uuid"
+        }
+       }
+      }
+     },
+     "reviewDate": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   }
+  }
+ },
+ "paths": {
+  "/api/v1/clinical/nursing/policies": {
+   "get": {
+    "operationId": "listNursingTaskPolicies",
+    "summary": "Governed task policies (empty by default)",
+    "x-kind": "policy.list",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "proposeNursingTaskPolicy",
+    "summary": "Propose a governed task policy; activation needs a different person",
+    "x-kind": "policy.propose",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "categorySystem",
+         "categoryCode",
+         "graceSeconds",
+         "critical",
+         "requiresVerification",
+         "sourceRef"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "categorySystem": {
+          "type": "string",
+          "pattern": "^(https?://[A-Za-z0-9./_#-]{3,180}|urn:[A-Za-z0-9:._-]{3,180})$"
+         },
+         "categoryCode": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+         },
+         "graceSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800
+         },
+         "critical": {
+          "type": "boolean"
+         },
+         "requiresVerification": {
+          "type": "boolean"
+         },
+         "escalateAfterSeconds": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "minimum": 0,
+          "maximum": 604800,
+          "description": "Required exactly when critical is true"
+         },
+         "sourceRef": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/policies/{policyId}/review": {
+   "post": {
+    "operationId": "reviewNursingTaskPolicy",
+    "summary": "Activate or reject a proposed policy (not the proposer)",
+    "x-kind": "policy.review",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "policyId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "decision"
+        ],
+        "properties": {
+         "decision": {
+          "enum": [
+           "ACTIVATE",
+           "REJECT"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/policies/{policyId}/retire": {
+   "post": {
+    "operationId": "retireNursingTaskPolicy",
+    "summary": "Retire the active policy",
+    "x-kind": "policy.retire",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "policyId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/encounters/{encounterId}/care-plans": {
+   "get": {
+    "operationId": "listEncounterCarePlans",
+    "summary": "Care plans of an encounter",
+    "x-kind": "plan.list",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createCarePlanDraft",
+    "summary": "Create a draft care plan (FHIR CarePlan shape)",
+    "x-kind": "plan.create",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "content"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "content": {
+          "$ref": "#/components/schemas/CarePlanContent"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans/{planId}": {
+   "get": {
+    "operationId": "getCarePlan",
+    "summary": "Care plan with its full append-only revision lineage",
+    "x-kind": "plan.get",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "planId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans/{planId}/draft-revision": {
+   "post": {
+    "operationId": "reviseCarePlanDraft",
+    "summary": "Replace the pending draft revision (earlier one kept as SUPERSEDED)",
+    "x-kind": "plan.draft",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "planId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "content"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "content": {
+          "$ref": "#/components/schemas/CarePlanContent"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans/{planId}/publish": {
+   "post": {
+    "operationId": "publishCarePlan",
+    "summary": "Publish the first revision (DRAFT to ACTIVE)",
+    "x-kind": "plan.publish",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "planId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans/{planId}/revisions": {
+   "post": {
+    "operationId": "proposeCarePlanRevision",
+    "summary": "Propose a revision of an ACTIVE plan (plan becomes REVISED)",
+    "x-kind": "plan.revise",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "planId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "baseRevision",
+         "content"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "baseRevision": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "content": {
+          "$ref": "#/components/schemas/CarePlanContent"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans/{planId}/revisions/{revisionNo}/decision": {
+   "post": {
+    "operationId": "decideCarePlanRevision",
+    "summary": "Approve or reject the pending revision; the approver must not be its proposer",
+    "x-kind": "plan.decide",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "planId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "revisionNo",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "decision"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "decision": {
+          "enum": [
+           "APPROVE",
+           "REJECT"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/care-plans/{planId}/close": {
+   "post": {
+    "operationId": "closeCarePlan",
+    "summary": "Complete or cancel a care plan",
+    "x-kind": "plan.close",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "planId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "outcome",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "outcome": {
+          "enum": [
+           "COMPLETE",
+           "CANCEL"
+          ]
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/wards/{wardId}/tasks": {
+   "get": {
+    "operationId": "listWardTasks",
+    "summary": "Ward worklist (M10-S01): open tasks of the current occupants of the ward via the M04 read contract; overdue computed on the database clock",
+    "x-kind": "task.ward",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "wardId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/encounters/{encounterId}/tasks": {
+   "get": {
+    "operationId": "listEncounterTasks",
+    "summary": "All tasks of an encounter",
+    "x-kind": "task.encounter",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createNursingTask",
+    "summary": "Create a task (FHIR Task shape) for a category that has an ACTIVE governed policy",
+    "x-kind": "task.create",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "categorySystem",
+         "categoryCode",
+         "categoryDisplay",
+         "description",
+         "priority",
+         "dueAt"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "carePlanId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid"
+         },
+         "categorySystem": {
+          "type": "string"
+         },
+         "categoryCode": {
+          "type": "string"
+         },
+         "categoryDisplay": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         },
+         "priority": {
+          "enum": [
+           "ROUTINE",
+           "URGENT",
+           "ASAP",
+           "STAT"
+          ],
+          "description": "HL7 FHIR request-priority; no clinical meaning is assigned"
+         },
+         "dueAt": {
+          "type": "string",
+          "format": "date-time"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/my-tasks": {
+   "get": {
+    "operationId": "listMyTasks",
+    "summary": "Open tasks assigned to the caller",
+    "x-kind": "task.mine",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks-to-verify": {
+   "get": {
+    "operationId": "listTasksAwaitingVerification",
+    "summary": "Performed tasks whose policy requires independent verification",
+    "x-kind": "task.verifyList",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}": {
+   "get": {
+    "operationId": "getNursingTask",
+    "summary": "Task with its append-only event ledger",
+    "x-kind": "task.get",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/escalation-sweep": {
+   "post": {
+    "operationId": "escalateOverdueCriticalTasks",
+    "summary": "Escalate overdue critical tasks through the outbox (M37 consumes the event)",
+    "x-kind": "task.sweep",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "limit"
+        ],
+        "properties": {
+         "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/assign": {
+   "post": {
+    "operationId": "assignNursingTask",
+    "summary": "Assign or re-assign to a nurse who is on a published shift (M24 feed)",
+    "x-kind": "task.assign",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "assigneeId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "assigneeId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/perform": {
+   "post": {
+    "operationId": "performNursingTask",
+    "summary": "Record performance; assignee only, on shift",
+    "x-kind": "task.perform",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/not-done": {
+   "post": {
+    "operationId": "markNursingTaskNotDone",
+    "summary": "Record an exception (machine reason code); assignee only, on shift",
+    "x-kind": "task.notDone",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         },
+         "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/verify": {
+   "post": {
+    "operationId": "verifyNursingTask",
+    "summary": "Independent verification (verifier differs from performer) where the policy marks it",
+    "x-kind": "task.verify",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/tasks/{taskId}/cancel": {
+   "post": {
+    "operationId": "cancelNursingTask",
+    "summary": "Cancel a PLANNED or ASSIGNED task",
+    "x-kind": "task.cancel",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "taskId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "expectedVersion",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "expectedVersion": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/encounters/{encounterId}/handovers": {
+   "get": {
+    "operationId": "listEncounterHandovers",
+    "summary": "Handovers of an encounter",
+    "x-kind": "ho.list",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   },
+   "post": {
+    "operationId": "submitNursingHandover",
+    "summary": "Submit an SBAR handover to a designated receiving nurse",
+    "x-kind": "ho.submit",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "encounterId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "patientId",
+         "receiverId",
+         "situation",
+         "background",
+         "assessment",
+         "recommendation"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "patientId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "receiverId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "situation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "background": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "assessment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+         },
+         "outstandingTaskIds": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+           "type": "string",
+           "format": "uuid"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "201": {
+      "description": "Created or applied"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/my-handovers": {
+   "get": {
+    "operationId": "listMyHandovers",
+    "summary": "Open handovers addressed to the caller",
+    "x-kind": "ho.inbox",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handovers/{handoverId}": {
+   "get": {
+    "operationId": "getNursingHandover",
+    "summary": "Handover; complete only after acknowledgement",
+    "x-kind": "ho.get",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "handoverId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handovers/{handoverId}/acknowledge": {
+   "post": {
+    "operationId": "acknowledgeNursingHandover",
+    "summary": "The designated receiver (not the sender), on shift, acknowledges",
+    "x-kind": "ho.ack",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "handoverId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handovers/{handoverId}/reject": {
+   "post": {
+    "operationId": "rejectNursingHandover",
+    "summary": "The designated receiver rejects with a reason code",
+    "x-kind": "ho.reject",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "handoverId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  },
+  "/api/v1/clinical/nursing/handovers/{handoverId}/withdraw": {
+   "post": {
+    "operationId": "withdrawNursingHandover",
+    "summary": "The sender withdraws an unacknowledged handover",
+    "x-kind": "ho.withdraw",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "handoverId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "reasonCode"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "reasonCode": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK / replay"
+     },
+     "400": {
+      "description": "Malformed request, unknown field or caller-supplied scope header"
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Permission denied, not on shift, not the assignee or receiver, or maker-checker violation"
+     },
+     "404": {
+      "description": "Not found in the scope of the verified caller"
+     },
+     "409": {
+      "description": "Conflict: stale version, replayed command id with different content, or state does not allow it"
+     },
+     "422": {
+      "description": "Validation refused"
+     },
+     "503": {
+      "description": "module_not_authorized (default), shift authority unavailable, or unavailable (fail closed)"
+     }
+    }
+   }
+  }
+ }
+}

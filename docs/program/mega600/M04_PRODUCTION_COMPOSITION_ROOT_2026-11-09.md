@@ -15,7 +15,9 @@ Entry point: `org.synqoria.production.ProductionCompositionRoot.main`. Engineeri
 | Observation governance (M06) | `/api/v1/clinical/observation-policies`, `/observation-quarantine` | reviewed policies apply; M37 escalation is not wired, so a critical-flagged capture is refused |
 | Allergies (M07), imaging (M12) | allergy routes, `/api/v1/imaging/...` | always mounted; answer 503 `module_not_authorized` unless `SYNQORIA_M0x_ENABLED=true` AND `SYNQORIA_M0x_AUTHORIZATION_REF` are both set. M12's PACS and scheduling ports are the refusing defaults |
 
-Not mounted: nursing (M10) is not on main (PR #333). `ClinicalHttpGateway` (`/api/v1/facility/context`, `/api/v1/patients/{id}`) needs an `ApprovedPolicy` that is not supplied; the registry routes cover patient reads.
+Nursing (M10) is mounted at `/api/v1/clinical/nursing/...` behind `SYNQORIA_M10_ENABLED` and `SYNQORIA_M10_AUTHORIZATION_REF`. No M24 shift-feed fetcher exists, so it uses `ShiftAuthority.UNAVAILABLE` and shift-bound commands are refused even with the gate open.
+
+Not mounted: `ClinicalHttpGateway` (`/api/v1/facility/context`, `/api/v1/patients/{id}`) needs an `ApprovedPolicy` that is not supplied; the registry routes cover patient reads.
 
 The router dispatches on each handler's own route pattern. There is no prefix fall-through: an unclaimed path is a 404, and a test checks that a sample of every route has exactly one owner.
 
@@ -64,6 +66,7 @@ Revocation is enforced by reading `workforce_grants_feed` on every admission, wi
 | Real `ClinicalKmsProvider` | the `production` profile starting at all | KMS/HSM product, credentials, key hierarchy |
 | `ConsentEvidencePort` adapter | longitudinal, triage, provisioning | M32 purpose vocabulary, legal-basis mapping, service-to-service authentication to `/api/v1/privacy/authorization/evaluate` |
 | `PatientCareScopePort` adapter | same routes | an authoritative care-relationship source |
+| M24 shift-authority fetcher | shift-bound M10 nursing commands | authenticated service call to `/api/v1/hr/shift-authority` |
 | M37 escalation adapter | recording values that breach a reviewed critical policy | M37 integration |
 | `SYNQORIA_NOTE_SIGNING_CODES` | note signing | hospital credentialing codes (V046 registry) |
 | Connection pool | load; each request opens connections through `DriverManager` | deployment sizing decision |
