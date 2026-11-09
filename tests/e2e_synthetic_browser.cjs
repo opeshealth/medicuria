@@ -29,10 +29,12 @@ function sql(db, query) {
 const T = {
   en: { register: "Register provisional patient", cleared: "I have reviewed possible duplicates and none matches", name: "Legal name", language: "Language", registered: "Registered", birth: "Birth information",
     addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability", book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", resource: "Resource UUID", done: "Action accepted by the service", wardsTitle: "Wards and occupancy", create: "Create record", refresh: "Refresh",
-    intakeSubmit: "Register provisional patient and open triage case", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", patientUuid: "Patient UUID", encounterUuid: "Encounter UUID", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation", toggle: "Français" },
+    intakeSubmit: "Register provisional patient and open triage case", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", patientUuid: "Patient UUID", encounterUuid: "Encounter UUID", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation", toggle: "Français",
+    provisionBtn: "Provision encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations", langButton: "EN" },
   fr: { register: "Enregistrer un patient provisoire", cleared: "J'ai vérifié les doublons possibles et aucun ne correspond", name: "Nom légal", language: "Langue", registered: "Enregistré", birth: "Information de naissance",
     addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité", book: "Réserver le rendez-vous", subject: "UUID du patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", resource: "UUID de la ressource", done: "Action acceptée par le service", wardsTitle: "Services et occupation", create: "Créer", refresh: "Actualiser",
-    intakeSubmit: "Enregistrer le patient provisoire et ouvrir le dossier de triage", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", patientUuid: "UUID du patient", encounterUuid: "UUID de la consultation", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation", toggle: "Français" },
+    intakeSubmit: "Enregistrer le patient provisoire et ouvrir le dossier de triage", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", patientUuid: "UUID du patient", encounterUuid: "UUID de la consultation", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation", toggle: "Français",
+    provisionBtn: "Provisionner la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées", langButton: "FR" },
 };
 
 class Blocked extends Error {}
@@ -150,6 +152,9 @@ async function M04(page, lang) {
   const admission = await page.context().newPage();
   await step(lang, "M04-admission", () => M04admission(admission, lang));
   await admission.close();
+  const denied = await page.context().newPage();
+  await step(lang, "M04-denied", () => M04denied(denied, lang));
+  await denied.close();
   const placement = state[lang]?.placement;
   if (!placement) throw new Blocked("no approved, bed-proposed encounter from M04-admission in this run");
   const screen = await page.context().newPage();
@@ -209,48 +214,95 @@ async function M32directive(page) {
   await signIn(page, "directiveactivator");
   answer("activate", await csrfPost(page, `/api/privacy/proxy/directives/${d.id}/activate`, { expectedVersion: v.version }, { idempotent: true }), 200);
 }
+// Every step below goes through its screen: fields are filled and buttons clicked; responses are observed, not issued from the page.
+async function clickAwaiting(page, label, pathEnd, scope = page) {
+  const response = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(pathEnd) && r.request().method() === "POST");
+  await scope.getByRole("button", { name: label, exact: true }).click();
+  return response;
+}
 async function provision(page, lang, persona) {
-  const patient = seededPatient(), encounter = crypto.randomUUID();
+  const t = T[lang], patient = seededPatient();
   await signIn(page, persona);
-  const r = await csrfPost(page, `/api/clinical/longitudinal/${patient}/${encounter}/provision`);
-  if (r.status !== 200) throw new Error(`provision answered ${r.status}: ${r.text.slice(0, 200)}`);
+  await open(page, "M04-S01", lang);
+  await page.locator("#wl-patient").fill(patient);
+  const r = await clickAwaiting(page, t.provisionBtn, "/provision");
+  if (r.status() !== 200) throw new Error(`provision answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
+  const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
   if (caseRow(patient, encounter) !== "1") throw new Error("provisioned case row not in database");
+  await page.locator(`[data-worklist-encounter="${encounter}"]`).waitFor({ timeout: 10000 }).catch(() => { throw new Error("provisioned encounter not on the M04-S01 worklist"); });
   state[lang] = { ...state[lang], encounter: { patient, encounter } };
   return { patient, encounter };
 }
-async function adtCommand(page, { patient, encounter }, revision, operation, inputs) {
-  const r = await csrfPost(page, `/api/clinical/longitudinal/${patient}/${encounter}/adt-commands`, { commandId: crypto.randomUUID(), expectedRevision: revision, operation, inputs });
-  if (r.status !== 200) throw new Error(`${operation} answered ${r.status}: ${r.text.slice(0, 200)}`);
-  return JSON.parse(r.text).revision;
+// Opening a worklist row hands the identifiers to M04-S02 in memory; this checks that hand-off and the check-in and activation controls on that screen.
+async function M04start(page, lang, { encounter }) {
+  const t = T[lang];
+  await signIn(page, "clinician");
+  await page.goto(WEB + "/workforce/clinical/M04-S02", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(800);
+  if (lang === "fr") await page.getByRole("button", { name: t.langButton, exact: true }).click();
+  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+  const panel = page.locator("section:has(#es-patient)");
+  await panel.locator("#es-patient").fill(state[lang].encounter.patient);
+  await panel.locator("#es-encounter").fill(encounter);
+  await panel.getByRole("button", { name: t.loadEnc, exact: true }).click();
+  await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
+  for (const [label, operation] of [[t.checkin, "encounter.checkin"], [t.activate, "encounter.activate"]]) {
+    const r = await clickAwaiting(page, label, "/encounter-commands", panel);
+    if (r.status() !== 200) throw new Error(`${operation} answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
+    await panel.locator('[data-encounter-status="done"]').waitFor({ timeout: 15000 });
+  }
+  await panel.locator('[data-encounter-stage="ACTIVE"]').waitFor({ timeout: 10000 });
 }
-// No screen exists for encounter provisioning, check-in, activation, admission request or approval, bed proposal, bed creation or ward grants: these go through their BFF routes from the page.
+async function admissionStep(page, lang, persona, { patient, encounter }, label, operation, fill) {
+  const t = T[lang];
+  await signIn(page, persona);
+  await open(page, "M04-S03", lang);
+  await page.locator("#ad-patient").fill(patient);
+  await page.locator("#ad-encounter").fill(encounter);
+  await page.getByRole("button", { name: t.loadEnc, exact: true }).click();
+  await page.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
+  if (fill) await fill();
+  const r = await clickAwaiting(page, label, "/adt-commands");
+  if (r.status() !== 200) throw new Error(`${operation} answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
+  await page.locator('[data-encounter-status="done"]').waitFor({ timeout: 15000 });
+}
 async function M04admission(page, lang) {
+  const t = T[lang];
   const { patient, encounter } = await provision(page, lang, "wardclerk");
   await signIn(page, "wardmanager");
-  const occupancy = await page.evaluate(async () => { const x = await fetch("/api/beds/proxy/occupancy"); return { status: x.status, text: await x.text() }; });
-  if (occupancy.status !== 200) throw new Error(`occupancy answered ${occupancy.status}`);
-  const ward = JSON.parse(occupancy.text).wards.find(w => w.ward === "SYN-W1");
-  if (!ward) throw new Error("seeded ward not visible to the ward manager");
+  const occupancy = awaitResponse(page, r => /\/api\/beds\/proxy\/occupancy$/.test(new URL(r.url()).pathname));
+  await open(page, "M04-S04", lang);
+  const occ = await occupancy;
+  if (occ.status() !== 200) throw new Error(`occupancy answered ${occ.status()}`);
+  const wardButton = page.getByRole("button", { name: /SYN-W1/ }).first();
+  await wardButton.waitFor({ timeout: 8000 }).catch(() => { throw new Error("seeded ward not visible to the ward manager"); });
+  const board = awaitResponse(page, r => /\/api\/beds\/proxy\/board\//.test(r.url()));
+  await wardButton.click();
+  const wardId = new URL((await board).url()).pathname.split("/").pop();
   const bedCode = `SYN-${lang}-${uniq}`.toUpperCase();
-  const bed = await csrfPost(page, `/api/beds/proxy/bed/${ward.wardId}`, { code: bedCode }, { idempotent: true });
-  if (bed.status !== 201) throw new Error(`bed create answered ${bed.status}: ${bed.text.slice(0, 200)}`);
-  const bedId = JSON.parse(bed.text).bedId;
-  const grant = await csrfPost(page, `/api/clinical/adt/wards/${ward.wardId}/staff-grants`, { staffId: e2eId("WARD"), privilege: "ADMIT" });
-  if (grant.status !== 200 && grant.status !== 409) throw new Error(`ward grant answered ${grant.status}: ${grant.text.slice(0, 200)}`);
-  if (sql("clinical_synthetic_test", `SELECT count(*) FROM ward_staff_grants WHERE ward_id='${ward.wardId}' AND staff_id='${e2eId("WARD")}' AND privilege='ADMIT' AND revoked_at IS NULL`) !== "1") throw new Error("ward grant not in database");
-  await signIn(page, "clinician");
-  let revision = 0;
-  for (const operation of ["encounter.checkin", "encounter.activate"]) {
-    const r = await csrfPost(page, `/api/clinical/longitudinal/${patient}/${encounter}/encounter-commands`, { commandId: crypto.randomUUID(), expectedRevision: revision, operation, inputs: {} });
-    if (r.status !== 200) throw new Error(`${operation} answered ${r.status}: ${r.text.slice(0, 200)}`);
-    revision = JSON.parse(r.text).revision;
-  }
-  revision = await adtCommand(page, { patient, encounter }, revision, "encounter.request_admission", { reason: "SYNTHETIC admission request" });
-  await signIn(page, "admissionapprover");
-  revision = await adtCommand(page, { patient, encounter }, revision, "encounter.approve_admission", {});
-  await signIn(page, "clinician");
-  revision = await adtCommand(page, { patient, encounter }, revision, "encounter.propose_bed", { bedId });
+  await page.locator("#wa-code").fill(bedCode);
+  const bed = awaitResponse(page, r => /\/api\/beds\/proxy\/bed\//.test(r.url()) && r.request().method() === "POST");
+  await page.getByRole("button", { name: t.createBed, exact: true }).click();
+  const bedRes = await bed;
+  if (bedRes.status() !== 201) throw new Error(`bed create answered ${bedRes.status()}: ${(await bedRes.text()).slice(0, 200)}`);
+  const bedId = await page.locator("[data-created-bed]").getAttribute("data-created-bed", { timeout: 10000 });
+  await page.locator("#wa-staff").fill(e2eId("WARD"));
+  await page.locator("#wa-priv").selectOption("ADMIT");
+  const grant = await clickAwaiting(page, t.grantWard, "/staff-grants");
+  if (grant.status() !== 200 && grant.status() !== 409) throw new Error(`ward grant answered ${grant.status()}: ${(await grant.text()).slice(0, 200)}`);
+  if (sql("clinical_synthetic_test", `SELECT count(*) FROM ward_staff_grants WHERE ward_id='${wardId}' AND staff_id='${e2eId("WARD")}' AND privilege='ADMIT' AND revoked_at IS NULL`) !== "1") throw new Error("ward grant not in database");
+  await M04start(page, lang, { encounter });
+  await admissionStep(page, lang, "clinician", { patient, encounter }, t.requestAdm, "encounter.request_admission", () => page.locator("#ad-reason").fill("SYNTHETIC admission request"));
+  await admissionStep(page, lang, "admissionapprover", { patient, encounter }, t.approveAdm, "encounter.approve_admission");
+  await admissionStep(page, lang, "clinician", { patient, encounter }, t.proposeBed, "encounter.propose_bed", () => page.locator("#ad-bed").fill(bedId));
   state[lang].placement = { patient, encounter, bedCode };
+}
+// Role-denied state on a real screen: the ward manager has no encounter.worklist capability, so M04-S01 must say so and list nothing.
+async function M04denied(page, lang) {
+  await signIn(page, "wardmanager");
+  await open(page, "M04-S01", lang);
+  await page.locator('[data-worklist-status="forbidden"] [role="alert"]').waitFor({ timeout: 10000 });
+  if (await page.locator("[data-worklist-encounter]").count()) throw new Error("worklist rows shown to a role without the capability");
 }
 async function M03(page, lang) {
   const t = T[lang];
@@ -300,8 +352,12 @@ async function M06(page, lang) {
   if (res.status() !== 200) throw new Error(`observation capture answered ${res.status()}: ${(await res.text()).slice(0, 200)}`);
   const observationId = JSON.parse(res.request().postData()).inputs.observationId;
   await page.locator('[data-clinical-status="done"]').waitFor({ timeout: 15000 });
-  const list = await page.evaluate(async u => { const x = await fetch(u); return { status: x.status, text: await x.text() }; }, `/api/clinical/longitudinal/${patient}/${encounter}/observations?code=${code}`);
-  if (list.status !== 200 || !list.text.includes(observationId)) throw new Error(`observations answered ${list.status}: ${list.text.slice(0, 200)}`);
+  await page.locator("#ob-list-code").fill(code);
+  const listed = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/${encounter}/observations`) && r.request().method() === "GET");
+  await page.getByRole("button", { name: t.showList, exact: true }).click();
+  const list = await listed, text = await list.text();
+  if (list.status() !== 200 || !text.includes(observationId)) throw new Error(`observations answered ${list.status()}: ${text.slice(0, 200)}`);
+  await page.locator(`[data-observation-id="${observationId}"]`).waitFor({ timeout: 10000 });
 }
 
 async function M21(page, lang) {
