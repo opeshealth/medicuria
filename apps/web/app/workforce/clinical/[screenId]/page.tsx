@@ -25,6 +25,7 @@ import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../compo
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
+import {LabWorkbench,type Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
 import {NursingWorkbench,type Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {ImagingWorkbench,type Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import {AllergyWorkbench,type AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
@@ -108,6 +109,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
+ // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
+ if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
