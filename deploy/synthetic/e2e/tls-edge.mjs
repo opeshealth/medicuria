@@ -11,7 +11,7 @@ const routes = {
   "privacy-api-synthetic.test": { host: "privacy-core", port: 8132 },
   "scheduling-api-synthetic.test": { host: "scheduling-core", port: 8102 },
   "ops-api-synthetic.test": { host: "operations-core", port: 8094 },
-  "hr-api-synthetic.test": { host: "hr-payroll-core", port: 8097 },
+  "hr-api-synthetic.test": { host: "hr-payroll-core", port: 8103 },
   "nutrition-api-synthetic.test": { host: "nutrition-core", port: 8095 },
   "analytics-api-synthetic.test": { host: "analytics-core", port: 8098 },
   "audit-api-synthetic.test": { host: "audit-core", port: 8097 },
@@ -20,7 +20,11 @@ const routes = {
   "integrations-api-synthetic.test": { host: "integration-management-core", port: 8135 },
   "offline-api-synthetic.test": { host: "offline-sync-core", port: 8099 },
   "reliability-api-synthetic.test": { host: "reliability-core", port: 8101 },
-  "pharmacy-api-synthetic.test": { host: "pharmacy-core", port: 8096 },
+  "pharmacy-api-synthetic.test": { host: "pharmacy-core", port: 8104 },
+  "insurance-api-synthetic.test": { host: "insurance-core", port: 8120 },
+  "specialty-api-synthetic.test": { host: "specialty-core", port: 8117 },
+  "referrals-api-synthetic.test": { host: "referrals-core", port: 8116 },
+  "portal-api-synthetic.test": { host: "portal-core", port: 8118 },
 };
 const dir = "/run/synqoria/";
 const listener = (port) => https.createServer(

@@ -9,8 +9,8 @@ FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd
 RUN groupadd --gid 10001 synqoria && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin synqoria
 COPY --from=build --chown=10001:10001 /app.jar /app/app.jar
 USER 10001:10001
-ENV PROBE_PORT=8097
-EXPOSE 8097
+ENV PROBE_PORT=8103
+EXPOSE 8103
 # Every route needs a verified JWT, so an anonymous 401 proves the context started and the security chain is live. No service ships actuator.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=180s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/127.0.0.1/$PROBE_PORT && printf 'GET /synthetic-liveness-probe HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 401'"]
 # service.env is generated per service at stack start (throwaway secrets, never baked into the image).

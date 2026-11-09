@@ -481,6 +481,7 @@
     {
       "date": "2026-11-09",
       "note": "Audit relay source registry now maps M11 lab_command_audit. Mapping only; no requirement claimed verified."
-    }
+    },
+    "2026-11-09 deploy/synthetic: audit-relay added to the stack with restricted runtime and per-source read roles. Deliveries stay AWAITING_ATTESTATION until an independent attestation exists; none is seeded. No requirement verified, statuses unverified."
   ]
 }

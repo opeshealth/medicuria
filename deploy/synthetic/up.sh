@@ -10,16 +10,18 @@ export MSYS_NO_PATHCONV=1
 DC=(docker compose -f compose.yaml)
 TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-600}
 CORE=(oidc-issuer clinical-core analytics-core audit-core cell-lifecycle-core clinical-content-core integration-management-core
-      offline-sync-core operations-core portal-core privacy-core referrals-core reliability-core scheduling-core web)
+      offline-sync-core operations-core portal-core privacy-core referrals-core reliability-core scheduling-core web insurance-core specialty-core)
+# Workers have no port and no healthcheck: they must simply stay running.
+WORKERS=(audit-relay analytics-feed feed-token)
 fail=0
 report() { printf '%-30s %s\n' "$1" "$2"; }
 
 BLOCKED=()
-PROFILES=()
-TARGETS=("${CORE[@]}")
+PROFILES=(--profile workers)
+TARGETS=("${CORE[@]}" "${WORKERS[@]}")
 if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ]; then TARGETS+=(hr-payroll-core); hr=1; else BLOCKED+=("hr-payroll-core: needs SYNQORIA_HR_MIN_REST_HOURS (governed labour-rule value)"); hr=0; fi
 if [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then TARGETS+=(nutrition-core); nu=1; else BLOCKED+=("nutrition-core: needs SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS and SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES (governed clinical values)"); nu=0; fi
-[ $((hr+nu)) -gt 0 ] && PROFILES=(--profile needs-governed-config)
+[ $((hr+nu)) -gt 0 ] && PROFILES+=(--profile needs-governed-config)
 # M13 is opt-in, gated and dark by default.
 if [ "${SYNQORIA_M13_ENABLED:-}" = true ]; then TARGETS+=(pharmacy-core); PROFILES+=(--profile m13-pharmacy); fi
 
@@ -63,6 +65,7 @@ for s in "${TARGETS[@]}"; do
   report "$s" "$st"
   case "$st" in
     "running healthy"*) ;;
+    "running  exit="*) case " ${WORKERS[*]} " in *" $s "*) ;; *) fail=1 ;; esac ;;
     *) fail=1; echo "--- last log lines for $s"; "${DC[@]}" logs --tail 12 --no-log-prefix "$s" 2>&1 | cut -c1-220 ;;
   esac
 done

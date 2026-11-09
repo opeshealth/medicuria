@@ -41,7 +41,7 @@ public final class Issuer {
   private record Grant(Persona p, String challenge, String redirect) {}
   private static final Map<String, Grant> CODES = new ConcurrentHashMap<>();
   private static String issuer, kid, clientId, clientSecret, clinicalAudience, redirectUri;
-  private static ServiceClient serviceClient;
+  private static Map<String, ServiceClient> serviceClients;
   private static RSAPublicKey publicKey;
   private static PrivateKey key;
   private static Map<String, Persona> personas;
@@ -181,9 +181,17 @@ public final class Issuer {
     json(x, 200, "{\"access_token\":" + q(mint(p, aud)) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
   }
   private static void clientCredentials(HttpExchange x, Map<String, String> f) throws Exception {
-    if (!same(f.get("client_id"), serviceClient.id) || !same(f.get("client_secret"), serviceClient.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
-    if (!serviceClient.aud.equals(f.get("audience")) || !serviceClient.facility.equals(f.get("synqoria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-    String token = platform(serviceClient.aud, UUID.nameUUIDFromBytes(serviceClient.id.getBytes(StandardCharsets.UTF_8)).toString(), serviceClient.cell, serviceClient.facility, serviceClient.perms);
+    String id = f.get("client_id"), secret = f.get("client_secret");
+    // client_secret_basic for the workers, client_secret_post for the others.
+    String header = x.getRequestHeaders().getFirst("Authorization");
+    if (id == null && header != null && header.startsWith("Basic ")) {
+      String[] pair = new String(Base64.getDecoder().decode(header.substring(6)), StandardCharsets.UTF_8).split(":", 2);
+      if (pair.length == 2) { id = URLDecoder.decode(pair[0], StandardCharsets.UTF_8); secret = URLDecoder.decode(pair[1], StandardCharsets.UTF_8); }
+    }
+    ServiceClient client = id == null ? null : serviceClients.get(id);
+    if (client == null || !same(secret, client.secret)) { json(x, 401, "{\"error\":\"invalid_client\"}"); return; }
+    if (!client.aud.equals(f.get("audience")) || !client.facility.equals(f.get("synqoria_facility"))) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
+    String token = platform(client.aud, UUID.nameUUIDFromBytes(client.id.getBytes(StandardCharsets.UTF_8)).toString(), client.cell, client.facility, client.perms);
     json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
   }
   private static void token(HttpExchange x) throws IOException {
@@ -207,8 +215,13 @@ public final class Issuer {
     clientId = read(dir + "client_id");
     clientSecret = read(dir + "client_secret");
     clinicalAudience = read(dir + "clinical_audience");
-    String[] sc = read(dir + "service_client").split("\\|", -1);
-    serviceClient = new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(",")));
+    Map<String, ServiceClient> clients = new LinkedHashMap<>();
+    for (String line : Files.readAllLines(Path.of(dir + "service_clients"), StandardCharsets.UTF_8)) {
+      if (line.isBlank()) continue;
+      String[] sc = line.split("\\|", -1);
+      clients.put(sc[0], new ServiceClient(sc[0], sc[1], sc[2], sc[3], sc[4], List.of(sc[5].split(","))));
+    }
+    serviceClients = Map.copyOf(clients);
     publicKey = (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new RSAPublicKeySpec(new BigInteger(1, Base64.getUrlDecoder().decode(read(dir + "jwk_n"))), BigInteger.valueOf(65537)));
     redirectUri = read(dir + "redirect_uri");
     personas = loadPersonas(dir + "personas.txt");
