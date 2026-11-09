@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T08:17:54+00:00",
-  "mainShaInspected": "dbe753ebd4a509db290ff496372a9c19fba4a4c8",
+  "generatedAtUtc": "2026-11-09T08:46:10+00:00",
+  "mainShaInspected": "a606817aebac21c4626d7b3abe8ba02d4b8eec66",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
