@@ -58,8 +58,8 @@ class PharmacyHttpPgIntegrationTest {
  }
  @LocalServerPort int port;
  final HttpClient client=HttpClient.newHttpClient();
- @BeforeAll static void schema()throws Exception{assumeTrue(PgFixture.enabled());PgFixture.applySchema();}
- @BeforeEach void reset(){assumeTrue(PgFixture.enabled());ENV.values.clear();}
+ @BeforeAll static void schema()throws Exception{assumeTrue("1".equals(System.getenv("SYNQORIA_PHARMACY_PG_TEST")));PgFixture.applySchema();}
+ @BeforeEach void reset(){assumeTrue("1".equals(System.getenv("SYNQORIA_PHARMACY_PG_TEST")));ENV.values.clear();}
 
  String token(KeyPair key,List<String> grants,UUID facility)throws Exception{
   var claims=new JWTClaimsSet.Builder().issuer(ISSUER).audience(AUDIENCE).subject(USER.toString()).issueTime(Date.from(Instant.now().minusSeconds(5))).expirationTime(Date.from(Instant.now().plusSeconds(300)))

@@ -71,9 +71,9 @@ class PharmacyPgIntegrationTest {
 
  static final Set<String> ALL=Perm.ALL;
  Actor actor(UUID id,Set<String> grants){return new Actor(id,cell,fac,grants);}
- @BeforeAll static void schema()throws Exception{assumeTrue(PgFixture.enabled());PgFixture.applySchema();}
+ @BeforeAll static void schema()throws Exception{assumeTrue("1".equals(System.getenv("SYNQORIA_PHARMACY_PG_TEST")));PgFixture.applySchema();}
  @BeforeEach void scope(){
-  assumeTrue(PgFixture.enabled());
+  assumeTrue("1".equals(System.getenv("SYNQORIA_PHARMACY_PG_TEST")));
   ENV.values.clear();ENV.enable();NOW.set(null);
   m08.safetyRevision=7;m08.ttl=Duration.ofMinutes(5);m08.loseConsume=false;m08.outcome=Outcome.AUTHORIZED;m08.decisionRevision=-1;m08.failConfirm=false;
   cell=UUID.randomUUID();fac=UUID.randomUUID();

@@ -13,7 +13,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 final class PgFixture {
  private PgFixture(){}
  static final String RUNTIME_PASSWORD="m13-ci-only";
- static boolean enabled(){return "1".equals(System.getenv("SYNQORIA_PHARMACY_PG_TEST"));}
  static String url(){return System.getenv("SYNQORIA_PHARMACY_TEST_JDBC_URL");}
  static DriverManagerDataSource runtime(){return new DriverManagerDataSource(url(),"synqoria_pharmacy_runtime",RUNTIME_PASSWORD);}
  static DriverManagerDataSource admin(){return new DriverManagerDataSource(url(),System.getenv("SYNQORIA_PHARMACY_TEST_ADMIN_USER"),System.getenv("SYNQORIA_PHARMACY_TEST_ADMIN_PASSWORD"));}

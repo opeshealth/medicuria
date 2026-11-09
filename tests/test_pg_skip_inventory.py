@@ -51,7 +51,7 @@ def test_allow_list_entries_have_reasons_and_exist():
 def test_every_pg_lane_calls_the_guard():
     for wf in (ROOT / ".github/workflows").glob("*.yml"):
         t = wf.read_text(encoding="utf-8")
-        if re.search(r"SYNQORIA_(CC|OPS|M02|M16|NUTRITION|HR)_PG_TEST:\s*'1'", t):
+        if re.search(r"SYNQORIA_(CC|OPS|M02|M16|NUTRITION|HR|PHARMACY)_PG_TEST:\s*'1'", t):
             assert "tools/assert_surefire_ran.py" in t, f"{wf.name} enables PG tests without the skip guard"
         for ref in re.findall(r"tools/pg_required/([A-Za-z0-9_.-]+\.txt)", t):
             assert (REQ / ref).is_file(), f"{wf.name} references missing {ref}"
