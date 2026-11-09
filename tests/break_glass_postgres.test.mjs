@@ -102,8 +102,8 @@ test("every use audited (allowed and denied), idempotent, expired/revoked/foreig
  assert.match(run(scope()+use(u1,g1,nurse,"patient.allergies.read"),{fail:true}),/IDEMPOTENCY_CONFLICT/);
  assert.equal(last(run(scope()+use(u2,g1,nurse,"patient.allergies.read"))),"f","outside scope denied but recorded");
  assert.equal(last(run(scope()+use(u3,g1,nurse2))),"f","other actor cannot use someone else's grant");
- const k=run(scope()+`SELECT kind||':'||count(*) FROM synqoria_identity.break_glass_audit WHERE grant_id='${g1}' GROUP BY kind ORDER BY kind;`).split("\n").slice(2);
- assert.deepEqual(k,["BG_REQUESTED:1","BG_USE_DENIED:2","BG_USED:1"]);
+ const k=run(scope()+`SELECT kind||':'||count(*) FROM synqoria_identity.break_glass_audit WHERE grant_id='${g1}' GROUP BY kind ORDER BY kind COLLATE "C";`).split("\n").slice(2);
+ assert.deepEqual(k,["BG_REQUESTED:1","BG_USED:1","BG_USE_DENIED:2"]);
  assert.equal(run(scope()+`SELECT count(*) FROM synqoria_identity.break_glass_uses WHERE grant_id='${g1}';`).split("\n").pop(),"3");
  assert.match(run(owner+`UPDATE synqoria_identity.break_glass_uses SET outcome='ALLOWED';`,{fail:true}),/append-only/);
 });

@@ -24,6 +24,8 @@ import org.synqoria.security.TrustedAccessContext;
 public final class TriageAcuityPolicyHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/acuity-policy(?:/("+U+")/(activate|reject))?$");
+ /** True when this handler owns the path; the production router dispatches on it. */
+ public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final TriageAcuityPolicyJdbc store;private final Clock clock;
  public TriageAcuityPolicyHttpHandler(BearerAdmission bearer,TriageAcuityPolicyJdbc store,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.store=Objects.requireNonNull(store);this.clock=Objects.requireNonNull(clock);

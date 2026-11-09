@@ -106,6 +106,26 @@ final class OperationsAuthorityPgIntegrationTest {
   assertThrows(WorkflowViolation.class,()->service.transition(other,"M23",asset.id(),
    new OperationsApi.TransitionItem("COMMISSION",2,Map.of(),UUID.randomUUID())));
  }
+ @Test void permissionAndMakerCheckerAreDecidedBeforeEvidenceIsConsulted(){
+  Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));
+  var service=store(runtime());
+  UUID makerId=UUID.randomUUID(),checkerId=UUID.randomUUID();
+  var maker=actor(makerId,"m29:create","m29:publish");
+  var reviewer=actor(checkerId,"m29:review");
+  var publisher=actor(checkerId,"m29:publish");
+  var draft=service.create(maker,"M29",new OperationsApi.NewItem("CONFIGURATION",
+   Map.of("title","Order probe","locationRef","ORDER-"+UUID.randomUUID(),"schemaVersion","v1","changeImpact","Directory"),UUID.randomUUID()));
+  var reviewed=service.transition(reviewer,"M29",draft.id(),new OperationsApi.TransitionItem("REVIEW",1,Map.of(),UUID.randomUUID()));
+  // no evidence row exists for any of these three calls: the reason must still separate authority from evidence
+  var cmd=new OperationsApi.TransitionItem("PUBLISH",reviewed.version(),Map.of(),UUID.randomUUID());
+  assertEquals("capability_denied",assertThrows(WorkflowViolation.class,
+   ()->service.transition(reviewer,"M29",draft.id(),cmd)).getMessage());
+  assertEquals("maker_checker_denied",assertThrows(WorkflowViolation.class,
+   ()->service.transition(maker,"M29",draft.id(),cmd)).getMessage());
+  assertEquals("trusted_evidence_required",assertThrows(WorkflowViolation.class,
+   ()->service.transition(publisher,"M29",draft.id(),cmd)).getMessage());
+  assertEquals("REVIEWED",service.one(actor(checkerId,"m29:read"),"M29",draft.id()).status());
+ }
  @Test void actualM22LotBinStockMovesAreAtomicIdempotentAndNeverNegative(){
   Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_OPS_PG_TEST")));
   var admin=new JdbcTemplate(owner());var service=store(runtime());

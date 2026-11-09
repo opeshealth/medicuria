@@ -2,7 +2,7 @@
 const uuid="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 export const STATUSES=["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"];
 const reads=new RegExp("^(detail|history|links|escalations)/"+uuid+"$");
-const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|transfer|attend|close|cancel|withdraw)$");
+const action=new RegExp("^action/"+uuid+"/(authorize|send|accept|reject|reopen|transfer|attend|close|cancel|withdraw)$");
 const writes=new RegExp("^(link|escalate|ack)/"+uuid+"$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
