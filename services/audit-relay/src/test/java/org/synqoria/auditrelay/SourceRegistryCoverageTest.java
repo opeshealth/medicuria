@@ -29,7 +29,7 @@ class SourceRegistryCoverageTest {
   Set<String> unaccounted=new TreeSet<>(auditTables().keySet());
   unaccounted.removeAll(mapped);unaccounted.removeAll(reg.excluded().keySet());
   assertEquals(Set.of(),unaccounted,"audit tables with no relay decision");
-  assertTrue(mapped.size()>=19,"expected the full mapped set");
+  assertTrue(mapped.size()>=20,"expected the full mapped set");
  }
  @Test void mappedColumnsExistInTheRealTables()throws Exception{
   var tables=auditTables();
