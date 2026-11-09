@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:16:10+00:00",
-  "mainShaInspected": "fc30d5116e6749985b732393a0765e4d1a62d8a0",
+  "generatedAtUtc": "2026-11-09T00:24:37+00:00",
+  "mainShaInspected": "94a5f410d118eb7d462db5116d224fcedd7bd8bf",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 27,
-    "modulesWithoutPathSignals": 13,
+    "modulesWithPathSignals": 28,
+    "modulesWithoutPathSignals": 12,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 21
+    "openPrs": 20
   },
   "activeWork": {
     "claude": {
@@ -357,7 +357,7 @@
     {
       "number": 333,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
-      "head": "64897b8e3813ad201978d1fbfc1d209bbbff2d92",
+      "head": "ab3dd325eb4dc61f9286cc14cf42a0361055c787",
       "branch": "w10/m10-gated",
       "base": "main",
       "draft": false
@@ -365,7 +365,7 @@
     {
       "number": 337,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M12 imaging, radiology workflow and PACS references (dark)",
-      "head": "d97cc5102ec01f3b1a6713f5f0e067b45f3a42f0",
+      "head": "76db38bcf75143ff9afec5cbde80694cf6790063",
       "branch": "gated/m12-imaging",
       "base": "main",
       "draft": false
@@ -381,16 +381,8 @@
     {
       "number": 347,
       "title": "M03 Issue #338: queue annotations, arrival existence gate, connected triage screens, synthetic PG18.6 flow regression",
-      "head": "6895e14a9b30e5340c2c85b2e1456ee480767be5",
+      "head": "7f2ac5dd60475e7b33b2f3609f74149d28b9746c",
       "branch": "w3/m03-issue338",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 353,
-      "title": "M27 Issue #338: M01 identity gate before release, P17 SAMPLE_ONLY record, summary, concurrency tests, synthetic seeds",
-      "head": "5a6a78588b2d42bfc75837c2e3377d968b4cce83",
-      "branch": "w3/m27-issue338",
       "base": "main",
       "draft": false
     }
@@ -762,9 +754,14 @@
     },
     {
       "id": "M27",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 4,
+      "exampleSourcePaths": [
+        "services/operations-core/synthetic-data/m27/m27_synthetic_case_proof.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_incoming_proofs.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_legal_hold.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_roster.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
