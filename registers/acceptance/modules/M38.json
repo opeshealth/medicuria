@@ -11,7 +11,8 @@
     "M38-S05"
   ],
   "implementationProgress": [
-    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): live and proxy rigs apply every migration and enroll devices through an independent person."
+    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): live and proxy rigs apply every migration and enroll devices through an independent person.",
+    "2026-11-09 Wave 2 safety fix (engineering evidence only; statuses remain unverified): a synchronized command is ACCEPTED_PENDING_DOMAIN and is reported APPLIED only after POST /commands/{id}/domain-confirmation by the owning domain (m38:domain_confirm, independent of the author, with domainRef evidence); domain refusal is REJECTED with a compensating head revision; V004 moves legacy APPLIED rows back to pending and makes contracts unique per (operation, record type), matched on both; a null batch element is refused with malformed_command (400). SDK/web show the pending state in EN and FR. No domain publisher consumes the outbox yet, so no command reaches APPLIED in operation until those are built."
   ],
   "coverageComplete": false,
   "coverageReview": null,

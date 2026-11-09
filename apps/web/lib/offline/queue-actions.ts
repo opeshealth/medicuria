@@ -1,7 +1,7 @@
 // Pure queue-visibility helpers for the M38 panel: counts, which actions are legal per local state, and a guarded discard.
 // Discard works through the SDK's public Store transaction (same key layout as DurableQueue); it re-reads the entry inside the transaction and
 // refuses anything in flight, conflicted (needs the server conflict screen) or already applied. No SDK source is changed.
-export type LocalState = "QUEUED" | "SUBMITTED" | "APPLIED" | "DUPLICATE" | "CONFLICTED" | "DENIED" | "EXPIRED";
+export type LocalState = "QUEUED" | "SUBMITTED" | "PENDING_DOMAIN" | "APPLIED" | "DUPLICATE" | "CONFLICTED" | "DENIED" | "EXPIRED";
 export type EntryLike = { seq: number; state: LocalState; code?: string | null; bytes?: number };
 export type Counts = { pending: number; failed: number; conflict: number };
 

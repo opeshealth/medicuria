@@ -53,7 +53,7 @@ class DomainRulesTest {
   assertEquals(64,Domain.nextHash("a","b").length());
  }
  @Test void closedPermissionVocabulary(){
-  assertEquals(11,Perm.ALL.size());
+  assertEquals(12,Perm.ALL.size());
   assertThrows(Violation.class,()->new Actor(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),Set.of()).require(Perm.SYNC_SUBMIT));
  }
 }

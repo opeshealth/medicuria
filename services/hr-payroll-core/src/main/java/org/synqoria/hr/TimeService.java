@@ -373,6 +373,11 @@ public class TimeService {
     db.jdbc.update("UPDATE synqoria_hr.attendance_records SET status='DISPUTED',note=?,decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",d.note().strip(),a.id(),id);
     db.audit(a,cmd,"ATTENDANCE",id,"RETURN","CAPTURED","DISPUTED",d.expectedVersion()+1,m());
    }else{
+    // same rule as a pay adjustment: approved hours must reach a run, so refuse while a live run covers this day for this employee's employer and country
+    LocalDate day=LocalDate.parse((String)x.get("workDate"));
+    for(Map<String,Object> p:db.rows("SELECT p.id FROM synqoria_hr.pay_periods p WHERE ? BETWEEN p.period_start AND p.period_end AND EXISTS(SELECT 1 FROM synqoria_hr.contracts c "+
+      "WHERE c.staff_id=? AND c.status='ACTIVE' AND c.employer_code=p.employer_code AND c.country_code=p.country_code) FOR SHARE OF p",Date.valueOf(day),x.get("staffId")))
+     if(!db.rows("SELECT 1 FROM synqoria_hr.payroll_runs WHERE period_id=? AND status IN ('CALCULATED','SUBMITTED','APPROVED','RECONCILED')",p.get("id")).isEmpty())throw new Violation("run_already_live");
     db.jdbc.update("UPDATE synqoria_hr.attendance_records SET status='APPROVED',decided_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),id);
     db.audit(a,cmd,"ATTENDANCE",id,"APPROVE","CAPTURED","APPROVED",d.expectedVersion()+1,m());
    }

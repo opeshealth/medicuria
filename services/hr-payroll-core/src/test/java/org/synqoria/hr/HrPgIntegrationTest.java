@@ -314,6 +314,48 @@ class HrPgIntegrationTest {
   assertTrue(bd.contains("UNPAID_LEAVE")&&bd.contains("36364"),"400000 x 2/22 = 36363.64 -> 36364: "+bd);
   assertNotNull(pend);
  }
+ Map<String,Object> rejectRun(Map<String,Object> run){
+  Map<String,Object> sub="SUBMITTED".equals(run.get("status"))?run:body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  return body(ok(payroll.decide(approver,k(),id(sub),new PayrollService.Decision(ver(sub),false,"recalculate with late items"))));
+ }
+ @Test void adjustmentCannotBeApprovedWhileARunIsLiveBecauseItWouldNeverBePaid(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Map<String,Object> adj=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"ARREARS","20000","late arrears"))));
+  Map<String,Object> other=body(ok(payroll.requestAdjustment(prep,k(),new AdjustmentRequest(p,s,"BONUS","1000","entered in error"))));
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals("run_already_live",code(()->payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null))),"CALCULATED run");
+  ok(payroll.decideAdjustment(approver,k(),id(other),new PayrollService.Decision(ver(other),false,"entered in error")));     // refusing has no pay effect
+  Map<String,Object> sub=body(ok(payroll.submit(prep,k(),id(run),new PayrollService.Transition(ver(run)))));
+  assertEquals("run_already_live",code(()->payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null))),"SUBMITTED run");
+  assertEquals("REQUESTED",st("pay_adjustments",id(adj)));
+  rejectRun(sub);
+  ok(payroll.decideAdjustment(approver,k(),id(adj),new PayrollService.Decision(ver(adj),true,null)));
+  Map<String,Object> again=body(ok(payroll.calculate(prep,k(),p)));
+  @SuppressWarnings("unchecked") var line=((List<Map<String,Object>>)payroll.getRun(prep,id(again)).get("lines")).getFirst();
+  assertTrue(line.get("breakdown").toString().contains("ADJ_ARREARS"),"after recalculation the adjustment is paid");
+ }
+ @Test void attendanceCannotBeApprovedWhileARunCoversTheDay(){
+  UUID s=activeStaff("S1","400000");approvedRules();UUID p=openPeriod();
+  Instant in=Instant.parse("2026-10-05T07:00:00Z");
+  Map<String,Object> att=body(ok(time.capture(attendance,k(),new AttendanceRequest(s,LocalDate.parse("2026-10-05"),in,in.plus(Duration.ofHours(8)),"MANUAL",null))));
+  Map<String,Object> outside=body(ok(time.capture(attendance,k(),new AttendanceRequest(s,LocalDate.parse("2026-09-05"),in.minus(Duration.ofDays(30)),in.minus(Duration.ofDays(30)).plus(Duration.ofHours(8)),"MANUAL",null))));
+  Map<String,Object> run=body(ok(payroll.calculate(prep,k(),p)));
+  assertEquals("run_already_live",code(()->time.decideAttendance(attReviewer,k(),id(att),new TimeService.Decision(ver(att),true,null))));
+  assertEquals("CAPTURED",st("attendance_records",id(att)));
+  ok(time.decideAttendance(attReviewer,k(),id(outside),new TimeService.Decision(ver(outside),true,null)));                   // no period covers this day
+  rejectRun(run);
+  ok(time.decideAttendance(attReviewer,k(),id(att),new TimeService.Decision(ver(att),true,null)));
+  assertEquals("APPROVED",st("attendance_records",id(att)));
+ }
+ @Test void providerReferenceUniquenessIsEnforcedByTheDatabase(){
+  assertEquals(1L,count("SELECT count(*) FROM pg_indexes WHERE schemaname='synqoria_hr' AND tablename='payment_instructions' AND indexname='provider_ref_once' AND indexdef ILIKE '%UNIQUE%provider_ref%'"));
+  Map<String,Object> run=approvedRun("400000","250000");
+  ok(payroll.instruct(instructor,k(),id(run),new PayrollService.Transition(ver(run))));
+  @SuppressWarnings("unchecked") List<Map<String,Object>> items=(List<Map<String,Object>>)payroll.listInstructions(prep,id(run)).get("items");
+  String set="UPDATE synqoria_hr.payment_instructions SET status='CONFIRMED',provider_ref='PROV-UNIQ-1',confirmed_amount=amount,confirmed_by='"+confirmerId+"',confirmed_at=now(),version=version+1 WHERE id=?";
+  assertEquals(1,admin.update(set,id(items.get(0))));
+  assertThrows(org.springframework.dao.DuplicateKeyException.class,()->admin.update(set,id(items.get(1))),"the service pre-check alone would lose a race");
+ }
  @Test void exportNeutralisesFormulaInjectionAndIsGatedAndAudited(){
   activeStaff("S1","400000");
   admin.update("UPDATE synqoria_hr.staff SET family_name='=cmd|x' WHERE staff_number='S1'");

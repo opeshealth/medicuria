@@ -7,11 +7,12 @@ info:
     security repeats the check. BOUNDARY: this service owns the sync envelope (devices, queued command evidence, conflicts, ownership epochs,
     reconciliation decisions). It does not own clinical data or identity; authoritative record heads are published by the owning domain and accepted
     commands are dispatched to that domain through the outbox. SYNC: POST /sync/batches is bounded (50 commands), idempotent per batch key and
-    per command id, replays with altered content are refused (replay_mismatch), each command gets a per-record outcome (APPLIED, CONFLICT, REJECTED,
-    EXPIRED, DUPLICATE, RETRY) and a resumable cursor. A stale or overlapping change is NEVER applied silently: it becomes a conflict for authorized
-    review. Operations requiring a clinical safety gate cannot be queued offline. OWNERSHIP: epochs are monotonic and rise by exactly one only
-    when an independently approved transfer completes after positive fencing evidence; writers holding an older epoch are fenced into a conflict.
-    IDEMPOTENCY: every POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version).'
+    per command id, replays with altered content are refused (replay_mismatch), each command gets a per-record outcome (ACCEPTED_PENDING_DOMAIN
+    until the owning domain confirms through POST /commands/{id}/domain-confirmation, then APPLIED or REJECTED; CONFLICT, REJECTED, EXPIRED, DUPLICATE,
+    RETRY) and a resumable cursor. A stale or overlapping change is NEVER applied silently: it becomes a conflict for authorized review. Operations
+    requiring a clinical safety gate cannot be queued offline. OWNERSHIP: epochs are monotonic and rise by exactly one only when an independently
+    approved transfer completes after positive fencing evidence; writers holding an older epoch are fenced into a conflict. IDEMPOTENCY: every
+    POST needs Idempotency-Key (replays return the stored response); transitions carry expectedVersion (mismatch is 409 stale_version).'
 servers:
 - url: /api/v1/offline
 security:
@@ -641,6 +642,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
+  /commands/{id}/domain-confirmation:
+    post:
+      operationId: commandDomainConfirmation
+      summary: Command domain confirmation
+      description: Requires `m38:domain_confirm`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m38:domain_confirm
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DomainConfirmation'
   /conflicts:
     get:
       operationId: conflicts
@@ -1233,6 +1269,22 @@ components:
       required:
       - expectedVersion
       - expectedHeadVersion
+    DomainConfirmation:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+        ownerDomain:
+          type: string
+        outcome:
+          type: string
+        domainRef:
+          type: string
+        reasonCode:
+          type: string
+      required:
+      - expectedVersion
     EnrollmentVerification:
       type: object
       additionalProperties: false
@@ -1343,6 +1395,7 @@ x-permissions:
   - m38:contract_approve
   - m38:contract_manage
   - m38:device_manage
+  - m38:domain_confirm
   - m38:head_publish
   - m38:history_read
   - m38:sync_read

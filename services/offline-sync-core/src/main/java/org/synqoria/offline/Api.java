@@ -53,6 +53,7 @@ public class Api {
  @GetMapping("/status") public ResponseEntity<Map<String,Object>> status(@AuthenticationPrincipal Jwt j){return ok(sync.status(actor(j)));}
  @GetMapping("/commands") public ResponseEntity<Map<String,Object>> commands(@RequestParam(required=false)String status,@RequestParam(required=false)UUID deviceId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(sync.commands(actor(j),status,deviceId,page,size));}
  @GetMapping("/commands/{id}") public ResponseEntity<Map<String,Object>> command(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(sync.command(actor(j),id));}
+ @PostMapping("/commands/{id}/domain-confirmation") public ResponseEntity<Object> commandDomainConfirmation(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody SyncService.DomainConfirmation b,@AuthenticationPrincipal Jwt j){return out(sync.confirmDomain(actor(j),key(k),id,req(b)));}
  // ---- conflicts
  @GetMapping("/conflicts") public ResponseEntity<Map<String,Object>> conflicts(@RequestParam(required=false)String status,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(sync.conflicts(actor(j),status,page,size));}
  @GetMapping("/conflicts/{id}") public ResponseEntity<Map<String,Object>> conflict(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(sync.conflict(actor(j),id));}
