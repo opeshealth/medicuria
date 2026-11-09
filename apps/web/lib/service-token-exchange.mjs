@@ -18,6 +18,26 @@ const GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:p
 const bearerShape=/^[A-Za-z0-9_.~-]{16,8192}$/;
 const audienceShape=/^[A-Za-z0-9_.:/-]{3,180}$/;
 const denied=(status,error)=>Object.freeze({ok:false,status,error});
+const loginAgeShape=/^[1-9][0-9]{0,8}$/;
+const SAFETY_SECONDS=20;
+function jwtClaims(token){
+ const parts=token.split(".");
+ if(parts.length!==3)return null;
+ try{const c=JSON.parse(Buffer.from(parts[1],"base64url").toString("utf8"));return c&&typeof c==="object"?c:null;}catch{return null;}
+}
+/**
+ * The last instant this token may be served from memory. The claims are read only to shorten the cache, never to trust the token: the service verifies it on every call.
+ * clinical-core refuses a token once its login is older than SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS, so without that limit or a readable auth_time a clinical token is not cached at all.
+ */
+function cacheUntil(token,service,lifetime,nowMs,maxLoginAgeSeconds){
+ let until=nowMs+Math.min(lifetime-SAFETY_SECONDS,840)*1000;
+ const claims=jwtClaims(token);
+ if(Number.isSafeInteger(claims?.exp))until=Math.min(until,(claims.exp-SAFETY_SECONDS)*1000);
+ if(service!=="clinical")return until;
+ const limit=String(maxLoginAgeSeconds??"").trim();
+ if(!loginAgeShape.test(limit)||!Number.isSafeInteger(claims?.auth_time))return nowMs;
+ return Math.min(until,(claims.auth_time+Number(limit)-SAFETY_SECONDS)*1000);
+}
 
 export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){
  const cache=new Map();
@@ -26,7 +46,7 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
   while(cache.size>=maxEntries)cache.delete(cache.keys().next().value);
   cache.set(key,{token,expiresAt});
  };
- return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint}){
+ return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds}){
   if(typeof subjectToken!=="string"||!bearerShape.test(subjectToken))return denied(401,"identity_denied");
   const envName=AUDIENCE_ENV[service],audience=envName?audiences[envName]:undefined;
   if(typeof audience!=="string"||!audienceShape.test(audience)||typeof clientId!=="string"||!clientId||
@@ -51,7 +71,8 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
   const lifetime=Number(body?.expires_in);
   if(response.status!==200||body?.issued_token_type!==ACCESS||typeof body.token_type!=="string"||body.token_type.toLowerCase()!=="bearer"||
      typeof body.access_token!=="string"||!bearerShape.test(body.access_token)||!Number.isFinite(lifetime)||lifetime<30)return denied(503,"service_token_unavailable");
-  remember(key,body.access_token,now()+Math.min(lifetime-20,840)*1000);
+  const until=cacheUntil(body.access_token,service,lifetime,now(),maxLoginAgeSeconds);
+  if(until>now())remember(key,body.access_token,until);
   return Object.freeze({ok:true,token:body.access_token});
  };
 }

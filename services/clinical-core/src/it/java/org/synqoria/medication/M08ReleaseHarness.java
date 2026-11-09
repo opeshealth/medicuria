@@ -29,7 +29,7 @@ public final class M08ReleaseHarness {
   if(args.length!=5||!"1".equals(System.getenv("SYNQORIA_CC_PG_TEST")))throw new IllegalStateException("harness_not_configured");
   Path jwks=Path.of(args[0]);String kid=args[1],thumbprint=args[2],issuer=args[3],audience=args[4];
   Clock clock=Clock.systemUTC();
-  var verifier=new PinnedJwksVerifier(issuer,audience,URI.create("https://issuer.synthetic.test/jwks"),Map.of(kid,thumbprint),u->Files.readAllBytes(jwks),clock);
+  var verifier=new PinnedJwksVerifier(issuer,audience,URI.create("https://issuer.synthetic.test/jwks"),Map.of(kid,thumbprint),u->Files.readAllBytes(jwks),clock,java.time.Duration.ofSeconds(300));
   verifier.refresh();
   var session=new TrustedSessionAdmission(verifier,id->Optional.of(new TrustedSessionAdmission.Privileges(READ_ONLY.contains(id.actor())?Set.of("medication:read"):union(CAPS,RELEASE_CAPS),Set.of(),true,true)),issuer,audience);
   Map<String,String> env=new ConcurrentHashMap<>(Map.of("SYNQORIA_M08_ENABLED","true","SYNQORIA_M08_AUTHORIZATION_REF",AUTH));

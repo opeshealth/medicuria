@@ -35,6 +35,7 @@ Missing or invalid values refuse start with a stable code and exit status 78, be
 | `SYNQORIA_OIDC_ISSUER`, `SYNQORIA_OIDC_AUDIENCE` | yes | HTTPS issuer; `production` allows no explicit port |
 | `SYNQORIA_OIDC_JWKS_URI` | yes | same origin as the issuer, under its path, ending `/jwks`, `/jwks.json` or `/certs` |
 | `SYNQORIA_OIDC_JWKS_PINS` | yes | `kid=rfc7638-thumbprint[,...]` |
+| `SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS` | yes | longest time since login (`auth_time`) that a token is admitted, a positive whole number of seconds. Missing or invalid: start refused. There is no default and no documented policy value: the hospital's session owner must set it. Also set it on the web BFF, which otherwise does not cache clinical tokens |
 | `SYNQORIA_KMS_PROVIDER` | yes | a registered `ClinicalKmsProvider.Factory` name. `production` refuses anything not `productionGrade()` |
 | `SYNQORIA_KMS_LONGITUDINAL_KEY_ID`, `_TRIAGE_KEY_ID`, `_FINGERPRINT_KEY_ID`, `_QUARANTINE_KEY_ID` | yes | active key per purpose |
 | `SYNQORIA_KMS_RETIRED_KEY_IDS` | no | ids that may still be opened |
@@ -47,7 +48,7 @@ Real adapters plug in through `java.util.ServiceLoader` (`ClinicalKmsProvider.Fa
 
 ## Token profile
 
-RS256, header exactly `alg`, `typ` (`at+jwt`), `kid`. Flat claim object with string `aud`. Required: `iss aud sub tenant_id facility_id jti iat nbf exp auth_time mfa`; `azp sid scope client_id` are tolerated; anything else is refused. `sub`, `tenant_id` and `facility_id` are canonical UUIDs. `mfa` must be true. The existing `OidcTemporalFence` applies, including its limit of `auth_time` no older than 300 seconds, so the IdP has to mint short-lived, recently authenticated tokens. An IdP that cannot emit this flat shape needs a token-exchange step, which is not built.
+RS256, header exactly `alg`, `typ` (`at+jwt`), `kid`. Flat claim object with string `aud`. Required: `iss aud sub tenant_id facility_id jti iat nbf exp auth_time mfa`; `azp sid scope client_id` are tolerated; anything else is refused. `sub`, `tenant_id` and `facility_id` are canonical UUIDs. `mfa` must be true. `OidcTemporalFence` applies: token lifetime is at most one hour and `exp` is enforced as before, while `auth_time` must not be in the future or older than `SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS`. Token freshness and login age are separate limits. An IdP that cannot emit this flat shape needs a token-exchange step, which is not built.
 
 A key is accepted only if its kid is pinned and its thumbprint matches. A pinned kid with a different key fails the whole document. IdP key rotation therefore needs a configuration change. The keyset refreshes hourly; after a failed refresh the last good set stays valid for at most 6 hours, then every token is refused.
 

@@ -49,3 +49,54 @@ test("a network failure is a refusal",async()=>{
  const exchange=createServiceTokenExchanger({fetcher:async()=>{throw new Error("down");}});
  assert.deepEqual({...await exchange(SESSION,"scheduling",config)},{ok:false,status:503,error:"service_token_unavailable"});
 });
+
+const b64=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+const jwt=claims=>b64({alg:"RS256"})+"."+b64(claims)+".signature-part";
+const START=1_800_000_000;
+const clinicalToken=(authAge,lifetime=900)=>jwt({auth_time:START-authAge,iat:START,exp:START+lifetime});
+function cached(service,token,{limit,clock=START*1000,expires=900}={}){
+ let calls=0,time=clock;
+ const exchange=createServiceTokenExchanger({now:()=>time,fetcher:async()=>{calls++;return issued(token,expires);}});
+ const run=()=>exchange(SESSION,service,{...config,maxLoginAgeSeconds:limit});
+ return {run,calls:()=>calls,advance:s=>{time+=s*1000;}};
+}
+test("a clinical token is not served from memory once its login reaches the limit",async()=>{
+ const c=cached("clinical",clinicalToken(600),{limit:"3600"});
+ await c.run();c.advance(800);await c.run();
+ assert.equal(c.calls(),1,"inside the login limit the cache is used");
+ const near=cached("clinical",clinicalToken(3300),{limit:"3600"});
+ await near.run();near.advance(279);await near.run();
+ assert.equal(near.calls(),1);
+ near.advance(1);await near.run();
+ assert.equal(near.calls(),2,"20 seconds before the limit the token leaves the cache, well inside the 840-second cap");
+});
+test("the 840-second cap and the token's own expiry still apply to an aged login",async()=>{
+ const c=cached("clinical",clinicalToken(0,3000),{limit:"86400",expires:3000});
+ await c.run();c.advance(839);await c.run();assert.equal(c.calls(),1);
+ c.advance(1);await c.run();assert.equal(c.calls(),2);
+ const short=cached("clinical",clinicalToken(0,100),{limit:"86400",expires:3000});
+ await short.run();short.advance(80);await short.run();assert.equal(short.calls(),2,"exp inside the token wins over a longer expires_in");
+});
+test("a login already at the limit is exchanged but never cached",async()=>{
+ const c=cached("clinical",clinicalToken(3600),{limit:"3600"});
+ assert.equal((await c.run()).ok,true);await c.run();
+ assert.equal(c.calls(),2);
+});
+for(const [name,limit] of [["absent",undefined],["blank",""],["zero","0"],["negative","-1"],["not a number","abc"],["fractional","1.5"]])
+ test("a clinical token is not cached when the login-age limit is "+name,async()=>{
+  const c=cached("clinical",clinicalToken(0),{limit});
+  assert.equal((await c.run()).ok,true);await c.run();
+  assert.equal(c.calls(),2);
+ });
+test("a clinical token without a readable auth_time is not cached",async()=>{
+ for(const token of ["t".repeat(40),jwt({iat:START,exp:START+900})]){
+  const c=cached("clinical",token,{limit:"3600"});
+  await c.run();await c.run();
+  assert.equal(c.calls(),2);
+ }
+});
+test("other services keep their existing cache without a login-age limit",async()=>{
+ const c=cached("scheduling","t".repeat(40));
+ await c.run();c.advance(839);await c.run();assert.equal(c.calls(),1);
+ c.advance(41);await c.run();assert.equal(c.calls(),2);
+});

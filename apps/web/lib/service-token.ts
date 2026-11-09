@@ -12,6 +12,6 @@ export async function serviceBearer(sessionToken:string|undefined,service:Servic
   const config=opsConfig();
   if(!config.clientSecret)return {ok:false,status:503,error:"service_token_not_configured"};
   const discovery=await opsDiscovery(config);
-  return await exchange(sessionToken,service,{audiences:process.env,clientId:config.clientId,clientSecret:config.clientSecret,tokenEndpoint:discovery.token_endpoint}) as ServiceBearer;
+  return await exchange(sessionToken,service,{audiences:process.env,clientId:config.clientId,clientSecret:config.clientSecret,tokenEndpoint:discovery.token_endpoint,maxLoginAgeSeconds:process.env.SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS}) as ServiceBearer;
  }catch{return {ok:false,status:503,error:"service_token_unavailable"};}
 }

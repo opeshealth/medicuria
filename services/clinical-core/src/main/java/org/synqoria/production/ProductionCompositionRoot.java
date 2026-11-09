@@ -165,7 +165,7 @@ public final class ProductionCompositionRoot {
   var roster=new WorkforceGrantRoster(rosterDb,cfg.cell(),cfg.tenant(),care,clock);
   try{roster.probe();}catch(SQLException e){throw no("roster_unavailable");}
 
-  var verifier=new PinnedJwksVerifier(cfg.issuer(),cfg.audience(),cfg.jwksUri(),cfg.jwksPins(),jwks,clock);
+  var verifier=new PinnedJwksVerifier(cfg.issuer(),cfg.audience(),cfg.jwksUri(),cfg.jwksPins(),jwks,clock,cfg.maxLoginAge());
   try{verifier.refresh();}
   catch(InterruptedException e){Thread.currentThread().interrupt();throw no("oidc_jwks_unavailable");}
   catch(IOException|RuntimeException e){throw no("oidc_jwks_unavailable");}

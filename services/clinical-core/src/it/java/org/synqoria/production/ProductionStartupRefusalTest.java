@@ -28,6 +28,7 @@ final class ProductionStartupRefusalTest {
   e.put("SYNQORIA_OIDC_AUDIENCE","synqoria-clinical");
   e.put("SYNQORIA_OIDC_JWKS_URI","https://idp.synthetic.invalid/realm/protocol/certs");
   e.put("SYNQORIA_OIDC_JWKS_PINS","key-00001="+THUMB);
+  e.put("SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS","3600");
   e.put("SYNQORIA_KMS_PROVIDER","file-nonprod");
   e.put("SYNQORIA_KMS_LONGITUDINAL_KEY_ID","nonprod-long");
   e.put("SYNQORIA_KMS_TRIAGE_KEY_ID","nonprod-triage");
@@ -66,6 +67,7 @@ final class ProductionStartupRefusalTest {
   expected.put("SYNQORIA_OIDC_AUDIENCE","oidc_audience_missing");
   expected.put("SYNQORIA_OIDC_JWKS_URI","oidc_jwks_uri_missing");
   expected.put("SYNQORIA_OIDC_JWKS_PINS","oidc_pins_missing");
+  expected.put("SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS","oidc_max_login_age_missing");
   expected.put("SYNQORIA_KMS_PROVIDER","kms_provider_missing");
   expected.put("SYNQORIA_KMS_LONGITUDINAL_KEY_ID","kms_longitudinal_key_missing");
   expected.put("SYNQORIA_KMS_TRIAGE_KEY_ID","kms_triage_key_missing");
@@ -85,6 +87,7 @@ final class ProductionStartupRefusalTest {
   assertEquals("clinical_database_role_unrestricted",refusal(e->e.put("SYNQORIA_CLINICAL_DB_USER","postgres")));
   assertEquals("oidc_pins_invalid",refusal(e->e.put("SYNQORIA_OIDC_JWKS_PINS","key-00001=short")));
   assertEquals("oidc_pins_invalid",refusal(e->e.put("SYNQORIA_OIDC_JWKS_PINS","key-00001="+THUMB+",key-00001="+THUMB)));
+  for(String v:List.of("0","-1","abc","1.5","3600s","0300","1234567890"))assertEquals("oidc_max_login_age_invalid",refusal(e->e.put("SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS",v)),v);
   assertEquals("note_signing_codes_invalid",refusal(e->e.put("SYNQORIA_NOTE_SIGNING_CODES","note.sign=lowercase")));
  }
  @Test void issuerAndJwksAreOriginBound(){
