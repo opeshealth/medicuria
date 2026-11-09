@@ -2,6 +2,7 @@
 import {useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {csrfHeader} from "../../lib/clinical-bff";
 type Locale="en"|"fr";
 /** Same closed set as TriageIntakeService.ARRIVAL_CHANNELS; the server refuses anything else. */
 const ARRIVAL=["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"] as const;
@@ -55,7 +56,7 @@ export function EmergencyIntakeWorkbench(){
   if(!valid()){setNotice(t.invalid);return;}
   const payload=body();setCommandId(payload.commandId as string);setBusy(true);setNotice("");setDone(null);
   try{
-   const res=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(payload)});
+   const res=await fetch("/api/clinical/triage/emergency-intake",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",body:JSON.stringify(payload)});
    let value:Record<string,unknown>|null=null;
    try{value=await res.json();}catch{value=null;}
    if(res.status===200&&value&&typeof value.patientId==="string"&&typeof value.caseId==="string"&&typeof value.revision==="number"){

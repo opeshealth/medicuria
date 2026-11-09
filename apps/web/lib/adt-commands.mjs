@@ -6,9 +6,9 @@
  * The service stays authoritative for capabilities, maker-checker, the admission stage and consent evidence.
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
+import {csrfMatches} from "./clinical-csrf.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 
-const CSRF_COOKIE="__Host-synq_ops_csrf";
 const MAX_BODY=4096;
 const canonical=v=>validUuid(v)&&v===v.toLowerCase();
 const printable=v=>typeof v==="string"&&v.trim().length>0&&v.length<=1000&&!/[\u0000-\u001f\u007f]/.test(v);
@@ -20,11 +20,6 @@ const OPERATIONS=new Map([
 const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE"]);
 const INSTANT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
 
-function csrfMatches(request){
- const cookies=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(CSRF_COOKIE+"="));
- const header=request.headers.get("x-synq-ops-csrf");
- return cookies.length===1&&!!header&&cookies[0].slice(CSRF_COOKIE.length+1)===header&&header.length>=32;
-}
 /** Origin, CSRF and media type, before the body is read or any upstream is called. Returns a refusal or null. */
 function refuseBrowser(request,env){
  const web=env.SYNQORIA_WEB_PUBLIC_ORIGIN;

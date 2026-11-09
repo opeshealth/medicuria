@@ -2,6 +2,7 @@
 import {useCallback,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
+import {csrfHeader} from "../../lib/clinical-bff";
 
 /**
  * M06-S03 Observation verification and M06-S05 Observation correction. Writes only through the strict lifecycle BFF
@@ -65,7 +66,7 @@ function useEncounter(){
   for(let i=0;i<steps.length;i++){
    try{
     const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-     headers:{"Content-Type":"application/json",Accept:"application/json"},
+     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
      body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
     if(r.status!==200){
      if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation);setRevision(rev);return false;}

@@ -13,7 +13,7 @@ const stamp=Date.now(),token="VerifiedOpaqueToken1234567890";
 const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const ALL=["triage:read","triage:assess","triage:sign","triage:prioritize","triage:handover","triage:receive"];
 function req(body,{caps=ALL,origin="https://staff.examplehospital.cm",type="application/json"}={}){
- const headers={"Content-Type":type,cookie:STAFF_COOKIE+"="+cookie(caps)};if(origin)headers.origin=origin;
+ const headers={"Content-Type":type,cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};if(origin)headers.origin=origin;
  return new Request("https://staff.examplehospital.cm/api/clinical/triage/x",{method:"POST",headers,body:typeof body==="string"?body:JSON.stringify(body)});
 }
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -63,7 +63,7 @@ test("commands fail closed without a trusted cell and enforce origin, type, sess
  assert.equal((await writeTriageCommand(req(cmd(),{type:"text/plain"}),patient,kase,o)).status,415);
  assert.equal((await writeTriageCommand(req("{bad"),patient,kase,o)).status,400);
  assert.equal((await writeTriageCommand(req(cmd()),"x",kase,o)).status,400);
- const noAuth=new Request("https://staff.examplehospital.cm/x",{method:"POST",headers:{origin:"https://staff.examplehospital.cm","Content-Type":"application/json"},body:JSON.stringify(cmd())});
+ const noAuth=new Request("https://staff.examplehospital.cm/x",{method:"POST",headers:{origin:"https://staff.examplehospital.cm","Content-Type":"application/json",cookie:"__Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)},body:JSON.stringify(cmd())});
  assert.equal((await writeTriageCommand(noAuth,patient,kase,o)).status,401);
  assert.equal((await writeTriageCommand(req(cmd(),{caps:["triage:read"]}),patient,kase,o)).status,404,"assess capability required");
  assert.equal((await writeTriageCommand(req(cmd({action:"ASSESSMENT_ATTEST"}),{caps:["triage:read","triage:assess"]}),patient,kase,o)).status,404,"sign capability required");

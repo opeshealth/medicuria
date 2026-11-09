@@ -3,6 +3,7 @@
  * authoritative for encounter.write, consent evidence and the stage transition.
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
+import {csrfMatches} from "./clinical-csrf.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 const ALLOWED=new Set(["encounter.checkin","encounter.activate"]);
 export async function writeEncounterStateCommand(request,patientId,encounterId,options={}){
@@ -11,6 +12,7 @@ export async function writeEncounterStateCommand(request,patientId,encounterId,o
  const web=env.SYNQORIA_WEB_PUBLIC_ORIGIN;
  if(typeof web!=="string"||!web)return reject(503,"web_origin_not_configured");
  if(request.headers.get("origin")!==web)return reject(403,"origin_denied");
+ if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  let v;
  try{v=await request.json();}catch{return reject(400,"invalid_request");}

@@ -3,6 +3,7 @@
  * is never read from the browser. There is no acuity, priority, presenting-concern or disposition member. Fails closed
  * (503 cell_not_integrated) until a trusted clinical cell is configured; the backend remains authoritative.
  */
+import {csrfMatches} from "./clinical-csrf.mjs";
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 export const ARRIVAL_MODES=Object.freeze(["WALK_IN","APPOINTMENT","REFERRAL","TRANSFER"]);
 export const BIRTH_INFORMATION=Object.freeze(["KNOWN","ESTIMATED_AGE","UNKNOWN"]);
@@ -51,6 +52,7 @@ export async function writeEmergencyIntake(request,options={}){
   web=u.origin;
  }catch{return reject(503,"web_origin_not_configured");}
  if(!originHeader||originHeader!==web)return reject(403,"origin_denied");
+ if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  const length=request.headers.get("content-length");
  if(length!==null&&(!/^\d{1,6}$/.test(length)||Number(length)>4096))return reject(413,"payload_too_large");
