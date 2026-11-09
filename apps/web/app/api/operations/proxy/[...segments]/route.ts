@@ -51,11 +51,17 @@ const m21ExtItem=new RegExp("^M21/procurement/"+uuid+"/(?:quotations|conflict-de
 const m21ExtSupplier=new RegExp("^M21/procurement/suppliers/"+uuid+"/documents$");
 extraGet.push(m21ExtItem,m21ExtSupplier,/^M21\/procurement\/reports\/summary$/);
 extraPost.push(m21ExtItem,m21ExtSupplier);
+// M21 governance: minimum-quotation policy (governed configuration), RFQ comparison, supplier contracts, budget/supplier reports, fail-closed seam status. Seam dispatch is intentionally NOT proxied.
+const m21Policy=/^M21\/procurement\/policy$/;
+const m21Compare=new RegExp("^M21/procurement/"+uuid+"/quotation-comparison$");
+const m21Contracts=new RegExp("^M21/procurement/suppliers/"+uuid+"/contracts$");
+extraGet.push(m21Policy,m21Compare,m21Contracts,/^M21\/procurement\/reports\/(?:budget-commitments|supplier-performance)$/,/^M21\/procurement\/integrations\/status$/);
+extraPost.push(m21Policy,m21Contracts);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
-const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
 const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
 const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
 extraGet.push(storesReads);

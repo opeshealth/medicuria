@@ -50,11 +50,11 @@ function Inner(){
        <th scope="row">{r.familyName}, {r.givenName}{r.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",r.classification)}</Badge></>}</th>
        <td className={styles.mono}>{r.staffNumber}</td><td>{r.departmentCode} · {r.positionTitle}</td>
        <td><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></td><td>{r.hireDate}</td>
-       <td><Link className={styles.link} href={`/workforce/hr/employment?staffId=${r.id}`}>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
+       <td><Link className={styles.link} href={`/workforce/clinical/M24-S02?staffId=${r.id}`}>{t("dir.open")}</Link></td></tr>)}</tbody></table></div>
      <ul className={styles.cards}>{list.data.items.map(r=><li key={r.id} className={styles.card}>
       <strong>{r.familyName}, {r.givenName}</strong> <span className={styles.mono}>{r.staffNumber}</span>
       <dl><dt>{t("dir.col.dept")}</dt><dd>{r.departmentCode} · {r.positionTitle}</dd><dt>{t("dir.col.status")}</dt><dd><Badge tone={toneFor(r.status)}>{enumLabel(lang,"staff",r.status)}</Badge></dd><dt>{t("dir.col.hire")}</dt><dd>{r.hireDate}</dd></dl>
-      <Link className={styles.link} href={`/workforce/hr/employment?staffId=${r.id}`}>{t("dir.open")}</Link></li>)}</ul>
+      <Link className={styles.link} href={`/workforce/clinical/M24-S02?staffId=${r.id}`}>{t("dir.open")}</Link></li>)}</ul>
      <Pager page={list.data.page} size={list.data.size} total={list.data.total} onPage={setPage}/></>}
    </div>
   </section>

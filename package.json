@@ -14,5 +14,8 @@
     "check:registers": "python tests/test_baseline.py && python tests/test_navigation_contract.py && python tests/test_v240_checkpoint.py",
     "check": "npm run check:ux && npm run check:registers",
     "check:source": "node tests/test_tsx_syntax.cjs && python tests/test_shell_sources.py && python tests/test_source_safety.py && python tests/test_locked_mobile_shells.py && python tests/test_v180_native_source.py && python tests/test_v200_native_sources.py && python tests/test_v210_native_integration.py && python tests/test_v230_native_source.py"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

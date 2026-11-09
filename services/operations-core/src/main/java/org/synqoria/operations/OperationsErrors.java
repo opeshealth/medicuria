@@ -25,7 +25,7 @@ public class OperationsErrors {
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
-   case "workforce_grant_source_not_integrated","database_role_denied",
+   case "workforce_grant_source_not_integrated","database_role_denied","external_integration_not_connected",
         "patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };

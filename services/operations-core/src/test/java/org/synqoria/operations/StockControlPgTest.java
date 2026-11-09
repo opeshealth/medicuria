@@ -61,7 +61,7 @@ final class StockControlPgTest {
  }
 
  @Test void expiredLotCannotBeReservedOrIssuedButLotMetadataIsSetOnce(){
-  ready();var s=svc();UUID item=stock("GLV-EXP");balance(item,"L-OLD","B1",10,0);balance(item,"L-OK","B1",10,0);
+  ready();var s=svc();UUID item=stock("BOX-EXP");balance(item,"L-OLD","B1",10,0);balance(item,"L-OK","B1",10,0);
   var w=actor(maker,"m22:receive","m22:reserve","m22:read");
   String past=LocalDate.now().minusDays(2).toString(),future=LocalDate.now().plusDays(400).toString();
   var lot=s.recordLot(w,item,new StockControlService.LotRequest("L-OLD",past,"SUP-1"));
@@ -352,5 +352,29 @@ final class StockControlPgTest {
    "INSERT INTO synqoria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code) VALUES(?,?,?,?,'L','B','RECEIVE',1,?,?,'R')",
    UUID.randomUUID(),cell,facility,dirty,maker,UUID.randomUUID()));
   assertTrue(mv.getMessage().contains("m22_medication_item_refused"));
+ }
+
+ @Test void classificationReviewListsLegacyAndNameFlaggedItemsReadOnlyWithoutDecidingAndIsScoped(){
+  ready();var s=svc();
+  UUID legacy=legacyItem("{\"title\":\"legacy pad\",\"sku\":\"CR-LEG\"}");
+  UUID named=stock("CR-SYRINGE-BOX");
+  UUID clean=stock("CR-CLEAN");
+  var rows=s.classificationReview(actor(maker,"m22:read"),200);
+  Map<String,Object> l=rows.stream().filter(r->legacy.toString().equals(r.get("itemId"))).findFirst().orElseThrow();
+  assertEquals(List.of("LEGACY_UNCLASSIFIED"),l.get("reasons"));
+  assertEquals("GENERAL_SUPPLIES",l.get("effectiveClass"));
+  assertEquals("NONE_MADE_REVIEWER_REQUIRED",l.get("decision"));
+  Map<String,Object> n=rows.stream().filter(r->named.toString().equals(r.get("itemId"))).findFirst().orElseThrow();
+  assertEquals(List.of("NAME_MATCHES_MEDICATION_TOKEN"),n.get("reasons"));
+  assertTrue(((List<?>)n.get("matchedTokens")).contains("SYRINGE"));
+  assertTrue(rows.stream().noneMatch(r->clean.toString().equals(r.get("itemId"))));
+  // no side effects: item rows and ledger untouched, nothing refused
+  assertEquals(0L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.stock_movements WHERE item_id IN(?,?)",Long.class,legacy,named));
+  // wrong role and bad limit fail closed
+  assertThrows(WorkflowViolation.class,()->s.classificationReview(actor(maker,"m22:receive"),10));
+  assertThrows(WorkflowViolation.class,()->s.classificationReview(actor(maker,"m22:read"),0));
+  // other facility sees nothing of this facility (RLS scope from the actor only)
+  var other=new OperationWorkflow.Actor(maker,cell,UUID.randomUUID(),Set.of("m22:read"));
+  assertTrue(s.classificationReview(other,200).isEmpty());
  }
 }
