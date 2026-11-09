@@ -17,7 +17,8 @@ import org.synqoria.hr.domain.Domain.*;
 public class TimeService {
  private final Db db;
  private final Duration minRest;
- public TimeService(Db db,@org.springframework.beans.factory.annotation.Value("${synqoria.hr.min-rest-hours:11}")long restHours){
+ public TimeService(Db db,@org.springframework.beans.factory.annotation.Value("${synqoria.hr.min-rest-hours}")long restHours){
+  if(restHours<0||restHours>24)throw new IllegalStateException("hr_min_rest_hours_out_of_range");   // required governed setting; no default is assumed
   this.db=db;this.minRest=Duration.ofHours(restHours);
  }
 
@@ -230,7 +231,7 @@ public class TimeService {
  }
  /**
   * Shift-authority feed. A person has shift authority ONLY while: the roster is PUBLISHED (independently reviewed), the staff record is
-  * ACTIVE with an opaque P03 user_ref, an approved leave does not cover the shift day, and any overtime shift is independently authorised.
+  * ACTIVE with an opaque P03 user_ref, an approved leave does not cover the shift day, and any overtime shift is independently authorised, and the roster reviewer is not the staff member themself (SELF_REVIEWED is withheld).
   * It carries NO permissions: privileges stay with P03 and the consumer intersects them. Time is the server clock, never a request field.
   * CONFIDENTIAL staff are invisible without the confidential grant (fail closed: absence means no authority).
   */
@@ -246,12 +247,12 @@ public class TimeService {
    Timestamp lo=Timestamp.from(now),hi=Timestamp.from(now.plusSeconds(horizonMinutes*60L));
    // approved_by/approved_at = the independent roster reviewer (never the roster creator): the issuer needs a maker-checker identity and must refuse approved_by = actor_id
    List<Map<String,Object>> rows=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,r.period_start,s.starts_at,s.ends_at,r.reviewed_by AS approved_by,r.reviewed_at AS approved_at "+
-    from+"AND st.status='ACTIVE' AND (NOT s.overtime OR s.overtime_authorized_by IS NOT NULL) AND NOT "+leave+" ORDER BY st.user_ref,s.starts_at",
+    from+"AND st.status='ACTIVE' AND (NOT s.overtime OR s.overtime_authorized_by IS NOT NULL) AND NOT "+leave+" AND r.reviewed_by IS DISTINCT FROM st.user_ref ORDER BY st.user_ref,s.starts_at",
     lo,hi,db.zone.getId(),db.zone.getId());
    // shifts on a PUBLISHED roster that are deliberately NOT authorised, with a closed reason code, so an issuer can revoke an existing grant and explain why
    List<Map<String,Object>> withheld=db.rows("SELECT st.user_ref AS actor_id,s.id AS shift_id,r.id AS roster_id,r.revision,s.starts_at,s.ends_at,"+
-    "CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE' WHEN "+leave+" THEN 'ON_APPROVED_LEAVE' ELSE 'OVERTIME_NOT_AUTHORIZED' END AS reason "+
-    from+"AND (st.status<>'ACTIVE' OR "+leave+" OR (s.overtime AND s.overtime_authorized_by IS NULL)) ORDER BY st.user_ref,s.starts_at",
+    "CASE WHEN st.status<>'ACTIVE' THEN 'STAFF_NOT_ACTIVE' WHEN "+leave+" THEN 'ON_APPROVED_LEAVE' WHEN r.reviewed_by IS NOT DISTINCT FROM st.user_ref THEN 'SELF_REVIEWED' ELSE 'OVERTIME_NOT_AUTHORIZED' END AS reason "+
+    from+"AND (st.status<>'ACTIVE' OR "+leave+" OR r.reviewed_by IS NOT DISTINCT FROM st.user_ref OR (s.overtime AND s.overtime_authorized_by IS NULL)) ORDER BY st.user_ref,s.starts_at",
     db.zone.getId(),db.zone.getId(),lo,hi,db.zone.getId(),db.zone.getId());
    rows=snake(rows);withheld=snake(withheld);   // the published contract (and the M25 ShiftAuthorityFeed parser) is snake_case
    return m("generatedAt",now.toString(),"horizonMinutes",horizonMinutes,"validForSeconds",300,"source","M24_PUBLISHED_ROSTER","carriesPermissions",false,
@@ -390,7 +391,7 @@ public class TimeService {
    String f=" FROM synqoria_hr.attendance_records r JOIN synqoria_hr.staff s ON s.id=r.staff_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT r.id,r.staff_id,s.staff_number,s.family_name,r.work_date,r.clock_in,r.clock_out,r.source,r.status,r.note,r.corrects_id,r.captured_by,r.version"+f+w+
+   return db.pageOf(db.rows("SELECT r.id,r.staff_id,s.staff_number,s.family_name,r.work_date,r.clock_in,r.clock_out,r.source,r.status,r.note,r.corrects_id,r.captured_by,r.decided_by,r.decided_at,r.version"+f+w+
     " ORDER BY r.work_date DESC,s.family_name,r.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

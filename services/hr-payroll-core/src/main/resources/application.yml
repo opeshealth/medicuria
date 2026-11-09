@@ -32,4 +32,7 @@ synqoria:
     issuer: ${SYNQORIA_HR_OIDC_ISSUER}
     audience: ${SYNQORIA_HR_OIDC_AUDIENCE}
     db-runtime-role: ${SYNQORIA_HR_DB_RUNTIME_ROLE:synqoria_hr_runtime}
-    facility-zone: ${SYNQORIA_HR_FACILITY_ZONE:UTC}
+    # Both are REQUIRED (no default): the facility time zone decides what 07:00 means in a shift template, and the minimum rest between shifts is a
+    # labour-rule value the employer must set from its own governed policy; the service does not assume either.
+    facility-zone: ${SYNQORIA_HR_FACILITY_ZONE}
+    min-rest-hours: ${SYNQORIA_HR_MIN_REST_HOURS}

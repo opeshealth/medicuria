@@ -72,20 +72,20 @@ final class OperationsConnectorPgTest {
  }
  @Test void m22BarcodeRequiresOneExactSkuLotBinAndNeverMutatesStock(){
   ready();
-  UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"gauze\",\"sku\":\"GAUZE-01\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  UUID stock=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"stationery pad\",\"sku\":\"PAD-01\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   admin().update("INSERT INTO synqoria_operations.stock_balances "+
    "(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) "+
    "VALUES(?,?,?,?,?,?,?,?)",cell,facility,stock,"L1","B1",17,4,2);
   var service=svc();var a=actor(maker,"m22:read");
-  var r=service.resolveBarcode(a,"GAUZE-01","L1","B1");
+  var r=service.resolveBarcode(a,"PAD-01","L1","B1");
   assertEquals(stock,r.itemId());assertEquals(13,r.onHand()-r.reserved());
-  assertThrows(WorkflowViolation.class,()->service.resolveBarcode(a,"GAUZE-01","L1","B2"));
-  UUID duplicate=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"duplicate\",\"sku\":\"GAUZE-01\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
+  assertThrows(WorkflowViolation.class,()->service.resolveBarcode(a,"PAD-01","L1","B2"));
+  UUID duplicate=item("M22","STOCK_ITEM","AVAILABLE","{\"title\":\"duplicate\",\"sku\":\"PAD-01\",\"stockClass\":\"GENERAL_SUPPLIES\"}");
   admin().update("INSERT INTO synqoria_operations.stock_balances "+
    "(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) "+
    "VALUES(?,?,?,?,?,?,?,?)",cell,facility,duplicate,"L1","B1",1,0,1);
   assertEquals("ambiguous_stock_identifier",
-   assertThrows(WorkflowViolation.class,()->service.resolveBarcode(a,"GAUZE-01","L1","B1")).getMessage());
+   assertThrows(WorkflowViolation.class,()->service.resolveBarcode(a,"PAD-01","L1","B1")).getMessage());
  }
  @Test void m25ReservationGuardsOverlapsIdempotencyAndScopedCancellation(){
   ready();UUID vehicle=item("M25","VEHICLE","VEHICLE_AVAILABLE",

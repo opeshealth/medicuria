@@ -15,7 +15,7 @@ public final class TriageAuthenticatedFeatureBatchesTest {
  static void reject(Runnable task){checks++;try{task.run();throw new AssertionError("denial expected");}catch(SecurityException|IllegalArgumentException|IllegalStateException expected){}}
  static void exercise(TriageCase c,TriageAuthenticatedCommandGateway.Input input){
   var store=new TriageFakeAtomicStore();store.seed(c);
-  var gateway=new TriageAuthenticatedCommandGateway(new TriageCommandCoordinator(store));
+  var gateway=new TriageAuthenticatedCommandGateway(new TriageCommandCoordinator(store,TestPatientGates.ALLOW_ALL));
   var scope=new TriagePersistencePort.Scope(T,F,P,CASE);
   var command=new TriageCommand(UUID.randomUUID(),A,NOW,c.revision(),"reviewed reason");
   var result=gateway.execute(a,e,scope,command,input);

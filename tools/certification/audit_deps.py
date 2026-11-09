@@ -123,12 +123,37 @@ def advisory_checks(lock):
         "no CVE/OSV/GHSA lookup was performed offline. Run with --npm-audit-json (CI) and an OSV/OWASP dependency-check scan for Maven.")
 
 
-def ingest_npm_audit(path):
+def load_exceptions(path=None):
+    p = Path(path) if path else ROOT / "registers/certification/audit_exceptions.json"
+    return json.loads(p.read_text(encoding="utf-8")).get("exceptions", []) if p.exists() else []
+
+
+def ingest_npm_audit(path, exceptions=None, today=None):
+    """An exception is honoured only if it names the package, lists EVERY advisory id currently reported for it, is unexpired
+    (expires >= today) and carries reason + owner. Anything else keeps its real severity (a new advisory or an expired exception fails the gate)."""
+    import datetime
+    today = today or datetime.date.today().isoformat()
+    exceptions = load_exceptions() if exceptions is None else exceptions
     d = json.loads(Path(path).read_text(encoding="utf-8"))
     sev_map = {"info": "info", "low": "low", "moderate": "medium", "high": "high", "critical": "critical"}
     v = d.get("vulnerabilities") or {}
     for n, e in sorted(v.items()):
-        add(sev_map.get(e.get("severity"), "medium"), "npm-audit", f"{n}@{e.get('range','')}", f"severity {e.get('severity')}; fixAvailable={bool(e.get('fixAvailable'))}; direct={e.get('isDirect')}")
+        sev = sev_map.get(e.get("severity"), "medium")
+        ids = sorted({(x.get("url") or "").rsplit("/", 1)[-1] for x in e.get("via", []) if isinstance(x, dict)})
+        msg = f"severity {e.get('severity')}; fixAvailable={bool(e.get('fixAvailable'))}; direct={e.get('isDirect')}"
+        cat = "npm-audit"
+        for x in exceptions:
+            if x.get("package") != n or not (x.get("reason") and x.get("owner") and x.get("expires")):
+                continue
+            if not set(ids) <= set(x.get("advisories", [])):
+                continue
+            if x["expires"] < today:
+                msg += f"; EXCEPTION EXPIRED {x['expires']} (owner {x['owner']})"
+            else:
+                sev, cat = "info", "npm-audit-excepted"
+                msg += f"; ACCEPTED until {x['expires']} by {x['owner']}: {x['reason']}"
+            break
+        add(sev, cat, f"{n}@{e.get('range','')}", msg)
     add("info", "vuln-coverage", "npm audit", f"ingested {len(v)} vulnerable packages from {path}")
 
 
@@ -137,11 +162,13 @@ def main(argv=None):
     ap.add_argument("--out", default="build/audit")
     ap.add_argument("--fail-on", default="none", choices=["none", "low", "medium", "high", "critical"])
     ap.add_argument("--npm-audit-json")
+    ap.add_argument("--exceptions")
+    ap.add_argument("--today", help="YYYY-MM-DD override (tests)")
     a = ap.parse_args(argv)
     lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
     npm_checks(lock); maven_checks(); workflow_checks(); advisory_checks(lock)
     if a.npm_audit_json:
-        ingest_npm_audit(a.npm_audit_json)
+        ingest_npm_audit(a.npm_audit_json, load_exceptions(a.exceptions), a.today)
     F.sort(key=lambda f: (-SEV[f["severity"]], f["category"], f["subject"]))
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     counts = {s: sum(1 for f in F if f["severity"] == s) for s in SEV}

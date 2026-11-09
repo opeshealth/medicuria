@@ -13,6 +13,23 @@ import org.synqoria.security.TrustedAccessContext;
  * caller's scope; no row, expiry, revocation, a database error and an unconfigured gate all answer false.
  */
 public final class ProfessionalAuthorityJdbc implements SigningAuthorityGate {
+ /**
+  * Production seam: a gate that, for every question, opens a connection from the restricted-role pool and binds it to the CALLER's verified tenant/facility/actor
+  * (so RLS limits the answer to that facility's registry) before asking the registry. Any failure answers false.
+  */
+ public static SigningAuthorityGate scopedRegistryGate(javax.sql.DataSource dataSource){
+  Objects.requireNonNull(dataSource);
+  return (a,p,c,t)->{
+   if(a==null)return false;
+   try{
+    return new ProfessionalAuthorityJdbc(()->{
+     Connection k=dataSource.getConnection();
+     try{k.setAutoCommit(false);ScopedDbTransaction.bind(k,a);return k;}
+     catch(SQLException|RuntimeException e){try{k.close();}catch(SQLException ignored){}throw e;}
+    }).maySign(a,p,c,t);
+   }catch(RuntimeException e){return false;}
+  };
+ }
  public static final class Refused extends RuntimeException {
   private final String code;
   public Refused(String code){super(code);this.code=code;}
