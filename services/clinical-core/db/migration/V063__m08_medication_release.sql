@@ -24,6 +24,7 @@ CREATE TABLE medication_release_tickets (
  UNIQUE (tenant_id, facility_id, ticket_id),
  UNIQUE (tenant_id, facility_id, dispense_id),
  FOREIGN KEY (tenant_id, facility_id, order_id) REFERENCES medication_orders(tenant_id, facility_id, order_id),
+ FOREIGN KEY (tenant_id, patient_id) REFERENCES patient_master_index(tenant_id, patient_id),
  CHECK (expires_at > issued_at)
 );
 CREATE INDEX medication_release_tickets_order ON medication_release_tickets (tenant_id, order_id);

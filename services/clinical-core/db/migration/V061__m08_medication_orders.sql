@@ -93,6 +93,7 @@ CREATE TABLE medication_safety_assessments (
  PRIMARY KEY (tenant_id, assessment_id),
  UNIQUE (tenant_id, facility_id, command_id),
  FOREIGN KEY (tenant_id, facility_id, order_id) REFERENCES medication_orders(tenant_id, facility_id, order_id),
+ FOREIGN KEY (tenant_id, patient_id) REFERENCES patient_master_index(tenant_id, patient_id),
  CHECK ((outcome = 'OVERRIDDEN') = (override_reason_code IS NOT NULL)),
  CHECK (outcome NOT IN ('PASS','OVERRIDDEN') OR snapshot_complete),
  CHECK (snapshot_complete = (cardinality(missing_input_ids) = 0 AND cardinality(stale_input_ids) = 0)),

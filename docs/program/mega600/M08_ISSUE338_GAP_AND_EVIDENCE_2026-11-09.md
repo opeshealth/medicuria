@@ -47,7 +47,7 @@ Environment: Windows, JDK 25.0.5, PostgreSQL 18.6 (container `m26-pg`), own data
 | Web | `node --test tests/m08_medication_web.test.mjs` | 9 run, 0 failed |
 | Types | `tsc` over the M08 files | no errors in M08 files; the scratch install reports existing React type-version errors in other files through `page.tsx` |
 
-R01 (architecture section 28): 100 paired allergy updates and order authorizations on one patient, released by a barrier. Latest run: authorization first 21, allergy first 79. The split depends on timing, so two further tests force each serial order with a barrier held before commit. Every assessment used a valid serialized revision, an order that lost the race stayed a draft with no assessment, and an order that won was queued for review by the later allergy.
+R01 (architecture section 28): 100 paired allergy updates and order authorizations on one patient, released by a barrier. Latest run: authorization first 24, allergy first 76. The split depends on timing, so two further tests force each serial order with a barrier held before commit. Every assessment used a valid serialized revision, an order that lost the race stayed a draft with no assessment, and an order that won was queued for review by the later allergy.
 
 ## (c) Source
 Branch `gated/m08-medication`. The PR and exact head SHA are in the PR itself; CI results are read on that head.
