@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:33:08+00:00",
-  "mainShaInspected": "d7c8de62d04d0844d0122f5753b520363111fba4",
+  "generatedAtUtc": "2026-11-09T00:39:38+00:00",
+  "mainShaInspected": "d968e30031fcde2c0770a63a009fcd79ac31aefe",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 29,
-    "modulesWithoutPathSignals": 11,
+    "modulesWithPathSignals": 30,
+    "modulesWithoutPathSignals": 10,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 17
+    "openPrs": 16
   },
   "activeWork": {
     "claude": {
@@ -347,14 +347,6 @@
       "draft": false
     },
     {
-      "number": 333,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
-      "head": "984b37c78b422f16807b53f38648efe67d754881",
-      "branch": "w10/m10-gated",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 339,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
       "head": "c9addc44164a929b6be8fe5bd209f8e604813054",
@@ -508,9 +500,20 @@
     },
     {
       "id": "M10",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
+        "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
+        "services/clinical-core/db/migration/V082__m10_nursing_tasks.sql",
+        "services/clinical-core/db/migration/V083__m10_nursing_handovers.sql",
+        "services/clinical-core/db/migration/V084__m10_nursing_audit_chain.sql",
+        "services/clinical-core/db/runtime-authority/R080__m10_nursing_task_policy_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R081__m10_nursing_care_plans_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R082__m10_nursing_tasks_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R083__m10_nursing_handovers_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R084__m10_nursing_audit_chain_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
