@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
@@ -37,7 +38,7 @@ function Field({name,value}:{name:string;value:string|number|boolean}){
 }
 export default function LongitudinalReadWorkspace({screenId}:{screenId:LongitudinalScreenId}){
  const setting=config[screenId];
- const [locale,setLocale]=useState<"en"|"fr">("en"),t=copy[locale];
+ const [locale,setLocale]=useState<"en"|"fr">("en"),t=copy[locale];useShellLangSync(setLocale);
  const [patientId,setPatientId]=useState(""),[encounterId,setEncounterId]=useState(""),[memberId,setMemberId]=useState(""),[codeValue,setCodeValue]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[result,setResult]=useState<ResponseData|null>(null);
  const [search,setSearch]=useState(""),[rangeFrom,setRangeFrom]=useState(""),[rangeTo,setRangeTo]=useState("");

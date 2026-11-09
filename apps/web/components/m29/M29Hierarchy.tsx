@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import type {KeyboardEvent} from "react";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import {M29ScreenFrame,type LoadState} from "./M29ScreenFrame";
 
 /** M29-S01: facility hierarchy as a keyboard-operable tree over the server-built read model. */
 export function M29Hierarchy({name,nameFr}:{name:string;nameFr:string}){
- const [locale,setLocale]=useState<Locale>("en");
+ const [locale,setLocale]=useState<Locale>("en");useShellLangSync(setLocale);
  const t=STRINGS[locale];
  const [state,setState]=useState<LoadState>("loading");
  const [notice,setNotice]=useState("");

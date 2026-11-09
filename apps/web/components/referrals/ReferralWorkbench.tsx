@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
@@ -76,7 +78,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function ReferralWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dictionary[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dictionary[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
@@ -205,9 +207,9 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   <div className={styles.head}><h2>{t.work}</h2>
    <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&<div className={styles.panel}>
    <label className={styles.field}>{t.status}<select value={filter}
     onChange={e=>setFilter(e.target.value)}><option value="">All / Tous</option>

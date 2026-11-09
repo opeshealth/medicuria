@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -29,7 +31,7 @@ const dict={
 const time=(v:string|null)=>v?new Date(v).toLocaleString():"—";
 
 export function EncounterWorklist(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en"),t=dict[lang];useShellLangSync(setLang);
  const [items,setItems]=useState<Item[]>([]),[next,setNext]=useState<string|null>(null),[view,setView]=useState<View>("loading"),[filter,setFilter]=useState("");
  const [patient,setPatient]=useState(""),[provision,setProvision]=useState<Provision>("idle"),[created,setCreated]=useState("");
  const load=useCallback(async(after?:string)=>{
@@ -67,9 +69,9 @@ export function EncounterWorklist(){
    <label className={styles.field} htmlFor="wl-stage">{t.filter}<select id="wl-stage" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>{STAGES.map(s=><option key={s} value={s}>{t[s]}</option>)}</select></label>
    <div aria-live="polite" data-worklist-status={view}>
     {view==="loading"&&<p role="status">{t.loading}</p>}
-    {view==="signin"&&<p role="alert">{t.signin}</p>}
-    {view==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-    {view==="error"&&<p role="alert">{t.unavailable}</p>}
+    {view==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+    {view==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+    {view==="error"&&<div role="alert"><RefusalState kind="unreachable"/></div>}
     {view==="ready"&&!rows.length&&<p role="status">{t.empty}</p>}
    </div>
    {view==="ready"&&rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>

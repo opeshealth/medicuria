@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {existsSync,readFileSync} from "node:fs";
+import {generateKeyPairSync,createSign} from "node:crypto";
+import {moduleStatus,refusalKind,isRefusalCode} from "../apps/web/lib/app-shell/module-status.mjs";
+import {verifiedClaims} from "../apps/web/lib/app-shell/verified-claims.mjs";
+
+const read=p=>readFileSync(p,"utf8");
+const catalog=JSON.parse(read("apps/web/lib/app-shell/catalog.json"));
+const canon=JSON.parse(read("registers/canonical-screens.json")).screen_register;
+const modules=catalog.groups.flatMap(g=>g.modules);
+const screens=[...catalog.shared.screens,...modules.flatMap(m=>m.screens)];
+
+function routeExists(route){
+ const path=route.split("#")[0].replace(/^\//,"");
+ const parts=path.split("/");
+ const direct="apps/web/app/"+path+"/page.tsx";
+ if(existsSync(direct))return true;
+ const parent="apps/web/app/"+parts.slice(0,-1).join("/");
+ return ["[screen]","[screenId]"].some(d=>existsSync(parent+"/"+d+"/page.tsx"));
+}
+
+test("navigation covers all 40 modules and 261 canonical screens exactly once, in EN and FR",()=>{
+ assert.equal(modules.length,40);
+ assert.equal(new Set(modules.map(m=>m.id)).size,40);
+ assert.deepEqual(catalog.groups.map(g=>g.en),["Patient access","Clinical","Diagnostics and pharmacy","Support services","Revenue","Workforce","Platform"]);
+ assert.deepEqual(screens.map(s=>s.id).sort(),canon.map(s=>s.id).sort());
+ for(const s of [...screens,...modules,...catalog.groups]){assert.ok(s.en?.trim(),s.id);assert.ok(s.fr?.trim(),s.id);}
+});
+
+test("every navigation entry resolves to a route that exists",()=>{
+ for(const s of screens)assert.ok(routeExists(s.route),s.id+" -> "+s.route);
+ for(const id of ["M15-S01","M36-S01","M33-S01","M20-S01"])assert.ok(!screens.find(s=>s.id===id).route.startsWith("/workforce/clinical/"),id);
+ assert.equal(screens.find(s=>s.id==="M19-S01").route,"/workforce/revenue/billing#S01");
+ assert.equal(screens.find(s=>s.id==="M18-S01").route,"/portal/patient");
+});
+
+test("entry routes resolve to the real pages and sign-in lands on the workforce home",()=>{
+ assert.match(read("apps/web/app/workforce/revenue/page.tsx"),/redirect\("\/workforce\/revenue\/billing"\)/);
+ assert.match(read("apps/web/app/patient/page.tsx"),/redirect\("\/portal\/patient"\)/);
+ assert.match(read("apps/web/app/workforce/patients/page.tsx"),/redirect\("\/workforce\/clinical\/M01-S01"\)/);
+ assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/webOrigin\+"\/workforce",303/);
+ for(const layout of ["workforce","platform"])assert.ok(read(`apps/web/app/${layout}/layout.tsx`).includes("AppShell"));
+});
+
+const gated={id:"M19",gated:true,originEnv:"O",service:"operations",permissionPrefixes:["m19:"]};
+const open={id:"M21",gated:false,originEnv:"O",service:"operations",permissionPrefixes:["m21:"]};
+const signed={signedIn:true,identityReady:true};
+const env={O:"https://x.test"};
+const ok=permissions=>({operations:{ok:true,permissions}});
+
+test("a gated module is switched off even for a session holding its permission",()=>{
+ assert.equal(moduleStatus(gated,env,signed,ok(["m19:read"])),"off");
+ const enabled={...env,SYNQORIA_M19_ENABLED:"true",SYNQORIA_M19_AUTHORIZATION_REF:"REF-123456"};
+ assert.equal(moduleStatus(gated,enabled,signed,ok(["m19:read"])),"available");
+ assert.equal(moduleStatus(gated,{...env,SYNQORIA_M19_ENABLED:"true"},signed,ok(["m19:read"])),"off");
+});
+
+test("status is never available without a positive grant",()=>{
+ assert.equal(moduleStatus(open,env,signed,ok(["m21:read"])),"available");
+ assert.equal(moduleStatus(open,env,signed,ok(["m22:read"])),"role");
+ assert.equal(moduleStatus(open,env,signed,ok(null)),"check");
+ assert.equal(moduleStatus(open,env,signed,{}),"check");
+ assert.equal(moduleStatus({...open,service:null},env,signed,{}),"check");
+ assert.equal(moduleStatus(open,{},signed,ok(["m21:read"])),"setup");
+ assert.equal(moduleStatus(open,env,{signedIn:false,identityReady:true},{}),"signin");
+ assert.equal(moduleStatus(open,env,{signedIn:false,identityReady:false},{}),"setup");
+ assert.equal(moduleStatus(open,env,signed,{operations:{ok:false,status:403,error:"service_access_denied"}}),"role");
+ assert.equal(moduleStatus(open,env,signed,{operations:{ok:false,status:503,error:"service_token_unavailable"}}),"unreachable");
+ assert.equal(moduleStatus(open,env,signed,{operations:{ok:false,status:503,error:"service_token_not_configured"}}),"setup");
+});
+
+test("refusals are classified by true cause",()=>{
+ assert.equal(refusalKind(503,"module_not_authorized"),"off");
+ assert.equal(refusalKind(403,"service_access_denied"),"role");
+ assert.equal(refusalKind(401,"identity_denied"),"signin");
+ assert.equal(refusalKind(503,"cell_not_integrated"),"setup");
+ assert.equal(refusalKind(503,"billing_not_configured"),"setup");
+ assert.equal(refusalKind(0,"lab_unavailable"),"unreachable");
+ assert.ok(isRefusalCode("module_not_authorized"));
+ assert.ok(!isRefusalCode("stale_version"));
+ const ops=read("apps/web/components/OperationsWorkbench.tsx");
+ assert.ok(ops.includes("<RefusalState status={refusal.status} code={refusal.code}>"));
+ // The identity-provider prerequisites are shown only for a genuine setup failure, never for a role denial.
+ assert.ok(ops.includes('refusalKind(refusal.status,refusal.code)==="setup"&&<p><strong>{t("wb.unavailableTitle")}'));
+});
+
+test("claims are only returned for a token signed by the pinned issuer key",()=>{
+ const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+ const other=generateKeyPairSync("rsa",{modulusLength:2048}).privateKey;
+ const b=v=>Buffer.from(JSON.stringify(v)).toString("base64url");
+ const mint=(claims,key=privateKey)=>{
+  const body=b({alg:"RS256",kid:"k"})+"."+b(claims);
+  return body+"."+createSign("RSA-SHA256").update(body).sign(key).toString("base64url");
+ };
+ const jwk=publicKey.export({format:"jwk"});
+ const jwks={keys:[{...jwk,kid:"k",use:"sig"}]};
+ const now=1800000000000,exp=now/1000+300,opts={issuer:"https://i.test",audience:"web",jwks,now};
+ const good={iss:"https://i.test",aud:"web",sub:"abc",exp};
+ assert.equal(verifiedClaims(mint(good),opts)?.sub,"abc");
+ assert.equal(verifiedClaims(mint(good,other),opts),null);
+ assert.equal(verifiedClaims(mint({...good,aud:"other"}),opts),null);
+ assert.equal(verifiedClaims(mint({...good,iss:"https://evil.test"}),opts),null);
+ assert.equal(verifiedClaims(mint({...good,exp:now/1000-1}),opts),null);
+});
+
+test("the shell receives statuses only, never tokens or grants",()=>{
+ const load=read("apps/web/lib/app-shell/load-shell-state.ts");
+ assert.match(load,/return \{signedIn,identityReady,user:claims\?displayName\(claims\):null,facility,statuses\}/);
+ const shell=read("apps/web/components/app-shell/AppShell.tsx");
+ assert.ok(!shell.includes("synqoria_permissions"));
+ assert.ok(shell.includes("csrfHeader()"));
+});

@@ -1,4 +1,5 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -44,7 +45,7 @@ const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime()
 
 export function M14Workbench({screen,locale:initial="en"}:{screen:ScreenId;locale?:Locale}){
  const [locale,setLocale]=useState<Locale>(initial);const t=STRINGS[locale];
- const [phase,setPhase]=useState<Phase>("loading");
+ const [phase,setPhase]=useState<Phase>("loading");const [refusalCode,setRefusalCode]=useState("");
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [status,setStatus]=useState<Record<string,number>|null>(null);
  const [cases,setCases]=useState<CaseRow[]>([]);
@@ -68,7 +69,7 @@ export function M14Workbench({screen,locale:initial="en"}:{screen:ScreenId;local
    const [c,st,list]=await Promise.all([call<ConfigRow[]>("config"),call<Record<string,number>>("config/status"),
     call<CaseRow[]>("cases?limit=100"+(filter?"&state="+filter:""))]);
    setConfig(c);setStatus(st);setCases(list);setPhase("ready");
-  }catch(e){const k=errorKind(e);setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?"unauth":"unavailable");}
+  }catch(e){const k=errorKind(e);setRefusalCode(e instanceof Error?e.message:"");setPhase(k==="forbidden"?"forbidden":k==="unauthenticated"?"unauth":"unavailable");}
  },[filter]);
  const loadDetails=useCallback(async(id:string)=>{
   if(!id){setDetails(null);return;}
@@ -119,9 +120,9 @@ export function M14Workbench({screen,locale:initial="en"}:{screen:ScreenId;local
  };
 
  if(phase==="loading")return <p role="status">{t.loading}</p>;
- if(phase==="forbidden")return <p role="alert">{t.forbidden}</p>;
- if(phase==="unauth")return <p role="alert">{t.signIn}</p>;
- if(phase==="unavailable")return <div role="alert"><p>{t.unavailable}</p><button type="button" onClick={loadAll}>{t.retry}</button></div>;
+ if(phase==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
+ if(phase==="unauth")return <div role="alert"><RefusalState kind="signin"/></div>;
+ if(phase==="unavailable")return <div><div role="alert"><RefusalState code={refusalCode}/></div><button type="button" onClick={loadAll}>{t.retry}</button></div>;
 
  const procs=activeOf(config,"PROCEDURE"),rooms=activeOf(config,"ROOM");
  const proofs=(details?.consentProofs||[]).filter(p=>!p.revokedAt&&new Date(String(p.validFrom)).getTime()<=Date.now()&&Date.now()<new Date(String(p.validUntil)).getTime());

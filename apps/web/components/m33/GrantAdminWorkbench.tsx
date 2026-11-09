@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow} from "../../lib/m33/client";
@@ -44,7 +46,7 @@ const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",mak
  self_grant_forbidden:"auto-attribution interdite",unknown_permission:"permission inconnue",invalid_transition:"transition invalide",
  request_expired:"demande expirée",scope_denied:"périmètre refusé"};
 export function GrantAdminWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const t=T[lang];
  const [state,setState]=useState<State>("loading");
  const [notice,setNotice]=useState("");
@@ -121,7 +123,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
   {state==="signin"&&<p><a href="/api/auth/oidc/start">{t.signIn}</a></p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
   {state==="ready"&&screen==="M33-S03"&&<>
    <section className={styles.panel} aria-labelledby="newreq"><h2 id="newreq">{t.newRequest}</h2>

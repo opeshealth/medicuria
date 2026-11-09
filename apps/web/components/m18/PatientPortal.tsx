@@ -1,5 +1,6 @@
 "use client";
 
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
@@ -266,7 +267,7 @@ function S09({c}:{c:Ctx}){
 
 /* ---------- shell ---------- */
 export function PatientPortal({initial="S01"}:{initial?:Screen}){
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const t=pdict[lang];
  const [screen,setScreen]=useState<Screen>(initial);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
