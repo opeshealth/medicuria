@@ -69,6 +69,8 @@ public final class LabKernel {
     if (m.contains("separation of duties")) return "separation_of_duties";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
     if (m.contains("(H05)")) return "critical_notification_missing";
+    // lab_result_verifications_guard: this decision read ENTERED, then a rival decision committed before its INSERT reached the trigger
+    if (m.contains("only an ENTERED result can be verified or returned")) return "already_decided";
     return "constraint_violation";
    case "23503": case "23502": return "constraint_violation";
    case "42501": return "forbidden";
