@@ -51,6 +51,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  const [expiry,setExpiry]=useState<Row[]>([]);
  const [pending,setPending]=useState<Row[]>([]);
  const [returns,setReturns]=useState<Row[]>([]);
+ const [review,setReview]=useState<Row[]>([]);
  const [note,setNote]=useState<{referenceCode:string;totalQuantity:number;provenance:string;lines:Row[]}|null>(null);
  const [v,setV]=useState<Record<string,string>>({});
  const set=(k:string)=>(e:{target:{value:string}})=>setV(o=>({...o,[k]:e.target.value}));
@@ -86,6 +87,10 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    <Table rows={reorder} label={t("stores.lblReorder")}/>
    <h4>{t("stores.expiredAndExpiringLots30")}</h4>
    <Table rows={expiry} label={t("stores.lblExpiry")}/>
+   <h4>{t("stores.classificationReviewQueue")}</h4>
+   <p className={styles.caption}>{t("stores.classificationReviewNote")}</p>
+   <button type="button" disabled={busy} onClick={()=>run(async()=>{setReview(await call<Row[]>("M22/stores/reports/classification-review?limit=100"));},t("stores.classificationReviewLoaded"))}>{t("stores.loadReviewQueue")}</button>
+   <Table rows={review.map(r=>({...r,reasons:Array.isArray(r.reasons)?(r.reasons as unknown as string[]).join(", "):r.reasons,matchedTokens:Array.isArray(r.matchedTokens)?(r.matchedTokens as unknown as string[]).join(", "):r.matchedTokens}))} label={t("stores.classificationReviewQueue")}/>
    {need}
    {selectedItemId&&<>
     <form onSubmit={e=>{e.preventDefault();run(()=>call("M22/stores/items/"+selectedItemId+"/lots",{method:"POST",
@@ -139,7 +144,8 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
      body:{unitRef:v.rUnit,conditionCode:v.rCond,note:null,commandId:crypto.randomUUID()}}),t("stores.returnCondRecorded"))}>{t("stores.recordReturnCond")}</button>
    <button type="submit" disabled={busy}>{t("stores.listReturns")}</button>
    <Table rows={returns} label={t("stores.lblReturnsReview")}/>
-  </form>}
+  </form>}
+
 
   {screenId==="M22-S05"&&<>
    <form onSubmit={e=>{e.preventDefault();run(async()=>{

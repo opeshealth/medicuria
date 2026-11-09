@@ -1,0 +1,119 @@
+package org.synqoria.testdeployment;
+
+import java.nio.file.Path;
+import java.security.PrivateKey;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.synqoria.security.TrustedAccessContext;
+import org.synqoria.security.TrustedSessionAdmission;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.synqoria.testdeployment.SyntheticFixtures.*;
+
+/** The synthetic verifier accepts exactly the pinned synthetic issuer's signed token and nothing else; the roster is closed and fail-closed. */
+final class SyntheticIdentityAndRosterTest {
+ @TempDir Path dir;
+ private final Instant now=Instant.parse("2026-11-08T12:00:00Z");
+ private final Clock clock=Clock.fixed(now,ZoneOffset.UTC);
+ private final UUID actor=UUID.randomUUID(),patient=UUID.randomUUID();
+ private PrivateKey priv=KEY.pair().getPrivate();
+ private SyntheticDeploymentConfig cfg;private SyntheticTestIdentityVerifier verifier;private SyntheticRoster roster;private TrustedSessionAdmission admission;
+
+ @BeforeEach void setUp()throws Exception{
+  Path r=rosterFile(dir,HEADER+rosterLine(1,actor,TENANT,FACILITY,"encounter.write,bed:read",patient.toString(),true,true,false));
+  cfg=SyntheticDeploymentConfig.fromEnvironment(env(r));
+  verifier=new SyntheticTestIdentityVerifier(cfg,clock,now.plus(Duration.ofDays(31)));
+  roster=SyntheticRoster.load(r);
+  admission=new TrustedSessionAdmission(verifier,roster,cfg.issuer(),cfg.audience(),roster);
+ }
+ private String token(){return SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,actor,TENANT,FACILITY,now.minusSeconds(5),300);}
+ private String payload(String iss,String aud,String sub,String extra,boolean mfa,boolean synthetic,long iat,long exp){
+  return "{\"iss\":\""+iss+"\",\"aud\":\""+aud+"\",\"sub\":\""+sub+"\",\"tenant_id\":\""+TENANT+"\",\"facility_id\":\""+FACILITY+"\",\"jti\":\"abcdefabcdef123456\",\"iat\":"+iat+",\"nbf\":"+iat+",\"exp\":"+exp+",\"auth_time\":"+iat+",\"mfa\":"+mfa+",\"synthetic\":"+synthetic+extra+"}";
+ }
+ private String hdr(String alg,String typ,String kid){return "{\"alg\":\""+alg+"\",\"typ\":\""+typ+"\",\"kid\":\""+kid+"\"}";}
+ private long t(long delta){return now.getEpochSecond()+delta;}
+ private String good(String extra,boolean mfa,boolean synthetic,long iat,long exp){return SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString(),extra,mfa,synthetic,iat,exp));}
+
+ @Test void aTokenFromThePinnedSyntheticIssuerIsAdmittedWithRosterPrivilegesOnly()throws Exception{
+  Optional<TrustedAccessContext> ctx=admission.admit(token(),now);
+  assertTrue(ctx.isPresent());
+  assertEquals(actor,ctx.get().actorId());assertEquals(TENANT,ctx.get().tenantId());assertEquals(FACILITY,ctx.get().facilityId());
+  assertEquals(Set.of("encounter.write","bed:read"),ctx.get().capabilities());assertEquals(Set.of(patient),ctx.get().permittedPatientIds());
+ }
+ @Test void everythingExceptThePinnedSignerIsRefused()throws Exception{
+  assertTrue(admission.admit(null,now).isEmpty());
+  assertTrue(admission.admit("not-a-jwt-but-long-enough",now).isEmpty());
+  // alg none / HS256 / other typ / other kid / extra header member
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("none","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"alg none");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("HS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"alg HS256");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","JWT",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"typ");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt","synthetic-test-kid-9999"),payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"kid");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,"{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":\""+KEY.kid()+"\",\"jku\":\"https://x.invalid\"}",payload(ISSUER,AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"jku header");
+  // a different RSA key under the pinned kid (a real issuer's token, or an attacker's)
+  assertTrue(admission.admit(SyntheticTestKit.mint(OTHER_KEY.pair().getPrivate(),KEY.kid(),ISSUER,AUDIENCE,actor,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty(),"signature by another key");
+  // tampered payload keeps the old signature
+  String[] p=token().split("\\.");String forged=p[0]+"."+Base64.getUrlEncoder().withoutPadding().encodeToString(payload(ISSUER,AUDIENCE,UUID.randomUUID().toString(),"",true,true,t(-5),t(295)).getBytes())+"."+p[2];
+  assertTrue(admission.admit(forged,now).isEmpty(),"payload swapped under an old signature");
+ }
+ @Test void claimsAreCheckedStrictly()throws Exception{
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload("https://accounts.google.com",AUDIENCE,actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"real issuer claim, even validly signed by the pinned key");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,"synqoria-clinical-prod",actor.toString(),"",true,true,t(-5),t(295))),now).isEmpty(),"audience");
+  assertTrue(admission.admit(good("",true,false,t(-5),t(295)),now).isEmpty(),"synthetic:false");
+  assertTrue(admission.admit(good("",false,true,t(-5),t(295)),now).isEmpty(),"mfa:false");
+  assertTrue(admission.admit(good(",\"role\":\"admin\"",true,true,t(-5),t(295)),now).isEmpty(),"unknown claim");
+  assertTrue(admission.admit(good("",true,true,t(-1000),t(-700)),now).isEmpty(),"expired");
+  assertTrue(admission.admit(good("",true,true,t(600),t(900)),now).isEmpty(),"issued in the future");
+  assertTrue(admission.admit(good("",true,true,t(-5),t(-5)+4000),now).isEmpty(),"lifetime above one hour");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString().toUpperCase(),"",true,true,t(-5),t(295))),now).isEmpty(),"non-canonical actor id");
+  assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,"not-a-uuid","",true,true,t(-5),t(295))),now).isEmpty());
+  assertTrue(admission.admit(token(),now.plusSeconds(600)).isEmpty(),"after expiry");
+ }
+ @Test void aRotatedOutKeyIsRefusedAfterItsValidityWindow()throws Exception{
+  var short_=new SyntheticTestIdentityVerifier(cfg,clock,now.plusSeconds(1));
+  assertTrue(short_.verifyOpaqueBearer(token()).isPresent());
+  var expired=new SyntheticTestIdentityVerifier(cfg,clock,now.minusSeconds(1));
+  assertTrue(expired.verifyOpaqueBearer(token()).isEmpty());
+ }
+ @Test void aSignedTokenForAnUnlistedRevokedOrInactiveActorIsStillRefused()throws Exception{
+  UUID stranger=UUID.randomUUID();
+  assertTrue(admission.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,stranger,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty(),"not on the roster");
+  assertTrue(admission.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,actor,UUID.randomUUID(),FACILITY,now.minusSeconds(5),300),now).isEmpty(),"roster entry is tenant-exact");
+  assertTrue(admission.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,actor,TENANT,UUID.randomUUID(),now.minusSeconds(5),300),now).isEmpty(),"roster entry is facility-exact");
+  UUID revoked=UUID.randomUUID(),off=UUID.randomUUID(),noShift=UUID.randomUUID();
+  var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,revoked,TENANT,FACILITY,"bed:read","",true,true,true)+rosterLine(2,off,TENANT,FACILITY,"bed:read","",false,true,false)+rosterLine(3,noShift,TENANT,FACILITY,"bed:read","",true,false,false)).split("\n")));
+  var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
+  for(UUID a:List.of(revoked,off,noShift))assertTrue(adm.admit(SyntheticTestKit.mint(priv,KEY.kid(),ISSUER,AUDIENCE,a,TENANT,FACILITY,now.minusSeconds(5),300),now).isEmpty(),a.toString());
+ }
+ @Test void theVerifierCannotBeBuiltForARealLookingIssuer()throws Exception{
+  var env=env(rosterFile(dir,HEADER+rosterLine(1,actor,TENANT,FACILITY,"bed:read","",true,true,false)));
+  var good=SyntheticDeploymentConfig.fromEnvironment(env);
+  assertNotNull(new SyntheticTestIdentityVerifier(good,clock,now.plusSeconds(60)));
+  assertThrows(SyntheticDeploymentRefused.class,()->SyntheticDeploymentConfig.requireSyntheticIssuer("https://accounts.google.com"));
+ }
+
+ @Test void theRosterIsClosedAndRefusesAnythingAmbiguous()throws Exception{
+  String ok=rosterLine(1,actor,TENANT,FACILITY,"bed:read","",true,true,false);
+  assertDoesNotThrow(()->SyntheticRoster.parse(Arrays.asList((HEADER+ok).split("\n"))));
+  String[][] bad={
+   {"schema=other\nsynthetic=true\n"+ok,"schema"},{"schema=synqoria.synthetic-roster.v1\n"+ok,"synthetic_marker"},{"schema=synqoria.synthetic-roster.v1\nsynthetic=false\n"+ok,"synthetic_marker"},
+   {HEADER+ok+ok.replace("grant.1.","grant.2."),"duplicate_actor"},{HEADER+ok+"grant.1.revoked=true\n","duplicate:grant.1.revoked"},
+   {HEADER+ok.replace("bed:read","*"),"capability"},{HEADER+ok.replace("bed:read","bed:*"),"capability"},{HEADER+ok.replace("bed:read","BED READ"),"capability"},{HEADER+ok.replace("bed:read","bed:read,"),"capability"},
+   {HEADER+ok+"role=admin\n","unknown_key:role"},{HEADER+ok+"grant.1.password=x\n","unknown_key:grant.1.password"},{HEADER+ok.replace(actor.toString(),"nope"),"uuid"},
+   {HEADER+ok.replace("facilityActive=true","facilityActive=yes"),"boolean"},{HEADER+ok.replace("grant.1.revoked=false\n",""),"missing:revoked"},{HEADER,"size"},{HEADER+"garbage line\n","line"}};
+  for(String[] b:bad){
+   var e=assertThrows(SyntheticDeploymentRefused.class,()->SyntheticRoster.parse(Arrays.asList(b[0].split("\n"))),b[1]);
+   assertTrue(e.code().startsWith("roster_invalid:"+b[1]),e.code()+" vs "+b[1]);
+  }
+ }
+ @Test void syntheticConsentEvidenceExistsOnlyForAListedPatientAndAHeldCapability()throws Exception{
+  var ctx=admission.admit(token(),now).orElseThrow();var src=roster.evidence(clock);
+  var proof=src.resolve(ctx,patient,"encounter.write",now);
+  assertTrue(proof.isPresent());assertEquals(patient,proof.get().patientId());assertEquals(actor,proof.get().actorId());
+  assertTrue(proof.get().expiresAt().isBefore(now.plusSeconds(120)),"evidence is short-lived");
+  assertTrue(src.resolve(ctx,UUID.randomUUID(),"encounter.write",now).isEmpty(),"another patient: IDOR");
+  assertTrue(src.resolve(ctx,patient,"encounter.admission.approve",now).isEmpty(),"capability the roster did not grant");
+  assertTrue(src.resolve(ctx,patient,"encounter.provision",now).isEmpty());
+ }
+}

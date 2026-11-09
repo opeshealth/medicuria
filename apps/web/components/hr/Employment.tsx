@@ -24,6 +24,7 @@ function Inner(){
  const found=useLoad<Page<any>>(s=>q.trim().length>=2?call("GET","staff",{signal:s,query:{q:q.trim(),size:8}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:8,total:0}}),[q]);
  const rec=useLoad<Staff>(s=>staffId?call("GET",`staff/${staffId}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[staffId,done]);
  const queue=useLoad<Page<any>>(s=>call("GET","changes",{signal:s,query:{status:"REQUESTED",page:0,size:25}}),[done]);
+ const acctChanges=useLoad<Page<any>>(s=>staffId?call("GET","payment-account-changes",{signal:s,query:{staffId,size:20}}):Promise.resolve({ok:true,status:200,data:{items:[],page:0,size:20,total:0}}),[staffId,done]);
  const s=staffId?rec.data:undefined;
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:()=>void){
@@ -130,7 +131,16 @@ function Inner(){
       <Field id="ac-t" label={t("emp.accountToken")}><input id="ac-t" autoComplete="off" className={`${styles.input} ${styles.mono}`} value={acct.token} onChange={e=>setAcct({...acct,token:e.target.value.trim()})}/></Field>
       <Field id="ac-m" label={t("emp.accountMask")}><input id="ac-m" autoComplete="off" className={styles.input} value={acct.mask} maxLength={20} onChange={e=>setAcct({...acct,mask:e.target.value.trim()})}/></Field>
      </div>
-     <div className={styles.actions}><ActionButton label={t("emp.accountAction")} reason={accountReason} busy={busy} onClick={()=>void run(()=>call("POST",`staff/${s.id}/payment-account`,{body:{accountToken:acct.token,accountMask:acct.mask}}),()=>{setAcct({token:"",mask:""});setDone(t("emp.accountAction"));})}/></div>
+     <div className={styles.actions}><ActionButton label={t("emp.accountAction")} reason={accountReason} busy={busy} onClick={()=>void run(()=>call("POST",`staff/${s.id}/payment-account`,{body:{accountToken:acct.token,accountMask:acct.mask}}),()=>{setAcct({token:"",mask:""});setDone(t("emp.accountRequested"));})}/></div>
+     <h4>{t("emp.accountHistory")}</h4>
+     {acctChanges.phase==="failed"&&acctChanges.failure?<p className={styles.hint}>{t("emp.compHidden")}</p>
+      :acctChanges.data&&acctChanges.data.items.length>0?<ul className={styles.list}>{acctChanges.data.items.map((c:any)=><li key={c.id} className={styles.card}>
+       <Badge tone={toneFor(c.status)}>{enumLabel(lang,"acct",c.status)}</Badge> <span className={styles.mono}>{c.accountMask}</span> · {fmtTime(lang,c.createdAt)}
+       <div className={styles.hint}>{t("emp.requestedBy")}: <span className={styles.mono}>{c.requestedBy}</span>{c.decidedBy?<> · {t("pa.auth.decidedBy")}: <span className={styles.mono}>{c.decidedBy}</span></>:null}{c.decisionNote?` · ${c.decisionNote}`:""}</div>
+       {c.status==="REQUESTED"&&<div className={styles.actions}>
+        <ActionButton label={t("common.approve")} busy={busy} reason={null} onClick={()=>void run(()=>call("POST",`payment-account-changes/${c.id}/decision`,{body:{expectedVersion:c.version,approve:true}}),()=>setDone(t("emp.accountApproved")))}/>
+        <ActionButton label={t("common.reject")} tone="secondary" busy={busy} reason={null} onClick={()=>void run(()=>call("POST",`payment-account-changes/${c.id}/decision`,{body:{expectedVersion:c.version,approve:false,note:t("emp.accountRejectedNote")}}),()=>setDone(t("common.reject")))}/></div>}
+      </li>)}</ul>:<p className={styles.hint}>{t("common.none")}</p>}
     </section>}
    </div>
   </div>

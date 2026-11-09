@@ -28,6 +28,7 @@ const T_K:Record<string,Key>={
  wrongType:"asset.selectARecordOfThe",
  noStep:"asset.noDecisionIsAvailableFor",
  independent:"asset.independentReviewerRequiredTheApprover",
+ supplierNote:"asset.supplierNote",
  evidence:"asset.evidenceReferencesAreCheckedBy"
 };
 const HOLD_KINDS=["SAFETY_RECALL","OUT_OF_SERVICE_HOLD"];
@@ -111,7 +112,7 @@ function useAction(onDone:()=>void){
 }
 function Live({notice}:{notice:string}){return <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>;}
 
-type Spec={key:string;label:string;options?:string[];type?:string};
+type Spec={key:string;label:string;options?:string[];type?:string;optional?:boolean};
 /** One lifecycle decision wired to the item transition endpoint. Renders nothing actionable when the server offers no such step. */
 function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:M23Item;steps:M23Step[];action:string;label:string;specs:Spec[];
  defaults?:Record<string,string>;call:Call;onChanged:()=>void}){
@@ -121,14 +122,14 @@ function Decision({item,steps,action,label,specs,defaults,call,onChanged}:{item:
  const {busy,notice,run}=useAction(onChanged);
  const val=(k:string)=>v[k]!==undefined?v[k]:(defaults?.[k]||"");
  if(!step)return <p className={styles.caption}><strong>{label}</strong>{t("asset.colon")}{T.noStep}</p>;
- const ready=specs.every(s=>val(s.key).trim());
+ const ready=specs.every(s=>s.optional||val(s.key).trim());
  return <form aria-label={label} onSubmit={e=>{e.preventDefault();
   run(async()=>{
    const fields=compact(Object.fromEntries(specs.map(s=>[s.key,val(s.key)])));
    await call("M23/items/"+item.id+"/transitions",{method:"POST",body:{action,expectedVersion:item.version,commandId:crypto.randomUUID(),fields}});
   },t("asset.decisionRecorded",{label}));}}>
   <div className={styles.opsFields}>{specs.map(s=><Field key={s.key} id={"m23d-"+action+"-"+s.key} label={s.label} value={val(s.key)}
-   onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required/>)}</div>
+   onChange={x=>setV(o=>({...o,[s.key]:x}))} options={s.options} type={s.type} required={!s.optional}/>)}</div>
   <p className={styles.caption}>{"→ "+codeLabel(t,step.to)}{step.makerChecker?" · "+T.independent:""}{step.evidence?" · "+T.evidence:""}</p>
   <button type="submit" className={styles.opsPrimary} disabled={busy||!ready}>{busy?"…":label}</button>
   <Live notice={notice}/>
@@ -204,7 +205,9 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
   <Section id="m23d-identity" title={t("asset.identityAndInstallation")}>
    <Dl rows={[[t("asset.status"),codeLabel(t,item.status)],[t("asset.serial"),f.serial],[t("asset.manufacturer"),f.manufacturer],
     [t("asset.model"),f.model],[t("asset.location"),f.locationRef],[t("asset.safetyClass"),f.safetyClass]]}/>
+   <Dl rows={[[t("asset.supplier"),f.supplierName],[t("asset.installationDate"),f.installedOn],[t("asset.warrantyExpiry"),f.warrantyExpiresOn]]}/>
    <p className={styles.caption}>{t("asset.absentFields",{absent:T.absent})}</p>
+   <p className={styles.caption}>{T.supplierNote}</p>
   </Section>
   <Section id="m23d-evidence" title={t("asset.commissioningEvidence")}>
    <Dl rows={[[t("asset.independentInspectionReference"),f.inspectionRef]]}/>
@@ -214,8 +217,11 @@ export function AssetCommissioning({item,steps,call,onChanged}:Omit<Props,"scree
   <AssetHistory assetId={item.id} call={call} tick={item.version}/>
   <Section id="m23d-decision" title={t("asset.recordCommissioningDecision")}>
    <Decision item={item} steps={steps} action="COMMISSION" label={t("asset.commissionAsset")} call={call} onChanged={onChanged}
-    specs={[{key:"serial",label:t("asset.serial")},{key:"locationRef",label:t("asset.location")},{key:"inspectionRef",label:t("asset.inspectionReference")}]}
-    defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||"")}}/>
+    specs={[{key:"serial",label:t("asset.serial")},{key:"locationRef",label:t("asset.location")},{key:"inspectionRef",label:t("asset.inspectionReference")},
+     {key:"supplierName",label:t("asset.supplierOptional"),optional:true},
+     {key:"installedOn",label:t("asset.installationDateOptional"),optional:true},
+     {key:"warrantyExpiresOn",label:t("asset.warrantyExpiryOptional"),optional:true}]}
+    defaults={{serial:String(f.serial||""),locationRef:String(f.locationRef||""),inspectionRef:String(f.inspectionRef||""),supplierName:String(f.supplierName||""),installedOn:String(f.installedOn||""),warrantyExpiresOn:String(f.warrantyExpiresOn||"")}}/>
    <Decision item={item} steps={steps} action="ACTIVATE" label={t("asset.activateAsset")} specs={[]} call={call} onChanged={onChanged}/>
   </Section>
  </section>;
@@ -239,7 +245,7 @@ export function MaintenanceExecution({item,steps,call,onChanged}:Omit<Props,"scr
  return <section className={styles.opsPanel} aria-labelledby="m23-s04-h">
   <h3 id="m23-s04-h">{t("asset.maintenanceExecution")}</h3>
   <Section id="m23x-order" title={t("asset.workOrder")}>
-   <Dl rows={[[t("asset.status"),codeLabel(t,item.status)],[t("asset.asset"),f.assetRef],[t("asset.technician"),f.technicianRef],
+   <Dl rows={[[t("asset.status"),codeLabel(t,item.status)],[t("asset.asset"),f.assetRef],[t("asset.technician"),f.technicianRef],[t("asset.severity"),f.severity],
     [t("asset.due"),stamp(f.dueAt)],[t("asset.findingsAndWork"),f.description]]}/>
   </Section>
   <Section id="m23x-parts" title={t("asset.partsUsed")}>

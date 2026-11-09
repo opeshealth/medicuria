@@ -42,7 +42,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("requestedByRef","Requester reference"),D("adjustmentReason","Count adjustment reason"),D("description","Details")]},
  M23:{recordTypes:["ASSET","WORK_ORDER","FACILITY_REQUEST"],fields:[
   D("title","Asset / work order","text",true),D("serial","Serial number"),D("manufacturer","Manufacturer"),
-  D("model","Equipment model"),D("serviceRef","Service identifier"),D("locationRef","Facility location"),
+  D("model","Equipment model"),D("severity","Work order severity (LOW, MEDIUM, HIGH, CRITICAL)"),D("supplierName","Supplier"),D("installedOn","Installation date (YYYY-MM-DD)"),D("warrantyExpiresOn","Warranty expiry (YYYY-MM-DD)"),D("serviceRef","Service identifier"),D("locationRef","Facility location"),
   D("safetyClass","Biomedical safety class"),D("assetRef","Asset UUID"),D("technicianRef","Assigned technician (workforce member UUID on shift)"),
   D("workOrderRef","Work order reference"),D("inspectionRef","Independent inspection"),D("conditionCode","Condition"),
   D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes"),

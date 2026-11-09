@@ -832,7 +832,23 @@ const panelsEn = {
  "code.MANUFACTURER_BULLETIN": "MANUFACTURER BULLETIN",
  "code.PICKUP": "PICKUP",
  "code.DEPARTED": "DEPARTED",
- "code.POSITION": "POSITION"
+ "code.POSITION": "POSITION",
+ "wbf.M23.severity": "Work order severity (LOW, MEDIUM, HIGH, CRITICAL)",
+ "wbf.M23.supplierName": "Supplier",
+ "wbf.M23.installedOn": "Installation date (YYYY-MM-DD)",
+ "wbf.M23.warrantyExpiresOn": "Warranty expiry (YYYY-MM-DD)",
+ "asset.supplierNote": "Supplier, warranty and installation date are optional administrative records entered by staff; an empty value means not recorded",
+ "asset.severity": "Severity",
+ "asset.supplier": "Supplier",
+ "asset.installationDate": "Installation date",
+ "asset.warrantyExpiry": "Warranty expiry",
+ "asset.supplierOptional": "Supplier (optional)",
+ "asset.installationDateOptional": "Installation date, YYYY-MM-DD (optional)",
+ "asset.warrantyExpiryOptional": "Warranty expiry, YYYY-MM-DD (optional)",
+ "stores.classificationReviewQueue": "Classification review queue",
+ "stores.classificationReviewNote": "Read-only. Lists items with no declared class and items whose name looks clinical. It decides nothing; a reviewer owns the stock class.",
+ "stores.classificationReviewLoaded": "Classification review queue loaded.",
+ "stores.loadReviewQueue": "Load review queue"
 } as const;
 const panelsFr: Record<keyof typeof panelsEn, string> = {
  "common.yes": "oui",
@@ -1637,7 +1653,23 @@ const panelsFr: Record<keyof typeof panelsEn, string> = {
  "code.MANUFACTURER_BULLETIN": "Bulletin du fabricant",
  "code.PICKUP": "Prise en charge",
  "code.DEPARTED": "Départ",
- "code.POSITION": "Position"
+ "code.POSITION": "Position",
+ "wbf.M23.severity": "Gravité de l'ordre de travail (LOW, MEDIUM, HIGH, CRITICAL)",
+ "wbf.M23.supplierName": "Fournisseur",
+ "wbf.M23.installedOn": "Date d'installation (AAAA-MM-JJ)",
+ "wbf.M23.warrantyExpiresOn": "Fin de garantie (AAAA-MM-JJ)",
+ "asset.supplierNote": "Le fournisseur, la garantie et la date d'installation sont des enregistrements administratifs facultatifs saisis par le personnel ; une valeur vide signifie non consigné",
+ "asset.severity": "Gravité",
+ "asset.supplier": "Fournisseur",
+ "asset.installationDate": "Date d'installation",
+ "asset.warrantyExpiry": "Fin de garantie",
+ "asset.supplierOptional": "Fournisseur (facultatif)",
+ "asset.installationDateOptional": "Date d'installation, AAAA-MM-JJ (facultatif)",
+ "asset.warrantyExpiryOptional": "Fin de garantie, AAAA-MM-JJ (facultatif)",
+ "stores.classificationReviewQueue": "File de revue de classification",
+ "stores.classificationReviewNote": "Lecture seule : aucune décision n'est prise. Liste les articles sans classe déclarée et ceux dont le nom semble clinique ; un réviseur est responsable de la classe de stock.",
+ "stores.classificationReviewLoaded": "File de revue de classification chargée.",
+ "stores.loadReviewQueue": "Charger la file de revue"
 };
 // ===== generated panel strings end =====
 export const en = {...baseEn, ...panelsEn} as const;

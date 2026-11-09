@@ -9092,6 +9092,182 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "wbf.M23.severity",
+   "en": "Work order severity (LOW, MEDIUM, HIGH, CRITICAL)",
+   "fr": "Gravité de l'ordre de travail (LOW, MEDIUM, HIGH, CRITICAL)",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M23.supplierName",
+   "en": "Supplier",
+   "fr": "Fournisseur",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M23.installedOn",
+   "en": "Installation date (YYYY-MM-DD)",
+   "fr": "Date d'installation (AAAA-MM-JJ)",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M23.warrantyExpiresOn",
+   "en": "Warranty expiry (YYYY-MM-DD)",
+   "fr": "Fin de garantie (AAAA-MM-JJ)",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.supplierNote",
+   "en": "Supplier, warranty and installation date are optional administrative records entered by staff; an empty value means not recorded",
+   "fr": "Le fournisseur, la garantie et la date d'installation sont des enregistrements administratifs facultatifs saisis par le personnel ; une valeur vide signifie non consigné",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.severity",
+   "en": "Severity",
+   "fr": "Gravité",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.supplier",
+   "en": "Supplier",
+   "fr": "Fournisseur",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.installationDate",
+   "en": "Installation date",
+   "fr": "Date d'installation",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.warrantyExpiry",
+   "en": "Warranty expiry",
+   "fr": "Fin de garantie",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.supplierOptional",
+   "en": "Supplier (optional)",
+   "fr": "Fournisseur (facultatif)",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.installationDateOptional",
+   "en": "Installation date, YYYY-MM-DD (optional)",
+   "fr": "Date d'installation, AAAA-MM-JJ (facultatif)",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "asset.warrantyExpiryOptional",
+   "en": "Warranty expiry, YYYY-MM-DD (optional)",
+   "fr": "Fin de garantie, AAAA-MM-JJ (facultatif)",
+   "source": [
+    "apps/web/components/maintenance/AssetDetailScreens.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.classificationReviewQueue",
+   "en": "Classification review queue",
+   "fr": "File de revue de classification",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.classificationReviewNote",
+   "en": "Read-only. Lists items with no declared class and items whose name looks clinical. It decides nothing; a reviewer owns the stock class.",
+   "fr": "Lecture seule : aucune décision n'est prise. Liste les articles sans classe déclarée et ceux dont le nom semble clinique ; un réviseur est responsable de la classe de stock.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.classificationReviewLoaded",
+   "en": "Classification review queue loaded.",
+   "fr": "File de revue de classification chargée.",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "stores.loadReviewQueue",
+   "en": "Load review queue",
+   "fr": "Charger la file de revue",
+   "source": [
+    "apps/web/components/StoresControlPanel.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }
