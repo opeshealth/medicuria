@@ -1,0 +1,57 @@
+/**
+ * One staff session, one token per service (RFC 8693 token exchange).
+ *
+ * The browser holds only the session access token, whose audience is the web client and which no service accepts. Before calling a service the BFF exchanges it at
+ * the issuer for a token whose audience is that service. The issuer decides the claims, so each service keeps its own strict validator and audience.
+ * There is no fallback: if the exchange is not configured or the issuer refuses, the request is refused and the session token is never forwarded.
+ * Exchanged tokens stay in memory here, keyed by a digest of the session token, and never reach the browser.
+ */
+import {createHash} from "node:crypto";
+
+export const AUDIENCE_ENV=Object.freeze({
+ audit:"SYNQORIA_AUDIT_OIDC_AUDIENCE",clinical:"SYNQORIA_CLINICAL_OIDC_AUDIENCE",content:"SYNQORIA_CONTENT_OIDC_AUDIENCE",fleet:"SYNQORIA_FLEET_OIDC_AUDIENCE",
+ hr:"SYNQORIA_HR_OIDC_AUDIENCE",integrations:"SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE",nutrition:"SYNQORIA_NUTRITION_OIDC_AUDIENCE",offline:"SYNQORIA_OFFLINE_OIDC_AUDIENCE",
+ operations:"SYNQORIA_OPS_OIDC_AUDIENCE",portal:"SYNQORIA_PORTAL_OIDC_AUDIENCE",privacy:"SYNQORIA_PRIVACY_OIDC_AUDIENCE",referrals:"SYNQORIA_REFERRAL_OIDC_AUDIENCE",
+ reliability:"SYNQORIA_RELIABILITY_OIDC_AUDIENCE",scheduling:"SYNQORIA_SCHEDULING_OIDC_AUDIENCE"
+});
+const GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:params:oauth:token-type:access_token";
+const bearerShape=/^[A-Za-z0-9_.~-]{16,8192}$/;
+const audienceShape=/^[A-Za-z0-9_.:/-]{3,180}$/;
+const denied=(status,error)=>Object.freeze({ok:false,status,error});
+
+export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){
+ const cache=new Map();
+ const remember=(key,token,expiresAt)=>{
+  for(const [k,v] of cache)if(v.expiresAt<=now())cache.delete(k);
+  while(cache.size>=maxEntries)cache.delete(cache.keys().next().value);
+  cache.set(key,{token,expiresAt});
+ };
+ return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint}){
+  if(typeof subjectToken!=="string"||!bearerShape.test(subjectToken))return denied(401,"identity_denied");
+  const envName=AUDIENCE_ENV[service],audience=envName?audiences[envName]:undefined;
+  if(typeof audience!=="string"||!audienceShape.test(audience)||typeof clientId!=="string"||!clientId||
+     typeof clientSecret!=="string"||clientSecret.length<16||typeof tokenEndpoint!=="string")return denied(503,"service_token_not_configured");
+  const key=createHash("sha256").update(subjectToken).update("\0").update(audience).digest("base64url");
+  const cached=cache.get(key);
+  if(cached&&cached.expiresAt>now())return Object.freeze({ok:true,token:cached.token});
+  cache.delete(key);
+  let response;
+  try{
+   response=await fetcher(tokenEndpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},
+    body:new URLSearchParams({grant_type:GRANT,subject_token:subjectToken,subject_token_type:ACCESS,requested_token_type:ACCESS,audience,client_id:clientId,client_secret:clientSecret}).toString(),
+    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
+  }catch{return denied(503,"service_token_unavailable");}
+  let body;
+  try{body=await response.json();}catch{return denied(503,"service_token_unavailable");}
+  if(response.status===400||response.status===401||response.status===403){
+   if(body?.error==="invalid_target")return denied(403,"service_access_denied");
+   if(body?.error==="invalid_grant"||body?.error==="invalid_token")return denied(401,"identity_denied");
+   return denied(503,"service_token_unavailable");
+  }
+  const lifetime=Number(body?.expires_in);
+  if(response.status!==200||body?.issued_token_type!==ACCESS||typeof body.token_type!=="string"||body.token_type.toLowerCase()!=="bearer"||
+     typeof body.access_token!=="string"||!bearerShape.test(body.access_token)||!Number.isFinite(lifetime)||lifetime<30)return denied(503,"service_token_unavailable");
+  remember(key,body.access_token,now()+Math.min(lifetime-20,840)*1000);
+  return Object.freeze({ok:true,token:body.access_token});
+ };
+}
