@@ -39,6 +39,26 @@ public final class PrintApi {
   Body b=Body.of(body,"accountId","locale","from","until");
   return print.printStatement(cmd(jwt,k),b.uuid("accountId"),b.text("locale",2),b.optInstant("from"),b.optInstant("until"));
  }
+ @PostMapping("/shifts/{id}") public Map<String,Object> shift(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printShift(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/charge-requests") public Map<String,Object> chargeRequest(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"accountId","locale");
+  return print.printChargeRequest(cmd(jwt,k),b.uuid("accountId"),b.text("locale",2));
+ }
+ @PostMapping("/advance-acknowledgments/{paymentId}") public Map<String,Object> advance(@PathVariable String paymentId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printAdvanceAcknowledgment(cmd(jwt,k),id(paymentId),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/credit-notes/{refundId}") public Map<String,Object> creditNote(@PathVariable String refundId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printCreditNote(cmd(jwt,k),id(refundId),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/cash-authorizations/{refundId}") public Map<String,Object> cashAuthorization(@PathVariable String refundId,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  return print.printCashAuthorization(cmd(jwt,k),id(refundId),Body.of(body,"locale").text("locale",2));
+ }
+ @PostMapping("/daily-reports") public Map<String,Object> dailyReport(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){
+  Body b=Body.of(body,"locale","from","until");
+  return print.printDailyReport(cmd(jwt,k),b.optInstant("from"),b.optInstant("until"),b.text("locale",2));
+ }
  @GetMapping("/documents") public List<Map<String,Object>> documents(@RequestParam(required=false) String sourceType,@RequestParam(required=false) String sourceId,@AuthenticationPrincipal Jwt jwt){
   return print.documents(actor(jwt),sourceType,sourceId==null?null:id(sourceId));
  }

@@ -5,6 +5,7 @@ BillingLedgerAdapterPgTest
 BillingPgTest
 BillingPrintPgTest
 BillingPrintRelayApiPgTest
+BillingPrintRemainingPgTest
 BillingRelayPgTest
 BloodApiPgTest
 EvidenceIssuancePgTest

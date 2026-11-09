@@ -86,6 +86,32 @@ final class BillingPrintRelayApiPgTest {
   mvc.perform(get(P+"/documents").param("sourceType","INVOICE").param("sourceId",inv.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
  }
 
+ @Test void remainingPrintablesEnforceGrantsIdempotencyAndFailClosedOverHttp()throws Exception{
+  ready();var f=host.new Fx(false).configured();var mvc=mvc();
+  UUID printer=member(f,"m19:print","m19:read"),reader=member(f,"m19:read");
+  UUID unknown=UUID.randomUUID();
+  String from=Instant.now().minusSeconds(3600).toString(),until=Instant.now().plusSeconds(3600).toString();
+  String[][] byId={{"/shifts/"+unknown,"{\"locale\":\"en\"}"},{"/advance-acknowledgments/"+unknown,"{\"locale\":\"en\"}"},
+   {"/credit-notes/"+unknown,"{\"locale\":\"en\"}"},{"/cash-authorizations/"+unknown,"{\"locale\":\"en\"}"},
+   {"/charge-requests","{\"accountId\":\""+unknown+"\",\"locale\":\"en\"}"}};
+  as(f,reader,"m19:read");
+  for(String[] r:byId)mvc.perform(post(P+r[0]).contentType(JSON).header("Idempotency-Key",key()).content(r[1])).andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("capability_denied"));
+  mvc.perform(post(P+"/daily-reports").contentType(JSON).header("Idempotency-Key",key()).content("{\"locale\":\"en\",\"from\":\""+from+"\",\"until\":\""+until+"\"}")).andExpect(status().isForbidden());
+  as(f,printer,"m19:print","m19:read");
+  for(String[] r:byId){
+   mvc.perform(post(P+r[0]).contentType(JSON).content(r[1])).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("idempotency_key_required"));
+   mvc.perform(post(P+r[0]).contentType(JSON).header("Idempotency-Key",key()).content(r[1])).andExpect(status().isNotFound());
+  }
+  mvc.perform(post(P+"/shifts/not-a-uuid").contentType(JSON).header("Idempotency-Key",key()).content("{\"locale\":\"en\"}")).andExpect(status().isBadRequest());
+  mvc.perform(post(P+"/daily-reports").contentType(JSON).header("Idempotency-Key",key()).content("{\"locale\":\"en\",\"from\":\""+until+"\",\"until\":\""+from+"\"}"))
+   .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_period"));
+  mvc.perform(post(P+"/daily-reports").contentType(JSON).header("Idempotency-Key",key()).content("{\"locale\":\"en\",\"from\":\""+from+"\",\"until\":\""+until+"\"}"))
+   .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.error").value("print_template_not_configured:DOC-M19-09:en"));
+  mvc.perform(post(P+"/daily-reports").contentType(JSON).header("Idempotency-Key",key()).content("{\"locale\":\"en\",\"from\":\""+from+"\",\"until\":\""+until+"\",\"x\":1}"))
+   .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("unknown_field"));
+  org.junit.jupiter.api.Assertions.assertEquals(0,f.count("m19_print_documents"));
+ }
+
  @Test void relayAdministrationEnforcesGrantsAndMakerChecker()throws Exception{
   ready();var f=host.new Fx(false).configured();var mvc=mvc();
   UUID maker=member(f,"m19:config","m19:read"),checker=member(f,"m19:config_approve","m19:read"),ops=member(f,"m19:relay_admin","m19:read"),reader=member(f,"m19:read");

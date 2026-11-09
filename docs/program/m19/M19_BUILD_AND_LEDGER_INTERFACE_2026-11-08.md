@@ -5,7 +5,7 @@
 Builds on `docs/program/recovery/M19_SOURCE_RECOVERY_2026-11-08.md` (no prior M19 source existed). Spec: Architecture v2.1 line 336 (lifecycle `calculated -> posted -> invoiced -> settled`, refund/reversal/dispute branches, balanced ledger), H03 (idempotent payment, response-loss and crash-position proof), UI/UX Master v1.1 lines 784-798 and W07.
 
 ## Where it lives
-* Service: `services/operations-core`, package `org.synqoria.operations.billing` (own package; no shared operations class was edited). Migrations `V120`-`V123` (24 `m19_*` tables, all FORCE RLS, runtime role has no ownership and no `BYPASSRLS`).
+* Service: `services/operations-core`, package `org.synqoria.operations.billing` (own package; no shared operations class was edited). Migrations `V120`-`V123` (24 `m19_*` tables at that point; the module now has 30 `m19_*` tables after `V124` print templates/documents (+2) and `V125` outbox relay (+4), counted by `CREATE TABLE` per migration and on a freshly migrated database; V126-V129 add none; all FORCE RLS, runtime role has no ownership and no `BYPASSRLS`).
 * HTTP: `/api/v1/operations/M19/billing/**`. Every POST needs `Idempotency-Key` (UUID). Admission is the same revocable, shift-bounded workforce grant model as the other operations modules, restricted to `m19:*` grants (`BillingAdmission`). No identity provider or patient-identity contract is invented: `patientRef` / `encounterRef` are opaque UUIDs supplied by the verified caller.
 * Web: `apps/web/components/m19`, `apps/web/lib/m19`, own proxy `apps/web/app/api/m19/proxy/[...segments]`, page `/workforce/revenue/billing` (screens M19-S01..S07 as tabs plus Setup). EN/FR, loading/empty/error/forbidden/not-configured states, native `<dialog>` confirmations for dangerous actions.
 

@@ -2,7 +2,7 @@
 
 **Built at the product owner's direction. Source for this module was unknown (Issue #71). DO NOT MERGE until the independent Issue #71 reviewer has authorized it. Not claimed complete.** Stacks on PR #290 (`work/claude3-m19-build-2026-11-08`); extends `M19_BUILD_AND_LEDGER_INTERFACE_2026-11-08.md`.
 
-Migrations `V124`-`V126` (V127-V129 unused). Service: `services/operations-core`, package `org.synqoria.operations.billing`.
+Migrations `V124`-`V126` (V127-V129 were later used by the remaining-printables follow-up, see `M19_REMAINING_PRINTABLES_2026-11-08.md`). Service: `services/operations-core`, package `org.synqoria.operations.billing`.
 
 ## 1. Printable documents (V124, `BillingPrintService`, `PrintApi`)
 | Code | Document | Source | Grant |
@@ -11,7 +11,7 @@ Migrations `V124`-`V126` (V127-V129 unused). Service: `services/operations-core`
 | P11 | Payment receipt | CONFIRMED payment with its receipt | `m19:print` |
 | DOC-M19-07 | Account statement (optional period) | account | `m19:print` |
 
-DOC-M19-03, -04, -05, -06, -08, -09 are NOT built (shift reconciliation, charge request, advance receipt, refund/credit note, cash authorization, daily cashier report).
+DOC-M19-03, -04, -05, -06, -08, -09 were NOT built in this PR; they are built in the follow-up `M19_REMAINING_PRINTABLES_2026-11-08.md`.
 
 * Template TEXT (issuer legal name, tax identifier, address, series label, footer, legal notice) is maker-checker configuration (`m19:config` creates, a different `m19:config_approve` actor activates, ACTIVE rows are frozen by trigger, one ACTIVE per code and language). It ships EMPTY. With no ACTIVE template generation fails closed: HTTP 422 `print_template_not_configured:<code>:<locale>`. No legal or tax wording exists anywhere in code or migrations; tax is shown only as the code, basis-point rate and amounts already stored on the lines.
 * Structural labels (the catalog section/field names) exist in EN and FR. `locale` is mandatory (`en`|`fr`); each language needs its own approved template.
