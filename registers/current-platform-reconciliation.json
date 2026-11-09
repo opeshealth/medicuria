@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T05:23:38+00:00",
-  "mainShaInspected": "7173e07f6f31c7b1d16e41e6da70fcdc6f4a1450",
+  "generatedAtUtc": "2026-11-09T05:28:29+00:00",
+  "mainShaInspected": "375d4026dd52adec3a0c27f02134e2d1c3092130",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 17
   },
   "activeWork": {
     "claude": {
@@ -359,14 +359,6 @@
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
       "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 397,
-      "title": "feat(web): clinical session resolver, encounter provisioning route, synthetic journey",
-      "head": "048783e2efb98daad63ac90f1aef0a703a67cf10",
-      "branch": "work/synthetic-journey-clinical-cell-2026-11-09",
       "base": "main",
       "draft": false
     }
