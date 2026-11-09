@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T08:09:02+00:00",
-  "mainShaInspected": "7feac0cfc7733bf0ee50bfa17169e29bb0a47a0a",
+  "generatedAtUtc": "2026-11-09T08:17:54+00:00",
+  "mainShaInspected": "dbe753ebd4a509db290ff496372a9c19fba4a4c8",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -333,7 +333,7 @@
     {
       "number": 376,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
-      "head": "313254cc40eafd5e62bb2478c474affed537fb28",
+      "head": "0ab65eea6c08144716f31c693c5665eecbc56e2f",
       "branch": "gated/m13-pharmacy",
       "base": "main",
       "draft": false
