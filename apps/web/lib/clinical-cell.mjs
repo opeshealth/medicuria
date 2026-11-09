@@ -7,6 +7,7 @@ import {authorizePatientDisclosure} from "./patient-disclosure-authorization.mjs
 import {authorizeAuditedPatientDisclosure} from "./audited-patient-disclosure.mjs";
 import {requireClinicalRequestProvenance} from "./clinical-request-provenance.mjs";
 import {requireClinicalCellAffinity} from "./clinical-cell-affinity.mjs";
+import {createExchangedSessionResolver,exchangeSessionConfigured} from "./staff-session-resolver.mjs";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const triageStages=new Set(["ARRIVED","WAITING","CALLED","ASSESSING","ASSESSED","PRIORITIZED","ASSIGNED","HANDED_OVER","CLOSED"]);
@@ -25,13 +26,13 @@ export function configuredCellOrigin(env=process.env){
   return u.origin;
  }catch{return null;}
 }
-export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[]}={}){
+export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=null,maxBytes=8192,requireNoStore=process.env.SYNQORIA_REQUIRE_UPSTREAM_NO_STORE==="1",acceptStatus=[200],acceptStatuses=acceptStatus,passthroughStatuses=[],noContentType=false}={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),7000);
  try{
   const headers={Accept:"application/json"};
   if(bearer)headers.Authorization="Bearer "+bearer;
-  if(method==="POST")headers["Content-Type"]="application/json";
+  if(method==="POST"&&!noContentType)headers["Content-Type"]="application/json";
   const r=await fetcher(origin+path,{method,headers,...(body===null?{}:{body:JSON.stringify(body)}),cache:"no-store",credentials:"omit",redirect:"error",signal:controller.signal});
   if(r.redirected===true||(r.url&&new URL(r.url).origin!==origin))return {status:503};
   if(requireNoStore&&!r.headers.get("cache-control")?.toLowerCase().includes("no-store"))return {status:503};
@@ -75,6 +76,12 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
   catch{return {error:reject(403,"request_provenance_denied")};}
  }
  const opaqueRequired=env?.SYNQORIA_REQUIRE_OPAQUE_STAFF_SESSION==="1";
+ // Staff session cookie resolved through per-service token exchange. Only when the opaque session is not mandated and a real cell origin is configured.
+ if(sessionResolver===null&&!opaqueRequired&&exchangeSessionConfigured(env)){
+  const cellOrigin=configuredCellOrigin(env);
+  if(!cellOrigin)return {error:reject(503,"cell_not_integrated")};
+  sessionResolver=createExchangedSessionResolver({env,origin:cellOrigin,fetcher});
+ }
  if(opaqueRequired&&typeof sessionResolver!=="function")
   return {error:reject(503,"opaque_session_not_integrated")};
  let staff;
