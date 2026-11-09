@@ -19,7 +19,7 @@ import org.synqoria.operations.domain.WorkflowViolation;
 @RestControllerAdvice(assignableTypes=M36Api.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class M36Errors {
- private static final Set<String> CONFLICT=Set.of("stale_version","idempotency_collision","decision_already_made",
+ private static final Set<String> CONFLICT=Set.of("stale_version","idempotency_collision","raw_digest_conflict","decision_already_made",
   "invalid_state_transition","model_not_approved","approved_mapping_required","device_not_active","association_overlap",
   "open_association_must_end_first","location_required","reason_required","reading_reason_not_releasable",
   "verified_association_required","device_retired","maker_checker_denied","reviewer_must_be_independent");
