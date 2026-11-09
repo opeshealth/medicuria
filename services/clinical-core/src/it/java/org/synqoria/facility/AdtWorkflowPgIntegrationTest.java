@@ -63,7 +63,7 @@ final class AdtWorkflowPgIntegrationTest {
  private BedOccupancyJdbc guarded(TrustedAccessContext a,EncounterAdmissionGateway g,Instant clockAt){
   return new BedOccupancyJdbc(scoped(a),new GatedPlacementGuard(g,Clock.fixed(clockAt,ZoneOffset.UTC)));
  }
- private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g);}
+ private AdtWorkflowJdbc adt(TrustedAccessContext a,EncounterAdmissionGateway g){return new AdtWorkflowJdbc(scoped(a),g,GatedPlacementGuard.PatientGate.NONE);}
 
  @Test void guardedPlacementNeedsPrivilegeConsentAndTheApprovedAdmissionWithTheProposedBed()throws Exception{
   ready();fixtures();var mgr=who(MANAGER);var nurse=who(NURSE);var w=ward(mgr);UUID p=patient(nurse),enc=UUID.randomUUID();
