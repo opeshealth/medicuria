@@ -10,6 +10,9 @@
     "M38-S04",
     "M38-S05"
   ],
+  "implementationProgress": [
+    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): live and proxy rigs apply every migration and enroll devices through an independent person."
+  ],
   "coverageComplete": false,
   "coverageReview": null,
   "engineeringAccepted": false,
