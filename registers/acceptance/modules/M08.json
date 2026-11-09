@@ -596,5 +596,8 @@
     "sourceMappedItems": 32,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 GATED BUILD (Issue #71, owner instruction to build dark): M08 clinical-core V060-V063 and R060-R063 (FHIR R4 MedicationRequest shaped order store with append-only versions, safety assessments that record safetyRevision, input versions, missing and stale inputs and the rule package hash, independent double-check, reconciliation, one-use release ticket and durable release decision), consuming the shared PatientSafetyState (lock, lockAndRead, advance). HTTP adapter, OpenAPI contract with parity tests, BFF and screens M08-S01..S07 (EN/FR). Disabled by default: every route answers 503 module_not_authorized unless SYNQORIA_M08_ENABLED=true and SYNQORIA_M08_AUTHORIZATION_REF are both set. No drug, dose, interaction, rule, lifetime or reason vocabulary is supplied; rule packages and the release policy ship empty and refuse, and the shipped M30 and rule-engine ports refuse. All requirement statuses stay unverified pending independent Issue #71 review; the gap and evidence document is docs/program/mega600/M08_ISSUE338_GAP_AND_EVIDENCE_2026-11-09.md."
+  ]
 }
