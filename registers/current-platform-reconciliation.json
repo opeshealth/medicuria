@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T06:19:57+00:00",
-  "mainShaInspected": "306bd80d01158c318d56384b63a8803348e95a2d",
+  "generatedAtUtc": "2026-11-09T08:05:27+00:00",
+  "mainShaInspected": "403d9154de0b2c1db91e8e45f7a56fec23c5a01b",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 31,
-    "modulesWithoutPathSignals": 9,
+    "modulesWithPathSignals": 32,
+    "modulesWithoutPathSignals": 8,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 17
+    "openPrs": 16
   },
   "activeWork": {
     "claude": {
@@ -353,14 +353,6 @@
       "branch": "gated/m09-administration",
       "base": "main",
       "draft": false
-    },
-    {
-      "number": 380,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "9f1c2b178d2723c1e92bae26a446fd87c3528bad",
-      "branch": "gated/m08-medication",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
@@ -492,9 +484,20 @@
     },
     {
       "id": "M08",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V060__m08_medication_governance.sql",
+        "services/clinical-core/db/migration/V061__m08_medication_orders.sql",
+        "services/clinical-core/db/migration/V062__m08_medication_reconciliation.sql",
+        "services/clinical-core/db/migration/V063__m08_medication_release.sql",
+        "services/clinical-core/db/migration/V064__m08_medication_order_doses.sql",
+        "services/clinical-core/db/runtime-authority/R060__m08_medication_governance_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R061__m08_medication_orders_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R062__m08_medication_reconciliation_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R063__m08_medication_release_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R064__m08_medication_order_doses_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
