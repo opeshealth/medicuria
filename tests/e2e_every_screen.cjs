@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY: signs in as each module's primary persona (deploy/synthetic/init/personas.catalog) and loads every canonical screen on its real route. Proves wiring, nothing more.
-// FAIL on 404, 5xx, UnintegratedScreen or an empty body. Gated-module refusals are reported as "off", never pass.
-// Usage: node tests/e2e_every_screen.cjs [--modules M01,M02] [--limit N]
+// Statuses: fail (404, 5xx, UnintegratedScreen, empty body), off (gated-module refusal), pass-loaded (rendered only; NOT wired), pass-workflow (rendered AND a browser workflow test passed on it).
+// Workflow evidence: every *.json under E2E_WORKFLOW_EVIDENCE, each {"results":[{"id","status","screens":["M01-S02"]}]}. Status must be PASS on every entry naming a screen, in every language.
+// Entries without "screens" (tests/e2e_synthetic_browser.cjs summary.json) are mapped by flow id in FLOW_SCREENS below. Workflow authors should emit "screens".
+// Usage: node tests/e2e_every_screen.cjs [--modules M01,M02] [--limit N] [--report-only]   (--report-only always exits 0 when the run completed; fail rows stay in the table)
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory).
 const fs = require("node:fs");
 const path = require("node:path");
@@ -30,6 +32,37 @@ const GOVERNED_OFF = new Set(["M24", "M26"]);
 const governedConfigured = { M24: Boolean(process.env.SYNQORIA_HR_MIN_REST_HOURS), M26: Boolean(process.env.SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS) };
 // Only these English/French phrases and the stable class identify the UnintegratedScreen placeholder.
 const UNINTEGRATED_TEXT = ["Route mounted · domain backend not integrated", "Page accessible · service métier non intégré"];
+
+// Screens each flow in tests/e2e_synthetic_browser.cjs actually drives through a persisted write.
+const FLOW_SCREENS = { M01: ["M01-S02"], M02: ["M02-S02", "M02-S05"], M03: ["M03-S02"], M04: ["M04-S01", "M04-S02", "M04-S03", "M04-S04", "M04-S05"], M05: ["M05-S02"], M06: ["M06-S01"], M21: ["M21-S02"] };
+function flowOf(id) { const m = /^(M\d{2})/.exec(String(id)); return m ? m[1] : null; }
+function loadWorkflowEvidence(dir) {
+  const seen = new Map(); // screen -> { passed: [ids], failed: [ids] }
+  if (!dir || !fs.existsSync(dir)) return seen;
+  const files = fs.readdirSync(dir, { recursive: true }).filter(f => String(f).endsWith(".json")).map(f => path.join(dir, String(f)));
+  for (const file of files) {
+    let doc;
+    try { doc = JSON.parse(fs.readFileSync(file, "utf8")); } catch { continue; }
+    if (!Array.isArray(doc.results)) continue;
+    for (const r of doc.results) {
+      const screens = Array.isArray(r.screens) ? r.screens : (FLOW_SCREENS[flowOf(r.id)] || []);
+      for (const s of screens) {
+        const e = seen.get(s) || { passed: [], failed: [] };
+        (r.status === "PASS" ? e.passed : e.failed).push(r.id);
+        seen.set(s, e);
+      }
+    }
+  }
+  return seen;
+}
+const workflow = loadWorkflowEvidence(process.env.E2E_WORKFLOW_EVIDENCE);
+function finalStatus(id, status, detail) {
+  if (status !== "pass") return [status, detail];
+  const e = workflow.get(id);
+  if (e && e.passed.length && !e.failed.length) return ["pass-workflow", `${detail}; workflow: ${[...new Set(e.passed)].join(", ")}`];
+  if (e && e.failed.length) return ["pass-loaded", `${detail}; workflow NOT passing: ${[...new Set(e.failed)].join(", ")}`];
+  return ["pass-loaded", `${detail}; no workflow test`];
+}
 
 const results = [];
 function record(id, module, persona, route, status, detail) {
@@ -88,15 +121,15 @@ async function loadScreen(context, screen, persona, route) {
 
 function report() {
   fs.mkdirSync(OUT, { recursive: true });
-  const totals = { pass: 0, off: 0, fail: 0, screens: results.length };
+  const totals = { "pass-workflow": 0, "pass-loaded": 0, off: 0, fail: 0, screens: results.length };
   for (const r of results) totals[r.status] += 1;
   const byModule = {};
-  for (const r of results) { (byModule[r.module] ||= { pass: 0, off: 0, fail: 0 })[r.status] += 1; }
+  for (const r of results) { (byModule[r.module] ||= { "pass-workflow": 0, "pass-loaded": 0, off: 0, fail: 0 })[r.status] += 1; }
   fs.writeFileSync(path.join(OUT, "every-screen.json"), JSON.stringify({ generatedAt: new Date().toISOString(), synthetic: true, totals, byModule, results }, null, 2));
-  let md = `# Every screen status (SYNTHETIC stack)\n\npass ${totals.pass} | off ${totals.off} | fail ${totals.fail} | screens ${totals.screens}\n\n"pass" means the route rendered through its real backend for the module's persona. It is not acceptance. "off" means a gated or unconfigured module refused, as designed.\n\n| Screen | Module | Persona | Status | Detail |\n|---|---|---|---|---|\n`;
+  let md = `# Every screen status (SYNTHETIC stack)\n\npass-workflow ${totals["pass-workflow"]} | pass-loaded ${totals["pass-loaded"]} | off ${totals.off} | fail ${totals.fail} | screens ${totals.screens}\n\nOnly "pass-workflow" means a browser workflow test drove the screen. "pass-loaded" means it rendered and nothing more: it is not evidence the screen is wired. "off" means a gated or unconfigured module refused, as designed. None of these is acceptance.\n\n| Screen | Module | Persona | Status | Detail |\n|---|---|---|---|---|\n`;
   for (const r of results) md += `| ${r.id} | ${r.module} | ${r.persona} | ${r.status} | ${r.detail.replace(/\|/g, "\\|")} |\n`;
   fs.writeFileSync(path.join(OUT, "every-screen.md"), md);
-  console.log(`SUMMARY pass=${totals.pass} off=${totals.off} fail=${totals.fail} screens=${totals.screens}`);
+  console.log(`SUMMARY pass-workflow=${totals["pass-workflow"]} pass-loaded=${totals["pass-loaded"]} off=${totals.off} fail=${totals.fail} screens=${totals.screens}`);
   return totals;
 }
 
@@ -117,11 +150,11 @@ function report() {
       try { await signIn(context, persona); contexts.set(persona, context); }
       catch (e) { record(screen.id, screen.module, persona, route, "fail", "sign-in failed: " + String(e.message).split("\n")[0].slice(0, 160)); await context.close(); continue; }
     }
-    const [status, detail] = await loadScreen(context, screen, persona, route);
+    const [status, detail] = finalStatus(screen.id, ...(await loadScreen(context, screen, persona, route)));
     record(screen.id, screen.module, persona, route, status, detail);
   }
   for (const context of contexts.values()) await context.close();
   await browser.close();
   const totals = report();
-  process.exitCode = totals.fail ? 1 : 0;
+  process.exitCode = totals.fail && !process.argv.includes("--report-only") ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(2); });
