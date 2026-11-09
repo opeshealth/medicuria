@@ -25,6 +25,8 @@ import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbe
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
+import {EncounterWorklist} from "../../../../components/encounters/EncounterWorklist";
+import {AdmissionWorkbench,EncounterStatePanel} from "../../../../components/encounters/EncounterCommands";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {LabWorkbench,type Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
 import {NursingWorkbench,type Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
@@ -116,6 +118,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
+ if(screenId==="M04-S01")return <EncounterWorklist/>;
+ if(screenId==="M04-S03")return <AdmissionWorkbench/>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
@@ -177,6 +181,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><QuarantineQueue/></>;
   if(screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationVerification/><PolicyReview/></>;
   if(screenId==="M06-S05")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationCorrection/></>;
+  if(screenId==="M04-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><EncounterStatePanel/></>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
