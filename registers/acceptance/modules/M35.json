@@ -512,5 +512,8 @@
     "sourceMappedItems": 26,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
-}
+  },
+  "implementationProgress": [
+    "2026-11-09 outbound adapters: HTTP_FHIR_R4 and HL7V2_MLLP implement OutboundAdapter, configured per partner and dark by default; no endpoint, credential or payload source ships. Conformance tests run against local simulators only. Status stays unverified; no partner interoperability or acceptance is claimed."
+  ]
+}
