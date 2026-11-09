@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T04:25:32+00:00",
-  "mainShaInspected": "76ec2fb22d132597892cf00bbdf81f1e720419a9",
+  "generatedAtUtc": "2026-11-09T05:19:05+00:00",
+  "mainShaInspected": "a922609bbddb5e6b680596b6bd763b43f47c2db6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 17
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -360,6 +360,22 @@
       "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
       "base": "main",
+      "draft": false
+    },
+    {
+      "number": 395,
+      "title": "feat(clinical-core): staff read boundary and M32-backed disclosure endpoints",
+      "head": "3838e6d72338416bbbafc08dba3af11f6573bd91",
+      "branch": "work/clinical-core-staff-cell-m32-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 397,
+      "title": "feat(web): clinical session resolver, encounter provisioning route, synthetic journey",
+      "head": "e7bb225cabbb4f12621ea17dee9ddd40473c10d4",
+      "branch": "work/synthetic-journey-clinical-cell-2026-11-09",
+      "base": "work/bff-service-token-exchange-2026-11-09",
       "draft": false
     }
   ],
