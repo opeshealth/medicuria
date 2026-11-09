@@ -22,11 +22,15 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.SSLContext;
 import javax.sql.DataSource;
 import org.synqoria.allergy.AllergyHttpHandler;
+import org.synqoria.doseadministration.DoseAdministrationHttpHandler;
+import org.synqoria.doseadministration.DoseAdministrationPorts;
+import org.synqoria.doseadministration.MedicationDoseOrderAdapter;
 import org.synqoria.facility.*;
 import org.synqoria.http.BearerAdmission;
 import org.synqoria.http.ClinicalResponse;
 import org.synqoria.imaging.*;
 import org.synqoria.longitudinal.*;
+import org.synqoria.medication.MedicationHttpHandler;
 import org.synqoria.nursing.*;
 import org.synqoria.observation.*;
 import org.synqoria.observation.ObservationPorts.*;
@@ -46,7 +50,7 @@ import org.synqoria.triage.*;
  * the encrypted aggregates. It accepts no synthetic stand-in and does not use the test-deployment package.
  *
  * <p>Trust inputs: pinned JWKS OIDC verification, a KMS provider, and the M33 roster. All are required and verified before a port is bound. M32 consent and
- * patient care scope are ports that refuse when unconfigured. M07 and M12 stay mounted behind their own enable flags, which answer 503 module_not_authorized
+ * patient care scope are ports that refuse when unconfigured. M07, M08, M09, M10 and M12 stay mounted behind their own enable flags, which answer 503 module_not_authorized
  * unless both the flag and the written authorization reference are set. This class makes no production, clinical or security acceptance claim.
  *
  * <p>The server speaks plain HTTP on an explicit, non-wildcard address: TLS terminates at the cell edge in front of it.
@@ -243,6 +247,13 @@ public final class ProductionCompositionRoot {
   // M10: no M24 shift-feed fetcher exists, so shift-bound nursing commands are refused (shift_authority_unavailable) even when the gate is open.
   var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),ShiftAuthority.UNAVAILABLE,new NursingModuleGate(env::get),clock);
 
+  // M08: the shipped services refuse (formulary_unavailable, rule_evaluator_unconfigured) until reviewed M30 and rule-engine adapters exist, even when the gate is open.
+  var medicationGate=new ModuleGate("M08",env::get);
+  var medication=new MedicationHttpHandler(bearer,a->()->scoped.open(a),MedicationHttpHandler.refusing(medicationGate),medicationGate,clock);
+
+  // M09 reads doses from M08 through the adapter, so it needs both gates. Bedside verification (M36) and M30 content stay unintegrated: check and administer refuse even with the gates open.
+  var doseAdministration=new DoseAdministrationHttpHandler(bearer,a->()->scoped.open(a),clock,new ModuleGate("M09",env::get),DoseAdministrationPorts.ordersOnly(new MedicationDoseOrderAdapter(medicationGate)));
+
   HttpHandler health=x->{
    String path=x.getRequestURI().getRawPath();
    if(!"GET".equals(x.getRequestMethod())){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"));return;}
@@ -273,6 +284,8 @@ public final class ProductionCompositionRoot {
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
     route("nursing",u->startsWith(u,"/api/v1/clinical/nursing/"),nursing),
+    route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
+    route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
   return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings));
  }

@@ -1,0 +1,10 @@
+export type MedicationVerb="worklist"|"queue"|"patientOrders"|"reconciliations"|"detail"|"draft"|"revise"|"assess"|"check"|"authorize"|"reassess"|"transition"|"prepare"|"decide";
+export interface VerbSpec{method:"GET"|"POST";subject:"none"|"patient"|"order"|"reconciliation";cap:string;path:(id:string)=>string}
+export const VERBS:Readonly<Record<MedicationVerb,VerbSpec>>;
+export const VOCABULARY:Readonly<Record<string,readonly string[]>>;
+export const MAX_BODY:number;
+export function moduleAuthorized(env?:Record<string,string|undefined>):boolean;
+export function parseBody(verb:string,value:unknown):Readonly<Record<string,unknown>>|null;
+export type HandleOptions={env?:Record<string,string|undefined>;fetcher?:typeof fetch};
+export function handleMedicationRequest(request:Request,verb:string,subjectId:string|null,bodyText:string|null,options?:HandleOptions):Promise<Response>;
+export function configuredCellOrigin(env?:Record<string,string|undefined>):string|null;

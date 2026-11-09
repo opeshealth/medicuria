@@ -31,6 +31,8 @@ import {PharmacyWorkbench,type Screen as PharmacyScreen} from "../../../../compo
 import {NursingWorkbench,type Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {ImagingWorkbench,type Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import {AllergyWorkbench,type AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
+import {MedicationWorkbench,type MedicationScreen} from "../../../../components/medication/MedicationWorkbench";
+import {DoseAdministrationWorkbench,type DoseAdministrationScreen} from "../../../../components/dose-administration/DoseAdministrationWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPanel";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
@@ -124,6 +126,10 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M07")return <AllergyWorkbench screen={screenId as AllergyScreen}/>;
+ // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
+ if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
+ // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
+ if(screen.module==="M09")return <DoseAdministrationWorkbench screen={screenId as DoseAdministrationScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;

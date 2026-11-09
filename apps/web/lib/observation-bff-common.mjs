@@ -1,4 +1,5 @@
 /** Shared strict-BFF helpers for the M06 observation command and governance routes (no scope from the browser). */
+import {csrfMatches} from "./clinical-csrf.mjs";
 import {reject} from "./clinical-cell.mjs";
 export async function readBoundedJson(request,max){
  if(!request.body)return null;
@@ -20,6 +21,7 @@ export function mutationPreflight(request,env){
  }catch{return reject(503,"web_origin_not_configured");}
  const o=request.headers.get("origin");
  if(!o||o!==web)return reject(403,"origin_denied");
+ if(!csrfMatches(request))return reject(403,"csrf_denied");
  if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
  return null;
 }

@@ -2,6 +2,7 @@
 import {useCallback,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
+import {csrfHeader} from "../../lib/clinical-bff";
 
 /** M06-S01 Observation capture. Writes only through the strict BFF; the backend decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
@@ -70,7 +71,7 @@ export default function ObservationCapture(){
   for(let i=0;i<steps.length;i++){
    try{
     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-     headers:{"Content-Type":"application/json",Accept:"application/json"},
+     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
      body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
     if(r.status===401){setPhase("login");return;}
     if(r.status===403||r.status===404){setPhase("denied");return;}

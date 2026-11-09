@@ -15,7 +15,7 @@ const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:
 const all=["patient:view","note.write","note.sign"];
 const cmd=(operation="note.write_draft",inputs={noteId,body:"Synthetic text"})=>({commandId:cmdId,expectedRevision:3,operation,inputs});
 function req(body,{caps=all,origin="https://staff.examplehospital.cm",type="application/json"}={}){
- const headers={"Content-Type":type,cookie:STAFF_COOKIE+"="+cookie(caps)};
+ const headers={"Content-Type":type,cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};
  if(origin)headers.origin=origin;
  return new Request("https://staff.examplehospital.cm/api/clinical/longitudinal/"+patient+"/"+encounter+"/commands",{method:"POST",headers,body:typeof body==="string"?body:JSON.stringify(body)});
 }
@@ -66,7 +66,7 @@ test("origin, content type, authentication and capabilities are enforced before 
  assert.equal((await writeNoteCommand(req(cmd(),{type:"text/plain"}),patient,encounter,o)).status,415);
  assert.equal((await writeNoteCommand(req("{not json"),patient,encounter,o)).status,400);
  assert.equal((await writeNoteCommand(req(cmd()),"bad",encounter,o)).status,400);
- const noAuth=new Request("https://staff.examplehospital.cm/x",{method:"POST",headers:{origin:"https://staff.examplehospital.cm","Content-Type":"application/json"},body:JSON.stringify(cmd())});
+ const noAuth=new Request("https://staff.examplehospital.cm/x",{method:"POST",headers:{origin:"https://staff.examplehospital.cm","Content-Type":"application/json",cookie:"__Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)},body:JSON.stringify(cmd())});
  assert.equal((await writeNoteCommand(noAuth,patient,encounter,o)).status,401);
  assert.equal((await writeNoteCommand(req(cmd(),{caps:["patient:view"]}),patient,encounter,o)).status,404);
  assert.equal((await writeNoteCommand(req(cmd("note.sign",{noteId}),{caps:["patient:view","note.write"]}),patient,encounter,o)).status,404);

@@ -14,7 +14,7 @@ const web="https://staff.examplehospital.cm",stamp=Date.now(),token="VerifiedOpa
 const cookie=caps=>sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:token,issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:caps},{env,now:stamp});
 const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 const mk=(url,{method="POST",body,caps,origin=web,type="application/json"}={})=>{
- const headers={cookie:STAFF_COOKIE+"="+cookie(caps)};
+ const headers={cookie:STAFF_COOKIE+"="+cookie(caps)+"; __Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)};
  if(origin&&method==="POST")headers.origin=origin;
  if(method==="POST")headers["Content-Type"]=type;
  return new Request(url,{method,headers,...(body===undefined?{}:{body:typeof body==="string"?body:JSON.stringify(body)})});
@@ -67,7 +67,7 @@ test("observation command fails closed without a cell, enforces origin, type and
  assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:ocaps}),"bad",encounter,o)).status,400);
  assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:["patient:view"]}),patient,encounter,o)).status,404);
  assert.equal((await writeObservationCommand(mk(obsUrl,{body:obs(),caps:["observation.write"]}),patient,encounter,o)).status,404);
- const noAuth=new Request(obsUrl,{method:"POST",headers:{origin:web,"Content-Type":"application/json"},body:JSON.stringify(obs())});
+ const noAuth=new Request(obsUrl,{method:"POST",headers:{origin:web,"Content-Type":"application/json",cookie:"__Host-synq_ops_csrf="+"c".repeat(40),"x-synq-ops-csrf":"c".repeat(40)},body:JSON.stringify(obs())});
  assert.equal((await writeObservationCommand(noAuth,patient,encounter,o)).status,401);
  assert.equal(writes(calls).length,0);
 });

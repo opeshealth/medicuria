@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T05:28:29+00:00",
-  "mainShaInspected": "375d4026dd52adec3a0c27f02134e2d1c3092130",
+  "generatedAtUtc": "2026-11-09T08:09:02+00:00",
+  "mainShaInspected": "7feac0cfc7733bf0ee50bfa17169e29bb0a47a0a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 31,
-    "modulesWithoutPathSignals": 9,
+    "modulesWithPathSignals": 33,
+    "modulesWithoutPathSignals": 7,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 17
+    "openPrs": 14
   },
   "activeWork": {
     "claude": {
@@ -323,14 +323,6 @@
       "draft": false
     },
     {
-      "number": 354,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
-      "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
-      "branch": "docs/m08-release-ticket-contract",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 373,
       "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
       "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
@@ -341,24 +333,8 @@
     {
       "number": 376,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
-      "head": "65be5c5a93f537a75b07937a9316bf5cc7379843",
+      "head": "313254cc40eafd5e62bb2478c474affed537fb28",
       "branch": "gated/m13-pharmacy",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 378,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M09 medication administration and dose records (dark)",
-      "head": "73e126079a4f3ce6533ee5bfbb9aa58dda87dace",
-      "branch": "gated/m09-administration",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 380,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
-      "branch": "gated/m08-medication",
       "base": "main",
       "draft": false
     }
@@ -492,9 +468,20 @@
     },
     {
       "id": "M08",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V060__m08_medication_governance.sql",
+        "services/clinical-core/db/migration/V061__m08_medication_orders.sql",
+        "services/clinical-core/db/migration/V062__m08_medication_reconciliation.sql",
+        "services/clinical-core/db/migration/V063__m08_medication_release.sql",
+        "services/clinical-core/db/migration/V064__m08_medication_order_doses.sql",
+        "services/clinical-core/db/runtime-authority/R060__m08_medication_governance_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R061__m08_medication_orders_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R062__m08_medication_reconciliation_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R063__m08_medication_release_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R064__m08_medication_order_doses_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -502,9 +489,12 @@
     },
     {
       "id": "M09",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V070__m09_medication_administration.sql",
+        "services/clinical-core/db/runtime-authority/R070__m09_medication_administration_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,

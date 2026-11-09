@@ -3,13 +3,8 @@
  * Same-origin, CSRF-bound, empty body; scope comes only from the verified staff session and the service stays authoritative for encounter.provision and M32 evidence.
  */
 import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
-const CSRF_COOKIE="__Host-synq_ops_csrf";
+import {csrfMatches} from "./clinical-csrf.mjs";
 
-function csrfMatches(request){
- const cookies=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(CSRF_COOKIE+"="));
- const header=request.headers.get("x-synq-ops-csrf");
- return cookies.length===1&&!!header&&cookies[0].slice(CSRF_COOKIE.length+1)===header&&header.length>=32;
-}
 export async function writeEncounterProvisioning(request,patientId,encounterId,options={}){
  const env=options.env??process.env;
  if(!validUuid(patientId)||!validUuid(encounterId)||patientId!==patientId.toLowerCase()||encounterId!==encounterId.toLowerCase())return reject(400,"invalid_request");

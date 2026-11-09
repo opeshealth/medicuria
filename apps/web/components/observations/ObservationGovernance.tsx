@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useState} from "react";
 import "./observation-governance.css";
+import {csrfHeader} from "../../lib/clinical-bff";
 
 /** M06 reviewed-policy governance and quarantine panels. Every number is typed by a clinician; none is defaulted here.
  * The backend enforces capability and maker-checker (a different person decides). Denied roles see a neutral denied state. */
@@ -35,7 +36,7 @@ const t={
   sourceRef:"Référence de source (directive ou approbation)",popNote:"Note de population (facultatif)",propose:"Proposer la politique",version:"Version",status:"Statut",activate:"Activer",rejectP:"Rejeter",retire:"Retirer",
   note:"Note du réviseur",proposed:"Proposition enregistrée ; une autre personne doit l’activer.",decided:"Décision enregistrée :"}
 };
-const post=(url:string,body:unknown)=>fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(body)});
+const post=(url:string,body:unknown)=>fetch(url,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(body)});
 function phaseFor(status:number):Phase{return status===401?"login":status===403||status===404?"denied":status===409?"conflict":status===422?"refused":"unavailable";}
 
 export function QuarantineQueue(){

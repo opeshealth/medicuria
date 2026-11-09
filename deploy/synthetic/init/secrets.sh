@@ -130,13 +130,19 @@ M32_CLIENT_SECRET=$(hex)
 printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY" > "$OUT/issuer/service_client"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
-SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid)
+SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
 CLIN=synqoria-synthetic-clinical
+PRIV=synqoria-synthetic-privacy
 cat > "$OUT/issuer/personas.txt" <<PERS
 registrar|SYNTHETIC registration clerk|$ACTOR|$TENANT|$FACILITY|$CELL|$CLIN=
 wardclerk|SYNTHETIC ward clerk|$WARD|$TENANT|$FACILITY|$CELL|$CLIN=
 triagenurse|SYNTHETIC triage nurse|$TRIAGE|$TENANT|$FACILITY|$CELL|$CLIN=
 clinician|SYNTHETIC clinician|$CLINICIAN|$TENANT|$FACILITY|$CELL|$CLIN=
+wardmanager|SYNTHETIC ward manager|$WARDMGR|$TENANT|$FACILITY|$CELL|$CLIN=
+admissionapprover|SYNTHETIC admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|$CELL|$CLIN=
+directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
+directivechecker|SYNTHETIC M32 directive checker|$DIRCHECKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_verify
+directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
 scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings
 procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m21:read,m21:create,m21:submit
 PERS
@@ -160,12 +166,30 @@ grant.4.revoked=false
 grant.2.actor=$WARD
 grant.2.tenant=$TENANT
 grant.2.facility=$FACILITY
-grant.2.capabilities=bed:read,bed:manage,bed:assign,encounter.read,encounter.provision,patient:read,patient:view,facility:view
+grant.2.capabilities=bed:read,bed:manage,bed:assign,adt:consent:record,encounter.read,encounter.provision,patient:read,patient:view,facility:view
 grant.2.patients=$PATIENT
 grant.2.facilityActive=true
 grant.2.shiftActive=true
 grant.2.revoked=false
+grant.5.actor=$WARDMGR
+grant.5.tenant=$TENANT
+grant.5.facility=$FACILITY
+grant.5.capabilities=bed:read,bed:manage,facility:view
+grant.5.patients=
+grant.5.facilityActive=true
+grant.5.shiftActive=true
+grant.5.revoked=false
+grant.6.actor=$ADMITAPPROVER
+grant.6.tenant=$TENANT
+grant.6.facility=$FACILITY
+grant.6.capabilities=encounter.write,encounter.read,encounter.admission.approve,patient:read,patient:view,facility:view
+grant.6.patients=$PATIENT
+grant.6.facilityActive=true
+grant.6.shiftActive=true
+grant.6.revoked=false
 EOF2
+# Non-secret actor ids the browser journey needs to name the ward clerk in a ward grant.
+printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
 for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher synqoria_operations_evidence_issuer; do

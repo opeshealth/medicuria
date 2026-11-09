@@ -594,6 +594,14 @@
     {
       "date": "2026-11-09",
       "note": "Staff-cell read boundary, encounter-provisioning browser route and per-service token exchange added (synthetic journey support). Status unchanged: unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "ADT browser routes added for admission request and approval, bed proposal and ward privilege grant (apps/web/lib/adt-commands.mjs), with Origin and CSRF checks and no scope from the browser; consent and assign keep the existing beds proxy. Browser-boundary replay and concurrency tests added for these routes, provisioning and encounter commands. Engineering evidence on synthetic data only. Status unchanged: unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
     }
   ]
 }

@@ -1,0 +1,107 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {randomBytes} from "node:crypto";
+import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
+import {handleMedicationRequest,moduleAuthorized,parseBody,VERBS,VOCABULARY} from "../apps/web/lib/medication/medication-bff.mjs";
+import {dict,errorText,label,detectLang} from "../apps/web/components/medication/medication-i18n.ts";
+
+const read=p=>readFileSync(p,"utf8");
+const SPEC=JSON.parse(read("contracts/openapi/synqoria-m08-medication-v1.json"));
+const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",order="55555555-5555-4555-8555-555555555555",cmd="a7777777-7777-4777-a777-777777777777";
+const REF="SYNTHETIC-AUTH-REF-0001";
+const WEB="https://staff.examplehospital.cm",CELL="https://clinical.examplehospital.cm";
+const base={SYNQORIA_STAFF_COOKIE_KEY:randomBytes(32).toString("hex"),SYNQORIA_TRUSTED_CELL_ORIGIN:CELL+"/",SYNQORIA_WEB_PUBLIC_ORIGIN:WEB,SYNQORIA_M08_ENABLED:"true",SYNQORIA_M08_AUTHORIZATION_REF:REF};
+const qty={value:"1.5",unitSystem:"urn:synthetic:units",unitCode:"U1"},coding={system:"urn:synthetic:routes",code:"R1"};
+const draft={commandId:cmd,patientId:patient,encounterId:patient,formularyEntryId:order,formularyVersion:1,priority:"routine",dose:qty,route:coding,frequency:coding,asNeeded:false,indicationText:"Synthetic indication"};
+const bodies={draft,revise:{...draft,ifVersion:1},assess:{commandId:cmd,ifVersion:1},check:{commandId:cmd,ifVersion:1},authorize:{commandId:cmd,ifVersion:1,basisRevision:2},reassess:{commandId:cmd},transition:{commandId:cmd,ifVersion:1,action:"HOLD",reasonCode:"SYNTH_REASON",effectiveAt:"2026-11-09T10:00:00Z"},
+ prepare:{commandId:cmd,encounterId:patient,lines:[{sourceType:"REPORTED",discrepancy:false,disposition:"CONTINUE",reportedText:"Synthetic item"}]},decide:{commandId:cmd,decision:"CONFIRM"}};
+const subject=s=>s==="none"?null:order;
+const stamp=Date.now();
+const cookie=env=>STAFF_COOKIE+"="+sealStaffSession({issuer:"SYNQORIA_OIDC_VERIFIED_V1",actorId:actor,tenantId:tenant,facilityId:facility,bearer:"VerifiedOpaqueToken1234567890",issuedAt:stamp-2000,expiresAt:stamp+600000,capabilities:["patient:view",...new Set(Object.values(VERBS).map(v=>v.cap))]},{env,now:stamp});
+const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+const req=(method,headers={},body)=>new Request(WEB+"/api/medication/proxy/x",{method,headers,...(body===undefined?{}:{body})});
+
+test("every verb refuses until both the flag and the reference are set",async()=>{
+ for(const env of [{},{SYNQORIA_M08_ENABLED:"true"},{SYNQORIA_M08_AUTHORIZATION_REF:REF},{SYNQORIA_M08_ENABLED:"TRUE",SYNQORIA_M08_AUTHORIZATION_REF:REF},{SYNQORIA_M08_ENABLED:"true",SYNQORIA_M08_AUTHORIZATION_REF:"x"}]){
+  assert.equal(moduleAuthorized(env),false);
+  for(const [verb,spec] of Object.entries(VERBS)){
+   const r=await handleMedicationRequest(req(spec.method,{},spec.method==="POST"?"{}":undefined),verb,subject(spec.subject),spec.method==="POST"?"{}":null,{env});
+   assert.equal(r.status,503,verb);assert.equal((await r.json()).code,"module_not_authorized",verb);
+  }
+ }
+ assert.equal(moduleAuthorized({SYNQORIA_M08_ENABLED:"true",SYNQORIA_M08_AUTHORIZATION_REF:REF}),true);
+});
+test("the proxy route refuses first, and release routes are not exposed",()=>{
+ const route=read("apps/web/app/api/medication/proxy/[...segments]/route.ts");
+ assert.ok(route.indexOf("moduleAuthorized()")<route.indexOf("context.params"));
+ assert.ok(route.includes("readBoundedBody"));
+ for(const v of Object.keys(VERBS))assert.ok(!/release|consume/i.test(v),v);
+});
+test("every verb maps to a contract path with the same method and capability",()=>{
+ for(const [verb,spec] of Object.entries(VERBS)){
+  const path=spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
+  const op=SPEC.paths[path]?.[spec.method.toLowerCase()];
+  assert.ok(op,verb+" "+path);assert.equal(op["x-capability"],spec.cap,verb);
+ }
+});
+test("closed bodies accept the valid shape and refuse extras and bad values",()=>{
+ for(const [verb,b] of Object.entries(bodies)){
+  assert.ok(parseBody(verb,b),verb);
+  assert.equal(parseBody(verb,{...b,tenantId:tenant}),null,verb+" extra field");
+  assert.equal(parseBody(verb,{...b,commandId:"nope"}),null,verb+" command id");
+ }
+ assert.equal(parseBody("draft",{...draft,dose:{...qty,value:"-1"}}),null);
+ assert.equal(parseBody("draft",{...draft,dose:{...qty,value:"0"}}),null);
+ assert.equal(parseBody("draft",{...draft,priority:"urgentish"}),null);
+ assert.equal(parseBody("decide",{commandId:cmd,decision:"REJECT"}),null,"a rejection needs a reason");
+ assert.equal(parseBody("prepare",{...bodies.prepare,lines:[]}),null);
+ assert.equal(parseBody("prepare",{...bodies.prepare,lines:[{sourceType:"REPORTED",discrepancy:true,disposition:"CONTINUE",reportedText:"x"}]}),null,"a discrepancy needs a note");
+ assert.equal(parseBody("unknown",{}),null);
+});
+test("post checks run in order, and no upstream call happens on refusal",async()=>{
+ let calls=0;const fetcher=async()=>{calls++;throw new Error("unexpected");};
+ const env=base;
+ const body=JSON.stringify(bodies.reassess);
+ assert.equal((await handleMedicationRequest(req("POST",{"content-type":"application/json"},body),"reassess",order,body,{env,fetcher})).status,403,"no origin");
+ assert.equal((await handleMedicationRequest(req("POST",{origin:WEB,"content-type":"text/plain"},body),"reassess",order,body,{env,fetcher})).status,415);
+ assert.equal((await handleMedicationRequest(req("POST",{origin:WEB,"content-type":"application/json"},"{}"),"reassess",order,"{}",{env,fetcher})).status,400);
+ assert.equal((await handleMedicationRequest(req("GET"),"nothing",order,null,{env,fetcher})).status,404);
+ assert.equal((await handleMedicationRequest(req("GET"),"detail","not-a-uuid",null,{env,fetcher})).status,404);
+ assert.equal((await handleMedicationRequest(req("GET"),"worklist",order,null,{env,fetcher})).status,404,"a verb with no subject refuses one");
+ assert.equal((await handleMedicationRequest(req("POST",{origin:WEB,"content-type":"application/json"},body),"reassess",order,body,{env,fetcher})).status,401,"no session");
+ assert.equal(calls,0);
+});
+test("no trusted cell means cell_not_integrated",async()=>{
+ const env={...base};delete env.SYNQORIA_TRUSTED_CELL_ORIGIN;
+ const c=cookie(env);
+ const r=await handleMedicationRequest(req("GET",{cookie:c}),"worklist",null,null,{env});
+ assert.equal(r.status,503);assert.equal((await r.json()).code,"cell_not_integrated");
+});
+test("the upstream passes a refusal code only, and strips the browser's scope",async()=>{
+ const c=cookie(base);let seen;
+ const fetcher=async(url,init)=>{if(url.endsWith("/api/v1/facility/context"))return json({facilityId:facility,revision:2});seen={url,init};return json({status:412,code:"stale_revision",detail:"secret"},412);};
+ const body=JSON.stringify(bodies.authorize);
+ const r=await handleMedicationRequest(req("POST",{origin:WEB,"content-type":"application/json",cookie:c},body),"authorize",order,body,{env:base,fetcher});
+ assert.equal(r.status,412);assert.deepEqual(await r.json(),{status:412,code:"stale_revision"});
+ assert.equal(seen.url,CELL+"/api/v1/medication/orders/"+order+"/authorize");assert.equal(seen.init.headers.Authorization,"Bearer VerifiedOpaqueToken1234567890");assert.equal(seen.init.credentials,"omit");
+});
+test("EN and FR cover the same keys, and every value is filled",()=>{
+ assert.deepEqual(Object.keys(dict.fr).sort(),Object.keys(dict.en).sort());
+ for(const l of ["en","fr"])for(const [k,v] of Object.entries(dict[l]))assert.ok(typeof v==="string"&&v.trim(),l+" "+k);
+ assert.notEqual(dict.fr.s04,dict.en.s04);
+ assert.equal(detectLang(null,"fr-CM"),"fr");assert.equal(detectLang("en","fr-CM"),"en");
+ assert.equal(label("fr","st","HELD"),"Suspendue");
+ assert.equal(errorText("en","no_such_code"),"no such code");
+});
+test("screens are wired to the canonical route and carry the safety UI rules",()=>{
+ const src=read("apps/web/components/medication/MedicationWorkbench.tsx"),page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.ok(page.includes('screen.module==="M08"'));
+ for(let i=1;i<=7;i++)assert.ok(src.includes('"M08-S0'+i+'"'),"screen "+i);
+ assert.ok(src.includes('aria-live="polite"'));assert.ok(src.includes('role="alert"'));
+ assert.ok(src.includes("basisRevision"),"authorize sends the revision the reviewer saw");
+ assert.ok(!/text-overflow|ellipsis/i.test(src),"no truncation of critical fields");
+ assert.ok(src.includes("administrationsNA"),"an absent M09 is not shown as none given");
+ assert.ok(!/localStorage\.setItem/.test(src),"an offline draft is not persisted as a prescription");
+ for(const list of Object.values(VOCABULARY))for(const v of list)assert.ok(/^[A-Za-z]+$/.test(v),v);
+});

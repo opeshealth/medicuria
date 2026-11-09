@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {bff} from "../../lib/clinical-bff";
+import {bff,csrfHeader} from "../../lib/clinical-bff";
 import "./note-workbench.css";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
@@ -88,7 +88,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   setPhase("saving");setMessage("");
   try{
    const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-    headers:{"Content-Type":"application/json",Accept:"application/json"},
+    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
     body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:revision,operation,inputs})});
    if(r.status===401){setPhase("login");return false;}
    if(r.status===403||r.status===404){setPhase("denied");return false;}

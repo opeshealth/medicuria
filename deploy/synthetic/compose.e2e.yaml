@@ -67,6 +67,8 @@ services:
       SYNQORIA_SCHEDULING_API_ORIGIN: https://scheduling-api-synthetic.test:8443
       SYNQORIA_HR_API_ORIGIN: https://hr-api-synthetic.test:8443
       SYNQORIA_NUTRITION_API_ORIGIN: https://nutrition-api-synthetic.test:8443
+      SYNQORIA_PRIVACY_API_ORIGIN: https://privacy-api-synthetic.test:8443
+      SYNQORIA_PRIVACY_OIDC_AUDIENCE: synqoria-synthetic-privacy
     entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: web } }

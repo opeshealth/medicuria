@@ -7,6 +7,7 @@
  * The backend (AllergyHttpHandler) remains authoritative for every rule; nothing here supplies clinical content.
  */
 import {admission,validUuid,configuredCellOrigin} from "../clinical-cell.mjs";
+import {csrfMatches} from "../clinical-csrf.mjs";
 
 const privacy={"Cache-Control":"no-store, private","Pragma":"no-cache","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Content-Type":"application/json; charset=utf-8"};
 const reply=(status,value)=>new Response(JSON.stringify(value),{status,headers:privacy});
@@ -175,6 +176,7 @@ export async function handleAllergyRequest(request,verb,subjectId,bodyText,optio
   }catch{return problem(503,"web_origin_not_configured");}
   const origin=request.headers.get("origin");
   if(!origin||origin!==web)return problem(403,"origin_denied");
+  if(!csrfMatches(request))return problem(403,"csrf_denied");
   if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return problem(415,"unsupported_media_type");
   if(typeof bodyText!=="string"||bodyText.length===0||bodyText.length>8192)return problem(400,"invalid_request");
   let parsed;try{parsed=JSON.parse(bodyText);}catch{return problem(400,"invalid_request");}

@@ -1,0 +1,94 @@
+/**
+ * M04 ADT browser routes to the existing production commands. Only the commands that had no browser route are here: admission request and approval, bed proposal
+ * (POST /api/v1/clinical/patients/{patient}/encounters/{encounter}/commands) and ward privilege grant (POST /api/v1/clinical/adt/wards/{ward}/staff-grants).
+ * Consent record and bed assignment already go through /api/beds/proxy with the same Origin and CSRF checks.
+ * Same-origin and CSRF-bound; the body is a closed allowlist with no scope member, and tenant, facility and actor come only from the verified staff session.
+ * The service stays authoritative for capabilities, maker-checker, the admission stage and consent evidence.
+ */
+import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
+import {csrfMatches} from "./clinical-csrf.mjs";
+import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
+
+const MAX_BODY=4096;
+const canonical=v=>validUuid(v)&&v===v.toLowerCase();
+const printable=v=>typeof v==="string"&&v.trim().length>0&&v.length<=1000&&!/[\u0000-\u001f\u007f]/.test(v);
+const OPERATIONS=new Map([
+ ["encounter.request_admission",{keys:["reason"],valid:i=>printable(i.reason),capabilities:[]}],
+ ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
+ ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}]
+]);
+const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE"]);
+const INSTANT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
+
+/** Origin, CSRF and media type, before the body is read or any upstream is called. Returns a refusal or null. */
+function refuseBrowser(request,env){
+ const web=env.SYNQORIA_WEB_PUBLIC_ORIGIN;
+ if(typeof web!=="string"||!web)return reject(503,"web_origin_not_configured");
+ if(request.headers.get("origin")!==web)return reject(403,"origin_denied");
+ if(!csrfMatches(request))return reject(403,"csrf_denied");
+ if(!/^application\/json(?:;\s*charset=utf-8)?$/i.test(request.headers.get("content-type")||""))return reject(415,"unsupported_media_type");
+ return null;
+}
+async function readObject(request){
+ const length=request.headers.get("content-length");
+ if(length!==null&&(!/^\d{1,5}$/.test(length)||Number(length)>MAX_BODY))return null;
+ let text;
+ try{text=await request.text();}catch{return null;}
+ if(new TextEncoder().encode(text).byteLength>MAX_BODY)return null;
+ try{
+  const value=JSON.parse(text);
+  return value&&typeof value==="object"&&!Array.isArray(value)?value:null;
+ }catch{return null;}
+}
+function exactKeys(value,keys){return Object.keys(value).sort().join(",")===[...keys].sort().join(",");}
+function upstreamRefusal(r,code){
+ if(r.status===409||r.status===422)return reject(409,"state_conflict");
+ return reject(r.status===401?401:r.status===404?404:503,code);
+}
+
+export async function writeAdtEncounterCommand(request,patientId,encounterId,options={}){
+ const env=options.env??process.env;
+ if(!canonical(patientId)||!canonical(encounterId))return reject(400,"invalid_request");
+ const refused=refuseBrowser(request,env);
+ if(refused)return refused;
+ const v=await readObject(request);
+ if(!v||!exactKeys(v,["commandId","expectedRevision","inputs","operation"])||!canonical(v.commandId)||
+    !Number.isSafeInteger(v.expectedRevision)||v.expectedRevision<0||
+    !v.inputs||typeof v.inputs!=="object"||Array.isArray(v.inputs))return reject(400,"invalid_request");
+ const operation=OPERATIONS.get(v.operation);
+ if(!operation||!exactKeys(v.inputs,operation.keys)||!operation.valid(v.inputs))return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"encounter.write",additionalCapabilities:["patient:view",...operation.capabilities]});
+ if(scope.error)return scope.error;
+ if(env.SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE==="1"){
+  try{await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,"summary",{origin:scope.origin,fetcher:scope.fetcher,nowMs:options.nowMs??Date.now()});}
+  catch{return reject(404,"not_found");}
+ }
+ const inputs=Object.fromEntries(operation.keys.map(k=>[k,v.inputs[k]]));
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/patients/"+patientId+"/encounters/"+encounterId+"/commands",scope.staff.bearer,scope.fetcher,
+  {method:"POST",body:{commandId:v.commandId,expectedRevision:v.expectedRevision,operation:v.operation,inputs},maxBytes:2048,passthroughStatuses:[409,422]});
+ if(r.status!==200)return upstreamRefusal(r,"clinical_command_unavailable");
+ const b=r.body;
+ if(!exactKeys(b,["auditDigest","replay","revision"])||!Number.isSafeInteger(b.revision)||b.revision<1||typeof b.replay!=="boolean")return reject(503,"invalid_source_record");
+ return ok({patientId,encounterId,facilityId:scope.staff.facilityId,operation:v.operation,revision:b.revision,replay:b.replay});
+}
+
+export async function writeWardPrivilegeGrant(request,wardId,options={}){
+ const env=options.env??process.env;
+ if(!canonical(wardId))return reject(400,"invalid_request");
+ const refused=refuseBrowser(request,env);
+ if(refused)return refused;
+ const v=await readObject(request);
+ if(!v)return reject(400,"invalid_request");
+ const keys=Object.keys(v);
+ if(!keys.includes("staffId")||!keys.includes("privilege")||!keys.every(k=>["staffId","privilege","validUntil"].includes(k))||
+    !canonical(v.staffId)||!PRIVILEGES.has(v.privilege))return reject(400,"invalid_request");
+ if("validUntil" in v&&(typeof v.validUntil!=="string"||!INSTANT.test(v.validUntil)||!Number.isFinite(Date.parse(v.validUntil))))return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"bed:manage"});
+ if(scope.error)return scope.error;
+ const body={staffId:v.staffId,privilege:v.privilege,...("validUntil" in v?{validUntil:v.validUntil}:{})};
+ const r=await safeFetch(scope.origin,"/api/v1/clinical/adt/wards/"+wardId+"/staff-grants",scope.staff.bearer,scope.fetcher,
+  {method:"POST",body,maxBytes:1024,acceptStatuses:[201],passthroughStatuses:[409,422]});
+ if(r.status!==200)return upstreamRefusal(r,"ward_grant_unavailable");
+ if(!exactKeys(r.body,["grantId"])||!validUuid(r.body.grantId))return reject(503,"invalid_source_record");
+ return ok({wardId,grantId:r.body.grantId,facilityId:scope.staff.facilityId});
+}
