@@ -11,7 +11,8 @@
     "M39-S05"
   ],
   "implementationProgress": [
-    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): CellEpochProofTest forged-signature case no longer flakes when the signature ends in A."
+    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): CellEpochProofTest forged-signature case no longer flakes when the signature ends in A.",
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified."
   ],
   "coverageComplete": false,
   "coverageReview": null,

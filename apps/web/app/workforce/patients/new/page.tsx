@@ -1,10 +1,11 @@
 'use client';
+import {useShellLangSync} from "../../../../lib/app-shell/lang-sync";
 import {useState} from 'react';
 import Link from 'next/link';
 import {registrationFieldStructure,registrationSubmissionLocked,intakeNavigation,mobileRegistrationAccessibility,validateRegistrationDraft,blankRegistrationDraft,registrationIssueSummary} from '@synqoria/ux-core';
 /** M01-S02 — read-only semantic engineering specimen. No patient collection or API mutation. */
 export default function RegistrationIntakePage(){
- const [locale,setLocale]=useState<'en'|'fr'>('en');
+ const [locale,setLocale]=useState<'en'|'fr'>('en');useShellLangSync(setLocale);
  const fields=registrationFieldStructure(locale);
  const admission=intakeNavigation('workforce',new Set(),false);
  const lock=registrationSubmissionLocked({authenticated:false,online:false,facilityScoped:false,reviewCurrent:false,serverReleaseVerified:false,clinicalSignoff:false});

@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -32,7 +33,7 @@ const dict={
   notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
 } as const;
 export function EmergencyIntakeWorkbench(){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
  const [f,setF]=useState({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
  // One command id per submission attempt: a retry after a network failure replays instead of creating a second patient.
  const [commandId,setCommandId]=useState<string|null>(null);

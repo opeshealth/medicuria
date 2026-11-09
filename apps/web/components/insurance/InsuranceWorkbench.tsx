@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,hex,ident,parseServices,parseEvidence,type Row} from "../../lib/insurance/client";
@@ -77,7 +79,7 @@ const filters:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT","SUBMITTE
 const minor=(v:string)=>/^\d{1,15}$/.test(v)?Number(v):null;
 const isoInstant=(v:string)=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toISOString():null;};
 export function InsuranceWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dictionary[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dictionary[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
@@ -211,9 +213,9 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    <Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading} / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&<div className={styles.panel}>
    {filters[screen].length>0&&<label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
     <option value="">{t.all}</option>{filters[screen].map(x=><option key={x}>{x}</option>)}</select></label>}

@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,ref,unitRe,uuid,str,when,type Row} from "../../lib/m36/client";
@@ -87,9 +89,9 @@ function useList(route:string,query?:Record<string,string|number>){
 }
 function Gate({state,err,t,children}:{state:Load;err:string;t:Dict;children:React.ReactNode}){
  if(state==="loading")return <p role="status">{t.loading}…</p>;
- if(state==="signin")return <p role="alert">{t.signin}</p>;
- if(state==="forbidden")return <p role="alert">{t.forbidden}</p>;
- if(state==="error")return <p role="alert">{t.unavailable} ({err})</p>;
+ if(state==="signin")return <div role="alert"><RefusalState kind="signin"/></div>;
+ if(state==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
+ if(state==="error")return <div role="alert"><RefusalState code={err}/></div>;
  return <>{children}</>;
 }
 function DataTable({head,rows,render,selectedId,onSelect,idKey,t}:{head:string[];rows:Row[];render:(r:Row)=>React.ReactNode[];
@@ -345,7 +347,7 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
 }
 
 export function M36Workbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t:Dict=T[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t:Dict=T[lang];
  const current=screens.find(s=>s.id===screen)!;
  return <section className={styles.root}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M36 · {screen}</p><h1>{current[lang]}</h1></div>
