@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T08:05:27+00:00",
-  "mainShaInspected": "403d9154de0b2c1db91e8e45f7a56fec23c5a01b",
+  "generatedAtUtc": "2026-11-09T08:07:51+00:00",
+  "mainShaInspected": "ecb2fb561f153cc647127aaf481571dfd776f944",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 32,
-    "modulesWithoutPathSignals": 8,
+    "modulesWithPathSignals": 33,
+    "modulesWithoutPathSignals": 7,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 16
+    "openPrs": 15
   },
   "activeWork": {
     "claude": {
@@ -345,14 +345,6 @@
       "branch": "gated/m13-pharmacy",
       "base": "main",
       "draft": false
-    },
-    {
-      "number": 378,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M09 medication administration and dose records (dark)",
-      "head": "38754c05268d5c69ac0235b8e571c7b868fc79e3",
-      "branch": "gated/m09-administration",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
@@ -505,9 +497,12 @@
     },
     {
       "id": "M09",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V070__m09_medication_administration.sql",
+        "services/clinical-core/db/runtime-authority/R070__m09_medication_administration_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
