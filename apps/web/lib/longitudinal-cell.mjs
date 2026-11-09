@@ -24,7 +24,9 @@ const keys=(v,expected)=>v&&typeof v==="object"&&!Array.isArray(v)&&
 const validText=(s,max,mayBeEmpty=true)=>typeof s==="string"&&s.length<=max&&(mayBeEmpty||s.trim().length>0)&&!/\u0000/.test(s);
 const validTime=s=>typeof s==="string"&&utc.test(s)&&Number.isFinite(Date.parse(s));
 const validNumber=n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647;
-const validNote=n=>keys(n,["id","status","author","title","body","confidential"])&&
+const validSections=s=>s!==null&&typeof s==="object"&&!Array.isArray(s)&&Object.keys(s).length<=16&&
+ Object.entries(s).every(([k,v])=>validText(k,80,false)&&validText(v,4096,false));
+const validNote=n=>keys(n,["id","status","author","title","body","confidential","sections"])&&validSections(n.sections)&&
  validUuid(n.id)&&validUuid(n.author)&&noteStatuses.has(n.status)&&
  validText(n.title,160)&&validText(n.body,8192)&&typeof n.confidential==="boolean";
 const validSummary=(b,encounter)=>keys(b,["encounterId","revision","stage","onLeave","notes","observations","auditHead"])&&

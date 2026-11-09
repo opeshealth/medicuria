@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
 import {parseNoteCommand,writeNoteCommand,NOTE_COMMANDS} from "../apps/web/lib/longitudinal-note-commands.mjs";
+import {validateLongitudinalSource} from "../apps/web/lib/longitudinal-cell.mjs";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",patient="44444444-4444-4444-8444-444444444444",
  encounter="55555555-5555-4555-8555-555555555555",noteId="66666666-6666-4666-8666-666666666666",
@@ -98,4 +99,31 @@ test("screens M05-S02/S04/S05 route to the note workbench on the existing canoni
  assert.ok(page.includes('new Set(["M05-S02","M05-S04","M05-S05"])')&&page.includes("<NoteWorkbench"));
  for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","crypto.randomUUID()","expectedRevision:revision"])assert.ok(ui.includes(m),m);
  assert.ok(!/tenantId|facilityId|actorId|localStorage/.test(ui));
+});
+test("note read validation requires bounded, well-formed sections",()=>{
+ const note={id:noteId,status:"DRAFT",author:actor,title:"t",body:"b",confidential:false,sections:{plan:"synthetic"}};
+ const ok=(n)=>validateLongitudinalSource("note",n,{},{memberId:noteId});
+ assert.equal(ok(note),true);assert.equal(ok({...note,sections:{}}),true);
+ const {sections:_gone,...withoutSections}=note;assert.equal(ok(withoutSections),false);
+ for(const sections of [null,[],"x",{plan:1},{plan:""},{plan:"x".repeat(4097)},{["k".repeat(81)]:"x"},Object.fromEntries(Array.from({length:17},(_,i)=>["s"+i,"x"]))])
+  assert.equal(ok({...note,sections}),false,JSON.stringify(sections).slice(0,40));
+});
+test("M05-S01 hands off to the note editor without identifiers in the URL",()=>{
+ const ws=readFileSync("apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx","utf8");
+ const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
+ assert.ok(ws.includes('href="/workforce/clinical/M05-S02"')&&ws.includes("Start clinical note")&&ws.includes("Commencer une note clinique"));
+ assert.ok(!/M05-S02[?]/.test(ws),"no query string on the hand-off link");
+ assert.ok(ws.includes("synqoria.m05.startNote")&&ui.includes("synqoria.m05.startNote")&&ui.includes("sessionStorage.removeItem"));
+});
+test("M05-S02 edits the four specified sections through set_section and remove_section and can start a draft",()=>{
+ const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
+ for(const m of ['["history","examination","assessment","plan"]','"note.set_section"','"note.remove_section"','"note.create_draft"',"Examination","Examen"])assert.ok(ui.includes(m),m);
+});
+test("M05-S04 shows active diagnoses and never reports none for a failed read",()=>{
+ const ui=readFileSync("apps/web/components/notes/NoteWorkbench.tsx","utf8");
+ assert.ok(ui.includes('bff<{diagnoses:Diagnosis[]}>("diagnoses","GET","lineage/"'));
+ assert.ok(ui.includes('d.status==="ACTIVE"'));
+ assert.ok(ui.includes('dx.state==="ok"&&active.length===0'),"the empty message needs a successful read");
+ assert.ok(ui.includes("not a statement that none exist")&&ui.includes("ne signifie pas"));
+ assert.ok(!/dangerouslySetInnerHTML|innerHTML/.test(ui));
 });

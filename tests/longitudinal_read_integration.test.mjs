@@ -18,7 +18,7 @@ function request(resource,query="",session=cookie()){
  {headers:{Accept:"application/json",cookie:STAFF_COOKIE+"="+session}});
 }
 const summary={encounterId:encounter,revision:12,stage:"ACTIVE",onLeave:false,notes:2,observations:1,auditHead:"a".repeat(64)};
-const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:"No synthetic patient data in production",confidential:true};
+const note={id:noteId,status:"SIGNED",author:actor,title:"Clinical review",body:"No synthetic patient data in production",confidential:true,sections:{}};
 const measurement={id:observationId,code:"8310-5",value:"36.8",unit:"Cel",measuredAt:"2026-11-05T14:00:00Z",status:"VERIFIED"};
 const audit={history:[{revision:2,operation:"encounter.open",at:"2026-11-05T14:00:00Z",digest:"b".repeat(64)}],nextRevision:null};
 const noteIndex={notes:[{id:noteId,status:"SIGNED",title:"Clinical review",confidential:true}],nextId:null};
