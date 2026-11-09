@@ -26,3 +26,7 @@ synqoria:
     issuer: ${SYNQORIA_OPS_OIDC_ISSUER}
     audience: ${SYNQORIA_OPS_OIDC_AUDIENCE}
     db-runtime-role: ${SYNQORIA_OPS_DB_RUNTIME_ROLE:synqoria_operations_runtime}
+    evidence-issuer:
+      jdbc-url: ${SYNQORIA_OPS_EVIDENCE_ISSUER_JDBC_URL:}
+      username: ${SYNQORIA_OPS_EVIDENCE_ISSUER_USERNAME:}
+      password: ${SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD:}

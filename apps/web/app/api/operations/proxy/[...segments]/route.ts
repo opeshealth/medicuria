@@ -40,6 +40,11 @@ const extraGet:RegExp[]=[];
 const extraPost:RegExp[]=[];
 const extraLimited:RegExp[]=[];
 const extraQuery:ExtraQuery[]=[];
+// Evidence issuance requests and decisions (maker-checker). Mortuary is deliberately absent: M27 evidence has its own path.
+const evidenceRequests=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests$");
+const evidenceDecision=new RegExp("^"+moduleIds+"/items/"+uuid+"/evidence-requests/"+uuid+"/decision$");
+extraGet.push(evidenceRequests);
+extraPost.push(evidenceRequests,evidenceDecision);
 // ===== proxy slot M21 begin =====
 // M21 procurement evidence: requisition lines, goods receipt, supplier invoice, three-way read model and PO/GRN print data models.
 const m21Read=new RegExp("^M21/procurement/"+uuid+"(?:/documents/purchase-order|/goods-receipt-document/[A-Za-z0-9_.:-]{1,80})?$");

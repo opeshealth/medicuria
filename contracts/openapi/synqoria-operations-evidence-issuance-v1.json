@@ -1,0 +1,361 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SYNQORIA Operations Evidence Issuance",
+    "version": "1.0.0",
+    "description": "Maker-checker issuance of external_evidence through the dedicated evidence issuer database login. One actor requests, a different actor issues; neither may be the maker of the record. Permissions: <module>:evidence_request and <module>:evidence_issue. Issuance records that two authorized people reviewed an external reference; it does not verify the artifact."
+  },
+  "components": {
+    "securitySchemes": {
+      "hospitalWorkforceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "EvidenceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "forAction",
+          "expectedVersion",
+          "evidenceKind",
+          "externalRef",
+          "issuerRef",
+          "digestSha256",
+          "validFrom",
+          "validUntil",
+          "commandId"
+        ],
+        "properties": {
+          "forAction": {
+            "type": "string",
+            "pattern": "^[A-Z_]{2,64}$"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceKind": {
+            "type": "string"
+          },
+          "externalRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:/-]{1,160}$"
+          },
+          "issuerRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:/-]{1,160}$"
+          },
+          "digestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "EvidenceDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decision",
+          "commandId"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "ISSUE",
+              "REJECT"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required for REJECT."
+          },
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "EvidenceIssuanceRequest": {
+        "type": "object",
+        "required": [
+          "request_id",
+          "state"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ISSUED",
+              "REJECTED"
+            ]
+          },
+          "evidence_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/operations/{module}/items/{itemId}/evidence-requests": {
+      "post": {
+        "operationId": "requestEvidence",
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "M21",
+                "M22",
+                "M23",
+                "M25",
+                "M29",
+                "M31",
+                "M37"
+              ]
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded or replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceIssuanceRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "capability_denied, maker_checker_denied or evidence_self_issue_denied."
+          },
+          "404": {
+            "description": "Not found or concealed by facility scope."
+          },
+          "409": {
+            "description": "Stale version, already decided, or already pending."
+          },
+          "503": {
+            "description": "evidence_issuer_not_configured."
+          }
+        }
+      },
+      "get": {
+        "operationId": "listEvidenceRequests",
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "M21",
+                "M22",
+                "M23",
+                "M25",
+                "M29",
+                "M31",
+                "M37"
+              ]
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 requests, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvidenceIssuanceRequest"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "capability_denied, maker_checker_denied or evidence_self_issue_denied."
+          },
+          "404": {
+            "description": "Not found or concealed by facility scope."
+          },
+          "409": {
+            "description": "Stale version, already decided, or already pending."
+          },
+          "503": {
+            "description": "evidence_issuer_not_configured."
+          }
+        }
+      }
+    },
+    "/api/v1/operations/{module}/items/{itemId}/evidence-requests/{requestId}/decision": {
+      "post": {
+        "operationId": "decideEvidence",
+        "security": [
+          {
+            "hospitalWorkforceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "module",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "M21",
+                "M22",
+                "M23",
+                "M25",
+                "M29",
+                "M31",
+                "M37"
+              ]
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision recorded or replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceIssuanceRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request."
+          },
+          "401": {
+            "description": "Unauthenticated."
+          },
+          "403": {
+            "description": "capability_denied, maker_checker_denied or evidence_self_issue_denied."
+          },
+          "404": {
+            "description": "Not found or concealed by facility scope."
+          },
+          "409": {
+            "description": "Stale version, already decided, or already pending."
+          },
+          "503": {
+            "description": "evidence_issuer_not_configured."
+          }
+        }
+      }
+    }
+  }
+}

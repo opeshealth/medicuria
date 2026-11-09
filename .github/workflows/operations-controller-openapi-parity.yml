@@ -7,6 +7,9 @@ on:
       - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorApi.java'
       - 'contracts/openapi/synqoria-operations-controller-routes-v1.json'
       - 'tests/test_operations_controller_openapi_parity.py'
+      - 'tests/test_operations_evidence_issuance_contract.py'
+      - 'contracts/openapi/synqoria-operations-evidence-issuance-v1.json'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/EvidenceIssuance*.java'
       - 'tests/test_m25_transport_openapi_parity.py'
       - 'contracts/openapi/synqoria-operations-m25-transport-v1.json'
       - 'services/operations-core/src/main/java/org/synqoria/operations/Transport*.java'
@@ -18,6 +21,9 @@ on:
       - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorApi.java'
       - 'contracts/openapi/synqoria-operations-controller-routes-v1.json'
       - 'tests/test_operations_controller_openapi_parity.py'
+      - 'tests/test_operations_evidence_issuance_contract.py'
+      - 'contracts/openapi/synqoria-operations-evidence-issuance-v1.json'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/EvidenceIssuance*.java'
       - 'tests/test_m25_transport_openapi_parity.py'
       - 'contracts/openapi/synqoria-operations-m25-transport-v1.json'
       - 'services/operations-core/src/main/java/org/synqoria/operations/Transport*.java'
@@ -34,6 +40,6 @@ jobs:
         with:
           python-version: '3.13'
       - name: Assert Java controller route/method and OpenAPI metadata parity
-        run: python -m unittest tests.test_operations_controller_openapi_parity tests.test_m25_transport_openapi_parity -v
+        run: python -m unittest tests.test_operations_controller_openapi_parity tests.test_m25_transport_openapi_parity tests.test_operations_evidence_issuance_contract -v
       - name: Scope boundary
         run: echo 'Route/method parity only. Full DTO schema parity, real PostgreSQL18.6 RLS, OIDC, provider integrations and operational acceptance remain separate gates.'
