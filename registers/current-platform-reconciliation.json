@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:24:37+00:00",
-  "mainShaInspected": "94a5f410d118eb7d462db5116d224fcedd7bd8bf",
+  "generatedAtUtc": "2026-11-09T00:27:57+00:00",
+  "mainShaInspected": "100aea5f37b14ac63ba245381e2e669be7cde4e9",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 20
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -349,7 +349,7 @@
     {
       "number": 332,
       "title": "feat(i18n): complete EN/FR for ops panels, workbench body, clinical directory and mortuary switch",
-      "head": "3736996d59be624f80a1e386e0f63bcad6d35366",
+      "head": "8b73fb357e7391b620b9c1d651c4c841a721da64",
       "branch": "w11/ops-lang-complete",
       "base": "main",
       "draft": false
@@ -377,14 +377,6 @@
       "branch": "gated/m11-lab",
       "base": "main",
       "draft": true
-    },
-    {
-      "number": 347,
-      "title": "M03 Issue #338: queue annotations, arrival existence gate, connected triage screens, synthetic PG18.6 flow regression",
-      "head": "7f2ac5dd60475e7b33b2f3609f74149d28b9746c",
-      "branch": "w3/m03-issue338",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
