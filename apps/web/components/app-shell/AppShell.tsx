@@ -11,8 +11,8 @@ import styles from "./app-shell.module.css";
 
 type Lang="en"|"fr";
 const T={
- en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Hospital modules",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Language",toEn:"EN, show this page in English",toFr:"FR, show this page in French"},
- fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Modules hospitaliers",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Langue",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français"},
+ en:{skip:"Skip to content",menu:"Menu",closeMenu:"Close menu",nav:"Hospital modules",workforce:"Workforce",platform:"Platform",user:"Signed in as",facility:"Facility",noFacility:"Facility not in session",notSigned:"Not signed in",signIn:"Sign in",signOut:"Sign out",signOutFailed:"Sign-out failed. Try again.",crumb:"Breadcrumb",home:"Home",lang:"Display: EN or FR",toEn:"EN, show this page in English",toFr:"FR, show this page in French"},
+ fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Modules hospitaliers",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français"},
 } as const;
 
 const stripHash=(route:string)=>route.split("#")[0];
