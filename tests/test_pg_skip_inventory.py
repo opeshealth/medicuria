@@ -15,6 +15,7 @@ SERVICES = ["clinical-core", "operations-core", "scheduling-core", "nutrition-co
 spec = importlib.util.spec_from_file_location("asr", ROOT / "tools/assert_surefire_ran.py")
 asr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asr)
+SERVICES = SERVICES + ["content-client"]
 REQ = ROOT / "tools/pg_required"
 ALLOW = asr.read_allow(ROOT / "tools/pg_skip_allowlist.txt")
 
