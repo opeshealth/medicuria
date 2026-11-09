@@ -20,6 +20,7 @@ public final class MaintenanceRules {
  public static final Set<String> CALENDAR_RULES=Set.of("EXACT_DAY","NEXT_WEEKDAY");
  private static final Pattern SERIAL=Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{2,63}");
  private static final Pattern MAKER=Pattern.compile("[A-Za-z0-9][A-Za-z0-9 ._/&()+-]{0,79}");
+ private static final Pattern ISO_DATE=Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
  private static final Pattern REF=Pattern.compile("[A-Za-z0-9_.:/-]{1,160}");
  private static final Set<String> ZONES=ZoneId.getAvailableZoneIds();
 
@@ -52,13 +53,33 @@ public final class MaintenanceRules {
   }
   Object cls=fields.get("safetyClass");
   if(cls!=null&&!(cls instanceof String s&&SAFETY_CLASSES.contains(s)))throw new WorkflowViolation("invalid_asset_safety_class");
+  // Spec M23-S02: supplier, warranty, installation. Administrative identity only; dates are plain calendar dates.
+  Object supplier=fields.get("supplierName");
+  if(supplier!=null&&!(supplier instanceof String s&&MAKER.matcher(s).matches()))throw new WorkflowViolation("invalid_asset_supplier");
+  LocalDate installed=assetDate(fields,"installedOn","invalid_asset_installation_date");
+  LocalDate warranty=assetDate(fields,"warrantyExpiresOn","invalid_asset_warranty_date");
+  if(installed!=null&&warranty!=null&&warranty.isBefore(installed))throw new WorkflowViolation("warranty_before_installation");
+ }
+ private static LocalDate assetDate(Map<String,Object> fields,String key,String code){
+  Object v=fields.get(key);
+  if(v==null)return null;
+  if(!(v instanceof String s)||!ISO_DATE.matcher(s).matches())throw new WorkflowViolation(code);
+  try{
+   LocalDate d=LocalDate.parse(s);
+   if(d.getYear()<1980||d.getYear()>2100)throw new WorkflowViolation(code);
+   return d;
+  }catch(DateTimeException e){throw new WorkflowViolation(code);}
  }
  public static final Set<String> DISPOSAL_METHODS=Set.of("SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER");
+ /** Spec M23-S03 "severity": an administrative work priority from a closed list. It carries no clinical meaning and gates nothing. */
+ public static final Set<String> WORK_SEVERITIES=Set.of("LOW","MEDIUM","HIGH","CRITICAL");
  public static final Set<String> FACILITY_CATEGORIES=Set.of("ELECTRICAL","PLUMBING","HVAC","MEDICAL_GAS","STRUCTURAL","CLEANING","OTHER");
  /** Disposal method / facility category are closed vocabularies; evidence references are typed pointers, never attestations. */
  public static void validateFacilityAndDisposal(Map<String,Object> fields){
   Object m=fields.get("disposalMethod");
   if(m!=null&&!(m instanceof String s&&DISPOSAL_METHODS.contains(s)))throw new WorkflowViolation("invalid_disposal_method");
+  Object sev=fields.get("severity");
+  if(sev!=null&&!(sev instanceof String s&&WORK_SEVERITIES.contains(s)))throw new WorkflowViolation("invalid_work_severity");
   Object c=fields.get("requestCategory");
   if(c!=null&&!(c instanceof String s&&FACILITY_CATEGORIES.contains(s)))throw new WorkflowViolation("invalid_facility_category");
  }

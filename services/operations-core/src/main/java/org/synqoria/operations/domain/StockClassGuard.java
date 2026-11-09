@@ -21,6 +21,21 @@ public final class StockClassGuard {
  private static final List<String> MEDICATION_TOKENS=List.of(
   "MEDIC","PHARM","DRUG","SYRINGE","DRESSING","IV_","INFUSION","GAS","NARCOTIC","CONTROLLED","VACCINE","STERILE");
 
+ /**
+  * Advisory only (never refuses): the medication-like tokens found in free text such as an item title or SKU.
+  * Used by the read-only classification-review report so a reviewer can see items whose NAME looks clinical even though
+  * the declared class is non-medication. It makes no classification decision.
+  */
+ public static List<String> advisoryTokens(String text){
+  if(text==null)return List.of();
+  String t=text.toUpperCase(Locale.ROOT);
+  List<String> hits=new ArrayList<>();
+  for(String tok:MEDICATION_TOKENS)if(t.contains(tok))hits.add(tok);
+  return hits;
+ }
+ /** Regex (PostgreSQL ~) equivalent to {@link #advisoryTokens} for set-based scans. */
+ public static String advisoryRegex(){return "("+String.join("|",MEDICATION_TOKENS)+")";}
+
  /** Guard for a persisted row read as jsonb text projections (fields->>'medication', fields->>'stockClass'). */
  public static void checkStored(String medicationText,String stockClass){
   Map<String,Object> m=new HashMap<>();

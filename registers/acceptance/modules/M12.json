@@ -571,5 +571,8 @@
     "sourceMappedItems": 30,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-08 GATED BUILD, DARK (Issue #71 sign-off pending, never enabled by this change): scope A (request, screening review, report authoring, verification by a different person, amendment, cancellation history) and scope B (booking as a read-contract LINK to M02, no duplicated scheduling) built in services/clinical-core (V100-V104, R100-R104, org.synqoria.imaging, contracts/openapi/synqoria-m12-imaging-v1.json) with a fail-closed EN/FR BFF and screens M12-S01..S07 on the existing canonical routes. Scope C is only a refusing adapter seam (PACS viewer launch, modality worklist, M02 scheduling read) with the interface contract in docs/program/mega600/M12_PACS_AND_SCHEDULING_INTERFACE_CONTRACT_2026-11-08.md. Screening protocols, report templates and critical-finding definitions are governed configuration and EMPTY by default. Engineering evidence only: no clinical review, no PACS or modality interoperability, no hospital acceptance; every requirement status below remains unverified."
+  ]
 }

@@ -29,7 +29,7 @@ class Parity(unittest.TestCase):
         caps = set(re.findall(r'need\(\w+,"([^"]+)"\)', self.jdbc))
         used = {op['x-required-capability'] for p in self.spec['paths'].values() for op in p.values()}
         self.assertTrue(used <= caps, used - caps)
-        for c in ('observation:policy_propose', 'observation:policy_review', 'observation:policy_read', 'observation:quarantine_read', 'observation:quarantine_resolve'):
+        for c in ('observation:policy_propose', 'observation:policy_review', 'observation:policy_read', 'observation:quarantine_read', 'observation:quarantine_resolve', 'observation:quarantine_reenter'):
             self.assertIn(c, used)
     def test_every_operation_is_bearer_secured_and_fails_closed(self):
         for p in self.spec['paths'].values():

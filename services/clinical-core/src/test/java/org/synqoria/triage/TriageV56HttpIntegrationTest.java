@@ -30,7 +30,7 @@ public final class TriageV56HttpIntegrationTest {
        "synthetic-issuer","synthetic-audience",A,T,F,NOW.minusSeconds(60),NOW.plusSeconds(300),true,false)):Optional.empty(),
      identity->Optional.of(new TrustedSessionAdmission.Privileges(access?TriageWorkflowBatchesTest.CAPS:Set.of("triage:read"),Set.of(P),true,true)),
      "synthetic-issuer","synthetic-audience",(id,now)->true);
-   var coordinator=new TriageCommandCoordinator(store);
+   var coordinator=new TriageCommandCoordinator(store,TestPatientGates.ALLOW_ALL);
    TriageCommandHttpHandler.ClinicalEvidenceSource evidence=(actor,patient,capability,now)->proof?
      Optional.of(new TrustedClinicalAccessEvidence(T,F,A,patient,NOW.minusSeconds(60),NOW.plusSeconds(300),
        true,true,true,true,true,true,true,TriageWorkflowBatchesTest.CAPS)):Optional.empty();

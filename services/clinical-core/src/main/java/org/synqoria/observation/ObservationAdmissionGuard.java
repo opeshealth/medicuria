@@ -46,7 +46,14 @@ public final class ObservationAdmissionGuard {
 
  public boolean isCapture(String operation){return CAPTURES.contains(operation);}
 
- public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now){
+ public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now){return evaluate(tenant,facility,operation,in,now,false);}
+
+ /**
+  * @param reviewedRelease true ONLY when re-entering a measurement that a different person released from quarantine: the staleness / future-date and
+  *        plausibility holds are not applied again (that review is exactly what the release was), while terminology, device and critical-result
+  *        handling still are, so a released critical value is still escalated before it is recorded.
+  */
+ public Decision evaluate(UUID tenant,UUID facility,String operation,Map<String,String> in,Instant now,boolean reviewedRelease){
   Objects.requireNonNull(tenant);Objects.requireNonNull(facility);Objects.requireNonNull(operation);Objects.requireNonNull(in);Objects.requireNonNull(now);
   if(operation.equals("observation.attach_device"))return devices==null?Decision.ADMIT:checkDevice(tenant,facility,in.get("device"));
   if(!CAPTURES.contains(operation))return Decision.ADMIT;
@@ -64,7 +71,7 @@ public final class ObservationAdmissionGuard {
   Instant at;
   try{at=Instant.parse(measured);}catch(RuntimeException e){return Decision.ADMIT;}
   for(ActivePolicy p:active){
-   if(p.kind()!=PolicyKind.STALENESS)continue;
+   if(reviewedRelease||p.kind()!=PolicyKind.STALENESS)continue;
    if(at.isBefore(now.minus(Duration.ofSeconds(p.maxAgeSeconds()))))return new Decision(Outcome.QUARANTINE,"STALE_MEASUREMENT",p,null);
    if(at.isAfter(now.plus(Duration.ofSeconds(p.maxFutureSkewSeconds()))))return new Decision(Outcome.QUARANTINE,"FUTURE_DATED_MEASUREMENT",p,null);
   }
@@ -74,7 +81,7 @@ public final class ObservationAdmissionGuard {
   }
   if(n==null)return Decision.ADMIT;
   for(ActivePolicy p:active){
-   if(p.kind()==PolicyKind.PLAUSIBILITY&&outside(p,n)!=null)return new Decision(Outcome.QUARANTINE,"IMPLAUSIBLE_VALUE",p,null);
+   if(!reviewedRelease&&p.kind()==PolicyKind.PLAUSIBILITY&&outside(p,n)!=null)return new Decision(Outcome.QUARANTINE,"IMPLAUSIBLE_VALUE",p,null);
   }
   for(ActivePolicy p:active){
    if(p.kind()==PolicyKind.CRITICAL){String d=outside(p,n);if(d!=null)return new Decision(Outcome.ADMIT_AND_ESCALATE,"CRITICAL_RESULT",p,d);}
