@@ -1,4 +1,5 @@
 "use client";
+import {PatientPicker,TriageCasePicker} from "../../../components/shared-pickers/pickers";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./clinical-read.css";
@@ -75,8 +76,8 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
   <header className="syn-live-header"><p className="syn-live-kicker">{t.title} · {screenId}</p><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></header>
   <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{t.noInput}</p>
    {(info.mode==="patient"||info.mode==="triage")&&<form onSubmit={e=>{e.preventDefault();void run();}} className="syn-live-form">
-    <label>{t.patient}<input type="text" required onInvalid={()=>setStatus("invalid")} inputMode="text" autoComplete="off" spellCheck={false} maxLength={36} value={patientId} onChange={e=>setPatientId(e.target.value.trim().toLowerCase())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
-    {info.mode==="triage"&&<label>{t.case}<input type="text" required onInvalid={()=>setStatus("invalid")} inputMode="text" autoComplete="off" spellCheck={false} maxLength={36} value={caseId} onChange={e=>setCaseId(e.target.value.trim().toLowerCase())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>}
+    {info.mode==="patient"&&<PatientPicker id="cr-patient" lang={lang} value={patientId} onChange={setPatientId}/>}
+    {info.mode==="triage"&&<TriageCasePicker id="cr-case" lang={lang} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>}
     <div className="syn-live-actions"><button type="submit" disabled={status==="loading"}>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}>{t.clear}</button></div>
    </form>}
    {(info.mode==="facility"||info.mode==="health")&&<div className="syn-live-actions"><button type="button" onClick={()=>void run()} disabled={status==="loading"}>{status==="ready"?t.again:t.refresh}</button><button type="button" onClick={clear}>{t.clear}</button></div>}

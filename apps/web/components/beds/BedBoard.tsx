@@ -1,4 +1,6 @@
 "use client";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
+import {TransferCommandsPanel} from "../encounters/EncounterCommands";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -97,18 +99,19 @@ export function BedBoard({screen}:{screen:Screen}){
      <td>{b.status==="OUT_OF_SERVICE"?t.outOfService:b.assignmentId?t.occupied:t.free}</td><td>{b.encounterId?<code>{b.encounterId.slice(0,8)}…</code>:"—"}</td></tr>)}</tbody></table></div>}
   </div>}
   {screen==="M04-S04"&&<div className={styles.panel}><div className={styles.grid}>
-   <Field id="bb-enc" label={t.encounterId} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
-   <Field id="bb-pat" label={t.patientId} value={f.patient} onChange={v=>setF(s=>({...s,patient:v}))}/>
+   <EncounterPicker id="bb-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
+   <PatientPicker id="bb-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
    <label className={styles.field} htmlFor="bb-rel">{t.reason}<select id="bb-rel" value={f.releaseReason} onChange={e=>setF(s=>({...s,releaseReason:e.target.value as typeof RELEASE[number]}))}>{RELEASE.map(x=><option key={x}>{x}</option>)}</select></label></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={assign}>{t.assign}</button><button type="button" disabled={busy} onClick={release}>{t.release}</button>
     <button type="button" disabled={busy} onClick={()=>service(false)}>{t.takeOut}</button><button type="button" disabled={busy} onClick={()=>service(true)}>{t.putIn}</button></div></div>}
   {screen==="M04-S05"&&<div className={styles.panel}><div className={styles.grid}>
-   <Field id="tc-enc" label={t.encounterId} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
+   <PatientPicker id="tc-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/><EncounterPicker id="tc-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
    <label className={styles.field} htmlFor="tc-reason">{t.transferReason}<select id="tc-reason" value={f.transferReason} onChange={e=>setF(s=>({...s,transferReason:e.target.value as "BED_CHANGE"|"TRANSFERRED"}))}><option>BED_CHANGE</option><option>TRANSFERRED</option></select></label>
    <Field id="tc-look" label={t.lookup} value={f.lookup} onChange={v=>setF(s=>({...s,lookup:v}))}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={transfer}>{t.transfer}</button><button type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button></div></div>}
   {screen==="M04-S04"&&<WardAdminPanel lang={lang} ward={ward} onChanged={async()=>{await load();if(ward)await loadBeds(ward);}}/>}
   {screen==="M04-S04"&&<CensusPanel lang={lang}/>}
+  {screen==="M04-S05"&&<TransferCommandsPanel lang={lang}/>}
   {screen==="M04-S05"&&<DispositionPanel lang={lang}/>}
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;

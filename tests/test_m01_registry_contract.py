@@ -11,6 +11,8 @@ HANDLER_ROUTES = {
     ('POST', BASE + '/{id}/demographics'), ('POST', BASE + '/{id}/identity-verification'),
     ('POST', BASE + '/merge-requests'), ('POST', BASE + '/merge-requests/{id}/decision'),
     ('GET', BASE + '/{id}/duplicate-candidates'),
+    ('POST', BASE + '/unmerge-requests'), ('POST', BASE + '/unmerge-requests/{id}/decision'),
+    ('GET', BASE + '/{id}/lineage'), ('GET', BASE + '/merge-queue'),
 }
 ALLOW = {
     'registerPatientProvisional': {'commandId', 'legalName', 'dateOfBirth', 'estimatedAgeYears', 'birthInformation', 'language', 'duplicateReviewCleared'},
@@ -18,6 +20,8 @@ ALLOW = {
     'verifyPatientIdentity': {'commandId', 'expectedRevision', 'evidenceRef'},
     'requestPatientMerge': {'commandId', 'sourcePatientId', 'targetPatientId', 'evidenceRef'},
     'decidePatientMerge': {'commandId', 'approve', 'reasonCode'},
+    'requestPatientUnmerge': {'commandId', 'sourcePatientId', 'evidenceRef'},
+    'decidePatientUnmerge': {'commandId', 'approve', 'reasonCode'},
 }
 
 def contract_routes():

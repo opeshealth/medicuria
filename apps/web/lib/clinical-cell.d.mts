@@ -17,3 +17,4 @@ export interface TriageAuditRecord{revision:number;operation:string;occurredAt:s
 export interface VerifiedTriageAuditPage{history:TriageAuditRecord[];nextAfterRevision:number|null}
 export function validateTriageAuditPage(raw:unknown,afterRevision:number):VerifiedTriageAuditPage|null;
 export function readTriageAudit(request:Request,patientId:string,caseId:string,options?:ReadOptions):Promise<Response>;
+export function readFacilityTriageQueue(request:Request,options?:unknown):Promise<Response>;

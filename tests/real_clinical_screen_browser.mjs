@@ -37,6 +37,12 @@ try{
   for(const screen of screens){
    const page=await browser.newPage({viewport:{width,height:900}});
    const js=[];page.on("pageerror",e=>js.push(String(e)));
+   // Picker sources. The reads under test still reach the real BFF and are refused without a session.
+   const mock=(glob,body)=>page.route(glob,r=>r.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)}));
+   await mock("**/api/registry/proxy/page*",{items:[{patientId:patient,identityStatus:"PROVISIONAL",revision:1}],nextAfter:null});
+   await mock("**/api/beds/proxy/encounter-worklist-patient/*",{items:[{patientId:patient,encounterId:caseId,stage:"ACTIVE",revision:1,startedAt:null,updatedAt:"2026-11-09T10:00:00Z"}],nextAfter:null});
+   await mock("**/note-index",{data:{notes:[{id:"66666666-6666-4666-8666-666666666666",noteId:"66666666-6666-4666-8666-666666666666",status:"SIGNED",state:"SIGNED"}]}});
+   if(screen==="M03-S03"||screen==="M03-S04")await mock("**/api/clinical/triage/facility-queue*",{items:[{patientId:patient,caseId,stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false}],truncated:false});
    try{
     const response=await page.goto(base+"/workforce/clinical/"+screen,{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200);
@@ -67,54 +73,47 @@ try{
     if(screen==="M01-S03"||screen==="M01-S01"){
      await page.getByRole("button",{name:"Read from hospital server"}).click();
      await page.locator('[data-clinical-read-status="invalid"]').waitFor();
-     await page.getByLabel("Patient UUID").fill(patient);
+     await page.locator("#cr-patient").selectOption(patient);
      await page.getByRole("button",{name:"Read from hospital server"}).click();
      await page.locator('[data-clinical-read-status="unauthenticated"]').waitFor();
      await page.getByRole("button",{name:"Clear sensitive context"}).click();
-     assert.equal(await page.getByLabel("Patient UUID").inputValue(),"");
+     assert.equal(await page.locator("#cr-patient").inputValue(),"");
     }
     if(screen==="M03-S01"){
-     await page.getByRole("button",{name:"Read permitted triage cases"}).click();
-     await page.locator('[data-triage-queue-status="invalid"]').waitFor();
-     await page.getByLabel("Patient UUID").fill(patient);
-     await page.locator("textarea").fill(caseId);
      await page.getByRole("button",{name:"Read permitted triage cases"}).click();
      await page.locator('[data-triage-queue-status="login"]').waitFor();
     }
     if(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"].includes(screen)){
      await page.getByRole("button",{name:"Load authorized record"}).click();
      await page.locator('[data-clinical-status="invalid"]').waitFor();
-     await page.getByLabel("Patient UUID").fill(patient);
-     await page.getByLabel("Encounter UUID").fill(caseId);
-     if(["M05-S04","M05-S05","M06-S03","M06-S05"].includes(screen))
+     await page.locator("#lr-patient").selectOption(patient);
+     await page.locator("#lr-encounter").selectOption(caseId);
+     if(["M05-S04","M05-S05"].includes(screen))await page.locator("#lr-note").selectOption("66666666-6666-4666-8666-666666666666");
+     if(["M06-S03","M06-S05"].includes(screen))
        await page.getByLabel("Clinical note / observation UUID").fill("66666666-6666-4666-8666-666666666666");
      if(["M06-S02","M06-S04"].includes(screen))
        await page.getByLabel("Measurement code").fill("8310-5");
      await page.getByRole("button",{name:"Load authorized record"}).click();
      await page.locator('[data-clinical-status="login"]').waitFor();
      await page.getByRole("button",{name:"Clear patient context"}).click();
-     assert.equal(await page.getByLabel("Patient UUID").inputValue(),"");
+     assert.equal(await page.locator("#lr-patient").inputValue(),"");
     }
     if(screen==="M03-S04"){
      await page.getByRole("button",{name:"Read source audit history"}).click();
      await page.locator('[data-audit-status="invalid"]').waitFor();
-     await page.getByLabel("Authorized patient UUID").fill(patient);
-     await page.getByLabel("Triage case UUID").fill(caseId);
+     await page.locator("#tr-case").selectOption(caseId);
      await page.getByRole("button",{name:"Read source audit history"}).click();
      await page.locator('[data-audit-status="login"]').waitFor();
      await page.getByRole("button",{name:"Clear identifiers and records"}).click();
-     assert.equal(await page.getByLabel("Authorized patient UUID").inputValue(),"");
+     assert.equal(await page.locator("#tr-case").inputValue(),"");
     }
     if(screen==="M03-S05"){
-     await page.getByLabel("Patient UUID").fill(patient);
-     await page.locator("textarea").fill(caseId);
      await page.getByRole("button",{name:"Read permitted triage cases"}).click();
      await page.locator('[data-triage-queue-status="login"]').waitFor();
      assert.equal(await page.locator(".syn-live-fixed-view strong").innerText(),"PENDING HANDOVERS");
     }
     if(screen==="M03-S03"){
-     await page.getByLabel("Patient UUID").fill(patient);
-     await page.getByLabel("Triage case UUID").fill(caseId);
+     await page.locator("#cr-case").selectOption(caseId);
      await page.getByRole("button",{name:"Read from hospital server"}).click();
      await page.locator('[data-clinical-read-status="unauthenticated"]').waitFor();
     }

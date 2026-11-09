@@ -1,4 +1,5 @@
 "use client";
+import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
@@ -99,9 +100,10 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
   <div className="syn-long-warning" role="note"><ShieldAlert size={22} aria-hidden="true"/><p>{t.sensitive} {t.caution}</p></div>
   <section className="syn-long-panel"><h2>{t.protected}</h2>
    <form noValidate onSubmit={e=>{e.preventDefault();void load();}} className="syn-long-form">
-    <label>{t.patient}<input type="text" value={patientId} onChange={e=>setPatientId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.patient}/></label>
-    <label>{t.encounter}<input type="text" value={encounterId} onChange={e=>setEncounterId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.encounter}/></label>
-    {requireMember&&<label>{t.member}<input type="text" value={memberId} onChange={e=>setMemberId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.member}/></label>}
+    <PatientPicker id="lr-patient" lang={locale} value={patientId} onChange={id=>{setPatientId(id);setEncounterId("");}}/>
+    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={setEncounterId}/>
+    {requireMember&&setting.resource==="note"&&<NotePicker id="lr-note" lang={locale} label={t.member} patient={patientId} encounter={encounterId} value={memberId} onChange={setMemberId}/>}
+    {requireMember&&setting.resource!=="note"&&<label>{t.member}<input type="text" value={memberId} onChange={e=>setMemberId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.member}/></label>}
     {requireCode&&<label>{t.code}<input type="text" value={codeValue} onChange={e=>setCodeValue(e.target.value.trim())} maxLength={128} placeholder={t.codeHint} autoComplete="off" spellCheck={false} aria-label={t.code}/></label>}
     <div className="syn-long-actions"><button type="submit" disabled={phase==="loading"}><RefreshCcw size={16}/>{t.load}</button><button type="button" onClick={clear}>{t.clear}</button></div>
    </form>

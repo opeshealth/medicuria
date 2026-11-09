@@ -23,7 +23,8 @@
     {
       "date": "2026-11-09",
       "note": "M06-S01 now lists recorded observations for a code on its own screen through the existing observations read route, EN/FR with a live region and role-denied state. Engineering evidence on synthetic data only. Status unchanged: unverified."
-    }
+    },
+    "Patient and encounter pickers replace typed identifiers on M06 screens. Observation identifiers on M06-S03, S04 and S05 stay typed: the observations route requires a code, so no list source exists. Engineering evidence on synthetic data only; no browser run of this flow. Status unchanged: unverified."
   ],
   "coverageComplete": false,
   "coverageReview": null,
@@ -34,7 +35,7 @@
     {
       "id": "M06-LIFECYCLE",
       "type": "invariant",
-      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
+      "description": "captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -150,7 +151,7 @@
     {
       "id": "M06-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -186,12 +187,12 @@
     {
       "id": "M06-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
+      "description": "captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 323,
-      "sourceVerbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured → verified → corrected; invalidated branch; units/time/source retained |",
+      "sourceVerbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained |",
       "specificationId": "M06-SPEC-LIFECYCLE",
       "sourceDerived": true
     },

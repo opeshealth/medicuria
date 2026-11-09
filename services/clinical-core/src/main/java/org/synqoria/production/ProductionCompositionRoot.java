@@ -62,7 +62,7 @@ public final class ProductionCompositionRoot {
  /** Actor recorded for reading reviewed observation policies, which happens outside any user-owned query. Holds only the policy-read capability. */
  private static final UUID POLICY_READER=UUID.nameUUIDFromBytes("synqoria.system.observation-policy-reader".getBytes(StandardCharsets.UTF_8));
 
- public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings){}
+ public record Assembly(HttpHandler router,PinnedJwksVerifier verifier,List<String> warnings,org.synqoria.events.ClinicalOutboxRunner outbox){}
  @FunctionalInterface private interface Scoped { Connection open(TrustedAccessContext actor)throws SQLException; }
 
  private static ProductionStartupRefused no(String code){return new ProductionStartupRefused(code);}
@@ -236,6 +236,7 @@ public final class ProductionCompositionRoot {
   var triageIntake=new TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
   var triageRead=new TriageReadHttpHandler(bearer,evidence,reader,clock);
   var triageWorklist=new TriageWorklistHttpHandler(bearer,evidence,reader,clock);
+  var triageFacilityQueue=new org.synqoria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,reader,clock);
   var triageAnnotations=new TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
   var emergency=new EmergencyIntakeHttpHandler(bearer,new EmergencyIntakeService(triagePort,coordinator,fingerprint.activeKey().getEncoded()),roster,clock);
   var acuityHandler=new TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
@@ -285,6 +286,7 @@ public final class ProductionCompositionRoot {
     route("triage-acuity",u->TriageAcuityPolicyHttpHandler.handles(u.getRawPath()),acuityHandler),
     route("triage-intake",u->TriageIntakeHttpHandler.route(u)!=null,triageIntake),
     route("triage-commands",u->TriageCommandHttpHandler.route(u)!=null,triageCommands),
+    route("triage-facility-queue",u->org.synqoria.triage.TriageFacilityQueueHttpHandler.handles(u.getRawPath()),triageFacilityQueue),
     route("triage-worklist",u->TriageWorklistHttpHandler.route(u)!=null,triageWorklist),
     route("triage-annotations",u->TriageQueueAnnotationHttpHandler.route(u)!=null,triageAnnotations),
     route("triage-read",u->TriageReadHttpHandler.route(u)!=null,triageRead),
@@ -293,7 +295,12 @@ public final class ProductionCompositionRoot {
     route("medication",u->startsWith(u,"/api/v1/medication/"),medication),
     route("dose-administration",u->DoseAdministrationHttpHandler.handles(u.getRawPath()),doseAdministration),
     route("imaging",u->startsWith(u,"/api/v1/imaging/"),imaging));
-  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings));
+  org.synqoria.events.ClinicalOutboxRunner outbox=null;
+  if(cfg.outboxDb()!=null){
+   DataSource outboxDb=driverManager(cfg.outboxDb());verifyRestrictedRole(outboxDb,"outbox_database");
+   outbox=org.synqoria.facility.BedProjectionOutbox.runner(clinical,org.synqoria.facility.BedProjectionOutbox.connections(outboxDb),clock);
+  }else warnings.add("SYNQORIA_OUTBOX_DB is not configured: clinical outbox events stay pending and the bed-state projection is not updated.");
+  return new Assembly(new ProductionRouter(routes),verifier,List.copyOf(warnings),outbox);
  }
  private static ProductionRouter.Route route(String name,java.util.function.Predicate<URI> owns,HttpHandler handler){return new ProductionRouter.Route(name,owns,handler);}
  private static boolean startsWith(URI u,String prefix){return u.getRawPath()!=null&&u.getRawPath().startsWith(prefix);}
@@ -311,6 +318,7 @@ public final class ProductionCompositionRoot {
    catch(InterruptedException e){Thread.currentThread().interrupt();}
    catch(IOException|RuntimeException e){System.getLogger("org.synqoria.production").log(System.Logger.Level.ERROR,"JWKS refresh failed; the current keyset stays valid only until its window ends");}
   },1,1,TimeUnit.HOURS);
+  if(a.outbox()!=null)a.outbox().start(Duration.ofSeconds(5));
   server.start();
   return server;
  }

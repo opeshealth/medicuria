@@ -1,4 +1,5 @@
 "use client";
+import {PatientPicker} from "../shared-pickers/pickers";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
@@ -32,7 +33,7 @@ const dict={
   facilityZone:"Facility time zone",facilityZoneHelp:"Times are stored in UTC and shown in the facility time zone.",
   zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
   zoneInput:"IANA time zone (for example America/Toronto)",
-  availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
+  alternatives:"This slot is no longer available. Open slots for the same resource in the next 7 days:",noAlternatives:"This slot is no longer available and the resource has no open slots in the next 7 days.",altUnknown:"This slot is no longer available. Select a slot from a resource to see alternatives.",useSlot:"Use this slot",availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
   windowFrom:"Window start",windowTo:"Window end (at most 31 days)",bookSlot:"Use this slot for booking",
   recurrence:"Recurring availability",ruleStart:"Local start time (HH:MM)",ruleDuration:"Slot length in minutes",
   ruleDays:"Weekdays (1 = Monday to 7 = Sunday, comma separated)",ruleFrom:"First date",ruleUntil:"Last date (within 92 days)",
@@ -66,7 +67,7 @@ const dict={
   facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:"Les heures sont stockées en UTC et affichées dans le fuseau de l'établissement.",
   zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
   zoneInput:"Fuseau horaire IANA (par exemple America/Toronto)",
-  availability:"Créneaux ouverts d'une ressource",checkAvailability:"Afficher les créneaux ouverts",noSlots:"Aucun créneau ouvert dans cette période.",
+  alternatives:"Ce créneau n'est plus disponible. Créneaux ouverts de la même ressource dans les 7 prochains jours :",noAlternatives:"Ce créneau n'est plus disponible et la ressource n'a aucun créneau ouvert dans les 7 prochains jours.",altUnknown:"Ce créneau n'est plus disponible. Sélectionnez un créneau d'une ressource pour voir les alternatives.",useSlot:"Utiliser ce créneau",availability:"Créneaux ouverts d'une ressource",checkAvailability:"Afficher les créneaux ouverts",noSlots:"Aucun créneau ouvert dans cette période.",
   windowFrom:"Début de la période",windowTo:"Fin de la période (31 jours au plus)",bookSlot:"Utiliser ce créneau pour la réservation",
   recurrence:"Disponibilité récurrente",ruleStart:"Heure locale de début (HH:MM)",ruleDuration:"Durée du créneau en minutes",
   ruleDays:"Jours (1 = lundi à 7 = dimanche, séparés par des virgules)",ruleFrom:"Première date",ruleUntil:"Dernière date (92 jours au plus)",
@@ -116,6 +117,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [busy,setBusy]=useState(false);
  const [facility,setFacility]=useState<Facility>({configured:false});
  const [open,setOpen]=useState<Open|null>(null);
+ const [alternatives,setAlternatives]=useState<Open|null>(null),[altNote,setAltNote]=useState("");
  const [links,setLinks]=useState<LinkView|null>(null);
  const [state,setState]=useState<"loading"|"ready"|"forbidden"|"signin"|"error">("loading");
  const [history,setHistory]=useState<HistoryEvent[]|null>(null);
@@ -169,12 +171,21 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  useEffect(()=>{
   if(screen==="M02-S03"&&selected)void loadHistory(selected.id);else setHistory(null);
  },[screen,selected,loadHistory]);
+ /** After a booking conflict: the resource's real open slots from the availability route. Nothing is suggested when the resource is unknown or has none. */
+ const loadAlternatives=async()=>{
+  setAlternatives(null);setAltNote("");
+  if(!uuid.test(form.resourceId)){setAltNote(t.altUnknown);return;}
+  const from=new Date(),to=new Date(from.getTime()+7*86400000);
+  const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",{query:{from:from.toISOString(),to:to.toISOString(),limit:10}});
+  if(!reply.ok){setAltNote(t.error+reply.error.replaceAll("_"," "));return;}
+  if(reply.data.slots.length)setAlternatives(reply.data);else setAltNote(t.noAlternatives);
+ };
  const run=async(route:string,body:object,after?:()=>Promise<void>)=>{
   if(busy)return;
   setBusy(true);setMessage("");
   try{
    const result=await api<Reply>("POST",route,{body});
-   if(!result.ok){setMessage(t.error+result.error.replaceAll("_"," "));return;}
+   if(!result.ok){setMessage(t.error+result.error.replaceAll("_"," "));if(result.error==="booking_conflict"&&route==="appointments")await loadAlternatives();return;}
    await refresh();if(after)await after();
    if(screen==="M02-S03"&&route.startsWith("appointments/")&&selected)void loadHistory(selected.id);
    const d=result.data;
@@ -334,7 +345,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M02-S02"&&<form onSubmit={e=>{e.preventDefault();booking();}}>
     <h2>{t.book}</h2><div className={styles.grid}>
-     <Field label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
+     <PatientPicker id="bk-patient" lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
      <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
      <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
      <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
@@ -380,7 +391,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <h2>{t.createWait}</h2>
     <form onSubmit={e=>{e.preventDefault();waitlist();}}>
      <div className={styles.grid}>
-      <Field label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
+      <PatientPicker id="wl-patient" lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
       <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <label className={styles.field}>{t.priority}<select value={form.priority}
@@ -466,6 +477,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <p role="status">{t.noSlots}</p>)}
    </>}
   </div>}
+  {altNote&&state==="ready"&&<p className={styles.notice} role="status">{altNote}</p>}
+  {alternatives&&state==="ready"&&<div className={styles.panel} data-booking-alternatives={alternatives.resourceId}><p role="status">{t.alternatives}</p>
+   <ul>{alternatives.slots.map(a=><li key={a.slotId}>{when(a.startsAt)} – {when(a.endsAt)} <button type="button" onClick={()=>{change("slotId")(a.slotId);setAlternatives(null);}}>{t.useSlot}</button></li>)}</ul></div>}
   {message&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{message}</p>}
   <p className={styles.footer}>{t.guidance} {t.notCertified}</p>
  </main>;

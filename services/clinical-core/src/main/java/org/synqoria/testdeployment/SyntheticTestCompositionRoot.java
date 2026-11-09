@@ -41,7 +41,7 @@ public final class SyntheticTestCompositionRoot {
  private SyntheticTestCompositionRoot(){}
  public static final String HEADER="X-Synqoria-Synthetic-Data-Only";
 
- public record Assembly(Map<String,HttpHandler> routes,List<String> banner){}
+ public record Assembly(Map<String,HttpHandler> routes,List<String> banner,org.synqoria.events.ClinicalOutboxRunner outbox){}
 
  public static List<String> banner(SyntheticDeploymentConfig cfg){
   List<String> l=new ArrayList<>();
@@ -121,10 +121,18 @@ public final class SyntheticTestCompositionRoot {
   var coordinator=new org.synqoria.triage.TriageCommandCoordinator(triagePort,triageGate);
   var emergency=new org.synqoria.triage.EmergencyIntakeHttpHandler(bearer,new org.synqoria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
   routes.put(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH,marked(emergency));
+  routes.put(org.synqoria.triage.TriageFacilityQueueHttpHandler.PATH,marked(new org.synqoria.triage.TriageFacilityQueueHttpHandler(bearer,evidence,triagePort::caseIds,new org.synqoria.triage.TriageAuthenticatedReadGateway(triagePort),clock)));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.synqoria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock));
   routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.synqoria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.synqoria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
-  return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
+  // The dispatcher role is separate from the runtime role. Without its settings events stay pending in the outbox, and the banner says so.
+  org.synqoria.events.ClinicalOutboxRunner outbox=null;List<String> lines=new ArrayList<>(banner(cfg));
+  String outboxUrl=env.apply("SYNQORIA_OUTBOX_DB_URL");
+  if(outboxUrl!=null&&!outboxUrl.isBlank()){
+   String outboxUser=env.apply("SYNQORIA_OUTBOX_DB_USER"),outboxPassword=env.apply("SYNQORIA_OUTBOX_DB_PASSWORD");
+   outbox=org.synqoria.facility.BedProjectionOutbox.runner(ds,()->{java.sql.Connection c=DriverManager.getConnection(outboxUrl,outboxUser,outboxPassword);c.setAutoCommit(false);return c;},clock);
+  }else lines.add("SYNQORIA_OUTBOX_DB_URL is not configured: clinical outbox events stay pending.");
+  return new Assembly(Collections.unmodifiableMap(routes),List.copyOf(lines),outbox);
  }
 
  private static HttpHandler marked(HttpHandler delegate){
@@ -147,6 +155,7 @@ public final class SyntheticTestCompositionRoot {
   HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
   a.routes().forEach(server::createContext);
   server.setExecutor(Executors.newFixedThreadPool(8));
+  if(a.outbox()!=null)a.outbox().start(java.time.Duration.ofSeconds(5));
   server.start();
   return server;
  }

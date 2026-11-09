@@ -1,4 +1,5 @@
 "use client";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useCallback,useEffect,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -108,8 +109,8 @@ export function DispositionPanel({lang}:{lang:Locale}){
   <p className={styles.warning} role="note">{t.makerChecker}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   <div className={styles.grid}>
-   <Field id="dp-enc" label={t.encounterId} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
-   <Field id="dp-pat" label={t.patientId} value={f.patient} onChange={v=>setF(s=>({...s,patient:v}))}/>
+   <EncounterPicker id="dp-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={v=>setF(s=>({...s,encounter:v}))}/>
+   <PatientPicker id="dp-pat" lang={lang} value={f.patient} onChange={v=>setF(s=>({...s,patient:v,encounter:""}))}/>
    <label className={styles.field} htmlFor="dp-out">{t.outcome}<select id="dp-out" value={f.outcome} onChange={e=>setF(s=>({...s,outcome:e.target.value as typeof OUTCOMES[number]}))}>{OUTCOMES.map(x=><option key={x}>{x}</option>)}</select></label>
    <Field id="dp-reason" label={t.reason} value={f.reason} onChange={v=>setF(s=>({...s,reason:v}))}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void propose()}>{t.propose}</button><button type="button" disabled={busy} onClick={()=>void lookup()}>{t.lookup}</button>
