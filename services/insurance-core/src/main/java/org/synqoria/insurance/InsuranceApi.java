@@ -1,0 +1,124 @@
+package org.synqoria.insurance;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import static org.synqoria.insurance.InsuranceApplication.*;
+import static org.synqoria.insurance.InsuranceStore.*;
+
+/** M20 HTTP surface. Scope and grants come ONLY from the verified JWT claims; every write needs an Idempotency-Key (UUID). */
+@RestController @RequestMapping("/api/v1/insurance")
+public class InsuranceApi{
+ private final InsuranceStore store;private final Clock clock;
+ public InsuranceApi(InsuranceStore store,Clock clock){this.store=store;this.clock=clock;}
+ private Actor a(Jwt jwt){return actor(jwt,clock.instant());}
+ private static UUID key(String text){
+  try{return UUID.fromString(Objects.requireNonNull(text));}
+  catch(IllegalArgumentException|NullPointerException e){throw new Problem("idempotency_key_required");}
+ }
+ private static ResponseEntity<Object> reply(Reply r){return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());}
+ private static <T> ResponseEntity<T> ok(T body){return ResponseEntity.ok().header("Cache-Control","no-store").body(body);}
+
+ public record NameRequest(String name){}
+ public record StatusRequest(long expectedVersion,String target){}
+ public record RuleRequest(String ruleKind,String codeSystem,String code,String description,Boolean requiresAuthorization){}
+ public record CoverageRequest(UUID patientRef,UUID payerId,String policyRef,String memberRef,String holderRef,LocalDate coverageFrom,LocalDate coverageTo){}
+ public record EndCoverageRequest(long expectedVersion,LocalDate endDate){}
+ public record EligibilityRequest(UUID coverageId,String sourceResponseRef,String sourceResponseSha256,String decision,
+   LocalDate confirmedFrom,LocalDate confirmedTo,String exclusions,Instant validUntil){}
+ public record AuthorizationRequest(UUID eligibilityId,UUID encounterRef,LocalDate requestedFrom,LocalDate requestedTo,List<ServiceLine> services,
+   String clinicalSupportRef,String clinicalSupportSha256,Instant responseDueAt){}
+ public record VersionRequest(long expectedVersion){}
+ public record AuthorizationDecision(long expectedVersion,String outcome,String decisionRef,String decisionSha256,Long approvedMinor,
+   Integer limitUnits,String denialReasonCode,Instant validUntil){}
+ public record ClaimRequest(UUID encounterRef,UUID coverageId,List<UUID> authorizationIds,List<Evidence> evidence){}
+ public record ReviseRequest(long expectedVersion,List<UUID> authorizationIds,List<Evidence> evidence){}
+ public record AdjudicationRequest(long expectedVersion,String outcome,Long approvedMinor,List<Map<String,Object>> deniedLines,String remittanceRef,String responseSha256){}
+ public record ConfirmRequest(long expectedVersion,UUID claimId){}
+ public record AppealRequest(long expectedVersion,UUID adjudicationId,String groundCode,List<Evidence> evidence){}
+ public record AppealDecision(long expectedVersion,UUID claimId,String outcome,Long approvedMinor,String decisionRef,String decisionSha256){}
+ public record SettleRequest(long expectedVersion,String paymentRef,Long amountMinor){}
+
+ // configuration
+ @GetMapping("/payers") public ResponseEntity<List<Map<String,Object>>> payers(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="25")int limit){return ok(store.payers(a(jwt),limit));}
+ @PostMapping("/payers") public ResponseEntity<Object> createPayer(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody NameRequest r){
+  return reply(store.createPayer(a(jwt),key(key),r.name()));
+ }
+ @PostMapping("/payers/{id}/status") public ResponseEntity<Object> payerStatus(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody StatusRequest r){
+  return reply(store.setPayerStatus(a(jwt),key(key),id,r.expectedVersion(),r.target()));
+ }
+ @GetMapping("/payers/{id}/rules") public ResponseEntity<List<Map<String,Object>>> rules(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return ok(store.rules(a(jwt),id));}
+ @PostMapping("/payers/{id}/rules") public ResponseEntity<Object> addRule(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody RuleRequest r){
+  return reply(store.addRule(a(jwt),key(key),id,r.ruleKind(),r.codeSystem(),r.code(),r.description(),r.requiresAuthorization()));
+ }
+ @PostMapping("/rules/{ruleId}/retire") public ResponseEntity<Object> retire(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID ruleId,@RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(store.retireRule(a(jwt),key(key),ruleId));
+ }
+ // coverage and eligibility (M20-S01)
+ @GetMapping("/coverages") public ResponseEntity<List<Map<String,Object>>> coverages(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)UUID patientRef,@RequestParam(defaultValue="25")int limit){return ok(store.coverages(a(jwt),patientRef,limit));}
+ @PostMapping("/coverages") public ResponseEntity<Object> createCoverage(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody CoverageRequest r){
+  return reply(store.createCoverage(a(jwt),key(key),r.patientRef(),r.payerId(),r.policyRef(),r.memberRef(),r.holderRef(),r.coverageFrom(),r.coverageTo()));
+ }
+ @PostMapping("/coverages/{id}/end") public ResponseEntity<Object> endCoverage(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody EndCoverageRequest r){
+  return reply(store.endCoverage(a(jwt),key(key),id,r.expectedVersion(),r.endDate()));
+ }
+ @GetMapping("/coverages/{id}/eligibility") public ResponseEntity<List<Map<String,Object>>> eligibility(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.eligibility(a(jwt),id,limit));}
+ @PostMapping("/eligibility") public ResponseEntity<Object> recordEligibility(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody EligibilityRequest r){
+  return reply(store.recordEligibility(a(jwt),key(key),r.coverageId(),r.sourceResponseRef(),r.sourceResponseSha256(),r.decision(),r.confirmedFrom(),r.confirmedTo(),r.exclusions(),r.validUntil()));
+ }
+ // authorization (M20-S02, S03)
+ @GetMapping("/authorizations") public ResponseEntity<List<Map<String,Object>>> authorizations(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)String status,@RequestParam(defaultValue="25")int limit){return ok(store.authorizations(a(jwt),status,limit));}
+ @GetMapping("/authorizations/{id}") public ResponseEntity<Map<String,Object>> authorization(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return ok(store.authorization(a(jwt),id));}
+ @GetMapping("/authorizations/{id}/history") public ResponseEntity<List<Map<String,Object>>> authHistory(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.history(a(jwt),"AUTHORIZATION",id,limit));}
+ @PostMapping("/authorizations") public ResponseEntity<Object> createAuth(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AuthorizationRequest r){
+  return reply(store.createAuthorization(a(jwt),key(key),r.eligibilityId(),r.encounterRef(),r.requestedFrom(),r.requestedTo(),r.services(),r.clinicalSupportRef(),r.clinicalSupportSha256(),r.responseDueAt()));
+ }
+ @PostMapping("/authorizations/{id}/submit") public ResponseEntity<Object> submitAuth(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody VersionRequest r){
+  return reply(store.submitAuthorization(a(jwt),key(key),id,r.expectedVersion()));
+ }
+ @PostMapping("/authorizations/{id}/decision") public ResponseEntity<Object> decideAuth(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AuthorizationDecision r){
+  return reply(store.recordAuthorizationDecision(a(jwt),key(key),id,r.expectedVersion(),r.outcome(),r.decisionRef(),r.decisionSha256(),r.approvedMinor(),r.limitUnits(),r.denialReasonCode(),r.validUntil()));
+ }
+ @PostMapping("/authorizations/{id}/{action:cancel|expire}") public ResponseEntity<Object> closeAuth(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@PathVariable String action,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody VersionRequest r){
+  return reply(store.closeAuthorization(a(jwt),key(key),id,r.expectedVersion(),action));
+ }
+ // claims (M20-S04, S05, S06)
+ @GetMapping("/claims") public ResponseEntity<List<Map<String,Object>>> claims(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)String status,@RequestParam(defaultValue="25")int limit){return ok(store.claims(a(jwt),status,limit));}
+ @GetMapping("/claims/{id}") public ResponseEntity<Map<String,Object>> claim(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){return ok(store.claim(a(jwt),id));}
+ @GetMapping("/claims/{id}/history") public ResponseEntity<List<Map<String,Object>>> claimHistory(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(defaultValue="25")int limit){return ok(store.history(a(jwt),"CLAIM",id,limit));}
+ @PostMapping("/claims") public ResponseEntity<Object> prepare(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ClaimRequest r){
+  return reply(store.prepareClaim(a(jwt),key(key),r.encounterRef(),r.coverageId(),r.authorizationIds(),r.evidence()));
+ }
+ @PostMapping("/claims/{id}/revise") public ResponseEntity<Object> revise(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ReviseRequest r){
+  return reply(store.reviseClaim(a(jwt),key(key),id,r.expectedVersion(),r.authorizationIds(),r.evidence()));
+ }
+ @PostMapping("/claims/{id}/validate") public ResponseEntity<Object> validate(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody VersionRequest r){
+  return reply(store.validateClaim(a(jwt),key(key),id,r.expectedVersion()));
+ }
+ @PostMapping("/claims/{id}/submit") public ResponseEntity<Object> submit(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody VersionRequest r){
+  return reply(store.submitClaim(a(jwt),key(key),id,r.expectedVersion()));
+ }
+ @PostMapping("/claims/{id}/cancel") public ResponseEntity<Object> cancel(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody VersionRequest r){
+  return reply(store.cancelClaim(a(jwt),key(key),id,r.expectedVersion()));
+ }
+ @PostMapping("/claims/{id}/adjudications") public ResponseEntity<Object> adjudicate(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AdjudicationRequest r){
+  return reply(store.recordAdjudication(a(jwt),key(key),id,r.expectedVersion(),r.outcome(),r.approvedMinor(),r.deniedLines(),r.remittanceRef(),r.responseSha256()));
+ }
+ @PostMapping("/adjudications/{adjId}/confirm") public ResponseEntity<Object> confirm(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID adjId,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ConfirmRequest r){
+  return reply(store.confirmAdjudication(a(jwt),key(key),adjId,r.claimId(),r.expectedVersion()));
+ }
+ @PostMapping("/claims/{id}/appeals") public ResponseEntity<Object> appeal(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AppealRequest r){
+  return reply(store.submitAppeal(a(jwt),key(key),id,r.expectedVersion(),r.adjudicationId(),r.groundCode(),r.evidence()));
+ }
+ @PostMapping("/appeals/{appealId}/decision") public ResponseEntity<Object> appealDecision(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID appealId,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody AppealDecision r){
+  return reply(store.recordAppealDecision(a(jwt),key(key),appealId,r.claimId(),r.expectedVersion(),r.outcome(),r.approvedMinor(),r.decisionRef(),r.decisionSha256()));
+ }
+ @PostMapping("/claims/{id}/settlement") public ResponseEntity<Object> settle(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody SettleRequest r){
+  return reply(store.settleClaim(a(jwt),key(key),id,r.expectedVersion(),r.paymentRef(),r.amountMinor()));
+ }
+}

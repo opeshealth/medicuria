@@ -1,0 +1,22 @@
+server:
+  port: ${SYNQORIA_INSURANCE_PORT:8120}
+  error:
+    include-message: never
+spring:
+  application:
+    name: synqoria-insurance-core
+  datasource:
+    url: ${SYNQORIA_INSURANCE_JDBC_URL}
+    username: ${SYNQORIA_INSURANCE_DB_USERNAME}
+    password: ${SYNQORIA_INSURANCE_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 0
+  sql:
+    init:
+      mode: never
+synqoria:
+  insurance:
+    issuer: ${SYNQORIA_INSURANCE_OIDC_ISSUER}
+    audience: ${SYNQORIA_INSURANCE_OIDC_AUDIENCE}
+    role: ${SYNQORIA_INSURANCE_DB_RUNTIME_ROLE:synqoria_insurance_runtime}
