@@ -1,0 +1,259 @@
+package org.synqoria.auditrelay;
+
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+
+/**
+ * Captures source audit rows into a durable per-stream queue, then delivers each stream strictly in order to M34.
+ * M34 accepts only the next sequence of a stream, so an undeliverable head stops its stream and stays visible;
+ * there is no dead-letter skip, because skipping would break the evidence chain.
+ */
+public final class Relay {
+ @FunctionalInterface public interface Connections{Connection open()throws SQLException;}
+ public record Policy(Duration captureOverlap,int batch,int leaseSeconds,int maxPerStream,Duration baseBackoff,Duration maxBackoff){
+  public Policy{if(batch<1||batch>1000||leaseSeconds<15||leaseSeconds>600||maxPerStream<1)throw new IllegalArgumentException("relay_policy");}
+  public static Policy standard(){return new Policy(Duration.ofMinutes(5),200,60,100,Duration.ofSeconds(2),Duration.ofMinutes(5));}
+ }
+ public record Summary(int captured,int delivered,int retrying,int awaitingAttestation,int blocked){}
+ public record StreamStatus(UUID cell,UUID facility,String sourceKey,UUID streamId,long pending,long awaitingAttestation,long blocked,long delivered,
+   Instant oldestUndelivered,String lastError){}
+
+ private final Connections relayDb;private final Map<String,Connections> sourceDbs;private final List<Registry.Source> sources;
+ private final List<Evidence.Scope> scopes;private final Http.AuditClient audit;private final Evidence.Signer signer;
+ private final Policy policy;private final Clock clock;private final UUID worker=UUID.randomUUID();
+
+ public Relay(Connections relayDb,Map<String,Connections> sourceDbs,List<Registry.Source> sources,List<Evidence.Scope> scopes,
+   Http.AuditClient audit,Evidence.Signer signer,Policy policy,Clock clock){
+  if(scopes.isEmpty())throw new IllegalStateException("relay_scopes_not_configured");
+  this.relayDb=relayDb;this.sourceDbs=Map.copyOf(sourceDbs);this.sources=List.copyOf(sources);this.scopes=List.copyOf(scopes);
+  this.audit=Objects.requireNonNull(audit);this.signer=Objects.requireNonNull(signer);this.policy=policy;this.clock=clock;
+ }
+
+ private interface Work<T>{T run(Connection c)throws SQLException;}
+ private <T> T scoped(Connections db,List<String> settings,Evidence.Scope scope,Work<T> w)throws SQLException{
+  try(Connection c=db.open()){
+   c.setAutoCommit(false);
+   try(PreparedStatement s=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){
+    s.setString(1,settings.get(0));s.setString(2,scope.cell().toString());s.setString(3,settings.get(1));s.setString(4,scope.facility().toString());s.executeQuery();
+   }
+   try{T out=w.run(c);c.commit();return out;}catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
+  }
+ }
+ private <T> T relayTx(Evidence.Scope scope,Work<T> w)throws SQLException{return scoped(relayDb,List.of("synqoria.cell","synqoria.facility"),scope,w);}
+
+ public Summary runOnce(){
+  int captured=0,delivered=0,retrying=0,awaiting=0,blocked=0;
+  for(Evidence.Scope scope:scopes){
+   for(Registry.Source s:sources){
+    Connections db=sourceDbs.get(s.key());
+    if(db==null){report(s,scope,"SOURCE_NOT_CONFIGURED");continue;}
+    try{captured+=capture(s,db,scope);}
+    catch(SQLException|RuntimeException e){report(s,scope,"SOURCE_CAPTURE_FAILED");}
+   }
+   try{
+    for(UUID stream:claimable(scope)){
+     int[] r=deliver(scope,stream);delivered+=r[0];retrying+=r[1];awaiting+=r[2];blocked+=r[3];
+    }
+   }catch(SQLException e){report(null,scope,"RELAY_STATE_UNAVAILABLE");}
+  }
+  return new Summary(captured,delivered,retrying,awaiting,blocked);
+ }
+ private static void report(Registry.Source s,Evidence.Scope scope,String code){
+  System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\""+code+"\",\"source\":\""+(s==null?"-":s.key())+"\",\"cell\":\""+scope.cell()+"\",\"facility\":\""+scope.facility()+"\"}");
+ }
+
+ // ---------------------------------------------------------------- capture
+ /**
+  * Timestamps are assigned before commit, so a row can appear behind one already read. Each pass re-reads an overlap
+  * window from the last watermark and skips rows already queued, which also makes capture safe to run concurrently.
+  */
+ int capture(Registry.Source s,Connections source,Evidence.Scope scope)throws SQLException{
+  UUID stream=Evidence.streamId(s,scope);
+  Instant watermark=relayTx(scope,c->{
+   try(PreparedStatement p=c.prepareStatement("INSERT INTO synqoria_audit_relay.streams(cell_id,facility_id,stream_id,source_key) VALUES(?,?,?,?) ON CONFLICT DO NOTHING")){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,stream);p.setString(4,s.key());p.executeUpdate();
+   }
+   try(PreparedStatement p=c.prepareStatement("SELECT captured_until FROM synqoria_audit_relay.streams WHERE cell_id=? AND facility_id=? AND stream_id=?")){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,stream);
+    try(ResultSet r=p.executeQuery()){r.next();Timestamp t=r.getTimestamp(1);return t==null?null:t.toInstant();}
+   }
+  });
+  Instant from=watermark==null?Instant.EPOCH:watermark.minus(policy.captureOverlap());
+  int total=0;Instant lastAt=from;UUID lastId=new UUID(0,0);Instant high=watermark;
+  while(true){
+   Instant pageAt=lastAt;UUID pageId=lastId;
+   List<Evidence.SourceRow> rows=scoped(source,s.scopeSettings(),scope,c->read(c,s,scope,pageAt,pageId));
+   if(rows.isEmpty())break;
+   total+=enqueue(s,scope,stream,rows);
+   Evidence.SourceRow last=rows.getLast();lastAt=last.occurredAt();lastId=last.eventId();
+   if(high==null||lastAt.isAfter(high))high=lastAt;
+   if(rows.size()<policy.batch())break;
+  }
+  if(high!=null&&!high.equals(watermark)){
+   Instant done=high;
+   relayTx(scope,c->{
+    try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_audit_relay.streams SET captured_until=GREATEST(captured_until,?) WHERE cell_id=? AND facility_id=? AND stream_id=?")){
+     p.setTimestamp(1,Timestamp.from(done));p.setObject(2,scope.cell());p.setObject(3,scope.facility());p.setObject(4,stream);return p.executeUpdate();
+    }
+   });
+  }
+  return total;
+ }
+ private List<Evidence.SourceRow> read(Connection c,Registry.Source s,Evidence.Scope scope,Instant after,UUID afterId)throws SQLException{
+  String action=s.action()==null?"NULL":"t."+s.action()+"::text";
+  String subject=s.subject()==null?"NULL::uuid":"t."+s.subject();
+  String outcome=s.outcome()==null?"NULL":"t."+s.outcome()+"::text";
+  String sql="SELECT t."+s.eventId()+",t."+s.actor()+","+subject+","+action+","+outcome+",t."+s.occurredAt()+",to_jsonb(t)::text FROM "+s.table()+" t "+
+   "WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=? AND (t."+s.occurredAt()+",t."+s.eventId()+")>(?,?::uuid) "+
+   "ORDER BY t."+s.occurredAt()+",t."+s.eventId()+" LIMIT ?";
+  List<Evidence.SourceRow> out=new ArrayList<>();
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(after));p.setObject(4,afterId);p.setInt(5,policy.batch());
+   try(ResultSet r=p.executeQuery()){
+    while(r.next())out.add(new Evidence.SourceRow(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),
+     s.fixedAction()!=null?s.fixedAction():r.getString(4),r.getString(5),r.getTimestamp(6).toInstant(),r.getString(7)));
+   }
+  }
+  return out;
+ }
+ private int enqueue(Registry.Source s,Evidence.Scope scope,UUID stream,List<Evidence.SourceRow> rows)throws SQLException{
+  return relayTx(scope,c->{
+   long next;
+   try(PreparedStatement p=c.prepareStatement("SELECT next_sequence FROM synqoria_audit_relay.streams WHERE cell_id=? AND facility_id=? AND stream_id=? FOR UPDATE")){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,stream);
+    try(ResultSet r=p.executeQuery()){r.next();next=r.getLong(1);}
+   }
+   int added=0;
+   for(Evidence.SourceRow row:rows){
+    try(PreparedStatement p=c.prepareStatement("SELECT 1 FROM synqoria_audit_relay.deliveries WHERE cell_id=? AND facility_id=? AND stream_id=? AND source_event_id=?")){
+     p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,stream);p.setObject(4,row.eventId());
+     try(ResultSet r=p.executeQuery()){if(r.next())continue;}
+    }
+    Evidence.Envelope e=new Evidence.Envelope(stream,s.sourceId(),row.eventId(),row.actor(),row.subject(),next,Evidence.action(row.action()),
+     Evidence.outcome(s,row.outcome()),Evidence.sha(row.canonicalJson()),Evidence.proofId(s,row.eventId()),row.occurredAt());
+    String envelope=e.sha256();
+    try(PreparedStatement p=c.prepareStatement("INSERT INTO synqoria_audit_relay.deliveries(cell_id,facility_id,stream_id,sequence,source_id,source_event_id,source_actor,subject_ref,action,outcome,payload_sha256,proof_id,occurred_at,envelope_sha256,signature_key_id,signature_b64) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")){
+     int i=1;p.setObject(i++,scope.cell());p.setObject(i++,scope.facility());p.setObject(i++,stream);p.setLong(i++,next);p.setObject(i++,e.sourceId());
+     p.setObject(i++,e.sourceEventId());p.setObject(i++,e.sourceActor());p.setObject(i++,e.subjectRef());p.setString(i++,e.action());p.setString(i++,e.outcome());
+     p.setString(i++,e.payloadSha256());p.setObject(i++,e.proofId());p.setTimestamp(i++,Timestamp.from(e.occurredAt()));p.setString(i++,envelope);
+     p.setString(i++,signer.keyId());p.setString(i,signer.sign(e.proofId(),envelope));p.executeUpdate();
+    }
+    next++;added++;
+   }
+   try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_audit_relay.streams SET next_sequence=? WHERE cell_id=? AND facility_id=? AND stream_id=?")){
+    p.setLong(1,next);p.setObject(2,scope.cell());p.setObject(3,scope.facility());p.setObject(4,stream);p.executeUpdate();
+   }
+   return added;
+  });
+ }
+
+ // ---------------------------------------------------------------- delivery
+ private List<UUID> claimable(Evidence.Scope scope)throws SQLException{
+  return relayTx(scope,c->{
+   List<UUID> out=new ArrayList<>();
+   try(PreparedStatement p=c.prepareStatement("SELECT s.stream_id FROM synqoria_audit_relay.streams s WHERE EXISTS(SELECT 1 FROM synqoria_audit_relay.deliveries d "+
+     "WHERE d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.stream_id=s.stream_id AND d.status<>'DELIVERED')")){
+    try(ResultSet r=p.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
+   }
+   return out;
+  });
+ }
+ /** Takes or renews the stream lease. The returned fence proves ownership on every later write; null means another worker holds it. */
+ private Long lease(Evidence.Scope scope,UUID stream,Long held)throws SQLException{
+  Instant now=clock.instant();
+  return relayTx(scope,c->{
+   String sql=held==null
+    ?"UPDATE synqoria_audit_relay.streams SET lease_owner=?,lease_until=?,fence=fence+1 WHERE cell_id=? AND facility_id=? AND stream_id=? AND (lease_until IS NULL OR lease_until<=?) RETURNING fence"
+    :"UPDATE synqoria_audit_relay.streams SET lease_owner=?,lease_until=? WHERE cell_id=? AND facility_id=? AND stream_id=? AND lease_owner=? AND fence=? AND lease_until>? RETURNING fence";
+   try(PreparedStatement p=c.prepareStatement(sql)){
+    p.setObject(1,worker);p.setTimestamp(2,Timestamp.from(now.plusSeconds(policy.leaseSeconds())));p.setObject(3,scope.cell());p.setObject(4,scope.facility());p.setObject(5,stream);
+    if(held==null)p.setTimestamp(6,Timestamp.from(now));else{p.setObject(6,worker);p.setLong(7,held);p.setTimestamp(8,Timestamp.from(now));}
+    try(ResultSet r=p.executeQuery()){return r.next()?r.getLong(1):null;}
+   }
+  });
+ }
+ private void release(Evidence.Scope scope,UUID stream,long fence)throws SQLException{
+  relayTx(scope,c->{
+   try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_audit_relay.streams SET lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND stream_id=? AND lease_owner=? AND fence=?")){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,stream);p.setObject(4,worker);p.setLong(5,fence);return p.executeUpdate();
+   }
+  });
+ }
+ private record Head(Evidence.Envelope envelope,String keyId,String signature,int attempts){}
+ private Head head(Evidence.Scope scope,UUID stream)throws SQLException{
+  Instant now=clock.instant();
+  return relayTx(scope,c->{
+   try(PreparedStatement p=c.prepareStatement("SELECT source_id,source_event_id,source_actor,subject_ref,sequence,action,outcome,payload_sha256,proof_id,occurred_at,signature_key_id,signature_b64,attempts,next_attempt_at "+
+     "FROM synqoria_audit_relay.deliveries WHERE cell_id=? AND facility_id=? AND stream_id=? AND status<>'DELIVERED' ORDER BY sequence LIMIT 1")){
+    p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setObject(3,stream);
+    try(ResultSet r=p.executeQuery()){
+     if(!r.next())return null;
+     Timestamp due=r.getTimestamp(14);
+     if(due!=null&&due.toInstant().isAfter(now))return null;
+     return new Head(new Evidence.Envelope(stream,r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getLong(5),
+      r.getString(6),r.getString(7),r.getString(8),r.getObject(9,UUID.class),r.getTimestamp(10).toInstant()),r.getString(11),r.getString(12),r.getInt(13));
+    }
+   }
+  });
+ }
+ private int[] deliver(Evidence.Scope scope,UUID stream)throws SQLException{
+  int[] out=new int[4];
+  Long fence=lease(scope,stream,null);
+  if(fence==null)return out;
+  try{
+   for(int n=0;n<policy.maxPerStream();n++){
+    Head h=head(scope,stream);
+    if(h==null)break;
+    if(lease(scope,stream,fence)==null)break;
+    Http.Outcome o=audit.send(scope,h.envelope(),h.keyId(),h.signature());
+    record(scope,stream,fence,h,o);
+    if(o.result()==Http.Result.DELIVERED){out[0]++;continue;}
+    switch(o.result()){case RETRY->out[1]++;case AWAITING_ATTESTATION->out[2]++;default->{out[3]++;report(null,scope,o.code());}}
+    break;
+   }
+  }finally{release(scope,stream,fence);}
+  return out;
+ }
+ /** Written only by the holder of the current fence, so a worker that lost its lease cannot overwrite a newer result. */
+ private void record(Evidence.Scope scope,UUID stream,long fence,Head h,Http.Outcome o)throws SQLException{
+  Instant now=clock.instant();
+  long factor=1L<<Math.min(20,h.attempts());
+  Duration wait=policy.baseBackoff().multipliedBy(factor);if(wait.compareTo(policy.maxBackoff())>0)wait=policy.maxBackoff();
+  Instant next=now.plus(wait);
+  relayTx(scope,c->{
+   String status=switch(o.result()){case DELIVERED->"DELIVERED";case AWAITING_ATTESTATION->"AWAITING_ATTESTATION";case BLOCKED->"BLOCKED";case RETRY->"PENDING";};
+   boolean done=o.result()==Http.Result.DELIVERED;
+   try(PreparedStatement p=c.prepareStatement("UPDATE synqoria_audit_relay.deliveries d SET status=?,attempts=attempts+1,last_error=?,next_attempt_at=?,delivered_at=? "+
+     "WHERE d.cell_id=? AND d.facility_id=? AND d.stream_id=? AND d.sequence=? AND d.status<>'DELIVERED' AND EXISTS(SELECT 1 FROM synqoria_audit_relay.streams s "+
+     "WHERE s.cell_id=d.cell_id AND s.facility_id=d.facility_id AND s.stream_id=d.stream_id AND s.lease_owner=? AND s.fence=?)")){
+    p.setString(1,status);p.setString(2,o.code());p.setTimestamp(3,done?null:Timestamp.from(next));p.setTimestamp(4,done?Timestamp.from(now):null);
+    p.setObject(5,scope.cell());p.setObject(6,scope.facility());p.setObject(7,stream);p.setLong(8,h.envelope().sequence());p.setObject(9,worker);p.setLong(10,fence);
+    return p.executeUpdate();
+   }
+  });
+ }
+
+ public List<StreamStatus> status()throws SQLException{
+  List<StreamStatus> out=new ArrayList<>();
+  for(Evidence.Scope scope:scopes)out.addAll(relayTx(scope,c->{
+   List<StreamStatus> rows=new ArrayList<>();
+   try(PreparedStatement p=c.prepareStatement("SELECT s.source_key,s.stream_id,count(*) FILTER(WHERE d.status='PENDING'),count(*) FILTER(WHERE d.status='AWAITING_ATTESTATION'),"+
+     "count(*) FILTER(WHERE d.status='BLOCKED'),count(*) FILTER(WHERE d.status='DELIVERED'),min(d.captured_at) FILTER(WHERE d.status<>'DELIVERED'),"+
+     "(array_agg(d.last_error ORDER BY d.sequence) FILTER(WHERE d.status<>'DELIVERED'))[1] "+
+     "FROM synqoria_audit_relay.streams s LEFT JOIN synqoria_audit_relay.deliveries d ON d.cell_id=s.cell_id AND d.facility_id=s.facility_id AND d.stream_id=s.stream_id "+
+     "GROUP BY s.source_key,s.stream_id ORDER BY s.source_key")){
+    try(ResultSet r=p.executeQuery()){
+     while(r.next()){Timestamp t=r.getTimestamp(7);
+      rows.add(new StreamStatus(scope.cell(),scope.facility(),r.getString(1),r.getObject(2,UUID.class),r.getLong(3),r.getLong(4),r.getLong(5),r.getLong(6),t==null?null:t.toInstant(),r.getString(8)));}
+    }
+   }
+   return rows;
+  }));
+  return out;
+ }
+ /** Healthy only when nothing is blocked and nothing has waited longer than the allowed delay. */
+ public static boolean healthy(List<StreamStatus> streams,Instant now,Duration maxAge){
+  return streams.stream().allMatch(s->s.blocked()==0&&(s.oldestUndelivered()==null||!s.oldestUndelivered().plus(maxAge).isBefore(now)));
+ }
+}
