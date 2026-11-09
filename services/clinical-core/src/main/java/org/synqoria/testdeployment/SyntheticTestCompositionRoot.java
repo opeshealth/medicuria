@@ -65,8 +65,9 @@ public final class SyntheticTestCompositionRoot {
  }
 
  /** Builds the handlers. Validates the database role BEFORE anything is mounted. */
- public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock){
-  Objects.requireNonNull(cfg);Objects.requireNonNull(ds);Objects.requireNonNull(clock);
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock){return assemble(cfg,ds,clock,org.synqoria.production.ConsentEvidencePort.UNCONFIGURED);}
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock,org.synqoria.production.ConsentEvidencePort consent){
+  Objects.requireNonNull(cfg);Objects.requireNonNull(ds);Objects.requireNonNull(clock);Objects.requireNonNull(consent);
   // FINDING for any real composition root: the audit chain hashes command instants that PostgreSQL stores at microsecond precision, so a
   // nanosecond clock (Linux, JDK 25) breaks the chain on the next load. The server clock MUST be truncated to microseconds.
   clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
@@ -90,7 +91,17 @@ public final class SyntheticTestCompositionRoot {
   // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
   HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
   var registry=new org.synqoria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey());
-  routes.put("/api/v1/clinical/patients",marked(x->{if(org.synqoria.registration.PatientRegistryHttpHandler.handles(x.getRequestURI().getRawPath()))registry.handle(x);else longitudinal.handle(x);}));
+  var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock);
+  routes.put("/api/v1/clinical/patients",marked(x->{String p=x.getRequestURI().getRawPath();if(EncounterProvisioningHttpHandler.handles(p))provisioning.handle(x);else if(org.synqoria.registration.PatientRegistryHttpHandler.handles(p))registry.handle(x);else longitudinal.handle(x);}));
+  // The staff read boundary and M03 run on the production handlers. Disclosure is decided by the M32 port only.
+  var staffCell=marked(new org.synqoria.production.StaffCellHttpHandler(bearer,ds,consent,clock));
+  routes.put("/api/v1/security",staffCell);routes.put("/api/v1/facility",staffCell);routes.put("/api/v1/patients",staffCell);
+  var triagePort=new org.synqoria.triage.TriageJdbcPersistence(ds,keys);
+  org.synqoria.registration.PatientExistenceAccess.ScopedConnections existenceScope=a->scoped.forActor(a).open();
+  var triageGate=new org.synqoria.triage.TriagePatientGate(actor->org.synqoria.registration.PatientExistenceAccess.forCaller(existenceScope,actor));
+  var coordinator=new org.synqoria.triage.TriageCommandCoordinator(triagePort,triageGate);
+  var emergency=new org.synqoria.triage.EmergencyIntakeHttpHandler(bearer,new org.synqoria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
+  routes.put(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH,marked(emergency));
   routes.put("/api/v1/clinical",marked(new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock))));
   return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
  }
@@ -101,7 +112,14 @@ public final class SyntheticTestCompositionRoot {
 
  /** Starts the isolated test server. Refuses (throws) before binding a port if any gate fails. */
  public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{
-  Assembly a=assemble(cfg,ds,clock);
+  org.synqoria.production.ConsentEvidencePort consent=org.synqoria.production.ConsentEvidencePort.UNCONFIGURED;
+  String m32=System.getenv("SYNQORIA_M32_PROVIDER");
+  if(m32!=null&&!m32.isBlank()){
+   var factory=org.synqoria.production.ProductionPorts.discover().consent().get(m32);
+   if(factory==null)throw new SyntheticDeploymentRefused("m32_provider_unavailable");
+   try{consent=factory.create(System.getenv());}catch(RuntimeException e){throw new SyntheticDeploymentRefused("m32_provider_unavailable");}
+  }
+  Assembly a=assemble(cfg,ds,clock,consent);
   for(String line:a.banner()){System.err.println(line);System.getLogger("org.synqoria.testdeployment").log(System.Logger.Level.WARNING,line);}
   HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
   a.routes().forEach(server::createContext);

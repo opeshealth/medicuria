@@ -9,7 +9,7 @@ import org.synqoria.longitudinal.LongitudinalEnvelopeCrypto;
  * This is explicitly NOT key custody (no KMS/HSM, no rotation, no per-tenant keys). Data written under it is synthetic and must be discarded with
  * the test database; it must never be reused for real data.
  */
-public final class SyntheticKeyResolver implements LongitudinalEnvelopeCrypto.KeyResolver {
+public final class SyntheticKeyResolver implements LongitudinalEnvelopeCrypto.KeyResolver,org.synqoria.triage.TriageJdbcPersistence.KeyResolver {
  private final String id;private final SecretKey key;
  public SyntheticKeyResolver(SyntheticDeploymentConfig cfg){id=cfg.dataKeyId();key=new SecretKeySpec(cfg.dataKey(),"AES");}
  @Override public String activeId(){return id;}
