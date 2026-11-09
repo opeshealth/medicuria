@@ -1,3 +1,4 @@
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
@@ -24,11 +25,13 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!policy(method,route))return fail("route_denied",404);
  const path=upstreamRoute(route);
  if(!path)return fail("route_denied",404);
- const access=request.cookies.get(OPS_COOKIE.token)?.value;
+ const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"clinical");
+ if(!exchange.ok)return fail(exchange.error,exchange.status);
+ const access=exchange.token;
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);
- const search=scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/"));
+ const search=scopedQuery(method,request.nextUrl.searchParams,route.startsWith("candidates/")||route.startsWith("attributes/")||route==="attribute-codes");
  if(!search)return fail("unsupported_filter",400);
  const endpoint=new URL(path,source);
  search.forEach((value,key)=>endpoint.searchParams.set(key,value));
@@ -52,7 +55,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  try{
   const res=await fetch(endpoint,{method,headers,body,cache:"no-store",
    redirect:"error",signal:AbortSignal.timeout(9000)});
-  if(![200,201,400,401,403,404,409,415,422,503].includes(res.status))
+  if(![200,201,400,401,403,404,409,415,422,429,503].includes(res.status))
    return fail("registry_upstream_unavailable",503);
   const raw=await res.text();
   if(raw.length>1048576)return fail("response_too_large",503);

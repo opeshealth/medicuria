@@ -34,6 +34,12 @@ public final class OperationWorkflow {
   return new Item(Objects.requireNonNull(id),actor.cell,actor.facility,moduleId,type,
    spec.initial(type),1L,actor.actor,actor.actor,fields);
  }
+ /** Capability then maker-checker. Callers run this before any evidence lookup, so an unauthorized caller learns nothing about evidence state. */
+ public static void authorize(Item current,ModuleCatalog.Step step,Actor actor){
+  actor.require(step.permission());
+  if(step.makerChecker()&&actor.actor.equals(current.createdBy))
+   throw new WorkflowViolation("maker_checker_denied");
+ }
  public static Next advance(Item current,String action,long expectedVersion,Actor actor,
                              TrustedEvidence evidence,Map<String,Object> changedFields){
   Objects.requireNonNull(current);Objects.requireNonNull(actor);Objects.requireNonNull(evidence);
@@ -42,9 +48,7 @@ public final class OperationWorkflow {
   if(expectedVersion!=current.version)throw new WorkflowViolation("stale_version");
   ModuleCatalog.Module spec=ModuleCatalog.require(current.module);
   var step=spec.transition(current.status,action);
-  actor.require(step.permission());
-  if(step.makerChecker()&&actor.actor.equals(current.createdBy))
-   throw new WorkflowViolation("maker_checker_denied");
+  authorize(current,step,actor);
   if(!evidence.proves(step.evidence()))throw new WorkflowViolation("trusted_evidence_required");
   validateFields(spec,changedFields);
   var nextFields=new LinkedHashMap<>(current.fields);

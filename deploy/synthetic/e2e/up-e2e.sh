@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Boots the synthetic stack with the e2e overlay (TLS edge + web sign-in). Synthetic data and throw-away secrets only.
+# HR and nutrition have governed required values with no default: they start only when the operator exports them for this shell
+# (SYNQORIA_HR_MIN_REST_HOURS, SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS, SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES). Those values must be SYNTHETIC, set only in
+# the local test environment, never committed as defaults. Nothing is approved by running this.
+#   up-e2e.sh           build, boot, seed; leave running
+#   up-e2e.sh --nobuild reuse already built images
+set -uo pipefail
+cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1
+DC=(docker compose -f compose.yaml -f compose.e2e.yaml)
+CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web tls-edge)
+PROFILES=()
+if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then
+  CORE+=(hr-payroll-core nutrition-core); PROFILES=(--profile needs-governed-config)
+fi
+TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-420}
+"${DC[@]}" --profile tools --profile needs-governed-config down -v --remove-orphans >/dev/null 2>&1
+if [ "${1:-}" != "--nobuild" ]; then
+  for s in "${CORE[@]}"; do
+    [ "$s" = tls-edge ] && continue
+    echo "-- build $s"; "${DC[@]}" "${PROFILES[@]}" build "$s" >"/tmp/e2e-build-$s.log" 2>&1 || { echo "build failed: $s"; tail -20 "/tmp/e2e-build-$s.log" | cut -c1-200; exit 1; }
+  done
+fi
+"${DC[@]}" "${PROFILES[@]}" up -d --no-build "${CORE[@]}" 2>&1 | tail -12
+deadline=$((SECONDS+TIMEOUT)); ok=1
+for s in "${CORE[@]}"; do
+  while :; do
+    st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$("${DC[@]}" ps -a -q "$s")" 2>/dev/null)
+    case "$st" in */healthy) break ;; exited/*|dead/*) ok=0; break ;; esac
+    [ $SECONDS -lt $deadline ] || { ok=0; break; }
+    sleep 3
+  done
+  printf '%-22s %s\n' "$s" "$st"
+done
+"${DC[@]}" --profile tools run --rm --no-deps seed || ok=0
+[ "$ok" = 1 ] && { echo "STACK READY"; exit 0; }
+echo "STACK NOT READY"; exit 1

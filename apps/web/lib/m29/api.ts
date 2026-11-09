@@ -1,0 +1,15 @@
+export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
+}
+export async function call<T>(path:string,init?:{method:"POST";body:unknown}):Promise<T>{
+ const res=await fetch("/api/operations/proxy/"+path,{method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
+  headers:{"Accept":"application/json",...(init?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},
+  ...(init?{body:JSON.stringify(init.body)}:{})});
+ let value:unknown;
+ try{value=await res.json();}catch{throw new OperationsError("operations_unavailable",res.status);}
+ if(!res.ok)throw new OperationsError(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable",res.status);
+ return value as T;
+}

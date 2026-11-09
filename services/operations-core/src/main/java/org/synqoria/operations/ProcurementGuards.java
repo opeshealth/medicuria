@@ -50,6 +50,7 @@ final class ProcurementGuards {
  }
  static void onSubmit(JdbcTemplate jdbc,OperationWorkflow.Item item){
   if(orderedMinor(jdbc,item)!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
+  ProcurementCodeService.requireCodes(jdbc,item,List.of("URGENCY","DEPARTMENT","DELIVERY_NEED"));
  }
  /** A recorded conflict-of-interest declaration by the approving actor blocks the approval. */
  static void onApprove(JdbcTemplate jdbc,OperationWorkflow.Item item){
@@ -95,6 +96,7 @@ final class ProcurementGuards {
   if(total!=amount(item))throw new WorkflowViolation("requisition_total_mismatch");
   requireQuotationIfCollected(jdbc,item,total);
   requireMinimumQuotations(jdbc,item);
+  ProcurementCodeService.requireCodes(jdbc,item,List.copyOf(ProcurementCodeService.SETS.keySet()));
   String centre=text(item,"costCentre"),currency=text(item,"currency");
   var budget=jdbc.queryForList(
    "SELECT limit_minor,committed_minor FROM synqoria_operations.procurement_budgets "+

@@ -45,7 +45,7 @@ class ReferralLifecycleExtensionsIntegrationTest{
    "THEN CREATE ROLE synqoria_referral_runtime LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm16-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS synqoria_referral CASCADE");
   try(Connection c=adminDb.getConnection();Statement s=c.createStatement()){
-   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql"))
+   for(String f:List.of("V001__m16_referral_transition_evidence.sql","V002__m16_recorded_lifecycle_guards.sql","V003__m16_links_reasons_withdraw_escalation.sql","V004__m16_rejection_ownership_and_referral_fields.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=ds("synqoria_referral_runtime","m16-ci-only");
@@ -58,7 +58,7 @@ class ReferralLifecycleExtensionsIntegrationTest{
   return id;
  }
  private UUID draft(){
-  return id(store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof(PATIENT,"PATIENT_CONSENT",null,DEST))));
+  return id(store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof(PATIENT,"PATIENT_CONSENT",null,DEST),"ROUTINE",ReferralTestData.deadline(),List.of())));
  }
  private UUID authorized(){UUID id=draft();store.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(1,null));return id;}
  private UUID sent(){UUID id=authorized();store.act(actor(SENDER,"m16:send"),key(),id,"send",new Action(2,null));return id;}
@@ -79,7 +79,7 @@ class ReferralLifecycleExtensionsIntegrationTest{
   problem("invalid_transition",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(4,null)));
   problem("invalid_transition",()->store.act(who,key(),id,"withdraw",new Action(4,null,"SENT_IN_ERROR")));
   UUID accepted=sent();
-  store.act(actor(UUID.randomUUID(),"m16:receiving_review"),key(),accepted,"accept",new Action(3,proof(PATIENT,"RECEIVING_DECISION",accepted,DEST)));
+  store.act(actor(UUID.randomUUID(),"m16:receiving_review"),key(),accepted,"accept",ReferralTestData.action("accept",3,proof(PATIENT,"RECEIVING_DECISION",accepted,DEST)));
   problem("invalid_transition",()->store.act(who,key(),accepted,"withdraw",new Action(4,null,"SENT_IN_ERROR")));
   UUID early=authorized();
   assertEquals("WITHDRAWN",body(store.act(who,key(),early,"withdraw",new Action(2,null,"PATIENT_DECLINED"))).get("status"));
@@ -171,5 +171,129 @@ class ReferralLifecycleExtensionsIntegrationTest{
   assertEquals(body(first).get("escalationId"),body(again).get("escalationId"),"replay returns the stored response");
   assertEquals(1L,count("SELECT count(*) FROM synqoria_referral.referral_escalations WHERE referral_id=?",id));
   problem("idempotency_collision",()->store.escalate(who,k,id,new EscalationRequest("EMERGENCY","CLINICAL_DETERIORATION")));
+ }
+ private static final UUID RECEIVER=UUID.fromString("16200000-0000-4000-8000-00000000000d");
+ private Action rejection(UUID id,long version){return ReferralTestData.action("reject",version,proof(PATIENT,"RECEIVING_DECISION",id,DEST));}
+ private UUID rejected(){UUID id=sent();store.act(actor(RECEIVER,"m16:receiving_review"),key(),id,"reject",rejection(id,3));return id;}
+ private String owner(UUID id){return admin.queryForObject("SELECT owner_side FROM synqoria_referral.referrals WHERE id=?",String.class,id);}
+
+ @Test void rejectRequiresAReasonAtTheServiceAndTheDatabase()throws Exception{
+  UUID id=sent();var who=actor(RECEIVER,"m16:receiving_review");
+  UUID decision=proof(PATIENT,"RECEIVING_DECISION",id,DEST);
+  problem("reason_required",()->store.act(who,key(),id,"reject",new Action(3,decision)));
+  problem("invalid_reason_code",()->store.act(who,key(),id,"reject",new Action(3,decision,"lowercase")));
+  assertEquals("SENT",status(id),"a refused rejection changes nothing");
+  assertThrows(org.springframework.transaction.TransactionSystemException.class,()->new org.springframework.transaction.support.TransactionTemplate(new DataSourceTransactionManager(admin.getDataSource())).executeWithoutResult(s->{
+   admin.update("INSERT INTO synqoria_referral.transition_events(id,cell_id,facility_id,referral_id,from_status,to_status,actor_id,version) VALUES(?,?,?,?,'SENT','REJECTED',?,4)",key(),CELL,FAC,id,RECEIVER);
+   UUID event=key();
+   admin.update("INSERT INTO synqoria_referral.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,'REJECTED',4,?,?)",event,CELL,FAC,id,RECEIVER,key());
+   admin.update("INSERT INTO synqoria_referral.outbox(id,cell_id,facility_id,aggregate_id,event_type,payload) VALUES(?,?,?,?,'m16.referral.REJECTED','{}'::jsonb)",event,CELL,FAC,id);
+   admin.update("UPDATE synqoria_referral.referrals SET status='REJECTED',version=4,acceptance_actor=?,receiving_proof_id=?,decision='REJECTED' WHERE id=?",RECEIVER,decision,id);
+  }),"the deferred trigger refuses a rejection with no recorded reason, even for the schema owner");
+  assertEquals("SENT",status(id));
+ }
+
+ @Test void rejectionReturnsOwnershipAndTheReferringTeamMustActOnIt()throws Exception{
+  UUID id=sent();
+  assertEquals("REFERRING",owner(id));
+  UUID accepted=sent();
+  store.act(actor(RECEIVER,"m16:receiving_review"),key(),accepted,"accept",ReferralTestData.action("accept",3,proof(PATIENT,"RECEIVING_DECISION",accepted,DEST)));
+  assertEquals("RECEIVING",owner(accepted),"acceptance gives the receiving team ownership");
+  store.act(actor(RECEIVER,"m16:receiving_review"),key(),id,"reject",rejection(id,3));
+  assertEquals("REJECTED",status(id));assertEquals("REFERRING",owner(id));
+  var detail=store.detail(actor(CREATOR,"m16:read"),id);
+  assertEquals("REFERRING",detail.get("owner_side"));assertEquals("CAPACITY_UNAVAILABLE",detail.get("lastTransitionReason"));
+  problem("invalid_transition",()->store.act(actor(RECEIVER,"m16:receiving_review"),key(),id,"accept",ReferralTestData.action("accept",4,proof(PATIENT,"RECEIVING_DECISION",id,DEST))));
+ }
+
+ @Test void reopeningRestartsMakerCheckerAndCannotReuseEarlierApprovals()throws Exception{
+  UUID id=rejected();UUID reopener=UUID.randomUUID();
+  problem("reason_required",()->store.act(actor(reopener,"m16:create"),key(),id,"reopen",new Action(4,null)));
+  problem("permission_denied",()->store.act(actor(reopener,"m16:read"),key(),id,"reopen",new Action(4,null,"REVISED_REQUEST")));
+  assertEquals("DRAFT",body(store.act(actor(reopener,"m16:create"),key(),id,"reopen",new Action(4,null,"REVISED_REQUEST"))).get("status"));
+  assertEquals("REFERRING",owner(id));
+  var row=admin.queryForMap("SELECT authorized_by,sent_by,acceptance_actor,receiving_proof_id,decision,reopened_by FROM synqoria_referral.referrals WHERE id=?",id);
+  for(String c:List.of("authorized_by","sent_by","acceptance_actor","receiving_proof_id","decision"))assertNull(row.get(c),c);
+  assertEquals(reopener,row.get("reopened_by"));
+  problem("independent_checker_required",()->store.act(actor(reopener,"m16:authorize"),key(),id,"authorize",new Action(5,null)));
+  problem("independent_checker_required",()->store.act(actor(CREATOR,"m16:authorize"),key(),id,"authorize",new Action(5,null)));
+  problem("invalid_transition",()->store.act(actor(SENDER,"m16:send"),key(),id,"send",new Action(5,null)));
+  assertEquals("AUTHORIZED",body(store.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(5,null))).get("status"));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_referral.transition_events WHERE referral_id=? AND to_status='DRAFT' AND reason_code='REVISED_REQUEST'",id));
+ }
+
+ @Test void reopenAndWithdrawOnlyFromRejectedAndReplayIsIdempotent()throws Exception{
+  UUID d=draft();
+  problem("invalid_transition",()->store.act(actor(CREATOR,"m16:create"),key(),d,"reopen",new Action(1,null,"REVISED_REQUEST")));
+  UUID id=rejected();UUID command=key();var who=actor(CREATOR,"m16:withdraw");
+  var first=store.act(who,command,id,"withdraw",new Action(4,null,"NO_LONGER_REQUIRED"));
+  assertEquals("WITHDRAWN",body(first).get("status"));
+  var replay=body(store.act(who,command,id,"withdraw",new Action(4,null,"NO_LONGER_REQUIRED")));
+  assertEquals("WITHDRAWN",replay.get("status"),"replay returns the recorded response");assertEquals(5L,((Number)replay.get("version")).longValue());
+  assertEquals(5L,version(id));
+  problem("invalid_transition",()->store.act(actor(CREATOR,"m16:create"),key(),id,"reopen",new Action(5,null,"REVISED_REQUEST")));
+ }
+
+ @Test void concurrentReopensProduceExactlyOneTransition()throws Exception{
+  UUID id=rejected();var pool=java.util.concurrent.Executors.newFixedThreadPool(4);
+  try{
+   var calls=new ArrayList<java.util.concurrent.Callable<String>>();
+   for(int i=0;i<4;i++)calls.add(()->{try{return (String)body(store.act(actor(UUID.randomUUID(),"m16:create"),key(),id,"reopen",new Action(4,null,"REVISED_REQUEST"))).get("status");}catch(Problem e){return e.code;}});
+   var results=new ArrayList<String>();for(var f:pool.invokeAll(calls))results.add(f.get());
+   assertEquals(1,Collections.frequency(results,"DRAFT"),results.toString());
+   assertEquals(3,Collections.frequency(results,"stale_version"),results.toString());
+  }finally{pool.shutdownNow();}
+  assertEquals(5L,version(id));
+ }
+
+ @Test void requiredPreparationFieldsAreEnforcedAndStored()throws Exception{
+  var who=actor(CREATOR,"m16:create");UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);String sum="b".repeat(64);
+  Instant future=Instant.now().plus(Duration.ofDays(1));
+  problem("invalid_urgency",()->store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,null,future,List.of())));
+  problem("invalid_urgency",()->store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,"SOON",future,List.of())));
+  problem("invalid_response_deadline",()->store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,"URGENT",null,List.of())));
+  problem("invalid_response_deadline",()->store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,"URGENT",Instant.now().minusSeconds(5),List.of())));
+  UUID doc=key();
+  problem("invalid_attachment",()->store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,"URGENT",future,List.of(new Attachment(doc,"LAB_REPORT","short")))));
+  problem("invalid_attachment",()->store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,"URGENT",future,List.of(new Attachment(doc,"LAB_REPORT",sum),new Attachment(doc,"LAB_REPORT",sum)))));
+  UUID id=id(store.create(who,key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW",sum,consent,"URGENT",future,List.of(new Attachment(doc,"LAB_REPORT",sum)))));
+  var detail=store.detail(actor(CREATOR,"m16:read"),id);
+  assertEquals("URGENT",detail.get("urgency"));assertNotNull(detail.get("response_deadline"));
+  assertEquals(1,((List<?>)detail.get("attachments")).size());
+  assertTrue(store.list(actor(CREATOR,"m16:read"),100).stream().anyMatch(r->id.equals(r.get("id"))&&"URGENT".equals(r.get("urgency"))&&r.get("response_deadline")!=null));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE synqoria_referral.referral_attachments SET kind_code='OTHER_KIND' WHERE referral_id=?",id),"attachments are immutable");
+ }
+
+ @Test void stepFieldsAreRequiredAndRecordedOnTheirTransitions()throws Exception{
+  UUID id=sent();var receiver=actor(RECEIVER,"m16:receiving_review");
+  problem("capacity_required",()->store.act(receiver,key(),id,"accept",new Action(3,proof(PATIENT,"RECEIVING_DECISION",id,DEST))));
+  store.act(receiver,key(),id,"accept",ReferralTestData.action("accept",3,proof(PATIENT,"RECEIVING_DECISION",id,DEST)));
+  var mover=actor(UUID.randomUUID(),"m16:transfer");UUID handover=proof(PATIENT,"HANDOVER_RECEIPT",id,DEST);
+  problem("transport_required",()->store.act(mover,key(),id,"transfer",new Action(4,handover)));
+  problem("risks_required",()->store.act(mover,key(),id,"transfer",new Action(4,handover,null,null,"SYNTHETIC_TRANSPORT",null,List.of(),null)));
+  problem("outstanding_results_required",()->store.act(mover,key(),id,"transfer",new Action(4,handover,null,null,"SYNTHETIC_TRANSPORT",List.of(),null,null)));
+  store.act(mover,key(),id,"transfer",ReferralTestData.action("transfer",4,handover));
+  store.act(actor(UUID.randomUUID(),"m16:attend"),key(),id,"attend",new Action(5,proof(PATIENT,"FOLLOWUP_VERIFICATION",id,DEST)));
+  var closer=actor(UUID.randomUUID(),"m16:close");
+  problem("returned_advice_required",()->store.act(closer,key(),id,"close",new Action(6,null)));
+  store.act(closer,key(),id,"close",ReferralTestData.action("close",6,null));
+  assertEquals("CLOSED",status(id));
+  @SuppressWarnings("unchecked")var details=(List<Map<String,Object>>)store.detail(actor(CREATOR,"m16:read"),id).get("stepDetails");
+  assertEquals(3,details.size());
+  assertEquals(ReferralTestData.ADVICE,details.get(0).get("returned_advice_sha256"));
+  assertEquals("SYNTHETIC_TRANSPORT",details.get(1).get("transport_code"));assertEquals("SYNTHETIC_RISK",details.get(1).get("risk_codes"));
+  assertEquals("CAPACITY_CONFIRMED",details.get(2).get("capacity_code"));
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM synqoria_referral.transition_details WHERE referral_id=?",id),"step data is append-only");
+ }
+
+ @Test void newTablesAreForceRlsAndCrossFacilityIsolated()throws Exception{
+  for(String t:List.of("referral_attachments","transition_details")){
+   assertEquals(Boolean.TRUE,admin.queryForObject("SELECT relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_referral' AND c.relname=?",Boolean.class,t),t);
+   assertEquals(0L,count("SELECT count(*) FROM information_schema.role_table_grants WHERE table_schema='synqoria_referral' AND table_name=? AND grantee='synqoria_referral_runtime' AND privilege_type IN('UPDATE','DELETE','TRUNCATE')",t),t);
+  }
+  UUID id=sent();
+  problem("not_found",()->store.detail(actorAt(FAC_OTHER,CREATOR,"m16:read"),id));
+  problem("not_found",()->store.act(actorAt(FAC_OTHER,RECEIVER,"m16:receiving_review"),key(),id,"reject",new Action(3,key(),"CAPACITY_UNAVAILABLE")));
+  assertEquals("SENT",status(id));
  }
 }

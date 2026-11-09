@@ -1,0 +1,74 @@
+# SYNTHETIC e2e overlay: adds a TLS edge, sign-in configuration for the web tier and browser ports. Use with deploy/synthetic/e2e/up-e2e.sh.
+# Values here are throw-away and synthetic; no real identity, secret or clinical value appears in this file.
+services:
+  clinical-core:
+    networks:
+      backend:
+        aliases: [clinical-core]
+    environment:
+      SYNQORIA_M32_PROVIDER: m32-http
+      SYNQORIA_M32_BASE_URL: https://privacy-api-synthetic.test:8443
+      SYNQORIA_M32_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      SYNQORIA_M32_CLIENT_ID: synqoria-synthetic-clinical-m32
+      SYNQORIA_M32_CLIENT_SECRET_FILE: /run/synqoria/m32_client_secret
+      SYNQORIA_M32_AUDIENCE: synqoria-synthetic-privacy
+      SYNQORIA_M32_POLICY_FILE: /run/synqoria/m32_policy.txt
+
+  oidc-issuer:
+    networks:
+      backend:
+        aliases: [oidc-synthetic.test]
+      edge: {}
+    ports: ["127.0.0.1:${SYNQORIA_SYNTHETIC_OIDC_PORT:-13444}:443"]
+
+  tls-edge:
+    image: synqoria-synthetic/web
+    entrypoint: ["node", "/e2e/tls-edge.mjs"]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    networks:
+      backend:
+        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test]
+      edge: {}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}:8443"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(8443,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: tls-edge } }
+      - ./e2e:/e2e:ro
+    depends_on:
+      secrets-init: { condition: service_completed_successfully }
+
+  web:
+    ports: !override []
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+      SYNQORIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
+      SYNQORIA_OPS_OIDC_CLIENT_ID: synqoria-synthetic-web
+      SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+      # One audience per service: the BFF exchanges the session token for each (RFC 8693); the session token itself is accepted by no service.
+      SYNQORIA_CLINICAL_OIDC_AUDIENCE: synqoria-synthetic-clinical
+      SYNQORIA_SCHEDULING_OIDC_AUDIENCE: synqoria-synthetic-scheduling
+      SYNQORIA_HR_OIDC_AUDIENCE: synqoria-synthetic-hr
+      SYNQORIA_NUTRITION_OIDC_AUDIENCE: synqoria-synthetic-nutrition
+      SYNQORIA_OPS_WEB_ORIGIN: https://web-synthetic.test:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+      SYNQORIA_OPS_API_ORIGIN: https://ops-api-synthetic.test:8443
+      SYNQORIA_CLINICAL_API_ORIGIN: https://clinical-api-synthetic.test:8443
+      SYNQORIA_TRUSTED_CELL_ORIGIN: https://clinical-cell.synthetic.internal
+      SYNQORIA_REQUIRE_PATIENT_DISCLOSURE: "1"
+      SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE: "1"
+      SYNQORIA_WEB_PUBLIC_ORIGIN: https://web-synthetic.test:${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+      SYNQORIA_SCHEDULING_API_ORIGIN: https://scheduling-api-synthetic.test:8443
+      SYNQORIA_HR_API_ORIGIN: https://hr-api-synthetic.test:8443
+      SYNQORIA_NUTRITION_API_ORIGIN: https://nutrition-api-synthetic.test:8443
+    entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: web } }
+    depends_on:
+      secrets-init: { condition: service_completed_successfully }

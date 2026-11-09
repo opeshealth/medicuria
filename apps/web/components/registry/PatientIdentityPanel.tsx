@@ -3,18 +3,19 @@ import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {bff} from "../../lib/clinical-bff";
 import {filterRows,STATUSES,canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row,type StatusFilter} from "../../lib/registry/patient-filter";
+import {PatientAttributesPanel,PatientSearchForm} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 type Page={items:Row[];nextCursor?:string};
 const dict={
  en:{title:"Facility patient list (registry BFF)",q:"Identifier prefix",status:"Identity status",refresh:"Refresh",open:"Open selected patient",empty:"No patients match.",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Registry service unavailable.",
-  scope:"Search covers only the loaded, facility-authorized page and identifier prefixes. Name, birth date, phone and fuzzy matching are not connected.",
+  scope:"This list filter covers only the loaded, facility-authorized page and identifier prefixes. Use the name and birth-date search for a server-side match.",
   profile:"Identity profile",fix:"Request demographic correction",merged:"Merged into",lineage:"Superseded demographic states",none:"No superseded states.",
   dup:"Duplicate flag",dupOff:"The duplicate-candidate lookup is not connected to this screen. No match is implied; use M01-S05 for evidence-based review.",dupUnknown:"Open a patient to read the duplicate flag.",dupNone:"No indexed duplicate leads. Absence of a lead is not proof of uniqueness.",dupLeads:"possible duplicate lead(s) in the keyed name and birth-date index. A lead is never a confirmed duplicate; review it in M01-S05.",dupUnavailable:"Duplicate flag unavailable (reviewer role required or service unavailable). This is not a negative result.",review:"Review duplicates (M01-S05)",more:"Load more"},
  fr:{title:"Liste des patients de l'établissement (BFF du registre)",q:"Préfixe d'identifiant",status:"État d'identité",refresh:"Actualiser",open:"Ouvrir le patient sélectionné",empty:"Aucun patient correspondant.",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service du registre indisponible.",
-  scope:"La recherche ne porte que sur la page chargée, autorisée pour l'établissement, et sur des préfixes d'identifiant. Nom, naissance, téléphone et correspondance floue ne sont pas intégrés.",
+  scope:"Ce filtre ne porte que sur la page chargée, autorisée pour l'établissement, et sur des préfixes d'identifiant. Utilisez la recherche par nom et date de naissance pour une correspondance côté serveur.",
   profile:"Profil d'identité",fix:"Demander une correction démographique",merged:"Fusionné dans",lineage:"États démographiques remplacés",none:"Aucun état remplacé.",
   dup:"Indicateur de doublon",dupOff:"La recherche de doublons n'est pas reliée à cet écran. Aucune correspondance n'est supposée ; utilisez M01-S05 pour l'examen fondé sur des preuves.",dupUnknown:"Ouvrez un patient pour lire l'indicateur de doublon.",dupNone:"Aucune piste de doublon indexée. L'absence de piste ne prouve pas l'unicité.",dupLeads:"piste(s) de doublon possible(s) dans l'index à clé nom et date de naissance. Une piste n'est jamais un doublon confirmé ; examinez-la dans M01-S05.",dupUnavailable:"Indicateur de doublon indisponible (rôle de réviseur requis ou service indisponible). Ce n'est pas un résultat négatif.",review:"Examiner les doublons (M01-S05)",more:"Charger la suite"}
 } as const;
@@ -44,6 +45,7 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
  return <section className={styles.root} lang={lang} aria-label={t.title} data-m01-panel={screen}>
   <div className={styles.head}><h2>{t.title}</h2>
    <label className={styles.lang}>Language / Langue<select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  {screen==="M01-S01"&&<PatientSearchForm lang={lang} onPick={id=>setPicked(id)}/>}
   <p className={styles.muted}>{t.scope}</p>
   <div className={styles.grid}>
    <label className={styles.field} htmlFor="pi-q">{t.q}<input id="pi-q" value={q} spellCheck={false} autoComplete="off" onChange={e=>setQ(e.target.value)}/></label>
@@ -62,7 +64,8 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
    <dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{sel.identityStatus}</dd></div>
     <div><dt>#</dt><dd>{sel.revision}</dd></div>{sel.mergedInto&&<div><dt>{t.merged}</dt><dd><code>{sel.mergedInto}</code></dd></div>}</dl>
    <h4>{t.lineage}</h4>{!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode}</li>)}</ul>}
-   {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href="/workforce/clinical/M01-S04">{t.fix}</Link>}</div>}
+   {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href="/workforce/clinical/M01-S04">{t.fix}</Link>}
+   <PatientAttributesPanel patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/></div>}
   {screen==="M01-S01"&&sel&&<p role="status"><Link href="/workforce/clinical/M01-S03">{sel.patientId.slice(0,8)} · {sel.identityStatus}</Link></p>}
   {screen==="M01-S03"&&<div className={styles.panel}><h3>{t.dup}</h3>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={styles.muted} role="note">{t.dupOff}</p>:
    <div aria-live="polite">{dupFlag.state==="unknown"?<p className={styles.muted}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={styles.muted}>{t.dupNone}</p>:

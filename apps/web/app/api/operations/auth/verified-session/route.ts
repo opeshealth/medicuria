@@ -1,3 +1,4 @@
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsConfig} from "../../../../../lib/operations-auth";
 import {verifiedOperationsSession} from "../../../../../lib/operations-verified-session.mjs";
@@ -21,7 +22,9 @@ function failure(error:string,status:number){
  return NextResponse.json({error},{status,headers:HEADERS});
 }
 export async function GET(request:NextRequest){
- const token=request.cookies.get(OPS_COOKIE.token)?.value;
+ const exchanged=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations");
+ if(!exchanged.ok)return failure(exchanged.status===401?"identity_denied":"identity_not_configured",exchanged.status);
+ const token=exchanged.token;
  if(!token)return failure("identity_denied",401);
  let config;
  try{config=opsConfig();}catch{return failure("identity_not_configured",503);}

@@ -113,7 +113,7 @@ class CellEpochProofTest {
  @Test void rejectsForgedHmacAndMalformedProofs(){
   String proof=sign();
   char last=proof.charAt(proof.length()-1);
-  String bad=proof.substring(0,proof.length()-1)+(last=='A'?'B':'A');
+  String bad=proof.substring(0,proof.length()-1)+(last=='A'?'E':'A');
   reject("invalid_cell_proof_signature",()->perform(guard(CLOCK),bad,local,
     METHOD,PATH,QUERY,JWT,PAYLOAD));
   for(String raw:new String[]{null,"","e1.AAA.AAA","e1.%%%."+ "a".repeat(43),

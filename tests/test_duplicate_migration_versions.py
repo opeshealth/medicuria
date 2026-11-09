@@ -50,7 +50,7 @@ class Check(unittest.TestCase):
 
     def test_real_repo_passes_with_documented_allow_list(self):
         self.assertEqual(chk.evaluate(ROOT)[0], [])
-        self.assertEqual(list(chk.KNOWN_DUPLICATES), [('operations-core', 'V030')])
+        self.assertEqual(chk.KNOWN_DUPLICATES, {})
 
 
 if __name__ == '__main__':

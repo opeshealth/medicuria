@@ -11,11 +11,13 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICES = ["clinical-core", "operations-core", "scheduling-core", "nutrition-core", "pharmacy-core", "referrals-core", "hr-payroll-core"]
+SERVICES = ["clinical-core", "operations-core", "scheduling-core", "nutrition-core", "pharmacy-core", "referrals-core", "hr-payroll-core", "audit-relay"]
 spec = importlib.util.spec_from_file_location("asr", ROOT / "tools/assert_surefire_ran.py")
 asr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asr)
+SERVICES = SERVICES + ["content-client"]
 REQ = ROOT / "tools/pg_required"
+SERVICES = SERVICES + ["analytics-feed"]
 ALLOW = asr.read_allow(ROOT / "tools/pg_skip_allowlist.txt")
 
 

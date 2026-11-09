@@ -21,7 +21,8 @@ assert 'fetch(' not in web and 'localStorage' not in web and '<input' not in web
 mobile=(p/'apps/staff-mobile/App.tsx').read_text()
 assert "import {RegistrationPreview} from './RegistrationPreview'" in mobile
 assert '<RegistrationPreview locale={locale}/>' in mobile
-assert 'disabled={true}' in mobile
+preview=(p/'apps/staff-mobile/RegistrationPreview.tsx').read_text(encoding='utf-8')
+assert 'disabled={true}' in preview and 'onPress' not in preview and '<TextInput' not in preview
 screen=json.loads((p/'registers/canonical-screens.json').read_text())['screen_register']
 assert len(screen)==261 and next(x for x in screen if x['id']=='M01-S02')['code_status']=='not_implemented'
 print('PASS P01-B0030/P02-B0033-36: unexposed contract, RLS quarantine, read-only UI sources, intact canonical inventory')

@@ -1,3 +1,4 @@
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
@@ -22,7 +23,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!validSegments(parts))return fail("invalid_path",404);
  const route=parts.join("/");
  if(!allowed(method,route))return fail("route_denied",404);
- const bearer=request.cookies.get(OPS_COOKIE.token)?.value;
+ const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"scheduling");
+ if(!exchange.ok)return fail(exchange.error,exchange.status);
+ const bearer=exchange.token;
  if(!bearer||bearer.length<80||bearer.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);

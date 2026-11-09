@@ -14,7 +14,10 @@
         "amountMinor",
         "currency",
         "costCentre",
-        "description"
+        "description",
+        "urgencyCode",
+        "departmentCode",
+        "deliveryNeedCode"
       ],
       "movements": [],
       "safety": "scoped_staff"
@@ -33,7 +36,10 @@
         "amountMinor",
         "currency",
         "costCentre",
-        "description"
+        "description",
+        "urgencyCode",
+        "departmentCode",
+        "deliveryNeedCode"
       ],
       "movements": [],
       "safety": "scoped_staff"
@@ -69,7 +75,8 @@
         "supplierRef",
         "purchaseRef",
         "amountMinor",
-        "currency"
+        "currency",
+        "paymentTermsCode"
       ],
       "movements": [],
       "safety": "scoped_staff"
@@ -524,7 +531,9 @@
         "contentDigest",
         "storageRef",
         "language",
-        "description"
+        "description",
+        "renderVersion",
+        "fieldSchemaDigest"
       ],
       "movements": [],
       "safety": "template_storage_verification_required"
@@ -544,7 +553,9 @@
         "schemaVersion",
         "contentDigest",
         "storageRef",
-        "description"
+        "description",
+        "renderVersion",
+        "fieldSchemaDigest"
       ],
       "movements": [],
       "safety": "template_rendering_acceptance_required"
