@@ -22,8 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class InsuranceApplication{
  public static void main(String[] args){SpringApplication.run(InsuranceApplication.class,args);}
  @Bean Clock clock(){return Clock.systemUTC();}
- /** Fail-closed defaults. A deployment replaces them by defining its own bean (M19 ledger adapter, a configured payer gateway). */
- @Bean @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean BillingLedgerPort billingLedger(){return new BillingLedgerPort.Unavailable();}
+ /** Fail-closed defaults. A deployment replaces them by defining its own bean (a configured payer gateway); the M19 ledger port is chosen by BillingLedgerConfig. */
  @Bean @org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean PayerGateway payerGateway(){return new PayerGateway.Unconfigured();}
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> permissions){
   public Actor{
