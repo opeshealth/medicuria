@@ -513,6 +513,8 @@
   },
   "implementationProgress": [
     "OperationsActor accepts m36:* grant shapes and CI applies all operations-core migrations (shared engineering change only, no requirement claimed verified). Issue #71 independent review still required.",
-    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #286 integrated. Dark by default: /api/v1/operations/M36 and /api/m36/proxy answer 503 module_not_authorized unless SYNQORIA_M36_ENABLED=true and SYNQORIA_M36_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #286 integrated. Dark by default: /api/v1/operations/M36 and /api/m36/proxy answer 503 module_not_authorized unless SYNQORIA_M36_ENABLED=true and SYNQORIA_M36_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified.",
+    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): one operations token may carry grants for several modules; OperationsActor keeps only the grants this path owns and refuses malformed grants or a token owning nothing here. Synthetic personas minted for this module. Remains dark behind the Issue #71 gate.",
+    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): screens render on the canonical /workforce/clinical route and the BFF exchanges the session token for the operations audience."
   ]
 }

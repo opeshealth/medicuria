@@ -549,6 +549,7 @@
   "implementationProgress": [
     "OperationsActor accepts m14:* grant shapes and CI applies all operations-core migrations (shared engineering change only, no requirement claimed verified). Issue #71 independent review still required.",
     "M14 web wiring on the canonical routes (engineering evidence only, no requirement claimed verified): M14Workbench mounted for M14-S01..S06 and an M14 proxy slot added for the documented M14Api routes. Issue #71 independent review still required.",
-    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #288 integrated. Dark by default: /api/v1/operations/M14 and the M14 slot of the operations BFF answer 503 module_not_authorized unless SYNQORIA_M14_ENABLED=true and SYNQORIA_M14_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #288 integrated. Dark by default: /api/v1/operations/M14 and the M14 slot of the operations BFF answer 503 module_not_authorized unless SYNQORIA_M14_ENABLED=true and SYNQORIA_M14_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified.",
+    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): one operations token may carry grants for several modules; OperationsActor keeps only the grants this path owns and refuses malformed grants or a token owning nothing here. Synthetic personas minted for this module. Remains dark behind the Issue #71 gate."
   ]
 }
