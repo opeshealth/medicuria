@@ -27,6 +27,10 @@ public class SchedulingApi {
    @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.availability(a(jwt),id,from,to,limit));
  }
+ @GetMapping("/appointments/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}")
+ public ResponseEntity<Map<String,Object>> appointment(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.appointment(a(jwt),id));
+ }
  @PostMapping("/appointments/{id}/links")
  public ResponseEntity<Object> link(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
    @RequestHeader(value="Idempotency-Key",required=false) String key,@RequestBody LinkRequest req){
@@ -103,7 +107,7 @@ public class SchedulingApi {
  @PostMapping("/appointments/{id}/{action}")
  public ResponseEntity<Object> transition(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
   @PathVariable String action,@RequestHeader(value="Idempotency-Key",required=false)String key,
-  @RequestBody Version request){
+  @RequestBody Closure request){
   return reply(store.appointmentAction(a(jwt),key(key),id,action,request));
  }
  @PostMapping("/appointments/{id}/reschedule")

@@ -9,8 +9,14 @@ export function filterRows(rows:readonly Row[],query:string,status:StatusFilter)
  if(!(STATUSES as readonly string[]).includes(status))return [];
  return rows.filter(r=>(!q||r.patientId.toLowerCase().startsWith(q))&&(status==="ALL"||r.identityStatus===status));
 }
-/** Duplicate-candidate queue is only offered against routes that exist on main; until the lookup route is merged and added to the BFF allow-list it stays off. */
-export const DUPLICATE_CANDIDATE_ROUTE_CONNECTED=false;
+/** The reviewer-only duplicate-candidate route (GET candidates/<id>) is on main and in the BFF allow-list; the profile reads it for the duplicate flag (M01-S03). */
+export const DUPLICATE_CANDIDATE_ROUTE_CONNECTED=true;
+/** Duplicate flag shown on the profile: a lead count only. Absence is never proof of uniqueness; a denied or failed read says so instead of showing zero. */
+export type DuplicateFlag={state:"unknown"}|{state:"unavailable"}|{state:"none"}|{state:"leads";count:number};
+export function duplicateFlag(items:unknown):DuplicateFlag{
+ if(!Array.isArray(items))return {state:"unavailable"};
+ return items.length===0?{state:"none"}:{state:"leads",count:items.length};
+}
 export function duplicatePanelMode(connected:boolean):"connected"|"not_connected"{return connected===true?"connected":"not_connected";}
 /** Correction is a hand-off to M01-S04; only non-merged patients can be corrected. */
 export function canRequestCorrection(identityStatus:string,mergedInto:string|null):boolean{return mergedInto==null&&identityStatus!=="MERGED";}

@@ -124,6 +124,8 @@ doc = {
             "**Controls.** Every maker-checker rule is enforced per record (the checker may not be the maker) and by database constraints. Approved runs lock their period; a run has a fixed batch hash that is recomputed at approval. "
             "A payment instruction is never a payment: `CONFIRMED` requires external provider evidence recorded by a person other than the instructor, with an exactly matching amount and a single-use provider reference. "
             "At most one live instruction exists per employee and period. Runs are `RECONCILED` only when every payable employee is independently confirmed.\n\n"
+            "**Session-bound maker-checker (V002).** The service sets the verified token subject as transaction-local `synqoria.actor`; PostgreSQL triggers refuse any write by the runtime role in which a maker or checker column is not that subject, in which a checker equals the maker (for payroll runs also the submitter), in which a recorded decision identity changes, or in which no actor is present. Overtime authorisation is bound the same way. "
+            "**Run variance (S06).** `GET /runs/{id}` includes `variance`: plain deltas against the most recent earlier APPROVED or RECONCILED run for the same employer and country (no tolerance or threshold is encoded; the approver judges). Amounts in different currencies are never subtracted.\n\n"
             "**Idempotency / concurrency.** Every POST needs `Idempotency-Key` (replays return the stored response); transitions carry `expectedVersion` (mismatch is `409 stale_version`)."),
     },
     "servers": [{"url": "/api/v1/hr"}], "security": [{"oidc": []}],

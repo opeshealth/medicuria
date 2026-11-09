@@ -70,3 +70,17 @@ test("accessibility: labelled controls, live regions for results, table regions 
  // every submit button is gated on required input or busy state
  for (const b of src.match(/<button type="submit"[^>]*>/g)||[]) assert.ok(/disabled=/.test(b),b);
 });
+
+test("Issue #338: supplier, installation, warranty (S02) and work-order severity (S03) are wired end to end with the server field whitelist", () => {
+ const catalog=read("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java");
+ const m23=catalog.slice(catalog.indexOf('new Module("M23"'),catalog.indexOf('new Module("M25"'));
+ for (const k of ["supplierName","installedOn","warrantyExpiresOn","severity"]) {
+  assert.ok(m23.includes('"'+k+'"'),"server whitelist "+k);
+  assert.ok(wb.includes('D("'+k+'"'),"workbench field "+k);
+ }
+ for (const k of ["supplierName","installedOn","warrantyExpiresOn"]) assert.ok(flows["M23-S02"].fields.includes(k)&&flows["M23-S01"].fields.includes(k),"S01/S02 flow "+k);
+ assert.ok(flows["M23-S03"].fields.includes("severity"));
+ // the S02 commissioning form sends them as OPTIONAL fields (never required, never defaulted to invented values)
+ for (const k of ["supplierName","installedOn","warrantyExpiresOn"]) assert.ok(new RegExp('key:"'+k+'"[^}]*optional:true').test(src),"optional "+k);
+ assert.ok(src.includes("s.optional||val(s.key).trim()"));
+});
