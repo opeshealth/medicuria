@@ -178,7 +178,10 @@ public final class LongitudinalHttpHandler implements HttpHandler {
          ",\"code\":"+json(o.code())+",\"value\":"+json(o.value())+
          ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
          ",\"status\":"+json(o.status().name())+
-         ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+"}").toList())+"]}";
+         ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
+         ",\"sourceType\":"+json(o.sourceType())+
+         ",\"verifier\":"+(o.verifier()==null?"null":json(o.verifier().toString()))+
+         ",\"device\":"+(o.device()==null?"null":json(o.device()))+"}").toList())+"]}";
       }else if(route.resource.equals("notes")){
         var n=gateway.note(identity.get(),proof.get(),scope,route.member(),now);
         response="{\"id\":"+json(n.id().toString())+",\"status\":"+json(n.status().name())+
@@ -192,7 +195,9 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         response="{\"observations\":["+String.join(",",page.rows().stream().map(o->"{\"id\":"+json(o.id().toString())+
           ",\"code\":"+json(o.code())+",\"value\":"+json(o.value())+
           ",\"unit\":"+json(o.unit())+",\"measuredAt\":"+json(o.measuredAt().toString())+
-          ",\"status\":"+json(o.status().name())+"}").toList())+"],\"nextCursor\":"+
+          ",\"status\":"+json(o.status().name())+
+          ",\"replaces\":"+(o.replaces()==null?"null":json(o.replaces().toString()))+
+          ",\"sourceType\":"+json(o.sourceType())+"}").toList())+"],\"nextCursor\":"+
           (page.nextCursor()==null?"null":json(page.nextCursor().toString()))+"}";
       }
       ClinicalResponse.send(x,200,response,requestId);

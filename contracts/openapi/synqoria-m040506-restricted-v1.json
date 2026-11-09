@@ -370,7 +370,9 @@
                           "value",
                           "unit",
                           "measuredAt",
-                          "status"
+                          "status",
+                          "replaces",
+                          "sourceType"
                         ],
                         "properties": {
                           "id": {
@@ -402,6 +404,20 @@
                               "CORRECTED",
                               "INVALIDATED",
                               "REJECTED"
+                            ]
+                          },
+                          "replaces": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "sourceType": {
+                            "type": "string",
+                            "enum": [
+                              "DEVICE_VERIFIED",
+                              "MANUAL_ENTRY",
+                              "PATIENT_REPORTED",
+                              "UNTYPED"
                             ]
                           }
                         }
@@ -631,7 +647,10 @@
                           "unit",
                           "measuredAt",
                           "status",
-                          "replaces"
+                          "replaces",
+                          "sourceType",
+                          "verifier",
+                          "device"
                         ],
                         "properties": {
                           "id": {
@@ -668,6 +687,25 @@
                           "replaces": {
                             "type": "string",
                             "format": "uuid",
+                            "nullable": true
+                          },
+                          "sourceType": {
+                            "type": "string",
+                            "enum": [
+                              "DEVICE_VERIFIED",
+                              "MANUAL_ENTRY",
+                              "PATIENT_REPORTED",
+                              "UNTYPED"
+                            ]
+                          },
+                          "verifier": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true
+                          },
+                          "device": {
+                            "type": "string",
+                            "maxLength": 128,
                             "nullable": true
                           }
                         }
