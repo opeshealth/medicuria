@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T08:49:05+00:00",
-  "mainShaInspected": "8571616fba91b65659e069af4a15e2f66c244302",
+  "generatedAtUtc": "2026-11-09T09:12:07+00:00",
+  "mainShaInspected": "2a353800cbc81be769fa7bff88a1c0c800a4b5b6",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 13
+    "openPrs": 15
   },
   "activeWork": {
     "claude": {
@@ -329,6 +329,22 @@
       "branch": "i4/m32-consent-enforcement",
       "base": "main",
       "draft": false
+    },
+    {
+      "number": 404,
+      "title": "M04: encounter worklist, check-in, admission and ward screens",
+      "head": "261fb4e5b214a047078847feabbb2f97f4d05e1a",
+      "branch": "feat/m04-encounter-screens-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 406,
+      "title": "test(e2e): drive encounter, admission, ward and M06 steps through their screens",
+      "head": "51d6ea6fc6c7fff7c383273e1f25136184f651ce",
+      "branch": "feat/e2e-click-screens-2026-11-09",
+      "base": "main",
+      "draft": false
     }
   ],
   "modules": [
@@ -460,18 +476,20 @@
     },
     {
       "id": "M08",
-      "codeSignals": 10,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V060__m08_medication_governance.sql",
         "services/clinical-core/db/migration/V061__m08_medication_orders.sql",
         "services/clinical-core/db/migration/V062__m08_medication_reconciliation.sql",
         "services/clinical-core/db/migration/V063__m08_medication_release.sql",
         "services/clinical-core/db/migration/V064__m08_medication_order_doses.sql",
+        "services/clinical-core/db/migration/V065__m08_release_decision_id.sql",
         "services/clinical-core/db/runtime-authority/R060__m08_medication_governance_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R061__m08_medication_orders_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R062__m08_medication_reconciliation_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R063__m08_medication_release_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R064__m08_medication_order_doses_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R064__m08_medication_order_doses_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R065__m08_release_decision_id_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -555,11 +573,12 @@
     },
     {
       "id": "M13",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
         "services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql",
+        "services/pharmacy-core/db/migration/V004__m13_dispense_unit_system.sql",
         "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql"
       ],
       "sourceEvidence": "located",
