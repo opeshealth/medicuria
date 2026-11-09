@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:41:45+00:00",
-  "mainShaInspected": "d674f4b05dac3d964f87b5d1bc1bae2a0a87da3f",
+  "generatedAtUtc": "2026-11-09T03:16:10+00:00",
+  "mainShaInspected": "66de93b8d229a604e00a3183bae55bcee5ed9469",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 23
+    "openPrs": 22
   },
   "activeWork": {
     "claude": {
@@ -399,14 +399,6 @@
       "title": "Deploy: Dockerfiles and synthetic compose stack",
       "head": "004377bb4448efef92c72b4bbf5dff5ccba94836",
       "branch": "work/deploy-synthetic-compose-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 386,
-      "title": "fix(M34): map M11 lab_command_audit in the audit relay",
-      "head": "230371f6a1978fc7626583888330d420fbf165fc",
-      "branch": "fix/audit-relay-lab-source-2026-11-09",
       "base": "main",
       "draft": false
     }
