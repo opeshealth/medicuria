@@ -500,5 +500,11 @@
     "sourceMappedItems": 26,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    {
+      "date": "2026-11-09",
+      "note": "Default port changed from 8096 to 8132 (clash with clinical-content-core; deploy/synthetic stack). No behaviour change. Status unchanged: unverified."
+    }
+  ]
 }
