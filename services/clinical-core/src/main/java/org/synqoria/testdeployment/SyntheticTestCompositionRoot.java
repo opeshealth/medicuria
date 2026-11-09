@@ -102,6 +102,7 @@ public final class SyntheticTestCompositionRoot {
   var coordinator=new org.synqoria.triage.TriageCommandCoordinator(triagePort,triageGate);
   var emergency=new org.synqoria.triage.EmergencyIntakeHttpHandler(bearer,new org.synqoria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
   routes.put(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH,marked(emergency));
+  routes.put("/api/v1/clinical/encounters/worklist",marked(new org.synqoria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   routes.put("/api/v1/clinical",marked(new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock))));
   return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
  }
