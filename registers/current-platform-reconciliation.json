@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:39:38+00:00",
-  "mainShaInspected": "d968e30031fcde2c0770a63a009fcd79ac31aefe",
+  "generatedAtUtc": "2026-11-09T02:06:36+00:00",
+  "mainShaInspected": "cd143c24e06e5956e5a8dc8e53220a715302a598",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 30,
-    "modulesWithoutPathSignals": 10,
+    "modulesWithPathSignals": 31,
+    "modulesWithoutPathSignals": 9,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 16
+    "openPrs": 37
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 282,
       "title": "M17: Specialty clinical packages - episode service, maker-checker config, S01-S04 screens",
-      "head": "f346f412c61129f0161df3eed1c6328b9fc81900",
+      "head": "a78a89d9265db2e2c0f765530c64f9db3e9df6e7",
       "branch": "work/claude3-m17-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -237,7 +237,7 @@
     {
       "number": 284,
       "title": "M15: blood bank and transfusion build (V090)",
-      "head": "349f17055858e34a5c7bc551eb43c6c43e2186c8",
+      "head": "55843ac48ec6e5f4f5eb74d2d05981e232fb3bcf",
       "branch": "work/claude3-m15-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -245,7 +245,7 @@
     {
       "number": 286,
       "title": "M36: device, analyzer and bedside gateway integration (V140, Issue #71 gated)",
-      "head": "40e16b502f5a90d1838c1cd0efe4fbc2a9f3c662",
+      "head": "7ceb63829d1e1590dfba21b20973d539342cc1ef",
       "branch": "work/claude3-m36-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -253,7 +253,7 @@
     {
       "number": 287,
       "title": "M20 Insurance, payer authorization and claims: gated build (DO NOT MERGE before Issue #71 review)",
-      "head": "ea4221c3f5bb1b88089ce77f3ab77f0897a82fe8",
+      "head": "13ecfe91e6f6bcc2870523793a8dd8666c98f57e",
       "branch": "work/claude3-m20-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -261,7 +261,7 @@
     {
       "number": 288,
       "title": "M14: surgery, theatre, anaesthesia and recovery (S01-S06) - built at product owner direction, Issue #71 review pending",
-      "head": "f133c1743a87b9fb2914af2fe8bf9e6f4c1b3bf7",
+      "head": "ab78036021e2bcae7242545017890ee3fdecdcfa",
       "branch": "work/claude3-m14-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -269,7 +269,7 @@
     {
       "number": 290,
       "title": "M19: charges, invoices, cashier and payment reconciliation (built at product owner's direction; Issue #71 review pending)",
-      "head": "4bec92295dcffb28060f9267d49017310210ce5d",
+      "head": "c633b8daaf7eb188cc28ee51687c19bd191ebd55",
       "branch": "work/claude3-m19-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -277,7 +277,7 @@
     {
       "number": 292,
       "title": "Mount M18-S07 proxy access workbench (Refs #175)",
-      "head": "bbd7adea08b9fc10799465948e479c1e1ea4c94d",
+      "head": "7eb3b3c4c1918edd490ee27e79af1b02cb1708d5",
       "branch": "work/claude3-shared-pass2-2026-11-08",
       "base": "main",
       "draft": false
@@ -285,7 +285,7 @@
     {
       "number": 293,
       "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
-      "head": "d3a8c7ef025655c5e4603dbcf2cd7b38ccf3050c",
+      "head": "93a8e8abfabf05f82cb6105454daf38c6b6ea0cd",
       "branch": "work/claude3-shared-conflicts-2026-11-08",
       "base": "main",
       "draft": false
@@ -293,7 +293,7 @@
     {
       "number": 302,
       "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
-      "head": "0bf1d6e98245f9774fcb826c664d672f3ba88760",
+      "head": "94e0c53d3e2e8bfb36ae4671181cc9f52e27447c",
       "branch": "work/claude3-m18-patient-screens-2026-11-08",
       "base": "main",
       "draft": false
@@ -301,7 +301,7 @@
     {
       "number": 309,
       "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
-      "head": "bc70a3cfd3f7383b89c72a9f96a931f150ac728a",
+      "head": "0d140e761bdcc8e8f377ff9c671fc43c62062bf1",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
       "draft": false
@@ -309,7 +309,7 @@
     {
       "number": 310,
       "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
-      "head": "df54d61f60ac969d1c505bd374dc44e363267aa6",
+      "head": "fed67a3862442281b519a32c525c048a102bb25d",
       "branch": "work/claude3-m38-native-adapters-2026-11-08",
       "base": "main",
       "draft": false
@@ -317,7 +317,7 @@
     {
       "number": 316,
       "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
-      "head": "f3ef19b74e1526027f4299b57b77eb96a90734de",
+      "head": "e5eff9eea6e074a4bcf114b1fc96a3eec1e867e4",
       "branch": "work/claude3-m20-m19-adapter-2026-11-08",
       "base": "work/claude3-m20-build-2026-11-08",
       "draft": false
@@ -325,7 +325,7 @@
     {
       "number": 317,
       "title": "M18: /portal/patient page (fail-closed) and DOC-M18 read-only renderers (stacked on #302)",
-      "head": "a80da33f52c1c606c6c6ab6f9c6a721c9b0b36b5",
+      "head": "1e73046eee32092eeb3c580bbe2c99d7f0ddf2ed",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
       "draft": false
@@ -333,7 +333,7 @@
     {
       "number": 328,
       "title": "M19: remaining DOC-M19 printables and digest integrity (stacked on #309)",
-      "head": "a6d2b5b4e66dfb038765922d4bee755e57b3c225",
+      "head": "70b2e90d2b0f8a7b9d3987e1d7f6077b3f855da7",
       "branch": "work/claude3-m19-printables-2-2026-11-08",
       "base": "work/claude3-m19-print-relay-2026-11-08",
       "draft": false
@@ -341,18 +341,186 @@
     {
       "number": 329,
       "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
-      "head": "96d4cdac621f8c3cdd835fb0bbe6133202823879",
+      "head": "b5f35af268cf742bf23b152cdacc9810ffb3af9c",
       "branch": "supply-actions-pin",
       "base": "main",
       "draft": false
     },
     {
-      "number": 339,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
-      "head": "c9addc44164a929b6be8fe5bd209f8e604813054",
-      "branch": "gated/m11-lab",
+      "number": 354,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
+      "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
+      "branch": "docs/m08-release-ticket-contract",
       "base": "main",
-      "draft": true
+      "draft": false
+    },
+    {
+      "number": 357,
+      "title": "fix(M29): let the re-publish screen send supersedesRef",
+      "head": "1108fc4b9a27ceec3c0f89e6dc941a05ba535e8a",
+      "branch": "work/opsdef-m29-supersedes-ref",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 358,
+      "title": "M16: mandatory rejection reason, rejection returns ownership, missing spec fields",
+      "head": "09a88dc375577ab3812c21c28e4620488a741604",
+      "branch": "work/m16-reject-ownership-fields",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 362,
+      "title": "ci(M32,M34,M35): web lanes install from the committed lockfile",
+      "head": "a287b3bf7d3c2ec8bf8648d55f7acc039750ab26",
+      "branch": "fix/ci-web-lanes-npm-ci-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 363,
+      "title": "fix(M29): renumber duplicate V030 migration to V031",
+      "head": "741276723e51402d0e72496839f1607078c849f5",
+      "branch": "work/opsdef-m29-migration-renumber",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 364,
+      "title": "test(M37): restore schedule assertions swallowed by a literal \\n comment",
+      "head": "58840eec7c8787322238ffe39ad6734fef3a5e11",
+      "branch": "fix/m37-parity-dead-assertions-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 365,
+      "title": "test(M06): assert PHI at rest on sealed bytes with a long random marker",
+      "head": "60d3c0f999486db1ca1a0ca6dabd4eae1264dc33",
+      "branch": "fix/m06-reentry-phi-marker-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 366,
+      "title": "test(routes): reconcile canonical 261 route test and progress register with screen-routes",
+      "head": "969e68a936d0d9dfae549b50f127fc0176e8a16a",
+      "branch": "fix/canonical-route-counts-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 368,
+      "title": "test(gates): repair stale migration gates, V140 mobile check and M33 audit ordering",
+      "head": "f3205962abb83248d3c49405234ba28d8063322f",
+      "branch": "fix/stale-gates-v140-m33-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 369,
+      "title": "test(ui): resolve repository root with fileURLToPath",
+      "head": "ce8a660baa15b6d3775cb2b570a6a7d38ae924ae",
+      "branch": "fix/ui-contracts-windows-path-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 370,
+      "title": "test(M38): live rig applies every migration and completes device enrollment",
+      "head": "ca9bf2f8552bf7fc945c38f280ac1f02433f84ff",
+      "branch": "fix/m38-live-rig-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 371,
+      "title": "feat(clinical-core): production composition root",
+      "head": "71e33251f662862c0e2804272595bb3f525e39c3",
+      "branch": "work/clinical-core-prod-root",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 373,
+      "title": "M32: enforce authorization/evaluate in nutrition and referrals (fail closed)",
+      "head": "eb6c2bd1b41031794cf8d0007b1843cf3d01d0b8",
+      "branch": "i4/m32-consent-enforcement",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 374,
+      "title": "feat(operations): governed maker-checker evidence issuance",
+      "head": "5cbf663e6221d2355318182b8d78f6dd886b3c44",
+      "branch": "work/opsdef-evidence-issuance",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 375,
+      "title": "M30: activation client with per-decision version pinning",
+      "head": "813923fcb21bc72b96d7691bd20c771cc83c7e52",
+      "branch": "i4/m30-activation-pinning",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 376,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
+      "head": "65be5c5a93f537a75b07937a9316bf5cc7379843",
+      "branch": "gated/m13-pharmacy",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 377,
+      "title": "M31: template designer, desktop/mobile/print preview, fail-closed e-signature port",
+      "head": "c8dafcfdc916f4d9eab4bca728c26d3f206f01d7",
+      "branch": "work/prod-m31-designer-esign-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 378,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M09 medication administration and dose records (dark)",
+      "head": "73e126079a4f3ce6533ee5bfbb9aa58dda87dace",
+      "branch": "gated/m09-administration",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 379,
+      "title": "M28: analytics feed from module outbox events",
+      "head": "e422b9978fb7b01ab0787d580732d05c2ad65807",
+      "branch": "i4/m28-outbox-feed",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 380,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
+      "head": "858e37f2d7066891857d5ec8bca9ed1590531b69",
+      "branch": "gated/m08-medication",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 381,
+      "title": "feat(M04): encounter worklist index without clinical content (stacked on #371)",
+      "head": "beab957e5e1e898c6a00cb7f4aa893a7a58a6536",
+      "branch": "work/clinical-core-encounter-worklist",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 382,
+      "title": "test(cell): remove 1-in-16 flake in forged HMAC case",
+      "head": "eac1f9cc435b99d77e980c021b6b63d0f1d5f736",
+      "branch": "fix/cell-proof-test-flake-2026-11-09",
+      "base": "main",
+      "draft": false
     }
   ],
   "modules": [
@@ -521,9 +689,18 @@
     },
     {
       "id": "M11",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 8,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V090__m11_lab_governed_configuration_and_audit.sql",
+        "services/clinical-core/db/migration/V091__m11_lab_orders_and_specimens.sql",
+        "services/clinical-core/db/migration/V092__m11_lab_results_and_verification.sql",
+        "services/clinical-core/db/migration/V093__m11_lab_critical_results_and_reports.sql",
+        "services/clinical-core/db/runtime-authority/R090__m11_lab_config_audit_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R091__m11_lab_orders_specimens_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R092__m11_lab_results_verification_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R093__m11_lab_critical_reports_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -771,8 +948,13 @@
     },
     {
       "id": "M29",
-      "codeSignals": 2,
+      "codeSignals": 7,
       "exampleSourcePaths": [
+        "apps/web/components/m29/M29Hierarchy.tsx",
+        "apps/web/components/m29/M29Impact.tsx",
+        "apps/web/components/m29/M29ScreenFrame.tsx",
+        "apps/web/lib/m29/api.ts",
+        "apps/web/lib/m29/hierarchy.ts",
         "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
         "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql"
       ],
@@ -852,12 +1034,13 @@
     },
     {
       "id": "M34",
-      "codeSignals": 4,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
         "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
-        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql"
+        "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql",
+        "services/audit-relay/db/migration/V001__m34_audit_relay_state.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
