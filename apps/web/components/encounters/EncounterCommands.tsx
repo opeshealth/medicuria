@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -83,7 +84,7 @@ function Action({id,label,reason,busy,onClick}:{id:string;label:string;reason:st
 
 /** Follows the language of the screen this panel is mounted under, so a screen never carries two language controls. */
 function useHostLanguage():Locale{
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const host=useRef<MutationObserver|null>(null);
  useEffect(()=>{
   const main=document.querySelector("main");

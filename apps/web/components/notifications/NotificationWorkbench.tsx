@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -67,7 +69,7 @@ function Field({id,label,value,onChange}:{id:string;label:string;value:string;on
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function NotificationWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
  const failuresView=screen==="M37-S04";
  const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [filter,setFilter]=useState(""),[sel,setSel]=useState<Job|null>(null),[attempts,setAttempts]=useState<Attempt[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);
@@ -152,9 +154,9 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   <nav className={styles.nav} aria-label="Notification workstations">{screens.map(s=><Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&screen!=="M37-S03"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{failuresView?t.failuresTitle:current[lang]}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
    <label className={styles.field} htmlFor="n-filter">{t.state}<select id="n-filter" value={eff} onChange={e=>setFilter(e.target.value)}>{!failuresView&&<option value="">{t.all}</option>}{(failuresView?FAILURE_STATES:STATES).map(s=><option key={s} value={s}>{label(s)}</option>)}</select></label>

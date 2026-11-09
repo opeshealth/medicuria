@@ -1,4 +1,5 @@
 "use client";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -40,7 +41,7 @@ const post=(url:string,body:unknown)=>fetch(url,{method:"POST",credentials:"same
 function phaseFor(status:number):Phase{return status===401?"login":status===403||status===404?"denied":status===409?"conflict":status===422?"refused":"unavailable";}
 
 export function QuarantineQueue(){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
  const [items,setItems]=useState<Held[]>([]),[cursor,setCursor]=useState<string|null>(null);
  const [phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [codes,setCodes]=useState<Record<string,string>>({});

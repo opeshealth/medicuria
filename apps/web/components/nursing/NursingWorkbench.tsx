@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 /**
@@ -65,7 +67,7 @@ const arr=(v:unknown):Json[]=>Array.isArray(v)?v as Json[]:[];
 const str=(v:unknown)=>typeof v==="string"?v:"";
 
 export function NursingWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=dict[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
  useEffect(()=>{try{const s=window.localStorage.getItem("synq_lang");if(s==="fr"||s==="en")setLang(s);}catch{/* storage may be blocked */}},[]);
  const changeLang=(v:Locale)=>{setLang(v);try{window.localStorage.setItem("synq_lang",v);}catch{/* ignore */}};
  const [f,setF]=useState({ward:"",encounter:"",patient:"",plan:"",task:"",assignee:"",receiver:"",title:"",goals:"",activities:"",frequency:"",reviewDate:"",note:"",reason:"",outstanding:"",
@@ -133,10 +135,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.gated}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="gated"&&<p role="alert">{t.notAuthorized}</p>}
-  {state==="integrated"&&<p role="alert">{t.notIntegrated}</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="gated"&&<div role="alert"><RefusalState kind="off"/></div>}
+  {state==="integrated"&&<div role="alert"><RefusalState kind="setup"/></div>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
  </>;
  const locked=state==="gated"||state==="integrated";
  const revs=arr(planDoc?.revisions);

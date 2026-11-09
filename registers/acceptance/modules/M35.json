@@ -514,6 +514,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
-    "2026-11-09 outbound adapters: HTTP_FHIR_R4 and HL7V2_MLLP implement OutboundAdapter, configured per partner and dark by default; no endpoint, credential or payload source ships. Conformance tests run against local simulators only. Status stays unverified; no partner interoperability or acceptance is claimed."
+    "2026-11-09 outbound adapters: HTTP_FHIR_R4 and HL7V2_MLLP implement OutboundAdapter, configured per partner and dark by default; no endpoint, credential or payload source ships. Conformance tests run against local simulators only. Status stays unverified; no partner interoperability or acceptance is claimed.",
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified."
   ]
 }

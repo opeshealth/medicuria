@@ -1,4 +1,6 @@
 "use client";
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
@@ -92,7 +94,7 @@ function parseResults(text:string){
  return rows.length>0&&rows.length<=64&&rows.every(r=>ref.test(r.testCode)&&ref.test(r.resultCode))?rows:null;
 }
 export function BloodBankWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");const t=d[lang];
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=d[lang];
  const [form,setForm]=useState<Form>(initial);
  const [units,setUnits]=useState<Unit[]>([]);
  const [policy,setPolicy]=useState<PolicyStatus|null>(null);
@@ -164,9 +166,9 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
   <nav className={styles.nav} aria-label="Blood bank workstations">{screens.map(s=>
    <Link key={s.id} href={"/workforce/blood-bank/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} - {s[lang]}</Link>)}</nav>
   {state==="loading"&&<p role="status">{t.loading}</p>}
-  {state==="signin"&&<p role="alert">{t.signin}</p>}
-  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&blocked.length>0&&<p className={styles.warning} role="status">{t.notConfigured}{blocked.join(", ")}</p>}
   {state==="ready"&&<div className={styles.panel}>
    <div className={styles.head}><h2>{t.unit}</h2><button type="button" disabled={busy} onClick={()=>void refresh(sel?.unitId)}>{t.refresh}</button></div>

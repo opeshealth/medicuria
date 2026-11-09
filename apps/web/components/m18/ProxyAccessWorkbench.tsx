@@ -1,5 +1,7 @@
 "use client";
 
+import {RefusalState} from "../app-shell/RefusalState";
+import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
 import styles from "./m18.module.css";
@@ -45,7 +47,7 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;onC
   <input value={value} type={type} required onChange={e=>onChange(e.target.value)} spellCheck={false} autoComplete="off"/></label>;
 }
 export function ProxyAccessWorkbench(){
- const [lang,setLang]=useState<Locale>("en");
+ const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
  const [rows,setRows]=useState<GrantRow[]>([]);
@@ -106,9 +108,9 @@ export function ProxyAccessWorkbench(){
   <div className={styles.bar}>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {phase==="loading"&&<p role="status">{t.loading}</p>}
-  {phase==="signin"&&<p role="alert">{t.signIn}</p>}
-  {phase==="forbidden"&&<p role="alert">{t.forbidden}</p>}
-  {phase==="error"&&<p role="alert">{t.unavailable}</p>}
+  {phase==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {phase==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
+  {phase==="error"&&<div role="alert"><RefusalState kind="unreachable"/></div>}
   {phase==="ready"&&(rows.length===0?<p role="status">{t.empty}</p>:
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr>
     <th scope="col">{t.select}</th><th scope="col">{t.status}</th><th scope="col">{t.relationship}</th>
