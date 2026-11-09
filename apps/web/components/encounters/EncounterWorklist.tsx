@@ -1,0 +1,83 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
+import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+import {setEncounterContext} from "./encounter-context";
+
+/** M04-S01. Lists the encounter worklist index through the beds BFF and provisions an encounter through its BFF route. Scope comes only from the staff session. */
+type Locale="en"|"fr";
+type Item={patientId:string;encounterId:string;stage:string;revision:number;startedAt:string|null;updatedAt:string};
+type Page={items:Item[];nextAfter:string|null};
+type View="loading"|"ready"|"signin"|"forbidden"|"error";
+type Provision="idle"|"saving"|"done"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
+const STAGES=["PLANNED","ACTIVE","DISCHARGE_PLANNED","DISCHARGED"] as const;
+const dict={
+ en:{title:"Encounter worklist",language:"Language",refresh:"Refresh",loading:"Loading",status:"Status",all:"All loaded rows",filter:"Status filter (loaded rows)",patient:"Patient UUID",encounter:"Encounter UUID",start:"Start time",updated:"Updated",
+  open:"Open encounter",more:"Load more",empty:"No encounter in your care scope.",signin:"Hospital sign-in required.",forbidden:"Your role cannot view the encounter worklist.",unavailable:"Encounter worklist unavailable.",
+  note:"This list holds identifiers, status and times only. Type, department and clinician are not available on this list.",
+  provisionTitle:"New encounter",provision:"Provision encounter",needPatient:"Enter a valid patient UUID to provision an encounter.",
+  idle:"No encounter provisioned yet.",saving:"Submitting",done:"Encounter provisioned:",denied:"Not found, or your role is not permitted to provision encounters.",conflict:"This encounter already exists. Nothing was changed.",invalid:"Check the entered values.",failed:"Encounter service unavailable. Nothing was changed.",
+  PLANNED:"Planned",ACTIVE:"Active",DISCHARGE_PLANNED:"Discharge planned",DISCHARGED:"Discharged",notCertified:"Not clinically certified; synthetic engineering evidence only."},
+ fr:{title:"Liste de travail des consultations",language:"Langue",refresh:"Actualiser",loading:"Chargement",status:"Statut",all:"Toutes les lignes chargées",filter:"Filtre de statut (lignes chargées)",patient:"UUID du patient",encounter:"UUID de la consultation",start:"Heure de début",updated:"Mise à jour",
+  open:"Ouvrir la consultation",more:"Charger plus",empty:"Aucune consultation dans votre périmètre de soins.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir la liste de travail des consultations.",unavailable:"Liste de travail des consultations indisponible.",
+  note:"Cette liste contient uniquement des identifiants, le statut et les heures. Le type, le service et le clinicien n'y figurent pas.",
+  provisionTitle:"Nouvelle consultation",provision:"Provisionner la consultation",needPatient:"Saisissez un UUID de patient valide pour provisionner une consultation.",
+  idle:"Aucune consultation provisionnée pour le moment.",saving:"Envoi",done:"Consultation provisionnée :",denied:"Introuvable, ou votre rôle ne permet pas de provisionner des consultations.",conflict:"Cette consultation existe déjà. Rien n'a été modifié.",invalid:"Vérifiez les valeurs saisies.",failed:"Service des consultations indisponible. Rien n'a été modifié.",
+  PLANNED:"Planifiée",ACTIVE:"Active",DISCHARGE_PLANNED:"Sortie planifiée",DISCHARGED:"Sortie",notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
+} as const;
+const time=(v:string|null)=>v?new Date(v).toLocaleString():"—";
+
+export function EncounterWorklist(){
+ const [lang,setLang]=useState<Locale>("en"),t=dict[lang];
+ const [items,setItems]=useState<Item[]>([]),[next,setNext]=useState<string|null>(null),[view,setView]=useState<View>("loading"),[filter,setFilter]=useState("");
+ const [patient,setPatient]=useState(""),[provision,setProvision]=useState<Provision>("idle"),[created,setCreated]=useState("");
+ const load=useCallback(async(after?:string)=>{
+  const r=await bff<Page>("beds","GET",after?"encounter-worklist/"+after:"encounter-worklist");
+  if(r.ok){setItems(p=>after?[...p,...r.data.items.filter(x=>!p.some(y=>y.encounterId===x.encounterId))]:r.data.items);setNext(r.data.nextAfter);setView("ready");return;}
+  if(!after)setItems([]);
+  setNext(null);setView(r.status===401?"signin":r.status===403?"forbidden":"error");
+ },[]);
+ useEffect(()=>{void load();},[load]);
+ const valid=uuid.test(patient);
+ const submit=async()=>{
+  if(!valid||provision==="saving")return;
+  const encounter=crypto.randomUUID();
+  setProvision("saving");setCreated("");
+  try{
+   const r=await fetch("/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter+"/provision",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json",...csrfHeader()}});
+   if(r.status===200){setCreated(encounter);setProvision("done");await load();return;}
+   setProvision(r.status===401?"signin":r.status===403||r.status===404?"denied":r.status===409?"conflict":r.status===400?"invalid":"unavailable");
+  }catch{setProvision("unavailable");}
+ };
+ const rows=filter?items.filter(x=>x.stage===filter):items;
+ const message=provision==="idle"?t.idle:provision==="saving"?t.saving:provision==="done"?t.done:provision==="signin"?t.signin:provision==="denied"?t.denied:provision==="conflict"?t.conflict:provision==="invalid"?t.invalid:t.failed;
+ return <main className={styles.root} lang={lang} data-real-screen-id="M04-S01">
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M04 · M04-S01</p><h1>{t.title}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.warning} role="note">{t.note}</p>
+  <div className={styles.panel}><h2>{t.provisionTitle}</h2>
+   <div className={styles.grid}><label className={styles.field} htmlFor="wl-patient">{t.patient}<input id="wl-patient" value={patient} maxLength={36} spellCheck={false} autoComplete="off" aria-describedby="wl-need" onChange={e=>setPatient(e.target.value.trim())}/></label></div>
+   {!valid&&<p id="wl-need">{t.needPatient}</p>}
+   <div className={styles.actions}><button type="button" disabled={!valid||provision==="saving"} onClick={()=>void submit()}>{t.provision}</button></div>
+   <div role="status" aria-live="polite" data-provision-status={provision}>{message}{created&&<> <code data-provisioned-encounter={created}>{created}</code></>}</div>
+  </div>
+  <div className={styles.panel}>
+   <div className={styles.head}><h2>{t.title}</h2><button type="button" onClick={()=>void load()}>{t.refresh}</button></div>
+   <label className={styles.field} htmlFor="wl-stage">{t.filter}<select id="wl-stage" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>{STAGES.map(s=><option key={s} value={s}>{t[s]}</option>)}</select></label>
+   <div aria-live="polite" data-worklist-status={view}>
+    {view==="loading"&&<p role="status">{t.loading}</p>}
+    {view==="signin"&&<p role="alert">{t.signin}</p>}
+    {view==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+    {view==="error"&&<p role="alert">{t.unavailable}</p>}
+    {view==="ready"&&!rows.length&&<p role="status">{t.empty}</p>}
+   </div>
+   {view==="ready"&&rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th>{t.patient}</th><th>{t.encounter}</th><th>{t.status}</th><th>{t.start}</th><th>{t.updated}</th><th>{t.open}</th></tr></thead>
+    <tbody>{rows.map(x=><tr key={x.encounterId} data-worklist-encounter={x.encounterId}><td><code>{x.patientId}</code></td><td><code>{x.encounterId}</code></td><td>{STAGES.includes(x.stage as typeof STAGES[number])?t[x.stage as typeof STAGES[number]]:x.stage}</td><td>{time(x.startedAt)}</td><td>{time(x.updatedAt)}</td>
+     <td><Link href="/workforce/clinical/M04-S02" onClick={()=>setEncounterContext({patient:x.patientId,encounter:x.encounterId})}>{t.open}</Link></td></tr>)}</tbody></table></div>}
+   {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
+  </div>
+  <p className={styles.footer}>{t.notCertified}</p>
+ </main>;
+}

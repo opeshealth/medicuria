@@ -602,6 +602,10 @@
     {
       "date": "2026-11-09",
       "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "Screens added on the canonical routes: M04-S01 encounter worklist over encounter_worklist_index (read-only route through the beds BFF) and encounter provisioning; M04-S02 check-in and activation; M04-S03 admission request, approval and bed proposal; M04-S04 bed creation and ward privilege grant. EN/FR, live regions, role-denied states, disabled actions state their prerequisite, no scope from the browser. M04-S01 still lacks type, department and clinician by design of the index. Engineering evidence on synthetic data only. Status unchanged: unverified."
     }
   ]
 }
