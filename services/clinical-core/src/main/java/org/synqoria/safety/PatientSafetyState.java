@@ -35,6 +35,8 @@ public final class PatientSafetyState {
  private static final Pattern MODULE=Pattern.compile("^M[0-9]{2}$"),INPUT=Pattern.compile("^[a-z][a-z0-9_.]{2,63}$"),ENTITY=Pattern.compile("^[a-z][a-z0-9_]{2,63}$"),STATE=Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$"),AUTH=Pattern.compile("^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$");
 
  public record Locked(UUID tenantId,UUID facilityId,UUID patientId,long revision){}
+ /** The one rule for "this order needs review": no assessed revision, or the patient's safety revision has moved past it. M08 issuance and release and M09 check and administer all use it, on a revision read under the safety-row lock. */
+ public static boolean orderReviewRequired(Long assessedPostRevision,long currentRevision){return assessedPostRevision==null||currentRevision>assessedPostRevision;}
  public record SafetyInputChange(String module,String inputId,String entityType,UUID entityId,long entityVersion,String state,Instant effectiveAt,String source,UUID commandId,String authorizationRef){}
  public record Advance(long safetyRevision,boolean replayed,UUID outboxEventId,int registryVersion){}
  public record InputView(String inputId,String sourceModule,String entityType,UUID entityId,Long entityVersion,String state,String source,Instant recordedAt,Instant effectiveAt,boolean missing,boolean stale,String staleReason){}

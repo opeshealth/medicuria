@@ -17,6 +17,8 @@ final class DoseAdministrationPgFixture {
  static final Set<String> CAPS=Set.of("medication:read","medication:check","medication:administer","medication:dose:outcome","medication:witness","medication:correct");
  static final Coded MED=new Coded(MEDS,"M1"),UNIT=new Coded(UNITS,"U1"),ROUTE=new Coded(ROUTES,"R1"),SITE=new Coded(SITES,"S1");
  static final BigDecimal DOSE=new BigDecimal("7");
+ /** The in-memory order stands in for M08 and is not under review unless a test says so. Real M08 assessed revisions are exercised in M08IssuanceToM09RecordPgIntegrationTest. */
+ static final Long ASSESSED_AT_ANY_REVISION=Long.MAX_VALUE;
  final SafetyPgFixture fx=new SafetyPgFixture();
  final ModuleGate on=new ModuleGate("M09",Map.of("SYNQORIA_M09_ENABLED","true","SYNQORIA_M09_AUTHORIZATION_REF",AUTH)::get);
  final Map<UUID,DoseOrder> doses=new ConcurrentHashMap<>();
@@ -59,7 +61,7 @@ final class DoseAdministrationPgFixture {
   return a;
  }
  DoseOrder dose(UUID p,Set<String> flags){return put(UUID.randomUUID(),p,1,"ACTIVE",flags,fx.now);}
- DoseOrder put(UUID id,UUID p,long version,String status,Set<String> flags,Instant at){DoseOrder o=new DoseOrder(id,p,UUID.nameUUIDFromBytes(id.toString().getBytes()),version,status,MED,null,"Synthetic M1",DOSE,UNIT,ROUTE,at,flags,null);doses.put(id,o);return o;}
+ DoseOrder put(UUID id,UUID p,long version,String status,Set<String> flags,Instant at){DoseOrder o=new DoseOrder(id,p,UUID.nameUUIDFromBytes(id.toString().getBytes()),version,status,MED,null,"Synthetic M1",DOSE,UNIT,ROUTE,at,flags,null,ASSESSED_AT_ANY_REVISION);doses.put(id,o);return o;}
  static CheckInput check(DoseOrder o){return new CheckInput(o.doseId(),o.patientId(),o.orderVersion(),"SYNTHETIC_SCAN","SYNTHETIC-SCAN-0001",MED,DOSE,UNIT,ROUTE);}
  static AdministerInput give(DoseOrder o,UUID check,long rev,UUID witness,Instant at){return new AdministerInput(o.doseId(),o.patientId(),check,o.orderVersion(),rev,MED,DOSE,UNIT,ROUTE,SITE,at,witness,"REALTIME",null,null);}
 }

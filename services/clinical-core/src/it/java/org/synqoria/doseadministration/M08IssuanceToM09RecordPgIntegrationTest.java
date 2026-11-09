@@ -167,13 +167,40 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   assertEquals(1L,records(dose));
  }
 
- /** Pins M08's conservative rule, unchanged. Whether an administration should count is an open clinical decision: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md, "Decision needed before enablement". */
+ /** M08's conservative rule, now applied by M09 too. This test used to assert that M09 still administered the second dose, which was the defect. Whether an administration should advance the revision at all stays an open clinical decision: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md, "Decision needed before enablement". */
  @Test void aRecordedDoseQueuesOrderReviewOnlyWhenTheRegistryListsTheM09Input()throws Exception{
   ready();setup(true);var o=authorized();UUID first=issue(o,0),second=issue(o,10);var a=m.nurse();long before=rev(o.patient());
   assertEquals("ADMINISTERED",administerFresh(a,first,o).outcome());
   assertTrue(rev(o.patient())>before,"the listed M09 input advanced the shared revision");
   refused("order_review_required",()->doses(prescriber).issue(prescriber,UUID.randomUUID(),o.order(),o.version(),List.of(fx.now.plusSeconds(7200)),fx.now));
-  assertEquals("ADMINISTERED",administerFresh(a,second,o).outcome(),"M09's own safety check at dose time is not blocked by the order review state");
+  refused("order_review_required",()->administerFresh(a,second,o));
+  assertEquals(0L,records(second),"an order M08 marks review-required gives no further dose");
+ }
+ private void advanceRevision(UUID p)throws Exception{
+  var a=fx.who(Set.of());
+  fx.inTx(a,c->{var l=PatientSafetyState.lock(c,a,p);PatientSafetyState.advance(c,a,l,new PatientSafetyState.SafetyInputChange("M07",INPUT,"allergy_list",p,rev(p)+1,"NO_KNOWN_ALLERGIES",fx.now,"SYNTHETIC",UUID.randomUUID(),AUTH),null,fx.now);return null;});
+ }
+ private static long refusals(UUID p,String op)throws SQLException{return count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation=? AND outcome='REFUSED' AND detail_code='order_review_required'",p,op);}
+ @Test void aReviewRequiredOrderIsRefusedAtCheckUntilAPassingReassessment()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  advanceRevision(o.patient());
+  refused("order_review_required",()->m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now));
+  assertEquals(0L,count("SELECT count(*) FROM medication_dose_checks WHERE dose_id=?",dose));
+  assertEquals(1L,refusals(o.patient(),"medication.check"));
+  orders(prescriber).reassess(prescriber,UUID.randomUUID(),o.order(),fx.now);
+  assertEquals("ADMINISTERED",administerFresh(a,dose,o).outcome(),"a passing M08 reassessment reopens the order");
+ }
+ @Test void aReviewRequiredOrderIsRefusedAtAdministerAfterAValidCheck()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  var ck=m09(a).check(a,UUID.randomUUID(),check(dose,o.patient(),o.version()),fx.now);
+  advanceRevision(o.patient());
+  refused("order_review_required",()->m09(a).administer(a,UUID.randomUUID(),give(dose,o.patient(),o.version(),ck,null),fx.now));
+  assertEquals(0L,records(dose));assertEquals(1L,refusals(o.patient(),"medication.administer"));
+ }
+ @Test void theAdapterExposesTheAssessedRevision()throws Exception{
+  ready();setup(false);var o=authorized();UUID dose=issue(o,0);var a=m.nurse();
+  assertEquals(rev(o.patient()),fx.inTx(a,c->adapter.dueDoses(c,a,o.patient())).get(0).assessedPostRevision());
+  assertEquals(dose,fx.inTx(a,c->adapter.dueDoses(c,a,o.patient())).get(0).doseId());
  }
  @Test void withoutTheM09InputInTheRegistryARecordedDoseLeavesIssuanceOpen()throws Exception{
   ready();setup(false);var o=authorized();UUID first=issue(o,0);var a=m.nurse();

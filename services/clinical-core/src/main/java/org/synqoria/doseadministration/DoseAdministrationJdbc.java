@@ -80,6 +80,26 @@ public final class DoseAdministrationJdbc {
   SafetySql.exec(c,"UPDATE medication_admin_policy SET status='RETIRED',retired_at=? WHERE tenant_id=? AND status='ACTIVE'",now,a.tenantId());
   SafetySql.exec(c,"UPDATE medication_admin_policy SET status='ACTIVE',approved_by=?,approved_at=? WHERE tenant_id=? AND policy_version=? AND status='DRAFT'",a.actorId(),now,a.tenantId(),version);
  }
+ /** Maker over HTTP: its own audited transaction. A commandId is usable once; a retry answers command_id_reused and never creates a second DRAFT. Ships no values: the payload is the hospital's. */
+ public int proposePolicy(TrustedAccessContext a,UUID command,Map<String,Object> payload,String evidenceRef,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);
+  return guarded(a,null,"medication.policy.propose",command,auth,DoseAdministrationModel.CAP_PROPOSE,c->{
+   SafetyAudit.claimCommand(c,a,command);
+   int v=proposePolicy(c,a,payload,evidenceRef,now);
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.policy.propose",command,auth,"OK",null);
+   return v;
+  });
+ }
+ /** Checker over HTTP: a different actor from the maker, enforced by approvePolicy; a refusal is audited. */
+ public void approvePolicy(TrustedAccessContext a,UUID command,int version,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);
+  guarded(a,null,"medication.policy.approve",command,auth,DoseAdministrationModel.CAP_APPROVE,c->{
+   SafetyAudit.claimCommand(c,a,command);
+   approvePolicy(c,a,version,now);
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.policy.approve",command,auth,"OK",null);
+   return null;
+  });
+ }
  private static Policy policy(Connection c,TrustedAccessContext a) throws SQLException {
   var row=SafetySql.one(c,"SELECT policy_version,payload::text FROM medication_admin_policy WHERE tenant_id=? AND status='ACTIVE'",r->new Object[]{r.getInt(1),r.getString(2)},a.tenantId()).orElseThrow(()->new SafetyRefused("policy_unconfigured"));
   return DoseAdministrationModel.parsePolicy((Integer)row[0],SafetyJson.parseObject((String)row[1]));
@@ -171,6 +191,7 @@ public final class DoseAdministrationJdbc {
    if(exists(c,a,in.doseId()))throw new SafetyRefused("dose_already_recorded");
    DoseOrder o=order(c,a,in.doseId(),in.patientId(),in.orderVersion());
    if(!DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus()))throw new SafetyRefused("order_not_active");
+   if(PatientSafetyState.orderReviewRequired(o.assessedPostRevision(),s.safetyRevision()))throw new SafetyRefused("order_review_required");   // the same condition M08 applies to issuance and release
    if(!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
    privilege(c,a,p,now);content(a,o);systems(p,in.unit(),in.route(),null);
    rights(o,in.medication(),in.doseValue(),in.unit(),in.route());rightTime(o,p,now);
@@ -248,6 +269,8 @@ public final class DoseAdministrationJdbc {
   if(downtime&&in.checkId()!=null)throw new SafetyRefused("invalid_administration");
   String h=hash(a.actorId()+"|"+in);
   return guarded(a,in.patientId(),"medication.administer",command,auth,DoseAdministrationModel.CAP_ADMINISTER,c->{
+   // DOWNTIME skips the bedside, content and check steps below. Whether and how that may happen is an open clinical decision, so it is refused while the M36 and M30 ports do not exist.
+   if(downtime&&!ports.bedsideAndContentIntegrated())throw new SafetyRefused("downtime_entry_unavailable");
    Policy p=policy(c,a);
    if(downtime&&!in.downtimeRef().equals(p.downtimeProcedureRef()))throw new SafetyRefused("downtime_not_approved");
    // Retrospective downtime documentation records what already happened, so an unavailable safety source must not lose the record; it is stored as NOT_EVALUATED. Everything else repeats the check under the lock.
@@ -259,6 +282,7 @@ public final class DoseAdministrationJdbc {
    if(exists(c,a,in.doseId()))throw new SafetyRefused("dose_already_recorded");
    DoseOrder o=order(c,a,in.doseId(),in.patientId(),in.orderVersion());
    if(!DoseAdministrationPorts.ORDER_ACTIVE.equals(o.orderStatus()))throw new SafetyRefused("order_not_active");
+   if(PatientSafetyState.orderReviewRequired(o.assessedPostRevision(),l.revision()))throw new SafetyRefused("order_review_required");
    if(in.safetyRevision()!=l.revision())throw new SafetyRefused("stale_revision");
    if(s!=null&&!s.complete())throw new SafetyRefused("safety_inputs_incomplete");
    privilege(c,a,p,now);
