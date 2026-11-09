@@ -42,6 +42,8 @@ import {OperationsWorkbench} from "../../../../components/OperationsWorkbench";
 import {TransportBoardPanel} from "../../../../components/transport/TransportBoardPanel";
 import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePanel";
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
+import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
+import {TemplatePreview} from "../../../../components/m31/TemplatePreview";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
 import {AuditWorkbench,type Screen as AuditScreen} from "../../../../components/audit/AuditWorkbench";
 import {Directory} from "../../../../components/hr/Directory";
@@ -129,6 +131,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){
+  // M31-S02/S03: template designer and desktop/mobile/print preview; digests and storage references are server-derived.
+  if(screenId==="M31-S02")return <TemplateDesigner name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
+  if(screenId==="M31-S03")return <TemplatePreview name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   const workbench=<OperationsWorkbench
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}

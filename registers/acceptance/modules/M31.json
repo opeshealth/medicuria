@@ -523,5 +523,8 @@
     "sourceMappedItems": 27,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
-}
+  },
+  "implementationProgress": [
+    "2026-11-09 M31-S02 designer and M31-S03 desktop/mobile/print preview replace manual digest and storage reference entry on those screens; server derives digests on save (V073). ESignatureProvider port ships with no provider and fails closed. Restricted-role PostgreSQL tests with synthetic data only. Status stays unverified; no acceptance is claimed."
+  ]
+}

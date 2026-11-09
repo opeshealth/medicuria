@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {pathToFileURL} from "node:url";
+import {resolve} from "node:path";
+
+const lib=await import(pathToFileURL(resolve("apps/web/lib/m31/template-designer.ts")).href);
+const label={en:"E",fr:"F"};
+const def=(fields=[{key:"a",type:"text",label}])=>({schemaVersion:"1",sections:[{key:"s",title:label,fields}]});
+const stored=d=>({itemId:"i",definitionVersion:2,definition:d,contentDigest:"x",fieldSchemaDigest:"y",renderVersion:"r",storageRef:"s"});
+
+test("a valid definition has no problems",()=>{assert.deepEqual(lib.problems(def()),[]);});
+test("problems name the failing rule",()=>{
+ assert.ok(lib.problems({...def(),schemaVersion:"bad version"}).includes("schema"));
+ assert.ok(lib.problems(def([{key:"Bad",type:"text",label}])).some(x=>x.endsWith(":key")));
+ assert.ok(lib.problems(def([{key:"a",type:"text",label:{en:"E",fr:""}}])).some(x=>x.endsWith(":label")));
+ assert.ok(lib.problems(def([{key:"a",type:"text",label},{key:"a",type:"text",label}])).some(x=>x.endsWith(":key")));
+ assert.ok(lib.problems(def([{key:"a",type:"select",label,options:[]}])).some(x=>x.endsWith(":options")));
+ assert.ok(lib.problems(def([{key:"a",type:"text",label,binding:"1bad"}])).some(x=>x.endsWith(":binding")));
+ assert.ok(lib.problems({schemaVersion:"1",sections:[]}).includes("no_sections"));
+});
+test("normalise drops empty optional fields and options on non-lists",()=>{
+ const n=lib.normalise(def([{key:"a",type:"text",label,binding:"",validation:{pattern:""},options:[{value:"x",label}]}]));
+ assert.deepEqual(n.sections[0].fields[0],{key:"a",type:"text",label,required:false});
+ const sel=lib.normalise(def([{key:"b",type:"select",label,options:[{value:"x",label}]}]));
+ assert.equal(sel.sections[0].fields[0].options.length,1);
+});
+test("approval requires a saved definition, passing checks and all three previews",()=>{
+ const all=new Set(["desktop","mobile","print"]);
+ assert.equal(lib.canApprove(null,all),false);
+ assert.equal(lib.canApprove(stored(def()),new Set(["desktop","mobile"])),false);
+ assert.equal(lib.canApprove(stored(def()),all),true);
+ assert.equal(lib.canApprove(stored(def([{key:"a",type:"text",label:{en:"E",fr:""}}])),all),false);
+});
+test("lifecycle actions match the backend catalogue",()=>{
+ assert.equal(lib.nextAction("DRAFT"),"APPROVE");assert.equal(lib.nextAction("APPROVED"),"PUBLISH");
+ assert.equal(lib.nextAction("PUBLISHED"),"RETIRE");assert.equal(lib.nextAction("RETIRED"),null);
+ const catalog=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java","utf8");
+ for(const [f,a] of [["DRAFT","APPROVE"],["APPROVED","PUBLISH"],["PUBLISHED","RETIRE"]])assert.match(catalog,new RegExp(`"${f}","${a}"`));
+});
+test("line editors round trip and option labels parse",()=>{
+ assert.deepEqual(lib.parseLines(lib.linesOf({a:"1",b:"x=y"})),{a:"1",b:"x=y"});
+ assert.deepEqual(lib.parseOptions("v=Yes|Oui"),[{value:"v",label:{en:"Yes",fr:"Oui"}}]);
+ assert.equal(lib.optionLines([{value:"v",label:{en:"Yes",fr:"Oui"}}]),"v=Yes|Oui");
+});
+test("EN and FR strings have identical keys",()=>{
+ assert.deepEqual(Object.keys(lib.STRINGS.fr).sort(),Object.keys(lib.STRINGS.en).sort());
+});
+test("designer and preview never submit client-chosen digests or storage references",()=>{
+ for(const f of ["TemplateDesigner.tsx","TemplatePreview.tsx"]){
+  const src=readFileSync("apps/web/components/m31/"+f,"utf8");
+  assert.doesNotMatch(src,/contentDigest:|storageRef:|fieldSchemaDigest:|renderVersion:/);
+ }
+ const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
+ assert.match(page,/screenId==="M31-S02"\)return <TemplateDesigner/);
+ assert.match(page,/screenId==="M31-S03"\)return <TemplatePreview/);
+ assert.doesNotMatch(readFileSync("services/operations-core/db/migration/V073__m31_template_definitions.sql","utf8"),/GRANT[^;]*(UPDATE|DELETE)/);
+});
+test("no e-signature provider ships",()=>{
+ const src=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/ESignatureProvider.java","utf8");
+ assert.match(src,/esignature_provider_not_configured/);
+});

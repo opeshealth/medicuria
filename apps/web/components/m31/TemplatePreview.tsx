@@ -1,0 +1,85 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import styles from "../../app/workforce/operations/operations.module.css";
+import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
+import type {Item,PreviewMode,Strings,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
+import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
+
+function PreviewField({field,lang,value,onChange,idPrefix}:{field:TemplateField;lang:"en"|"fr";value:string;onChange:(v:string)=>void;idPrefix:string}){
+ const id=idPrefix+field.key;
+ const label=field.label[lang]+(field.required?" *":"");
+ if(field.type==="checkbox")return <label htmlFor={id}><input id={id} type="checkbox" checked={value==="true"} onChange={e=>onChange(String(e.target.checked))}/> {label}</label>;
+ if(field.type==="select")return <label htmlFor={id} className={styles.opsField}><span>{label}</span>
+  <select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value=""></option>{(field.options||[]).map(o=><option key={o.value} value={o.value}>{o.label[lang]}</option>)}</select></label>;
+ if(field.type==="textarea")return <label htmlFor={id} className={styles.opsField}><span>{label}</span><textarea id={id} rows={3} value={value} onChange={e=>onChange(e.target.value)}/></label>;
+ const type=field.type==="datetime"?"datetime-local":field.type;
+ return <label htmlFor={id} className={styles.opsField}><span>{label}</span><input id={id} type={type} value={value} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+/** M31-S03: desktop, mobile and print previews of the saved definition, followed by the approval decisions. */
+export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
+ const {locale,setLocale,t}=useLocale();
+ const {state,notice,setNotice,items,load}=useTemplates();
+ const [selected,setSelected]=useState<Item|null>(null);
+ const [stored,setStored]=useState<StoredDefinition|null>(null);
+ const [mode,setMode]=useState<PreviewMode>("desktop");
+ const [seen,setSeen]=useState<ReadonlySet<PreviewMode>>(new Set(["desktop"]));
+ const [lang,setLang]=useState<"en"|"fr">("en");
+ const [sample,setSample]=useState<Record<string,string>>({});
+ const [pending,setPending]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const confirmRef=useRef<HTMLButtonElement>(null);
+ useEffect(()=>{setSelected(old=>old?items.find(i=>i.id===old.id)||null:null);},[items]);
+ useEffect(()=>{if(pending)confirmRef.current?.focus();},[pending]);
+ const open=async(item:Item)=>{
+  setSelected(item);setStored(null);setSample({});setSeen(new Set(["desktop"]));setMode("desktop");setNotice("");
+  try{setStored(await call<StoredDefinition>("M31/templates/"+item.id+"/definition"));}
+  catch(e){if(!(e instanceof OperationsError&&e.status===404))setNotice(message(e));}
+ };
+ const show=(m:PreviewMode)=>{setMode(m);setSeen(old=>new Set([...old,m]));};
+ const action=selected?nextAction(selected.status):null;
+ const ready=action==="APPROVE"?canApprove(stored,seen):!!action;
+ const decide=async()=>{
+  if(!selected||!action)return;
+  setBusy(true);setNotice("");
+  try{await call("M31/items/"+selected.id+"/transitions",{method:"POST",body:{action,expectedVersion:selected.version,commandId:crypto.randomUUID(),fields:{}}});
+   setPending(false);setNotice(t.done);await load();}
+  catch(e){setPending(false);setNotice(t.failed+message(e));}finally{setBusy(false);}
+ };
+ const columns=stored?.definition.layout?.columns===2&&mode!=="mobile"?2:1;
+ const modeLabel=(m:PreviewMode)=>m==="desktop"?t.desktop:m==="mobile"?t.mobile:t.print;
+ const actionLabel=action?(t as Record<string,string>)["action_"+action]:"";
+ return <TemplateFrame screenId="M31-S03" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={t} state={state} notice={notice} onRefresh={load}>
+  <div className={styles.opsColumns}>
+   <TemplateList items={items} selected={selected?.id||null} onSelect={open} empty={t.none} title={t.templates}/>
+   <section className={styles.opsPanel} aria-label={t.preview}>
+    {!selected?<p>{t.select}</p>:!stored?<p>{t.noDefinition}</p>:<>
+     <div className={styles.opsActions} role="group" aria-label={t.preview}>
+      {PREVIEW_MODES.map(m=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>show(m)}>{modeLabel(m)}</button>)}
+      <label className={styles.opsField}><span>EN / FR</span><select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label>
+      {mode==="print"&&<button type="button" onClick={()=>window.print()}>{t.printNow}</button>}
+     </div>
+     <h3>{t.sample}</h3>
+     <div data-preview-mode={mode} style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
+      {stored.definition.sections.map(s=><section key={s.key} aria-label={s.title[lang]}>
+       <h4>{s.title[lang]}</h4>
+       <div style={{display:"grid",gridTemplateColumns:"repeat("+columns+",minmax(0,1fr))",gap:12}}>
+        {s.fields.map(f=><PreviewField key={f.key} field={f} lang={lang} idPrefix={"preview-"+mode+"-"} value={sample[f.key]||""} onChange={v=>setSample(old=>({...old,[f.key]:v}))}/>)}
+       </div>
+      </section>)}
+     </div>
+     <h3>{t.checks}</h3>
+     <ul>{accessibilityChecks(stored.definition).map(c=><li key={c.id}>{c.ok?"✓":"✗"} {(t as Record<string,string>)["check_"+c.id]}</li>)}</ul>
+     <p className={styles.caption}>{t.digest}: {stored.contentDigest}</p>
+     {action==="APPROVE"&&!PREVIEW_MODES.every(m=>seen.has(m))&&<p role="status">{t.viewAll}</p>}
+     {action&&<button type="button" className={styles.opsPrimary} disabled={busy||!ready} onClick={()=>setPending(true)}>{actionLabel}</button>}
+     {pending&&selected&&<div role="alertdialog" aria-labelledby="m31-confirm-title" aria-describedby="m31-confirm-body">
+      <strong id="m31-confirm-title">{t.confirmTitle}</strong>
+      <p id="m31-confirm-body">{t.confirmBody.replace("{version}",String(selected.version))}</p>
+      <button type="button" ref={confirmRef} disabled={busy} onClick={decide}>{busy?t.busy:t.confirm}</button>{" "}
+      <button type="button" disabled={busy} onClick={()=>setPending(false)}>{t.cancel}</button>
+     </div>}
+    </>}
+   </section>
+  </div>
+ </TemplateFrame>;
+}

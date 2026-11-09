@@ -128,6 +128,11 @@ extraGet.push(m29InForce);
 const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
 extraGet.push(m31Retention);
 extraLimited.push(m31Retention);
+// M31 template designer storage and the e-signature request (fails closed without a configured provider).
+const m31Definition=new RegExp("^M31/templates/"+uuid+"/definition$");
+const m31SignatureRequest=new RegExp("^M31/items/"+uuid+"/signature-requests$");
+extraGet.push(m31Definition);
+extraPost.push(m31Definition,m31SignatureRequest);
 // ===== proxy slot M31 end =====
 // ===== proxy slot M27 begin =====
 // M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.

@@ -218,6 +218,65 @@ public final class OperationsStore {
    return next;
   });
  }
+ public record TemplateDefinition(UUID itemId,long definitionVersion,Object definition,String contentDigest,
+  String fieldSchemaDigest,String renderVersion,String storageRef){}
+ private static String templateStorageRef(UUID item,long version){return "m31-template-definition:"+item+":"+version;}
+ /** Stores a designer definition as a new immutable row; the digests and storage reference are derived here. */
+ public OperationWorkflow.Item saveTemplateDefinition(OperationWorkflow.Actor actor,UUID id,long expected,UUID command,Map<String,Object> definition){
+  actor.require("m31:create");
+  var parsed=org.synqoria.operations.domain.M31TemplateDefinitions.parse(definition,this::encode);
+  String hash=fingerprint("TEMPLATE_DEFINITION","M31",id,expected,"SAVE_DEFINITION",Map.of("contentDigest",parsed.contentDigest()));
+  return scoped(actor,()->{
+   UUID previous=beginCommand(actor,command,hash);
+   if(previous!=null)return getVersionedReplay("M31",previous,expected+1);
+   OperationWorkflow.Item before=getLocked("M31",id,true);
+   if(!"TEMPLATE".equals(before.recordType()))throw new WorkflowViolation("record_type_denied");
+   if(!"DRAFT".equals(before.status()))throw new WorkflowViolation("template_not_draft");
+   if(before.version()!=expected)throw new WorkflowViolation("stale_version");
+   long version=expected+1;
+   Map<String,Object> fields=new LinkedHashMap<>(before.fields());
+   fields.put("schemaVersion",parsed.schemaVersion());
+   fields.put("contentDigest",parsed.contentDigest());
+   fields.put("fieldSchemaDigest",parsed.fieldSchemaDigest());
+   fields.put("renderVersion",org.synqoria.operations.domain.M31TemplateDefinitions.RENDER_VERSION);
+   fields.put("storageRef",templateStorageRef(id,version));
+   jdbc.update("INSERT INTO synqoria_operations.template_definitions(cell_id,facility_id,item_id,definition_version,definition,"+
+    "content_digest,field_schema_digest,render_version,created_by) VALUES(?,?,?,?,?::jsonb,?,?,?,?)",
+    actor.cell(),actor.facility(),id,version,encode(parsed.definition()),parsed.contentDigest(),parsed.fieldSchemaDigest(),
+    org.synqoria.operations.domain.M31TemplateDefinitions.RENDER_VERSION,actor.actor());
+   if(jdbc.update("UPDATE synqoria_operations.items SET version=?,last_actor=?,fields=?::jsonb,updated_at=clock_timestamp() "+
+    "WHERE id=? AND module_id='M31' AND version=?",version,actor.actor(),encode(fields),id,expected)!=1)
+    throw new WorkflowViolation("stale_version");
+   OperationWorkflow.Item next=getLocked("M31",id,false);
+   recordChange(actor,command,next,"SAVE_DEFINITION",before.status());
+   completeCommand(actor,command,next);
+   return next;
+  });
+ }
+ public TemplateDefinition templateDefinition(OperationWorkflow.Actor actor,UUID id){
+  actor.require("m31:read");
+  return scoped(actor,()->{
+   var rows=jdbc.queryForList("SELECT definition_version,definition::text body,content_digest,field_schema_digest,render_version "+
+    "FROM synqoria_operations.template_definitions WHERE cell_id=? AND facility_id=? AND item_id=? ORDER BY definition_version DESC LIMIT 1",
+    actor.cell(),actor.facility(),id);
+   if(rows.isEmpty())throw new WorkflowViolation("not_found");
+   var row=rows.getFirst();
+   long version=((Number)row.get("definition_version")).longValue();
+   return new TemplateDefinition(id,version,json.readValue((String)row.get("body"),Object.class),(String)row.get("content_digest"),
+    (String)row.get("field_schema_digest"),(String)row.get("render_version"),templateStorageRef(id,version));
+  });
+ }
+ ESignatureProvider.SignatureRequest signatureRequest(OperationWorkflow.Actor actor,UUID id){
+  return scoped(actor,()->{
+   OperationWorkflow.Item item=getLocked("M31",id,false);
+   if(!"DOCUMENT".equals(item.recordType()))throw new WorkflowViolation("record_type_denied");
+   if(!Set.of("DOCUMENT_DRAFT","DOCUMENT_AMENDED").contains(item.status()))throw new WorkflowViolation("document_not_signable");
+   if(!(item.fields().get("contentDigest") instanceof String digest)||!digest.matches("[a-f0-9]{64}"))
+    throw new WorkflowViolation("invalid_document_digest");
+   return new ESignatureProvider.SignatureRequest(id,digest,actor.actor(),
+    item.fields().get("language") instanceof String language?language:"en");
+  });
+ }
  public OperationWorkflow.Item one(OperationWorkflow.Actor actor,String module,UUID itemId){
   actor.require(module.toLowerCase(Locale.ROOT)+":read");
   ModuleCatalog.require(module);
