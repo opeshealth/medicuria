@@ -40,7 +40,7 @@ public final class TriageHttpBoundaryBatchesTest {
    };
    var handler=new TriageCommandHttpHandler(new BearerAdmission(sessions),(actor,patient,capability,now)->validProof?
     Optional.of(new TrustedClinicalAccessEvidence(T,F,A,wrongPatientProof?OTHER:patient,NOW.minusSeconds(60),NOW.plusSeconds(300),true,true,true,true,true,true,true,TriageWorkflowBatchesTest.CAPS)):Optional.empty(),
-    new TriageAuthenticatedCommandGateway(new TriageCommandCoordinator(port)),Clock.fixed(NOW,ZoneOffset.UTC));
+    new TriageAuthenticatedCommandGateway(new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL)),Clock.fixed(NOW,ZoneOffset.UTC));
    server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
    server.createContext("/",handler);server.start();
    url=URI.create("http://127.0.0.1:"+server.getAddress().getPort()+PATH);

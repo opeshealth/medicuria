@@ -84,7 +84,7 @@
    "id": "M02-08",
    "title": "Add only source-proven additive migrations; preserve schemas",
    "status": "verified_reused",
-   "rationale": "no migration was needed or added; V001-V003 apply cleanly on PostgreSQL 18.6 in the existing CI and in local runs",
+   "rationale": "no migration was needed or added; V001-V003 apply cleanly on PostgreSQL 18.6 in the existing CI and in local runs; later additive migrations V004-V010 follow the same rule (V009 widens the closed resource-kind set by IMAGING, V010 adds an append-only closure-reason table; no data rewritten)",
    "evidence": [
     "services/scheduling-core/db/migration/V003__m02_appointment_safety_and_audit.sql",
     ".github/workflows/m02-scheduling-pg18.yml"
@@ -147,12 +147,13 @@
    "id": "M02-14",
    "title": "Implement reschedule, cancel, no-show, arrived and waitlisted states",
    "status": "verified_new",
-   "rationale": "all of them exist and are PG-tested; cancel and no-show free the slot, terminal states are final; V008 (round 2) adds waitlist offer expiry (accept refused after expiry, release back to WAITING only after expiry, DB-guarded), caller-ranked priority and preferred window, coded slot block/unblock exceptions and an audit-backed appointment history read (PG tested, 5 tests). Automatic expiry of unconfirmed appointment requests is still not implemented",
+   "rationale": "all of them exist and are PG-tested; cancel and no-show free the slot, terminal states are final; V008 (round 2) adds waitlist offer expiry (accept refused after expiry, release back to WAITING only after expiry, DB-guarded), caller-ranked priority and preferred window, coded slot block/unblock exceptions and an audit-backed appointment history read (PG tested, 5 tests). Automatic expiry of unconfirmed appointment requests is still not implemented; Issue 338 adds V010 retained cancellation/no-show reason (optional coded value, append-only, FORCE RLS; PG and signed-JWT HTTP tested)",
    "evidence": [
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingWaitlistExpiryBlockIntegrationTest.java",
-    "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql"
+    "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java"
    ]
   },
   {
@@ -180,11 +181,13 @@
    "id": "M02-17",
    "title": "Verify resource availability and clinic roster projections",
    "status": "verified_new",
-   "rationale": "GET /api/v1/scheduling/resources/{id}/availability lists only open, future, unbooked slots of an ACTIVE resource inside a window of at most 31 days with a limit of 100, earliest first; booked, blocked and out-of-window slots are excluded, a cancelled appointment frees its slot, suspended resources and other facilities are refused (PostgreSQL tests). Clinic roster projections need the workforce feed (see 16)",
+   "rationale": "GET /api/v1/scheduling/resources/{id}/availability lists only open, future, unbooked slots of an ACTIVE resource inside a window of at most 31 days with a limit of 100, earliest first; booked, blocked and out-of-window slots are excluded, a cancelled appointment frees its slot, suspended resources and other facilities are refused (PostgreSQL tests). Clinic roster projections need the workforce feed (see 16); Issue 338 adds a read-only single-appointment read GET /api/v1/scheduling/appointments/{id} (scoped, no existence oracle, patientRef only with m02:read_patient) and the IMAGING resource kind (V009) as the M02 half of the M12 booking seam; M12 still needs its own adapter and Issue 71 authorisation",
    "evidence": [
     "services/scheduling-core/src/main/java/org/synqoria/scheduling/SchedulingStore.java",
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingLinksAvailabilityIntegrationTest.java",
-    "contracts/openapi/synqoria-m02-scheduling-v1.yaml"
+    "contracts/openapi/synqoria-m02-scheduling-v1.yaml",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java",
+    "services/scheduling-core/db/migration/V009__m02_imaging_resource_kind.sql"
    ]
   },
   {
@@ -295,12 +298,13 @@
    "id": "M02-28",
    "title": "Run real Java25/Spring Boot4/PostgreSQL18.6 domain/RLS integration suite",
    "status": "verified_new",
-   "rationale": "13 PostgreSQL 18.6 integration tests (5 existing, 8 new) plus 5 admission unit tests pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR",
+   "rationale": "13 PostgreSQL 18.6 integration tests (5 existing, 8 new) plus 5 admission unit tests pass on Java 25 / Spring Boot 4.1.2 as the restricted runtime role; CI evidence is attached to the PR; Issue 338 re-run on the head: 40 PostgreSQL/admission tests (see docs/program/mega600/M02_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md)",
    "evidence": [
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingConcurrencyIsolationIntegrationTest.java",
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingPgIntegrationTest.java",
     "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingAdmissionTest.java",
-    ".github/workflows/m02-scheduling-pg18.yml"
+    ".github/workflows/m02-scheduling-pg18.yml",
+    "services/scheduling-core/src/test/java/org/synqoria/scheduling/SchedulingBookingFlowRegressionIntegrationTest.java"
    ]
   },
   {

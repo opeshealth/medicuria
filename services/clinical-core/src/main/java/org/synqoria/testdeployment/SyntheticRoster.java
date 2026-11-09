@@ -1,0 +1,96 @@
+package org.synqoria.testdeployment;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.synqoria.http.BearerAdmission;
+import org.synqoria.longitudinal.LongitudinalHttpHandler;
+import org.synqoria.security.*;
+
+/**
+ * TEST-ONLY roster of SYNTHETIC staff, loaded once from a file the operator controls. It is simultaneously the privilege source, the session
+ * revocation fence and (through {@link #evidence}) the synthetic consent/purpose evidence: a patient listed for a staff member is a patient whose
+ * synthetic consent the roster asserts. Nothing here is real consent. The file is a closed {@code key=value} format (no JSON library, duplicates
+ * and unknown keys refused, no wildcard capability):
+ * <pre>
+ * schema=synqoria.synthetic-roster.v1
+ * synthetic=true
+ * grant.1.actor=&lt;uuid&gt;   grant.1.tenant=&lt;uuid&gt;   grant.1.facility=&lt;uuid&gt;
+ * grant.1.capabilities=encounter.write,bed:read     grant.1.patients=&lt;uuid&gt;,&lt;uuid&gt;
+ * grant.1.facilityActive=true   grant.1.shiftActive=true   grant.1.revoked=false
+ * </pre>
+ */
+public final class SyntheticRoster implements TrustedSessionAdmission.PrivilegeSource,SessionEpochFence {
+ private record Key(UUID actor,UUID tenant,UUID facility){}
+ private record Grant(Set<String> capabilities,Set<UUID> patients,boolean facilityActive,boolean shiftActive,boolean revoked){}
+ private static final Pattern CAP=Pattern.compile("^[a-z][a-z0-9._:-]{1,63}$");
+ private static final Pattern UUID_RE=Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+ private static final Pattern KEY=Pattern.compile("^grant\\.([0-9]{1,3})\\.(actor|tenant|facility|capabilities|patients|facilityActive|shiftActive|revoked)$");
+ private final Map<Key,Grant> grants;
+ private SyntheticRoster(Map<Key,Grant> grants){this.grants=Map.copyOf(grants);}
+ private static SyntheticDeploymentRefused bad(String why){return new SyntheticDeploymentRefused("roster_invalid:"+why);}
+
+ public static SyntheticRoster load(Path file){
+  try{return parse(Files.readAllLines(file,StandardCharsets.UTF_8));}catch(IOException e){throw new SyntheticDeploymentRefused("roster_missing");}
+ }
+ public static SyntheticRoster parse(List<String> lines){
+  Map<String,String> kv=new LinkedHashMap<>();
+  for(String raw:lines){
+   String line=raw.strip();if(line.isEmpty()||line.startsWith("#"))continue;
+   int eq=line.indexOf('=');if(eq<1)throw bad("line");
+   String k=line.substring(0,eq).strip(),v=line.substring(eq+1).strip();
+   if(kv.putIfAbsent(k,v)!=null)throw bad("duplicate:"+k);
+  }
+  if(!"synqoria.synthetic-roster.v1".equals(kv.remove("schema")))throw bad("schema");
+  if(!"true".equals(kv.remove("synthetic")))throw bad("synthetic_marker");
+  Map<String,Map<String,String>> byGrant=new TreeMap<>();
+  for(var e:kv.entrySet()){
+   var m=KEY.matcher(e.getKey());if(!m.matches())throw bad("unknown_key:"+e.getKey());
+   byGrant.computeIfAbsent(m.group(1),x->new HashMap<>()).put(m.group(2),e.getValue());
+  }
+  if(byGrant.isEmpty()||byGrant.size()>200)throw bad("size");
+  Map<Key,Grant> out=new HashMap<>();
+  for(var g:byGrant.values()){
+   for(String f:List.of("actor","tenant","facility","capabilities","patients","facilityActive","shiftActive","revoked"))if(!g.containsKey(f))throw bad("missing:"+f);
+   Key key=new Key(id(g.get("actor")),id(g.get("tenant")),id(g.get("facility")));
+   Set<String> caps=new TreeSet<>();
+   for(String c:g.get("capabilities").split(",",-1)){c=c.strip();if(!CAP.matcher(c).matches()||c.contains("*"))throw bad("capability");caps.add(c);}
+   Set<UUID> pats=new HashSet<>();
+   if(!g.get("patients").isEmpty())for(String p:g.get("patients").split(",",-1))pats.add(id(p.strip()));
+   if(pats.size()>64)throw bad("patients");
+   Grant grant=new Grant(caps,pats,bool(g.get("facilityActive")),bool(g.get("shiftActive")),bool(g.get("revoked")));
+   if(out.putIfAbsent(key,grant)!=null)throw bad("duplicate_actor");
+  }
+  return new SyntheticRoster(out);
+ }
+ private static UUID id(String s){if(!UUID_RE.matcher(s).matches())throw bad("uuid");return UUID.fromString(s);}
+ private static boolean bool(String s){if(s.equals("true"))return true;if(s.equals("false"))return false;throw bad("boolean");}
+ public int size(){return grants.size();}
+
+ @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity i){
+  Grant g=grants.get(new Key(i.actor(),i.tenant(),i.facility()));
+  if(g==null||g.revoked())return Optional.empty();
+  return Optional.of(new TrustedSessionAdmission.Privileges(g.capabilities(),g.patients(),g.facilityActive(),g.shiftActive()));
+ }
+ /** A revoked or unlisted actor fails the fence even with a perfectly signed token. */
+ @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity i,Instant now){
+  Grant g=grants.get(new Key(i.actor(),i.tenant(),i.facility()));return g!=null&&!g.revoked();
+ }
+ /** Synthetic consent/purpose evidence: only for a patient the roster lists for this actor and a capability the actor holds. Short-lived. */
+ public LongitudinalHttpHandler.ClinicalEvidenceSource evidence(Clock clock){
+  Objects.requireNonNull(clock);
+  return (actor,patient,capability,now)->{
+   if(actor==null||patient==null||capability==null||now==null||!actor.permittedPatientIds().contains(patient)||!actor.capabilities().contains(capability))return Optional.empty();
+   return Optional.of(new TrustedClinicalAccessEvidence(actor.tenantId(),actor.facilityId(),actor.actorId(),patient,now.minusSeconds(1),now.plusSeconds(60),
+     true,true,true,true,true,true,true,actor.capabilities()));
+  };
+ }
+ public static BearerAdmission admission(TrustedSessionAdmission.IdentityVerifier verifier,SyntheticRoster roster,SyntheticDeploymentConfig cfg){
+  return new BearerAdmission(new TrustedSessionAdmission(verifier,roster,cfg.issuer(),cfg.audience(),roster));
+ }
+}

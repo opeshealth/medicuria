@@ -23,6 +23,14 @@ info:
     At most one live instruction exists per employee and period. Runs are `RECONCILED` only when every payable employee is independently confirmed.
 
 
+    **Session-bound maker-checker (V002).** The service sets the verified token subject as transaction-local `synqoria.actor`; PostgreSQL triggers
+    refuse any write by the runtime role in which a maker or checker column is not that subject, in which a checker equals the maker (for payroll
+    runs also the submitter), in which a recorded decision identity changes, or in which no actor is present. Overtime authorisation is bound
+    the same way. **Run variance (S06).** `GET /runs/{id}` includes `variance`: plain deltas against the most recent earlier APPROVED or RECONCILED
+    run for the same employer and country (no tolerance or threshold is encoded; the approver judges). Amounts in different currencies are never
+    subtracted.
+
+
     **Idempotency / concurrency.** Every POST needs `Idempotency-Key` (replays return the stored response); transitions carry `expectedVersion`
     (mismatch is `409 stale_version`).'
 servers:
@@ -374,6 +382,84 @@ paths:
     post:
       operationId: contractDecision
       summary: Contract decision
+      description: Requires `m24:contract_approve`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:contract_approve
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+  /payment-account-changes:
+    get:
+      operationId: accountChanges
+      summary: Account changes
+      description: Requires `m24:comp_read`.
+      parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 25
+          minimum: 1
+          maximum: 100
+      x-permission: m24:comp_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /payment-account-changes/{id}/decision:
+    post:
+      operationId: accountDecision
+      summary: Account decision
       description: Requires `m24:contract_approve`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'

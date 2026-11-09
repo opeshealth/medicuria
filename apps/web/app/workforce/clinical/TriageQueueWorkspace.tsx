@@ -6,6 +6,8 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9
 const views=["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE"] as const;
 type View=typeof views[number];
 type Row={caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
+type Ann={caseId:string;waitSeconds:number|null;priority:null|{code:string;labelEn:string|null;labelFr:string|null};overdue:boolean};
+const extra={en:{priority:"Priority",wait:"Wait",overdue:"overdue",start:"Start assessment",notAnnotated:"—",started:"Assessment started.",startFailed:"Could not start the assessment. Refresh and review the case."},fr:{priority:"Priorité",wait:"Attente",overdue:"en retard",start:"Commencer l'évaluation",notAnnotated:"—",started:"Évaluation commencée.",startFailed:"Impossible de commencer l'évaluation. Actualisez et vérifiez le dossier."}} as const;
 type Phase="idle"|"loading"|"ready"|"invalid"|"login"|"denied"|"unavailable";
 const text={
  en:{handoverTitle:"Queue assignment and handover review",handoverSubtitle:"Inspect real, authorized pending handovers for explicitly scoped cases. Assignments, acknowledgements and handover commands remain locked.",handoverNotice:"This screen does not assign clinicians, acknowledge transfer or close cases. All receiving-provider actions require a verified and audited clinical command API.",title:"Triage worklist",subtitle:"Actual authorized worklist reads require an explicit set of case IDs and the current patient context. There is no unrestricted patient search.",patient:"Patient UUID",cases:"Permitted case UUIDs (one per line, maximum 50)",view:"Triage view",station:"Required station or clinician UUID",after:"UTC cutoff timestamp",action:"Read permitted triage cases",clear:"Clear sensitive context",stageFilter:"Stage filter",sort:"Sort arrival",newest:"Newest first",oldest:"Oldest first",none:"All stages",loading:"Loading verified worklist",idle:"No case data has been fetched",ready:"Current authorized case state",invalid:"Enter a valid patient UUID and 1–50 distinct case UUIDs with required view filters",login:"Verified staff session required",denied:"No authorized worklist can be disclosed",unavailable:"Triage service unavailable; no local fallback",noRows:"No authorized cases returned",case:"Case reference",stage:"Stage",revision:"Revision",arrived:"Arrival (UTC)",stationCol:"Station",assigned:"Assigned clinician",alerts:"Safety flags",noneAssigned:"Not assigned",paused:"Paused",hold:"Safety hold",escalated:"Escalation",back:"Workforce",notice:"No clinical assessment, queue command, handover, signing, score or patient search is executed from this screen. Server authorization is rechecked for each request."},
@@ -16,12 +18,32 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  const [patientId,setPatientId]=useState(""),[caseText,setCaseText]=useState(""),[view,setView]=useState<View>(initialView);
  const [station,setStation]=useState(""),[after,setAfter]=useState("");
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("idle");
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[note,setNote]=useState("");
  const [stageFilter,setStageFilter]=useState("all"),[sort,setSort]=useState<"newest"|"oldest">("oldest");
  const abort=useRef<AbortController|null>(null),t=text[locale];
  const reset=useCallback(()=>{abort.current?.abort();abort.current=null;setRows([]);setPatientId("");setCaseText("");setStation("");setAfter("");setStageFilter("all");setPhase("idle");},[]);
  useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")reset();};document.addEventListener("visibilitychange",onHide);return()=>{abort.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[reset]);
  const stationNeeded=view==="STATION_QUEUE"||view==="CLINICIAN_WORKLIST",timeNeeded=view==="ARRIVALS_SINCE";
  const caseIds=caseText.split(/[\s,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+ async function annotate(ids:string[],controller:AbortController){
+  setAnn({});
+  if(!ids.length)return;
+  try{
+   const r=await fetch("/api/clinical/triage/annotations/"+encodeURIComponent(patientId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({caseIds:ids}),credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
+   if(r.status!==200||controller.signal.aborted)return;
+   const v=await r.json() as {cases?:Ann[]};
+   if(!Array.isArray(v.cases))return;
+   setAnn(Object.fromEntries(v.cases.filter(a=>ids.includes(a.caseId)).map(a=>[a.caseId,a])));
+  }catch{/* priority and wait stay unavailable; the queue itself is unaffected */}
+ }
+ async function startAssessment(row:Row){
+  setNote("");
+  try{
+   const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(row.caseId),{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({screen:"M03-S01",commandId:crypto.randomUUID(),expectedRevision:row.revision,action:"ASSESSMENT_BEGIN"}),credentials:"same-origin",cache:"no-store",redirect:"error"});
+   setNote(r.status===200?extra[locale].started:extra[locale].startFailed);
+   if(r.status===200)await load();
+  }catch{setNote(extra[locale].startFailed);}
+ }
  async function load(){
   abort.current?.abort();const controller=new AbortController();abort.current=controller;setRows([]);
   const distinct=new Set(caseIds);
@@ -39,6 +61,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
    const result=(raw as {cases:Row[]}).cases;
    if(result.length>caseIds.length||result.some(row=>!caseIds.includes(row.caseId)||!uuid.test(row.caseId)||!Number.isInteger(row.revision))){setPhase("unavailable");return;}
    setRows(result);setPhase("ready");
+   void annotate(result.map(x=>x.caseId),controller);
   }catch{if(!controller.signal.aborted)setPhase("unavailable");}
  }
  const visible=rows.filter(x=>stageFilter==="all"||x.stage===stageFilter).sort((a,b)=>sort==="newest"?b.arrivedAt.localeCompare(a.arrivedAt):a.arrivedAt.localeCompare(b.arrivedAt));
@@ -57,7 +80,8 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
   <p role="status" aria-live="polite" className="syn-live-status" data-triage-queue-status={phase}>{t[phase]}</p>
   {phase==="ready"&&<>
    <div className="syn-live-toolbar"><label>{t.stageFilter}<select value={stageFilter} onChange={e=>setStageFilter(e.target.value)}><option value="all">{t.none}</option>{stages.map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>{t.sort}<select value={sort} onChange={e=>setSort(e.target.value as "newest"|"oldest")}><option value="oldest">{t.oldest}</option><option value="newest">{t.newest}</option></select></label></div>
-   <div className="syn-live-table-scroll"><table><caption>{t.ready} · {visible.length} {t.case}</caption><thead><tr><th scope="col">{t.case}</th><th scope="col">{t.stage}</th><th scope="col">{t.revision}</th><th scope="col">{t.arrived}</th><th scope="col">{t.stationCol}</th><th scope="col">{t.assigned}</th><th scope="col">{t.alerts}</th></tr></thead><tbody>{visible.length?visible.map(x=><tr key={x.caseId}><td>{x.caseId}</td><td>{x.stage}</td><td>{x.revision}</td><td>{x.arrivedAt}</td><td>{x.station??t.noneAssigned}</td><td>{x.assignee??t.noneAssigned}</td><td>{[x.paused&&t.paused,x.safetyHold&&t.hold,x.manualEscalation&&t.escalated].filter(Boolean).join(", ")||"—"}</td></tr>):<tr><td colSpan={7}>{t.noRows}</td></tr>}</tbody></table></div>
+   <p role="status" aria-live="polite">{note}</p>
+   <div className="syn-live-table-scroll"><table><caption>{t.ready} · {visible.length} {t.case}</caption><thead><tr><th scope="col">{t.case}</th><th scope="col">{t.stage}</th><th scope="col">{t.revision}</th><th scope="col">{t.arrived}</th><th scope="col">{t.stationCol}</th><th scope="col">{t.assigned}</th><th scope="col">{t.alerts}</th><th scope="col">{extra[locale].priority}</th><th scope="col">{extra[locale].wait}</th>{screenId==="M03-S01"&&<th scope="col">{extra[locale].start}</th>}</tr></thead><tbody>{visible.length?visible.map(x=><tr key={x.caseId}><td>{x.caseId}</td><td>{x.stage}</td><td>{x.revision}</td><td>{x.arrivedAt}</td><td>{x.station??t.noneAssigned}</td><td>{x.assignee??t.noneAssigned}</td><td>{[x.paused&&t.paused,x.safetyHold&&t.hold,x.manualEscalation&&t.escalated].filter(Boolean).join(", ")||"—"}</td><td>{ann[x.caseId]?(ann[x.caseId].priority?((locale==="fr"?ann[x.caseId].priority!.labelFr:ann[x.caseId].priority!.labelEn)??ann[x.caseId].priority!.code):extra[locale].notAnnotated)+(ann[x.caseId].overdue?" · "+extra[locale].overdue:""):extra[locale].notAnnotated}</td><td>{ann[x.caseId]&&ann[x.caseId].waitSeconds!==null?Math.floor(ann[x.caseId].waitSeconds!/60)+" min "+(ann[x.caseId].waitSeconds!%60)+" s":extra[locale].notAnnotated}</td>{screenId==="M03-S01"&&<td>{x.stage==="CALLED"?<button type="button" onClick={()=>void startAssessment(x)}>{extra[locale].start}</button>:null}</td>}</tr>):<tr><td colSpan={10}>{t.noRows}</td></tr>}</tbody></table></div>
   </>}
   <section className="syn-live-locked"><h3>Clinical actions locked</h3><p>{fixedView?t.handoverNotice:t.notice}</p></section>
   </section>

@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync,statSync} from "node:fs";
+import {join} from "node:path";
+
+// M05 template / XSS review (engineering evidence, not a penetration test). Static review of every web path that can render clinical note text,
+// diagnosis text, or the DOC-M05 printable templates. Note text is untrusted free text entered by clinicians (and possibly pasted from elsewhere).
+const roots=["apps/web/app","apps/web/components","apps/web/lib"];
+function walk(dir,out=[]){
+ for(const name of readdirSync(dir)){
+  if(name==="node_modules"||name===".next")continue;
+  const p=join(dir,name),s=statSync(p);
+  if(s.isDirectory())walk(p,out);else if(/\.(tsx?|mjs|js|jsx)$/.test(name)&&!/\.d\.(m?ts)$/.test(name))out.push(p);
+ }
+ return out;
+}
+const files=roots.flatMap(r=>walk(r));
+// Sinks that interpret a string as markup or code. None may exist anywhere in the web app; there is no allow-list.
+const sinks=[/dangerouslySetInnerHTML/,/\.innerHTML\s*=/,/\.outerHTML\s*=/,/insertAdjacentHTML/,/document\.write\s*\(/,/\beval\s*\(/,/new\s+Function\s*\(/,/\bsrcDoc\s*=/,/setAttribute\(\s*["']on/i,/createContextualFragment/];
+
+test("no HTML/script injection sink exists anywhere in the web app",()=>{
+ const hits=[];
+ for(const f of files){
+  const text=readFileSync(f,"utf8");
+  for(const re of sinks)if(re.test(text))hits.push(f+" :: "+re);
+ }
+ assert.deepEqual(hits,[]);
+ assert.ok(files.length>50,"scan covered the app");
+});
+
+test("M05 note, diagnosis and read-workspace components bind clinical text only as React text/value, never as href/src/style/handler",()=>{
+ const m05=[
+  "apps/web/components/notes/NoteWorkbench.tsx","apps/web/components/diagnoses/DiagnosisWorkbench.tsx",
+  "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx"
+ ];
+ for(const f of m05){
+  const text=readFileSync(f,"utf8");
+  // data-bound URL / style / handler attributes would turn text into an injection vector
+  assert.doesNotMatch(text,/\b(href|src|action|formAction|style|srcSet)=\{[^}]*(note|body|title|reason|comment|text|description|code)\b/i,f+" binds clinical text into a URL/style attribute");
+  assert.doesNotMatch(text,/\bon[A-Z]\w*=\{\s*["'`]/,f+" has a string-valued event handler");
+  assert.doesNotMatch(text,/\bjavascript:/i,f);
+ }
+ const wb=readFileSync(m05[0],"utf8");
+ // the signed/ready note body is shown only inside a <pre> as an escaped React child
+ assert.match(wb,/<pre className="syn-note-body">\{note\.body\}<\/pre>/);
+ // the only hrefs are static in-app links
+ for(const m of wb.matchAll(/href=(\{[^}]*\}|"[^"]*")/g))assert.match(m[1],/^"\/workforce\/clinical"$/,"unexpected href "+m[1]);
+});
+
+test("the note BFF re-validates and re-serialises upstream note JSON (no pass-through of unexpected fields or markup-bearing keys)",()=>{
+ const cell=readFileSync("apps/web/lib/longitudinal-cell.mjs","utf8");
+ assert.match(cell,/const validNote=n=>keys\(n,\["id","status","author","title","body","confidential"\]\)/);
+ assert.match(cell,/noteStatuses=new Set\(\["DRAFT","REVIEW","READY","SIGNED","AMENDED","ENTERED_IN_ERROR"\]\)/);
+});
+
+test("DOC-M05 printable templates are inert specimens: no markup, script URLs or handlers in any catalog string, and the renderer has no sink",()=>{
+ const catalog=JSON.parse(readFileSync("registers/hospital-document-template-catalog-v1.json","utf8"));
+ const m05=catalog.templates.filter(t=>/^DOC-M05-/.test(t.id));
+ assert.equal(m05.length,7);
+ const text=JSON.stringify(m05);
+ assert.doesNotMatch(text,/[<>]/);
+ assert.doesNotMatch(text,/javascript:|data:text\/html|\bon\w+\s*=|<script/i);
+ const renderer=readFileSync("apps/web/app/documents/DocumentRenderer.tsx","utf8");
+ for(const re of sinks)assert.doesNotMatch(renderer,re);
+ // the specimen carries no patient data and says so
+ assert.match(renderer,/NO PATIENT DATA/);
+ assert.match(renderer,/NOT ISSUED OR VALID/);
+});

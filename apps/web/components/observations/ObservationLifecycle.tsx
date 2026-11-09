@@ -1,0 +1,198 @@
+"use client";
+import {useCallback,useState} from "react";
+import Link from "next/link";
+import "./observation-governance.css";
+
+/**
+ * M06-S03 Observation verification and M06-S05 Observation correction. Writes only through the strict lifecycle BFF
+ * (/observation-lifecycle), which mirrors existing ObservationActions operations. The backend decides who may verify (never the author),
+ * which state allows a transition, and records the audit trail. This component holds no threshold, unit list, plausibility rule or default.
+ * It shows the recorded value as stored; a normalized value and device association are not exposed by the backend read model and are not invented here.
+ */
+type Phase="idle"|"loading"|"ready"|"saving"|"done"|"login"|"denied"|"held"|"refused"|"unavailable"|"invalid";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
+type Row={id:string;code:string;value:string;unit:string;measuredAt:string;status:string;replaces:string|null};
+const t={
+ en:{lang:"Français",patient:"Patient identifier (UUID)",encounter:"Encounter identifier (UUID)",load:"Load encounter",clear:"Clear action context",
+  idle:"No encounter loaded",loading:"Loading",ready:"Encounter loaded",saving:"Submitting",done:"Recorded at revision",
+  login:"Staff authentication required",denied:"Not found, or your role is not permitted",
+  held:"Not applied: the record changed, the state does not allow this step, or you may not act on your own entry. Reload before retrying.",
+  refused:"The server refused this request. Nothing was changed.",unavailable:"Clinical source is not connected or returned an invalid record. Nothing was changed.",
+  invalid:"Enter valid identifiers and complete every required field",partial:"Part of the correction was recorded. It stays unverified. Step:",
+  obs:"Observation UUID",inspect:"Inspect observation",code:"Code",value:"Recorded value",unit:"Unit",at:"Measurement time",status:"Status",replaces:"Replaces",
+  vTitle:"Observation verification",vNote:"A second person verifies or rejects a pending observation; the author cannot. Corrections keep the original value. Nothing here is clinical approval.",
+  verify:"Verify observation",reject:"Reject observation",recheck:"Request recheck",reason:"Reason (required to reject or request a recheck)",
+  cTitle:"Observation correction",cNote:"A correction is a new observation that points to the original, which is kept. It needs independent verification before it is relied on.",
+  original:"Original observation UUID",corrected:"Corrected value",submit:"Submit correction",correctionReason:"Reason for the correction",
+  verifyCorrection:"Verify correction",correctionId:"Correction observation UUID",invTitle:"Invalidate an observation",invalidate:"Invalidate observation",invReason:"Reason for invalidation"},
+ fr:{lang:"English",patient:"Identifiant du patient (UUID)",encounter:"Identifiant de la consultation (UUID)",load:"Charger la consultation",clear:"Effacer le contexte de l’action",
+  idle:"Aucune consultation chargée",loading:"Chargement",ready:"Consultation chargée",saving:"Envoi",done:"Enregistré à la révision",
+  login:"Authentification du personnel requise",denied:"Introuvable, ou votre rôle n’est pas autorisé",
+  held:"Non appliqué : le dossier a changé, l’état n’autorise pas cette étape, ou vous ne pouvez pas agir sur votre propre saisie. Rechargez avant de réessayer.",
+  refused:"Le serveur a refusé cette demande. Rien n’a été modifié.",unavailable:"Source clinique non connectée ou dossier invalide. Rien n’a été modifié.",
+  invalid:"Saisir des identifiants valides et tous les champs requis",partial:"Une partie de la correction est enregistrée. Elle reste non vérifiée. Étape :",
+  obs:"UUID de l’observation",inspect:"Consulter l’observation",code:"Code",value:"Valeur enregistrée",unit:"Unité",at:"Heure de mesure",status:"Statut",replaces:"Remplace",
+  vTitle:"Vérification d’observation",vNote:"Une seconde personne vérifie ou rejette une observation en attente ; l’auteur ne le peut pas. Les corrections conservent la valeur d’origine. Aucune approbation clinique ici.",
+  verify:"Vérifier l’observation",reject:"Rejeter l’observation",recheck:"Demander un contrôle",reason:"Motif (obligatoire pour rejeter ou demander un contrôle)",
+  cTitle:"Correction d’observation",cNote:"Une correction est une nouvelle observation qui renvoie à l’originale, conservée. Elle exige une vérification indépendante avant d’être utilisée.",
+  original:"UUID de l’observation d’origine",corrected:"Valeur corrigée",submit:"Soumettre la correction",correctionReason:"Motif de la correction",
+  verifyCorrection:"Vérifier la correction",correctionId:"UUID de l’observation corrigée",invTitle:"Invalider une observation",invalidate:"Invalider l’observation",invReason:"Motif de l’invalidation"}
+};
+function phaseFor(status:number):Phase{return status===401?"login":status===403||status===404?"denied":status===409?"held":status===422?"refused":"unavailable";}
+type Step={operation:string;inputs:Record<string,string>};
+
+function useEncounter(){
+ const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[revision,setRevision]=useState<number|null>(null);
+ const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
+ const ids=uuid.test(patient)&&uuid.test(encounter);
+ const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
+ const load=useCallback(async()=>{
+  if(!ids){setPhase("invalid");return;}
+  setPhase("loading");setMessage("");
+  try{
+   const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(r.status!==200){setPhase(phaseFor(r.status));return;}
+   const j=await r.json();
+   if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)){setPhase("unavailable");return;}
+   setRevision(j.data.revision);setPhase("ready");
+  }catch{setPhase("unavailable");}
+ },[base,ids,patient,encounter]);
+ /** Runs the steps in order against the lifecycle BFF, threading the returned revision. A failure after the first step is reported as partial. */
+ const run=useCallback(async(steps:Step[],partial:string):Promise<boolean>=>{
+  if(revision===null){setPhase("invalid");return false;}
+  setPhase("saving");setMessage("");
+  let rev=revision;
+  for(let i=0;i<steps.length;i++){
+   try{
+    const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+     headers:{"Content-Type":"application/json",Accept:"application/json"},
+     body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
+    if(r.status!==200){
+     if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation);setRevision(rev);return false;}
+     setPhase(phaseFor(r.status));return false;
+    }
+    const j=await r.json();
+    if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return false;}
+    rev=j.revision;
+   }catch{setPhase("unavailable");if(i>0)setMessage(partial+" "+steps[i].operation);return false;}
+  }
+  setRevision(rev);setPhase("done");setMessage(String(rev));return true;
+ },[base,revision]);
+ const inspect=useCallback(async(id:string):Promise<Row[]|null>=>{
+  if(!ids||!uuid.test(id)){setPhase("invalid");return null;}
+  setPhase("loading");setMessage("");
+  try{
+   const r=await fetch(base+"/observations/"+id+"/lineage",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(r.status!==200){setPhase(phaseFor(r.status));return null;}
+   const j=await r.json();
+   const rows=j.data?.lineage;
+   if(!Array.isArray(rows)||!rows.some((x:Row)=>x.id===id)){setPhase("unavailable");return null;}
+   setPhase("ready");return rows as Row[];
+  }catch{setPhase("unavailable");return null;}
+ },[base,ids]);
+ return {patient,setPatient,encounter,setEncounter,revision,setRevision,phase,setPhase,message,setMessage,ids,load,run,inspect};
+}
+
+function Context({e,x,screen}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;screen:string}){
+ const busy=e.phase==="loading"||e.phase==="saving";
+ return <>
+  <nav><Link href="/workforce/clinical">←</Link> <strong>{screen}</strong></nav>
+  <form noValidate onSubmit={ev=>{ev.preventDefault();void e.load();}}>
+   <label>{x.patient}<input value={e.patient} onChange={ev=>e.setPatient(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+   <label>{x.encounter}<input value={e.encounter} onChange={ev=>e.setEncounter(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+   <div className="syn-m06-actions">
+    <button type="submit" disabled={busy}>{x.load}</button>
+    <button type="button" onClick={()=>{e.setPatient("");e.setEncounter("");e.setRevision(null);e.setPhase("idle");e.setMessage("");}}>{x.clear}</button>
+   </div>
+  </form>
+  <div role="status" aria-live="polite" data-m06-lifecycle-status={e.phase}>{e.phase==="done"?x.done+" "+e.message:e.phase==="ready"?x.ready:x[e.phase]}{e.phase!=="done"&&e.message&&<span> {e.message}</span>}</div>
+ </>;
+}
+function Lineage({rows,x}:{rows:Row[];x:typeof t.en}){
+ return <div className="syn-m06-scroll"><table><caption>{x.obs}</caption><thead><tr><th scope="col">{x.obs}</th><th scope="col">{x.code}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th>
+  <th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.replaces}</th></tr></thead>
+  <tbody>{rows.map(r=><tr key={r.id}><td>{r.id}</td><td>{r.code}</td><td>{r.value}</td><td>{r.unit}</td><td><time dateTime={r.measuredAt}>{r.measuredAt}</time></td><td>{r.status}</td><td>{r.replaces??"—"}</td></tr>)}</tbody></table></div>;
+}
+
+export function ObservationVerification(){
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const e=useEncounter();
+ const [obs,setObs]=useState(""),[reason,setReason]=useState(""),[rows,setRows]=useState<Row[]>([]);
+ const busy=e.phase==="loading"||e.phase==="saving";
+ const ready=e.revision!==null&&uuid.test(obs);
+ const act=useCallback(async(operation:string,needsReason:boolean)=>{
+  const why=reason.trim();
+  if(!ready||(needsReason&&!why)){e.setPhase("invalid");return;}
+  const ok=await e.run([{operation,inputs:needsReason?{observationId:obs,reason:why}:{observationId:obs}}],"");
+  if(ok){const r=await e.inspect(obs);if(r){setRows(r);e.setPhase("done");}}
+ },[ready,reason,obs,e]);
+ return <section className="syn-m06" lang={lang} aria-labelledby="m06-v-h" data-real-screen-id="M06-S03">
+  <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <p role="note">{x.vNote}</p>
+  <Context e={e} x={x} screen="M06-S03"/>
+  {e.revision!==null&&<>
+   <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(obs).then(r=>{if(r)setRows(r);});}}>
+    <label>{x.obs}<input value={obs} onChange={ev=>setObs(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+    <button type="submit" disabled={busy||!uuid.test(obs)}>{x.inspect}</button>
+   </form>
+   {rows.length>0&&<Lineage rows={rows} x={x}/>}
+   <label>{x.reason}<input value={reason} onChange={ev=>setReason(ev.target.value)} maxLength={512} autoComplete="off"/></label>
+   <div className="syn-m06-actions">
+    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.verify",false);}}>{x.verify}</button>
+    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.reject",true);}}>{x.reject}</button>
+    <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.request_recheck",true);}}>{x.recheck}</button>
+   </div></>}
+ </section>;
+}
+
+export function ObservationCorrection(){
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const e=useEncounter();
+ const [prior,setPrior]=useState(""),[rows,setRows]=useState<Row[]>([]);
+ const [value,setValue]=useState(""),[at,setAt]=useState(""),[why,setWhy]=useState("");
+ const [corr,setCorr]=useState(""),[invId,setInvId]=useState(""),[invWhy,setInvWhy]=useState("");
+ const busy=e.phase==="loading"||e.phase==="saving";
+ const original=rows.find(r=>r.id===prior)??null;
+ const complete=e.revision!==null&&original!==null&&value.trim()&&at&&why.trim();
+ const submit=useCallback(async()=>{
+  if(!complete||!original){e.setPhase("invalid");return;}
+  const measured=new Date(at);
+  if(!Number.isFinite(measured.getTime())){e.setPhase("invalid");return;}
+  const observationId=crypto.randomUUID();
+  const ok=await e.run([
+   {operation:"observation.capture_correction",inputs:{observationId,priorId:original.id,code:original.code,unit:original.unit,value:value.trim(),measuredAt:measured.toISOString()}},
+   {operation:"observation.add_metadata",inputs:{observationId,key:"correction-reason",metadata:why.trim()}},
+   {operation:"observation.attach_source",inputs:{observationId,source:"MANUAL_ENTRY"}},
+   {operation:"observation.request_verification",inputs:{observationId}}
+  ],x.partial);
+  if(ok){setCorr(observationId);setValue("");setWhy("");const r=await e.inspect(original.id);if(r){setRows(r);e.setPhase("done");}}
+ },[complete,original,at,value,why,e,x.partial]);
+ return <section className="syn-m06" lang={lang} aria-labelledby="m06-c-h" data-real-screen-id="M06-S05">
+  <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <p role="note">{x.cNote}</p>
+  <Context e={e} x={x} screen="M06-S05"/>
+  {e.revision!==null&&<>
+   <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(prior).then(r=>{if(r)setRows(r);});}}>
+    <label>{x.original}<input value={prior} onChange={ev=>setPrior(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+    <button type="submit" disabled={busy||!uuid.test(prior)}>{x.inspect}</button>
+   </form>
+   {rows.length>0&&<Lineage rows={rows} x={x}/>}
+   {original&&<form noValidate onSubmit={ev=>{ev.preventDefault();void submit();}} aria-label={x.cTitle}>
+    <dl><dt>{x.code}</dt><dd>{original.code}</dd><dt>{x.unit}</dt><dd>{original.unit}</dd><dt>{x.value}</dt><dd>{original.value}</dd></dl>
+    <label>{x.corrected}<input value={value} maxLength={256} inputMode="decimal" onChange={ev=>setValue(ev.target.value)} autoComplete="off"/></label>
+    <label>{x.at}<input type="datetime-local" value={at} onChange={ev=>setAt(ev.target.value)}/></label>
+    <label>{x.correctionReason}<input value={why} maxLength={512} onChange={ev=>setWhy(ev.target.value)} autoComplete="off"/></label>
+    <button type="submit" disabled={busy||!complete}>{x.submit}</button>
+   </form>}
+   <form noValidate onSubmit={ev=>{ev.preventDefault();if(uuid.test(corr))void e.run([{operation:"observation.verify_correction",inputs:{observationId:corr}}],"");else e.setPhase("invalid");}} aria-label={x.verifyCorrection}>
+    <label>{x.correctionId}<input value={corr} onChange={ev=>setCorr(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+    <button type="submit" disabled={busy||!uuid.test(corr)}>{x.verifyCorrection}</button>
+   </form>
+   <form noValidate onSubmit={ev=>{ev.preventDefault();if(uuid.test(invId)&&invWhy.trim())void e.run([{operation:"observation.invalidate",inputs:{observationId:invId,reason:invWhy.trim()}}],"");else e.setPhase("invalid");}} aria-label={x.invTitle}>
+    <h3>{x.invTitle}</h3>
+    <label>{x.obs}<input value={invId} onChange={ev=>setInvId(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+    <label>{x.invReason}<input value={invWhy} maxLength={512} onChange={ev=>setInvWhy(ev.target.value)} autoComplete="off"/></label>
+    <button type="submit" disabled={busy||!uuid.test(invId)||!invWhy.trim()}>{x.invalidate}</button>
+   </form></>}
+ </section>;
+}

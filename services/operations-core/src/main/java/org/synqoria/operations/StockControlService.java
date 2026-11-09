@@ -473,4 +473,35 @@ public final class StockControlService {
    "WHERE c.cell_id=? AND c.facility_id=? AND c.kind='RETURN' AND c.condition_code<>'SERVICEABLE' "+
    "ORDER BY c.recorded_at DESC LIMIT ?",actor.cell(),actor.facility(),limit));
  }
+
+ // ---------------------------------------------------------------- classification review (read-only, decision-free)
+ /**
+  * Read-only queue for the open M13/M22 boundary decisions: M22 stock items that have NO declared class (legacy, treated
+  * as the default) and items whose title/SKU contains a medication-like token although the declared class is allowed.
+  * It changes nothing, refuses nothing and decides nothing; a human reviewer owns the classification.
+  */
+ public List<Map<String,Object>> classificationReview(OperationWorkflow.Actor actor,int limit){
+  actor.require("m22:read");bounded(limit);
+  return store.scoped(actor,()->{
+   var rows=jdbc.queryForList(
+    "SELECT id::text AS \"itemId\",fields->>'sku' AS sku,fields->>'title' AS title,fields->>'stockClass' AS \"declaredClass\","+
+    "status FROM synqoria_operations.items WHERE cell_id=? AND facility_id=? AND module_id='M22' AND record_type='STOCK_ITEM' "+
+    "AND (fields->>'stockClass' IS NULL OR upper(coalesce(fields->>'title','')||' '||coalesce(fields->>'sku','')) ~ ?) "+
+    "ORDER BY (fields->>'stockClass' IS NULL) DESC,fields->>'sku',id LIMIT ?",
+    actor.cell(),actor.facility(),org.synqoria.operations.domain.StockClassGuard.advisoryRegex(),limit);
+   List<Map<String,Object>> out=new ArrayList<>();
+   for(var r:rows){
+    Map<String,Object> m=new LinkedHashMap<>(r);
+    List<String> reasons=new ArrayList<>();
+    if(r.get("declaredClass")==null)reasons.add("LEGACY_UNCLASSIFIED");
+    var hits=org.synqoria.operations.domain.StockClassGuard.advisoryTokens(r.get("title")+" "+r.get("sku"));
+    if(!hits.isEmpty())reasons.add("NAME_MATCHES_MEDICATION_TOKEN");
+    m.put("effectiveClass",r.get("declaredClass")==null?org.synqoria.operations.domain.StockClassGuard.DEFAULT_CLASS:r.get("declaredClass"));
+    m.put("reasons",reasons);m.put("matchedTokens",hits);
+    m.put("decision","NONE_MADE_REVIEWER_REQUIRED");
+    out.add(m);
+   }
+   return out;
+  });
+ }
 }

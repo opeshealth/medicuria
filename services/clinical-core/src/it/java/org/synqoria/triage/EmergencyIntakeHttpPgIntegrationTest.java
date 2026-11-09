@@ -49,7 +49,7 @@ final class EmergencyIntakeHttpPgIntegrationTest {
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,tenant,a.equals(other)?fac2:fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
    id->Optional.of(new TrustedSessionAdmission.Privileges(caps.get(id.actor()),Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
   var port=new TriageJdbcPersistence(runtimeSource(),KEYS);
-  var service=new EmergencyIntakeService(port,new TriageCommandCoordinator(port),FP_KEY);
+  var service=new EmergencyIntakeService(port,new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL),FP_KEY);
   var posture=new PatientRegistryHttpHandler.Posture(){
    public boolean facilityActive(org.synqoria.security.TrustedAccessContext a){return true;}
    public boolean shiftValid(org.synqoria.security.TrustedAccessContext a,Instant n){return true;}

@@ -24,6 +24,7 @@ public final class LongitudinalHttpBoundaryTest {
  static final UUID NOTE=UUID.fromString("10000000-0000-0000-0000-000000000008");
  static final UUID OBS=UUID.fromString("10000000-0000-0000-0000-000000000009");
  static final UUID OBS2=UUID.fromString("10000000-0000-0000-0000-00000000000a");
+ static final String SIGN_CODE="SYNTHETIC_TEST_SIGNER";
  static final String TOKEN_A="SYNQORIA_VALID_TEST_TOKEN_A_123456789", TOKEN_B="SYNQORIA_VALID_TEST_TOKEN_B_123456789";
  static final Set<String> CAPS=Set.of("encounter.write","encounter.read","encounter.audit.read","encounter.assign",
     "encounter.admission.approve","encounter.transfer.accept","encounter.discharge.authorize","note.write","note.read",
@@ -51,10 +52,14 @@ public final class LongitudinalHttpBoundaryTest {
   boolean allowConfidential=true;
   /** Capabilities removed from BOTH the session and the clinical-evidence grant (negative role tests). */
   volatile Set<String> denied=Set.of();
+  /** Synthetic stand-in for the V046 registry: practitioners currently holding the (synthetic, test-only) signing privilege. The real gate is covered by the PostgreSQL test. */
+  final Set<UUID> authorised=java.util.concurrent.ConcurrentHashMap.newKeySet();
+  volatile boolean gateFails=false;
   Set<String> caps(){
     var out=new HashSet<>(CAPS);if(!allowConfidential)out.remove("note.read.confidential");out.removeAll(denied);return out;
   }
   F() throws Exception{
+    authorised.add(A);authorised.add(B);
     var session=new TrustedSessionAdmission(token->{
       UUID actor=token.equals(TOKEN_A)?A:token.equals(TOKEN_B)?B:null;
       return actor==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer",
@@ -67,7 +72,10 @@ public final class LongitudinalHttpBoundaryTest {
       return Optional.of(new TrustedClinicalAccessEvidence(TENANT,FACILITY,identity.actorId(),patient,
         NOW.minusSeconds(60),NOW.plusSeconds(300),true,true,true,true,true,true,true,
         caps()));
-    },new LongitudinalAuthenticatedGateway(store),Clock.fixed(NOW,ZoneOffset.UTC));
+    },new LongitudinalAuthenticatedGateway(store,new NoteSigningPolicy((a,p,c,t)->{
+      if(gateFails)throw new IllegalStateException("registry down");
+      return SIGN_CODE.equals(c)&&authorised.contains(p);
+    },Map.of("note.sign",Set.of(SIGN_CODE),"note.sign_amendment",Set.of(SIGN_CODE),"note.cosign",Set.of(SIGN_CODE)))),Clock.fixed(NOW,ZoneOffset.UTC));
     server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
     server.createContext("/",handler);server.start();
     base=URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/api/v1/clinical/patients/"+PATIENT+"/encounters/"+CASE);
