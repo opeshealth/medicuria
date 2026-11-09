@@ -183,7 +183,8 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         var n=gateway.note(identity.get(),proof.get(),scope,route.member(),now);
         response="{\"id\":"+json(n.id().toString())+",\"status\":"+json(n.status().name())+
           ",\"author\":"+json(n.author().toString())+",\"title\":"+json(n.title())+
-          ",\"body\":"+json(n.body())+",\"confidential\":"+n.confidential()+"}";
+          ",\"body\":"+json(n.body())+",\"confidential\":"+n.confidential()+
+          ",\"sections\":{"+String.join(",",new java.util.TreeMap<>(n.sections()).entrySet().stream().map(e->json(e.getKey())+":"+json(e.getValue())).toList())+"}}";
       }else{
         String code=route.query().get("code");int limit=(int)boundedLong(route.query(),"limit",50,100);
         UUID cursor=route.query().containsKey("afterId")?canonicalUuid(route.query().get("afterId")):null;

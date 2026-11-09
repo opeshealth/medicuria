@@ -86,7 +86,7 @@ public final class SyntheticTestCompositionRoot {
   GatedPlacementGuard.PatientGate patients=(a,p)->new org.synqoria.registration.PatientExistence(()->scoped.forActor(a).open()).requireActive(a,p);
   Map<String,HttpHandler> routes=new LinkedHashMap<>();
   routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
-  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway)));
+  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway,patients)));
   // M01 registry shares the /patients prefix with the longitudinal handler; dispatch on the handler's own route test, as ProductionRouter does.
   HttpHandler longitudinal=LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock);
   var registry=new org.synqoria.registration.PatientRegistryHttpHandler(bearer,a->()->scoped.forActor(a).open(),roster,clock,cfg.dataKey());

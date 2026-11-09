@@ -16,7 +16,7 @@ command={
    'operation':{'type':'string','pattern':'^(encounter|note|observation)\\.[a-z_]{2,60}$'},
    'inputs':{'type':'object','additionalProperties':{'type':'string','maxLength':8192},'maxProperties':32}}
 }
-views=[('summary','get','Authorized PHI-minimized encounter summary'),('audit','get','Bounded audit page without clinical note text'),('notes/{noteId}','get','Authorized clinical note content'),('observations','get','Authorized bounded observation timeline; cursor-paged by afterId'),
+views=[('summary','get','Authorized PHI-minimized encounter summary'),('audit','get','Bounded audit page without clinical note text'),('notes/{noteId}','get','Authorized clinical note content, including the stored note sections (same authorization and confidentiality as the body)'),('observations','get','Authorized bounded observation timeline; cursor-paged by afterId'),
  ('note-index','get','Authenticated, bounded note metadata index; confidential notes omitted without separate capability'),
  ('observations/{observationId}/lineage','get','Authenticated full observation correction lineage (predecessors and descendants)')]
 OBS_STATUS=['CAPTURED','PENDING','VERIFIED','CORRECTED','INVALIDATED','REJECTED']

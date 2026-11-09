@@ -3,12 +3,12 @@ import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {codeLabel,useT,type TFn} from "./OpsLang";
 
-type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
-type Row=Record<string,string|number|boolean|null>;
+export type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
+export type Row=Record<string,string|number|boolean|null>;
 const REASONS=["DAMAGED","WRONG_ITEM","EXCESS","QUALITY","OTHER"];
 const DOC_KINDS=["REGISTRATION","TAX","QUALIFICATION","INSURANCE","CONTACT","OTHER"];
-function message(error:unknown,t:TFn){return error instanceof Error?error.message.replaceAll("_"," "):t("common.requestFailed");}
-function useRun(){
+export function message(error:unknown,t:TFn){return error instanceof Error?error.message.replaceAll("_"," "):t("common.requestFailed");}
+export function useRun(){
  const {t}=useT();
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
@@ -19,7 +19,7 @@ function useRun(){
  };
  return {notice,busy,run};
 }
-function Table({rows,label}:{rows:Row[];label:string}){
+export function Table({rows,label}:{rows:Row[];label:string}){
  const {t}=useT();
  if(rows.length===0)return <p className={styles.caption}>{t("procx.noneRecorded")}</p>;
  const keys=Object.keys(rows[0]);
