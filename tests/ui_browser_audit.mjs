@@ -56,9 +56,9 @@ try{
     await page.getByRole("button",{name:"Show filters"}).first().click();
     assert.equal(await page.locator("#syn-specific-filter-panel").isVisible(),true);
     await page.getByRole("button",{name:"Apply filters"}).click();
-    assert.match(await page.locator(".syn-specific-notice[role=status]").innerText(),/Local filter choices updated\. No hospital query was sent\./);
+    assert.match(await page.locator(".syn-specific-notice[role=status]",{hasText:"Local filter choices updated"}).innerText(),/Local filter choices updated\. No hospital query was sent\./);
     await page.getByRole("button",{name:"Clear filters"}).click();
-    assert.equal(await page.locator(".syn-specific-notice[role=status]").count(),0);
+    assert.equal(await page.locator(".syn-specific-notice[role=status]",{hasText:"Local filter choices updated"}).count(),0);
    }
    await page.close();
   }

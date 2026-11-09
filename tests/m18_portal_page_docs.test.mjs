@@ -24,7 +24,7 @@ test("DOC-M18 renderer is read-only, gate-blocked, and ships with empty configur
  for(const bad of ["<input","<button","<form","<textarea","onClick","fetch("])assert.ok(!v.includes(bad),bad);
  assert.ok(v.includes("m18ReleaseGate")&&v.includes("gate.blockers"));
  const d=read(root+"lib/m18/documents.ts");
- assert.ok(d.includes("checkPrintGate")&&!/:\s*true[,}]/.test(d.split("const NONE")[1].split("};")[0]),"all evidence flags false");
+ assert.ok(d.includes("checkPrintGate")&&!/:\s*true[,}]/.test(d.split("const NO_PRINT_EVIDENCE")[1].split("};")[0]),"all evidence flags false");
  const route=read(root+"app/portal/documents/[docId]/page.tsx");
  assert.ok(route.includes("dynamicParams=false")&&route.includes("isM18DocId")&&route.includes("notFound()"));
 });
