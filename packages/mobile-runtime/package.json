@@ -1,0 +1,8 @@
+{
+  "name": "@synqoria/mobile-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sign-in, device enrollment and portal client shared by the two Expo apps. Not a workspace member: imported by relative path, like the M38 SDK. Native modules are injected.",
+  "main": "src/index.ts"
+}

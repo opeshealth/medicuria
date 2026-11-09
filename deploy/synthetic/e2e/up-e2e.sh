@@ -13,7 +13,7 @@ CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web
 PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.
 if [ "${SYNQORIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
-  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core)
+  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core portal-core)
 fi
 if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then
   CORE+=(hr-payroll-core nutrition-core); PROFILES=(--profile needs-governed-config)

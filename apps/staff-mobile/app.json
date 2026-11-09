@@ -6,15 +6,18 @@
     "orientation": "default",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "org.synqoria.staff"
     },
     "android": {
       "edgeToEdgeEnabled": true,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "package": "org.synqoria.staff"
     },
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "scheme": "org.synqoria.staff"
   }
 }

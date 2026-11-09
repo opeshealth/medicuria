@@ -11,7 +11,7 @@ test("both mobile apps pin the same exact native adapter dependencies, and the l
   assert.equal(lock.packages[`apps/${app}`].dependencies[Object.keys(pins)[0]],"15.0.7");
  }
 });
-test("composition files are identical, import only the injected modules, and are NOT wired into the shells (P02: no clinical offline writes)",()=>{
+test("composition files are identical, import the injected modules, and reach the shells only through Root.tsx after sign-in",()=>{
  const a=read("apps/staff-mobile/nativeOffline.ts"),b=read("apps/patient-mobile/nativeOffline.ts");
  assert.equal(a,b);
  for(const m of ["expo-secure-store","@react-native-async-storage/async-storage","expo-crypto","@noble/ciphers/aes"])assert.ok(a.includes(`'${m}'`),m);
@@ -21,6 +21,7 @@ test("composition files are identical, import only the injected modules, and are
    assert.ok(!t.includes("./nativeOffline")&&!t.includes("createNativeOfflineDevice"),app+"/"+f+" must not wire the adapters");
    assert.ok(!/configureOfflineRuntime\(\s*[^n)]/.test(t.replace("export function configureOfflineRuntime(r: MobileOfflineDevice | null)","")),app+"/"+f+" must not call configureOfflineRuntime");
   }
+ assert.ok(read(`apps/${app}/Root.tsx`).includes("createController(")&&read(`apps/${app}/index.js`).includes("./Root"),app+" Root is the entry and the only wiring point");
  }
 });
 test("the SDK stays dependency-free: native.ts imports nothing but sibling SDK files",()=>{
