@@ -2,6 +2,7 @@
 # m03-triage-pg18.yml runs exactly these with -Dtest
 TriagePgIntegrationTest
 TriageArrivalGatePgIntegrationTest
+TriageEvidenceGatePgIntegrationTest
 TriageSyntheticFlowPgIntegrationTest
 TriageAcuityPolicyPgIntegrationTest
 EmergencyIntakePgIntegrationTest

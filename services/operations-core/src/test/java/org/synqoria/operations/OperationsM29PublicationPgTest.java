@@ -103,6 +103,24 @@ final class OperationsM29PublicationPgTest {
   assertEquals(0,admin().queryForObject("SELECT count(*) FROM synqoria_operations.facility_publications "+
    "WHERE item_id=? AND content_digest=repeat('c',64)",Long.class,c.id()));
  }
+ @Test void renumberedMigrationIsANoOpOnDatabasesThatAlreadyAppliedItAndRefusesPartialSchema() throws Exception{
+  ready();var s=store();var published=publish(s,"RENUM-"+UUID.randomUUID(),null,
+   actor(A,"m29:create"),actor(B,"m29:review","m29:publish"));
+  var sql=java.nio.file.Files.readString(java.nio.file.Path.of("db/migration/V031__m29_publication_effective_dating_immutability.sql"));
+  String select="SELECT effective_at,published_at FROM synqoria_operations.facility_publications WHERE item_id=?";
+  var before=admin().queryForMap(select,published.id());
+  admin().execute(sql);
+  assertEquals(before,admin().queryForMap(select,published.id()));
+  // Dropping one artifact makes the schema partial: the migration must refuse, not repair silently.
+  admin().execute("BEGIN;DROP TRIGGER facility_publication_immutable ON synqoria_operations.facility_publications;COMMIT;");
+  try{
+   var failure=assertThrows(Exception.class,()->admin().execute(sql));
+   assertTrue(String.valueOf(failure.getMessage()).contains("partial M29"),String.valueOf(failure.getMessage()));
+  }finally{
+   admin().execute("CREATE TRIGGER facility_publication_immutable BEFORE UPDATE OR DELETE ON synqoria_operations.facility_publications "+
+    "FOR EACH ROW EXECUTE FUNCTION synqoria_operations.facility_publication_immutable()");
+  }
+ }
  @Test void m29RejectsMissingImpactBadEffectiveDateAndKeyCollision(){
   ready();var s=store();var maker=actor(A,"m29:create","m29:supersede");
   var reviewer=actor(B,"m29:review","m29:publish","m29:rollback");

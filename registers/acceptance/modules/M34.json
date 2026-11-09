@@ -477,6 +477,10 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
-    "2026-11-09 integration: services/audit-relay forwards source audit tables (config/sources.json, 20 mapped, exclusions justified) to POST /api/v1/audit/ingest over a durable, strictly ordered per-stream queue with Ed25519-signed envelopes, retry and fail-visible status. audit-core itself is unchanged and the relay cannot mint attestations; events wait in AWAITING_ATTESTATION until an external proof publisher exists. Statuses remain unverified."
+    "2026-11-09 integration: services/audit-relay forwards source audit tables (config/sources.json, 20 mapped, exclusions justified) to POST /api/v1/audit/ingest over a durable, strictly ordered per-stream queue with Ed25519-signed envelopes, retry and fail-visible status. audit-core itself is unchanged and the relay cannot mint attestations; events wait in AWAITING_ATTESTATION until an external proof publisher exists. Statuses remain unverified.",
+    {
+      "date": "2026-11-09",
+      "note": "Audit relay source registry now maps M11 lab_command_audit. Mapping only; no requirement claimed verified."
+    }
   ]
 }

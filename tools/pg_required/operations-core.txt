@@ -1,7 +1,9 @@
 # Classes that must EXECUTE (tests>0, skipped=0) in the CI lanes that run them; see tools/assert_surefire_ran.py
 # Full inventory of self-skipping PostgreSQL classes of services/operations-core (checked by tests/test_pg_skip_inventory.py)
+EvidenceIssuancePgTest
 M29HierarchyImpactPgTest
 M31ControlsPgTest
+M31TemplateDesignerPgTest
 MaintenancePgIntegrationTest
 MortuaryApiPgTest
 MortuaryConcurrencyPgTest
@@ -17,6 +19,7 @@ OperationsIntegrationsPgTest
 OperationsM29PublicationPgTest
 OperationsM29SupersessionPgTest
 OperationsStorePgIntegrationTest
+ProcurementCodeGovernancePgTest
 ProcurementExtPgTest
 ProcurementGovernancePgTest
 ProcurementPgTest

@@ -17,13 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = re.compile(r'^([VR])(\d+)__')
 
-# Issue #175: M29 (other worker) was asked to renumber its V030. Remove this entry once renamed.
-KNOWN_DUPLICATES = {
-    ('operations-core', 'V030'): frozenset({
-        'V030__m23_safety_holds.sql',
-        'V030__m29_publication_effective_dating_immutability.sql',
-    }),
-}
+KNOWN_DUPLICATES = {}
 
 
 def scan(root: Path):

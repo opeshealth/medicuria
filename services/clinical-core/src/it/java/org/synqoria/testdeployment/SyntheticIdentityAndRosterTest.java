@@ -116,4 +116,15 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(src.resolve(ctx,patient,"encounter.admission.approve",now).isEmpty(),"capability the roster did not grant");
   assertTrue(src.resolve(ctx,patient,"encounter.provision",now).isEmpty());
  }
+ @Test void registryPostureFollowsTheRosterAndRefusesUnlistedRevokedOrInactiveActors()throws Exception{
+  UUID good=UUID.randomUUID(),revoked=UUID.randomUUID(),off=UUID.randomUUID();
+  var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,good,TENANT,FACILITY,"patient:register","",true,true,false)+rosterLine(2,revoked,TENANT,FACILITY,"patient:register","",true,true,true)+rosterLine(3,off,TENANT,FACILITY,"patient:register","",false,false,false)).split("\n")));
+  Instant now=Instant.now();
+  java.util.function.Function<UUID,TrustedAccessContext> ctx=a->new TrustedAccessContext(TENANT,FACILITY,a,Set.of("patient:register"),Set.of());
+  assertTrue(r.facilityActive(ctx.apply(good))&&r.shiftValid(ctx.apply(good),now)&&r.grantsCurrent(ctx.apply(good),now));
+  assertFalse(r.facilityActive(ctx.apply(revoked))||r.shiftValid(ctx.apply(revoked),now)||r.grantsCurrent(ctx.apply(revoked),now),"revoked");
+  assertFalse(r.facilityActive(ctx.apply(off))||r.shiftValid(ctx.apply(off),now),"inactive facility and shift");
+  UUID stranger=UUID.randomUUID();
+  assertFalse(r.facilityActive(ctx.apply(stranger))||r.shiftValid(ctx.apply(stranger),now)||r.grantsCurrent(ctx.apply(stranger),now),"unlisted");
+ }
 }

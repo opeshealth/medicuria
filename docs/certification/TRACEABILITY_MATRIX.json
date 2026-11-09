@@ -535,7 +535,7 @@
    "services/operations-core/db/migration/V014__m37_delivery_reliability.sql",
    "services/operations-core/db/migration/V015__m37_audit_chain_deadline_outbox.sql",
    "services/operations-core/db/migration/V016__m37_hospital_settings_redrive.sql",
-   "services/operations-core/db/migration/V030__m29_publication_effective_dating_immutability.sql",
+   "services/operations-core/db/migration/V031__m29_publication_effective_dating_immutability.sql",
    "services/operations-core/db/migration/V040__m31_document_lineage_integrity_print_audit.sql",
    "services/operations-core/db/migration/V060__m29_atomic_supersession_lineage.sql",
    "services/operations-core/db/migration/V070__m31_template_immutability.sql",

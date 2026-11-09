@@ -21,6 +21,7 @@ import modules from "../../../../../../registers/canonical-modules.json";
 import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
+import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbench";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
@@ -44,6 +45,8 @@ import {OperationsWorkbench} from "../../../../components/OperationsWorkbench";
 import {TransportBoardPanel} from "../../../../components/transport/TransportBoardPanel";
 import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePanel";
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
+import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
+import {TemplatePreview} from "../../../../components/m31/TemplatePreview";
 import {M29Hierarchy} from "../../../../components/m29/M29Hierarchy";
 import {M29ImpactScreen} from "../../../../components/m29/M29Impact";
 import {PrivacyWorkbench,type Screen as PrivacyScreen} from "../../../../components/privacy/PrivacyWorkbench";
@@ -107,6 +110,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // Use the already registered canonical 261 URLs. No duplicate application screens.
  if(screen.module==="M02")return <SchedulingWorkbench screen={screenId as SchedulingScreen}/>;
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
+ // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
+ if(screenId==="M18-S07")return <ProxyAccessWorkbench/>;
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
@@ -137,6 +142,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  const operationsModule=opsCatalog.modules.find(x=>x.id===screen.module);
  const opsScreen=operationsModule?.screens.find(x=>x.id===screenId);
  if(operationsModule&&opsScreen){
+  // M31-S02/S03: template designer and desktop/mobile/print preview; digests and storage references are server-derived.
+  if(screenId==="M31-S02")return <TemplateDesigner name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
+  if(screenId==="M31-S03")return <TemplatePreview name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   // M29-S01/S04 are dedicated hierarchy and dependency-impact screens on the canonical routes.
   if(screenId==="M29-S01")return <M29Hierarchy name={opsScreen.name} nameFr={opsScreen.nameFr}/>;
   if(screenId==="M29-S04")return <M29ImpactScreen name={opsScreen.name} nameFr={opsScreen.nameFr}/>;

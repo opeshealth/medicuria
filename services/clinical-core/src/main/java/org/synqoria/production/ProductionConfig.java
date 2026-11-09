@@ -23,6 +23,7 @@ public final class ProductionConfig {
  private final URI jwksUri;
  private final Map<String,String> jwksPins;
  private final Database clinicalDb,rosterDb;
+ private final Database lookupIndexerDb;private final String patientAttributeKeyId,patientLookupKeyId;private final int patientSearchesPerMinute;
  private final String longitudinalKeyId,triageKeyId,fingerprintKeyId,quarantineKeyId;
  private final Set<String> retiredKeyIds;
  private final Map<String,Set<String>> noteSigningCodes;
@@ -65,6 +66,7 @@ public final class ProductionConfig {
 
   clinicalDb=db(e,"SYNQORIA_CLINICAL_DB","clinical_database",production);
   rosterDb=db(e,"SYNQORIA_ROSTER_DB","roster_database",production);
+  lookupIndexerDb=opt(e,"SYNQORIA_LOOKUP_INDEXER_DB_URL")==null?null:db(e,"SYNQORIA_LOOKUP_INDEXER_DB","lookup_indexer_database",production);
 
   issuer=need(e,"SYNQORIA_OIDC_ISSUER","oidc_issuer_missing");
   URI iss;
@@ -95,6 +97,11 @@ public final class ProductionConfig {
   triageKeyId=keyId(e,"SYNQORIA_KMS_TRIAGE_KEY_ID","kms_triage_key_missing");
   fingerprintKeyId=keyId(e,"SYNQORIA_KMS_FINGERPRINT_KEY_ID","kms_fingerprint_key_missing");
   quarantineKeyId=keyId(e,"SYNQORIA_KMS_QUARANTINE_KEY_ID","kms_quarantine_key_missing");
+  patientAttributeKeyId=opt(e,"SYNQORIA_KMS_PATIENT_ATTRIBUTE_KEY_ID")==null?null:keyId(e,"SYNQORIA_KMS_PATIENT_ATTRIBUTE_KEY_ID","kms_key_id_invalid");
+  patientLookupKeyId=opt(e,"SYNQORIA_KMS_PATIENT_LOOKUP_KEY_ID")==null?null:keyId(e,"SYNQORIA_KMS_PATIENT_LOOKUP_KEY_ID","kms_key_id_invalid");
+  String searchLimit=opt(e,"SYNQORIA_PATIENT_SEARCHES_PER_MINUTE");
+  try{patientSearchesPerMinute=searchLimit==null?0:Integer.parseInt(searchLimit);}catch(NumberFormatException x){throw no("patient_search_limit_invalid");}
+  if(patientSearchesPerMinute<0||patientSearchesPerMinute>100000)throw no("patient_search_limit_invalid");
   Set<String> retired=new HashSet<>();
   String retiredRaw=opt(e,"SYNQORIA_KMS_RETIRED_KEY_IDS");
   if(retiredRaw!=null)for(String id:retiredRaw.split(",")){
@@ -135,6 +142,10 @@ public final class ProductionConfig {
  public int port(){return port;}
  public Database clinicalDb(){return clinicalDb;}
  public Database rosterDb(){return rosterDb;}
+ public Database lookupIndexerDb(){return lookupIndexerDb;}
+ public String patientAttributeKeyId(){return patientAttributeKeyId;}
+ public String patientLookupKeyId(){return patientLookupKeyId;}
+ public int patientSearchesPerMinute(){return patientSearchesPerMinute;}
  public String issuer(){return issuer;}
  public String audience(){return audience;}
  public URI jwksUri(){return jwksUri;}

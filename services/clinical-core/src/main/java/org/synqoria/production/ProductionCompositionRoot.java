@@ -32,6 +32,10 @@ import org.synqoria.observation.*;
 import org.synqoria.observation.ObservationPorts.*;
 import org.synqoria.registration.PatientExistence;
 import org.synqoria.registration.PatientExistenceAccess;
+import org.synqoria.registration.PatientAttributeHttpHandler;
+import org.synqoria.registration.PatientAttributeKeys;
+import org.synqoria.registration.PatientAttributeService;
+import org.synqoria.registration.PatientLookupIndexRunner;
 import org.synqoria.registration.PatientRegistryHttpHandler;
 import org.synqoria.safety.ModuleGate;
 import org.synqoria.security.*;
@@ -193,12 +197,27 @@ public final class ProductionCompositionRoot {
   GatedPlacementGuard.PatientGate patientGate=(a,p)->new PatientExistence(()->scoped.open(a)).requireActive(a,p);
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock);
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate));
-  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters);
+  var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters,patientGate);
   var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
   var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
   var registry=new PatientRegistryHttpHandler(bearer,a->()->scoped.open(a),roster,clock,fingerprint.activeKey().getEncoded());
+  // M01 attributes and name/birth-date search: both keys are optional configuration. Without them, or without a configured search limit, these routes refuse.
+  PatientAttributeKeys attributeKeys=PatientAttributeKeys.UNCONFIGURED;
+  if(cfg.patientAttributeKeyId()!=null&&cfg.patientLookupKeyId()!=null){
+   try{var envelopeKeys=new KmsKeyResolver(kms,cfg.patientAttributeKeyId(),cfg.retiredKeyIds());byte[] hmac=new KmsKeyResolver(kms,cfg.patientLookupKeyId(),Set.of()).activeKey().getEncoded();
+    attributeKeys=new PatientAttributeKeys(){@Override public org.synqoria.longitudinal.LongitudinalEnvelopeCrypto.KeyResolver envelope(){return envelopeKeys;}@Override public byte[] hmacKey(){return hmac.clone();}};
+   }catch(RuntimeException e){throw no("kms_key_unavailable");}
+  }else warnings.add("Patient attribute or lookup key is not configured: patient identifiers, contacts, address, aliases and name search refuse.");
+  if(cfg.patientSearchesPerMinute()==0)warnings.add("SYNQORIA_PATIENT_SEARCHES_PER_MINUTE is not configured: patient name search refuses.");
+  final PatientAttributeKeys patientKeys=attributeKeys;
+  PatientAttributeHttpHandler.IndexRunners indexRunners=null;
+  if(cfg.lookupIndexerDb()!=null&&PatientAttributeKeys.usable(patientKeys)){
+   DataSource indexerDb=driverManager(cfg.lookupIndexerDb());verifyRestrictedRole(indexerDb,"lookup_indexer_database");
+   indexRunners=actor->new PatientLookupIndexRunner(()->{Connection c=indexerDb.getConnection();try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,actor);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){/* the original failure is the one to report */}throw e;}},patientKeys.hmacKey());
+  }
+  var patientAttributes=new PatientAttributeHttpHandler(bearer,a->new PatientAttributeService(()->scoped.open(a),patientKeys,cfg.patientSearchesPerMinute()),indexRunners,clock);
 
   // Triage.
   var triagePort=new TriageJdbcPersistence(clinical,triageKeys);
@@ -234,11 +253,13 @@ public final class ProductionCompositionRoot {
 
   List<ProductionRouter.Route> routes=List.of(
     route("health",u->"/health/live".equals(u.getRawPath())||"/health/ready".equals(u.getRawPath()),health),
+    route("staff-cell",u->StaffCellHttpHandler.handles(u.getRawPath()),new StaffCellHttpHandler(bearer,clinical,consent,clock)),
     route("adt",u->startsWith(u,"/api/v1/clinical/adt/"),adt),
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
     route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
+    route("patient-attributes",u->PatientAttributeHttpHandler.handles(u.getRawPath()),patientAttributes),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),

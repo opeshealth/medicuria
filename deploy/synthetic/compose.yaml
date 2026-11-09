@@ -1,0 +1,334 @@
+# SYNTHETIC-DATA TEST STACK ONLY. Not a production deployment and never for real patient data.
+# Use deploy/synthetic/up.sh. Secrets are generated into the stack's volume at start; none are committed.
+name: synqoria-synthetic
+
+x-spring: &spring
+  restart: "no"
+  networks: [backend]
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  depends_on:
+    db-init: { condition: service_completed_successfully }
+    oidc-issuer: { condition: service_healthy }
+
+x-issuer: &issuer https://oidc-synthetic.test
+
+x-gated: &gated
+  profiles: [needs-governed-config]
+
+services:
+  secrets-init:
+    image: synqoria-synthetic/clinical-core
+    build: { context: ../../services/clinical-core }
+    user: "0:0"
+    entrypoint: ["sh", "/init/secrets.sh"]
+    network_mode: none
+    volumes:
+      - secrets:/secrets
+      - ./init:/init:ro
+
+  postgres:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: postgres
+    networks: [backend]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/synqoria/postgres_password
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: db } }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      secrets-init: { condition: service_completed_successfully }
+
+  db-init:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: postgres
+    networks: [backend]
+    entrypoint: ["sh", "/init/db-init.sh"]
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: db } }
+      - ./init:/init:ro
+      - ../../services:/services:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  seed:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    user: postgres
+    profiles: [tools]
+    networks: [backend]
+    entrypoint: ["sh", "/init/seed.sh"]
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: seed } }
+      - ./init:/init:ro
+      - ../../services:/services:ro
+
+  clinical-probe:
+    image: synqoria-synthetic/clinical-core
+    profiles: [tools]
+    networks: [backend]
+    entrypoint: ["bash", "/init/probe-clinical.sh"]
+    environment: &clinical-switches
+      SYNQORIA_TEST_DEPLOYMENT: "true"
+      SYNQORIA_PROFILE: test-deployment
+      SYNQORIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
+      SYNQORIA_TEST_ISSUER: *issuer
+      SYNQORIA_TEST_AUDIENCE: synqoria-synthetic-clinical
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: probe } }
+      - ./init:/init:ro
+
+  oidc-issuer:
+    build: { context: ./oidc-issuer }
+    image: synqoria-synthetic/oidc-issuer
+    networks:
+      backend:
+        aliases: [oidc-synthetic.test]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: issuer } }
+    depends_on:
+      secrets-init: { condition: service_completed_successfully }
+
+  clinical-core:
+    image: synqoria-synthetic/clinical-core
+    build: { context: ../../services/clinical-core }
+    networks: [backend]
+    hostname: clinical-core
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      <<: *clinical-switches
+      SYNQORIA_TEST_ISSUER_KID: synthetic-test-issuer-1
+      SYNQORIA_TEST_DATA_KEY_ID: synthetic-test-key-1
+      SYNQORIA_TEST_ROSTER_FILE: /run/synqoria/roster.txt
+      SYNQORIA_TEST_DB_URL: jdbc:postgresql://postgres:5432/clinical_synthetic_test
+      SYNQORIA_TEST_DB_USER: synqoria_clinical_runtime
+      SYNQORIA_TEST_BIND: clinical-core
+      SYNQORIA_TEST_PORT: "8480"
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: clinical-core } }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+  analytics-core:
+    <<: *spring
+    build: { context: ../../services/analytics-core }
+    image: synqoria-synthetic/analytics-core
+    environment:
+      SYNQORIA_ANALYTICS_JDBC_URL: jdbc:postgresql://postgres:5432/analytics_synthetic_test
+      SYNQORIA_ANALYTICS_DB_USERNAME: synqoria_analytics_runtime
+      SYNQORIA_ANALYTICS_OIDC_ISSUER: *issuer
+      SYNQORIA_ANALYTICS_OIDC_AUDIENCE: synqoria-synthetic-analytics
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: analytics-core } }
+
+  audit-core:
+    <<: *spring
+    build: { context: ../../services/audit-core }
+    image: synqoria-synthetic/audit-core
+    environment:
+      SYNQORIA_AUDIT_JDBC_URL: jdbc:postgresql://postgres:5432/audit_synthetic_test
+      SYNQORIA_AUDIT_DB_USERNAME: synqoria_audit_runtime
+      SYNQORIA_AUDIT_OIDC_ISSUER: *issuer
+      SYNQORIA_AUDIT_OIDC_AUDIENCE: synqoria-synthetic-audit
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: audit-core } }
+
+  cell-lifecycle-core:
+    <<: *spring
+    build: { context: ../../services/cell-lifecycle-core }
+    image: synqoria-synthetic/cell-lifecycle-core
+    environment:
+      SYNQORIA_FLEET_JDBC_URL: jdbc:postgresql://postgres:5432/fleet_synthetic_test
+      SYNQORIA_FLEET_DB_USERNAME: synqoria_fleet_runtime
+      SYNQORIA_FLEET_OIDC_ISSUER: *issuer
+      SYNQORIA_FLEET_OIDC_AUDIENCE: synqoria-synthetic-fleet
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: cell-lifecycle-core } }
+
+  clinical-content-core:
+    <<: *spring
+    build: { context: ../../services/clinical-content-core }
+    image: synqoria-synthetic/clinical-content-core
+    environment:
+      SYNQORIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test
+      SYNQORIA_CONTENT_DB_USERNAME: synqoria_content_runtime
+      SYNQORIA_CONTENT_OIDC_ISSUER: *issuer
+      SYNQORIA_CONTENT_OIDC_AUDIENCE: synqoria-synthetic-content
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: clinical-content-core } }
+
+  # hr-payroll-core and nutrition-core have required governed values with no default (a labour rule and clinical windows).
+  # They are never invented here: both stay behind a profile and up.sh starts them only if the operator supplies the values.
+  hr-payroll-core:
+    <<: [*spring, *gated]
+    build: { context: ../../services/hr-payroll-core }
+    image: synqoria-synthetic/hr-payroll-core
+    environment:
+      SYNQORIA_HR_JDBC_URL: jdbc:postgresql://postgres:5432/hr_synthetic_test
+      SYNQORIA_HR_DB_USERNAME: synqoria_hr_runtime
+      SYNQORIA_HR_OIDC_ISSUER: *issuer
+      SYNQORIA_HR_OIDC_AUDIENCE: synqoria-synthetic-hr
+      SYNQORIA_HR_FACILITY_ZONE: UTC
+      SYNQORIA_HR_MIN_REST_HOURS: ${SYNQORIA_HR_MIN_REST_HOURS:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: hr-payroll-core } }
+
+  nutrition-core:
+    <<: [*spring, *gated]
+    build: { context: ../../services/nutrition-core }
+    image: synqoria-synthetic/nutrition-core
+    environment:
+      SYNQORIA_NUTRITION_JDBC_URL: jdbc:postgresql://postgres:5432/nutrition_synthetic_test
+      SYNQORIA_NUTRITION_DB_USERNAME: synqoria_nutrition_runtime
+      SYNQORIA_NUTRITION_OIDC_ISSUER: *issuer
+      SYNQORIA_NUTRITION_OIDC_AUDIENCE: synqoria-synthetic-nutrition
+      SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: ${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}
+      SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES: ${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: nutrition-core } }
+
+  integration-management-core:
+    <<: *spring
+    build: { context: ../../services/integration-management-core }
+    image: synqoria-synthetic/integration-management-core
+    environment:
+      SYNQORIA_INTEGRATION_MANAGEMENT_JDBC_URL: jdbc:postgresql://postgres:5432/integration_synthetic_test
+      SYNQORIA_INTEGRATION_MANAGEMENT_DB_USERNAME: synqoria_integration_runtime
+      SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_ISSUER: *issuer
+      SYNQORIA_INTEGRATION_MANAGEMENT_OIDC_AUDIENCE: synqoria-synthetic-integration
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: integration-management-core } }
+
+  offline-sync-core:
+    <<: *spring
+    build: { context: ../../services/offline-sync-core }
+    image: synqoria-synthetic/offline-sync-core
+    environment:
+      SYNQORIA_OFFLINE_JDBC_URL: jdbc:postgresql://postgres:5432/offline_synthetic_test
+      SYNQORIA_OFFLINE_DB_USERNAME: synqoria_offline_runtime
+      SYNQORIA_OFFLINE_OIDC_ISSUER: *issuer
+      SYNQORIA_OFFLINE_OIDC_AUDIENCE: synqoria-synthetic-offline
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: offline-sync-core } }
+
+  operations-core:
+    <<: *spring
+    build: { context: ../../services/operations-core }
+    image: synqoria-synthetic/operations-core
+    environment:
+      SYNQORIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      SYNQORIA_OPS_DB_USERNAME: synqoria_operations_runtime
+      SYNQORIA_OPS_OIDC_ISSUER: *issuer
+      SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: operations-core } }
+
+  portal-core:
+    <<: *spring
+    build: { context: ../../services/portal-core }
+    image: synqoria-synthetic/portal-core
+    environment:
+      SYNQORIA_PORTAL_JDBC_URL: jdbc:postgresql://postgres:5432/portal_synthetic_test
+      SYNQORIA_PORTAL_DB_USERNAME: synqoria_portal_runtime
+      SYNQORIA_PORTAL_OIDC_ISSUER: *issuer
+      SYNQORIA_PORTAL_OIDC_AUDIENCE: synqoria-synthetic-portal
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: portal-core } }
+
+  privacy-core:
+    <<: *spring
+    build: { context: ../../services/privacy-core }
+    image: synqoria-synthetic/privacy-core
+    environment:
+      SYNQORIA_PRIVACY_JDBC_URL: jdbc:postgresql://postgres:5432/privacy_synthetic_test
+      SYNQORIA_PRIVACY_DB_USERNAME: synqoria_privacy_runtime
+      SYNQORIA_PRIVACY_OIDC_ISSUER: *issuer
+      SYNQORIA_PRIVACY_OIDC_AUDIENCE: synqoria-synthetic-privacy
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: privacy-core } }
+
+  referrals-core:
+    <<: *spring
+    build: { context: ../../services/referrals-core }
+    image: synqoria-synthetic/referrals-core
+    environment:
+      SYNQORIA_REFERRAL_JDBC_URL: jdbc:postgresql://postgres:5432/referrals_synthetic_test
+      SYNQORIA_REFERRAL_DB_USERNAME: synqoria_referral_runtime
+      SYNQORIA_REFERRAL_OIDC_ISSUER: *issuer
+      SYNQORIA_REFERRAL_OIDC_AUDIENCE: synqoria-synthetic-referrals
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: referrals-core } }
+
+  reliability-core:
+    <<: *spring
+    build: { context: ../../services/reliability-core }
+    image: synqoria-synthetic/reliability-core
+    environment:
+      SYNQORIA_RELIABILITY_JDBC_URL: jdbc:postgresql://postgres:5432/reliability_synthetic_test
+      SYNQORIA_RELIABILITY_DB_USERNAME: synqoria_reliability_runtime
+      SYNQORIA_RELIABILITY_OIDC_ISSUER: *issuer
+      SYNQORIA_RELIABILITY_OIDC_AUDIENCE: synqoria-synthetic-reliability
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: reliability-core } }
+
+  scheduling-core:
+    <<: *spring
+    build: { context: ../../services/scheduling-core }
+    image: synqoria-synthetic/scheduling-core
+    environment:
+      SYNQORIA_SCHEDULING_JDBC_URL: jdbc:postgresql://postgres:5432/scheduling_synthetic_test
+      SYNQORIA_SCHEDULING_DB_USERNAME: synqoria_schedule_runtime
+      SYNQORIA_SCHEDULING_OIDC_ISSUER: *issuer
+      SYNQORIA_SCHEDULING_OIDC_AUDIENCE: synqoria-synthetic-scheduling
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: scheduling-core } }
+
+  web:
+    build: { context: ../.., dockerfile: apps/web/Dockerfile }
+    image: synqoria-synthetic/web
+    networks: [backend, edge]
+    read_only: true
+    tmpfs: ["/tmp", "/app/apps/web/.next/cache:uid=1000,gid=1000"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    ports: ["127.0.0.1:${SYNQORIA_SYNTHETIC_WEB_PORT:-13000}:3000"]
+    environment:
+      # Identity bootstrap stays off: staff login therefore fails closed (503) in this stack.
+      SYNQORIA_CLINICAL_API_ORIGIN: http://clinical-core:8480
+      SYNQORIA_ANALYTICS_API_ORIGIN: http://analytics-core:8098
+      SYNQORIA_AUDIT_API_ORIGIN: http://audit-core:8097
+      SYNQORIA_FLEET_API_ORIGIN: http://cell-lifecycle-core:8100
+      SYNQORIA_CONTENT_API_ORIGIN: http://clinical-content-core:8096
+      SYNQORIA_HR_API_ORIGIN: http://hr-payroll-core:8097
+      SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN: http://integration-management-core:8135
+      SYNQORIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
+      SYNQORIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
+      SYNQORIA_OPS_API_ORIGIN: http://operations-core:8094
+      SYNQORIA_PORTAL_API_ORIGIN: http://portal-core:8118
+      SYNQORIA_PRIVACY_API_ORIGIN: http://privacy-core:8132
+      SYNQORIA_REFERRAL_API_ORIGIN: http://referrals-core:8116
+      SYNQORIA_RELIABILITY_API_ORIGIN: http://reliability-core:8101
+      SYNQORIA_SCHEDULING_API_ORIGIN: http://scheduling-core:8102
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
+networks:
+  backend:
+    internal: true
+  edge: {}
+
+volumes:
+  secrets: {}

@@ -7,6 +7,9 @@ on:
       - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorApi.java'
       - 'contracts/openapi/synqoria-operations-controller-routes-v1.json'
       - 'tests/test_operations_controller_openapi_parity.py'
+      - 'tests/test_operations_evidence_issuance_contract.py'
+      - 'contracts/openapi/synqoria-operations-evidence-issuance-v1.json'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/EvidenceIssuance*.java'
       - 'tests/test_m25_transport_openapi_parity.py'
       - 'contracts/openapi/synqoria-operations-m25-transport-v1.json'
       - 'services/operations-core/src/main/java/org/synqoria/operations/Transport*.java'
@@ -18,6 +21,9 @@ on:
       - 'services/operations-core/src/main/java/org/synqoria/operations/OperationsConnectorApi.java'
       - 'contracts/openapi/synqoria-operations-controller-routes-v1.json'
       - 'tests/test_operations_controller_openapi_parity.py'
+      - 'tests/test_operations_evidence_issuance_contract.py'
+      - 'contracts/openapi/synqoria-operations-evidence-issuance-v1.json'
+      - 'services/operations-core/src/main/java/org/synqoria/operations/EvidenceIssuance*.java'
       - 'tests/test_m25_transport_openapi_parity.py'
       - 'contracts/openapi/synqoria-operations-m25-transport-v1.json'
       - 'services/operations-core/src/main/java/org/synqoria/operations/Transport*.java'
@@ -29,11 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
       - name: Assert Java controller route/method and OpenAPI metadata parity
-        run: python -m unittest tests.test_operations_controller_openapi_parity tests.test_m25_transport_openapi_parity -v
+        run: python -m unittest tests.test_operations_controller_openapi_parity tests.test_m25_transport_openapi_parity tests.test_operations_evidence_issuance_contract -v
       - name: Scope boundary
         run: echo 'Route/method parity only. Full DTO schema parity, real PostgreSQL18.6 RLS, OIDC, provider integrations and operational acceptance remain separate gates.'

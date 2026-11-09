@@ -1,0 +1,59 @@
+#!/bin/sh
+# Applies, per service: one database, a restricted NON-OWNER NOBYPASSRLS runtime role, migrations, then runtime-authority overlays.
+# Migrations run as the admin role (as in CI); services only ever connect as the restricted role.
+set -eu
+export PGHOST=postgres PGUSER=postgres PGPASSWORD="$(cat /run/synqoria/postgres_password)"
+PSQL="psql -v ON_ERROR_STOP=1 -q"
+ATTRS="LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS"
+
+until pg_isready -q; do sleep 1; done
+
+while read -r role pw; do
+  $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'"
+done < /run/synqoria/helper_roles
+
+dir_for() {
+  case "$1" in
+    analytics_synthetic_test) echo analytics-core ;;
+    audit_synthetic_test) echo audit-core ;;
+    fleet_synthetic_test) echo cell-lifecycle-core ;;
+    content_synthetic_test) echo clinical-content-core ;;
+    hr_synthetic_test) echo hr-payroll-core ;;
+    integration_synthetic_test) echo integration-management-core ;;
+    nutrition_synthetic_test) echo nutrition-core ;;
+    offline_synthetic_test) echo offline-sync-core ;;
+    operations_synthetic_test) echo operations-core ;;
+    portal_synthetic_test) echo portal-core ;;
+    privacy_synthetic_test) echo privacy-core ;;
+    referrals_synthetic_test) echo referrals-core ;;
+    reliability_synthetic_test) echo reliability-core ;;
+    scheduling_synthetic_test) echo scheduling-core ;;
+    clinical_synthetic_test) echo clinical-core ;;
+    *) echo "unknown database $1" >&2; exit 1 ;;
+  esac
+}
+
+rc=0
+while read -r db role pw; do
+  svc=$(dir_for "$db")
+  $PSQL -d postgres -c "CREATE ROLE $role $ATTRS PASSWORD '$pw'"
+  $PSQL -d postgres -c "CREATE DATABASE $db"
+  $PSQL -d "$db" -c "GRANT CONNECT ON DATABASE $db TO $role"
+  ok=yes
+  count=0
+  for f in /services/"$svc"/db/migration/V[0-9]*.sql /services/"$svc"/db/runtime-authority/R[0-9]*.sql; do
+    [ -f "$f" ] || continue
+    if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then
+      echo "FAIL $svc $(basename "$f"): $(grep -m1 ERROR /tmp/out)"
+      ok=no; rc=1; break
+    fi
+    count=$((count+1))
+  done
+  # The restricted posture is asserted, not assumed.
+  bad=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_roles WHERE rolname='$role' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit)")
+  owned=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='$role'")
+  norls=$(psql -d "$db" -Atc "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname LIKE 'synqoria%' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")
+  if [ "$bad" != 0 ] || [ "$owned" != 0 ]; then echo "FAIL $svc: runtime role not restricted (bad=$bad owned=$owned)"; ok=no; rc=1; fi
+  echo "$svc: migrations_applied=$count ok=$ok tables_without_force_rls=$norls"
+done < /run/synqoria/role_passwords
+exit $rc
