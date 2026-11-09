@@ -4,3 +4,4 @@
 # hold). A missing env var or database role is NOT a reason: provision it in the lane instead.
 # Currently empty: every self-skipping PostgreSQL class in services/* runs in at least one CI lane.
 SyntheticTestDeploymentPgIntegrationTest | compiled only under -Psynthetic-test-deployment (the default clinical-core build excludes org.synqoria.testdeployment); required by tools/pg_required/clinical-core-synthetic.txt in the second step of m04-longitudinal-ci.yml
+SyntheticGatedModulesPgIntegrationTest | compiled only under -Psynthetic-test-deployment (the default clinical-core build excludes org.synqoria.testdeployment); required by tools/pg_required/clinical-core-synthetic.txt in the second step of m04-longitudinal-ci.yml

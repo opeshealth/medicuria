@@ -236,6 +236,24 @@ services:
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: operations-core } }
 
+  # M13 is a gated module (Issue #71): started only with this profile, and every route answers 503 module_not_authorized unless the flag and written reference are set.
+  # SYNQORIA_M13_M08_BASE_URL is deliberately absent, so release stays on the refusing authority.
+  pharmacy-core:
+    <<: *spring
+    profiles: [m13-pharmacy]
+    build: { context: ../../services/pharmacy-core }
+    image: synqoria-synthetic/pharmacy-core
+    environment:
+      SYNQORIA_PHARMACY_JDBC_URL: jdbc:postgresql://postgres:5432/pharmacy_synthetic_test
+      SYNQORIA_PHARMACY_DB_USERNAME: synqoria_pharmacy_runtime
+      SYNQORIA_PHARMACY_OIDC_ISSUER: *issuer
+      SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
+      SYNQORIA_PHARMACY_FACILITY_ZONE: UTC
+      SYNQORIA_M13_ENABLED: ${SYNQORIA_M13_ENABLED:-}
+      SYNQORIA_M13_AUTHORIZATION_REF: ${SYNQORIA_M13_AUTHORIZATION_REF:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: pharmacy-core } }
+
   portal-core:
     <<: *spring
     build: { context: ../../services/portal-core }
@@ -317,6 +335,7 @@ services:
       SYNQORIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
       SYNQORIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
       SYNQORIA_OPS_API_ORIGIN: http://operations-core:8094
+      SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8096
       SYNQORIA_PORTAL_API_ORIGIN: http://portal-core:8118
       SYNQORIA_PRIVACY_API_ORIGIN: http://privacy-core:8132
       SYNQORIA_REFERRAL_API_ORIGIN: http://referrals-core:8116

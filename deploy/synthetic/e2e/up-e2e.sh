@@ -18,8 +18,10 @@ fi
 if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then
   CORE+=(hr-payroll-core nutrition-core); PROFILES=(--profile needs-governed-config)
 fi
+# M13 is opt-in, gated and dark by default.
+if [ "${SYNQORIA_M13_ENABLED:-}" = true ]; then CORE+=(pharmacy-core); PROFILES+=(--profile m13-pharmacy); fi
 TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-420}
-"${DC[@]}" --profile tools --profile needs-governed-config down -v --remove-orphans >/dev/null 2>&1
+"${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do
     [ "$s" = tls-edge ] && continue

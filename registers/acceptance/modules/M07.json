@@ -494,6 +494,7 @@
     {
       "date": "2026-11-09",
       "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
-    }
+    },
+    "2026-11-09 synthetic deployment: AllergyHttpHandler mounted in SyntheticTestCompositionRoot behind ModuleGate M07, with synthetic allergyrecorder and allergychecker personas as separate users. With flags an unauthenticated route answers 401 (SyntheticGatedModulesPgIntegrationTest). Synthetic local deployment only (org.synqoria.testdeployment, profile synthetic-test-deployment): dark by default with its production gate; no clinical rule, formulary or approved policy is seeded; statuses stay unverified and no acceptance is claimed."
   ]
 }
