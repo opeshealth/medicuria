@@ -1,0 +1,41 @@
+export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
+export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
+export type Row={id:string;patient_ref:string;package_code:string;status:string;version:number;
+ responsible_clinician:string;episode_start:string;created_at:string;next_followup_due:string|null;followups_due:number};
+export type Assessment={id:string;kind_code:string;content:string;content_sha256:string;supersedes_id:string|null;recorded_by:string;recorded_at:string};
+export type Followup={id:string;due_on:string;purpose_code:string;status:string;resolved_at:string|null};
+export type OrderLink={id:string;link_kind:string;owner_module:string;external_ref:string;linked_at:string};
+export type Detail={id:string;patient_ref:string;package_code:string;pathway_id:string;status:string;version:number;
+ episode_start:string;closure_reason_code:string|null;outcome:string|null;transfer_facility:string|null;
+ assessments:Assessment[];followups:Followup[];orderLinks:OrderLink[]};
+export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code:string|null};
+export type Config={packages:{id:string;package_code:string;protocol_ref:string;status:string;version:number}[];
+ pathways:{id:string;package_code:string;pathway_code:string;pathway_version:number;label_en:string;label_fr:string;status:string;version:number}[];
+ closureReasons:{code:string;label_en:string;label_fr:string;active:boolean}[]};
+function csrf(){
+ if(typeof document==="undefined")return "";
+ const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
+ return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
+}
+export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+ if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
+ const qs=new URLSearchParams();
+ Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
+ const endpoint="/api/specialty/proxy/"+route+(qs.size?"?"+qs.toString():"");
+ const headers:Record<string,string>={"Accept":"application/json"};
+ if(method==="POST"){
+  headers["Content-Type"]="application/json";
+  headers["Idempotency-Key"]=crypto.randomUUID();
+  headers["x-synq-ops-csrf"]=csrf();
+ }
+ try{
+  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",
+   body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+  let value:unknown;
+  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  if(res.ok)return {ok:true,data:value as T,status:res.status};
+  const err=value as {error?:unknown};
+  return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
+ }catch{return {ok:false,error:"specialty_unavailable",status:0};}
+}

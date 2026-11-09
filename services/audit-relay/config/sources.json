@@ -39,6 +39,12 @@
   "synqoria_audit.commands": "M34 idempotency ledger",
   "synqoria_audit.outbox": "M34 own outbox",
   "synqoria_appointment_command_audit_quarantine": "Quarantined; pseudonymous actor and clinical writes disabled, no restricted-role wiring",
+  "synqoria_insurance.audit_events": "Not relayed yet: M20 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
+  "synqoria_operations.blood_audit_events": "Not relayed yet: M15 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
+  "synqoria_operations.m14_audit_events": "Not relayed yet: M14 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
+  "synqoria_operations.m19_audit_events": "Not relayed yet: M19 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
+  "synqoria_operations.m36_audit_events": "Not relayed yet: M36 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
+  "synqoria_specialty.audit_events": "Not relayed yet: M17 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
   "synqoria_operations.notification_audit_chain": "Hash chain over synqoria_operations.audit_events, which is forwarded"
  }
 }

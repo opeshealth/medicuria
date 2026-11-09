@@ -1,0 +1,24 @@
+name: SYNQORIA Issue 71 dark-by-default module gates (engineering, not hospital acceptance)
+on:
+  pull_request:
+    paths:
+      - 'apps/web/app/api/**'
+      - 'apps/web/lib/issue71-module-gate.mjs'
+      - 'tests/issue71_module_gate_bff.test.mjs'
+      - '.github/workflows/issue71-module-gates-ci.yml'
+  push:
+    paths:
+      - 'apps/web/app/api/**'
+      - 'apps/web/lib/issue71-module-gate.mjs'
+      - 'tests/issue71_module_gate_bff.test.mjs'
+      - '.github/workflows/issue71-module-gates-ci.yml'
+permissions:
+  contents: read
+jobs:
+  bff-gates:
+    name: Issue 71 BFF gates refuse by default
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: node --test tests/issue71_module_gate_bff.test.mjs

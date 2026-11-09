@@ -1,0 +1,118 @@
+package org.synqoria.portal;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.synqoria.portal.PatientPorts.*;
+import org.synqoria.portal.PatientStore.*;
+import static org.synqoria.portal.Rules.*;
+
+/** Patient self-service (/me/**) and the staff counterparts for appointments and messages.
+ * The patient session comes ONLY from the injected PatientSessionResolver; the default refuses with
+ * patient_identity_unverified because patient authentication belongs to P03. */
+@RestController
+@RequestMapping("/api/v1/portal")
+public class PatientApi {
+ private final PatientStore patient;private final PatientSessionResolver sessions;
+ private final PortalStore store;private final Clock clock;
+ public PatientApi(PatientStore patient,PatientSessionResolver sessions,PortalStore store,Clock clock){
+  this.patient=patient;this.sessions=sessions;this.store=store;this.clock=clock;
+ }
+ private PatientSession session(Jwt jwt){
+  PatientSession s;
+  try{s=sessions.resolve(jwt);}
+  catch(Problem p){throw p;}
+  catch(RuntimeException e){throw new Problem("patient_identity_unverified");}
+  if(s==null)throw new Problem("patient_identity_unverified");
+  return s;
+ }
+ private Actor staff(Jwt jwt){return PortalPlatform.actor(jwt,clock.instant());}
+ private static UUID key(String header){
+  try{return UUID.fromString(Objects.requireNonNull(header));}
+  catch(IllegalArgumentException|NullPointerException e){throw new Problem("idempotency_key_required");}
+ }
+ private static <T> ResponseEntity<T> ok(T body){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(body);
+ }
+ private static ResponseEntity<Object> reply(PortalStore.Reply r){
+  return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());
+ }
+
+ @GetMapping("/me/home") public ResponseEntity<Map<String,Object>> home(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.home(session(jwt),subject));}
+ @GetMapping("/me/record") public ResponseEntity<Map<String,Object>> record(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.record(session(jwt),subject));}
+ @GetMapping("/me/record/open") public ResponseEntity<Map<String,Object>> open(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject,@RequestParam String resource){
+  return ok(patient.openRecord(session(jwt),subject,resource));}
+
+ @GetMapping("/me/appointments/slots") public ResponseEntity<List<Map<String,Object>>> slots(
+   @AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)UUID subject,@RequestParam String service,
+   @RequestParam Instant from,@RequestParam Instant to){
+  return ok(patient.freeSlots(session(jwt),subject,service,from,to));}
+ @GetMapping("/me/appointments") public ResponseEntity<List<Object>> appointments(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.appointments(session(jwt),subject));}
+ @GetMapping("/me/appointments/{id}") public ResponseEntity<Map<String,Object>> appointment(
+   @AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestParam(required=false)UUID subject){
+  return ok(patient.appointment(session(jwt),subject,id));}
+ @PostMapping("/me/appointments") public ResponseEntity<Object> requestAppointment(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Appointment body){
+  return reply(patient.requestAppointment(session(jwt),key(key),body));}
+ @PostMapping("/me/appointments/{id}/cancel") public ResponseEntity<Object> cancel(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Cancel body){
+  return reply(patient.cancelAppointment(session(jwt),key(key),subject,id,body));}
+ @PostMapping("/me/appointments/{id}/check-in") public ResponseEntity<Object> checkIn(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Version body){
+  return reply(patient.checkIn(session(jwt),key(key),subject,id,body));}
+
+ @GetMapping("/me/threads") public ResponseEntity<List<Object>> threads(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.threads(session(jwt),subject));}
+ @GetMapping("/me/threads/{id}") public ResponseEntity<Map<String,Object>> thread(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject){return ok(patient.thread(session(jwt),subject,id));}
+ @PostMapping("/me/threads") public ResponseEntity<Object> openThread(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody NewThread body){
+  return reply(patient.openThread(session(jwt),key(key),body));}
+ @PostMapping("/me/threads/{id}/messages") public ResponseEntity<Object> post(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Post body){
+  return reply(patient.post(session(jwt),key(key),subject,id,body));}
+ @PostMapping("/me/threads/{id}/read") public ResponseEntity<Object> read(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestParam(required=false)UUID subject,
+   @RequestHeader(value="Idempotency-Key",required=false)String key){
+  return reply(patient.markRead(session(jwt),key(key),subject,id));}
+
+ @GetMapping("/me/bills") public ResponseEntity<Map<String,Object>> bills(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.bills(session(jwt),subject));}
+ @PostMapping("/me/bills/pay") public ResponseEntity<Map<String,Object>> pay(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject,@RequestParam String invoice){
+  return ok(patient.startPayment(session(jwt),subject,invoice));}
+
+ @GetMapping("/me/preferences") public ResponseEntity<Map<String,Object>> preferences(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.preferences(session(jwt),subject));}
+ @PostMapping("/me/preferences") public ResponseEntity<Object> savePreferences(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Preferences body){
+  return reply(patient.savePreferences(session(jwt),key(key),body));}
+ @GetMapping("/me/corrections") public ResponseEntity<List<Object>> corrections(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(required=false)UUID subject){return ok(patient.corrections(session(jwt),subject));}
+ @PostMapping("/me/corrections") public ResponseEntity<Object> correction(@AuthenticationPrincipal Jwt jwt,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Correction body){
+  return reply(patient.requestCorrection(session(jwt),key(key),body));}
+
+ // ---- staff counterparts
+ @GetMapping("/appointments") public ResponseEntity<List<Object>> staffAppointments(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"appointment_requests",limit));}
+ @GetMapping("/threads") public ResponseEntity<List<Object>> staffThreads(@AuthenticationPrincipal Jwt jwt,
+   @RequestParam(defaultValue="25")int limit){return ok(store.listing(staff(jwt),"message_threads",limit));}
+ @PostMapping("/appointments/{id}/decide") public ResponseEntity<Object> decide(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Decision body){
+  return reply(patient.decide(staff(jwt),key(key),id,body));}
+ @PostMapping("/threads/{id}/reply") public ResponseEntity<Object> reply(@AuthenticationPrincipal Jwt jwt,
+   @PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody Post body){
+  return reply(patient.reply(staff(jwt),key(key),id,body));}
+}

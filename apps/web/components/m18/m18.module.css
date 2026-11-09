@@ -15,3 +15,7 @@
 .workbench button{min-height:2.5rem;padding:0 .9rem;font:inherit;cursor:pointer}
 .workbench button:disabled{cursor:not-allowed;opacity:.55}
 .workbench button:focus-visible,.workbench input:focus-visible,.workbench select:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+
+.nav{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;margin:0}
+.nav button[aria-current="page"]{font-weight:700;text-decoration:underline}
+.field textarea{padding:.4rem;font:inherit}

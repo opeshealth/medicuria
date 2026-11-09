@@ -92,18 +92,40 @@
       "type": "gate",
       "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M36-GATE-DATABASE",
+          "commitSha": "6936b8b7965cc763cd5b9f5eca8617e405a0ff15",
+          "command": "mvn verify (services/operations-core), database r3_m36",
+          "result": "199 tests, 0 failures, including M36WorkflowTest 5, M36PgIntegrationTest 9, M36ApiPgTest 1",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/286",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "database"
+      "gate": "database",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M36-GATE-WEB",
       "type": "gate",
       "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M36-GATE-WEB",
+          "commitSha": "6936b8b7965cc763cd5b9f5eca8617e405a0ff15",
+          "command": "node --test tests/m36_proxy_policy.test.mjs",
+          "result": "5 passed; next build not run for this branch alone",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/286",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "web"
+      "gate": "web",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M36-GATE-NATIVE",
@@ -481,12 +503,16 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M36.json",
     "extractedItems": 25,
     "sourceMappedItems": 25,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "OperationsActor accepts m36:* grant shapes and CI applies all operations-core migrations (shared engineering change only, no requirement claimed verified). Issue #71 independent review still required.",
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #286 integrated. Dark by default: /api/v1/operations/M36 and /api/m36/proxy answer 503 module_not_authorized unless SYNQORIA_M36_ENABLED=true and SYNQORIA_M36_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+  ]
 }

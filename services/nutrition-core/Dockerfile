@@ -1,8 +1,9 @@
-# nutrition-core: Spring Boot service image. Build context is this directory. Tests run in the module CI lanes, not here.
+# nutrition-core: Spring Boot service image. Build context is services/, because the pom compiles the shared ../privacy-client source. Tests run in the module CI lanes, not here.
 FROM maven:3.9.16-eclipse-temurin-25-noble@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
-WORKDIR /src
-COPY pom.xml ./
-COPY src ./src
+WORKDIR /src/nutrition-core
+COPY privacy-client/src/main/java /src/privacy-client/src/main/java
+COPY nutrition-core/pom.xml ./
+COPY nutrition-core/src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package && cp target/*.jar /app.jar && rm -f target/*.original
 
 FROM eclipse-temurin:25.0.5_8-jre-noble@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce

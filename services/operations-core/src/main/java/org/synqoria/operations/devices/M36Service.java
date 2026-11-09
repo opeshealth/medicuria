@@ -1,0 +1,564 @@
+package org.synqoria.operations.devices;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.domain.WorkflowViolation;
+import tools.jackson.databind.json.JsonMapper;
+import static org.synqoria.operations.devices.M36Models.*;
+
+/**
+ * M36 transactional device / analyzer / gateway integration domain. Every mutation runs as the restricted runtime role under
+ * cell+facility FORCE RLS and writes aggregate + idempotency + audit + outbox in ONE transaction. Nothing here decodes a vendor
+ * protocol, issues a credential, looks up a patient, or invents a clinical value: unknown/unconfigured => quarantine or refusal.
+ */
+@Service
+public class M36Service {
+ private static final String ROLE="synqoria_operations_runtime";
+ private static final String CODE="[A-Za-z0-9_.:/-]{1,160}";
+ private static final String UNIT="[A-Za-z0-9_.:/%^*-]{1,40}";
+ private final JdbcTemplate jdbc;
+ private final TransactionTemplate tx;
+ private final JsonMapper json;
+ public M36Service(JdbcTemplate jdbc,PlatformTransactionManager manager,JsonMapper json,
+                   @Value("${synqoria.ops.db-runtime-role}")String role){
+  if(!ROLE.equals(role))throw new IllegalStateException("m36_non_owner_runtime_required");
+  this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.json=json;
+ }
+ // ---------- plumbing ----------
+ private <T> T scoped(OperationWorkflow.Actor actor,String permission,Supplier<T> op){
+  actor.require(permission);
+  return Objects.requireNonNull(tx.execute(s->{
+   String user=jdbc.queryForObject("SELECT current_user",String.class);
+   Boolean restricted=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolinherit "+
+    "AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication FROM pg_roles WHERE rolname=current_user",Boolean.class);
+   if(!ROLE.equals(user)||!Boolean.TRUE.equals(restricted))throw new WorkflowViolation("database_role_denied");
+   jdbc.queryForObject("SELECT set_config('synqoria.cell',?,true)",String.class,actor.cell().toString());
+   jdbc.queryForObject("SELECT set_config('synqoria.facility',?,true)",String.class,actor.facility().toString());
+   return op.get();
+  }));
+ }
+ private static String code(String v,String err){
+  if(v==null||!v.matches(CODE))throw new WorkflowViolation(err);
+  return v;
+ }
+ private static String optCode(String v,String err){return v==null?null:code(v,err);}
+ private static void need(Object v,String err){if(v==null)throw new WorkflowViolation(err);}
+ private static String sha(String v){
+  try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(v.getBytes(StandardCharsets.UTF_8)));}
+  catch(NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable");}
+ }
+ private static String hash(String...parts){
+  StringBuilder b=new StringBuilder();
+  for(String p:parts){String v=p==null?"":p;b.append(v.length()).append(':').append(v);}
+  return sha(b.toString());
+ }
+ private static Timestamp ts(Instant i){return i==null?null:Timestamp.from(i);}
+ private List<Map<String,Object>> rows(String sql,Object...args){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(Map<String,Object> r:jdbc.queryForList(sql,args)){
+   Map<String,Object> m=new LinkedHashMap<>();
+   r.forEach((k,v)->m.put(k,v instanceof Timestamp t?t.toInstant():v));
+   out.add(m);
+  }
+  return out;
+ }
+ private Map<String,Object> one(String sql,Object...args){
+  var f=rows(sql,args);
+  if(f.size()!=1)throw new WorkflowViolation("not_found");
+  return f.getFirst();
+ }
+ /** Returns the entity already produced by this command (idempotent replay) or null when the command is new. */
+ private UUID begin(OperationWorkflow.Actor a,UUID command,String hash){
+  need(command,"idempotency_key_required");
+  jdbc.update("INSERT INTO synqoria_operations.m36_commands(cell_id,facility_id,actor_id,command_id,request_sha256) "+
+   "VALUES(?,?,?,?,?) ON CONFLICT(cell_id,facility_id,actor_id,command_id) DO NOTHING",
+   a.cell(),a.facility(),a.actor(),command,hash);
+  var row=jdbc.queryForMap("SELECT request_sha256,entity_id FROM synqoria_operations.m36_commands "+
+   "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=? FOR UPDATE",a.cell(),a.facility(),a.actor(),command);
+  if(!hash.equals(row.get("request_sha256")))throw new WorkflowViolation("idempotency_collision");
+  return (UUID)row.get("entity_id");
+ }
+ private void finish(OperationWorkflow.Actor a,UUID command,UUID entity,long version){
+  if(jdbc.update("UPDATE synqoria_operations.m36_commands SET entity_id=?,result_version=? WHERE cell_id=? AND facility_id=? "+
+   "AND actor_id=? AND command_id=? AND entity_id IS NULL",entity,version,a.cell(),a.facility(),a.actor(),command)!=1)
+   throw new WorkflowViolation("idempotency_collision");
+ }
+ private void audit(OperationWorkflow.Actor a,UUID command,String type,UUID entity,String action,String from,String to,
+                    String eventType,Map<String,Object> payload){
+  UUID ev=UUID.randomUUID();
+  jdbc.update("INSERT INTO synqoria_operations.m36_audit_events(event_id,cell_id,facility_id,entity_type,entity_id,action,"+
+   "from_state,to_state,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+   ev,a.cell(),a.facility(),type,entity,action,from,to,a.actor(),command);
+  Map<String,Object> body=new LinkedHashMap<>(payload);
+  body.put("entityId",entity.toString());body.put("actorId",a.actor().toString());
+  jdbc.update("INSERT INTO synqoria_operations.m36_outbox(event_id,cell_id,facility_id,event_type,entity_id,payload) "+
+   "VALUES(?,?,?,?,?,?::jsonb)",ev,a.cell(),a.facility(),eventType,entity,json.writeValueAsString(body));
+ }
+ private static int limit(int v){
+  if(v<1||v>200)throw new WorkflowViolation("invalid_limit");
+  return v;
+ }
+ // ---------- generic maker-checker decision ----------
+ private Map<String,Object> decide(OperationWorkflow.Actor a,String permission,String table,String idCol,String type,
+                                   UUID id,DecisionReq req,String retirePriorSql){
+  if(req==null||req.decision()==null||!Set.of("APPROVE","REJECT","RETIRE").contains(req.decision()))
+   throw new WorkflowViolation("invalid_decision");
+  need(id,"not_found");
+  String d=req.decision();
+  return scoped(a,permission,()->{
+   UUID prior=begin(a,req.commandId(),hash("decide",type,id.toString(),d));
+   String view="SELECT * FROM synqoria_operations."+table+" WHERE cell_id=? AND facility_id=? AND "+idCol+"=?";
+   if(prior!=null)return one(view,a.cell(),a.facility(),prior);
+   var cur=one(view+" FOR UPDATE",a.cell(),a.facility(),id);
+   String from=(String)cur.get("decision");
+   if(d.equals("RETIRE")){
+    if(!from.equals("APPROVED"))throw new WorkflowViolation("invalid_state_transition");
+   }else{
+    if(!from.equals("PENDING"))throw new WorkflowViolation("decision_already_made");
+    if(a.actor().equals(cur.get("proposed_by")))throw new WorkflowViolation("maker_checker_denied");
+   }
+   if(d.equals("APPROVE"))jdbc.update(retirePriorSql,a.cell(),a.facility(),id);
+   String to=switch(d){case "APPROVE"->"APPROVED";case "REJECT"->"REJECTED";default->"RETIRED";};
+   if(d.equals("RETIRE"))
+    jdbc.update("UPDATE synqoria_operations."+table+" SET decision='RETIRED' WHERE cell_id=? AND facility_id=? AND "+idCol+"=?",
+     a.cell(),a.facility(),id);
+   else
+    jdbc.update("UPDATE synqoria_operations."+table+" SET decision=?,decided_by=?,decided_at=clock_timestamp() "+
+     "WHERE cell_id=? AND facility_id=? AND "+idCol+"=?",to,a.actor(),a.cell(),a.facility(),id);
+   finish(a,req.commandId(),id,1);
+   audit(a,req.commandId(),type,id,d,from,to,"m36."+type.toLowerCase(Locale.ROOT)+"."+to.toLowerCase(Locale.ROOT),Map.of());
+   return one(view,a.cell(),a.facility(),id);
+  });
+ }
+ // ---------- approved model catalogue ----------
+ public List<Map<String,Object>> models(OperationWorkflow.Actor a,int limit){
+  int n=limit(limit);
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_device_models WHERE cell_id=? AND facility_id=? "+
+   "ORDER BY proposed_at DESC,model_id LIMIT ?",a.cell(),a.facility(),n));
+ }
+ public Map<String,Object> proposeModel(OperationWorkflow.Actor a,ModelReq r){
+  if(r==null)throw new WorkflowViolation("invalid_model");
+  String v=code(r.vendorRef(),"invalid_model"),m=code(r.modelRef(),"invalid_model"),p=code(r.protocolRef(),"invalid_model");
+  return scoped(a,"m36:model_propose",()->{
+   UUID prior=begin(a,r.commandId(),hash("model",v,m,p));
+   String q="SELECT * FROM synqoria_operations.m36_device_models WHERE cell_id=? AND facility_id=? AND model_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_device_models(model_id,cell_id,facility_id,vendor_ref,model_ref,protocol_ref,proposed_by) "+
+    "VALUES(?,?,?,?,?,?,?)",id,a.cell(),a.facility(),v,m,p,a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"MODEL",id,"PROPOSE",null,"PENDING","m36.model.proposed",Map.of("vendorRef",v,"modelRef",m));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public Map<String,Object> decideModel(OperationWorkflow.Actor a,UUID id,DecisionReq r){
+  return decide(a,"m36:model_decide","m36_device_models","model_id","MODEL",id,r,
+   "UPDATE synqoria_operations.m36_device_models o SET decision='RETIRED' FROM synqoria_operations.m36_device_models n "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND n.model_id=? AND o.cell_id=n.cell_id AND o.facility_id=n.facility_id "+
+   "AND o.vendor_ref=n.vendor_ref AND o.model_ref=n.model_ref AND o.decision='APPROVED'");
+ }
+ // ---------- facility clock / heartbeat policy ----------
+ public List<Map<String,Object>> policies(OperationWorkflow.Actor a){
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_facility_policy WHERE cell_id=? AND facility_id=? "+
+   "ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
+ }
+ public Map<String,Object> proposePolicy(OperationWorkflow.Actor a,PolicyReq r){
+  if(r==null||r.maxClockSkewSeconds()==null||r.heartbeatStaleSeconds()==null||r.maxClockSkewSeconds()<1||
+     r.maxClockSkewSeconds()>86400||r.heartbeatStaleSeconds()<1||r.heartbeatStaleSeconds()>604800)
+   throw new WorkflowViolation("invalid_policy");
+  return scoped(a,"m36:policy_propose",()->{
+   UUID prior=begin(a,r.commandId(),hash("policy",""+r.maxClockSkewSeconds(),""+r.heartbeatStaleSeconds()));
+   String q="SELECT * FROM synqoria_operations.m36_facility_policy WHERE cell_id=? AND facility_id=? AND policy_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_facility_policy(policy_id,cell_id,facility_id,max_clock_skew_seconds,"+
+    "heartbeat_stale_seconds,proposed_by) VALUES(?,?,?,?,?,?)",id,a.cell(),a.facility(),r.maxClockSkewSeconds(),
+    r.heartbeatStaleSeconds(),a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"POLICY",id,"PROPOSE",null,"PENDING","m36.policy.proposed",Map.of());
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public Map<String,Object> decidePolicy(OperationWorkflow.Actor a,UUID id,DecisionReq r){
+  return decide(a,"m36:policy_decide","m36_facility_policy","policy_id","POLICY",id,r,
+   "UPDATE synqoria_operations.m36_facility_policy o SET decision='RETIRED' FROM synqoria_operations.m36_facility_policy n "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND n.policy_id=? AND o.cell_id=n.cell_id AND o.facility_id=n.facility_id AND o.decision='APPROVED'");
+ }
+ private Map<String,Object> approvedPolicy(OperationWorkflow.Actor a){
+  var f=rows("SELECT max_clock_skew_seconds,heartbeat_stale_seconds FROM synqoria_operations.m36_facility_policy "+
+   "WHERE cell_id=? AND facility_id=? AND decision='APPROVED'",a.cell(),a.facility());
+  return f.isEmpty()?null:f.getFirst();
+ }
+ private static String connectivity(Instant seen,Map<String,Object> policy){
+  if(seen==null||policy==null)return "UNKNOWN";
+  long stale=((Number)policy.get("heartbeat_stale_seconds")).longValue();
+  return Duration.between(seen,Instant.now()).getSeconds()<=stale?"CONNECTED":"STALE";
+ }
+ // ---------- gateways ----------
+ public Map<String,Object> createGateway(OperationWorkflow.Actor a,GatewayReq r){
+  if(r==null)throw new WorkflowViolation("invalid_gateway");
+  String ref=code(r.gatewayRef(),"invalid_gateway"),loc=code(r.locationRef(),"invalid_gateway");
+  return scoped(a,"m36:gateway",()->{
+   UUID prior=begin(a,r.commandId(),hash("gateway",ref,loc));
+   String q="SELECT * FROM synqoria_operations.m36_gateways WHERE cell_id=? AND facility_id=? AND gateway_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_gateways(gateway_id,cell_id,facility_id,gateway_ref,location_ref,created_by) "+
+    "VALUES(?,?,?,?,?,?)",id,a.cell(),a.facility(),ref,loc,a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"GATEWAY",id,"CREATE",null,"REGISTERED","m36.gateway.registered",Map.of("gatewayRef",ref));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public Map<String,Object> reportGateway(OperationWorkflow.Actor a,UUID gatewayId,GatewayReportReq r){
+  if(r==null||gatewayId==null||r.statusCode()==null||!Set.of("OK","DEGRADED","ERROR").contains(r.statusCode())||
+     r.queueDepth()==null||r.queueDepth()<0||r.retryCount()==null||r.retryCount()<0)
+   throw new WorkflowViolation("invalid_gateway_report");
+  String err=optCode(r.errorCode(),"invalid_gateway_report"),fw=optCode(r.firmwareRef(),"invalid_gateway_report");
+  if(("OK".equals(r.statusCode()))!=(err==null))throw new WorkflowViolation("invalid_gateway_report");
+  return scoped(a,"m36:gateway",()->{
+   UUID prior=begin(a,r.commandId(),hash("greport",gatewayId.toString(),r.statusCode(),""+r.queueDepth(),""+r.retryCount(),
+    String.valueOf(r.lastDeliveryAt()),String.valueOf(r.clockDriftSeconds()),fw,err));
+   String q="SELECT * FROM synqoria_operations.m36_gateway_reports WHERE cell_id=? AND facility_id=? AND report_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   one("SELECT gateway_id FROM synqoria_operations.m36_gateways WHERE cell_id=? AND facility_id=? AND gateway_id=?",
+    a.cell(),a.facility(),gatewayId);
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_gateway_reports(report_id,cell_id,facility_id,gateway_id,reported_by,status_code,"+
+    "queue_depth,retry_count,last_delivery_at,clock_drift_seconds,firmware_ref,error_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),gatewayId,a.actor(),r.statusCode(),r.queueDepth(),r.retryCount(),ts(r.lastDeliveryAt()),
+    r.clockDriftSeconds(),fw,err);
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"GATEWAY_REPORT",id,"REPORT",null,r.statusCode(),"m36.gateway.reported",
+    Map.of("gatewayId",gatewayId.toString(),"status",r.statusCode()));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ /** S05 diagnostics: latest report per gateway plus derived connectivity (UNKNOWN when no approved policy or no report). */
+ public List<Map<String,Object>> gateways(OperationWorkflow.Actor a,int limit){
+  int n=limit(limit);
+  return scoped(a,"m36:read",()->{
+   var pol=approvedPolicy(a);
+   List<Map<String,Object>> out=rows("SELECT g.gateway_id,g.gateway_ref,g.location_ref,g.created_at,r.reported_at,r.status_code,"+
+    "r.queue_depth,r.retry_count,r.last_delivery_at,r.clock_drift_seconds,r.firmware_ref,r.error_code "+
+    "FROM synqoria_operations.m36_gateways g LEFT JOIN LATERAL (SELECT * FROM synqoria_operations.m36_gateway_reports x "+
+    "WHERE x.cell_id=g.cell_id AND x.facility_id=g.facility_id AND x.gateway_id=g.gateway_id ORDER BY x.reported_at DESC LIMIT 1) r ON true "+
+    "WHERE g.cell_id=? AND g.facility_id=? ORDER BY g.gateway_ref LIMIT ?",a.cell(),a.facility(),n);
+   for(var row:out)row.put("connectivity",connectivity((Instant)row.get("reported_at"),pol));
+   return out;
+  });
+ }
+ public List<Map<String,Object>> gatewayReports(OperationWorkflow.Actor a,UUID gatewayId,int limit){
+  int n=limit(limit);
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_gateway_reports WHERE cell_id=? AND facility_id=? "+
+   "AND gateway_id=? ORDER BY reported_at DESC LIMIT ?",a.cell(),a.facility(),gatewayId,n));
+ }
+ // ---------- devices ----------
+ public List<Map<String,Object>> devices(OperationWorkflow.Actor a,String state,int limit){
+  int n=limit(limit);
+  if(state!=null&&!Set.of("ENROLLED","MAPPED","ACTIVE","QUARANTINED","RETIRED").contains(state))
+   throw new WorkflowViolation("invalid_filter");
+  return scoped(a,"m36:read",()->{
+   var pol=approvedPolicy(a);
+   var out=rows("SELECT d.device_id,d.model_id,m.vendor_ref,m.model_ref,m.protocol_ref,d.serial_ref,d.location_ref,d.firmware_ref,"+
+    "d.gateway_id,d.state,d.version,d.state_reason,d.last_seen_at,d.created_by,d.updated_at "+
+    "FROM synqoria_operations.m36_devices d JOIN synqoria_operations.m36_device_models m ON m.cell_id=d.cell_id AND m.facility_id=d.facility_id "+
+    "AND m.model_id=d.model_id WHERE d.cell_id=? AND d.facility_id=? AND (?::text IS NULL OR d.state=?) "+
+    "ORDER BY d.updated_at DESC,d.device_id LIMIT ?",a.cell(),a.facility(),state,state,n);
+   for(var row:out)row.put("connectivity",connectivity((Instant)row.get("last_seen_at"),pol));
+   return out;
+  });
+ }
+ public Map<String,Object> device(OperationWorkflow.Actor a,UUID id){
+  return scoped(a,"m36:read",()->one("SELECT * FROM synqoria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=?",
+   a.cell(),a.facility(),id));
+ }
+ public Map<String,Object> enrol(OperationWorkflow.Actor a,EnrolReq r){
+  if(r==null||r.modelId()==null)throw new WorkflowViolation("invalid_device");
+  String serial=code(r.serialRef(),"invalid_device"),loc=optCode(r.locationRef(),"invalid_device"),
+   fw=optCode(r.firmwareRef(),"invalid_device"),cred=optCode(r.credentialRef(),"invalid_device");
+  return scoped(a,"m36:enrol",()->{
+   UUID prior=begin(a,r.commandId(),hash("enrol",r.modelId().toString(),serial,loc,fw,String.valueOf(r.gatewayId()),cred));
+   String q="SELECT * FROM synqoria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var model=one("SELECT decision FROM synqoria_operations.m36_device_models WHERE cell_id=? AND facility_id=? AND model_id=?",
+    a.cell(),a.facility(),r.modelId());
+   if(!"APPROVED".equals(model.get("decision")))throw new WorkflowViolation("model_not_approved");
+   if(r.gatewayId()!=null)
+    one("SELECT gateway_id FROM synqoria_operations.m36_gateways WHERE cell_id=? AND facility_id=? AND gateway_id=?",
+     a.cell(),a.facility(),r.gatewayId());
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_devices(device_id,cell_id,facility_id,model_id,serial_ref,location_ref,firmware_ref,"+
+    "gateway_id,credential_ref,created_by,last_actor) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),r.modelId(),serial,loc,fw,r.gatewayId(),cred,a.actor(),a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"DEVICE",id,"ENROL",null,"ENROLLED","m36.device.enrolled",Map.of("modelId",r.modelId().toString()));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ /** Coarse permission for the action name; the exact per-state step is evaluated again inside the transaction. */
+ private static String permissionFor(String action){
+  if(action==null)throw new WorkflowViolation("invalid_device_action");
+  return switch(action){
+   case "ACTIVATE","RELEASE"->"m36:activate";
+   case "RELOCATE"->"m36:enrol";
+   case "MARK_MAPPED","QUARANTINE","RETIRE"->"m36:lifecycle";
+   default->throw new WorkflowViolation("invalid_device_action");
+  };
+ }
+ public Map<String,Object> deviceAction(OperationWorkflow.Actor a,UUID id,DeviceActionReq r){
+  if(r==null||id==null||r.expectedVersion()<1)throw new WorkflowViolation("invalid_device_action");
+  String reason=optCode(r.reasonCode(),"invalid_device_action"),loc=optCode(r.locationRef(),"invalid_device_action");
+  String perm=permissionFor(r.action());
+  return scoped(a,perm,()->{
+   UUID prior=begin(a,r.commandId(),hash("dev",id.toString(),r.action(),""+r.expectedVersion(),reason,loc));
+   String q="SELECT * FROM synqoria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var cur=one(q+" FOR UPDATE",a.cell(),a.facility(),id);
+   String from=(String)cur.get("state");
+   var step=M36Workflow.deviceStep(from,r.action());
+   a.require(step.permission());
+   if(((Number)cur.get("version")).longValue()!=r.expectedVersion())throw new WorkflowViolation("stale_version");
+   if(step.needsReason()&&reason==null)throw new WorkflowViolation("reason_required");
+   if(step.independentOfCreator()&&a.actor().equals(cur.get("created_by")))throw new WorkflowViolation("maker_checker_denied");
+   if(step.independentOfLastActor()&&a.actor().equals(cur.get("last_actor")))throw new WorkflowViolation("maker_checker_denied");
+   if("RELOCATE".equals(r.action())&&loc==null)throw new WorkflowViolation("location_required");
+   if("RETIRE".equals(r.action())){
+    Integer open=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? "+
+     "AND device_id=? AND state IN('PENDING_VERIFICATION','ACTIVE')",Integer.class,a.cell(),a.facility(),id);
+    if(open!=null&&open>0)throw new WorkflowViolation("open_association_must_end_first");
+   }
+   if("ACTIVATE".equals(r.action())&&cur.get("location_ref")==null)throw new WorkflowViolation("location_required");
+   if("MARK_MAPPED".equals(r.action())||"ACTIVATE".equals(r.action())){
+    Integer ok=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.m36_mappings WHERE cell_id=? AND facility_id=? AND device_id=? "+
+     "AND decision='APPROVED'",Integer.class,a.cell(),a.facility(),id);
+    if(ok==null||ok<1)throw new WorkflowViolation("approved_mapping_required");
+   }
+   String newLoc="RELOCATE".equals(r.action())?loc:(String)cur.get("location_ref");
+   String newReason=step.needsReason()?reason:(step.next().equals("ACTIVE")?null:(String)cur.get("state_reason"));
+   if(jdbc.update("UPDATE synqoria_operations.m36_devices SET state=?,version=version+1,state_reason=?,location_ref=?,last_actor=?,"+
+    "updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND device_id=? AND version=?",
+    step.next(),newReason,newLoc,a.actor(),a.cell(),a.facility(),id,r.expectedVersion())!=1)
+    throw new WorkflowViolation("stale_version");
+   finish(a,r.commandId(),id,r.expectedVersion()+1);
+   audit(a,r.commandId(),"DEVICE",id,r.action(),from,step.next(),"m36.device."+r.action().toLowerCase(Locale.ROOT),
+    Map.of("version",r.expectedVersion()+1));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ // ---------- mappings ----------
+ public List<Map<String,Object>> mappings(OperationWorkflow.Actor a,UUID deviceId){
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_mappings WHERE cell_id=? AND facility_id=? AND device_id=? "+
+   "ORDER BY proposed_at DESC,mapping_id",a.cell(),a.facility(),deviceId));
+ }
+ public Map<String,Object> proposeMapping(OperationWorkflow.Actor a,UUID deviceId,MappingReq r){
+  if(r==null||deviceId==null)throw new WorkflowViolation("invalid_mapping");
+  String src=code(r.sourceCode(),"invalid_mapping"),obs=code(r.observationCode(),"invalid_mapping");
+  if(r.unit()==null||!r.unit().matches(UNIT))throw new WorkflowViolation("invalid_mapping");
+  return scoped(a,"m36:map_propose",()->{
+   UUID prior=begin(a,r.commandId(),hash("map",deviceId.toString(),src,obs,r.unit()));
+   String q="SELECT * FROM synqoria_operations.m36_mappings WHERE cell_id=? AND facility_id=? AND mapping_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var dev=one("SELECT state FROM synqoria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=?",
+    a.cell(),a.facility(),deviceId);
+   if("RETIRED".equals(dev.get("state")))throw new WorkflowViolation("invalid_state_transition");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_mappings(mapping_id,cell_id,facility_id,device_id,source_code,observation_code,unit,proposed_by) "+
+    "VALUES(?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),deviceId,src,obs,r.unit(),a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"MAPPING",id,"PROPOSE",null,"PENDING","m36.mapping.proposed",Map.of("deviceId",deviceId.toString()));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public Map<String,Object> decideMapping(OperationWorkflow.Actor a,UUID id,DecisionReq r){
+  return decide(a,"m36:map_decide","m36_mappings","mapping_id","MAPPING",id,r,
+   "UPDATE synqoria_operations.m36_mappings o SET decision='RETIRED' FROM synqoria_operations.m36_mappings n "+
+   "WHERE n.cell_id=? AND n.facility_id=? AND n.mapping_id=? AND o.cell_id=n.cell_id AND o.facility_id=n.facility_id "+
+   "AND o.device_id=n.device_id AND o.source_code=n.source_code AND o.decision='APPROVED'");
+ }
+ // ---------- patient-device association ----------
+ public List<Map<String,Object>> associations(OperationWorkflow.Actor a,UUID deviceId,int limit){
+  int n=limit(limit);
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? "+
+   "AND (?::uuid IS NULL OR device_id=?) ORDER BY starts_at DESC,association_id LIMIT ?",a.cell(),a.facility(),deviceId,deviceId,n));
+ }
+ public Map<String,Object> associate(OperationWorkflow.Actor a,AssociationReq r){
+  if(r==null||r.deviceId()==null||r.patientRef()==null||r.startsAt()==null)throw new WorkflowViolation("invalid_association");
+  String loc=code(r.locationRef(),"invalid_association");
+  if(r.startsAt().isAfter(Instant.now().plusSeconds(300)))throw new WorkflowViolation("invalid_association");
+  return scoped(a,"m36:associate",()->{
+   UUID prior=begin(a,r.commandId(),hash("assoc",r.deviceId().toString(),r.patientRef().toString(),loc,r.startsAt().toString()));
+   String q="SELECT * FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? AND association_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var dev=one("SELECT state FROM synqoria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=?",
+    a.cell(),a.facility(),r.deviceId());
+   if(!"ACTIVE".equals(dev.get("state")))throw new WorkflowViolation("device_not_active");
+   Integer open=jdbc.queryForObject("SELECT count(*) FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? AND device_id=? "+
+    "AND (state IN('PENDING_VERIFICATION','ACTIVE') OR (state='ENDED' AND ends_at>?))",Integer.class,a.cell(),a.facility(),r.deviceId(),ts(r.startsAt()));
+   if(open!=null&&open>0)throw new WorkflowViolation("association_overlap");
+   UUID id=UUID.randomUUID();
+   jdbc.update("INSERT INTO synqoria_operations.m36_associations(association_id,cell_id,facility_id,device_id,patient_ref,location_ref,starts_at,created_by) "+
+    "VALUES(?,?,?,?,?,?,?,?)",id,a.cell(),a.facility(),r.deviceId(),r.patientRef(),loc,ts(r.startsAt()),a.actor());
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"ASSOCIATION",id,"CREATE",null,"PENDING_VERIFICATION","m36.association.requested",
+    Map.of("deviceId",r.deviceId().toString()));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public Map<String,Object> associationAction(OperationWorkflow.Actor a,UUID id,AssociationActionReq r){
+  if(r==null||id==null||r.action()==null||!Set.of("VERIFY","REJECT","END").contains(r.action()))
+   throw new WorkflowViolation("invalid_association_action");
+  String perm=r.action().equals("END")?"m36:associate":"m36:verify";
+  return scoped(a,perm,()->{
+   UUID prior=begin(a,r.commandId(),hash("assocact",id.toString(),r.action()));
+   String q="SELECT * FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? AND association_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var cur=one(q+" FOR UPDATE",a.cell(),a.facility(),id);
+   String from=(String)cur.get("state");
+   String to;
+   if(r.action().equals("END")){
+    if(!from.equals("ACTIVE"))throw new WorkflowViolation("invalid_state_transition");
+    to="ENDED";
+    jdbc.update("UPDATE synqoria_operations.m36_associations SET state='ENDED',ends_at=GREATEST(clock_timestamp(),starts_at),ended_by=? "+
+     "WHERE cell_id=? AND facility_id=? AND association_id=?",a.actor(),a.cell(),a.facility(),id);
+   }else{
+    if(!from.equals("PENDING_VERIFICATION"))throw new WorkflowViolation("invalid_state_transition");
+    if(a.actor().equals(cur.get("created_by")))throw new WorkflowViolation("maker_checker_denied");
+    to=r.action().equals("VERIFY")?"ACTIVE":"REJECTED";
+    jdbc.update("UPDATE synqoria_operations.m36_associations SET state=?,verified_by=?,verified_at=clock_timestamp() "+
+     "WHERE cell_id=? AND facility_id=? AND association_id=?",to,a.actor(),a.cell(),a.facility(),id);
+   }
+   finish(a,r.commandId(),id,1);
+   audit(a,r.commandId(),"ASSOCIATION",id,r.action(),from,to,"m36.association."+to.toLowerCase(Locale.ROOT),
+    Map.of("deviceId",String.valueOf(cur.get("device_id"))));
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ // ---------- readings: ingest and quarantine review ----------
+ public Map<String,Object> ingest(OperationWorkflow.Actor a,IngestReq r){
+  if(r==null||r.deviceId()==null||r.value()==null||r.unit()==null||!r.unit().matches(UNIT)||r.deviceTime()==null||
+     r.rawDigest()==null||!r.rawDigest().matches("[0-9a-f]{64}"))
+   throw new WorkflowViolation("invalid_reading");
+  String src=code(r.sourceCode(),"invalid_reading"),ref=code(r.rawRef(),"invalid_reading");
+  final BigDecimal value;
+  try{value=new BigDecimal(r.value().trim());}catch(RuntimeException e){throw new WorkflowViolation("invalid_reading_value");}
+  if(value.abs().compareTo(new BigDecimal("99999999999999"))>0||value.scale()>6)throw new WorkflowViolation("invalid_reading_value");
+  return scoped(a,"m36:ingest",()->{
+   UUID prior=begin(a,r.commandId(),hash("ingest",r.deviceId().toString(),src,value.toPlainString(),r.unit(),
+    r.deviceTime().toString(),ref,r.rawDigest()));
+   String q="SELECT * FROM synqoria_operations.m36_readings WHERE cell_id=? AND facility_id=? AND reading_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var dev=one("SELECT * FROM synqoria_operations.m36_devices WHERE cell_id=? AND facility_id=? AND device_id=? FOR UPDATE",
+    a.cell(),a.facility(),r.deviceId());
+   if("RETIRED".equals(dev.get("state")))throw new WorkflowViolation("device_retired");
+   // The same raw payload is never stored twice for a device (gateway redelivery): return the original outcome.
+   var dup=rows("SELECT reading_id FROM synqoria_operations.m36_readings WHERE cell_id=? AND facility_id=? AND device_id=? AND raw_digest=?",
+    a.cell(),a.facility(),r.deviceId(),r.rawDigest());
+   if(!dup.isEmpty()){
+    UUID existing=(UUID)dup.getFirst().get("reading_id");
+    finish(a,r.commandId(),existing,1);
+    return one(q,a.cell(),a.facility(),existing);
+   }
+   var model=one("SELECT decision FROM synqoria_operations.m36_device_models WHERE cell_id=? AND facility_id=? AND model_id=?",
+    a.cell(),a.facility(),dev.get("model_id"));
+   boolean usable="ACTIVE".equals(dev.get("state"))&&"APPROVED".equals(model.get("decision"));
+   var map=rows("SELECT observation_code,unit FROM synqoria_operations.m36_mappings WHERE cell_id=? AND facility_id=? AND device_id=? "+
+    "AND source_code=? AND decision='APPROVED'",a.cell(),a.facility(),r.deviceId(),src);
+   var pol=approvedPolicy(a);
+   long skew=Duration.between(r.deviceTime(),Instant.now()).getSeconds();
+   var assoc=rows("SELECT association_id,patient_ref FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? AND device_id=? "+
+    "AND state IN('ACTIVE','ENDED') AND verified_by IS NOT NULL AND starts_at<=? AND (ends_at IS NULL OR ends_at>=?)",
+    a.cell(),a.facility(),r.deviceId(),ts(r.deviceTime()),ts(r.deviceTime()));
+   var cls=M36Workflow.classify(usable,!map.isEmpty(),!map.isEmpty()&&r.unit().equals(map.getFirst().get("unit")),
+    pol==null?null:((Number)pol.get("max_clock_skew_seconds")).intValue(),skew,assoc.size());
+   UUID id=UUID.randomUUID();
+   boolean ok="ACCEPTED".equals(cls.status());
+   UUID assocId=ok?(UUID)assoc.getFirst().get("association_id"):null;
+   String obs=map.isEmpty()?null:(String)map.getFirst().get("observation_code");
+   jdbc.update("INSERT INTO synqoria_operations.m36_readings(reading_id,cell_id,facility_id,device_id,association_id,source_code,observation_code,"+
+    "value_num,unit,raw_ref,raw_digest,device_time,clock_skew_seconds,status,quarantine_reason,ingested_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    id,a.cell(),a.facility(),r.deviceId(),assocId,src,obs,value,r.unit(),ref,r.rawDigest(),ts(r.deviceTime()),
+    (int)Math.max(Integer.MIN_VALUE,Math.min(Integer.MAX_VALUE,skew)),cls.status(),cls.reason(),a.actor());
+   jdbc.update("UPDATE synqoria_operations.m36_devices SET last_seen_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND device_id=?",
+    a.cell(),a.facility(),r.deviceId());
+   finish(a,r.commandId(),id,1);
+   Map<String,Object> payload=new LinkedHashMap<>();
+   payload.put("deviceId",r.deviceId().toString());payload.put("status",cls.status());
+   if(ok){
+    payload.put("associationId",assocId.toString());payload.put("patientRef",assoc.getFirst().get("patient_ref").toString());
+    payload.put("observationCode",obs);payload.put("unit",r.unit());payload.put("value",value.toPlainString());
+    payload.put("deviceTime",r.deviceTime().toString());
+   }else payload.put("reason",cls.reason());
+   audit(a,r.commandId(),"READING",id,"INGEST",null,cls.status(),ok?"m36.reading.accepted":"m36.reading.quarantined",payload);
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ public List<Map<String,Object>> readings(OperationWorkflow.Actor a,String status,UUID deviceId,int limit){
+  int n=limit(limit);
+  if(status!=null&&!Set.of("ACCEPTED","QUARANTINED","RELEASED","REJECTED").contains(status))throw new WorkflowViolation("invalid_filter");
+  return scoped(a,"m36:read",()->rows("SELECT * FROM synqoria_operations.m36_readings WHERE cell_id=? AND facility_id=? "+
+   "AND (?::text IS NULL OR status=?) AND (?::uuid IS NULL OR device_id=?) ORDER BY received_at DESC,reading_id LIMIT ?",
+   a.cell(),a.facility(),status,status,deviceId,deviceId,n));
+ }
+ public Map<String,Object> review(OperationWorkflow.Actor a,UUID id,ReviewReq r){
+  if(r==null||id==null||r.decision()==null||!Set.of("RELEASE","REJECT").contains(r.decision()))throw new WorkflowViolation("invalid_review");
+  String note=code(r.noteCode(),"invalid_review");
+  return scoped(a,"m36:review",()->{
+   UUID prior=begin(a,r.commandId(),hash("review",id.toString(),r.decision(),String.valueOf(r.associationId()),note));
+   String q="SELECT * FROM synqoria_operations.m36_readings WHERE cell_id=? AND facility_id=? AND reading_id=?";
+   if(prior!=null)return one(q,a.cell(),a.facility(),prior);
+   var cur=one(q+" FOR UPDATE",a.cell(),a.facility(),id);
+   if(!"QUARANTINED".equals(cur.get("status")))throw new WorkflowViolation("invalid_state_transition");
+   if(a.actor().equals(cur.get("ingested_by")))throw new WorkflowViolation("reviewer_must_be_independent");
+   String reason=(String)cur.get("quarantine_reason");
+   boolean release=r.decision().equals("RELEASE");
+   Object assocId=cur.get("association_id");
+   String patient=null;
+   if(release){
+    if(!M36Workflow.releasable(reason))throw new WorkflowViolation("reading_reason_not_releasable");
+    assocId=r.associationId();
+    if(assocId==null)throw new WorkflowViolation("verified_association_required");
+    Timestamp dt=ts((Instant)cur.get("device_time"));
+    var as=rows("SELECT patient_ref FROM synqoria_operations.m36_associations WHERE cell_id=? AND facility_id=? AND association_id=? "+
+     "AND device_id=? AND state IN('ACTIVE','ENDED') AND verified_by IS NOT NULL AND starts_at<=? AND (ends_at IS NULL OR ends_at>=?)",
+     a.cell(),a.facility(),assocId,cur.get("device_id"),dt,dt);
+    if(as.isEmpty())throw new WorkflowViolation("verified_association_required");
+    patient=as.getFirst().get("patient_ref").toString();
+    if(cur.get("observation_code")==null)throw new WorkflowViolation("approved_mapping_required");
+   }
+   String to=release?"RELEASED":"REJECTED";
+   jdbc.update("UPDATE synqoria_operations.m36_readings SET status=?,association_id=?,reviewed_by=?,reviewed_at=clock_timestamp(),"+
+    "review_note_code=? WHERE cell_id=? AND facility_id=? AND reading_id=?",to,assocId,a.actor(),note,a.cell(),a.facility(),id);
+   finish(a,r.commandId(),id,1);
+   Map<String,Object> payload=new LinkedHashMap<>();
+   payload.put("deviceId",String.valueOf(cur.get("device_id")));payload.put("status",to);payload.put("reason",reason);
+   if(release){
+    payload.put("associationId",String.valueOf(assocId));payload.put("patientRef",patient);
+    payload.put("observationCode",String.valueOf(cur.get("observation_code")));payload.put("unit",String.valueOf(cur.get("unit")));
+    payload.put("value",String.valueOf(cur.get("value_num")));payload.put("deviceTime",String.valueOf(cur.get("device_time")));
+   }
+   audit(a,r.commandId(),"READING",id,r.decision(),"QUARANTINED",to,release?"m36.reading.released":"m36.reading.rejected",payload);
+   return one(q,a.cell(),a.facility(),id);
+  });
+ }
+ // ---------- audit ----------
+ public List<Map<String,Object>> audit(OperationWorkflow.Actor a,UUID entityId,int limit){
+  int n=limit(limit);
+  return scoped(a,"m36:audit",()->rows("SELECT event_id,entity_type,entity_id,action,from_state,to_state,actor_id,occurred_at "+
+   "FROM synqoria_operations.m36_audit_events WHERE cell_id=? AND facility_id=? AND entity_id=? ORDER BY occurred_at DESC,event_id LIMIT ?",
+   a.cell(),a.facility(),entityId,n));
+ }
+}

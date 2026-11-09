@@ -70,12 +70,13 @@ public class PortalPlatform {
   @ExceptionHandler(Problem.class)
   ResponseEntity<Map<String,String>> problem(Problem x){
    HttpStatus status=switch(x.code()){
-    case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","independent_checker_required"->HttpStatus.FORBIDDEN;
+    case "identity_denied","grant_expired","patient_identity_unverified"->HttpStatus.UNAUTHORIZED;
+    case "permission_denied","grant_denied","independent_checker_required","consent_unverified","account_not_found",
+     "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","invalid_transition","account_not_active","duplicate_open_account",
+    case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","checkin_not_eligible","duplicate_open_account",
       "duplicate_release"->HttpStatus.CONFLICT;
-    case "db_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "db_role_denied","consent_unverified_unavailable","billing_unavailable","slots_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
    return ResponseEntity.status(status).header("Cache-Control","no-store").body(Map.of("error",x.code()));

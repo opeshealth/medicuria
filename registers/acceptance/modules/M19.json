@@ -112,18 +112,40 @@
       "type": "gate",
       "description": "PostgreSQL 18.6 migrations, restricted-role FORCE RLS, cross-cell and concurrency tests",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M19-GATE-DATABASE",
+          "commitSha": "b8e508d602a3af30b3d90a930a36186f68eee59e",
+          "command": "mvn -o verify (services/operations-core), migrations V001-V123 on a fresh database",
+          "result": "200 tests, 0 failures, including BillingPgTest 15 and BillingApiPgTest 1",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/290",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "database"
+      "gate": "database",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M19-GATE-WEB",
       "type": "gate",
       "description": "Working screens, actions, forms, navigation, responsive UI, EN/FR and accessibility",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M19-GATE-WEB",
+          "commitSha": "b8e508d602a3af30b3d90a930a36186f68eee59e",
+          "command": "node --test tests/m19_billing_frontend.test.mjs",
+          "result": "8 passed",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/290",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "web"
+      "gate": "web",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M19-GATE-NATIVE",
@@ -148,9 +170,20 @@
       "type": "gate",
       "description": "Idempotency, transactional outbox/inbox, rollback and fail-closed recovery",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M19-GATE-RELIABILITY",
+          "commitSha": "f1c7c0b0565cc22a1947b30476a732049489577a",
+          "command": "mvn verify (services/operations-core), database r4_m19",
+          "result": "233 tests, 0 failures, including relay 11 (4 concurrent workers, signed delivery), print 8, ledger adapter 3",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/309",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "reliability"
+      "gate": "reliability",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M19-GATE-INTEGRATION",
@@ -166,9 +199,20 @@
       "type": "gate",
       "description": "Applicable reports, printouts, signatures, templates and traceable output",
       "status": "unverified",
-      "evidence": [],
+      "evidence": [
+        {
+          "requirementId": "M19-GATE-REPORTS",
+          "commitSha": "45e25a440f135f0bea49da611ad615944d3c3cc2",
+          "command": "mvn verify (services/operations-core), database r5_m19",
+          "result": "241 tests, 0 failures, including BillingPrintRemainingPgTest 7",
+          "artifactUrl": "https://github.com/exerateanalytical/synqoria/pull/328",
+          "reviewer": "none: author-run, not independently reviewed",
+          "environment": "Author-run on Windows 11, JDK 25, local PostgreSQL 16.2 (NOT 18.6), synthetic data; reported by the authoring session; GitHub Actions on this head not yet green"
+        }
+      ],
       "source": "registers/production-completion-ownership-40-v1.json",
-      "gate": "reports"
+      "gate": "reports",
+      "evidenceNote": "Author-run engineering evidence only; status unchanged until an independent reviewer verifies it."
     },
     {
       "id": "M19-GATE-OPERATIONS",
@@ -577,12 +621,15 @@
     }
   ],
   "missingFullSpecExtraction": true,
-  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached.",
+  "notes": "Seeded canonical invariants/screens and common gates are NOT an exhaustive full architecture/UIUX requirement extraction. All unverified until real evidence is attached. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed. Update 2026-11-08 (Issue #335): author-run evidence claims attached to the exact tested commits. Built at the product owner's direction; the source for this module was unknown (Issue #71), so the independent Issue #71 review and authorization are still required before merge. Every requirement remains unverified; nothing is promoted and no clinical or production readiness is claimed.",
   "extractedSpecCrosswalk": {
     "specification": "registers/acceptance/specifications/M19.json",
     "extractedItems": 31,
     "sourceMappedItems": 31,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #290, #309, #328 integrated. Dark by default: /api/v1/operations/M19, /api/m19/proxy and the outbox relay worker answer 503 module_not_authorized unless SYNQORIA_M19_ENABLED=true and SYNQORIA_M19_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+  ]
 }

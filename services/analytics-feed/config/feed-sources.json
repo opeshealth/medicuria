@@ -16,6 +16,12 @@
   {"key": "m02.schedule", "table": "synqoria_schedule.outbox", "eventId": "id", "eventType": "event_type", "occurredAt": "created_at"}
  ],
  "excluded": {
+  "synqoria_insurance.outbox": "M20 is a dark gated build (Issue #71): no analytics feed is authorized for these events until enablement review decides one",
+  "synqoria_operations.blood_outbox": "M15 is a dark gated build (Issue #71): no analytics feed is authorized for these events until enablement review decides one",
+  "synqoria_operations.m14_outbox": "M14 is a dark gated build (Issue #71): no analytics feed is authorized for these events until enablement review decides one",
+  "synqoria_operations.m19_outbox": "M19 is a dark gated build (Issue #71): no analytics feed is authorized for these events until enablement review decides one",
+  "synqoria_operations.m36_outbox": "M36 is a dark gated build (Issue #71): no analytics feed is authorized for these events until enablement review decides one",
+  "synqoria_specialty.outbox": "M17 is a dark gated build (Issue #71): no analytics feed is authorized for these events until enablement review decides one",
   "synqoria_pharmacy.outbox": "M13 is a dark gated build (Issue #71): no analytics feed is authorized for pharmacy events until enablement review decides one",
   "synqoria_analytics.outbox": "M28 itself; feeding it back would loop",
   "synqoria_audit.outbox": "M34 events are evidence bookkeeping, not an operational measure",

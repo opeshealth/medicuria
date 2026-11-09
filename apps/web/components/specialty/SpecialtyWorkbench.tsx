@@ -1,0 +1,270 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import Link from "next/link";
+import {api,uuid,code,type Row,type Detail,type History,type Config} from "../../lib/specialty/client";
+import {PACKAGES,STATUSES} from "../../lib/specialty/proxy-policy";
+import styles from "../../app/workforce/specialties/specialties.module.css";
+export type Screen="M17-S01"|"M17-S02"|"M17-S03"|"M17-S04";
+type Locale="en"|"fr";
+const screens:{id:Screen;en:string;fr:string}[]=[
+ {id:"M17-S01",en:"Specialty service worklist",fr:"Liste de travail des spécialités"},
+ {id:"M17-S02",en:"Specialty episode enrolment",fr:"Inscription à un épisode de spécialité"},
+ {id:"M17-S03",en:"Specialty longitudinal overview",fr:"Vue longitudinale de la spécialité"},
+ {id:"M17-S04",en:"Specialty outcome and closure",fr:"Résultat et clôture de l'épisode"}
+];
+const dictionary={
+ en:{language:"Language",refresh:"Refresh",work:"Specialty episodes",select:"Open",status:"Status",pkg:"Package",
+  patient:"Verified patient UUID",pathway:"Approved pathway",clinician:"Responsible clinician UUID",start:"Episode start date",
+  referral:"Referral UUID (optional)",team:"Team note (optional)",enrol:"Enrol patient",all:"All",dueOnly:"Follow-up due only",
+  empty:"No specialty episodes found.",noConfig:"No specialty package is activated for this facility. Packages, pathways and closure reasons must be configured and independently approved before enrolment.",
+  invalid:"Check the highlighted values: UUIDs, upper-case codes and required fields.",denied:"Action denied: ",success:"Server accepted the action.",
+  signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Specialty service unavailable.",
+  loading:"Loading",noSelection:"Open an episode first.",kind:"Assessment kind code",content:"Clinician-authored assessment text",
+  record:"Record assessment",supersedes:"Corrects assessment",none:"None",startTreatment:"Start treatment and follow-up",
+  followups:"Follow-ups",due:"Due date",purpose:"Purpose code",schedule:"Schedule follow-up",completed:"Mark completed",missed:"Mark missed",
+  links:"Shared orders and results (owned by other modules)",linkKind:"Link kind",ownerModule:"Owning module (e.g. M09)",extRef:"Reference UUID",link:"Record link",
+  assessments:"Assessments",history:"Transition history",version:"Version",from:"From",to:"To",reason:"Reason",
+  closeTitle:"Close episode",closureReason:"Configured closure reason",outcomeText:"Outcome summary (clinician-authored)",
+  transfer:"Transfer facility UUID (optional)",close:"Close episode",cancel:"Cancel enrolment (before assessment only)",
+  confirmClose:"Close this episode? Closure is final and cannot be reopened.",confirmCancel:"Cancel this enrolment? This is final.",
+  config:"Configuration (maker-checker)",proposePkg:"Propose package activation",protocol:"Approved protocol reference",
+  approve:"Approve",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
+  labelEn:"Label (English)",labelFr:"Label (French)",addReason:"Add closure reason",reasonCode:"Reason code",
+  notice:"No clinical protocol, score or threshold is built in. Packages, pathways and closure reasons are configured data approved by a second person. Orders and results stay with their owning modules.",
+  unverified:"Patient identity could not be verified by the identity service.",
+  footer:"Not clinically accepted. Specialty protocols require independent clinical sign-off."},
+ fr:{language:"Langue",refresh:"Actualiser",work:"Épisodes de spécialité",select:"Ouvrir",status:"État",pkg:"Programme",
+  patient:"UUID du patient vérifié",pathway:"Parcours approuvé",clinician:"UUID du clinicien responsable",start:"Date de début",
+  referral:"UUID de référence (facultatif)",team:"Note d'équipe (facultatif)",enrol:"Inscrire le patient",all:"Tous",dueOnly:"Suivi échu seulement",
+  empty:"Aucun épisode de spécialité.",noConfig:"Aucun programme de spécialité n'est activé pour cet établissement. Programmes, parcours et motifs de clôture doivent être configurés et approuvés par une seconde personne avant l'inscription.",
+  invalid:"Vérifiez les valeurs : UUID, codes en majuscules et champs obligatoires.",denied:"Action refusée : ",success:"Action acceptée par le serveur.",
+  signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de spécialité indisponible.",
+  loading:"Chargement",noSelection:"Ouvrez d'abord un épisode.",kind:"Code du type d'évaluation",content:"Texte d'évaluation rédigé par le clinicien",
+  record:"Enregistrer l'évaluation",supersedes:"Corrige l'évaluation",none:"Aucune",startTreatment:"Démarrer le traitement et le suivi",
+  followups:"Suivis",due:"Date d'échéance",purpose:"Code d'objet",schedule:"Planifier le suivi",completed:"Marquer réalisé",missed:"Marquer manqué",
+  links:"Demandes et résultats partagés (propriété d'autres modules)",linkKind:"Type de lien",ownerModule:"Module propriétaire (ex. M09)",extRef:"UUID de référence",link:"Enregistrer le lien",
+  assessments:"Évaluations",history:"Historique des transitions",version:"Version",from:"De",to:"Vers",reason:"Motif",
+  closeTitle:"Clôturer l'épisode",closureReason:"Motif de clôture configuré",outcomeText:"Résumé du résultat (rédigé par le clinicien)",
+  transfer:"UUID de l'établissement de transfert (facultatif)",close:"Clôturer l'épisode",cancel:"Annuler l'inscription (avant évaluation seulement)",
+  confirmClose:"Clôturer cet épisode ? La clôture est définitive.",confirmCancel:"Annuler cette inscription ? C'est définitif.",
+  config:"Configuration (double validation)",proposePkg:"Proposer l'activation d'un programme",protocol:"Référence du protocole approuvé",
+  approve:"Approuver",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
+  labelEn:"Libellé (anglais)",labelFr:"Libellé (français)",addReason:"Ajouter un motif de clôture",reasonCode:"Code du motif",
+  notice:"Aucun protocole, score ou seuil clinique n'est intégré. Programmes, parcours et motifs sont des données configurées approuvées par une seconde personne. Les demandes et résultats restent chez leurs modules propriétaires.",
+  unverified:"L'identité du patient n'a pas pu être vérifiée par le service d'identité.",
+  footer:"Non accepté cliniquement. Les protocoles de spécialité exigent une validation clinique indépendante."}
+} as const;
+function Field({label,value,onChange,type}:{label:string;value:string;onChange:(v:string)=>void;type?:string}){
+ return <label className={styles.field}>{label}<input value={value} type={type??"text"} spellCheck={false}
+  autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+export function SpecialtyWorkbench({screen}:{screen:Screen}){
+ const [lang,setLang]=useState<Locale>("en");const t=dictionary[lang];
+ const [rows,setRows]=useState<Row[]>([]);
+ const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const [filter,setFilter]=useState(""),[pkgFilter,setPkgFilter]=useState(""),[dueOnly,setDueOnly]=useState(false);
+ const [selected,setSelected]=useState<string>("");
+ const [detail,setDetail]=useState<Detail|null>(null),[hist,setHist]=useState<History[]>([]);
+ const [cfg,setCfg]=useState<Config|null>(null);
+ const [f,setF]=useState<Record<string,string>>({packageCode:"",pathwayId:"",kind:"",content:"",supersedes:"",due:"",purpose:"",
+  linkKind:"ORDER",owner:"",ext:"",reasonCode:"",outcome:"",transfer:"",patient:"",clinician:"",start:"",referral:"",team:"",
+  protocol:"",pathCode:"",pathVersion:"1",labelEn:"",labelFr:"",newReason:"",reasonEn:"",reasonFr:""});
+ const set=(k:string)=>(v:string)=>setF(s=>({...s,[k]:v}));
+ const current=screens.find(x=>x.id===screen)!;
+ const fail=useCallback((status:number,error:string)=>{
+  setNotice(error);setState(status===401?"signin":status===403?"forbidden":"error");
+ },[]);
+ const refresh=useCallback(async()=>{
+  const query:Record<string,string|number>={limit:100};
+  if(filter)query.status=filter;if(pkgFilter)query.package=pkgFilter;if(dueOnly)query.followupDue="true";
+  const [list,conf]=await Promise.all([api<Row[]>("GET","list",{query}),api<Config>("GET","config")]);
+  if(list.ok&&conf.ok){setRows(list.data);setCfg(conf.data);setState("ready");}
+  else if(!list.ok)fail(list.status,list.error);
+  else if(!conf.ok){setRows(list.ok?list.data:[]);setCfg(null);fail(conf.status,conf.error);}
+ },[filter,pkgFilter,dueOnly,fail]);
+ useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{
+  const q=new URLSearchParams(window.location.search).get("episode");
+  if(q&&uuid.test(q))setSelected(q);
+ },[]);
+ const loadDetail=useCallback(async(id:string)=>{
+  const [d,h]=await Promise.all([api<Detail>("GET","detail/"+id),api<History[]>("GET","history/"+id,{query:{limit:100}})]);
+  if(d.ok&&h.ok){setDetail(d.data);setHist(h.data);}
+  else{setDetail(null);setHist([]);setNotice(t.denied+(!d.ok?d.error:!h.ok?h.error:""));}
+ },[t.denied]);
+ useEffect(()=>{if(selected)void loadDetail(selected);else{setDetail(null);setHist([]);}},[selected,loadDetail]);
+ const run=async(route:string,body:object,after?:()=>void)=>{
+  if(busy)return;
+  setBusy(true);setNotice("");
+  try{
+   const r=await api<{id?:string;status?:string}>("POST",route,{body});
+   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:t.denied+r.error.replaceAll("_"," "));return;}
+   await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();
+  }finally{setBusy(false);}
+ };
+ const need=()=>{if(!detail){setNotice(t.noSelection);return false;}return true;};
+ const enrol=()=>{
+  if(!uuid.test(f.patient)||!uuid.test(f.pathwayId)||!uuid.test(f.clinician)||!f.start||!PACKAGES.includes(f.packageCode)||
+    (f.referral&&!uuid.test(f.referral))){setNotice(t.invalid);return;}
+  void run("enrol",{patientRef:f.patient,packageCode:f.packageCode,pathwayId:f.pathwayId,referralRef:f.referral||null,
+   responsibleClinician:f.clinician,teamNote:f.team||null,episodeStart:f.start});
+ };
+ const assess=()=>{
+  if(!need()||!detail)return;
+  if(!code.test(f.kind)||f.content.trim().length<1||(f.supersedes&&!uuid.test(f.supersedes))){setNotice(t.invalid);return;}
+  void run("assess/"+detail.id,{kindCode:f.kind,content:{text:f.content.trim()},supersedesId:f.supersedes||null});
+ };
+ const startTreatment=()=>{if(need()&&detail)void run("start/"+detail.id,{expectedVersion:detail.version});};
+ const schedule=()=>{
+  if(!need()||!detail)return;
+  if(!f.due||!code.test(f.purpose)){setNotice(t.invalid);return;}
+  void run("followup/"+detail.id,{dueOn:f.due,purposeCode:f.purpose});
+ };
+ const link=()=>{
+  if(!need()||!detail)return;
+  if(!uuid.test(f.ext)||!/^M[0-9]{2}$/.test(f.owner)||f.owner==="M17"){setNotice(t.invalid);return;}
+  void run("link/"+detail.id,{linkKind:f.linkKind,ownerModule:f.owner,externalRef:f.ext});
+ };
+ const close=()=>{
+  if(!need()||!detail)return;
+  if(!code.test(f.reasonCode)||f.outcome.trim().length<1||(f.transfer&&!uuid.test(f.transfer))){setNotice(t.invalid);return;}
+  if(!window.confirm(t.confirmClose))return;
+  void run("close/"+detail.id,{expectedVersion:detail.version,closureReasonCode:f.reasonCode,
+   transferFacility:f.transfer||null,outcome:{text:f.outcome.trim()}});
+ };
+ const cancel=()=>{
+  if(!need()||!detail)return;
+  if(!code.test(f.reasonCode)){setNotice(t.invalid);return;}
+  if(!window.confirm(t.confirmCancel))return;
+  void run("cancel/"+detail.id,{expectedVersion:detail.version,reasonCode:f.reasonCode});
+ };
+ const approvedPaths=(cfg?.pathways??[]).filter(p=>p.status==="APPROVED"&&p.package_code===f.packageCode);
+ const activePkgs=(cfg?.packages??[]).filter(p=>p.status==="ACTIVE");
+ const parsedOutcome=(s:string|null)=>{try{const x=s?JSON.parse(s):null;return x&&typeof x.text==="string"?x.text:s??"—";}catch{return s??"—";}};
+ const selector=<label className={styles.field}>{t.select}
+  <select value={selected} onChange={e=>setSelected(e.target.value)}>
+   <option value="">—</option>
+   {rows.map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {r.package_code} · {r.status}</option>)}
+  </select></label>;
+ return <section className={styles.root}>
+  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M17 · {screen}</p><h1>{current[lang]}</h1></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
+    <option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={styles.warning} role="note">{t.notice}</p>
+  <nav className={styles.nav} aria-label="Specialty workstations">{screens.map(s=>
+   <Link key={s.id} href={"/workforce/specialties/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  {state==="loading"&&<p role="status">{t.loading}…</p>}
+  {state==="signin"&&<p role="alert">{t.signin}</p>}
+  {state==="forbidden"&&<p role="alert">{t.forbidden}</p>}
+  {state==="error"&&<p role="alert">{t.unavailable} ({notice})</p>}
+  {state==="ready"&&screen==="M17-S01"&&<div className={styles.panel}>
+   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
+   <div className={styles.grid}>
+    <label className={styles.field}>{t.status}<select value={filter} onChange={e=>setFilter(e.target.value)}>
+     <option value="">{t.all}</option>{STATUSES.map(x=><option key={x}>{x}</option>)}</select></label>
+    <label className={styles.field}>{t.pkg}<select value={pkgFilter} onChange={e=>setPkgFilter(e.target.value)}>
+     <option value="">{t.all}</option>{PACKAGES.map(x=><option key={x}>{x}</option>)}</select></label>
+   </div>
+   <label><input type="checkbox" checked={dueOnly} onChange={e=>setDueOnly(e.target.checked)}/> {t.dueOnly}</label>
+   {!rows.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}>
+    <thead><tr><th>{t.select}</th><th>{t.pkg}</th><th>{t.status}</th><th>{t.patient}</th><th>{t.followups}</th></tr></thead>
+    <tbody>{rows.map(r=><tr key={r.id}>
+     <td><Link href={"/workforce/specialties/M17-S03?episode="+r.id} onClick={()=>setSelected(r.id)}>{r.id.slice(0,8)}</Link></td>
+     <td>{r.package_code}</td><td>{r.status}</td><td><code>{r.patient_ref.slice(0,12)}…</code></td>
+     <td>{r.next_followup_due??"—"}{r.followups_due>0?" ("+r.followups_due+")":""}</td></tr>)}</tbody></table></div>}
+  </div>}
+  {state==="ready"&&screen==="M17-S02"&&<div className={styles.panel}>
+   <h2>{t.enrol}</h2>
+   {!activePkgs.length&&<p role="status" className={styles.muted}>{t.noConfig}</p>}
+   <form onSubmit={e=>{e.preventDefault();enrol();}}><div className={styles.grid}>
+    <label className={styles.field}>{t.pkg}<select value={f.packageCode} onChange={e=>setF(s=>({...s,packageCode:e.target.value,pathwayId:""}))}>
+     <option value="">—</option>{activePkgs.map(p=><option key={p.id}>{p.package_code}</option>)}</select></label>
+    <label className={styles.field}>{t.pathway}<select value={f.pathwayId} onChange={e=>set("pathwayId")(e.target.value)}>
+     <option value="">—</option>{approvedPaths.map(p=><option key={p.id} value={p.id}>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</option>)}</select></label>
+    <Field label={t.patient} value={f.patient} onChange={set("patient")}/>
+    <Field label={t.clinician} value={f.clinician} onChange={set("clinician")}/>
+    <Field label={t.start} type="date" value={f.start} onChange={set("start")}/>
+    <Field label={t.referral} value={f.referral} onChange={set("referral")}/>
+    <Field label={t.team} value={f.team} onChange={set("team")}/>
+   </div><button type="submit" disabled={busy}>{t.enrol}</button></form>
+   <h2>{t.config}</h2>
+   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pkg}</th><th>{t.protocol}</th><th>{t.status}</th><th/></tr></thead>
+    <tbody>{(cfg?.packages??[]).map(p=><tr key={p.id}><td>{p.package_code}</td><td>{p.protocol_ref}</td><td>{p.status}</td><td>
+     {p.status!=="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-package/"+p.id+"/approve",{expectedVersion:p.version})}>{t.approve}</button>}
+     {p.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.suspend+"?"))void run("cfg-package/"+p.id+"/suspend",{expectedVersion:p.version});}}>{t.suspend}</button>}
+    </td></tr>)}</tbody></table></div>
+   <form onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.packageCode)||f.protocol.trim().length<3){setNotice(t.invalid);return;}void run("cfg-package",{packageCode:f.packageCode,protocolRef:f.protocol.trim()});}}>
+    <Field label={t.protocol} value={f.protocol} onChange={set("protocol")}/>
+    <button type="submit" disabled={busy}>{t.proposePkg}</button></form>
+   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.pathway}</th><th>{t.pkg}</th><th>{t.status}</th><th/></tr></thead>
+    <tbody>{(cfg?.pathways??[]).map(p=><tr key={p.id}><td>{p.pathway_code} v{p.pathway_version}</td><td>{p.package_code}</td><td>{p.status}</td><td>
+     {p.status==="PROPOSED"&&<button type="button" disabled={busy} onClick={()=>void run("cfg-pathway/"+p.id+"/approve",{expectedVersion:p.version})}>{t.approve}</button>}
+     {p.status==="APPROVED"&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(t.retire+"?"))void run("cfg-pathway/"+p.id+"/retire",{expectedVersion:p.version});}}>{t.retire}</button>}
+    </td></tr>)}</tbody></table></div>
+   <form onSubmit={e=>{e.preventDefault();if(!PACKAGES.includes(f.packageCode)||!code.test(f.pathCode)||f.labelEn.trim().length<3||f.labelFr.trim().length<3||f.protocol.trim().length<3||!(Number(f.pathVersion)>=1)){setNotice(t.invalid);return;}
+    void run("cfg-pathway",{packageCode:f.packageCode,pathwayCode:f.pathCode,pathwayVersion:Number(f.pathVersion),labelEn:f.labelEn.trim(),labelFr:f.labelFr.trim(),protocolRef:f.protocol.trim()});}}>
+    <div className={styles.grid}><Field label={t.pathCode} value={f.pathCode} onChange={set("pathCode")}/>
+     <Field label={t.pathVersion} type="number" value={f.pathVersion} onChange={set("pathVersion")}/>
+     <Field label={t.labelEn} value={f.labelEn} onChange={set("labelEn")}/><Field label={t.labelFr} value={f.labelFr} onChange={set("labelFr")}/></div>
+    <button type="submit" disabled={busy}>{t.proposePath}</button></form>
+   <form onSubmit={e=>{e.preventDefault();if(!code.test(f.newReason)||f.reasonEn.trim().length<3||f.reasonFr.trim().length<3){setNotice(t.invalid);return;}
+    void run("cfg-reason",{code:f.newReason,labelEn:f.reasonEn.trim(),labelFr:f.reasonFr.trim()});}}>
+    <div className={styles.grid}><Field label={t.reasonCode} value={f.newReason} onChange={set("newReason")}/>
+     <Field label={t.labelEn} value={f.reasonEn} onChange={set("reasonEn")}/><Field label={t.labelFr} value={f.reasonFr} onChange={set("reasonFr")}/></div>
+    <button type="submit" disabled={busy}>{t.addReason}</button></form>
+  </div>}
+  {state==="ready"&&(screen==="M17-S03"||screen==="M17-S04")&&<div className={styles.panel}>
+   {selector}
+   {!selected&&<p role="status">{t.noSelection}</p>}
+   {detail&&<dl><div><dt>{t.pkg}</dt><dd>{detail.package_code}</dd></div><div><dt>{t.status}</dt><dd>{detail.status}</dd></div>
+    <div><dt>{t.version}</dt><dd>{detail.version}</dd></div><div><dt>{t.patient}</dt><dd><code>{detail.patient_ref}</code></dd></div>
+    {detail.closure_reason_code&&<div><dt>{t.reason}</dt><dd>{detail.closure_reason_code}</dd></div>}
+    {detail.outcome&&<div><dt>{t.outcomeText}</dt><dd>{parsedOutcome(detail.outcome)}</dd></div>}</dl>}
+   {detail&&screen==="M17-S03"&&<>
+    <h2>{t.assessments} ({detail.assessments.length})</h2>
+    <ul>{detail.assessments.map(a=><li key={a.id}>{a.kind_code} · {new Date(a.recorded_at).toLocaleString(lang)} · {parsedOutcome(a.content)}{a.supersedes_id?" ↺ "+a.supersedes_id.slice(0,8):""}</li>)}</ul>
+    {["REGISTERED","ASSESSED","TREATMENT_FOLLOWUP"].includes(detail.status)&&<form onSubmit={e=>{e.preventDefault();assess();}}>
+     <div className={styles.grid}><Field label={t.kind} value={f.kind} onChange={set("kind")}/>
+      <label className={styles.field}>{t.supersedes}<select value={f.supersedes} onChange={e=>set("supersedes")(e.target.value)}>
+       <option value="">{t.none}</option>{detail.assessments.map(a=><option key={a.id} value={a.id}>{a.id.slice(0,8)} · {a.kind_code}</option>)}</select></label>
+      <label className={styles.field}>{t.content}<textarea rows={4} value={f.content} onChange={e=>set("content")(e.target.value)}/></label></div>
+     <button type="submit" disabled={busy}>{t.record}</button></form>}
+    {detail.status==="ASSESSED"&&<div className={styles.actions}><button type="button" disabled={busy} onClick={startTreatment}>{t.startTreatment}</button></div>}
+    <h2>{t.followups}</h2>
+    <ul>{detail.followups.map(x=><li key={x.id}>{x.due_on} · {x.purpose_code} · {x.status}{x.status==="SCHEDULED"&&<>{" "}
+     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"COMPLETED"})}>{t.completed}</button>{" "}
+     <button type="button" disabled={busy} onClick={()=>void run("resolve/"+x.id,{result:"MISSED"})}>{t.missed}</button></>}</li>)}</ul>
+    {detail.status==="TREATMENT_FOLLOWUP"&&<form onSubmit={e=>{e.preventDefault();schedule();}}>
+     <div className={styles.grid}><Field label={t.due} type="date" value={f.due} onChange={set("due")}/><Field label={t.purpose} value={f.purpose} onChange={set("purpose")}/></div>
+     <button type="submit" disabled={busy}>{t.schedule}</button></form>}
+    <h2>{t.links}</h2>
+    <ul>{detail.orderLinks.map(o=><li key={o.id}>{o.link_kind} · {o.owner_module} · <code>{o.external_ref}</code></li>)}</ul>
+    {!["CLOSED","CANCELLED"].includes(detail.status)&&<form onSubmit={e=>{e.preventDefault();link();}}>
+     <div className={styles.grid}>
+      <label className={styles.field}>{t.linkKind}<select value={f.linkKind} onChange={e=>set("linkKind")(e.target.value)}>
+       <option>ORDER</option><option>RESULT</option><option>REFERRAL</option></select></label>
+      <Field label={t.ownerModule} value={f.owner} onChange={set("owner")}/><Field label={t.extRef} value={f.ext} onChange={set("ext")}/></div>
+     <button type="submit" disabled={busy}>{t.link}</button></form>}
+    <h2>{t.history}</h2>
+    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.from}</th><th>{t.to}</th><th>{t.version}</th><th>{t.reason}</th></tr></thead>
+     <tbody>{hist.map(h=><tr key={h.version}><td>{h.from_status}</td><td>{h.to_status}</td><td>{h.version}</td><td>{h.reason_code??"—"}</td></tr>)}</tbody></table></div>
+   </>}
+   {detail&&screen==="M17-S04"&&<>
+    <h2>{t.closeTitle}</h2>
+    {["TREATMENT_FOLLOWUP","REGISTERED"].includes(detail.status)?<form onSubmit={e=>{e.preventDefault();close();}}>
+     <div className={styles.grid}>
+      <label className={styles.field}>{t.closureReason}<select value={f.reasonCode} onChange={e=>set("reasonCode")(e.target.value)}>
+       <option value="">—</option>{(cfg?.closureReasons??[]).filter(r=>r.active).map(r=><option key={r.code} value={r.code}>{lang==="fr"?r.label_fr:r.label_en}</option>)}</select></label>
+      <Field label={t.transfer} value={f.transfer} onChange={set("transfer")}/>
+      <label className={styles.field}>{t.outcomeText}<textarea rows={4} value={f.outcome} onChange={e=>set("outcome")(e.target.value)}/></label></div>
+     <div className={styles.actions}>
+      {detail.status==="TREATMENT_FOLLOWUP"&&<button type="submit" disabled={busy}>{t.close}</button>}
+      {detail.status==="REGISTERED"&&<button type="button" disabled={busy} onClick={cancel}>{t.cancel}</button>}</div>
+    </form>:<p role="status">{detail.status}</p>}
+   </>}
+  </div>}
+  {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
+  <p className={styles.footer}>{t.footer}</p>
+ </section>;
+}

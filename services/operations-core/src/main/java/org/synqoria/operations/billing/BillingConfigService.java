@@ -1,0 +1,159 @@
+package org.synqoria.operations.billing;
+
+import java.util.*;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.stereotype.Service;
+import org.synqoria.operations.domain.OperationWorkflow;
+import org.synqoria.operations.billing.BillingCore.Cmd;
+
+/**
+ * M19 facility configuration with independent maker-checker: DRAFT (maker, m19:config) -> ACTIVE (a DIFFERENT actor with
+ * m19:config_approve) -> RETIRED. Nothing is seeded: currencies, chart of accounts, posting accounts, tax rates, charge
+ * codes, tariff prices and tender types are facility data and every billing workflow fails closed until they are ACTIVE.
+ */
+@Service
+public class BillingConfigService {
+ record Kind(String table,String keyCol,boolean uuidKey){}
+ static final Map<String,Kind> KINDS=Map.of(
+  "currencies",new Kind("m19_currencies","code",false),
+  "ledger-accounts",new Kind("m19_ledger_accounts","code",false),
+  "system-accounts",new Kind("m19_system_accounts","role",false),
+  "tax-rates",new Kind("m19_tax_rates","code",false),
+  "charge-codes",new Kind("m19_charge_codes","code",false),
+  "tariff-prices",new Kind("m19_tariff_prices","price_id",true),
+  "tender-types",new Kind("m19_tender_types","code",false));
+ private final BillingCore core;
+ public BillingConfigService(BillingCore core){this.core=core;}
+
+ private static Kind kind(String k){
+  Kind r=KINDS.get(k);if(r==null)throw BillingException.notFound("unknown_config_kind");return r;
+ }
+ private boolean active(OperationWorkflow.Actor a,String table,String keyCol,Object key){
+  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM synqoria_operations."+table+
+   " WHERE cell_id=? AND facility_id=? AND "+keyCol+"=? AND status='ACTIVE')",Boolean.class,a.cell(),a.facility(),key));
+ }
+ private void requireActive(OperationWorkflow.Actor a,String table,String keyCol,Object key,String err){
+  if(!active(a,table,keyCol,key))throw BillingException.notConfigured(err);
+ }
+
+ /** Create a DRAFT configuration entry. */
+ public Map<String,Object> create(Cmd c,String kindName,Map<String,Object> raw){
+  Kind k=kind(kindName);
+  OperationWorkflow.Actor a=c.actor();a.require("m19:config");
+  Body b=switch(kindName){
+   case "currencies"->Body.of(raw,"code","minorDigits");
+   case "ledger-accounts"->Body.of(raw,"code","name","accountType","normalSide");
+   case "system-accounts"->Body.of(raw,"role","accountCode");
+   case "tax-rates"->Body.of(raw,"code","rateBp","basisRef");
+   case "charge-codes"->Body.of(raw,"code","description","currency","taxCode","revenueAccountCode","codeSystem");
+   case "tariff-prices"->Body.of(raw,"chargeCode","currency","unitPriceMinor","effectiveFrom","effectiveUntil","basisRef");
+   default->Body.of(raw,"code","kind","requiresGateway","ledgerAccountCode");
+  };
+  String req=BillingCore.fingerprint("config.create:"+kindName,"body",new TreeMap<>(raw));
+  return core.command(c,req,()->{
+   Object key;
+   switch(kindName){
+    case "currencies"->{
+     key=b.currency("code");
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_currencies(cell_id,facility_id,code,minor_digits,created_by) VALUES(?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.integer("minorDigits",0,4),a.actor());
+    }
+    case "ledger-accounts"->{
+     key=b.code("code");
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_ledger_accounts(cell_id,facility_id,code,name,account_type,normal_side,created_by) VALUES(?,?,?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.text("name",160),b.text("accountType",10),b.text("normalSide",6),a.actor());
+    }
+    case "system-accounts"->{
+     key=b.text("role",32);
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_system_accounts(cell_id,facility_id,role,account_code,created_by) VALUES(?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.code("accountCode"),a.actor());
+    }
+    case "tax-rates"->{
+     key=b.code("code");
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_tax_rates(cell_id,facility_id,code,rate_bp,basis_ref,created_by) VALUES(?,?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.integer("rateBp",0,100000),b.text("basisRef",160),a.actor());
+    }
+    case "charge-codes"->{
+     key=b.code("code");
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_charge_codes(cell_id,facility_id,code,description,currency,tax_code,revenue_account_code,created_by,code_system) VALUES(?,?,?,?,?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.text("description",240),b.currency("currency"),b.optCode("taxCode"),b.code("revenueAccountCode"),a.actor(),b.optText("codeSystem",60));
+    }
+    case "tariff-prices"->{
+     UUID id=UUID.randomUUID();key=id;
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_tariff_prices(cell_id,facility_id,price_id,charge_code,currency,unit_price_minor,effective_from,effective_until,basis_ref,created_by) "+
+      "VALUES(?,?,?,?,?,?,?,?,?,?)",a.cell(),a.facility(),id,b.code("chargeCode"),b.currency("currency"),b.minor("unitPriceMinor"),
+      java.sql.Timestamp.from(b.instant("effectiveFrom")),b.optInstant("effectiveUntil")==null?null:java.sql.Timestamp.from(b.optInstant("effectiveUntil")),
+      b.text("basisRef",160),a.actor());
+    }
+    default->{
+     key=b.code("code");
+     core.jdbc.update("INSERT INTO synqoria_operations.m19_tender_types(cell_id,facility_id,code,kind,requires_gateway,ledger_account_code,created_by) VALUES(?,?,?,?,?,?,?)",
+      a.cell(),a.facility(),key,b.text("kind",16),b.optBool("requiresGateway",false),b.code("ledgerAccountCode"),a.actor());
+    }
+   }
+   UUID entity=key instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
+   core.event(c,"CONFIG_"+k.table(),entity,"CREATED",null,"DRAFT",null,Map.of("kind",kindName,"key",String.valueOf(key)));
+   return Map.of("kind",kindName,"key",String.valueOf(key),"status","DRAFT");
+  });
+ }
+
+ /** Activate (independent checker) after verifying the entry's dependencies are themselves ACTIVE. */
+ public Map<String,Object> approve(Cmd c,String kindName,String key){
+  Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
+  return core.command(c,BillingCore.fingerprint("config.approve:"+kindName,"key",key),()->{
+   Object keyVal=k.uuidKey()?uuid(key):key;
+   Map<String,Object> row=load(a,k,keyVal);
+   if(!"DRAFT".equals(row.get("status")))throw BillingException.conflict("invalid_state");
+   if(a.actor().equals(row.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   switch(kindName){
+    case "ledger-accounts","currencies","tax-rates"->{}
+    case "system-accounts"->requireActive(a,"m19_ledger_accounts","code",row.get("account_code"),"ledger_account_not_active");
+    case "charge-codes"->{
+     requireActive(a,"m19_currencies","code",row.get("currency"),"currency_not_active");
+     requireActive(a,"m19_ledger_accounts","code",row.get("revenue_account_code"),"ledger_account_not_active");
+     if(row.get("tax_code")!=null)requireActive(a,"m19_tax_rates","code",row.get("tax_code"),"tax_rate_not_active");
+    }
+    case "tariff-prices"->{
+     requireActive(a,"m19_charge_codes","code",row.get("charge_code"),"charge_code_not_active");
+     requireActive(a,"m19_currencies","code",row.get("currency"),"currency_not_active");
+    }
+    default->requireActive(a,"m19_ledger_accounts","code",row.get("ledger_account_code"),"ledger_account_not_active");
+   }
+   core.jdbc.update("UPDATE synqoria_operations."+k.table()+" SET status='ACTIVE',approved_by=?,approved_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status='DRAFT'",
+    a.actor(),a.cell(),a.facility(),keyVal);
+   UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
+   core.event(c,"CONFIG_"+k.table(),entity,"APPROVED","DRAFT","ACTIVE",null,Map.of("kind",kindName,"key",key));
+   return Map.of("kind",kindName,"key",key,"status","ACTIVE");
+  });
+ }
+
+ public Map<String,Object> retire(Cmd c,String kindName,String key){
+  Kind k=kind(kindName);OperationWorkflow.Actor a=c.actor();a.require("m19:config_approve");
+  return core.command(c,BillingCore.fingerprint("config.retire:"+kindName,"key",key),()->{
+   Object keyVal=k.uuidKey()?uuid(key):key;
+   Map<String,Object> row=load(a,k,keyVal);
+   if(!"ACTIVE".equals(row.get("status")))throw BillingException.conflict("invalid_state");
+   core.jdbc.update("UPDATE synqoria_operations."+k.table()+" SET status='RETIRED',retired_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? AND status='ACTIVE'",
+    a.cell(),a.facility(),keyVal);
+   UUID entity=keyVal instanceof UUID u?u:UUID.nameUUIDFromBytes((kindName+"|"+key).getBytes());
+   core.event(c,"CONFIG_"+k.table(),entity,"RETIRED","ACTIVE","RETIRED",null,Map.of("kind",kindName,"key",key));
+   return Map.of("kind",kindName,"key",key,"status","RETIRED");
+  });
+ }
+
+ public List<Map<String,Object>> list(OperationWorkflow.Actor a,String kindName){
+  Kind k=kind(kindName);a.require("m19:read");
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT * FROM synqoria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? ORDER BY "+k.keyCol()+" LIMIT 500",
+   a.cell(),a.facility()).stream().map(BillingConfigService::clean).toList());
+ }
+ static Map<String,Object> clean(Map<String,Object> row){
+  Map<String,Object> m=new LinkedHashMap<>(row);m.remove("cell_id");m.remove("facility_id");return m;
+ }
+ private Map<String,Object> load(OperationWorkflow.Actor a,Kind k,Object key){
+  try{return core.jdbc.queryForMap("SELECT * FROM synqoria_operations."+k.table()+" WHERE cell_id=? AND facility_id=? AND "+k.keyCol()+"=? FOR UPDATE",a.cell(),a.facility(),key);}
+  catch(EmptyResultDataAccessException e){throw BillingException.notFound("not_found");}
+ }
+ private static UUID uuid(String s){
+  try{return UUID.fromString(s);}catch(IllegalArgumentException e){throw BillingException.bad("invalid_key");}
+ }
+}
