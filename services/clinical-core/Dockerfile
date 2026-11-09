@@ -1,5 +1,4 @@
-# clinical-core has no production composition root yet. This image is built with the TEST-ONLY synthetic profile from PR #346
-# and is valid for the deploy/synthetic stack only; replace it when the production root lands.
+# Built with the TEST-ONLY synthetic profile (PR #346) and valid for the deploy/synthetic stack only. Production runs org.synqoria.production.ProductionCompositionRoot, which this image does not start.
 FROM maven:3.9.16-eclipse-temurin-25-noble@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /src
 COPY pom.xml ./
