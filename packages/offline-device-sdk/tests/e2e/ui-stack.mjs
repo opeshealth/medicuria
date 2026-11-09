@@ -20,7 +20,7 @@ const ALL = ["m38:device_manage", "m38:sync_submit", "m38:sync_read", "m38:contr
 const tok = (who, perms) => rig.token({sub: ids[who], ...A, perms, grantTtl: 890, ttl: 890});
 
 rmSync(web, {recursive: true, force: true});
-for (const f of ["app/layout.tsx", "app/globals.css", "app/workforce/offline", "app/api/offline", "components/offline", "lib/offline", "lib/operations-auth.ts"]) { mkdirSync(dirname(join(web, f)), {recursive: true}); cpSync(join(realWeb, f), join(web, f), {recursive: true}); }
+for (const f of ["app/layout.tsx", "app/globals.css", "app/workforce/offline", "app/api/offline", "components/offline", "lib/offline", "lib/operations-auth.ts", "lib/service-token.ts", "lib/service-token-exchange.mjs"]) { mkdirSync(dirname(join(web, f)), {recursive: true}); cpSync(join(realWeb, f), join(web, f), {recursive: true}); }
 writeFileSync(join(web, "package.json"), JSON.stringify({name: "m38-ui-shadow", private: true}));
 writeFileSync(join(web, "next.config.js"), "module.exports = { reactStrictMode: true };");
 await rig.start();
@@ -43,7 +43,7 @@ await mk("maker", ["m38:transfer_propose", "m38:sync_read", "m38:head_publish"],
 
 const require = createRequire(join(web, "package.json"));
 const next = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "-p", String(PORT), "-H", "127.0.0.1"], {cwd: web, stdio: ["ignore", "pipe", "pipe"], env: {...process.env, NEXT_TELEMETRY_DISABLED: "1",
- SYNQORIA_OPS_OIDC_ISSUER: ISSUER, SYNQORIA_OPS_OIDC_CLIENT_ID: "m38-ui", SYNQORIA_OPS_WEB_ORIGIN: `https://localhost:${PORT}`, SYNQORIA_OPS_API_ORIGIN: ORIGIN,
+ SYNQORIA_OPS_OIDC_ISSUER: ISSUER, SYNQORIA_OPS_OIDC_CLIENT_ID: "m38-ui", SYNQORIA_OPS_OIDC_CLIENT_SECRET: "rig-only-client-secret-0000", SYNQORIA_OPS_WEB_ORIGIN: `https://localhost:${PORT}`, SYNQORIA_OPS_API_ORIGIN: ORIGIN,
  SYNQORIA_OFFLINE_API_ORIGIN: ORIGIN, SYNQORIA_OFFLINE_OIDC_AUDIENCE: AUDIENCE, SYNQORIA_OPS_OIDC_AUDIENCE: AUDIENCE}});
 let log = ""; next.stdout.on("data", d => { log += d; }); next.stderr.on("data", d => { log += d; });
 for (let i = 0; i < 180; i++) { try { await fetch(`http://127.0.0.1:${PORT}/api/operations/auth/verified-session`); break; } catch { await new Promise(r => setTimeout(r, 1000)); } }

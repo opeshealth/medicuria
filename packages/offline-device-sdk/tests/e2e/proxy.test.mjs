@@ -17,7 +17,7 @@ const realWeb = join(repo, "apps", "web");
 // A minimal Next app made of VERBATIM COPIES of the real route handlers and their libraries. The full apps/web tree is not used because its instrumentation hook
 // (P03 identity bootstrap, owned by the integration lead) does not bundle under every Next version; this keeps the test about the offline routes only.
 const web = join(repo, ".e2e-shadow");
-const SHADOW_FILES = ["app/api/offline/proxy/[...segments]/route.ts", "app/api/operations/auth/verified-session/route.ts", "lib/operations-auth.ts", "lib/operations-verified-session.mjs", "lib/verified-oidc-session.mjs", "lib/offline/proxy-policy.ts"];
+const SHADOW_FILES = ["app/api/offline/proxy/[...segments]/route.ts", "app/api/operations/auth/verified-session/route.ts", "lib/operations-auth.ts", "lib/service-token.ts", "lib/service-token-exchange.mjs", "lib/operations-verified-session.mjs", "lib/verified-oidc-session.mjs", "lib/offline/proxy-policy.ts"];
 const PORT = Number(process.env.E2E_WEB_PORT ?? 3100), WEB = `http://127.0.0.1:${PORT}`, WEB_ORIGIN = `https://localhost:${PORT}`;
 const RUN = process.env.RIG_TLS === "1" && process.env.SYNQORIA_LIVE_RIG === "1";      // started by launch.mjs (trusts the rig certificate)
 const rig = new Rig();
@@ -53,7 +53,7 @@ before(async () => {
  const require = createRequire(join(web, "package.json"));
  const nextBin = require.resolve("next/dist/bin/next");
  next = spawn(process.execPath, [nextBin, "dev", "-p", String(PORT), "-H", "127.0.0.1"], {cwd: web, stdio: ["ignore", "pipe", "pipe"], env: {...process.env, NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1",
-  SYNQORIA_OPS_OIDC_ISSUER: ISSUER, SYNQORIA_OPS_OIDC_CLIENT_ID: "m38-e2e", SYNQORIA_OPS_WEB_ORIGIN: WEB_ORIGIN, SYNQORIA_OPS_API_ORIGIN: ORIGIN,
+  SYNQORIA_OPS_OIDC_ISSUER: ISSUER, SYNQORIA_OPS_OIDC_CLIENT_ID: "m38-e2e", SYNQORIA_OPS_OIDC_CLIENT_SECRET: "rig-only-client-secret-0000", SYNQORIA_OPS_WEB_ORIGIN: WEB_ORIGIN, SYNQORIA_OPS_API_ORIGIN: ORIGIN,
   SYNQORIA_OFFLINE_API_ORIGIN: ORIGIN, SYNQORIA_OFFLINE_OIDC_AUDIENCE: AUDIENCE, SYNQORIA_OPS_OIDC_AUDIENCE: AUDIENCE}});
  next.stdout.on("data", d => { nextLog += d; }); next.stderr.on("data", d => { nextLog += d; });
  for (let i = 0; i < 180; i++) {

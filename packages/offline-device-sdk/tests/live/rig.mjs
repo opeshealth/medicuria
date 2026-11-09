@@ -39,6 +39,11 @@ export class Rig {
   this.http = createServer({key: readFileSync(key), cert: readFileSync(cert)}, (req, res) => {
    res.setHeader("Content-Type", "application/json");
    if (req.url === "/.well-known/openid-configuration") res.end(JSON.stringify({issuer: ISSUER, jwks_uri: `${ISSUER}/jwks.json`, authorization_endpoint: `${ISSUER}/auth`, token_endpoint: `${ISSUER}/token`, subject_types_supported: ["public"], id_token_signing_alg_values_supported: ["RS256"], response_types_supported: ["code"]}));
+   else if (req.url === "/token" && req.method === "POST") { // RFC 8693 exchange for the web BFF: rig tokens already carry the service claims, so the subject token is returned as the issued token.
+    let raw = ""; req.setEncoding("utf8"); req.on("data", d => raw += d); req.on("end", () => { const f = new URLSearchParams(raw);
+     if (f.get("grant_type") !== "urn:ietf:params:oauth:grant-type:token-exchange" || !f.get("subject_token") || !f.get("client_secret")) { res.statusCode = 400; res.end('{"error":"invalid_request"}'); return; }
+     res.end(JSON.stringify({access_token: f.get("subject_token"), issued_token_type: "urn:ietf:params:oauth:token-type:access_token", token_type: "Bearer", expires_in: 900})); });
+   }
    else if (req.url === "/jwks.json") res.end(JSON.stringify({keys: [jwk]}));
    else { res.statusCode = 404; res.end("{}"); }
   });
