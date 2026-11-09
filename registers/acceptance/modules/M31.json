@@ -523,5 +523,8 @@
     "sourceMappedItems": 27,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 M31-S02 and M31-S03 now expose renderVersion and fieldSchemaDigest, which OperationalRules requires for template APPROVE and PUBLISH; before this no template could be approved from the workbench. EN/FR labels added, French queued unreviewed. Status remains unverified."
+  ]
 }

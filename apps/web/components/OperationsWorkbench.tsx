@@ -69,7 +69,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("contentDigest","SHA-256 content digest"),D("storageRef","Immutable object-storage reference"),
   D("signatureRef","Independently verified signature reference"),D("previousRef","Previous signed version"),
   D("retentionCode","Legal retention class"),D("language","Document language"),
-  D("amendmentReason","Amendment reason"),D("description","Description")]},
+  D("renderVersion","Renderer version"),D("fieldSchemaDigest","SHA-256 field schema digest"),D("amendmentReason","Amendment reason"),D("description","Description")]},
  M37:{recordTypes:["MESSAGE","ROUTE"],fields:[
   D("title","Notification / route title","text",true),D("recipientRef","Authorized recipient reference"),
   D("templateRef","Approved message template"),D("channel","internal / email / sms / push"),
