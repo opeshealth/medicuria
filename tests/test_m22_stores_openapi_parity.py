@@ -24,7 +24,7 @@ class M22StoresContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(java_routes(self.api), contract)
-        self.assertEqual(13, len(contract))  # 11 + custody + returns-review; kept equal to the controller route count
+        self.assertEqual(14, len(contract))  # 11 + custody + returns-review + classification-review; kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)

@@ -507,6 +507,21 @@ final class MaintenancePgIntegrationTest {
   denied("calibration_interval_exceeds_policy",()->m.recordCalibration(maker(),asset.id(),new MaintenanceService.CalibrationRequest(performed.toString(),performed.plus(Duration.ofDays(30)).toString(),"CAL-7D",UUID.randomUUID())));
   assertNotNull(m.recordCalibration(maker(),asset.id(),new MaintenanceService.CalibrationRequest(performed.toString(),performed.plus(Duration.ofDays(7)).toString(),"CAL-7D",UUID.randomUUID())).get("calibrationId"));
  }
+ @Test void supplierWarrantyInstallationArePersistedOnCreateAndValidated(){
+  ready();var s=store();
+  denied("invalid_asset_installation_date",()->create(s,"ASSET",maker(),data("title","Bad date","serial","SN-12345","installedOn","2025-13-01")));
+  denied("warranty_before_installation",()->create(s,"ASSET",maker(),data("title","Bad order","serial","SN-12345","installedOn","2025-05-01","warrantyExpiresOn","2025-01-01")));
+  var a=create(s,"ASSET",maker(),data("title","Warranted pump","serial","SN-WARR-1","supplierName","Acme Distribution","installedOn","2025-03-01","warrantyExpiresOn","2028-03-01"));
+  assertEquals("Acme Distribution",a.fields().get("supplierName"));
+  assertEquals("2028-03-01",a.fields().get("warrantyExpiresOn"));
+ }
+ @Test void workOrderSeverityIsPersistedFromAClosedListAndGatesNothing(){
+  ready();var s=store();var asset=offlineAsset(s,"HIGH");
+  denied("invalid_work_severity",()->create(s,"WORK_ORDER",maker(),data("title","Bad severity","assetRef",asset.id().toString(),"severity","SEVERE")));
+  var w=create(s,"WORK_ORDER",maker(),data("title","Severity work","assetRef",asset.id().toString(),"dueAt",Instant.now().plus(Duration.ofDays(1)).toString(),"severity","CRITICAL"));
+  assertEquals("CRITICAL",w.fields().get("severity"));
+  assertEquals("WORK_OPEN",next(s,w,"OPEN_WORK",maker(),Map.of()).status());
+ }
  @Test void assetMetadataIsValidatedWithoutCollectingUnnecessaryData(){
   ready();var s=store();
   denied("invalid_asset_serial",()->create(s,"ASSET",maker(),data("title","Bad serial","serial","<script>alert(1)</script>")));
@@ -602,4 +617,107 @@ final class MaintenancePgIntegrationTest {
   assertEquals(2L,count("SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=? AND event_type IN('M23_PM_HOLD_PLACED','M23_PM_HOLD_RELEASED')",asset.id()));
   assertEquals(0,count("SELECT count(*) FROM synqoria_operations.pm_safety_holds WHERE cell_id=? AND facility_id<>? AND asset_ref IN(SELECT id FROM synqoria_operations.items WHERE cell_id=? AND facility_id=?)",CELL,FAC,CELL,FAC));
  }
+ // ------------------------------------------------------------------ Issue #338: wrong role, cross-facility (same cell) and concurrency
+ @Test void wrongRoleHoldersAreDeniedOnEveryMaintenanceWriteAndRead(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=openWork(s,asset);
+  UUID plan=approvedPlan(m,asset.id(),"PREVENTIVE",30,null,LocalDate.now().minusDays(5));
+  m.runPlanner(planner(),UUID.randomUUID(),60);
+  // a valid, in-scope identity that holds only OTHER modules' permissions (storekeeper / procurement) or a read-only M23 role
+  var storekeeper=actor(UUID.randomUUID(),"m22:release","m22:issue","m21:approve");
+  var readOnly=actor(UUID.randomUUID(),"m23:read");
+  UUID cmd=UUID.randomUUID();
+  for(var who:List.of(storekeeper,readOnly)){
+   denied("capability_denied",()->m.proposePolicy(who,new MaintenanceService.PolicyRequest("HIGH",60,120,12,48,UUID.randomUUID())));
+   denied("capability_denied",()->m.decidePolicy(who,"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID())));
+   denied("capability_denied",()->m.proposePlan(who,planReq(asset.id(),"PREVENTIVE",30,null,LocalDate.now())));
+   denied("capability_denied",()->m.decidePlan(who,plan,1,new MaintenanceService.Decision(true,UUID.randomUUID())));
+   denied("capability_denied",()->m.runPlanner(who,UUID.randomUUID(),60));
+   denied("capability_denied",()->m.escalateOverdue(who,UUID.randomUUID()));
+   denied("capability_denied",()->m.recordCalibration(who,asset.id(),new MaintenanceService.CalibrationRequest(Instant.now().minusSeconds(5).toString(),Instant.now().plus(Duration.ofDays(5)).toString(),"CAL-X",UUID.randomUUID())));
+   denied("capability_denied",()->m.addPartUsage(who,w.id(),new MaintenanceService.PartUsageRequest("P-1","L-1",new java.math.BigDecimal("1"),"pcs","MOVE-1",UUID.randomUUID())));
+   denied("capability_denied",()->m.addServiceReference(who,w.id(),new MaintenanceService.ServiceReferenceRequest("SERVICE_REPORT","EXT-1","Supplier",UUID.randomUUID())));
+   denied("capability_denied",()->m.addCostReference(who,w.id(),new MaintenanceService.CostRequest(100L,"EUR","CC-1","N-1",UUID.randomUUID())));
+   denied("capability_denied",()->m.placeHold(who,asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","N-1","MANUFACTURER_RECALL",UUID.randomUUID())));
+  }
+  // modules other than M23 cannot be reached with an M23-only role through the shared state machine either
+  denied("capability_denied",()->next(s,w,"ASSIGN_WORK",storekeeper,Map.of("technicianRef",TECH.toString())));
+  var wrongRoleReturn=assertThrows(WorkflowViolation.class,()->next(s,asset,"RETURN_TO_SERVICE",storekeeper,Map.of("workOrderRef","WO","inspectionRef","I-1")));
+  assertTrue(Set.of("capability_denied","trusted_evidence_required").contains(wrongRoleReturn.getMessage()),wrongRoleReturn.getMessage());
+  assertEquals("MAINTENANCE",s.one(checker(),"M23",asset.id()).status());
+  denied("capability_denied",()->m.history(storekeeper,asset.id(),10));
+  denied("capability_denied",()->m.holds(storekeeper,true,10));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_operations.pm_safety_holds WHERE cell_id=?",CELL));
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_operations.pm_cost_references WHERE cell_id=?",CELL));
+ }
+
+ @Test void anotherFacilityInTheSameCellCannotSeeOrActOnAnAssetEvenWithEveryM23Permission(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=openWork(s,asset);
+  UUID plan=approvedPlan(m,asset.id(),"PREVENTIVE",30,null,LocalDate.now().minusDays(5));
+  m.runPlanner(planner(),UUID.randomUUID(),60);
+  UUID otherFac=UUID.randomUUID();
+  var all=Set.of("m23:read","m23:create","m23:commission","m23:activate","m23:maintenance","m23:return","m23:retire","m23:pm_propose","m23:pm_approve","m23:pm_plan_run","m23:pm_link","m23:pm_complete","m23:pm_record","m23:calibrate","m23:audit_read","m23:hold_place","m23:hold_release");
+  var foreign=new OperationWorkflow.Actor(UUID.randomUUID(),CELL,otherFac,all);
+  assertTrue(s.list(foreign,"M23",50).isEmpty(),"same cell, other facility: item list is empty");
+  assertThrows(WorkflowViolation.class,()->s.one(foreign,"M23",asset.id()));
+  assertThrows(WorkflowViolation.class,()->s.transition(foreign,"M23",asset.id(),new OperationsApi.TransitionItem("RETIRE",asset.version(),Map.of("disposalRef","D-1","disposalMethod","SCRAP"),UUID.randomUUID())));
+  assertThrows(WorkflowViolation.class,()->s.transition(foreign,"M23",w.id(),new OperationsApi.TransitionItem("ASSIGN_WORK",w.version(),Map.of("technicianRef",TECH.toString()),UUID.randomUUID())));
+  denied("not_found",()->m.placeHold(foreign,asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","N-9","MANUFACTURER_RECALL",UUID.randomUUID())));
+  denied("not_found",()->m.decidePlan(foreign,plan,1,new MaintenanceService.Decision(true,UUID.randomUUID())));
+  denied("not_found",()->m.history(foreign,asset.id(),10));
+  denied("not_found",()->m.proposePlan(foreign,planReq(asset.id(),"PREVENTIVE",30,null,LocalDate.now())));
+  assertTrue(m.plans(foreign,10).isEmpty());assertTrue(m.holds(foreign,false,10).isEmpty());assertTrue(m.inspectionQueue(foreign,10).isEmpty());
+  assertTrue(m.calendar(foreign,Instant.now().minus(Duration.ofDays(60)),Instant.now().plus(Duration.ofDays(60)),50).isEmpty());
+  // the owning facility still sees everything and nothing was changed by the foreign attempts
+  assertEquals("MAINTENANCE",s.one(checker(),"M23",asset.id()).status());
+  assertEquals(0L,count("SELECT count(*) FROM synqoria_operations.pm_safety_holds WHERE cell_id=?",CELL));
+ }
+
+ /** Runs {@code n} callers at the same instant; returns (successes, violation codes). */
+ private static <T> Map.Entry<List<T>,List<String>> race(int n,java.util.function.IntFunction<java.util.concurrent.Callable<T>> job) throws Exception {
+  ExecutorService pool=Executors.newFixedThreadPool(n);
+  try{
+   CountDownLatch go=new CountDownLatch(1);List<Future<T>> fs=new ArrayList<>();
+   for(int i=0;i<n;i++){var c=job.apply(i);fs.add(pool.submit(()->{go.await();return c.call();}));}
+   go.countDown();
+   List<T> ok=new ArrayList<>();List<String> failed=new ArrayList<>();
+   for(var f:fs){
+    try{ok.add(f.get(60,TimeUnit.SECONDS));}
+    catch(ExecutionException e){
+     Throwable c=e.getCause();
+     if(c instanceof WorkflowViolation)failed.add(c.getMessage());
+     else throw new AssertionError("unexpected non-domain failure: "+c,c);
+    }
+   }
+   return Map.entry(ok,failed);
+  }finally{pool.shutdownNow();}
+ }
+
+ @Test void tenConcurrentTransitionsOfOneAssetVersionProduceExactlyOneWinnerAndOneAuditRow() throws Exception {
+  ready();var s=store();
+  var a=create(s,"ASSET",maker(),data("title","Race asset","serial","SN-RACE-1","safetyClass","HIGH","locationRef","ICU-09","inspectionRef","BIO-INSPECT-1"));
+  evidence(a.id(),"COMMISSION",1,"biomed_inspection","BIO-INSPECT-1");
+  final var base=a;
+  var r=race(10,i->()->s.transition(checker(),"M23",base.id(),new OperationsApi.TransitionItem("COMMISSION",base.version(),Map.of(),UUID.randomUUID())));
+  assertEquals(1,r.getKey().size(),"exactly one concurrent COMMISSION at the same expected version wins; losers: "+r.getValue());
+  assertEquals(9,r.getValue().size());
+  assertEquals("COMMISSIONED",s.one(checker(),"M23",a.id()).status());
+  assertEquals(2L,s.one(checker(),"M23",a.id()).version());
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=? AND action='COMMISSION'",a.id()));
+ }
+
+ @Test void concurrentHoldPlacementAndConcurrentReleaseEachSucceedExactlyOnce() throws Exception {
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");
+  var placer=actor(MAKER,"m23:hold_place","m23:read");var releaser=actor(CHECKER,"m23:hold_release","m23:read");
+  var placed=race(8,i->()->m.placeHold(placer,asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","RACE-NOTICE-1","MANUFACTURER_RECALL",UUID.randomUUID())));
+  assertEquals(1,placed.getKey().size(),"one active hold per asset under a placement race; losers: "+placed.getValue());
+  assertTrue(placed.getValue().stream().allMatch("hold_already_active"::equals),placed.getValue().toString());
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_operations.pm_safety_holds WHERE asset_ref=? AND released_at IS NULL",asset.id()));
+  UUID hold=UUID.fromString((String)placed.getKey().getFirst().get("holdId"));
+  var released=race(8,i->()->m.releaseHold(releaser,hold,new MaintenanceService.HoldReleaseRequest("RACE-CLOSE-1",UUID.randomUUID())));
+  assertEquals(1,released.getKey().size(),"a hold is released once; losers: "+released.getValue());
+  assertTrue(released.getValue().stream().allMatch("hold_already_released"::equals),released.getValue().toString());
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=? AND event_type='M23_PM_HOLD_RELEASED'",asset.id()));
+  assertEquals(1L,count("SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=? AND event_type='M23_PM_HOLD_PLACED'",asset.id()));
+ }
+
 }
