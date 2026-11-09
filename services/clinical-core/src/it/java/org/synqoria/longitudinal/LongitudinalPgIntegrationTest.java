@@ -49,6 +49,7 @@ final class LongitudinalPgIntegrationTest {
   Instant now=Instant.now();
   var identity=new TrustedAccessContext(s.tenant(),s.facility(),A,Set.of("encounter.provision"),Set.of(s.patient()));
   var proof=new TrustedClinicalAccessEvidence(s.tenant(),s.facility(),A,s.patient(),now.minusSeconds(10),now.plusSeconds(60),true,true,true,true,true,true,true,Set.of("encounter.provision"));
+  TestScopeSeed.seed(s);
   new LongitudinalJdbcProvisioning(runtimeSource(),keys(KEY)).initialize(identity,proof,s,now);
  }
  private ClinicalCaseCore core(SecretKey key){return new ClinicalCaseCore(new LongitudinalJdbcPersistence(runtimeSource(),keys(key)));}

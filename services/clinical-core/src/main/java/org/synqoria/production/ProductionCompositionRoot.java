@@ -193,6 +193,7 @@ public final class ProductionCompositionRoot {
   var provisioning=new EncounterProvisioningHttpHandler(bearer,evidence,new LongitudinalJdbcProvisioning(clinical,longitudinalKeys),patientGate,clock);
   var bed=new BedOccupancyHttpHandler(bearer,beds,clock,new GatedPlacementGuard(encounters,clock,patientGate));
   var adt=new AdtWorkflowHttpHandler(bearer,beds,clock,encounters);
+  var encounterWorklist=new EncounterWorklistHttpHandler(bearer,beds,clock);
   DiagnosisHttpHandler.ScopedConnections diagnosesScope=a->()->scoped.open(a);
   var diagnoses=new DiagnosisHttpHandler(bearer,diagnosesScope,clock);
   var attachments=new AttachmentAuthorityHttpHandler(bearer,diagnosesScope,clock);
@@ -233,6 +234,7 @@ public final class ProductionCompositionRoot {
     route("allergies",u->AllergyHttpHandler.handles(u.getRawPath()),allergies),
     route("provisioning",u->EncounterProvisioningHttpHandler.handles(u.getRawPath()),provisioning),
     route("longitudinal",u->LongitudinalHttpHandler.handles(u.getRawPath()),longitudinalHandler),
+    route("encounter-worklist",u->EncounterWorklistHttpHandler.handles(u.getRawPath()),encounterWorklist),
     route("registry",u->PatientRegistryHttpHandler.handles(u.getRawPath()),registry),
     route("beds",u->BedOccupancyHttpHandler.handles(u.getRawPath()),bed),
     route("diagnoses",u->DiagnosisHttpHandler.handles(u.getRawPath()),diagnoses),

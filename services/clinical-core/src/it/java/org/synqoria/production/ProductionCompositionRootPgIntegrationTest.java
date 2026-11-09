@@ -310,6 +310,7 @@ final class ProductionCompositionRootPgIntegrationTest {
   samples.put(prov(u,u),"provisioning");
   samples.put(enc(u,u,"commands"),"longitudinal");
   samples.put(enc(u,u,"summary"),"longitudinal");
+  samples.put("/api/v1/clinical/encounters/worklist","encounter-worklist");
   samples.put("/api/v1/clinical/patients","registry");
   samples.put("/api/v1/clinical/patients/"+u,"registry");
   samples.put("/api/v1/clinical/patients/"+u+"/demographics","registry");
