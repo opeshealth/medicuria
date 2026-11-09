@@ -13,7 +13,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Feeds M28 from module outbox tables. Only an event identifier, type and time leave the source, never the payload.
- * The watermark moves only after M28 accepts a batch, and resends are safe because M28 deduplicates on sourceEventId.
+ * Each pass re-reads an overlap window behind the watermark, because a row's time is assigned before it commits, and walks it by
+ * (time, id) keyset so a window larger than one page is read to the end. The watermark moves only over pages M28 accepted, and
+ * resends are safe because M28 deduplicates on sourceEventId.
  */
 public final class Feed {
  private static final JsonMapper JSON=JsonMapper.builder().build();
@@ -53,15 +55,21 @@ public final class Feed {
  }
 
  private final Connections feedDb;private final Map<String,Connections> sourceDbs;private final List<Source> sources;private final List<Scope> scopes;
- private final Map<String,UUID> analyticsSourceIds;private final String baseUrl;private final Tokens tokens;private final Duration overlap;private final int batch;
+ private final Map<String,UUID> analyticsSourceIds;private final String baseUrl;private final Tokens tokens;private final Duration overlap;private final int batch;private final int maxPages;
  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
 
- /** analyticsSourceIds holds ids M28 issued when each source was registered and independently verified. A source without one is not sent. */
+ /** Pages one pass may send while it holds the cursor lock. At 200 per page, only more than 20,000 events inside one overlap window can stall. */
+ public static final int DEFAULT_MAX_PAGES=100;
  public Feed(Connections feedDb,Map<String,Connections> sourceDbs,List<Source> sources,List<Scope> scopes,Map<String,UUID> analyticsSourceIds,String baseUrl,Tokens tokens,Duration overlap,int batch){
+  this(feedDb,sourceDbs,sources,scopes,analyticsSourceIds,baseUrl,tokens,overlap,batch,DEFAULT_MAX_PAGES);
+ }
+ /** analyticsSourceIds holds ids M28 issued when each source was registered and independently verified. A source without one is not sent. */
+ public Feed(Connections feedDb,Map<String,Connections> sourceDbs,List<Source> sources,List<Scope> scopes,Map<String,UUID> analyticsSourceIds,String baseUrl,Tokens tokens,Duration overlap,int batch,int maxPages){
   if(baseUrl==null||!baseUrl.matches("https?://.+")||scopes.isEmpty())throw new IllegalStateException("feed_not_configured");
   if(batch<1||batch>500)throw new IllegalArgumentException("feed_batch");
+  if(maxPages<1)throw new IllegalArgumentException("feed_max_pages");
   this.feedDb=feedDb;this.sourceDbs=Map.copyOf(sourceDbs);this.sources=List.copyOf(sources);this.scopes=List.copyOf(scopes);this.analyticsSourceIds=Map.copyOf(analyticsSourceIds);
-  this.baseUrl=baseUrl.replaceAll("/+$","");this.tokens=tokens;this.overlap=overlap;this.batch=batch;
+  this.baseUrl=baseUrl.replaceAll("/+$","");this.tokens=tokens;this.overlap=overlap;this.batch=batch;this.maxPages=maxPages;
  }
  private record Event(UUID id,String type,Instant at){}
  private static void scope(Connection c,List<String> settings,Scope s)throws SQLException{
@@ -91,17 +99,26 @@ public final class Feed {
    }
    UUID target=analyticsSourceIds.get(s.key());
    if(target==null||!sourceDbs.containsKey(s.key())){record(c,scope,s,watermark,"SOURCE_NOT_CONFIGURED",0,false);c.commit();return new int[]{0,0,1};}
-   List<Event> events;
-   try{events=read(sourceDbs.get(s.key()),s,scope,watermark);}
-   catch(SQLException e){record(c,scope,s,watermark,"SOURCE_READ_FAILED",0,false);c.commit();return new int[]{0,0,1};}
-   if(events.isEmpty()){record(c,scope,s,watermark,null,0,true);c.commit();return new int[3];}
-   String[] error=new String[1];long[] q=new long[1];
-   boolean ok=send(scope,target,events,error,q);
-   Instant high=watermark;
-   if(ok)for(Event e:events)if(high==null||e.at().isAfter(high))high=e.at();
-   record(c,scope,s,ok?high:watermark,ok?null:error[0],q[0],ok);
+   Instant afterAt=watermark==null?Instant.EPOCH:watermark.minus(overlap),high=watermark;UUID afterId=new UUID(0,0);
+   int sent=0;long quarantined=0;boolean more=false;
+   for(int page=0;page<maxPages;page++){
+    List<Event> events;
+    try{events=read(sourceDbs.get(s.key()),s,scope,afterAt,afterId);}
+    catch(SQLException e){record(c,scope,s,high,"SOURCE_READ_FAILED",quarantined,false);c.commit();return new int[]{sent,(int)quarantined,1};}
+    more=events.size()==batch;
+    if(events.isEmpty())break;
+    String[] error=new String[1];long[] q=new long[1];
+    if(!send(scope,target,events,error,q)){record(c,scope,s,high,error[0],quarantined,false);c.commit();return new int[]{sent,(int)quarantined,1};}
+    sent+=events.size();quarantined+=q[0];
+    Event last=events.getLast();afterAt=last.at();afterId=last.id();
+    if(high==null||afterAt.isAfter(high))high=afterAt;
+    if(!more)break;
+   }
+   // Out of pages with more to read and nothing newer than the old watermark: the next pass would resend this same window forever.
+   if(more&&watermark!=null&&!high.isAfter(watermark)){record(c,scope,s,high,"FEED_STALLED",quarantined,false);c.commit();return new int[]{sent,(int)quarantined,1};}
+   record(c,scope,s,high,null,quarantined,true);
    c.commit();
-   return ok?new int[]{events.size(),(int)q[0],0}:new int[]{0,0,1};
+   return new int[]{sent,(int)quarantined,0};
   }
  }
  private void record(Connection c,Scope scope,Source s,Instant watermark,String error,long quarantined,boolean success)throws SQLException{
@@ -109,14 +126,13 @@ public final class Feed {
    p.setTimestamp(1,watermark==null?null:Timestamp.from(watermark));p.setString(2,error);p.setLong(3,quarantined);p.setBoolean(4,success);p.setObject(5,scope.cell());p.setObject(6,scope.facility());p.setString(7,s.key());p.executeUpdate();
   }
  }
- private List<Event> read(Connections db,Source s,Scope scope,Instant watermark)throws SQLException{
-  Instant from=watermark==null?Instant.EPOCH:watermark.minus(overlap);
+ private List<Event> read(Connections db,Source s,Scope scope,Instant afterAt,UUID afterId)throws SQLException{
   try(Connection c=db.open()){
    c.setAutoCommit(false);scope(c,s.scopeSettings(),scope);
-   String sql="SELECT t."+s.eventId()+",t."+s.eventType()+"::text,t."+s.occurredAt()+" FROM "+s.table()+" t WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=? AND t."+s.occurredAt()+">=? ORDER BY t."+s.occurredAt()+",t."+s.eventId()+" LIMIT ?";
+   String sql="SELECT t."+s.eventId()+",t."+s.eventType()+"::text,t."+s.occurredAt()+" FROM "+s.table()+" t WHERE t."+s.scopeColumns().get(0)+"=? AND t."+s.scopeColumns().get(1)+"=? AND (t."+s.occurredAt()+",t."+s.eventId()+")>(?,?::uuid) ORDER BY t."+s.occurredAt()+",t."+s.eventId()+" LIMIT ?";
    List<Event> out=new ArrayList<>();
    try(PreparedStatement p=c.prepareStatement(sql)){
-    p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(from));p.setInt(4,batch);
+    p.setQueryTimeout(30);p.setObject(1,scope.cell());p.setObject(2,scope.facility());p.setTimestamp(3,Timestamp.from(afterAt));p.setObject(4,afterId);p.setInt(5,batch);
     try(ResultSet r=p.executeQuery()){while(r.next())out.add(new Event(r.getObject(1,UUID.class),r.getString(2),r.getTimestamp(3).toInstant()));}
    }
    c.rollback();

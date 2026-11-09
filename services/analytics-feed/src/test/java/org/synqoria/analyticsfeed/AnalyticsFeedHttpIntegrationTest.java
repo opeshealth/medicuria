@@ -106,6 +106,28 @@ class AnalyticsFeedHttpIntegrationTest {
   }
   return id;
  }
+ Feed feed(UUID target,int batch,int maxPages){
+  Feed.Connections reader=()->DriverManager.getConnection(url(),"synqoria_analytics_feed_reader",FEED_PW);
+  return new Feed(()->DriverManager.getConnection(url(),"synqoria_analytics_feed_runtime",FEED_PW),Map.of(source.key(),reader),List.of(source),List.of(scope),Map.of(source.key(),target),base,s->token(FEED,s.facility(),"m28:ingest"),Duration.ofMinutes(5),batch,maxPages);
+ }
+ /** Commits n events with explicit times at start, start+step, ... in one transaction. */
+ void outboxAt(int n,Instant start,Duration step)throws Exception{
+  try(Connection c=admin();PreparedStatement a=c.prepareStatement("INSERT INTO synqoria_privacy.audit_events(event_id,cell_id,facility_id,aggregate_type,aggregate_id,action,aggregate_version,actor_id,command_id,digest_sha256) VALUES(?,?,?,'directive',?,'DIRECTIVE_CREATE',1,?,?,repeat('b',64))");
+    PreparedStatement o=c.prepareStatement("INSERT INTO synqoria_privacy.outbox(event_id,cell_id,facility_id,aggregate_id,event_type,payload,created_at) VALUES(?,?,?,?,'m32.directive.CREATE','{}'::jsonb,?)")){
+   c.setAutoCommit(false);
+   for(int i=0;i<n;i++){
+    UUID id=UUID.randomUUID();
+    a.setObject(1,id);a.setObject(2,CELL);a.setObject(3,FAC);a.setObject(4,UUID.randomUUID());a.setObject(5,REGISTRAR);a.setObject(6,UUID.randomUUID());a.addBatch();
+    o.setObject(1,id);o.setObject(2,CELL);o.setObject(3,FAC);o.setObject(4,UUID.randomUUID());o.setTimestamp(5,java.sql.Timestamp.from(start.plus(step.multipliedBy(i))));o.addBatch();
+   }
+   a.executeBatch();o.executeBatch();c.commit();
+  }
+ }
+ void assertDeliveredOnce(long n)throws Exception{
+  assertEquals(n,facts());
+  assertEquals(n,count("SELECT count(*) FROM synqoria_analytics.ingest_events"));
+  assertEquals(n,count("SELECT count(DISTINCT source_event_id) FROM synqoria_analytics.ingest_events"));
+ }
  long facts()throws Exception{return count("SELECT count(*) FROM synqoria_analytics.facts");}
 
  @Test void outboxEventsReachM28WithoutThePayload()throws Exception{
@@ -120,6 +142,42 @@ class AnalyticsFeedHttpIntegrationTest {
   UUID src=register(true);outbox(FAC,"m32.directive.CREATE");
   feed(src,base).runOnce();feed(src,base).runOnce();feed(src,base).runOnce();
   assertEquals(1,facts());assertEquals(1,count("SELECT count(*) FROM synqoria_analytics.ingest_events"));
+ }
+ /** The events commit behind an existing watermark, as late commits do, and exceed one page: the old read returned the same 200 forever. */
+ @Test void lateCommitsLargerThanAPageAreAllDeliveredOnceInOnePass()throws Exception{
+  UUID src=register(true);Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  outboxAt(1,t,Duration.ZERO);
+  assertEquals(1,feed(src,base).runOnce().sent());
+  outboxAt(450,t.minus(Duration.ofMinutes(4)),Duration.ofMillis(10));
+  var r=feed(src,base).runOnce();
+  assertEquals(451,r.sent());assertEquals(0,r.failed());assertDeliveredOnce(451);
+  for(int i=0;i<2;i++)assertEquals(0,feed(src,base).runOnce().failed());
+  assertDeliveredOnce(451);
+  var st=feed(src,base).status().getFirst();
+  assertEquals(t,st.watermark());assertTrue(Feed.healthy(List.of(st)));
+ }
+ @Test void equalTimestampsAcrossPageBoundariesAreNotLostOrRepeated()throws Exception{
+  UUID src=register(true);Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  outboxAt(120,t,Duration.ZERO);
+  var r=feed(src,50,Feed.DEFAULT_MAX_PAGES).runOnce();
+  assertEquals(120,r.sent());assertEquals(0,r.failed());assertDeliveredOnce(120);
+  assertEquals(0,feed(src,50,Feed.DEFAULT_MAX_PAGES).runOnce().failed());assertDeliveredOnce(120);
+  assertTrue(Feed.healthy(feed(src,base).status()));
+ }
+ @Test void aFullWindowThatCannotAdvanceIsUnhealthyUntilItDrains()throws Exception{
+  UUID src=register(true);Instant t=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+  outboxAt(120,t,Duration.ZERO);
+  var capped=feed(src,50,1);
+  var first=capped.runOnce();
+  assertEquals(50,first.sent());assertEquals(0,first.failed(),"the first page moved the watermark");
+  assertTrue(Feed.healthy(capped.status()));
+  var second=capped.runOnce();
+  assertEquals(1,second.failed());
+  var st=capped.status().getFirst();
+  assertEquals("FEED_STALLED",st.lastError());assertEquals(t,st.watermark());assertFalse(Feed.healthy(List.of(st)));assertEquals(50,facts());
+  var drained=feed(src,50,Feed.DEFAULT_MAX_PAGES).runOnce();
+  assertEquals(120,drained.sent());assertEquals(0,drained.failed());assertDeliveredOnce(120);
+  assertTrue(Feed.healthy(capped.status()));
  }
  @Test void concurrentWorkersDoNotDoubleCount()throws Exception{
   UUID src=register(true);for(int i=0;i<25;i++)outbox(FAC,"m32.directive.CREATE");
