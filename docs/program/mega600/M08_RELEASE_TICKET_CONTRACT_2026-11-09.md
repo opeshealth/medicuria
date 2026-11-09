@@ -16,7 +16,7 @@ M13 never takes the safety lock itself. Architecture section 22.2 steps 3 and 4 
 * HTTP on the clinical-core origin, base path `/api/v1/medication`. JSON, closed bodies (an unknown field is 400), `Content-Type: application/json`.
 * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer. Scope headers and scope fields are refused.
 * While M08 is not authorized, every route answers `503 {"status":503,"code":"module_not_authorized"}`, before authentication. M13 must treat this as "no release".
-* `commandId` is a caller-generated UUID. The same id with the same body replays the original result. The same id with a different body is `409 command_id_reused`.
+* `commandId` is a caller-generated UUID. The same id with the same body replays the original result. The same id with a different body is `409 command_id_reused`. M13 derives it deterministically from the dispense id and the operation (issue, consume, handover confirmation, stop resolution), so a retry after a lost response is a replay and never a new command.
 
 | Capability | Route |
 |---|---|
@@ -41,7 +41,7 @@ Quantities are exact. There is no rounding and no unit conversion: a unit that d
 `201` (or `200` with `"replay": true`):
 ```
 { "ticketId": uuid, "dispenseId": uuid, "orderId": uuid, "orderVersion": int, "patientId": uuid, "safetyRevision": long,
-  "rulePackageVersion": int, "rulePackageHash": hex64, "quantity": Quantity, "issuedAt": instant, "expiresAt": instant, "status": "ISSUED", "replay": bool }
+  "rulePackageVersion": int, "rulePackageHash": hex64, "reservationDigest": hex64, "quantity": Quantity, "issuedAt": instant, "expiresAt": instant, "status": "ISSUED", "replay": bool }
 ```
 Inside one transaction clinical-core locks the safety row, then the order, reads a complete snapshot, and checks eligibility. No external call happens in this transaction. One ticket exists per `dispenseId`, for ever. After an expiry or a denial M13 uses a new `dispenseId` with a new reservation.
 
@@ -54,7 +54,7 @@ Quantity accounting is per order: consumed tickets plus live unexpired tickets p
 ```
 `200` for both outcomes, because a denial is a durable decision and not an error:
 ```
-{ "ticketId": uuid, "dispenseId": uuid, "decision": "AUTHORIZED_FOR_HANDOVER" | "DENIED", "denialCode": string|null,
+{ "decisionId": uuid, "ticketId": uuid, "dispenseId": uuid, "decision": "AUTHORIZED_FOR_HANDOVER" | "DENIED", "denialCode": string|null,
   "safetyRevision": long, "decidedAt": instant, "replay": bool }
 ```
 Denial codes: `ticket_expired`, `order_version_changed`, `order_not_active`, `safety_revision_changed`, `safety_inputs_incomplete`, `rule_package_changed`.
@@ -68,7 +68,7 @@ A ticket decides once. Consuming a decided ticket with a different `commandId` i
 ### 4.3 Query after a lost response (22.2 step 5)
 `GET /release-decisions/by-dispense/{dispenseId}`, capability `medication:release:read`
 ```
-{ "ticket": {...as 4.1...}, "decision": {...as 4.2...}|null, "handover": {...}|null, "stop": {...}|null }
+{ "ticket": {...as 4.1...}, "decision": {...as 4.2, carrying decisionId, ticketId and dispenseId, without replay...}|null, "handover": {...}|null, "stop": {...}|null }
 ```
 `404 not_found` means no ticket exists for that id. A `503` means unknown, never "no". M13 must not issue another ticket to get past uncertainty.
 

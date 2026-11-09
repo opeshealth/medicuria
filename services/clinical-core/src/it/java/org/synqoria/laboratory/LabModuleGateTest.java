@@ -58,6 +58,8 @@ final class LabModuleGateTest {
   assertEquals(403, LabHttpHandler.statusFor("verifier_not_qualified"));
   assertEquals(422, LabHttpHandler.statusFor("configuration_empty"));
   assertEquals(409, LabHttpHandler.statusFor("already_decided"));
+  assertEquals("already_decided", LabKernel.map(new java.sql.SQLException("ERROR: only an ENTERED result can be verified or returned", "23514")));
+  assertEquals("constraint_violation", LabKernel.map(new java.sql.SQLException("ERROR: invalid result transition VERIFIED -> RETURNED", "23514")), "only the named guard maps; other 23514 stays a constraint violation");
   assertEquals(422, LabHttpHandler.statusFor("invalid_anything"));
  }
 }

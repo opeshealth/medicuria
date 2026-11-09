@@ -95,10 +95,10 @@ final class MedicationHttpPgIntegrationTest {
    var detail=call("GET",O+"/"+order,tok("VIEW"),null);assertEquals(200,detail.statusCode(),detail.body());assertTrue(detail.body().contains("\"resourceType\":\"MedicationRequest\""),detail.body());
    var list=call("GET","/api/v1/medication/worklists/orders",tok("VIEW"),null);assertTrue(list.body().contains(order),list.body());
    String dispense=UUID.randomUUID().toString();
-   var issue=call("POST",O+"/"+order+"/release-tickets",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"dispenseId\":\""+dispense+"\",\"orderVersion\":2,\"patientId\":\""+p+"\",\"reservationDigest\":\""+DIGEST+"\",\"proposedQuantity\":"+q("1")+"}");assertEquals(201,issue.statusCode(),issue.body());
+   var issue=call("POST",O+"/"+order+"/release-tickets",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"dispenseId\":\""+dispense+"\",\"orderVersion\":2,\"patientId\":\""+p+"\",\"reservationDigest\":\""+DIGEST+"\",\"proposedQuantity\":"+q("1")+"}");assertEquals(201,issue.statusCode(),issue.body());assertEquals(DIGEST,field(issue.body(),"reservationDigest"),"contract 4.1 returns the digest");
    String ticket=field(issue.body(),"ticketId");
-   var consume=call("POST","/api/v1/medication/release-tickets/"+ticket+"/consume",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"dispenseId\":\""+dispense+"\",\"orderVersion\":2,\"reservationDigest\":\""+DIGEST+"\"}");assertEquals(200,consume.statusCode(),consume.body());assertEquals("AUTHORIZED_FOR_HANDOVER",field(consume.body(),"decision"));
-   var by=call("GET","/api/v1/medication/release-decisions/by-dispense/"+dispense,tok("DOC"),null);assertEquals(200,by.statusCode(),by.body());assertTrue(by.body().contains(ticket));
+   var consume=call("POST","/api/v1/medication/release-tickets/"+ticket+"/consume",tok("DOC"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"dispenseId\":\""+dispense+"\",\"orderVersion\":2,\"reservationDigest\":\""+DIGEST+"\"}");assertEquals(200,consume.statusCode(),consume.body());assertEquals("AUTHORIZED_FOR_HANDOVER",field(consume.body(),"decision"));assertNotNull(field(consume.body(),"decisionId"),"contract 4.2 returns the decision id");
+   var by=call("GET","/api/v1/medication/release-decisions/by-dispense/"+dispense,tok("DOC"),null);assertEquals(200,by.statusCode(),by.body());assertTrue(by.body().contains("\"decisionId\":\""+field(consume.body(),"decisionId")+"\",\"ticketId\":\""+ticket+"\",\"dispenseId\":\""+dispense+"\""),by.body());assertTrue(by.body().contains(ticket));
   }finally{server.stop(0);}
  }
 }
