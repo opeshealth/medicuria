@@ -79,8 +79,10 @@ class HandlerContractParity(unittest.TestCase):
 
     def test_dark_by_default_is_structural(self):
         # the gate is checked in the handler before routing and authentication, and every service method asks the gate first
-        self.assertLess(HANDLER.index('gate.enabled()'), HANDLER.index('ROUTE.matcher'))
-        self.assertLess(HANDLER.index('gate.enabled()'), HANDLER.index('bearer.admit'))
+        # order is asserted inside handle(): the static handles() path helper above it also uses ROUTE
+        body = HANDLER[HANDLER.index('public void handle('):]
+        self.assertLess(body.index('gate.enabled()'), body.index('ROUTE.matcher'))
+        self.assertLess(body.index('gate.enabled()'), body.index('bearer.admit'))
         self.assertIn('ModuleGate.REFUSAL', HANDLER)
         public_methods = re.findall(r'\n public (?:Result|AssessmentResult|ReconResult|DecisionResult|Map<String,Object>) (\w+)\(', JDBC)
         self.assertEqual(set(public_methods), {'record', 'correct', 'assess', 'prepareReconciliation', 'decideReconciliation', 'summary', 'history', 'reconciliations', 'feed'})
@@ -184,7 +186,9 @@ class DatabaseStructure(unittest.TestCase):
             self.assertEqual(len(list((CC / 'db/migration').glob('V%03d__*.sql' % n))), 1)
             self.assertEqual(len(list((CC / 'db/runtime-authority').glob('R%03d__*.sql' % n))), 1)
         mine = [p.name for p in (CC / 'db/migration').glob('V0*.sql') if 51 <= int(p.name[1:4]) <= 59]
-        self.assertEqual(len(mine), 3, mine)
+        # V051-V053 are M07 and the safety platform; other modules may use later numbers in this band (V054 is M06)
+        self.assertEqual(sorted(n for n in mine if int(n[1:4]) <= 53), sorted(n for n in mine if n[:4] in ('V051', 'V052', 'V053')), mine)
+        self.assertEqual(len([n for n in mine if n[:4] in ('V051', 'V052', 'V053')]), 3, mine)
 
     def test_every_table_is_force_rls_revoked_and_policied_in_the_overlay(self):
         overlays = {t: '' for t in TABLES_V51 + TABLES_V52}
