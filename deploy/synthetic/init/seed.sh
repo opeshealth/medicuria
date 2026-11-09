@@ -13,6 +13,11 @@ $PSQL -v approver="$APPROVER" -v actor="$ACTOR" -v perms="m27:read,m27:review" -
 $PSQL -v decedent="$DECEDENT" -v issuer="$ISSUER_ACTOR" -v death=DEATH-SYN-1 -v intake=INCOMING-SYN-1 \
   -v authorization=INTAKE-AUTH-SYN-1 -v seal=SEAL-SYN-1 -f "$S/m27_synthetic_incoming_proofs.sql"
 $PSQL -v approver="$APPROVER" -v actor="$STORES" -v perms="m21:read,m21:create,m21:submit" -f "$S/m27_synthetic_roster.sql"
+# Login-page demo personas that act on operations-core: the same perms as their issuer entitlements, nothing more.
+for row in "$BILLING:m19:read,m19:invoice,m19:capture" "$STOREKEEPER:m22:read,m22:receive,m22:issue,m22:transfer,m22:count" "$FACILITIES:m23:read,m23:maintenance" \
+  "$DRIVER:m25:read,m25:track,m25:respond,m25:arrive,m25:complete" "$MORTUARY:m27:read,m27:identify,m27:store,m27:transfer"; do
+  $PSQL -v approver="$APPROVER" -v actor="${row%%:*}" -v perms="${row#*:}" -f "$S/m27_synthetic_roster.sql"
+done
 # Clinical reference data the registry and bed board need; there is no admin API for facilities or wards. Synthetic codes only.
 CL="psql -d clinical_synthetic_test -v ON_ERROR_STOP=1 -q"
 $CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')"
@@ -27,4 +32,6 @@ $CL -c "INSERT INTO patient_master_index(tenant_id,patient_id,home_facility_id,i
 PV="psql -d privacy_synthetic_test -v ON_ERROR_STOP=1 -q"
 PROOF=$(cat /proc/sys/kernel/random/uuid)
 $PV -c "INSERT INTO synqoria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '7 days',repeat('a',64))"
+# The synthetic patient's portal account: the demo patient persona signs in as this account.
+psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO synqoria_portal.accounts(id,cell_id,facility_id,subject_ref,inviter_id) VALUES('$PORTALACCT','$CELL','$FACILITY','$PATIENT','$APPROVER')"
 echo "seeded: workforce_grants=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.workforce_grants') authority_evidence=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.mortuary_authority_evidence')"

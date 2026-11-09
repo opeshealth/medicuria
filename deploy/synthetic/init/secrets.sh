@@ -135,6 +135,8 @@ SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uui
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
+# Login-page demo personas: one role each, least privilege, no approval or configuration authority. PORTALACCT is the portal account of the one synthetic patient.
+BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRIVER=$(uuid); DIETITIAN=$(uuid); MORTUARY=$(uuid); ITADMIN=$(uuid); AUDITOR=$(uuid); PORTALACCT=$(uuid)
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
 PHARM=synqoria-synthetic-pharmacy
 CLIN=synqoria-synthetic-clinical
@@ -175,6 +177,16 @@ imagingconfigchecker|SYNTHETIC M12 configuration checker|$IMGCFGCHECK|$TENANT|$F
 pharmtech|SYNTHETIC M13 pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
 pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
 pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
+billing|SYNTHETIC billing officer|$BILLING|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m19:read,m19:invoice,m19:capture
+hrmanager|SYNTHETIC HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:leave_read,m24:leave_decide,m24:roster_read,m24:roster_review
+storekeeper|SYNTHETIC storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m22:read,m22:receive,m22:issue,m22:transfer,m22:count
+facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m23:read,m23:maintenance
+driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
+dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
+mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
+itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read
+auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|synqoria-synthetic-audit=m34:read,m34:search,m34:timeline
+patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=patient.self
 PERS
 cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE
@@ -271,6 +283,7 @@ EOF
 printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
+printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
 printf '%s' "$ADMIN" > "$OUT/seed/postgres_password"
 
 cat > "$OUT/probe/ids.env" <<EOF

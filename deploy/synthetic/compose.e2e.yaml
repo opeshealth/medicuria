@@ -49,6 +49,10 @@ services:
     ports: !override []
     environment:
       NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+      # Login-page demo panel. Only this synthetic overlay sets it; the server also requires the synthetic issuer below.
+      SYNQORIA_DEMO_LOGIN: "true"
+      SYNQORIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
+      SYNQORIA_PORTAL_OIDC_AUDIENCE: synqoria-synthetic-portal
       SYNQORIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
       SYNQORIA_OPS_OIDC_CLIENT_ID: synqoria-synthetic-web
       SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations

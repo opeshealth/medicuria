@@ -1,6 +1,9 @@
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCallback,opsConfig,opsCookieDefaults,
  opsDiscovery,opsEqual,opsRandom} from "../../../../../lib/operations-auth";
+import {demoLoginEnabled,demoRole} from "../../../../../lib/demo-login.mjs";
+import {patientCookieName} from "../../../../../lib/m18/patient-policy";
+import {serviceBearer} from "../../../../../lib/service-token";
 
 export async function GET(request:NextRequest){
  const state=request.nextUrl.searchParams.get("state")||"";
@@ -29,15 +32,28 @@ export async function GET(request:NextRequest){
      !Number.isFinite(Number(result.expires_in))||Number(result.expires_in)<60)
    return NextResponse.json({error:"invalid_oidc_response"},{status:401});
   const maxAge=Math.min(Math.floor(Number(result.expires_in)),900);
-  const response=NextResponse.redirect(config.webOrigin+"/workforce/operations",303);
+  // The demo role only chooses the landing page and session kind; grants still come from the issuer for whoever actually signed in.
+  const demo=demoLoginEnabled(process.env)?demoRole(request.cookies.get(OPS_COOKIE.demoRole)?.value):null;
+  const clear=(target:NextResponse)=>{
+   for(const name of [OPS_COOKIE.state,OPS_COOKIE.verifier,OPS_COOKIE.demoRole])
+    target.cookies.set(name,"",{...opsCookieDefaults,maxAge:0});
+   return target;
+  };
+  if(demo?.portal){
+   // A patient gets only a portal-audience token and no staff session cookies.
+   const cookieName=patientCookieName(),portal=await serviceBearer(result.access_token,"portal");
+   if(!cookieName||!portal.ok)return clear(NextResponse.redirect(config.webOrigin+"/login?error=demo",303));
+   const landing=clear(NextResponse.redirect(config.webOrigin+demo.home,303));
+   landing.cookies.set(cookieName,portal.token,{...opsCookieDefaults,maxAge});
+   return landing;
+  }
+  const response=clear(NextResponse.redirect(config.webOrigin+(demo?.home??"/workforce/operations"),303));
   response.cookies.set(OPS_COOKIE.token,result.access_token,{
    ...opsCookieDefaults,sameSite:"strict",maxAge
   });
   response.cookies.set(OPS_COOKIE.csrf,opsRandom(),{
    path:"/",secure:true,sameSite:"strict",httpOnly:false,maxAge
   });
-  response.cookies.set(OPS_COOKIE.state,"",{...opsCookieDefaults,maxAge:0});
-  response.cookies.set(OPS_COOKIE.verifier,"",{...opsCookieDefaults,maxAge:0});
   return response;
  }catch{return NextResponse.json({error:"operations_identity_unavailable"},{status:503});}
 }
