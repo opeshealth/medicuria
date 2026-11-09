@@ -296,6 +296,105 @@ final class ProductionCompositionRootPgIntegrationTest {
   }finally{bare.stop(0);}
  }
 
+ /** Runs one identical request from n threads released together, returning every answer. */
+ private List<HttpResponse<String>> race(int n,java.util.concurrent.Callable<HttpResponse<String>> call)throws Exception{
+  var pool=java.util.concurrent.Executors.newFixedThreadPool(n);
+  try{
+   var start=new java.util.concurrent.CountDownLatch(1);
+   var tasks=new ArrayList<java.util.concurrent.Future<HttpResponse<String>>>();
+   for(int i=0;i<n;i++)tasks.add(pool.submit(()->{start.await();return call.call();}));
+   start.countDown();
+   var out=new ArrayList<HttpResponse<String>>();
+   for(var t:tasks)out.add(t.get(60,java.util.concurrent.TimeUnit.SECONDS));
+   return out;
+  }finally{pool.shutdownNow();}
+ }
+ private static long statusCount(List<HttpResponse<String>> rs,int status){return rs.stream().filter(r->r.statusCode()==status).count();}
+
+ @Test void repeatedAndConcurrentFacilityAndPatientReadsStayBoundToTheVerifiedActor()throws Exception{
+  Assumptions.assumeTrue(on());
+  int port=freePort();var server=boot(config(port));
+  try{
+   String token=tok(clin);
+   var first=call(port,"GET","/api/v1/facility/context",token,null);assertEquals(200,first.statusCode());
+   assertEquals(first.body(),call(port,"GET","/api/v1/facility/context",token,null).body(),"a repeated read answers the same");
+   var facility=race(12,()->call(port,"GET","/api/v1/facility/context",tok(clin),null));
+   assertEquals(12,statusCount(facility,200));assertTrue(facility.stream().allMatch(r->r.body().equals(first.body())));
+   var mixed=race(16,()->call(port,"GET","/api/v1/patients/"+patient,tok(clin),null));
+   assertEquals(16,statusCount(mixed,200));
+   var outside=race(8,()->call(port,"GET","/api/v1/patients/"+UUID.randomUUID(),tok(clin),null));
+   assertEquals(8,statusCount(outside,404),"unknown patients stay not found under load");
+   var refused=race(8,()->call(port,"GET","/api/v1/facility/context","not-a-token-value",null));
+   assertEquals(8,statusCount(refused,401));
+  }finally{server.stop(0);}
+ }
+
+ @Test void disclosureDecisionsAreReevaluatedOnEveryRequestAndNeverCrossActors()throws Exception{
+  Assumptions.assumeTrue(on());
+  int port=freePort();var server=boot(config(port));
+  String path="/api/v1/security/patient-disclosure",body=disclosure(clin,tenant,fac,patient,"patient.demographics");
+  try{
+   var allowed=race(12,()->call(port,"POST",path,tok(clin),body));
+   assertEquals(12,statusCount(allowed,200));
+   assertTrue(allowed.stream().allMatch(r->r.body().contains("\"decision\":\"ALLOW\"")&&r.body().contains(clin.toString())));
+   // a captured request replayed by a different actor is refused, and a concurrent mix never leaks one actor's decision to the other
+   assertEquals(404,call(port,"POST",path,tok(noCare),body).statusCode(),"replay by another actor");
+   var other=race(8,()->call(port,"POST",path,tok(noCare),disclosure(noCare,tenant,fac,patient,"patient.demographics")));
+   assertEquals(8,statusCount(other,404),"no care scope: refused under concurrency");
+   UUID e=UUID.randomUUID();
+   String encounterBody="{\"actorId\":\""+clin+"\",\"tenantId\":\""+tenant+"\",\"facilityId\":\""+fac+"\",\"patientId\":\""+patient+"\",\"encounterId\":\""+e+"\",\"resource\":\"encounter.summary\",\"purpose\":\"TREATMENT\"}";
+   assertEquals(200,call(port,"POST","/api/v1/security/encounter-disclosure",tok(clin),encounterBody).statusCode());
+   // consent withdrawn between two identical requests: the next identical request is refused, so no decision is cached or replayed
+   consented.remove(patient);
+   try{
+    assertEquals(404,call(port,"POST",path,tok(clin),body).statusCode(),"withdrawn consent applies to the next identical request");
+    assertEquals(404,call(port,"POST","/api/v1/security/encounter-disclosure",tok(clin),encounterBody).statusCode());
+    assertEquals(4,statusCount(race(4,()->call(port,"POST",path,tok(clin),body)),404));
+   }finally{consented.add(patient);}
+   assertEquals(200,call(port,"POST",path,tok(clin),body).statusCode(),"restored consent is honoured");
+  }finally{consented.add(patient);server.stop(0);}
+ }
+
+ @Test void provisioningIsOnceOnlyUnderReplayAndRace()throws Exception{
+  Assumptions.assumeTrue(on());
+  int port=freePort();var server=boot(config(port));
+  try{
+   UUID e=UUID.randomUUID();
+   var all=race(12,()->call(port,"POST",prov(patient,e),tok(clin),null));
+   assertEquals(1,statusCount(all,201),"exactly one provisioning wins");
+   assertEquals(11,statusCount(all,409),"every other request is a conflict");
+   assertEquals(409,call(port,"POST",prov(patient,e),tok(clin),null).statusCode(),"a later replay stays a conflict");
+   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT count(*),max(revision) FROM synqoria_longitudinal_cases_quarantine WHERE encounter_id=?")){
+    s.setObject(1,e);try(ResultSet r=s.executeQuery()){assertTrue(r.next());assertEquals(1,r.getLong(1));assertEquals(0,r.getLong(2));}
+   }
+  }finally{server.stop(0);}
+ }
+
+ @Test void encounterCommandsReplayByCommandIdAndAdmitOneWinnerPerRevision()throws Exception{
+  Assumptions.assumeTrue(on());
+  int port=freePort();var server=boot(config(port));
+  try{
+   UUID e=UUID.randomUUID();
+   assertEquals(201,call(port,"POST",prov(patient,e),tok(clin),null).statusCode());
+   String id=UUID.randomUUID().toString();
+   String checkin="{\"commandId\":\""+id+"\",\"expectedRevision\":0,\"operation\":\"encounter.checkin\",\"inputs\":{}}";
+   var first=call(port,"POST",enc(patient,e,"commands"),tok(clin),checkin);assertEquals(200,first.statusCode(),first.body());
+   var replay=call(port,"POST",enc(patient,e,"commands"),tok(clin),checkin);assertEquals(200,replay.statusCode(),replay.body());
+   assertTrue(replay.body().contains("\"replay\":true"),replay.body());
+   String replayedDifferently="{\"commandId\":\""+id+"\",\"expectedRevision\":1,\"operation\":\"encounter.activate\",\"inputs\":{}}";
+   assertEquals(404,call(port,"POST",enc(patient,e,"commands"),tok(clin),replayedDifferently).statusCode(),"a reused command id with another payload is refused like any other forbidden command");
+   var sameId=race(8,()->call(port,"POST",enc(patient,e,"commands"),tok(clin),checkin));
+   assertEquals(8,statusCount(sameId,200),"replays of a committed command all answer the original result");
+   assertTrue(sameId.stream().allMatch(r->r.body().contains("\"replay\":true")));
+   var distinct=race(10,()->call(port,"POST",enc(patient,e,"commands"),tok(clin),cmd(1,"encounter.activate")));
+   assertEquals(1,statusCount(distinct,200),"optimistic revision: exactly one of the racing commands wins");
+   assertEquals(9,statusCount(distinct,409),"the others are conflicts");
+   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT revision FROM synqoria_longitudinal_cases_quarantine WHERE encounter_id=?")){
+    s.setObject(1,e);try(ResultSet r=s.executeQuery()){assertTrue(r.next());assertEquals(2,r.getLong(1),"check-in and one activation only");}
+   }
+  }finally{server.stop(0);}
+ }
+
  @Test void unconfiguredConsentRefusesPatientRoutesButTheProcessServes()throws Exception{
   Assumptions.assumeTrue(on());
   var e=config(freePort());e.remove("SYNQORIA_M32_PROVIDER");e.remove("SYNQORIA_CARE_SCOPE_PROVIDER");
