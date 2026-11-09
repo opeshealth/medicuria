@@ -6,7 +6,7 @@ import {OpsLangSwitch,Tx,txt,useOpsLang} from "./OpsLang";
 
 export function MortuaryDirectory(){
  const {lang,change}=useOpsLang();
- return <main className={styles.root} id="main" lang="en">
+ return <main className={styles.root} id="main" lang={lang}>
   <a href="#mortuary-screens" className={styles.skip}><Tx lang={lang} k="mor.skip"/></a>
   <header className={styles.header}>
    <p className={styles.eyebrow}>SYNQORIA · M27</p>

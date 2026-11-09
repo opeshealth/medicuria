@@ -163,7 +163,7 @@
    "id": "M06-15",
    "title": "Reject invalid/stale/untrusted measurements with quarantine",
    "status": "partial",
-   "rationale": "Worker 6: staleness (max age and max future skew) and plausibility policies quarantine a capture instead of recording it (command refused with 409, nothing written to the case aggregate), and the quarantine store (V050) keeps the measurement only as an envelope-sealed payload plus digest, resolved by a different person, idempotent by command id, cursor-listed, RLS-scoped. Tested in memory (gateway) and on PostgreSQL. Without an active policy nothing is quarantined; no threshold is invented. Round 2: ObservationGovernanceHttpHandler exposes policy propose/activate/reject/retire/history and the quarantine queue/resolve over HTTP (verified bearer only, forged scope headers refused, decimal bounds as strings, sealed payload never returned); 5 loopback HTTP tests on PostgreSQL 18.6 as the restricted role incl. IDOR, maker-checker and a 6-way activation race.",
+   "rationale": "Worker 6: staleness (max age and max future skew) and plausibility policies quarantine a capture instead of recording it (command refused with 409, nothing written to the case aggregate), and the quarantine store (V050) keeps the measurement only as an envelope-sealed payload plus digest, resolved by a different person, idempotent by command id, cursor-listed, RLS-scoped. Tested in memory (gateway) and on PostgreSQL. Without an active policy nothing is quarantined; no threshold is invented. Round 2: ObservationGovernanceHttpHandler exposes policy propose/activate/reject/retire/history and the quarantine queue/resolve over HTTP (verified bearer only, forged scope headers refused, decimal bounds as strings, sealed payload never returned); 5 loopback HTTP tests on PostgreSQL 18.6 as the restricted role incl. IDOR, maker-checker and a 6-way activation race. Issue #338 round: the release/re-entry path now exists (V054/R054, ObservationReentryService, POST observation-quarantine/{id}/reenter): a RELEASED item is recorded once, under its original command id, from the sealed payload only, without re-applying the staleness/plausibility hold but still applying terminology, device and critical-result escalation; 4 loopback HTTP tests on PostgreSQL 18.6 as the restricted role cover wrong role, other facility, unassigned patient, forged scope header, stale revision, discarded and tampered items, escalation down and a 6-way race (exactly one observation and one outbox event). The quarantine queue screen (M06-S02) lists open and released items with Release, Discard and Re-enter; not run in a browser.",
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/observation/ObservationAdmissionGuard.java",
     "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceJdbc.java",
@@ -171,9 +171,13 @@
     "services/clinical-core/src/it/java/org/synqoria/observation/ObservationAdmissionTest.java",
     "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernancePgIntegrationTest.java",
     "services/clinical-core/src/main/java/org/synqoria/observation/ObservationGovernanceHttpHandler.java",
-    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernanceHttpPgIntegrationTest.java"
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationGovernanceHttpPgIntegrationTest.java",
+    "services/clinical-core/db/migration/V054__m06_quarantine_reentry.sql",
+    "services/clinical-core/db/runtime-authority/R054__m06_quarantine_reentry_runtime_scope.sql",
+    "services/clinical-core/src/main/java/org/synqoria/observation/ObservationReentryService.java",
+    "services/clinical-core/src/it/java/org/synqoria/observation/ObservationReentryPgIntegrationTest.java"
    ],
-   "remaining": "production wiring of the guard, sealing function and handler in the HTTP bootstrap (Issue #217), a screen for the quarantine queue, and a re-entry path for a released item"
+   "remaining": "production wiring of the guard, sealing/opening functions and handlers in the HTTP bootstrap with tenant key custody (Issue #217; LongitudinalClinicalWiring now accepts the guard, sink and escalation, nothing is created implicitly), the M30 terminology and M37 escalation adapters, and a browser run of the queue and re-entry controls"
   },
   {
    "id": "M06-16",
@@ -275,7 +279,7 @@
    "evidence": [
     "services/clinical-core/src/main/java/org/synqoria/longitudinal/LongitudinalHttpHandler.java"
    ],
-   "remaining": "HTTP boundary tests in CI"
+   "remaining": "HTTP boundary tests of the shared commands endpoint in CI under the production composition root (the governance and re-entry endpoints have loopback HTTP tests on PostgreSQL)"
   },
   {
    "id": "M06-25",
@@ -294,12 +298,15 @@
    "id": "M06-26",
    "title": "Wire existing canonical screens/forms/report actions without regeneration",
    "status": "partial",
-   "rationale": "Worker 6: M06-S04 extended in place (trend chart, load-more over the cursor); M06-S02/S03/S05 keep their read subset. M06-S01 (capture) stays unconnected: it needs the longitudinal HTTP adapter with production OIDC and database wiring, which is the integration lead's (see the dependency issue filed for it).",
+   "rationale": "Worker 6: M06-S04 extended in place (trend chart, load-more over the cursor); M06-S02/S03/S05 keep their read subset. Issue #338 adds, on the same canonical routes, the verification panel (verify, reject, request recheck) on S03 and the correction panel (correction with reason, verify correction, invalidate) on S05, only over the new strict /observation-lifecycle BFF whose allow-list is parity-tested against ObservationActions. Nothing is connected to a live backend; that needs the integration lead's composition root.",
    "evidence": [
     "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
-    "apps/web/components/observations/VitalsTrendChart.tsx"
+    "apps/web/components/observations/VitalsTrendChart.tsx",
+    "apps/web/components/observations/ObservationLifecycle.tsx",
+    "apps/web/lib/longitudinal-observation-lifecycle.mjs",
+    "tests/m06_lifecycle_web.test.mjs"
    ],
-   "remaining": "M06-S01 capture and any write wiring after the production adapter exists"
+   "remaining": "browser run and a live backend: the capture, quarantine, re-entry, verification and correction controls are wired through fail-closed BFF routes but need the production LongitudinalHttpHandler and governance composition root (Issue #217) before they can talk to anything"
   },
   {
    "id": "M06-27",

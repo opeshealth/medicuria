@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {langText} from "./helpers/ops_lang_text.mjs";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
 const proxy=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");
@@ -62,5 +63,5 @@ test("the write forms live in a separate component, mounted from the board panel
  assert.ok(actions.includes("idempotencyKey:newKey()"),"each exception submission carries an idempotency key");
  assert.ok(!/\/costs|utilization|provider-callbacks/.test(actions));
  for(const s of ["aria-invalid","role=\"alert\"","role=\"status\"","htmlFor="])assert.ok(actions.includes(s),s);
- assert.ok(/ · /.test(actions)&&actions.includes("Résolue")&&actions.includes("Réponse du conducteur"),"EN/FR labels");
+ assert.ok(langText.includes("Résolue")&&langText.includes("Réponse du conducteur"),"EN/FR labels");
 });
