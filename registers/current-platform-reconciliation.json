@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T09:13:26+00:00",
-  "mainShaInspected": "cba2f5a3de12698221512fec5f5f948ff4631631",
+  "generatedAtUtc": "2026-11-09T09:32:56+00:00",
+  "mainShaInspected": "3d119865bc1eb32c172ecfc3073534ea7163ab51",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 15
+    "openPrs": 14
   },
   "activeWork": {
     "claude": {
@@ -331,17 +331,9 @@
       "draft": false
     },
     {
-      "number": 404,
-      "title": "M04: encounter worklist, check-in, admission and ward screens",
-      "head": "261fb4e5b214a047078847feabbb2f97f4d05e1a",
-      "branch": "feat/m04-encounter-screens-2026-11-09",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 406,
       "title": "test(e2e): drive encounter, admission, ward and M06 steps through their screens",
-      "head": "51d6ea6fc6c7fff7c383273e1f25136184f651ce",
+      "head": "32abcdfbfd8db793803c43d296567003805f15c2",
       "branch": "feat/e2e-click-screens-2026-11-09",
       "base": "main",
       "draft": false
