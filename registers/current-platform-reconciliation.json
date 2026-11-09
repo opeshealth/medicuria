@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T03:32:25+00:00",
-  "mainShaInspected": "fc89a63f29be8a6dc1936437f64eec609698f2b4",
+  "generatedAtUtc": "2026-11-09T03:50:36+00:00",
+  "mainShaInspected": "d251cb6d32e43c281d416946d677a7f50781c723",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 20
+    "openPrs": 24
   },
   "activeWork": {
     "claude": {
@@ -323,14 +323,6 @@
       "draft": false
     },
     {
-      "number": 329,
-      "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
-      "head": "64998559431f26a003a9554812f22fbd6ecb2008",
-      "branch": "supply-actions-pin",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 354,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 one-use release ticket contract for M13 (docs only)",
       "head": "90619313ce63342bee6f1ebdcad42e4f8c260dd2",
@@ -349,7 +341,7 @@
     {
       "number": 374,
       "title": "feat(operations): governed maker-checker evidence issuance",
-      "head": "da0cd06349add2acd467a279721207f825a3c758",
+      "head": "54d1e30e5034dc8e6da2a446b57b55f12aee0bd1",
       "branch": "work/opsdef-evidence-issuance",
       "base": "main",
       "draft": false
@@ -383,6 +375,46 @@
       "title": "M03: refuse new evidence on merged or absent patients in existing triage cases",
       "head": "6e283fac3d4346f5983b5f3be557030412262ea3",
       "branch": "work/prod-m03-evidence-gate-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 388,
+      "title": "M06: read-model screen fields (source type, verifier, device, corrections, time range)",
+      "head": "2de26873a67f635e7f13109e305b68321ad0df79",
+      "branch": "work/prod-m06-screen-fields-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 389,
+      "title": "M21: governed code references (empty, maker-checker) and governance screens",
+      "head": "f16216fbaaabb1fdd0723c838457b02ea6c6ce30",
+      "branch": "work/prod-m21-governed-codes-screens-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 390,
+      "title": "M05: note sections, start-note action and diagnoses on the signing screen",
+      "head": "93987746224a48728cbbb93b27366655f369a249",
+      "branch": "work/prod-m05-screen-fields-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 391,
+      "title": "M04: gate ADT consent and outcome intake on the M01 patient identity (G9)",
+      "head": "7994dd30b6312919d30a7c17d745d790b8ce7ea9",
+      "branch": "work/prod-m04-adt-existence-gate-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 392,
+      "title": "M01: encrypted identifiers, contacts, address, aliases and keyed name/DOB search",
+      "head": "19123aebf601a43abbbce2d8c159c941bab9eee5",
+      "branch": "work/prod-m01-identifiers-search-2026-11-09",
       "base": "main",
       "draft": false
     }
