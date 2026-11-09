@@ -1,0 +1,6 @@
+# Classes that must EXECUTE (tests>0, skipped=0) in the M10 nursing lane; see tools/assert_surefire_ran.py
+# m10-nursing-gated-ci.yml runs exactly these four with -Dtest (NursingFoundationTest has no database and cannot skip)
+NursingCarePlanPgIntegrationTest
+NursingTaskPgIntegrationTest
+NursingHandoverPgIntegrationTest
+NursingHttpPgIntegrationTest

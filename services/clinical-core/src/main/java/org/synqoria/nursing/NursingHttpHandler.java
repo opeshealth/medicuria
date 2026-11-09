@@ -1,0 +1,227 @@
+package org.synqoria.nursing;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.synqoria.facility.BedOccupancyJdbc;
+import org.synqoria.http.BearerAdmission;
+import org.synqoria.http.ClinicalResponse;
+import org.synqoria.nursing.NursingDb.Coding;
+import org.synqoria.nursing.NursingDb.Refused;
+import org.synqoria.security.TrustedAccessContext;
+
+/**
+ * M10 nursing HTTP adapter - GATED BUILD (Issue #71), DISABLED BY DEFAULT. Every request, on every path and method, is refused with
+ * 503 module_not_authorized unless SYNQORIA_M10_ENABLED=true AND a well-formed SYNQORIA_M10_AUTHORIZATION_REF are configured (NursingModuleGate).
+ * Scope (tenant, facility, actor, capabilities) comes only from the verified bearer; bodies are closed JSON; no scope header or field is read.
+ * All routes live under /api/v1/clinical/nursing (see contracts/openapi/synqoria-m10-nursing-v1.json).
+ */
+public final class NursingHttpHandler implements HttpHandler {
+ public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
+ private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+ private static final String B="/api/v1/clinical/nursing";
+ private record Route(String method,Pattern pattern,String kind){}
+ private static Route r(String method,String path,String kind){return new Route(method,Pattern.compile("^"+B+path+"$"),kind);}
+ private static final List<Route> ROUTES=List.of(
+  r("GET","/policies","policy.list"),r("POST","/policies","policy.propose"),
+  r("POST","/policies/("+U+")/review","policy.review"),r("POST","/policies/("+U+")/retire","policy.retire"),
+  r("GET","/encounters/("+U+")/care-plans","plan.list"),r("POST","/encounters/("+U+")/care-plans","plan.create"),
+  r("GET","/care-plans/("+U+")","plan.get"),r("POST","/care-plans/("+U+")/draft-revision","plan.draft"),r("POST","/care-plans/("+U+")/publish","plan.publish"),
+  r("POST","/care-plans/("+U+")/revisions","plan.revise"),r("POST","/care-plans/("+U+")/revisions/([1-9][0-9]{0,5})/decision","plan.decide"),r("POST","/care-plans/("+U+")/close","plan.close"),
+  r("GET","/wards/("+U+")/tasks","task.ward"),r("GET","/encounters/("+U+")/tasks","task.encounter"),r("GET","/my-tasks","task.mine"),r("GET","/tasks-to-verify","task.verifyList"),
+  r("POST","/encounters/("+U+")/tasks","task.create"),r("GET","/tasks/("+U+")","task.get"),r("POST","/tasks/escalation-sweep","task.sweep"),
+  r("POST","/tasks/("+U+")/assign","task.assign"),r("POST","/tasks/("+U+")/perform","task.perform"),r("POST","/tasks/("+U+")/not-done","task.notDone"),
+  r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),
+  r("GET","/encounters/("+U+")/handovers","ho.list"),r("POST","/encounters/("+U+")/handovers","ho.submit"),r("GET","/my-handovers","ho.inbox"),r("GET","/handovers/("+U+")","ho.get"),
+  r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"));
+ private final BearerAdmission bearer;private final ScopedConnections connections;private final ShiftAuthority shifts;private final NursingModuleGate gate;private final Clock clock;
+ public NursingHttpHandler(BearerAdmission bearer,ScopedConnections connections,ShiftAuthority shifts,NursingModuleGate gate,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.shifts=Objects.requireNonNull(shifts);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
+ }
+
+ private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
+ private static UUID optUuid(Map<String,Object> b,String k){return b.get(k)==null?null:uuid(b.get(k));}
+ private static String text(Map<String,Object> b,String k){if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);return s;}
+ private static String optText(Map<String,Object> b,String k){return b.get(k)==null?null:text(b,k);}
+ private static long num(Map<String,Object> b,String k){if(!(b.get(k) instanceof Long n)||n<0)throw new IllegalArgumentException(k);return n;}
+ private static boolean bool(Map<String,Object> b,String k){if(!(b.get(k) instanceof Boolean v))throw new IllegalArgumentException(k);return v;}
+ private static void allow(Map<String,Object> b,Set<String> required,Set<String> optional){
+  if(!b.keySet().containsAll(required))throw new IllegalArgumentException("missing");
+  Set<String> all=new HashSet<>(required);all.addAll(optional);
+  if(!all.containsAll(b.keySet()))throw new IllegalArgumentException("fields");
+ }
+ static int statusFor(String code){
+  return switch(code){
+   case "permission_denied","not_on_shift","assignee_not_on_shift","not_assignee","not_designated_receiver","not_sender","maker_checker_violation","independent_verification_required","forbidden"->403;
+   case "not_found"->404;
+   case "version_conflict","conflict","command_id_reused","task_state","plan_not_draft","plan_not_active","plan_state","revision_pending","revision_not_pending","stale_base_revision","already_decided","handover_open_exists",
+        "proposal_pending","active_policy_exists","policy_not_proposed","policy_not_active","open_tasks_exist","patient_merged","verification_not_required","encounter_not_in_bed","encounter_patient_mismatch"->409;
+   case "invalid_request","invalid_content","invalid_coding","invalid_policy","invalid_task","invalid_note","invalid_reason","invalid_handover","invalid_task_reference","invalid_care_plan","invalid_filter","invalid_limit","filter_required",
+        "no_active_policy","plan_empty","constraint_violation"->422;
+   default->503;
+  };
+ }
+ private static void send(HttpExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
+ private static String ok(Object o){return NursingJson.render(o);}
+
+ @Override public void handle(HttpExchange x)throws IOException{
+  UUID rid=UUID.randomUUID();
+  try{
+   // 1. the module gate comes first, for EVERY request: disabled and unauthorized means a stable refusal and nothing else is evaluated
+   Optional<String> authRef=gate.authorizationRef();
+   if(authRef.isEmpty()){send(x,503,ClinicalResponse.problem(503,NursingModuleGate.REFUSAL),rid);return;}
+   var uri=x.getRequestURI();
+   if(uri.getRawFragment()!=null||uri.getRawPath()==null){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+   Route route=null;Matcher m=null;boolean pathMatched=false;
+   for(Route rt:ROUTES){Matcher mm=rt.pattern().matcher(uri.getRawPath());if(mm.matches()){pathMatched=true;if(rt.method().equals(x.getRequestMethod())){route=rt;m=mm;break;}}}
+   if(route==null){send(x,pathMatched?405:404,ClinicalResponse.problem(pathMatched?405:404,pathMatched?"method_not_allowed":"not_found"),rid);return;}
+   String kind=route.kind();boolean read=route.method().equals("GET");
+   // a query string is allowed only on the keyset-paged task lists, and only limit/after
+   int limit=50;UUID after=null;
+   String q=uri.getRawQuery();
+   if(q!=null){
+    if(!Set.of("task.ward","task.encounter","task.mine","task.verifyList").contains(kind)){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    Set<String> seen=new HashSet<>();
+    for(String kv:q.split("&",-1)){
+     String[] p=kv.split("=",2);
+     if(p.length!=2||!seen.add(p[0])){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+     try{
+      if(p[0].equals("limit")&&p[1].matches("[1-9][0-9]{0,2}"))limit=Integer.parseInt(p[1]);
+      else if(p[0].equals("after")&&p[1].matches(U))after=UUID.fromString(p[1]);
+      else{send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+     }catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    }
+    if(limit>100){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }
+   var h=x.getRequestHeaders();
+   for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+    if(h.containsKey(n)){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   var accept=h.get("Accept");
+   if(accept!=null&&(accept.size()!=1||!Set.of("application/json","*/*").contains(accept.get(0).trim().toLowerCase(Locale.ROOT)))){send(x,406,ClinicalResponse.problem(406,"not_acceptable"),rid);return;}
+   if(!read){
+    var ct=h.get("Content-Type");var len=h.get("Content-Length");
+    if(ct==null||ct.size()!=1||!"application/json".equals(ct.get(0).trim().toLowerCase(Locale.ROOT))){send(x,415,ClinicalResponse.problem(415,"unsupported_media_type"),rid);return;}
+    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,4}")||Integer.parseInt(len.get(0))>NursingJson.MAX_BYTES){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }else if(h.containsKey("Content-Type")||(h.containsKey("Content-Length")&&!"0".equals(h.getFirst("Content-Length")))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   Instant now=clock.instant();
+   Optional<TrustedAccessContext> identity=bearer.admit(h,now);
+   if(identity.isEmpty()){send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+   TrustedAccessContext a=identity.get();
+   Map<String,Object> body=null;
+   if(!read){
+    byte[] raw=x.getRequestBody().readNBytes(NursingJson.MAX_BYTES+1);
+    if(raw.length>NursingJson.MAX_BYTES||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    try{body=NursingJson.parseObject(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+   }
+   String ref=authRef.get();
+   var conn=connections.forActor(a);var beds=new BedOccupancyJdbc(conn);var ctx=new NursingContext.Placement(beds);
+   try{
+    UUID id=m.groupCount()>=1&&m.group(1)!=null&&m.group(1).matches(U)?UUID.fromString(m.group(1)):null;
+    switch(kind){
+     // ---- governed policy ----
+     case "policy.list"->send(x,200,ok(Map.of("policies",new NursingPolicyJdbc(conn,ref).list(a))),rid);
+     case "policy.propose"->{
+      allow(body,Set.of("commandId","categorySystem","categoryCode","graceSeconds","critical","requiresVerification","sourceRef"),Set.of("escalateAfterSeconds"));
+      Integer esc=body.get("escalateAfterSeconds")==null?null:(int)Math.min(Integer.MAX_VALUE,num(body,"escalateAfterSeconds"));
+      var res=new NursingPolicyJdbc(conn,ref).propose(a,uuid(body.get("commandId")),new NursingPolicyJdbc.Proposal(text(body,"categorySystem"),text(body,"categoryCode"),(int)Math.min(Integer.MAX_VALUE,num(body,"graceSeconds")),bool(body,"critical"),bool(body,"requiresVerification"),esc,text(body,"sourceRef")),now);
+      send(x,res.replayed()?200:201,ok(Map.of("policyId",res.policyId().toString(),"replay",res.replayed())),rid);}
+     case "policy.review"->{
+      allow(body,Set.of("decision"),Set.of("note"));
+      String d=text(body,"decision");if(!d.equals("ACTIVATE")&&!d.equals("REJECT"))throw new IllegalArgumentException("decision");
+      new NursingPolicyJdbc(conn,ref).review(a,id,d.equals("ACTIVATE"),optText(body,"note"),now);
+      send(x,200,ok(Map.of("status",d.equals("ACTIVATE")?"ACTIVE":"REJECTED")),rid);}
+     case "policy.retire"->{allow(body,Set.of(),Set.of());new NursingPolicyJdbc(conn,ref).retire(a,id,now);send(x,200,ok(Map.of("status","RETIRED")),rid);}
+     // ---- care plans ----
+     case "plan.list"->send(x,200,ok(Map.of("carePlans",new CarePlanJdbc(conn,ctx,ref).forEncounter(a,id))),rid);
+     case "plan.get"->send(x,200,ok(new CarePlanJdbc(conn,ctx,ref).get(a,id)),rid);
+     case "plan.create"->{
+      allow(body,Set.of("commandId","patientId","content"),Set.of());
+      send2(x,new CarePlanJdbc(conn,ctx,ref).createDraft(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),body.get("content"),now),rid);}
+     case "plan.draft"->{
+      allow(body,Set.of("commandId","expectedVersion","content"),Set.of());
+      send2(x,new CarePlanJdbc(conn,ctx,ref).reviseDraft(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),body.get("content"),now),rid);}
+     case "plan.publish"->{
+      allow(body,Set.of("commandId","expectedVersion"),Set.of());
+      send2(x,new CarePlanJdbc(conn,ctx,ref).publish(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),now),rid);}
+     case "plan.revise"->{
+      allow(body,Set.of("commandId","expectedVersion","baseRevision","content"),Set.of());
+      send2(x,new CarePlanJdbc(conn,ctx,ref).proposeRevision(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),(int)num(body,"baseRevision"),body.get("content"),now),rid);}
+     case "plan.decide"->{
+      allow(body,Set.of("commandId","expectedVersion","decision"),Set.of("reasonCode"));
+      String d=text(body,"decision");if(!d.equals("APPROVE")&&!d.equals("REJECT"))throw new IllegalArgumentException("decision");
+      send2(x,new CarePlanJdbc(conn,ctx,ref).review(a,uuid(body.get("commandId")),id,Integer.parseInt(m.group(2)),num(body,"expectedVersion"),d.equals("APPROVE"),optText(body,"reasonCode"),now),rid);}
+     case "plan.close"->{
+      allow(body,Set.of("commandId","expectedVersion","outcome","reasonCode"),Set.of());
+      String o=text(body,"outcome");if(!o.equals("COMPLETE")&&!o.equals("CANCEL"))throw new IllegalArgumentException("outcome");
+      send2(x,new CarePlanJdbc(conn,ctx,ref).close(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),o.equals("COMPLETE"),text(body,"reasonCode"),now),rid);}
+     // ---- tasks ----
+     case "task.ward"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).worklist(a,"open",id,null,null,after,limit)),rid);
+     case "task.encounter"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).worklist(a,"all",null,id,null,after,limit)),rid);
+     case "task.mine"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).worklist(a,"open",null,null,a.actorId(),after,limit)),rid);
+     case "task.verifyList"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).worklist(a,"verify",null,null,null,after,limit)),rid);
+     case "task.get"->send(x,200,ok(new NursingTaskJdbc(conn,ctx,shifts,beds,ref).get(a,id)),rid);
+     case "task.create"->{
+      allow(body,Set.of("commandId","patientId","categorySystem","categoryCode","categoryDisplay","description","priority","dueAt"),Set.of("carePlanId"));
+      Instant due;try{due=Instant.parse(text(body,"dueAt"));}catch(RuntimeException e){throw new IllegalArgumentException("dueAt");}
+      var in=new NursingTaskJdbc.Create(id,uuid(body.get("patientId")),optUuid(body,"carePlanId"),new Coding(text(body,"categorySystem"),text(body,"categoryCode"),text(body,"categoryDisplay")),text(body,"description"),text(body,"priority"),due);
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).create(a,uuid(body.get("commandId")),in,now),rid);}
+     case "task.sweep"->{
+      allow(body,Set.of("limit"),Set.of());
+      var ids=new NursingTaskJdbc(conn,ctx,shifts,beds,ref).escalateOverdue(a,(int)Math.min(1000,num(body,"limit")),now);
+      send(x,200,ok(Map.of("escalated",ids.stream().map(UUID::toString).toList())),rid);}
+     case "task.assign"->{
+      allow(body,Set.of("commandId","expectedVersion","assigneeId"),Set.of());
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).assign(a,uuid(body.get("commandId")),id,uuid(body.get("assigneeId")),num(body,"expectedVersion"),now),rid);}
+     case "task.perform"->{
+      allow(body,Set.of("commandId","expectedVersion"),Set.of("note"));
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).perform(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),optText(body,"note"),now),rid);}
+     case "task.notDone"->{
+      allow(body,Set.of("commandId","expectedVersion","reasonCode"),Set.of("note"));
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).notDone(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reasonCode"),optText(body,"note"),now),rid);}
+     case "task.verify"->{
+      allow(body,Set.of("commandId","expectedVersion"),Set.of());
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).verify(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),now),rid);}
+     case "task.cancel"->{
+      allow(body,Set.of("commandId","expectedVersion","reasonCode"),Set.of());
+      send3(x,new NursingTaskJdbc(conn,ctx,shifts,beds,ref).cancel(a,uuid(body.get("commandId")),id,num(body,"expectedVersion"),text(body,"reasonCode"),now),rid);}
+     // ---- handovers ----
+     case "ho.list"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,ref).forEncounter(a,id))),rid);
+     case "ho.inbox"->send(x,200,ok(Map.of("handovers",new NursingHandoverJdbc(conn,ctx,shifts,ref).inbox(a))),rid);
+     case "ho.get"->send(x,200,ok(new NursingHandoverJdbc(conn,ctx,shifts,ref).get(a,id)),rid);
+     case "ho.submit"->{
+      allow(body,Set.of("commandId","patientId","receiverId","situation","background","assessment","recommendation"),Set.of("outstandingTaskIds"));
+      List<UUID> tasks=new ArrayList<>();
+      if(body.get("outstandingTaskIds")!=null){if(!(body.get("outstandingTaskIds") instanceof List<?> l))throw new IllegalArgumentException("outstandingTaskIds");for(Object o:l)tasks.add(uuid(o));}
+      var res=new NursingHandoverJdbc(conn,ctx,shifts,ref).submit(a,uuid(body.get("commandId")),id,uuid(body.get("patientId")),uuid(body.get("receiverId")),
+       new NursingHandoverJdbc.Sbar(text(body,"situation"),text(body,"background"),text(body,"assessment"),text(body,"recommendation")),tasks,now);
+      send(x,res.replayed()?200:201,ok(Map.of("handoverId",res.handoverId().toString(),"status",res.status(),"replay",res.replayed())),rid);}
+     case "ho.ack"->{allow(body,Set.of("commandId"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).acknowledge(a,uuid(body.get("commandId")),id,now),rid);}
+     case "ho.reject"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).reject(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
+     case "ho.withdraw"->{allow(body,Set.of("commandId","reasonCode"),Set.of());send4(x,new NursingHandoverJdbc(conn,ctx,shifts,ref).withdraw(a,uuid(body.get("commandId")),id,text(body,"reasonCode"),now),rid);}
+     default->throw new IllegalStateException("unrouted");
+    }
+   }catch(Refused rf){
+    int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);
+   }catch(IllegalArgumentException e){
+    send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);
+   }
+  }catch(RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+ }
+ private static void send2(HttpExchange x,CarePlanJdbc.Result r,UUID rid)throws IOException{
+  Map<String,Object> m=new LinkedHashMap<>();m.put("planId",r.planId().toString());m.put("revision",r.revision());m.put("version",r.version());m.put("status",r.status());m.put("replay",r.replayed());
+  send(x,r.replayed()?200:201,ok(m),rid);
+ }
+ private static void send3(HttpExchange x,NursingTaskJdbc.Result r,UUID rid)throws IOException{
+  Map<String,Object> m=new LinkedHashMap<>();m.put("taskId",r.taskId().toString());m.put("status",r.status());m.put("version",r.version());m.put("replay",r.replayed());
+  send(x,r.replayed()?200:201,ok(m),rid);
+ }
+ private static void send4(HttpExchange x,NursingHandoverJdbc.Result r,UUID rid)throws IOException{
+  Map<String,Object> m=new LinkedHashMap<>();m.put("handoverId",r.handoverId().toString());m.put("status",r.status());m.put("replay",r.replayed());
+  send(x,200,ok(m),rid);
+ }
+}
