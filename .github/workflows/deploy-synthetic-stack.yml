@@ -1,0 +1,36 @@
+name: Deploy synthetic stack boot (engineering evidence only)
+on:
+  pull_request:
+    paths:
+      - 'deploy/synthetic/**'
+      - 'services/*/Dockerfile'
+      - 'services/*/db/**'
+      - 'services/*/src/main/resources/application.yml'
+      - 'apps/web/Dockerfile'
+      - '.github/workflows/deploy-synthetic-stack.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: No committed secrets or unpinned base images in the deploy files
+        run: |
+          set -euo pipefail
+          ! grep -nE '^FROM [^ ]+' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile | grep -v '@sha256:'
+          ! grep -nE 'image: postgres' deploy/synthetic/compose.yaml | grep -v '@sha256:'
+          ! grep -nE '^USER (root|0)' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile
+      - name: Build, boot, seed and health-check
+        run: bash deploy/synthetic/up.sh
+      - name: Container state on failure
+        if: failure()
+        run: docker compose -f deploy/synthetic/compose.yaml ps -a
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data and throwaway secrets only. No production, clinical or security acceptance is implied."

@@ -1,6 +1,24 @@
 -- M29: effective-dating, change-impact snapshot, rollback lineage and DB-enforced immutability
 -- of facility_publications. Additive; no new table (FORCE RLS inherited from V004).
+-- Renumbered from V030 (operations-core had two V030 files). The statements are unchanged, but
+-- databases built while it was V030 already contain them, and re-running them would fail or, for the
+-- effective_at backfill, rewrite history. So: already-applied is a no-op, partly-applied refuses.
 BEGIN;
+DO $v031$
+BEGIN
+ IF EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='synqoria_operations'
+   AND table_name='facility_publications' AND column_name='effective_at') THEN
+  IF NOT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='synqoria_operations' AND c.relname='facility_publications'
+       AND t.tgname='facility_publication_immutable' AND NOT t.tgisinternal)
+   OR NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conname='rollback_lineage'
+     AND conrelid='synqoria_operations.facility_publications'::regclass)
+   OR to_regclass('synqoria_operations.facility_publication_key_history') IS NULL THEN
+   RAISE EXCEPTION 'V031 found a partial M29 effective-dating schema; inspect before continuing';
+  END IF;
+  RAISE NOTICE 'V031 already applied under its former V030 number; nothing to do';
+  RETURN;
+ END IF;
 ALTER TABLE synqoria_operations.facility_publications
  ADD COLUMN effective_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  ADD COLUMN change_impact varchar(1000),
@@ -29,4 +47,5 @@ END $f$;
 CREATE TRIGGER facility_publication_immutable
  BEFORE UPDATE OR DELETE ON synqoria_operations.facility_publications
  FOR EACH ROW EXECUTE FUNCTION synqoria_operations.facility_publication_immutable();
+END $v031$;
 COMMIT;

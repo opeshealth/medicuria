@@ -3,6 +3,7 @@
 EvidenceIssuancePgTest
 M29HierarchyImpactPgTest
 M31ControlsPgTest
+M31TemplateDesignerPgTest
 MaintenancePgIntegrationTest
 MortuaryApiPgTest
 MortuaryConcurrencyPgTest
