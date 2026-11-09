@@ -48,6 +48,8 @@ final class BillingPgTest {
    Result n=nextCharge;
    return n.outcome()==Outcome.CONFIRMED&&n.confirmedAmountMinor()==null?new Result(Outcome.CONFIRMED,n.gatewayRef(),r.amountMinor(),null):n;
   }
+  volatile java.time.Duration finalAfter=null;
+  @Override public java.time.Duration notFoundFinalAfter(){return finalAfter;}
   @Override public Result lookup(String k){lookups.incrementAndGet();return nextLookup;}
  }
 
@@ -303,6 +305,12 @@ final class BillingPgTest {
   assertEquals("INITIATED",replay.get("status"));assertEquals(charges,f.gw.charges.get(),"retry must not call the provider again");
   code("amount_exceeds_balance",()->f.pay(f.cashierA,inv,"CARDX",1,"G-C2","externalRef","s"));
   f.gw.nextLookup=new PaymentGateway.Result(PaymentGateway.Outcome.NOT_FOUND,null,null,null);
+  // NOT_FOUND under provider lag frees nothing: without a declared window the amount stays reserved
+  assertEquals("UNKNOWN_PENDING_LOOKUP",f.cashier.lookup(f.c(f.cashierA),f.id(replay,"paymentId")).get("status"));
+  code("amount_exceeds_balance",()->f.pay(f.cashierA,inv,"CARDX",1,"G-C3","externalRef","s"));
+  f.gw.finalAfter=java.time.Duration.ofHours(1);    // still inside the provider's window
+  assertEquals("UNKNOWN_PENDING_LOOKUP",f.cashier.lookup(f.c(f.cashierA),f.id(replay,"paymentId")).get("status"));
+  f.gw.finalAfter=java.time.Duration.ZERO;          // window elapsed: NOT_FOUND is now authoritative
   assertEquals("FAILED",f.cashier.lookup(f.c(f.cashierA),f.id(replay,"paymentId")).get("status"));
   // balance is free again; a fresh business key charges normally
   f.gw.nextCharge=new PaymentGateway.Result(PaymentGateway.Outcome.CONFIRMED,"gw-ok",null,null);
