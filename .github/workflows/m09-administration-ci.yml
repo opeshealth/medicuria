@@ -4,6 +4,7 @@ on:
     paths:
       - 'services/clinical-core/src/main/java/org/synqoria/doseadministration/**'
       - 'services/clinical-core/src/main/java/org/synqoria/safety/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/medication/**'
       - 'services/clinical-core/src/it/java/org/synqoria/doseadministration/**'
       - 'services/clinical-core/db/**'
       - 'services/clinical-core/pom.xml'
@@ -34,8 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '26'
       - run: node --test tests/m09_medication_web.test.mjs
@@ -44,8 +45,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
       - run: python -m pip install pyyaml==6.0.2 pytest==8.3.3 && python -m pytest tests/test_pg_skip_inventory.py -q
@@ -54,8 +55,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '25'
@@ -87,7 +88,7 @@ jobs:
           SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
           SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
           SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
-        run: mvn -B -ntp test -Dtest='DoseAdministrationPgIntegrationTest,DoseAdministrationHttpPgIntegrationTest,DoseAdministrationContractTest'
+        run: mvn -B -ntp test -Dtest='DoseAdministrationPgIntegrationTest,DoseAdministrationHttpPgIntegrationTest,DoseAdministrationContractTest,M08IssuanceToM09RecordPgIntegrationTest'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m09-administration.txt --allow tools/pg_skip_allowlist.txt
       - name: Print exact test evidence
@@ -95,4 +96,4 @@ jobs:
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true
       - name: Evidence boundary
         if: always()
-        run: echo 'Synthetic fixtures (urn:synthetic:*) on a disposable database. M08 is a test double. Dark gated build; no clinical content or approval is supplied or implied. Issue #71 sign-off is still required before enablement.'
+        run: echo 'Synthetic fixtures (urn:synthetic:*) on a disposable database. M08IssuanceToM09RecordPgIntegrationTest exercises the real M08 adapter; the other classes use an M08 test double. Dark gated build; no clinical content or approval is supplied or implied. Issue #71 sign-off is still required before enablement.'

@@ -14,8 +14,7 @@ import org.synqoria.security.TrustedAccessContext;
  * {@link #unintegrated()} is the only implementation shipped: every call refuses or answers UNKNOWN, so M09 cannot record a dose until the owning module is integrated and reviewed.
  *
  * DEPENDENCY ON M08 (orders). dose_id is minted by the order/schedule owner, never by M09 and never at click time; this port is the only way a dose_id enters M09.
- * No M08 implementation or open PR existed when this was built, so this interface is M09's stated NEED, not an agreed contract. The M08 owner must implement it (or the two must be reconciled)
- * before M09 can do anything, including a foreign key from the dose tables to the order owner's table.
+ * The implementation over M08 is MedicationDoseOrderAdapter (contract: docs/program/mega600/M08_DOSE_ISSUANCE_CONTRACT_2026-11-09.md). M09 has no foreign key to the order owner's table.
  */
 public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPort bedside,FormularyPort formulary){
  public DoseAdministrationPorts{Objects.requireNonNull(orders);Objects.requireNonNull(bedside);Objects.requireNonNull(formulary);}
@@ -37,6 +36,8 @@ public record DoseAdministrationPorts(DoseOrderPort orders,BedsideVerificationPo
  /** M30 versioned medication content (hazard H04). UNAVAILABLE is never a pass. */
  public interface FormularyPort { ContentStatus status(TrustedAccessContext a,Coded medication,String version); }
 
+ /** The given order source with bedside verification and M30 content unintegrated: every dose is refused at the bedside and content checks until those adapters are reviewed. */
+ public static DoseAdministrationPorts ordersOnly(DoseOrderPort orders){var u=unintegrated();return new DoseAdministrationPorts(orders,u.bedside(),u.formulary());}
  public static DoseAdministrationPorts unintegrated(){
   return new DoseAdministrationPorts(new DoseOrderPort(){
    @Override public Optional<DoseOrder> lockDose(Connection c,TrustedAccessContext a,UUID d){throw new SafetyRefused("dose_source_unavailable");}
