@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import * as beds from "../apps/web/lib/beds/proxy-policy.ts";
+import {validateLongitudinalSource} from "../apps/web/lib/longitudinal-cell.mjs";
 const read=p=>readFileSync(p,"utf8");
 const ID="0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const dir="apps/web/components/encounters/";
@@ -57,4 +58,10 @@ test("no threshold or clinical term is added by these screens",()=>{
  for(const src of [worklist,commands,ward]){
   for(const bad of [/infection/i,/precaution/i,/diagnos/i,/medication/i,/\bdose\b/i,/allerg/i,/vital/i,/threshold/i])assert.ok(!bad.test(src),String(bad));
  }
+});
+
+test("summary at revision zero is valid only for a just-provisioned PLANNED encounter",()=>{
+ const summary={encounterId:ID,revision:0,stage:"PLANNED",onLeave:false,notes:0,observations:0,auditHead:"a".repeat(64)};
+ assert.equal(validateLongitudinalSource("summary",summary,{},{encounterId:ID}),true);
+ assert.equal(validateLongitudinalSource("summary",{...summary,stage:"ACTIVE"},{},{encounterId:ID}),false);
 });
