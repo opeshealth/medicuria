@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T08:46:10+00:00",
-  "mainShaInspected": "a606817aebac21c4626d7b3abe8ba02d4b8eec66",
+  "generatedAtUtc": "2026-11-09T08:49:05+00:00",
+  "mainShaInspected": "8571616fba91b65659e069af4a15e2f66c244302",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 33,
-    "modulesWithoutPathSignals": 7,
+    "modulesWithPathSignals": 34,
+    "modulesWithoutPathSignals": 6,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 13
   },
   "activeWork": {
     "claude": {
@@ -329,14 +329,6 @@
       "branch": "i4/m32-consent-enforcement",
       "base": "main",
       "draft": false
-    },
-    {
-      "number": 376,
-      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M13 pharmacy dispensing and medication inventory (dark)",
-      "head": "0ab65eea6c08144716f31c693c5665eecbc56e2f",
-      "branch": "gated/m13-pharmacy",
-      "base": "main",
-      "draft": false
     }
   ],
   "modules": [
@@ -563,9 +555,14 @@
     },
     {
       "id": "M13",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 4,
+      "exampleSourcePaths": [
+        "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
+        "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
+        "services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql",
+        "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
