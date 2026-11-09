@@ -32,7 +32,7 @@ components:
       required: [resourceCode, resourceType]
       properties:
         resourceCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
-        resourceType: {type: string, enum: [CLINIC, ROOM, PROVIDER, EQUIPMENT]}
+        resourceType: {type: string, enum: [CLINIC, ROOM, PROVIDER, EQUIPMENT, IMAGING]}
         rosterRequired: {type: boolean, description: 'When true the resource is bookable only under an unrevoked roster shift (fail closed).'}
         requiredQualification: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: 'Implies rosterRequired; the covering shift must list this qualification.'}
     Slot:
@@ -76,6 +76,12 @@ components:
       required: [expectedVersion]
       properties:
         expectedVersion: {type: integer, minimum: 1}
+    Closure:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        reasonCode: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: 'Optional coded reason, retained append-only (V010) for cancel and no-show only; refused for other actions. No code list is defined by this service.'}
     SlotMove:
       type: object
       required: [expectedVersion, slotId]
@@ -291,7 +297,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Version'
+              $ref: '#/components/schemas/Closure'
       responses:
         '200':
           description: Authorized scoped state change or review
@@ -441,6 +447,23 @@ paths:
         '401': {description: Authentication required}
         '403': {description: Access denied}
         '409': {description: Stale version or invalid state}
+  /api/v1/scheduling/appointments/{id}:
+    get:
+      operationId: getAppointment
+      description: >-
+        Read-only single-appointment read for owned downstream modules (for example M12 imaging bookings). Scoped to the verified cell and facility;
+        an unknown id and an id of another cell or facility both answer 404. patientRef is returned only with m02:read_patient. No clinical data.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: appointmentId, status, version, slotId, startsAt, endsAt, resourceId, resourceCode, resourceType, closureReasonCode when cancelled or no-show; patientRef only with m02:read_patient
+        '401': {description: Authentication required}
+        '403': {description: Access denied}
+        '404': {description: Not found in this cell and facility}
   /api/v1/scheduling/appointments/{id}/history:
     get:
       operationId: getAppointmentHistory

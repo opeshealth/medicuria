@@ -17,13 +17,16 @@ test("M01-S01 filter policy matrix: prefix and status, fail closed on anything e
  assert.equal(f.filterRows(rows,"","BOGUS").length,0);
 });
 
-test("M01-S03 correction hand-off only for non-merged patients; duplicate panel stays off", () => {
+test("M01-S03 correction hand-off only for non-merged patients; duplicate flag is connected read-only and fail-honest", () => {
  assert.equal(f.canRequestCorrection("VERIFIED",null),true);
  assert.equal(f.canRequestCorrection("MERGED",null),false);
  assert.equal(f.canRequestCorrection("VERIFIED",A),false);
- assert.equal(f.DUPLICATE_CANDIDATE_ROUTE_CONNECTED,false);
- assert.equal(f.duplicatePanelMode(f.DUPLICATE_CANDIDATE_ROUTE_CONNECTED),"not_connected");
- assert.equal(f.duplicatePanelMode(true),"connected");
+ assert.equal(f.DUPLICATE_CANDIDATE_ROUTE_CONNECTED,true);
+ assert.equal(f.duplicatePanelMode(f.DUPLICATE_CANDIDATE_ROUTE_CONNECTED),"connected");
+ assert.equal(f.duplicatePanelMode(false),"not_connected");
+ assert.deepEqual(f.duplicateFlag([]),{state:"none"});
+ assert.deepEqual(f.duplicateFlag([{},{}]),{state:"leads",count:2});
+ for (const bad of [undefined,null,"x",{},1]) assert.deepEqual(f.duplicateFlag(bad),{state:"unavailable"},"a failed read is never shown as no duplicates");
 });
 
 test("panel uses only registry BFF routes that the allow-list permits; no duplicate-candidate route assumed", () => {
@@ -31,7 +34,9 @@ test("panel uses only registry BFF routes that the allow-list permits; no duplic
  const routes=[...src.matchAll(/bff<[^>]*>\("registry","(GET|POST)",("[^"]*"[^,)]*)/g)];
  assert.ok(routes.length>=2);
  assert.ok(registry.policy("GET","page")&&registry.policy("GET","read/"+A));
- assert.ok(!registry.policy("GET","duplicate-candidates/"+A), "BFF must not expose an unmerged route");
+ assert.ok(!registry.policy("GET","duplicate-candidates/"+A), "BFF exposes only the candidates/<id> alias");
+ assert.ok(registry.policy("GET","candidates/"+A)&&!registry.policy("POST","candidates/"+A));
+ assert.ok(src.includes('"GET","candidates/"+picked')&&src.includes('screen==="M01-S03"&&DUPLICATE_CANDIDATE_ROUTE_CONNECTED'),"flag is read only on the profile screen");
  assert.ok(!src.includes("duplicate-candidates"));
  assert.ok(!src.includes('"POST"'), "search/profile panel is read only");
  assert.ok(!/tenantId|facilityId|cellId|x-synq/i.test(src), "no scope fields from the browser");

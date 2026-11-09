@@ -71,7 +71,7 @@ export function DiagnosisWorkbench(){
   void run("error/"+sel.diagnosisId,{reasonCode:f.errReason});
  };
  const active=rows.filter(r=>r.status==="ACTIVE");
- return <section className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M05 · M05-S03</p><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -102,5 +102,5 @@ export function DiagnosisWorkbench(){
     <button type="button" disabled={busy||!sel} onClick={correct}>{t.correct}</button>
     <button type="button" disabled={busy||!sel} onClick={markError}>{t.markError}</button></div></div>
   <p className={styles.footer}>{t.notCertified}</p>
- </section>;
+ </main>;
 }

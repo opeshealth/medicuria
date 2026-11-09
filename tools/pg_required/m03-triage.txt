@@ -1,0 +1,8 @@
+# Classes that must EXECUTE (tests>0, skipped=0) in the CI lanes that run them; see tools/assert_surefire_ran.py
+# m03-triage-pg18.yml runs exactly these with -Dtest
+TriagePgIntegrationTest
+TriageArrivalGatePgIntegrationTest
+TriageSyntheticFlowPgIntegrationTest
+TriageAcuityPolicyPgIntegrationTest
+EmergencyIntakePgIntegrationTest
+EmergencyIntakeHttpPgIntegrationTest

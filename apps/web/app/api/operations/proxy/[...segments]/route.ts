@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 
@@ -50,11 +51,17 @@ const m21ExtItem=new RegExp("^M21/procurement/"+uuid+"/(?:quotations|conflict-de
 const m21ExtSupplier=new RegExp("^M21/procurement/suppliers/"+uuid+"/documents$");
 extraGet.push(m21ExtItem,m21ExtSupplier,/^M21\/procurement\/reports\/summary$/);
 extraPost.push(m21ExtItem,m21ExtSupplier);
+// M21 governance: minimum-quotation policy (governed configuration), RFQ comparison, supplier contracts, budget/supplier reports, fail-closed seam status. Seam dispatch is intentionally NOT proxied.
+const m21Policy=/^M21\/procurement\/policy$/;
+const m21Compare=new RegExp("^M21/procurement/"+uuid+"/quotation-comparison$");
+const m21Contracts=new RegExp("^M21/procurement/suppliers/"+uuid+"/contracts$");
+extraGet.push(m21Policy,m21Compare,m21Contracts,/^M21\/procurement\/reports\/(?:budget-commitments|supplier-performance)$/,/^M21\/procurement\/integrations\/status$/);
+extraPost.push(m21Policy,m21Contracts);
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
 // M22 stores controls (lots/reorder/adjustments/transfers/issue notes/trace) and cycle counts.
 const storesCode="[A-Za-z0-9_.:-]{1,80}";
-const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
+const storesReads=new RegExp("^M22/stores/(?:reports/(?:reorder|expiry|returns-review|classification-review)|adjustments|issue-notes/"+storesCode+"|lots/"+storesCode+"/trace)$");
 const storesWrites=new RegExp("^(?:M22/stores/(?:movements/"+uuid+"/custody|items/"+uuid+"/(?:lots|adjustments|transfers|reorder-level)|stock-counts/"+uuid+"/adjustment|adjustments/"+uuid+"/decision)|integrations/M22/stock-counts/"+uuid+"(?:/review)?)$");
 const storesLimited=/^M22\/stores\/(?:reports\/(?:reorder|expiry|returns-review)|adjustments)$/;
 extraGet.push(storesReads);
@@ -122,6 +129,12 @@ const m31Retention=/^M31\/retention\/(?:review-due|catalogue)$/;
 extraGet.push(m31Retention);
 extraLimited.push(m31Retention);
 // ===== proxy slot M31 end =====
+// ===== proxy slot M27 begin =====
+// M27 mortuary: P17 custody/release record data model (SAMPLE_ONLY) and the counts-only register summary. Both are read-only; no issue, print-confirm or signing route is proxied.
+const m27ReleaseRecord=new RegExp("^M27/cases/"+uuid+"/release-record$");
+const m27Summary=/^M27\/cases\/reports\/summary$/;
+extraGet.push(m27ReleaseRecord,m27Summary);
+// ===== proxy slot M27 end =====
 function allow(path:string,method:"GET"|"POST"|"PUT"){
  if(method==="PUT")return m37Preferences.test(path)||m37Settings.test(path);
  if(method==="GET")return path==="catalog"||m37Queue.test(path)||m37Settings.test(path)||m37Item.test(path)||listing.test(path)||record.test(path)||stockBalances.test(path)||domainDetails.test(path)||mortuaryList.test(path)||mortuaryCase.test(path)||mortuaryCustody.test(path)||mortuaryApprovals.test(path)||mortuaryHolds.test(path)||mortuaryAudit.test(path)||m23Reads.test(path)||extraGet.some(r=>r.test(path));
@@ -178,8 +191,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
    return send("json_required",415);
   const hinted=Number(request.headers.get("content-length")||"0");
   if(hinted>32768)return send("payload_too_large",413);
-  body=await request.text();
-  if(body.length>32768)return send("payload_too_large",413);
+  const read=await readBoundedBody(request,32768);
+  if(!read.ok)return send(read.status===413?"payload_too_large":"malformed_request",read.status);
+  body=read.text;
   try{const parsed=JSON.parse(body);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();}
   catch{return send("invalid_json",400);}
  }

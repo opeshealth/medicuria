@@ -67,7 +67,7 @@ class NutritionPgIntegrationTest {
   runtimeDs=rds;
   clock=new MutableClock();
   JdbcTemplate jdbc=new JdbcTemplate(rds);
-  db=new Db(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_nutrition_runtime",24,"UTC");
+  db=new Db(jdbc,JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"synqoria_nutrition_runtime",24,120,"UTC");
   Safety safety=new Safety(db);
   orders=new OrderService(db);production=new ProductionService(db,safety);delivery=new DeliveryService(db,safety);
   worklist=new WorklistService(db,safety);
@@ -541,9 +541,9 @@ class NutritionPgIntegrationTest {
   assertEquals(0L,admin.queryForObject("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='PUBLIC' AND table_schema='synqoria_nutrition'",Long.class));
   // an owner-level or BYPASSRLS login is refused by the service
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);
-  Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"synqoria_nutrition_runtime",24,"UTC");
+  Db bad=new Db(new JdbcTemplate(ads),JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"synqoria_nutrition_runtime",24,120,"UTC");
   assertEquals("database_role_denied",code(()->new OrderService(bad).get(clinician,UUID.randomUUID())));
-  assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres",24,"UTC"));
+  assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres",24,120,"UTC"));
   // runtime principal cannot rewrite history even in its own scope
   try(Connection c=runtimeDs.getConnection()){
    c.setAutoCommit(false);

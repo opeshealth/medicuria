@@ -8,4 +8,6 @@ export function listPolicies(r:Request,o?:Opt):Promise<Response>;
 export function proposePolicy(r:Request,o?:Opt):Promise<Response>;
 export function decidePolicy(r:Request,policyId:string,action:string,o?:Opt):Promise<Response>;
 export function listQuarantine(r:Request,o?:Opt):Promise<Response>;
+export function parseReentry(v:unknown):Readonly<{expectedRevision:number}>|null;
+export function reenterQuarantine(r:Request,quarantineId:string,o?:Opt):Promise<Response>;
 export function resolveQuarantine(r:Request,quarantineId:string,o?:Opt):Promise<Response>;

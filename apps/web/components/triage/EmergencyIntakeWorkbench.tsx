@@ -65,7 +65,7 @@ export function EmergencyIntakeWorkbench(){
   }catch{setNotice(t.e503);}
   finally{setBusy(false);}
  };
- return <section className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M03 · M03-S02</p><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -90,5 +90,5 @@ export function EmergencyIntakeWorkbench(){
    <dt>{t.patient}</dt><dd>{done.patientId}</dd><dt>{t.kase}</dt><dd>{done.caseId}</dd><dt>{t.revision}</dt><dd>{done.revision}</dd></dl>
    <p><Link href="/workforce/clinical/M03-S01">{t.toQueue}</Link></p></div>}
   <p className={styles.footer}>{t.notCertified}</p>
- </section>;
+ </main>;
 }

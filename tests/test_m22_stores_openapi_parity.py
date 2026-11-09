@@ -24,7 +24,7 @@ class M22StoresContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(java_routes(self.api), contract)
-        self.assertEqual(11, len(contract))
+        self.assertEqual(14, len(contract))  # 11 + custody + returns-review + classification-review; kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -39,7 +39,10 @@ class M22StoresContractTest(unittest.TestCase):
 
     def test_required_permissions_are_enforced_by_the_service(self):
         granted = set(re.findall(r'actor\.require\("(m22:[a-z]+)"\)', self.svc))
-        declared = {op["x-required-permission"].split(" ")[0] for ms in self.doc["paths"].values() for op in ms.values()}
+        for pair in re.findall(r'actor\.require\([^;]*?\?"(m22:[a-z]+)":"(m22:[a-z]+)"\)', self.svc):
+            granted.update(pair)  # recordCustody picks issue/return by movement kind
+        declared = {t for ms in self.doc["paths"].values() for op in ms.values()
+                    for t in re.findall(r"m22:[a-z]+", op["x-required-permission"])}
         self.assertEqual(declared, granted)
 
     def test_request_dtos_match_java_records(self):
@@ -50,6 +53,7 @@ class M22StoresContractTest(unittest.TestCase):
             "CountAdjustmentRequest": ("reasonCode", "narrative", "commandId"),
             "Decision": ("accept",),
             "TransferRequest": ("lot", "fromBin", "toBin", "quantity", "referenceCode", "commandId"),
+            "CustodyRequest": ("unitRef", "conditionCode", "note", "commandId"),
         }
         for name, fields in records.items():
             m = re.search(r"public record %s\(([^)]*)\)" % name, self.svc)
@@ -60,7 +64,7 @@ class M22StoresContractTest(unittest.TestCase):
                    for ms in self.doc["paths"].values() for op in ms.values() if "requestBody" in op]
         self.assertEqual({tuple(s) for s in schemas}, {
             records["LotRequest"], records["ReorderRequest"], records["AdjustmentRequest"][:6] + ("commandId",),
-            records["CountAdjustmentRequest"], records["Decision"], records["TransferRequest"]})
+            records["CountAdjustmentRequest"], records["Decision"], records["TransferRequest"], records["CustodyRequest"]})
 
 
 if __name__ == "__main__":

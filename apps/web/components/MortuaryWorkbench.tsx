@@ -3,6 +3,8 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
+import {OpsLangSwitch,useOpsLang} from "./OpsLang";
+import {hasKey,lookup} from "../lib/ops-lang/i18n";
 
 type CaseView={
  caseId:string;decedentRef:string;originatingUnitRef:string;belongingsSealRef:string;
@@ -16,6 +18,11 @@ type Approval={stage:string;actorId:string;caseVersion:number;createdAt:string};
 type Audit={version:number;action:string;fromState:string|null;toState:string;actorId:string;occurredAt:string};
 type Hold={holdId:string;authorityRef:string;reasonCode:string;active:boolean;
  orderedAt:string;rescindedAt:string|null};
+type Summary={generatedAt:string;totalCases:number;byState:Record<string,number>;occupiedBays:number;
+ awaitingReleaseAuthorization:number;activeLegalHolds:number;oldestUnreleasedReceivedAt:string|null};
+type ReleaseRecord={printId:string;documentStatus:string;watermark:string;issuable:boolean;blockers:string[];
+ signatureStatus:string;caseId:string;state:string;version:number;receivedAt:string;releasedAt:string|null;
+ custody:Custody[];approvals:Approval[];activeLegalHolds:number;contentSha256:string;generatedAt:string};
 type Screen="M27-S01"|"M27-S02"|"M27-S03"|"M27-S04"|"M27-S05";
 type Action="IDENTIFY"|"STORE"|"TRANSFER"|"REVIEW_RELEASE"|"AUTHORIZE_RELEASE"|"HANDOVER";
 type FieldKey="evidenceRef"|"storageCode"|"receivingStaffId"|"recipientRef"|"authorityRef"
@@ -96,7 +103,22 @@ async function request<T>(path:string,body?:object):Promise<T>{
  }
  return value as T;
 }
-function message(error:unknown){
+const gateMessages:Record<string,{en:string;fr:string}>={
+ patient_identity_not_verified:{en:"Release blocked: the M01 patient identity is still provisional and must be verified first.",
+  fr:"Remise bloquée : l'identité M01 du patient est encore provisoire et doit d'abord être vérifiée."},
+ patient_identity_merged:{en:"Release blocked: the M01 patient record was merged. Resolve the identity with the registry before release.",
+  fr:"Remise bloquée : le dossier patient M01 a été fusionné. Résolvez l'identité auprès du registre avant la remise."},
+ patient_identity_absent:{en:"Release blocked: no matching M01 patient record is visible to this facility.",
+  fr:"Remise bloquée : aucun dossier patient M01 correspondant n'est visible pour cet établissement."},
+ patient_identity_unavailable:{en:"Release blocked: the M01 identity check could not be completed. Nothing was recorded; try again later.",
+  fr:"Remise bloquée : la vérification d'identité M01 n'a pas pu aboutir. Rien n'a été enregistré ; réessayez plus tard."},
+ patient_identity_stale:{en:"Release blocked: the M01 identity answer was too old by the time it was used. Nothing was recorded; submit again.",
+  fr:"Remise bloquée : la réponse d'identité M01 était trop ancienne au moment de son utilisation. Rien n'a été enregistré ; soumettez à nouveau."},
+ patient_identity_gate_not_configured:{en:"Release blocked: the M01 identity check is not configured for this environment.",
+  fr:"Remise bloquée : la vérification d'identité M01 n'est pas configurée pour cet environnement."}
+};
+function message(error:unknown,language:"en"|"fr"="en"){
+ if(error instanceof Error&&gateMessages[error.message])return gateMessages[error.message][language];
  if(error instanceof Error)return error.message.replaceAll("_"," ");
  return "The request was not completed";
 }
@@ -110,7 +132,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  screenId:string;name:string;nameFr:string;primaryAction:string
 }){
  const screen=screenId as Screen;
- const [language,setLanguage]=useState<"en"|"fr">("en");
+ const {lang:language,change:setLanguage}=useOpsLang();
  const [state,setState]=useState<State>("loading");
  const [records,setRecords]=useState<CaseView[]>([]);
  const [selectedId,setSelectedId]=useState("");
@@ -118,6 +140,8 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const [approvals,setApprovals]=useState<Approval[]>([]);
  const [holds,setHolds]=useState<Hold[]|null>(null);
  const [audits,setAudits]=useState<Audit[]>([]);
+ const [summary,setSummary]=useState<Summary|null>(null);
+ const [record,setRecord]=useState<ReleaseRecord|null>(null);
  const [query,setQuery]=useState("");
  const [form,setForm]=useState<Record<string,string>>({});
  const [pendingCommand,setPendingCommand]=useState<string|null>(null);
@@ -126,6 +150,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const selected=records.find(x=>x.caseId===selectedId)||null;
  const available=selected?(applicable[screen][selected.state]||[]):[];
  const say=(en:string,fr:string)=>language==="fr"?fr:en;
+ const codeText=(code:string)=>{const key="code."+code;return hasKey(key)?lookup(language,key).text:code.replaceAll("_"," ");};
  const load=useCallback(async()=>{
   const data=await request<CaseView[]>("cases?limit=100");
   setRecords(data);setState("authorized");
@@ -142,7 +167,15 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   return ()=>{alive=false;};
  },[]);
  useEffect(()=>{
-  if(!selectedId){setCustody([]);setApprovals([]);setHolds(null);setAudits([]);return;}
+  if(state!=="authorized"||screen!=="M27-S01")return;
+  let alive=true;
+  request<Summary>("cases/reports/summary")
+   .then(row=>{if(alive)setSummary(row);})
+   .catch(()=>{if(alive)setSummary(null);});
+  return ()=>{alive=false;};
+ },[state,screen,records]);
+ useEffect(()=>{
+  if(!selectedId){setCustody([]);setApprovals([]);setHolds(null);setAudits([]);setRecord(null);return;}
   let active=true;
   request<Custody[]>(`cases/${selectedId}/custody`)
    .then(rows=>{if(active)setCustody(rows);})
@@ -160,6 +193,10 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    request<Audit[]>(`cases/${selectedId}/audit`)
     .then(rows=>{if(active)setAudits(rows);})
     .catch(()=>{if(active)setAudits([]);});
+   setRecord(null);
+   request<ReleaseRecord>(`cases/${selectedId}/release-record`)
+    .then(row=>{if(active)setRecord(row);})
+    .catch(()=>{if(active)setRecord(null);});
   }
   return ()=>{active=false;};
  },[selectedId,screen,selected?.version]);
@@ -212,7 +249,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    setSelectedId(updated.caseId);
    setNotice(say("The authorized transition was recorded. Confirm the new state and custody history.",
     "L'opération autorisée est enregistrée. Vérifiez le nouvel état et la chaîne de garde."));
-  }catch(err){setNotice(say("Action denied or not completed: ","Action refusée ou non achevée : ")+message(err));}
+  }catch(err){setNotice(say("Action denied or not completed: ","Action refusée ou non achevée : ")+message(err,language));}
   finally{setBusy(false);}
  }
  const fieldInput=(key:string,label:string,hint:string,kind:"text"|"uuid"="text")=>(
@@ -225,7 +262,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <small id={screenId+"-"+key+"-hint"}>{hint}</small>
   </label>);
  const activeAction=available[0]||null;
- return <section className={styles.root} aria-labelledby="mortuary-workstation">
+ return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation">
   <header className={styles.intro}>
    <div>
     <p className={styles.eyebrow}>SYNQORIA · M27 · {screenId}</p>
@@ -237,8 +274,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     </p>
    </div>
    <div className={styles.controls}>
-    <button type="button" onClick={()=>setLanguage(v=>v==="en"?"fr":"en")}
-     className={styles.quiet}>{language==="en"?"Français":"English"}</button>
+    <OpsLangSwitch lang={language} change={setLanguage}/>
     <button type="button" onClick={()=>load().catch(err=>setNotice(message(err)))}
      disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
    </div>
@@ -273,12 +309,26 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
       <button type="button" aria-pressed={selectedId===c.caseId}
        className={styles.caseButton} onClick={()=>choose(c.caseId)}>
        <strong>{say("Case","Dossier")} {personRef(c.caseId)}</strong>
+       <span>{say("Decedent","Défunt")} {personRef(c.decedentRef)}</span>
        <span>{c.state.replaceAll("_"," ")} · v{c.version}</span>
-       <small>{c.currentStorage||say("Not in storage","Hors stockage")}</small>
+       <small>{say("Received","Reçu")} {readableDate(c.receivedAt)} · {c.currentStorage||say("Not in storage","Hors stockage")}</small>
+       <small>{c.state==="RECEIVED"?say("Identification: pending","Identification : en attente"):say("Identification: recorded","Identification : enregistrée")} · {c.state==="RELEASED"?say("Released","Remis"):c.state==="RELEASE_AUTHORIZED"?say("Release: authorized","Remise : autorisée"):c.state==="RELEASE_REVIEWED"?say("Release: reviewed","Remise : examinée"):say("Not released","Non remis")}</small>
       </button>
      </li>)}</ul>}
    </section>
    <div className={styles.mainColumn}>
+    {screen==="M27-S01"&&summary&&<section className={styles.panel} aria-label={say("Register summary","Synthèse du registre")}>
+     <h2>{say("Register summary","Synthèse du registre")}</h2>
+     <dl className={styles.facts}>
+      <div><dt>{say("Cases","Dossiers")}</dt><dd>{summary.totalCases}</dd></div>
+      <div><dt>{say("Occupied bays","Emplacements occupés")}</dt><dd>{summary.occupiedBays}</dd></div>
+      <div><dt>{say("Awaiting release authorization","En attente d'autorisation de remise")}</dt><dd>{summary.awaitingReleaseAuthorization}</dd></div>
+      <div><dt>{say("Active legal holds","Oppositions légales actives")}</dt><dd>{summary.activeLegalHolds}</dd></div>
+      <div><dt>{say("Oldest unreleased received","Plus ancien non remis, reçu le")}</dt><dd>{readableDate(summary.oldestUnreleasedReceivedAt)}</dd></div>
+      {Object.entries(summary.byState).map(([k,v])=><div key={k}><dt>{codeText(k)}</dt><dd>{v}</dd></div>)}
+     </dl>
+     <p className={styles.hint}>{say("Counts only; no identifiers.","Comptages uniquement ; aucun identifiant.")}</p>
+    </section>}
     {screen==="M27-S02"&&<section className={styles.panel}>
      <h2>{say("Verified intake","Admission avec preuves vérifiées")}</h2>
      <p className={styles.hint}>{say("The death record and identity attestations must already exist in the independent authority source.",
@@ -356,6 +406,23 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          {x.active?say("ACTIVE HOLD","OPPOSITION ACTIVE"):say("Rescinded","Levée")} ·
          {x.reasonCode} · {x.authorityRef} · {readableDate(x.orderedAt)}
         </li>)}</ul>}
+       {screen==="M27-S04"&&(()=>{
+        const review=approvals.find(x=>x.stage==="REVIEW"),authorize=approvals.find(x=>x.stage==="AUTHORIZE");
+        const distinct=!!review&&!!authorize&&review.actorId!==authorize.actorId;
+        const noHold=holds!==null&&holds.every(x=>!x.active);
+        const row=(ok:boolean|null,en:string,fr:string)=><li key={en}>{ok===null?say("Unknown","Inconnu"):ok?say("Done","Fait"):say("Pending","En attente")} · {say(en,fr)}</li>;
+        return <>
+         <h3>{say("Release dual-check status","État du double contrôle de remise")}</h3>
+         <ul className={styles.eventList} aria-label={say("Release checklist","Liste de contrôle de la remise")}>
+          {row(!!review,"First independent review recorded","Premier examen indépendant enregistré")}
+          {row(!!authorize,"Second authorization recorded","Seconde autorisation enregistrée")}
+          {row(review&&authorize?distinct:false,"Reviewer and authorizer are different people","Examinateur et autorisateur sont deux personnes différentes")}
+          {row(holds===null?null:noHold,"No active legal hold","Aucune opposition légale active")}
+         </ul>
+         <p className={styles.hint}>{say("This list only reflects stored approvals. The server re-checks every condition, identity evidence and the M01 patient identity when you submit.",
+          "Cette liste reflète seulement les approbations enregistrées. Le serveur revérifie chaque condition, les preuves d'identité et l'identité M01 à la soumission.")}</p>
+        </>;
+       })()}
        <h3>{say("Independent release approvals","Approbations indépendantes")}</h3>
        {approvals.length===0?<p className={styles.hint}>
         {say("No approved release reviews visible to this role.","Aucune approbation accessible à ce rôle.")}</p>:
@@ -368,6 +435,22 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
         "Le journal est réservé aux agents habilités.")}</p>:
         <ul className={styles.eventList}>{audits.map(x=><li key={x.version}>
          v{x.version} · {x.action} · {readableDate(x.occurredAt)}</li>)}</ul>}
+       {record&&<section className={styles.record} aria-label={say("Custody and release record (sample)","Registre de garde et de remise (exemple)")}>
+        <p className={styles.watermark} role="note">{say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé")}</p>
+        <h3>{say("P17 custody and release record (preview)","P17 Registre de garde et de remise (aperçu)")}</h3>
+        <dl className={styles.facts}>
+         <div><dt>{say("Document status","Statut du document")}</dt><dd>{codeText(record.documentStatus)}</dd></div>
+         <div><dt>{say("Signatures","Signatures")}</dt><dd>{codeText(record.signatureStatus)}</dd></div>
+         <div><dt>{say("Case state","État du dossier")}</dt><dd>{codeText(record.state)} · v{record.version}</dd></div>
+         <div><dt>{say("Custody events","Événements de garde")}</dt><dd>{record.custody.length}</dd></div>
+         <div><dt>{say("Release approvals","Approbations de remise")}</dt><dd>{record.approvals.length}</dd></div>
+         <div><dt>{say("Active legal holds","Oppositions légales actives")}</dt><dd>{record.activeLegalHolds}</dd></div>
+         <div><dt>{say("Content digest (SHA-256)","Empreinte du contenu (SHA-256)")}</dt><dd>{record.contentSha256}</dd></div>
+         <div><dt>{say("Prepared","Préparé le")}</dt><dd>{readableDate(record.generatedAt)}</dd></div>
+        </dl>
+        <p className={styles.hint}>{say("Cannot be issued until: ","Ne peut pas être émis tant que : ")}{record.blockers.map(b=>codeText(b).toLowerCase()).join(", ")}.</p>
+        <button type="button" className={styles.quiet} onClick={()=>window.print()}>{say("Print sample preview","Imprimer l'aperçu (exemple)")}</button>
+       </section>}
        {selected.state==="RELEASED"&&<p className={styles.legal}>
         {say("Release recorded with immutable custody and two independent approvals. A legally signed printable certificate remains subject to the approved hospital document/signature integration.",
          "Remise enregistrée avec historique de garde et double approbation. Le certificat officiel signé dépend de l'intégration documentaire autorisée.")}
@@ -384,5 +467,5 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <Link href="/workforce/mortuary">{say("All mortuary workstations","Tous les écrans du module")}</Link>
    <Link href="/workforce/operations">{say("Hospital operations","Opérations hospitalières")}</Link>
   </nav>
- </section>;
+ </main>;
 }

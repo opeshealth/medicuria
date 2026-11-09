@@ -37,7 +37,7 @@ public final class TriagePersistenceIntegrationTest {
   }
  }
  public static void main(String[] args){
-  var db=new FakeDb();var coordinator=new TriageCommandCoordinator(db);var intake=q(0);UUID appointment=UUID.randomUUID();
+  var db=new FakeDb();var coordinator=new TriageCommandCoordinator(db,TestPatientGates.ALLOW_ALL);var intake=q(0);UUID appointment=UUID.randomUUID();
   var a=coordinator.arrive(CTX,PROOF,SCOPE,intake,appointment);ok(a.revision()==1&&!a.replay());ok(a.auditDigest().length()==64);
   ok(db.cases.size()==1&&db.receipts.size()==1&&db.audit.size()==1&&db.outbox.size()==1);
   ok(coordinator.arrive(CTX,PROOF,SCOPE,intake,appointment).replay());

@@ -96,6 +96,79 @@ public final class LongitudinalNoteHttpTest {
    ok(f.get("/notes/"+NOTE).body().contains("\"status\":\"SIGNED\""),"still signed");
   }
  }
+
+ /** M05 signing-authority gate: unknown/revoked/unconfigured authority cannot sign, sign an amendment or co-sign; nothing is committed. */
+ static void signingAuthority()throws Exception{
+  try(F f=new F()){
+   f.active();
+   status(f.write(TOKEN_A,"note.create_draft",n()),200);
+   status(f.write(TOKEN_A,"note.write_draft",n("body","Synthetic narrative")),200);
+   status(f.write(TOKEN_A,"note.request_review",n("reviewerId",B.toString())),200);
+   status(f.write(TOKEN_B,"note.ready_to_sign",n()),200);
+   long rev=f.store.snapshot().revision;
+   // no registry grant: the author holds every capability and the state machine allows it, but authority is unknown
+   f.authorised.remove(A);
+   refused(f.write(TOKEN_A,"note.sign",n()));
+   ok(f.store.snapshot().revision==rev,"unknown authority commits nothing");
+   // a registry outage fails closed
+   f.authorised.add(A);f.gateFails=true;
+   refused(f.write(TOKEN_A,"note.sign",n()));
+   ok(f.get("/notes/"+NOTE).body().contains("\"status\":\"READY\""),"unsigned during registry outage");
+   f.gateFails=false;
+   // another practitioner's grant never helps the author (practitioner is the authenticated actor, not a request field)
+   f.authorised.remove(A);
+   refused(f.write(TOKEN_A,"note.sign",n("practitionerId",B.toString())));
+   refused(f.write(TOKEN_A,"note.sign",n()));
+   f.authorised.add(A);
+   status(f.write(TOKEN_A,"note.sign",n()),200);
+   // co-sign and amendment signing are gated too
+   status(f.write(TOKEN_A,"note.request_cosign",n("reviewerId",B.toString())),200);
+   f.authorised.remove(B);
+   refused(f.write(TOKEN_B,"note.cosign",n()));
+   f.authorised.add(B);
+   status(f.write(TOKEN_B,"note.cosign",n()),200);
+   status(f.write(TOKEN_A,"note.start_amendment",Map.of("noteId",AMEND.toString(),"parentId",NOTE.toString())),200);
+   status(f.write(TOKEN_A,"note.update_amendment",Map.of("noteId",AMEND.toString(),"body","Synthetic correction")),200);
+   f.authorised.remove(A);
+   refused(f.write(TOKEN_A,"note.sign_amendment",Map.of("noteId",AMEND.toString())));
+   ok(f.get("/notes/"+NOTE).body().contains("\"status\":\"SIGNED\""),"parent not amended by an unauthorised amendment signature");
+   // non-signature note work is not gated
+   status(f.write(TOKEN_A,"note.update_amendment",Map.of("noteId",AMEND.toString(),"body","Synthetic correction 2")),200);
+  }
+  // an unconfigured deployment (default policy) can never sign
+  var deny=NoteSigningPolicy.denyAll();
+  var id=new org.synqoria.security.TrustedAccessContext(TENANT,FACILITY,A,Set.of("note.sign"),Set.of(PATIENT));
+  for(String op:NoteSigningPolicy.GATED_OPERATIONS)ok(!deny.permits(id,op,NOW),"default denies "+op);
+  ok(deny.permits(id,"note.write_draft",NOW),"non-signature operations pass through");
+  ok(!new NoteSigningPolicy((a,p,c,t)->true,Map.of()).permits(id,"note.sign",NOW),"gate without configured codes denies");
+  boolean bad=false;try{new NoteSigningPolicy((a,p,c,t)->true,Map.of("note.sign",Set.of("lower case")));}catch(IllegalArgumentException e){bad=true;}
+  ok(bad,"malformed privilege code refused at configuration");
+  bad=false;try{new NoteSigningPolicy((a,p,c,t)->true,Map.of("note.write_draft",Set.of("ABC_DEF")));}catch(IllegalArgumentException e){bad=true;}
+  ok(bad,"non-signature operation refused at configuration");
+ }
+
+ /** Template/XSS review at the API layer: hostile note text is stored verbatim, returned only as an inert JSON string, never as markup. */
+ static void hostileTextInert()throws Exception{
+  String hostile="<script>alert(1)</script><img src=x onerror=alert(2)>\u2028&amp; \"quote\" javascript:alert(3) {{7*7}} ${7*7}";
+  try(F f=new F()){
+   f.active();
+   status(f.write(TOKEN_A,"note.create_draft",n()),200);
+   status(f.write(TOKEN_A,"note.title_draft",n("title","<b>t</b>")),200);
+   status(f.write(TOKEN_A,"note.write_draft",n("body",hostile)),200);
+   var r=f.get("/notes/"+NOTE);status(r,200);
+   var h=r.headers();
+   ok(h.firstValue("Content-Type").orElse("").startsWith("application/json"),"JSON content type");
+   ok("nosniff".equals(h.firstValue("X-Content-Type-Options").orElse("")),"nosniff");
+   ok(h.firstValue("Content-Security-Policy").orElse("").contains("default-src 'none'"),"CSP default-src none");
+   ok(h.firstValue("Cache-Control").orElse("").contains("no-store"),"no-store");
+   String raw=r.body();
+   ok(raw.indexOf('<')<0&&raw.indexOf('>')<0&&raw.indexOf('\u2028')<0,"no raw markup characters on the wire: "+raw);
+   ok(raw.contains("\\u003cscript\\u003e"),"markup escaped as unicode escapes");
+   ok(raw.contains("javascript:alert(3)"),"text content itself is preserved verbatim (escaping is the renderer job)");
+   // a template-like or script-like title in the index is likewise inert
+   var idx=f.get("/note-index");status(idx,200);ok(idx.body().indexOf('<')<0,"index carries no raw markup");
+  }
+ }
  static void forged()throws Exception{
   try(F f=new F()){
    f.active();
@@ -177,13 +250,13 @@ public final class LongitudinalNoteHttpTest {
  static void run(String name)throws Exception{
   switch(name){
    case "lifecycle" -> lifecycle();case "roles" -> roles();case "forged" -> forged();
-   case "idor" -> idor();case "replay-race" -> replayRace();
+   case "signing-authority" -> signingAuthority();case "hostile-text" -> hostileTextInert();case "idor" -> idor();case "replay-race" -> replayRace();
    default -> throw new IllegalArgumentException("unknown scenario");
   }
  }
  public static void main(String[] args)throws Exception{
   if(args.length!=1)throw new IllegalArgumentException("one scenario or all");
-  var names=args[0].equals("all")?List.of("lifecycle","roles","forged","idor","replay-race"):List.of(args[0]);
+  var names=args[0].equals("all")?List.of("lifecycle","roles","signing-authority","hostile-text","forged","idor","replay-race"):List.of(args[0]);
   for(String name:names){run(name);System.out.println("PASS "+name+" (checks so far "+checks+")");}
  }
 }

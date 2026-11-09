@@ -1,0 +1,29 @@
+name: M21/M22 OpenAPI-controller parity (source contract, not acceptance)
+# These three parity tests existed on main but were referenced by no workflow, so a drifted
+# M22 contract (two controller routes missing from the JSON) went unnoticed. They are real pytest
+# tests; this workflow collects them and fails on any drift.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - 'services/operations-core/src/main/java/**'
+      - 'contracts/openapi/synqoria-operations-*.json'
+      - 'tests/test_m21_*.py'
+      - 'tests/test_m22_*.py'
+      - '.github/workflows/m21-m22-contract-parity.yml'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'PyYAML==6.0.3' 'pytest==9.0.2'
+      - name: Collected parity tests
+        run: python -m pytest -q tests/test_m21_procurement_openapi_parity.py tests/test_m21_procurement_ext_openapi_parity.py tests/test_m21_procurement_governance_openapi_parity.py tests/test_m22_stores_openapi_parity.py

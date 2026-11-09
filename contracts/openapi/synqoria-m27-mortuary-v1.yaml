@@ -202,6 +202,46 @@ paths:
               schema: {type: array, items: {$ref: '#/components/schemas/AuditView'}}
         '403': {$ref: '#/components/responses/Denied'}
         '404': {$ref: '#/components/responses/Missing'}
+  /M27/cases/{id}/release-record:
+    parameters:
+      - $ref: '#/components/parameters/CaseId'
+    get:
+      tags: [Custody and release]
+      operationId: getMortuaryReleaseRecord
+      summary: P17 custody/release record data model (SAMPLE_ONLY, never issuable)
+      description: |
+        Read-only data for the P17 custody/release record preview. The template catalogue
+        (registers/hospital-document-template-catalog-v1.json) keeps P17 SAMPLE_ONLY with legal
+        review, signatures and retention policy outstanding, so documentStatus is always SAMPLE_ONLY,
+        issuable is always false and signatureStatus is always UNVERIFIED. Nothing is issued, signed or
+        written. contentSha256 lets a reviewer compare a printed preview with the stored record. The
+        death record reference is not included.
+      x-synqoria-permission: m27:review
+      responses:
+        '200':
+          description: Scoped record model
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReleaseRecordView'}
+        '403': {$ref: '#/components/responses/Denied'}
+        '404': {$ref: '#/components/responses/Missing'}
+  /M27/cases/reports/summary:
+    get:
+      tags: [Mortuary cases]
+      operationId: getMortuarySummary
+      summary: Counts-only register summary for the caller's facility
+      description: |
+        Counts by workflow state, occupied bays, cases awaiting release authorization, active legal
+        holds and the oldest unreleased received time. No identifiers or references. Requires
+        m27:review because it includes the number of active legal holds.
+      x-synqoria-permission: m27:review
+      responses:
+        '200':
+          description: Scoped counts
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SummaryView'}
+        '403': {$ref: '#/components/responses/Denied'}
   /M27/decedents/{decedentRef}/mortality-reference:
     parameters:
       - name: decedentRef
@@ -374,6 +414,47 @@ components:
         releasedAt: {type: [string, 'null'], format: date-time}
         deathProofCurrent: {type: boolean}
         identityProofCurrent: {type: boolean}
+    SummaryView:
+      type: object
+      additionalProperties: false
+      required: [generatedAt, totalCases, byState, occupiedBays, awaitingReleaseAuthorization, activeLegalHolds]
+      properties:
+        generatedAt: {type: string, format: date-time}
+        totalCases: {type: integer, minimum: 0}
+        byState:
+          type: object
+          additionalProperties: {type: integer, minimum: 0}
+        occupiedBays: {type: integer, minimum: 0}
+        awaitingReleaseAuthorization: {type: integer, minimum: 0}
+        activeLegalHolds: {type: integer, minimum: 0}
+        oldestUnreleasedReceivedAt: {type: [string, 'null'], format: date-time}
+    ReleaseRecordView:
+      type: object
+      additionalProperties: false
+      required: [printId, documentStatus, watermark, issuable, blockers, signatureStatus, caseId, decedentRef, state, version,
+        originatingUnitRef, belongingsSealRef, receivedAt, custody, approvals, activeLegalHolds, contentSha256, generatedAt]
+      properties:
+        printId: {type: string, enum: [P17]}
+        documentStatus: {type: string, enum: [SAMPLE_ONLY]}
+        watermark: {type: string, enum: [SAMPLE_ONLY]}
+        issuable: {type: boolean, enum: [false]}
+        blockers:
+          type: array
+          items: {type: string, enum: [TEMPLATE_SAMPLE_ONLY, LEGAL_REVIEW_PENDING, SIGNATURES_UNVERIFIED, RETENTION_POLICY_REQUIRED]}
+        signatureStatus: {type: string, enum: [UNVERIFIED]}
+        caseId: {type: string, format: uuid}
+        decedentRef: {type: string, format: uuid}
+        state: {type: string, enum: [RECEIVED, IDENTIFIED, STORED, RELEASE_REVIEWED, RELEASE_AUTHORIZED, RELEASED]}
+        version: {type: integer, minimum: 1}
+        originatingUnitRef: {$ref: '#/components/schemas/Reference'}
+        belongingsSealRef: {$ref: '#/components/schemas/Reference'}
+        receivedAt: {type: string, format: date-time}
+        releasedAt: {type: [string, 'null'], format: date-time}
+        custody: {type: array, items: {$ref: '#/components/schemas/CustodyView'}}
+        approvals: {type: array, items: {$ref: '#/components/schemas/ApprovalView'}}
+        activeLegalHolds: {type: integer, minimum: 0}
+        contentSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        generatedAt: {type: string, format: date-time}
     Error:
       type: object
       required: [error]
