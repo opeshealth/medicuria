@@ -64,7 +64,7 @@ class ReferralPgIntegrationTest{
  }
  private Reply create(UUID patient,UUID dest,UUID consent){
   return store.create(actor(CREATOR,"m16:create"),key(),
-   new Request(patient,dest,"SPECIALIST_REVIEW","b".repeat(64),consent));
+   new Request(patient,dest,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of()));
  }
  private Reply action(UUID user,UUID referral,long version,String name,UUID proof){
   String permission=switch(name){
@@ -72,7 +72,7 @@ class ReferralPgIntegrationTest{
    case "accept","reject"->"m16:receiving_review";case "transfer"->"m16:transfer";
    case "attend"->"m16:attend";case "close"->"m16:close";default->"m16:cancel";
   };
-  return store.act(actor(user,permission),key(),referral,name,new Action(version,proof));
+  return store.act(actor(user,permission),key(),referral,name,ReferralTestData.action(name,version,proof));
  }
  @Test void referralNeedsRealScopeEvidenceAndCannotBeReassigned(){
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
@@ -125,13 +125,13 @@ class ReferralPgIntegrationTest{
  @Test void isolationIdempotencyAndDatabaseForgeryDenials(){
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   UUID key=key();
-  Request req=new Request(PATIENT,DEST,"ORTHOPEDIC_CONSULT","c".repeat(64),consent);
+  Request req=new Request(PATIENT,DEST,"ORTHOPEDIC_CONSULT","c".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of());
   Actor creator=actor(CREATOR,"m16:create");
   var first=store.create(creator,key,req);
   var replay=store.create(creator,key,req);
   assertEquals(id(first),id(replay));
   assertEquals("idempotency_collision",assertThrows(Problem.class,()->
-   store.create(creator,key,new Request(PATIENT,DEST,"OTHER","c".repeat(64),consent))).code);
+   store.create(creator,key,new Request(PATIENT,DEST,"OTHER","c".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of()))).code);
   var foreign=new Actor(CREATOR,CELL,UUID.randomUUID(),Set.of("m16:read"));
   assertTrue(store.list(foreign,10).isEmpty());
   assertEquals(0,new JdbcTemplate(ds("synqoria_referral_runtime","m16-ci-only"))
@@ -139,7 +139,7 @@ class ReferralPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE synqoria_referral.referrals SET status='AUTHORIZED',version=2,authorized_by=? WHERE id=?",
    AUTHOR,id(first)));
-  assertEquals(8,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
+  assertEquals(10,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n "+
     "ON n.oid=c.relnamespace WHERE n.nspname='synqoria_referral' AND c.relkind='r' "+
     "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   assertFalse(admin.queryForObject("SELECT has_table_privilege("+

@@ -1,0 +1,121 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import {bff,reason} from "../../lib/clinical-bff";
+import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody,type AttributeForm,type AttributeItem,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
+import styles from "../../app/workforce/referrals/referrals.module.css";
+type Lang="en"|"fr";
+const dict={
+ en:{title:"Identifiers, contacts, address and aliases",kind:"Type",code:"Governed code",issuer:"Issuer",value:"Value",line1:"Address line 1",line2:"Address line 2",locality:"Town or city",region:"Region",postal:"Postal code",country:"Country",add:"Add",retire:"Retire",reason:"Reason code (e.g. ENTERED_IN_ERROR)",none:"Nothing recorded.",noCodes:"No governed code is active for this type. An authorized person must propose one and a different person approve it.",unavailable:"Not available: your role cannot read these fields, or the facility has not configured key custody. This is not an empty record.",saved:"Saved.",refused:"Refused: ",invalid:"Check the entered values.",
+  IDENTIFIER:"Identifier",CONTACT:"Contact",ADDRESS:"Address",ALIAS:"Alias",
+  searchTitle:"Find a patient by name and birth date",name:"Full legal name",dob:"Date of birth (YYYY-MM-DD)",search:"Search",searchNote:"Exact match on the keyed index after normalising spacing, case and accents. Every search is audited. No result is not proof the patient is new.",noResult:"No indexed match.",searchUnavailable:"Search is unavailable: role, key custody or search limit is not configured.",limited:"Search limit reached; try again shortly.",select:"Select",
+  govTitle:"Governed identifier systems and contact uses",kindCode:"Code type",system:"Identifier system",use:"Contact use",label:"Label (English)",labelFr:"Label (French)",issuerReq:"Issuer required",propose:"Propose",approve:"Approve",reject:"Reject",retireCode:"Retire code",status:"Status",govNote:"Empty until the hospital adds its own codes. Approval and retirement need a different person.",govEmpty:"No codes are configured."},
+ fr:{title:"Identifiants, contacts, adresse et alias",kind:"Type",code:"Code gouverné",issuer:"Émetteur",value:"Valeur",line1:"Adresse, ligne 1",line2:"Adresse, ligne 2",locality:"Ville",region:"Région",postal:"Code postal",country:"Pays",add:"Ajouter",retire:"Retirer",reason:"Code du motif (ex. ENTERED_IN_ERROR)",none:"Rien d'enregistré.",noCodes:"Aucun code gouverné actif pour ce type. Une personne autorisée doit en proposer un et une autre personne l'approuver.",unavailable:"Indisponible : votre rôle ne permet pas de lire ces champs, ou la garde des clés n'est pas configurée. Ce n'est pas un dossier vide.",saved:"Enregistré.",refused:"Refusé : ",invalid:"Vérifiez les valeurs saisies.",
+  IDENTIFIER:"Identifiant",CONTACT:"Contact",ADDRESS:"Adresse",ALIAS:"Alias",
+  searchTitle:"Rechercher un patient par nom et date de naissance",name:"Nom légal complet",dob:"Date de naissance (AAAA-MM-JJ)",search:"Rechercher",searchNote:"Correspondance exacte sur l'index à clé après normalisation des espaces, de la casse et des accents. Chaque recherche est auditée. L'absence de résultat ne prouve pas que le patient est nouveau.",noResult:"Aucune correspondance indexée.",searchUnavailable:"Recherche indisponible : rôle, garde des clés ou limite de recherche non configurés.",limited:"Limite de recherche atteinte ; réessayez bientôt.",select:"Sélectionner",
+  govTitle:"Systèmes d'identifiants et usages de contact gouvernés",kindCode:"Type de code",system:"Système d'identifiant",use:"Usage de contact",label:"Libellé (anglais)",labelFr:"Libellé (français)",issuerReq:"Émetteur requis",propose:"Proposer",approve:"Approuver",reject:"Rejeter",retireCode:"Retirer le code",status:"État",govNote:"Vide tant que l'hôpital n'ajoute pas ses propres codes. L'approbation et le retrait exigent une autre personne.",govEmpty:"Aucun code configuré."}
+} as const;
+function Text({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
+ return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+}
+export function PatientAttributesPanel({patientId,lang,editable}:{patientId:string;lang:Lang;editable:boolean}){
+ const t=dict[lang];
+ const [items,setItems]=useState<AttributeItem[]|null>(null),[codes,setCodes]=useState<GovernedCode[]>([]);
+ const [failed,setFailed]=useState(false),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const [f,setF]=useState<AttributeForm>(EMPTY_FORM),[why,setWhy]=useState("");
+ const load=useCallback(async()=>{
+  const r=await bff<{items:AttributeItem[]}>("registry","GET","attributes/"+patientId);
+  if(r.ok){setItems(r.data.items);setFailed(false);}else{setItems(null);setFailed(true);}
+  const c=await bff<{items:GovernedCode[]}>("registry","GET","attribute-codes");
+  setCodes(c.ok?c.data.items:[]);
+ },[patientId]);
+ useEffect(()=>{void load();},[load]);
+ const set=(k:keyof AttributeForm)=>(v:string)=>setF(s=>({...s,[k]:v}));
+ const available=activeCodes(codes,f.kind);
+ const needsCode=f.kind==="IDENTIFIER"||f.kind==="CONTACT";
+ const add=async()=>{
+  const body=attributeBody(f,codes,crypto.randomUUID());
+  if(!body){setNotice(t.invalid);return;}
+  setBusy(true);setNotice("");
+  try{const r=await bff("registry","POST","attributes/"+patientId,{body});
+   if(!r.ok){setNotice(t.refused+r.error.replaceAll("_"," "));return;}
+   setNotice(t.saved);setF({...EMPTY_FORM,kind:f.kind});await load();
+  }finally{setBusy(false);}
+ };
+ const retire=async(id:string)=>{
+  if(!reason.test(why)){setNotice(t.invalid);return;}
+  setBusy(true);setNotice("");
+  try{const r=await bff("registry","POST","attribute-retire/"+id,{body:{commandId:crypto.randomUUID(),reasonCode:why}});
+   setNotice(r.ok?t.saved:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();
+  }finally{setBusy(false);}
+ };
+ return <div className={styles.panel} data-m01-attributes="">
+  <h3>{t.title}</h3>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {failed?<p role="alert">{t.unavailable}</p>:items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
+   <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}>{t.retire}</button></>}</li>)}</ul>)}
+  {editable&&!failed&&<>
+   <Text id="at-why" label={t.reason} value={why} onChange={setWhy}/>
+   <div className={styles.grid}>
+    <label className={styles.field} htmlFor="at-kind">{t.kind}<select id="at-kind" value={f.kind} onChange={e=>setF({...EMPTY_FORM,kind:e.target.value as AttributeKind})}>{ATTRIBUTE_KINDS.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></label>
+    {needsCode&&<label className={styles.field} htmlFor="at-code">{t.code}<select id="at-code" value={f.code} onChange={e=>set("code")(e.target.value)}><option value="">-</option>{available.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></label>}
+    {f.kind==="IDENTIFIER"&&<Text id="at-issuer" label={t.issuer} value={f.issuer} onChange={set("issuer")}/>}
+    {f.kind!=="ADDRESS"&&<Text id="at-value" label={t.value} value={f.value} onChange={set("value")}/>}
+    {f.kind==="ADDRESS"&&<>
+     <Text id="at-l1" label={t.line1} value={f.line1} onChange={set("line1")}/><Text id="at-l2" label={t.line2} value={f.line2} onChange={set("line2")}/>
+     <Text id="at-loc" label={t.locality} value={f.locality} onChange={set("locality")}/><Text id="at-reg" label={t.region} value={f.region} onChange={set("region")}/>
+     <Text id="at-pc" label={t.postal} value={f.postalCode} onChange={set("postalCode")}/><Text id="at-cty" label={t.country} value={f.country} onChange={set("country")}/></>}
+   </div>
+   {needsCode&&!available.length&&<p className={styles.muted} role="note">{t.noCodes}</p>}
+   <div className={styles.actions}><button type="button" disabled={busy||(needsCode&&!available.length)} onClick={()=>void add()}>{t.add}</button></div>
+  </>}
+ </div>;
+}
+export type SearchHit={patientId:string;identityStatus:string;revision:number;basis:string};
+export function PatientSearchForm({lang,onPick}:{lang:Lang;onPick:(id:string)=>void}){
+ const t=dict[lang];
+ const [name,setName]=useState(""),[dob,setDob]=useState(""),[hits,setHits]=useState<SearchHit[]|null>(null),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
+ const run=async()=>{
+  const body=searchBody(name,dob);
+  if(!body){setMsg(t.invalid);setHits(null);return;}
+  setBusy(true);setMsg("");
+  try{const r=await bff<{items:SearchHit[]}>("registry","POST","search",{body});
+   if(r.ok){setHits(r.data.items);}else{setHits(null);setMsg(r.status===429?t.limited:t.searchUnavailable);}
+  }finally{setBusy(false);}
+ };
+ return <div className={styles.panel} data-m01-search="">
+  <h3>{t.searchTitle}</h3><p className={styles.muted}>{t.searchNote}</p>
+  <div className={styles.grid}><Text id="sr-name" label={t.name} value={name} onChange={setName}/><Text id="sr-dob" label={t.dob} value={dob} onChange={setDob}/></div>
+  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run()}>{t.search}</button></div>
+  <div aria-live="polite">{msg&&<p role="alert">{msg}</p>}{hits&&(!hits.length?<p role="status">{t.noResult}</p>:<ul>{hits.map(h=><li key={h.patientId}><code>{h.patientId.slice(0,8)}</code> · {h.identityStatus} · r{h.revision} <button type="button" onClick={()=>onPick(h.patientId)}>{t.select}</button></li>)}</ul>)}</div>
+ </div>;
+}
+export function AttributeCodeGovernance({lang}:{lang:Lang}){
+ const t=dict[lang];
+ const [codes,setCodes]=useState<GovernedCode[]|null>(null),[failed,setFailed]=useState(false),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const [g,setG]=useState({codeKind:"IDENTIFIER_SYSTEM",code:"",labelEn:"",labelFr:"",issuerRequired:false,reasonCode:""});
+ const load=useCallback(async()=>{const r=await bff<{items:GovernedCode[]}>("registry","GET","attribute-codes");if(r.ok){setCodes(r.data.items);setFailed(false);}else{setCodes(null);setFailed(true);}},[]);
+ useEffect(()=>{void load();},[load]);
+ const post=async(route:string,body:object)=>{
+  if(!reason.test(g.reasonCode)){setNotice(t.invalid);return;}
+  setBusy(true);setNotice("");
+  try{const r=await bff("registry","POST",route,{body:{commandId:crypto.randomUUID(),reasonCode:g.reasonCode,...body}});
+   setNotice(r.ok?t.saved:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();
+  }finally{setBusy(false);}
+ };
+ return <div className={styles.panel} data-m01-code-governance="">
+  <h2>{t.govTitle}</h2><p className={styles.muted}>{t.govNote}</p>
+  <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
+  {failed?<p role="alert">{t.unavailable}</p>:codes&&(!codes.length?<p className={styles.muted}>{t.govEmpty}</p>:
+   <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.kindCode}</th><th>{t.code}</th><th>{t.label}</th><th>{t.labelFr}</th><th>{t.status}</th><th></th></tr></thead>
+    <tbody>{codes.map(c=><tr key={c.codeId}><td>{c.codeKind==="IDENTIFIER_SYSTEM"?t.system:t.use}</td><td><code>{c.code}</code></td><td>{c.labelEn}</td><td>{c.labelFr}</td><td>{c.status}</td>
+     <td>{c.status==="PROPOSED"?<><button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:true})}>{t.approve}</button> <button type="button" disabled={busy} onClick={()=>void post("attribute-code-decision/"+c.codeId,{approve:false})}>{t.reject}</button></>:<button type="button" disabled={busy} onClick={()=>void post("attribute-code-retire/"+c.codeId,{})}>{t.retireCode}</button>}</td></tr>)}</tbody></table></div>)}
+  <div className={styles.grid}>
+   <label className={styles.field} htmlFor="gv-kind">{t.kindCode}<select id="gv-kind" value={g.codeKind} onChange={e=>setG(s=>({...s,codeKind:e.target.value,issuerRequired:false}))}><option value="IDENTIFIER_SYSTEM">{t.system}</option><option value="CONTACT_USE">{t.use}</option></select></label>
+   <Text id="gv-code" label={t.code} value={g.code} onChange={v=>setG(s=>({...s,code:v}))}/>
+   <Text id="gv-en" label={t.label} value={g.labelEn} onChange={v=>setG(s=>({...s,labelEn:v}))}/>
+   <Text id="gv-fr" label={t.labelFr} value={g.labelFr} onChange={v=>setG(s=>({...s,labelFr:v}))}/>
+   <Text id="gv-reason" label={t.reason} value={g.reasonCode} onChange={v=>setG(s=>({...s,reasonCode:v}))}/></div>
+  {g.codeKind==="IDENTIFIER_SYSTEM"&&<label className={styles.field} htmlFor="gv-iss"><span><input id="gv-iss" type="checkbox" checked={g.issuerRequired} onChange={e=>setG(s=>({...s,issuerRequired:e.target.checked}))}/> {t.issuerReq}</span></label>}
+  <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void post("attribute-codes",{codeKind:g.codeKind,code:g.code,labelEn:g.labelEn,labelFr:g.labelFr,issuerRequired:g.issuerRequired})}>{t.propose}</button></div>
+ </div>;
+}

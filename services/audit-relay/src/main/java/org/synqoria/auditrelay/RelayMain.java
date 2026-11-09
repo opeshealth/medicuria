@@ -1,0 +1,65 @@
+package org.synqoria.auditrelay;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.sql.DriverManager;
+import java.time.*;
+import java.util.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * run | run-once | status | source-authority KEY. Every setting comes from deployment configuration; a missing one stops
+ * the process with a coded error. status exits 2 when a stream is blocked or stale, so a probe can alert on it.
+ */
+public final class RelayMain {
+ private RelayMain(){}
+ private static String need(JsonNode n,String f){
+  JsonNode v=n.get(f);
+  if(v==null||v.isNull()||v.asString().isBlank())throw new IllegalStateException("relay_config_missing_"+f);
+  return v.asString();
+ }
+ private static String secret(JsonNode n,String f){
+  try{return Files.readString(Path.of(need(n,f)),StandardCharsets.UTF_8).strip();}
+  catch(java.io.IOException e){throw new IllegalStateException("relay_secret_unreadable_"+f);}
+ }
+ private static Relay.Connections db(String url,String user,String password){return ()->DriverManager.getConnection(url,user,password);}
+ public static void main(String[] args)throws Exception{
+  try{System.exit(execute(args));}
+  catch(IllegalStateException e){System.err.println("{\"level\":\"ERROR\",\"event\":\"audit_relay\",\"code\":\""+e.getMessage()+"\"}");System.exit(78);}
+ }
+ static int execute(String[] args)throws Exception{
+  String mode=args.length==0?"":args[0];
+  String registry=System.getenv("SYNQORIA_AUDIT_RELAY_SOURCES");
+  if(registry==null)throw new IllegalStateException("relay_sources_not_configured");
+  Registry.Sources all=Registry.load(Path.of(registry));
+  if(mode.equals("source-authority")){
+   Registry.Source s=all.sources().stream().filter(x->x.key().equals(args.length>1?args[1]:"")).findFirst().orElseThrow(()->new IllegalStateException("relay_unknown_source"));
+   System.out.print(Registry.authoritySql(s,"synqoria_audit_relay_reader"));
+   return 0;
+  }
+  String path=System.getenv("SYNQORIA_AUDIT_RELAY_CONFIG");
+  if(path==null)throw new IllegalStateException("relay_config_not_configured");
+  JsonNode cfg=JsonMapper.builder().build().readTree(Files.readString(Path.of(path),StandardCharsets.UTF_8));
+  List<Evidence.Scope> scopes=new ArrayList<>();
+  if(cfg.has("scopes"))for(JsonNode s:cfg.get("scopes"))scopes.add(new Evidence.Scope(UUID.fromString(need(s,"cell")),UUID.fromString(need(s,"facility"))));
+  Map<String,Relay.Connections> sourceDbs=new HashMap<>();
+  if(cfg.has("sources"))for(JsonNode s:cfg.get("sources"))sourceDbs.put(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")));
+  JsonNode relayDb=cfg.get("relayDatabase"),token=cfg.get("token"),signing=cfg.get("signing");
+  if(relayDb==null||token==null||signing==null)throw new IllegalStateException("relay_config_incomplete");
+  Http.Tokens tokens=new Http.ClientCredentials(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),Clock.systemUTC());
+  Relay relay=new Relay(db(need(relayDb,"jdbcUrl"),need(relayDb,"username"),secret(relayDb,"passwordFile")),sourceDbs,all.sources(),scopes,
+   new Http.AuditClient(need(cfg,"auditBaseUrl"),tokens),Evidence.Signer.fromPkcs8File(need(signing,"keyId"),Path.of(need(signing,"privateKeyFile"))),Relay.Policy.standard(),Clock.systemUTC());
+  JsonMapper json=JsonMapper.builder().build();
+  switch(mode){
+   case "run-once"->{System.out.println(json.writeValueAsString(relay.runOnce()));return 0;}
+   case "run"->{while(!Thread.currentThread().isInterrupted()){System.out.println(json.writeValueAsString(relay.runOnce()));Thread.sleep(Duration.ofSeconds(5));}return 0;}
+   case "status"->{
+    var status=relay.status();System.out.println(json.writeValueAsString(status));
+    long maxAge=cfg.hasNonNull("maxUndeliveredSeconds")?cfg.get("maxUndeliveredSeconds").asLong():900;
+    return Relay.healthy(status,Instant.now(),Duration.ofSeconds(maxAge))?0:2;
+   }
+   default->throw new IllegalStateException("relay_unknown_mode");
+  }
+ }
+}

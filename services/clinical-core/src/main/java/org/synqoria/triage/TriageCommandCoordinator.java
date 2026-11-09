@@ -18,6 +18,19 @@ public final class TriageCommandCoordinator {
  @FunctionalInterface public interface PatientGate { void requireActive(TrustedAccessContext identity,UUID patient); }
  /** The patient gate is mandatory: there is deliberately no constructor without one, so production cannot omit it. */
  public TriageCommandCoordinator(TriagePersistencePort database,PatientGate gate){this.database=Objects.requireNonNull(database);this.gate=Objects.requireNonNull(gate,"patient gate required");}
+ /**
+  * Operations that add patient-attributed evidence to an existing case. A new one is refused unless the M01 identity is still ACTIVE, so nothing new accumulates on an
+  * identity absorbed by a merge after arrival. Queue, safety-hold, escalation and handover operations are deliberately absent: a merge must not strand a patient who is
+  * physically in the department, and whether those should also stop is a governance decision that this class does not make.
+  */
+ static final Set<String> EVIDENCE_OPERATIONS=Set.of("ARRIVAL_REASON","LANGUAGE","INTERPRETER_REQUEST","ACCESSIBILITY_SUPPORT","IDENTITY_VERIFICATION","ARRIVAL_CHANNEL",
+  "REFERRAL_REFERENCE","ATTENDANT_CONTACT","CONSENT_EVIDENCE","OBSERVATION_RECORD","OBSERVATION_CORRECTION","ASSESSMENT_NARRATIVE","ASSESSMENT_DEVICE_SOURCE","PATIENT_STATEMENT",
+  "ALLERGY_REVIEW_REFERENCE","ASSESSMENT_ATTEST","ASSESSMENT_ADDENDUM","MEASUREMENT_DECLINED","CLINICIAN_PRIORITY_SET","CLINICIAN_PRIORITY_REVISED","REASSESSMENT_DOCUMENTED","PRIORITY_EVIDENCE_LINK");
+ /** Probes before the case row is locked (no second connection held under the lock). The outcome is kept, not thrown, so that a replay of a command committed before the merge still returns its original receipt. */
+ private RuntimeException patientRefusal(TrustedAccessContext identity,UUID patient,String operation){
+  if(!EVIDENCE_OPERATIONS.contains(operation))return null;
+  try{gate.requireActive(identity,patient);return null;}catch(RuntimeException refused){return refused;}
+ }
  private static String digest(String input){return TriageAudit.hash(input);}
  private static String fingerprint(TriagePersistencePort.Scope s,TriageCommand q,String operation,String canonicalPayload){
   if(!TriageCase.safe(operation,80)||canonicalPayload==null||canonicalPayload.length()>10000)throw new IllegalArgumentException("invalid command fingerprint data");
@@ -30,6 +43,7 @@ public final class TriageCommandCoordinator {
   if(!identity.tenantId().equals(scope.tenant())||!identity.facilityId().equals(scope.facility())||!identity.actorId().equals(command.actor()))throw new SecurityException("triage resource unavailable");
   TriageAuthorization.require(identity,evidence,scope.tenant(),scope.facility(),scope.patient(),capability,command.trustedNow());
   String expectedFingerprint=fingerprint(scope,command,operation,canonicalPayload);
+  final RuntimeException patientRefused=patientRefusal(identity,scope.patient(),operation);
   return database.transaction(tx->{
    TriageCase c=tx.loadLocked(scope);
    if(c==null)throw new SecurityException("triage resource unavailable");
@@ -40,6 +54,7 @@ public final class TriageCommandCoordinator {
       if(!TriageAuditEvidence.receiptMatchesCase(c,existing))throw new SecurityException("triage replay evidence mismatch");
       return new Result(existing.revision(),existing.eventDigest(),true);
    }
+   if(patientRefused!=null)throw patientRefused;
    if(c.revision()!=command.expectedRevision())throw new TriageCommandConflict(true);
    TriageCase after;try{after=domainMutation.apply(c);}catch(IllegalStateException invalidState){throw new TriageCommandConflict(false);}
    if(after==null||after.revision()!=c.revision()+1||!after.id().equals(c.id())||!after.tenant().equals(c.tenant())||!after.facility().equals(c.facility())||!after.patient().equals(c.patient())||

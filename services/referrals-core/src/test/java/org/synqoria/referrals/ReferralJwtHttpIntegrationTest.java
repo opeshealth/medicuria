@@ -106,7 +106,7 @@ class ReferralJwtHttpIntegrationTest{
   admin.update("INSERT INTO synqoria_referral.authority_proofs(proof_id,cell_id,facility_id,patient_ref,referral_id,recipient_facility,kind,external_actor,issuer,valid_from,valid_until,digest_sha256) VALUES(?,?,?,?,NULL,?,'PATIENT_CONSENT',?,'synthetic-independent-issuer',clock_timestamp()-interval '5 minutes',clock_timestamp()+interval '5 hours',repeat('a',64))",id,CELL,FAC,PATIENT,DEST,ISSUER_ACTOR);
   return id;
  }
- String createBody(){return "{\"patientRef\":\""+PATIENT+"\",\"recipientFacility\":\""+DEST+"\",\"reasonCode\":\"SPECIALIST_REVIEW\",\"summarySha256\":\""+"b".repeat(64)+"\",\"consentProofId\":\""+consent()+"\"}";}
+ String createBody(){return "{\"patientRef\":\""+PATIENT+"\",\"recipientFacility\":\""+DEST+"\",\"reasonCode\":\"SPECIALIST_REVIEW\",\"summarySha256\":\""+"b".repeat(64)+"\",\"urgency\":\"ROUTINE\",\"responseDeadline\":\""+java.time.Instant.now().plusSeconds(86400)+"\",\"consentProofId\":\""+consent()+"\"}";}
 
  @Test void aValidSignedTokenReachesTheStoreAndEachPermissionIsEnforced()throws Exception{
   var created=call("POST","/api/v1/referrals",good(CREATOR,"m16:create","m16:read"),createBody());

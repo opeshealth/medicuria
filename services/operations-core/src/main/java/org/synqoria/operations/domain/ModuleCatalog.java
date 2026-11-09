@@ -50,7 +50,7 @@ public final class ModuleCatalog {
  static {
   Map<String,Module> all=new LinkedHashMap<>();
   add(all,new Module("M21","Procurement & Suppliers","DRAFT",screens("M21",6),
-   Set.of("REQUISITION","SUPPLIER"),Set.of("title","supplierRef","amountMinor","currency","costCentre","description","purchaseRef","receiptRef","invoiceRef","registrationRef","taxRef","qualificationRef","phone","email","address"),
+   Set.of("REQUISITION","SUPPLIER"),Set.of("title","supplierRef","amountMinor","currency","costCentre","description","purchaseRef","receiptRef","invoiceRef","registrationRef","taxRef","qualificationRef","phone","email","address","urgencyCode","departmentCode","deliveryNeedCode","paymentTermsCode"),
    List.of(s("DRAFT","SUBMIT","SUBMITTED","m21:submit"),check("SUBMITTED","APPROVE","APPROVED","m21:approve"),
     check("SUBMITTED","REJECT","REJECTED","m21:approve"),s("APPROVED","ORDER","ORDERED","m21:order"),
     proof("ORDERED","RECEIVE","RECEIVED","m21:receive","purchase_receipt"),checkedProof("RECEIVED","MATCH","MATCHED","m21:match","invoice_matched"),

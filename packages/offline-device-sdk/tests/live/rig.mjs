@@ -19,8 +19,11 @@ export const ISSUER = `https://localhost:${ISSUER_PORT}`, AUDIENCE = "synqoria-o
 export class Rig {
  constructor() { this.dir = process.env.RIG_DIR ?? mkdtempSync(join(tmpdir(), "m38-rig-")); this.kid = "rig-key-1"; this.clockSkew = 0; }
  psql(sql) {
-  const c = process.env.RIG_PG_CONTAINER;
-  return execFileSync("docker", ["exec", "-i", c, "psql", "-U", process.env.RIG_PG_USER ?? "postgres", "-d", process.env.RIG_PG_DB, "-v", "ON_ERROR_STOP=1", "-X", "-q", "-At"], {input: sql, encoding: "utf8"});
+  const args = ["-U", process.env.RIG_PG_USER ?? "postgres", "-d", process.env.RIG_PG_DB, "-v", "ON_ERROR_STOP=1", "-X", "-q", "-At"];
+  if (process.env.RIG_PSQL) {   // no Docker: a local psql against RIG_PG_HOST:RIG_PG_PORT (password in PGPASSWORD)
+   return execFileSync(process.env.RIG_PSQL, ["-h", process.env.RIG_PG_HOST ?? "127.0.0.1", "-p", process.env.RIG_PG_PORT ?? "5432", ...args], {input: sql, encoding: "utf8", env: process.env});
+  }
+  return execFileSync("docker", ["exec", "-i", process.env.RIG_PG_CONTAINER, "psql", ...args], {input: sql, encoding: "utf8"});
  }
  async start() {
   const {privateKey, publicKey} = generateKeyPairSync("rsa", {modulusLength: 2048});
@@ -36,13 +39,21 @@ export class Rig {
   this.http = createServer({key: readFileSync(key), cert: readFileSync(cert)}, (req, res) => {
    res.setHeader("Content-Type", "application/json");
    if (req.url === "/.well-known/openid-configuration") res.end(JSON.stringify({issuer: ISSUER, jwks_uri: `${ISSUER}/jwks.json`, authorization_endpoint: `${ISSUER}/auth`, token_endpoint: `${ISSUER}/token`, subject_types_supported: ["public"], id_token_signing_alg_values_supported: ["RS256"], response_types_supported: ["code"]}));
+   else if (req.url === "/token" && req.method === "POST") { // RFC 8693 exchange for the web BFF: rig tokens already carry the service claims, so the subject token is returned as the issued token.
+    let raw = ""; req.setEncoding("utf8"); req.on("data", d => raw += d); req.on("end", () => { const f = new URLSearchParams(raw);
+     if (f.get("grant_type") !== "urn:ietf:params:oauth:grant-type:token-exchange" || !f.get("subject_token") || !f.get("client_secret")) { res.statusCode = 400; res.end('{"error":"invalid_request"}'); return; }
+     res.end(JSON.stringify({access_token: f.get("subject_token"), issued_token_type: "urn:ietf:params:oauth:token-type:access_token", token_type: "Bearer", expires_in: 900})); });
+   }
    else if (req.url === "/jwks.json") res.end(JSON.stringify({keys: [jwk]}));
    else { res.statusCode = 404; res.end("{}"); }
   });
   await new Promise(r => this.http.listen(ISSUER_PORT, "127.0.0.1", r));
 
   // database: apply the real migration with an admin login, create the restricted runtime role
-  const migration = readFileSync(join(repo, "services", "offline-sync-core", "db", "migration", "V001__m38_offline_sync.sql"), "utf8");
+  // Every versioned migration, in order. The service on main needs V002 (device lifecycle) and V003 (enrollment); applying only V001
+  // made every device query fail and surface as 503 offline_unavailable.
+  const migDir = join(repo, "services", "offline-sync-core", "db", "migration");
+  const migration = readdirSync(migDir).filter(f => /^V\d+__.*\.sql$/.test(f)).sort((x, y) => parseInt(x.slice(1)) - parseInt(y.slice(1))).map(f => readFileSync(join(migDir, f), "utf8")).join("\n");
   this.psql(`DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='synqoria_offline_runtime') THEN CREATE ROLE synqoria_offline_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'rig-runtime'; END IF; END $$; ALTER ROLE synqoria_offline_runtime PASSWORD 'rig-runtime'; DROP SCHEMA IF EXISTS synqoria_offline CASCADE;`);
   this.psql(migration);
 

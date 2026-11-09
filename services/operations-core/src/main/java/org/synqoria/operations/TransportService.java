@@ -27,6 +27,7 @@ public final class TransportService {
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;
+ @org.springframework.beans.factory.annotation.Autowired
  public TransportService(OperationsStore store,JdbcTemplate jdbc,JsonMapper json){this(store,jdbc,json,Clock.systemUTC());}
  TransportService(OperationsStore store,JdbcTemplate jdbc,JsonMapper json,Clock clock){this.store=store;this.jdbc=jdbc;this.json=json;this.clock=clock;}
 

@@ -27,8 +27,9 @@ import org.synqoria.security.TrustedAccessContext;
 public final class AdtWorkflowHttpHandler implements HttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/adt/(?:(census)|(throughput|length-of-stay)/([0-9]{1,2})|(encounters)/("+U+")/(outcome|consent)|(outcomes)/("+U+")/(confirm|withdraw)|(wards)/("+U+")/(staff-grants)|(staff-grants)/("+U+")/(revoke))$");
- private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;private final EncounterAdmissionGateway gateway;
- public AdtWorkflowHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock,EncounterAdmissionGateway gateway){
+ private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;private final EncounterAdmissionGateway gateway;private final GatedPlacementGuard.PatientGate patients;
+ public AdtWorkflowHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock,EncounterAdmissionGateway gateway,GatedPlacementGuard.PatientGate patients){
+  this.patients=Objects.requireNonNull(patients,"patient gate required");
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.gateway=Objects.requireNonNull(gateway);
  }
  private static String json(String s){
@@ -97,7 +98,7 @@ public final class AdtWorkflowHttpHandler implements HttpHandler {
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     try{body=PatientRegistryHttpHandler.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
    }
-   var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway);
+   var svc=new AdtWorkflowJdbc(connections.forActor(a),gateway,patients);
    try{
     switch(kind){
      case "census"->send(x,200,render(svc.census(a,now)),rid);

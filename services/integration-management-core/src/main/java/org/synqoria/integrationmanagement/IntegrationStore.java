@@ -59,12 +59,12 @@ public class IntegrationStore{
    ()->ThreadLocalRandom.current().nextDouble());
  }
  @Autowired public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,
-   @Value("${synqoria.integrations.role}")String role,List<OutboundAdapter> registered,Clock clock,
+   @Value("${synqoria.integrations.role}")String role,org.springframework.beans.factory.ObjectProvider<OutboundAdapter> registered,Clock clock,
    @Value("${synqoria.integrations.retry.base-seconds:30}")long base,
    @Value("${synqoria.integrations.retry.cap-seconds:900}")long cap,
    @Value("${synqoria.integrations.retry.lease-seconds:60}")long lease,
    @Value("${synqoria.integrations.retry.default-deadline-seconds:3600}")long deadline){
-  this(jdbc,json,manager,role,registered,clock,new Retry(base,cap,lease,deadline),
+  this(jdbc,json,manager,role,registered.orderedStream().toList(),clock,new Retry(base,cap,lease,deadline),
    ()->ThreadLocalRandom.current().nextDouble());
  }
  public IntegrationStore(JdbcTemplate jdbc,JsonMapper json,PlatformTransactionManager manager,

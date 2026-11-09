@@ -463,5 +463,8 @@
     "sourceMappedItems": 23,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 integration: services/analytics-feed sends outbox event id, type and time from 12 mapped outboxes to /sources/{id}/events; verified against the real analytics-core over HTTP. Metric definitions shipped are PROPOSED_NOT_AGREED and load only as DRAFT. Statuses remain unverified."
+  ]
 }
