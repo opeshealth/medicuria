@@ -27,7 +27,7 @@ public final class TriageReadHttpIntegrationTest {
           "synthetic-issuer","synthetic-audience",A,T,F,NOW.minusSeconds(60),NOW.plusSeconds(300),true,false)):Optional.empty(),
        identity->Optional.of(new TrustedSessionAdmission.Privileges(readGrant?TriageWorkflowBatchesTest.CAPS:Set.of("triage:queue"),Set.of(P),true,true)),
        "synthetic-issuer","synthetic-audience",(actor,now)->true);
-      var coordinator=new TriageCommandCoordinator(store);
+      var coordinator=new TriageCommandCoordinator(store,TestPatientGates.ALLOW_ALL);
       coordinator.arrive(TriageWorkflowBatchesTest.a,TriageWorkflowBatchesTest.e,
         new TriagePersistencePort.Scope(T,F,P,C),new TriageCommand(UUID.randomUUID(),A,NOW,0,"synthetic intake"),null);
       var port=new TriagePersistencePort(){

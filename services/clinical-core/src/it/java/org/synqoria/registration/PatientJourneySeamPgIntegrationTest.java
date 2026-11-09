@@ -39,7 +39,7 @@ final class PatientJourneySeamPgIntegrationTest {
 
  private final UUID cell=UUID.randomUUID(),tenantA=UUID.randomUUID(),tenantB=UUID.randomUUID(),facA1=UUID.randomUUID(),facA2=UUID.randomUUID(),facB1=UUID.randomUUID();
  private final TriageJdbcPersistence port=new TriageJdbcPersistence(runtimeSource(),KEYS);
- private final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(port);
+ private final TriageCommandCoordinator coordinator=new TriageCommandCoordinator(port,new TriagePatientGate(a->PatientExistenceAccess.forCaller(c->scopedFor(c).open(),a)));
  private final EmergencyIntakeService emergency=new EmergencyIntakeService(port,coordinator,FP_KEY);
 
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
