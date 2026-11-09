@@ -42,6 +42,6 @@ test("workbench filters only for M23 and uses the filtered list for the buttons"
  assert.ok(wb.includes("{shown.map(step=>")&&!wb.includes("{actions.map(step=>"),"generic buttons render the filtered list");
  assert.equal(wb.split("m23PanelActions(").length-1,1,"single use");
  // no other module name appears inside the filter
- const blk=wb.slice(wb.indexOf("M23: transitions rendered"),wb.indexOf("Available lifecycle transitions"));
+ const blk=wb.slice(wb.indexOf("M23: transitions rendered"),wb.indexOf("wb.transitionsTitle"));
  assert.ok(!/M21|M22|M25/.test(blk));
 });

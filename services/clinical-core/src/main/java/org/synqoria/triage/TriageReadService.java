@@ -25,10 +25,24 @@ public final class TriageReadService {
  /** Cases whose reassessment interval, defined by the ACTIVE acuity policy for the case priority, has elapsed. Cases without a defined interval are never reported (no interval is assumed). */
  public List<Summary> overdueReassessments(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,TriageAcuityPolicy policy){
   if(policy==null)throw new IllegalArgumentException("acuity policy required");
-  return filter(a,e,rows,now,c->{
-   if(c.stage()==TriageCase.Stage.CLOSED||c.stage()==TriageCase.Stage.HANDED_OVER||c.clinicianPriority()==null)return false;
-   return TriageAcuityPolicy.reassessmentBasis(c).flatMap(b->policy.reassessmentDueAt(c.clinicianPriority(),b)).map(due->!due.isAfter(now)).orElse(false);
-  });
+  return filter(a,e,rows,now,c->reassessmentDueAt(c,policy).map(due->!due.isAfter(now)).orElse(false));
+ }
+ private static boolean ended(TriageCase c){return c.stage()==TriageCase.Stage.CLOSED||c.stage()==TriageCase.Stage.HANDED_OVER;}
+ private static Optional<Instant> reassessmentDueAt(TriageCase c,TriageAcuityPolicy policy){
+  if(policy==null||ended(c)||c.clinicianPriority()==null)return Optional.empty();
+  return TriageAcuityPolicy.reassessmentBasis(c).flatMap(b->policy.reassessmentDueAt(c.clinicianPriority(),b));
+ }
+ /** Additive queue annotation (M03-S01): wait duration, the recorded priority code with its governed labels, and reassessment due/overdue. Derived only from the audited case and the ACTIVE policy; nothing is assumed when either is absent. */
+ public record Annotation(UUID id,TriageCase.Stage stage,int revision,Instant arrivedAt,Long waitSeconds,String priorityCode,Integer priorityRank,String labelEn,String labelFr,Instant reassessmentDueAt,boolean overdue){}
+ public List<Annotation> annotations(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,TriageAcuityPolicy policyOrNull,boolean overdueOnly){
+  if(rows==null||now==null||a==null||e==null)throw new SecurityException("triage worklist unavailable");
+  return rows.stream().filter(c->allowed(a,e,c,now)).map(c->{
+   Long wait=ended(c)?null:Long.valueOf(Math.max(0L,Duration.between(c.arrivedAt(),now).getSeconds()));
+   var label=policyOrNull==null||c.clinicianPriority()==null?Optional.<TriageAcuityPolicy.Label>empty():policyOrNull.label(c.clinicianPriority());
+   var due=reassessmentDueAt(c,policyOrNull);
+   return new Annotation(c.id(),c.stage(),c.revision(),c.arrivedAt(),wait,c.clinicianPriority(),label.map(TriageAcuityPolicy.Label::rank).orElse(null),
+     label.map(TriageAcuityPolicy.Label::labelEn).orElse(null),label.map(TriageAcuityPolicy.Label::labelFr).orElse(null),due.orElse(null),due.map(d->!d.isAfter(now)).orElse(false));
+  }).filter(n->!overdueOnly||n.overdue()).sorted(Comparator.comparing(Annotation::arrivedAt).thenComparing(Annotation::id)).toList();
  }
  public List<Summary> safetyHolds(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now){return filter(a,e,rows,now,TriageCase::safetyHold);}
  public List<Summary> clinicianWorklist(TrustedAccessContext a,TrustedClinicalAccessEvidence e,Collection<TriageCase> rows,Instant now,UUID clinician){if(clinician==null)throw new IllegalArgumentException("clinician required");return filter(a,e,rows,now,c->clinician.equals(c.assignee())&&c.stage()!=TriageCase.Stage.CLOSED);}

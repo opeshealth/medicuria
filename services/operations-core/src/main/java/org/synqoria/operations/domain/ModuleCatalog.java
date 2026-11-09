@@ -68,7 +68,7 @@ public final class ModuleCatalog {
     s("STOCK_APPROVED","FULFIL_REQUEST","STOCK_FULFILLED","m22:issue"),
     s("STOCK_REQUESTED","CANCEL_REQUEST","STOCK_CANCELLED","m22:reserve"))));
   add(all,new Module("M23","Assets & Biomedical Maintenance","REGISTERED",screens("M23",5),
-   Set.of("ASSET","WORK_ORDER","FACILITY_REQUEST"),Set.of("disposalRef","disposalMethod","requestCategory","title","serial","manufacturer","model","serviceRef","locationRef","safetyClass","description","assetRef","technicianRef","workOrderRef","inspectionRef","conditionCode","dueAt"),
+   Set.of("ASSET","WORK_ORDER","FACILITY_REQUEST"),Set.of("disposalRef","disposalMethod","requestCategory","title","serial","manufacturer","model","severity","supplierName","warrantyExpiresOn","installedOn","serviceRef","locationRef","safetyClass","description","assetRef","technicianRef","workOrderRef","inspectionRef","conditionCode","dueAt"),
    List.of(proof("REGISTERED","COMMISSION","COMMISSIONED","m23:commission","biomed_inspection"),
     s("COMMISSIONED","ACTIVATE","ACTIVE","m23:activate"),
     s("ACTIVE","TAKE_OFFLINE","MAINTENANCE","m23:maintenance"),

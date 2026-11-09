@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync,readdirSync} from "node:fs";
+import {langText} from "./helpers/ops_lang_text.mjs";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
 const proxy=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");
@@ -39,8 +40,8 @@ test("the panel is read-only, escapes by construction and states loading, denied
  assert.ok(panel.includes('credentials:"same-origin"')&&panel.includes('cache:"no-store"'));
  assert.ok(panel.includes("/api/operations/proxy/M23/maintenance/"));
  for(const needle of ["Servicing calendar · Calendrier","Planner health · État","Awaiting independent verification · En attente","Overdue · En retard","Blocked · Bloqué"])
-  assert.ok(panel.includes(needle),"EN/FR label: "+needle);
- assert.ok(panel.includes("UNKNOWN is never shown as healthy"));
+  for(const part of needle.split(" · "))assert.ok(langText.includes(part),"EN/FR label: "+part);
+ assert.ok(langText.includes("UNKNOWN is never shown as healthy"));
  assert.ok(panel.includes('role="alert"')&&panel.includes('role="status"')&&panel.includes('scope="col"'),"accessible states and table headers");
  assert.ok(!/glow|box-shadow/.test(panel),"no decorative effects");
 });

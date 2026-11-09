@@ -44,7 +44,9 @@
 .links{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px}
 .links a{min-height:44px;display:inline-flex;align-items:center;color:#214e54}
 .root button:focus-visible,.root input:focus-visible,.root a:focus-visible{outline:3px solid #175cd3;outline-offset:3px}
+.record{margin-top:22px;border:1px dashed #997a43;border-radius:9px;padding:14px;background:#fffdf7}
+.watermark{font-weight:800;letter-spacing:.06em;color:#7a5a1d;margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.fields,.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}
-@media print{.controls,.list,.links,.actionPanel,.notice{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:#111}}
+@media print{.controls,.list,.links,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:#111}}
 @media(prefers-reduced-motion:reduce){.root *, .root *::before, .root *::after{transition:none!important;animation:none!important}}

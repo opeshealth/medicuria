@@ -20,7 +20,7 @@
     {
       "id": "M01-LIFECYCLE",
       "type": "invariant",
-      "description": "provisional → identified → merged; reversible reviewed merge; IDs never reassigned",
+      "description": "provisional \u2192 identified \u2192 merged; reversible reviewed merge; IDs never reassigned",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -145,7 +145,7 @@
     {
       "id": "M01-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -181,12 +181,12 @@
     {
       "id": "M01-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "provisional → identified → merged; reversible reviewed merge; IDs never reassigned",
+      "description": "provisional \u2192 identified \u2192 merged; reversible reviewed merge; IDs never reassigned",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 318,
-      "sourceVerbatim": "| M01 | Patient registration and master identity; identifiers, merge lineage | Registration / core | A | provisional → identified → merged; reversible reviewed merge; IDs never reassigned |",
+      "sourceVerbatim": "| M01 | Patient registration and master identity; identifiers, merge lineage | Registration / core | A | provisional \u2192 identified \u2192 merged; reversible reviewed merge; IDs never reassigned |",
       "specificationId": "M01-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -373,12 +373,12 @@
     {
       "id": "M01-FLOW-W01",
       "type": "cross_module_journey",
-      "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
+      "description": "Outpatient visit | normal: M01-S01 \u2192 M01-S03 \u2192 M04-S01/S02 \u2192 M03-S03 \u2192 M05-S01/S02 \u2192 M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1105,
-      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
+      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 \u2192 M01-S03 \u2192 M04-S01/S02 \u2192 M03-S03 \u2192 M05-S01/S02 \u2192 M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
       "specificationId": "M01-FLOW-W01",
       "sourceDerived": true
     },
@@ -553,6 +553,7 @@
     "2026-11-08 audit: CI now fails if PatientLookupIndexPgIntegrationTest/PatientIdentity/Registration/RegistryHttp PG classes are skipped (tools/assert_surefire_ran.py). No product code change; statuses remain unverified.",
     "2026-11-08 WCAG 2.2 AA audit PR (docs/certification/WCAG_AUDIT_2026-11-08.md): M01-S02/S04/S05/S06 RegistryWorkbench root element changed section -> main (WCAG 1.3.1/2.4.1 landmark). Accessibility markup only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no clinical review); all requirement statuses remain unverified.",
     "2026-11-08 WCAG follow-up PR (depends on #312): /workforce/patients/new gains a specific document title via a server layout metadata export (page.tsx unchanged). Metadata only, no behaviour change. Automated checks only (axe-core 4.10.2 + keyboard probes in system Chrome; no screen-reader testing, no native-speaker or clinical review); all requirement statuses remain unverified.",
-    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): shared closed-body request parser now refuses malformed UTF-8 instead of substituting U+FFFD (PatientRegistryHttpHandler.parse; StrictRequestBodyParserSecurityTest); BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md."
+    "Security review ASVS-L2 hardening (engineering evidence only, no module requirement claimed verified): shared closed-body request parser now refuses malformed UTF-8 instead of substituting U+FFFD (PatientRegistryHttpHandler.parse; StrictRequestBodyParserSecurityTest); BFF proxy write bodies are now read through a streaming byte-bounded, strict-UTF-8 reader (apps/web/lib/bounded-body.ts; tests/bounded_body_bff.test.mjs). See docs/certification/SECURITY_REVIEW_2026-11-08.md.",
+    "2026-11-08 Issue #338 gap-and-evidence PR (docs/program/mega600/M01_ISSUE338_GAP_AND_EVIDENCE_2026-11-08.md): PatientExistence.requireActive fail-closed gate; PatientJourneySeamPgIntegrationTest (4 synthetic M01->M03 / existence-check seam tests on PostgreSQL 18.6, restricted NOBYPASSRLS role); M01-S03 duplicate flag reads the existing reviewer-only candidates route. Engineering evidence only: whole clinical-core suite 166 run / 0 failures / 0 skipped locally. 29 spec requirements mapped: 7 engineering-verified, 19 partial, 3 blocked (P01 printable, qualified clinical-safety review, operations/real-API integration). No requirement status changed: all remain unverified because no pushed-commit, HTTPS artifact and independent reviewer evidence exists. Identity unmerge, guardianship, Health ID/MPI, cross-facility lookup, identifiers/issuer, contacts/address, QR/printables remain fail-closed or unimplemented pending decisions listed in the document."
   ]
 }

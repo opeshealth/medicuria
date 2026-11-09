@@ -23,7 +23,7 @@ function OperationIcon({id}:{id:string}){
 import {OpsLangSwitch,Tx,txt,useOpsLang} from "./OpsLang";
 export function OperationsCatalogue(){
  const {lang,change}=useOpsLang();
- return <main className={styles.root} id="main" lang="en">
+ return <main className={styles.root} id="main" lang={lang}>
   <a className={styles.skip} href="#modules"><Tx lang={lang} k="ops.skip"/></a>
   <header className={styles.header}>
    <p className={styles.eyebrow}><Tx lang={lang} k="ops.eyebrow"/></p>

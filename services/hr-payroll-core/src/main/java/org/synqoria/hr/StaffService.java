@@ -247,17 +247,59 @@ public class StaffService {
    return new Reply(200,db.one("SELECT * FROM synqoria_hr.contracts WHERE id=?",id));
   });
  }
+ /**
+  * Requests a change of the salary payment account. The endpoint shape is unchanged but it no longer takes effect: a different authenticated person
+  * must approve (decideAccountChange). The current account stays in force until then, and every request is kept as append-only history.
+  */
  public Reply setPaymentAccount(Actor a,UUID cmd,UUID staffId,AccountRequest r){
   a.require(Perm.CONTRACT_MANAGE);
   return db.command(a,cmd,"ACCOUNT|"+staffId,r,()->{
    if(r==null||r.accountToken()==null||r.accountToken().length()<8||r.accountToken().length()>120||!r.accountToken().matches("[A-Za-z0-9._:/+=-]+")||
       r.accountMask()==null||!r.accountMask().matches("[*A-Za-z0-9 -]{4,20}"))throw new Violation("invalid_account");
    if(db.rows("SELECT 1 FROM synqoria_hr.staff WHERE id=?",staffId).isEmpty())throw new Violation("not_found");
-   db.jdbc.update("INSERT INTO synqoria_hr.payment_accounts(cell_id,facility_id,staff_id,account_token,account_mask,set_by) VALUES (?,?,?,?,?,?) "+
-    "ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET account_token=EXCLUDED.account_token,account_mask=EXCLUDED.account_mask,set_by=EXCLUDED.set_by,set_at=clock_timestamp()",
-    a.cell(),a.facility(),staffId,r.accountToken(),r.accountMask(),a.id());
-   db.audit(a,cmd,"STAFF",staffId,"SET_PAYMENT_ACCOUNT","SET","SET",1,m());   // token never audited
-   return new Reply(200,m("staffId",staffId.toString(),"accountMask",r.accountMask()));
+   if(!db.rows("SELECT 1 FROM synqoria_hr.payment_account_changes WHERE staff_id=? AND status='REQUESTED'",staffId).isEmpty())throw new Violation("duplicate_record");
+   UUID id=UUID.randomUUID();
+   db.jdbc.update("INSERT INTO synqoria_hr.payment_account_changes(id,cell_id,facility_id,staff_id,account_token,account_mask,status,requested_by,version) VALUES (?,?,?,?,?,?,'REQUESTED',?,1)",
+    id,a.cell(),a.facility(),staffId,r.accountToken(),r.accountMask(),a.id());
+   db.audit(a,cmd,"ACCOUNTCHANGE",id,"REQUEST",null,"REQUESTED",1,m("staffId",staffId.toString()));   // token never audited
+   return new Reply(201,accountChange(id));
+  });
+ }
+ private Map<String,Object> accountChange(UUID id){
+  return db.one("SELECT id,staff_id,account_mask,status,requested_by,decided_by,decided_at,decision_note,applied_at,version,created_at FROM synqoria_hr.payment_account_changes WHERE id=?",id);
+ }
+ public Reply decideAccountChange(Actor a,UUID cmd,UUID id,Decision d){
+  a.require(Perm.CONTRACT_APPROVE);
+  return db.command(a,cmd,"ACCOUNT_DECIDE|"+id,d,()->{
+   List<Map<String,Object>> rows=db.rows("SELECT * FROM synqoria_hr.payment_account_changes WHERE id=? FOR UPDATE",id);
+   if(rows.isEmpty())throw new Violation("not_found");
+   Map<String,Object> c=rows.getFirst();
+   if(((Number)c.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
+   if(!"REQUESTED".equals(c.get("status")))throw new Violation("invalid_transition");
+   if(a.id().equals(c.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   if(!d.approve()&&(d.note()==null||d.note().isBlank()||d.note().length()>300))throw new Violation("reason_required");
+   String to=d.approve()?"APPROVED":"REJECTED";
+   db.jdbc.update("UPDATE synqoria_hr.payment_account_changes SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),d.note()==null?null:d.note().strip(),id);
+   if(d.approve())
+    db.jdbc.update("INSERT INTO synqoria_hr.payment_accounts(cell_id,facility_id,staff_id,account_token,account_mask,set_by) VALUES (?,?,?,?,?,?) "+
+     "ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET account_token=EXCLUDED.account_token,account_mask=EXCLUDED.account_mask,set_by=EXCLUDED.set_by,set_at=clock_timestamp()",
+     a.cell(),a.facility(),c.get("staffId"),c.get("accountToken"),c.get("accountMask"),c.get("requestedBy"));
+   db.audit(a,cmd,"ACCOUNTCHANGE",id,d.approve()?"APPROVE":"REJECT","REQUESTED",to,d.expectedVersion()+1,m("staffId",c.get("staffId").toString()));
+   return new Reply(200,accountChange(id));
+  });
+ }
+ /** Masks and decisions only; the vault token is never returned. */
+ public Map<String,Object> listAccountChanges(Actor a,UUID staffId,String status,int page,int size){
+  a.require(Perm.COMP_READ);
+  if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
+  return db.scoped(a,()->{
+   List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
+   if(staffId!=null){w.append(" AND c.staff_id=?");args.add(staffId);}
+   if(status!=null){w.append(" AND c.status=?");args.add(status);}
+   String f=" FROM synqoria_hr.payment_account_changes c JOIN synqoria_hr.staff s ON s.id=c.staff_id";
+   long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
+   args.add(size);args.add((long)page*size);
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.family_name,c.account_mask,c.status,c.requested_by,c.decided_by,c.decided_at,c.decision_note,c.applied_at,c.version,c.created_at"+f+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
 }
