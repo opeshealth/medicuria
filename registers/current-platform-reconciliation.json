@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T02:14:39+00:00",
-  "mainShaInspected": "679e32b1ffbe22b17438fb8930fee362803e49f5",
+  "generatedAtUtc": "2026-11-09T02:34:01+00:00",
+  "mainShaInspected": "15fda7fc97dbc2db110d1c159337bf6e485b5ed5",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 26
+    "openPrs": 27
   },
   "activeWork": {
     "claude": {
@@ -413,7 +413,7 @@
     {
       "number": 380,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M08 medication prescribing and reconciliation (dark)",
-      "head": "858e37f2d7066891857d5ec8bca9ed1590531b69",
+      "head": "e7ab703f37ea0e06328a0b383ab08c04ae954af1",
       "branch": "gated/m08-medication",
       "base": "main",
       "draft": false
@@ -431,6 +431,14 @@
       "title": "fix(M25): operations-core fails to start (TransportService constructor)",
       "head": "d6715104bb992585df52c782efb834e0cf7cc53f",
       "branch": "fix/transport-service-ctor-2026-11-09",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 386,
+      "title": "fix(M34): map M11 lab_command_audit in the audit relay",
+      "head": "230371f6a1978fc7626583888330d420fbf165fc",
+      "branch": "fix/audit-relay-lab-source-2026-11-09",
       "base": "main",
       "draft": false
     }
