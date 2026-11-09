@@ -55,12 +55,12 @@ class ReferralConcurrencyIsolationIntegrationTest{
   return id;
  }
  private Reply create(UUID reasonSuffix){
-  return store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof(PATIENT,"PATIENT_CONSENT",null,DEST)));
+  return store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),proof(PATIENT,"PATIENT_CONSENT",null,DEST),"ROUTINE",ReferralTestData.deadline(),List.of()));
  }
  private String permissionFor(String name){
   return switch(name){case "authorize"->"m16:authorize";case "send"->"m16:send";case "accept","reject"->"m16:receiving_review";case "transfer"->"m16:transfer";case "attend"->"m16:attend";case "close"->"m16:close";default->"m16:cancel";};
  }
- private Reply act(UUID user,UUID referral,long version,String name,UUID proof){return store.act(actor(user,permissionFor(name)),key(),referral,name,new Action(version,proof));}
+ private Reply act(UUID user,UUID referral,long version,String name,UUID proof){return store.act(actor(user,permissionFor(name)),key(),referral,name,ReferralTestData.action(name,version,proof));}
  private UUID sent(){UUID id=id(create(null));act(AUTHOR,id,1,"authorize",null);act(SENDER,id,2,"send",null);return id;}
  private static void problem(String code,org.junit.jupiter.api.function.Executable e){assertEquals(code,assertThrows(Problem.class,e).code);}
  private long count(String sql,Object...args){return admin.queryForObject(sql,Long.class,args);}
@@ -80,7 +80,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
 
  @Test void concurrentCreatesWithOneIdempotencyKeyYieldOneReferral()throws Exception{
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);UUID key=key();
-  var req=new Request(PATIENT,DEST,"SPECIALIST_REVIEW","d".repeat(64),consent);
+  var req=new Request(PATIENT,DEST,"SPECIALIST_REVIEW","d".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of());
   var pool=Executors.newFixedThreadPool(6);var go=new CountDownLatch(1);List<Future<UUID>> out=new ArrayList<>();
   for(int i=0;i<6;i++)out.add(pool.submit(()->{go.await();return id(store.create(actor(CREATOR,"m16:create"),key,req));}));
   go.countDown();Set<UUID> ids=new HashSet<>();for(var f:out)ids.add(f.get(60,TimeUnit.SECONDS));pool.shutdown();
@@ -92,10 +92,10 @@ class ReferralConcurrencyIsolationIntegrationTest{
   UUID id=id(create(null));
   problem("permission_denied",()->store.act(actor(AUTHOR,"m16:send"),key(),id,"authorize",new Action(1,null)));
   problem("permission_denied",()->store.act(actor(AUTHOR,"m16:create"),key(),id,"cancel",new Action(1,null)));
-  problem("permission_denied",()->store.create(actor(CREATOR,"m16:read"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),UUID.randomUUID())));
+  problem("permission_denied",()->store.create(actor(CREATOR,"m16:read"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),UUID.randomUUID(),"ROUTINE",ReferralTestData.deadline(),List.of())));
   problem("permission_denied",()->store.list(actor(CREATOR,"m16:create"),10));
   problem("permission_denied",()->store.transitions(actor(CREATOR,"m16:create"),id,10));
-  problem("invalid_action",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"reopen",new Action(1,null)));
+  problem("invalid_action",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"resurrect",new Action(1,null)));
   problem("permission_denied",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"withdraw",new Action(1,null,"SENT_IN_ERROR")));
   problem("invalid_version",()->store.act(actor(AUTHOR,"m16:authorize"),key(),id,"authorize",new Action(0,null)));
   problem("invalid_limit",()->store.list(actor(CREATOR,"m16:read"),0));
@@ -169,12 +169,12 @@ class ReferralConcurrencyIsolationIntegrationTest{
 
  @Test void invalidReferralsAreRefusedAtTheBoundary()throws Exception{
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
-  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,FAC,"SPECIALIST_REVIEW","b".repeat(64),consent)));
-  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(null,DEST,"SPECIALIST_REVIEW","b".repeat(64),consent)));
-  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),null)));
-  assertThrows(Problem.class,()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"lower case!","b".repeat(64),consent)));
-  assertThrows(Problem.class,()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","not-a-hash",consent)));
-  problem("idempotency_key_required",()->store.create(actor(CREATOR,"m16:create"),null,new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),consent)));
+  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,FAC,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
+  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(null,DEST,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
+  problem("invalid_referral",()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),null,"ROUTINE",ReferralTestData.deadline(),List.of())));
+  assertThrows(Problem.class,()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"lower case!","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
+  assertThrows(Problem.class,()->store.create(actor(CREATOR,"m16:create"),key(),new Request(PATIENT,DEST,"SPECIALIST_REVIEW","not-a-hash",consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
+  problem("idempotency_key_required",()->store.create(actor(CREATOR,"m16:create"),null,new Request(PATIENT,DEST,"SPECIALIST_REVIEW","b".repeat(64),consent,"ROUTINE",ReferralTestData.deadline(),List.of())));
   assertEquals(0L,count("SELECT count(*) FROM synqoria_referral.referrals"));
  }
 
@@ -185,7 +185,7 @@ class ReferralConcurrencyIsolationIntegrationTest{
   assertEquals(2L,count("SELECT count(*) FROM synqoria_referral.referrals WHERE patient_ref=? AND recipient_facility=? AND status='DRAFT'",PATIENT,DEST));
   var row=store.list(actor(CREATOR,"m16:read"),10).get(0);
   assertTrue(row.containsKey("patient_ref")&&row.containsKey("recipient_facility"),"the staff list returns raw patient and recipient identifiers; no masked patient-safe view exists");
-  assertTrue(admin.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema='synqoria_referral' AND table_name='transition_events'",String.class).stream().anyMatch(c->c.equals("reason_code")),"V003 closes the reason gap: the transition history can store a reason code (optional for decline and cancel, required for withdraw)");
+  assertTrue(admin.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema='synqoria_referral' AND table_name='transition_events'",String.class).stream().anyMatch(c->c.equals("reason_code")),"V003 closes the reason gap: the transition history can store a reason code (optional for cancel, required for withdraw, reject and reopen; V004 enforces it)");
   assertTrue(admin.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema='synqoria_referral' AND table_name='referrals'",String.class).stream().noneMatch(c->c.contains("encounter")||c.contains("appointment")),"a referral carries no encounter or appointment link");
  }
 }

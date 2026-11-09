@@ -61,6 +61,7 @@ final class NoteSigningAuthorityPgIntegrationTest {
    exec(c,"INSERT INTO hospital_tenants(tenant_id,cell_id,tenant_status) VALUES(?,?,'ACTIVE')",scope.tenant(),cell);
    exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",scope.tenant(),cell,scope.facility(),"S-"+scope.facility());
   }
+  TestScopeSeed.seed(scope);
   new LongitudinalJdbcProvisioning(ds,KEYS).initialize(new TrustedAccessContext(scope.tenant(),scope.facility(),AUTHOR,Set.of("encounter.provision"),Set.of(scope.patient())),
    new TrustedClinicalAccessEvidence(scope.tenant(),scope.facility(),AUTHOR,scope.patient(),now.minusSeconds(60),now.plusSeconds(600),true,true,true,true,true,true,true,Set.of("encounter.provision")),scope,now);
   run(AUTHOR,"encounter.checkin",Map.of());run(AUTHOR,"encounter.activate",Map.of());
