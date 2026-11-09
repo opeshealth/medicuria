@@ -101,7 +101,7 @@ export JAVA_OPTS='-XX:+UseSerialGC -Xmx96m -XX:TieredStopAtLevel=1 -XX:+ExitOnOu
 EOF
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
-for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher; do
+for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher synqoria_operations_evidence_issuer; do
   printf '%s %s\n' "$role" "$(hex)"
 done > "$OUT/db/helper_roles"
 

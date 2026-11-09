@@ -18,14 +18,16 @@ public class OperationsErrors {
    case "stale_version","idempotency_collision","idempotency_result_superseded",
         "planner_lease_held","planner_lease_lost","asset_already_under_service","plan_exists_use_new_version",
         "policy_decision_pending","plan_decision_pending","decision_already_made","evidence_already_used",
-        "reference_already_recorded","cost_already_recorded"->HttpStatus.CONFLICT;
+        "reference_already_recorded","cost_already_recorded","evidence_request_already_decided",
+        "evidence_request_already_pending","evidence_item_version_changed"->HttpStatus.CONFLICT;
    case "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
         "invalid_interval","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
-        "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required"->HttpStatus.BAD_REQUEST;
+        "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required",
+        "invalid_evidence_request","evidence_reject_reason_required"->HttpStatus.BAD_REQUEST;
    case "not_found"->HttpStatus.NOT_FOUND;
-   case "workforce_grant_source_not_integrated","database_role_denied","external_integration_not_connected",
+   case "workforce_grant_source_not_integrated","database_role_denied","evidence_issuer_not_configured","external_integration_not_connected",
         "esignature_provider_not_configured","esignature_provider_invalid_response","patient_identity_unavailable","patient_identity_gate_not_configured","patient_identity_stale"->HttpStatus.SERVICE_UNAVAILABLE;
    default->HttpStatus.FORBIDDEN;
   };
