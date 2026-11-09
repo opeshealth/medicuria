@@ -7,7 +7,7 @@ Denominator 31. **Verified 0, partial 25, not verified 3, blocked 3.** "Partial"
 
 | Requirement | Source | Tests | Status and what remains |
 |---|---|---|---|
-| M13-SPEC-LIFECYCLE, M13-UX-WORKFLOW, M13-FLOW-W05 | `services/pharmacy-core/.../DispenseService.java`, `ExceptionService.java`, `db/migration/V003` | `PharmacyPgIntegrationTest` | Partial: exercised only against a labelled M08 test double; M08 is not built |
+| M13-SPEC-LIFECYCLE, M13-UX-WORKFLOW, M13-FLOW-W05 | `services/pharmacy-core/.../DispenseService.java`, `ExceptionService.java`, `db/migration/V003` | `PharmacyPgIntegrationTest`, `ReleaseAuthorityRealM08PgIntegrationTest` | Partial: the M13 side uses a labelled test double; the adapter runs against the real clinical-core M08 over HTTP on synthetic data |
 | M13-ARCH-001 | `ReleaseAuthority.java` (port), `Platform.java` (refusing wiring) | `PharmacyGateTest`, `test_m13_pharmacy_contract.py` | Partial: real M08 integration absent |
 | M13-SAFETY-H03 | one handover per dispense (`handovers` PK, `stock_ledger_one_dispense_entry`), intent committed before consume | lost-response, crash-position and concurrency tests | Partial: test double only; no real restore drill |
 | M13-UX-PERSONAS | capabilities in `Domain.java` | wrong-role tests | Partial: pharmacist/stock-officer mapping is an M33 decision |
@@ -31,7 +31,7 @@ Denominator 31. **Verified 0, partial 25, not verified 3, blocked 3.** "Partial"
 PR title and head SHA are recorded on the pull request and in the delivery report.
 
 ## (d) Dependencies
-* **M08 (blocking).** The one-use ticket contract is docs-only PR #354 (contract v1, `docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md`). The M08 service is not built. M13 follows that contract: one ticket per dispense id for ever, consume, query by dispense id, handover confirmation, stop resolution. An HTTP adapter is not written because there is no M08 endpoint; production wiring is `ReleaseAuthority.Unavailable`, which refuses every call.
+* **M08 (blocking for enablement).** M13 follows contract v1 (`docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md`): one ticket per dispense id for ever, consume, query by dispense id, handover confirmation, stop resolution. `HttpReleaseAuthority` implements it and is selected only by `SYNQORIA_M13_M08_BASE_URL` (https, no default) with the RFC 8693 exchange settings; with no configuration the wiring is `ReleaseAuthority.Unavailable`, which refuses every call. Enablement still needs Issue #71 sign-off and an issuer that mints `tenant_id` on M13 tokens and exchanges per actor.
 * M07 safety state: only through M08. M13 never reads or writes `patient_safety_state` (contract section 1).
 * M08 order feed and `medication.release.stop_requested`: inbound `PUT /feed/orders/{order}` and `POST /feed/stop-requests` exist; no publisher exists.
 * M30 product identity: `product_code` is an opaque reference and is not validated against M30.
@@ -48,7 +48,7 @@ Requires Issue #71 authorization first. Configuration: `SYNQORIA_M13_ENABLED=tru
 ## DISABLED / NOT ENABLEABLE
 | Flow | Reason |
 |---|---|
-| Release, consume, handover | Issue #71; M08 not built |
+| Release, consume, handover | Issue #71; adapter built dark, needs the issuer tenant mapping and M08 configuration |
 | Controlled-medicine dispensing | Issue #71; legislation and rules not supplied |
 | Dispensing documents and labels | issuance gate denies; printer not validated |
 

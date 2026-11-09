@@ -38,7 +38,10 @@ public class Platform {
 
  @Bean Clock clock(){return Clock.systemUTC();}
  @Bean PharmacyModuleGate pharmacyModuleGate(){return PharmacyModuleGate.fromEnvironment();}
- @Bean ReleaseAuthority releaseAuthority(){return new ReleaseAuthority.Unavailable();}
+ /** Selected only by configuration: with no SYNQORIA_M13_M08_BASE_URL this is the refusing implementation. */
+ @Bean ReleaseAuthority releaseAuthority(PharmacyModuleGate gate,Clock clock,tools.jackson.databind.json.JsonMapper json,@Value("${synqoria.pharmacy.issuer}")String issuer){
+  return HttpReleaseAuthority.select(System::getenv,gate,clock,json,issuer);
+ }
  @Bean FilterRegistrationBean<PharmacyModuleGate.Filter> pharmacyGateFilter(PharmacyModuleGate gate){return gateRegistration(gate);}
 
  public static FilterRegistrationBean<PharmacyModuleGate.Filter> gateRegistration(PharmacyModuleGate gate){
@@ -61,7 +64,8 @@ public class Platform {
    Number exp=jwt.getClaim("synqoria_grant_expires");
    long t=now.getEpochSecond();
    if(exp==null||exp.longValue()<=t||exp.longValue()>t+900)throw new Violation("grant_expired");
-   return new Actor(id,cell,facility,distinct);
+   String tenantClaim=jwt.getClaimAsString("tenant_id"); // the issuer's mapping of this cell to clinical-core's tenant; absent means this actor can never reach M08
+   return new Actor(id,cell,facility,distinct,tenantClaim==null?null:UUID.fromString(tenantClaim),jwt.getTokenValue());
   }catch(IllegalArgumentException|NullPointerException e){throw new Violation("identity_denied");}
  }
 
@@ -83,6 +87,16 @@ public class Platform {
    d.setJwtValidator(validator(issuer,audience));
    return d;
   }
+  /** The exchanged clinical-core token is an RFC 9068 access token (typ at+jwt, the profile clinical-core requires), so it takes its own type check; everything else is the same. */
+  public static OAuth2TokenValidator<Jwt> exchangedTokenValidator(String issuer,String audience){
+   OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
+    ?OAuth2TokenValidatorResult.success()
+    :OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","invalid_audience",null));
+   OAuth2TokenValidator<Jwt> type=jwt->"at+jwt".equals(jwt.getHeaders().get("typ"))
+    ?OAuth2TokenValidatorResult.success()
+    :OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","invalid_type",null));
+   return new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(),new JwtIssuerValidator(issuer),aud,type);
+  }
   public static OAuth2TokenValidator<Jwt> validator(String issuer,String audience){
    OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
     ?OAuth2TokenValidatorResult.success()
@@ -96,9 +110,9 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "module_not_authorized","release_authority_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
+    case "module_not_authorized","release_authority_unavailable","release_outcome_unknown","service_token_unavailable","database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
-    case "permission_denied","grant_denied","reviewer_must_be_independent","approver_must_be_independent",
+    case "permission_denied","grant_denied","service_access_denied","tenant_not_mapped","tenant_mapping_mismatch","reviewer_must_be_independent","approver_must_be_independent",
      "resolver_must_be_independent","witness_must_be_independent","reconciler_must_be_independent"->HttpStatus.FORBIDDEN;
     case "invalid_quantity","invalid_code","invalid_text","invalid_configuration","idempotency_key_required","malformed_request"->HttpStatus.UNPROCESSABLE_ENTITY;
     default->HttpStatus.CONFLICT;

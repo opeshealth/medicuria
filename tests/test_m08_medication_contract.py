@@ -64,7 +64,7 @@ class Database(unittest.TestCase):
     def test_range_and_pairing(self):
         versions, overlays = migrations()
         self.assertTrue(versions and overlays)
-        self.assertEqual([p.name[:4] for p in versions], ["V060", "V061", "V062", "V063", "V064"])
+        self.assertEqual([p.name[:4] for p in versions], ["V060", "V061", "V062", "V063", "V064", "V065"])
         self.assertEqual([p.name[1:4] for p in overlays], [p.name[1:4] for p in versions])
 
     def test_every_table_forces_rls_and_is_authority_free(self):

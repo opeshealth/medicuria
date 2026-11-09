@@ -27,7 +27,7 @@ import org.synqoria.pharmacy.ReleaseAuthority.*;
 @SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,PharmacyPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"synqoria.pharmacy.db-runtime-role=synqoria_pharmacy_runtime","synqoria.pharmacy.facility-zone=UTC"})
 class PharmacyPgIntegrationTest {
- /** TEST DOUBLE of the unbuilt M08 authority. */
+ /** TEST DOUBLE of the M08 authority for M13-side protocol tests. ReleaseAuthorityRealM08PgIntegrationTest exercises the real one. */
  static final class FakeM08 implements ReleaseAuthority {
   final AtomicLong2 issued=new AtomicLong2();
   volatile long safetyRevision=7;volatile Duration ttl=Duration.ofMinutes(5);volatile boolean loseConsume=false;volatile Outcome outcome=Outcome.AUTHORIZED;volatile long decisionRevision=-1;
@@ -41,8 +41,8 @@ class PharmacyPgIntegrationTest {
   }
   @Override public Lookup lookup(Actor a,UUID id){Decision d=decided.get(id);return d==null?new Lookup(LookupState.ABSENT,null):new Lookup(LookupState.valueOf(d.outcome().name()),d);}
   final AtomicInteger confirmed=new AtomicInteger(),stops=new AtomicInteger();volatile boolean failConfirm=false;
-  @Override public void confirmHandover(Actor a,UUID t,UUID d,UUID by,Instant at,java.math.BigDecimal q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
-  @Override public void resolveStop(Actor a,UUID t,UUID d,boolean occurred){stops.incrementAndGet();}
+  @Override public void confirmHandover(Actor a,UUID c,UUID t,UUID d,UUID by,Instant at,Quantity q){if(failConfirm)throw new OutcomeUnknown();confirmed.incrementAndGet();}
+  @Override public void resolveStop(Actor a,UUID c,UUID t,UUID d,boolean occurred){stops.incrementAndGet();}
  }
  static final class AtomicLong2 extends java.util.concurrent.atomic.AtomicLong {}
 
@@ -119,7 +119,7 @@ class PharmacyPgIntegrationTest {
  LocalDate days(int n){return LocalDate.now(ZoneOffset.UTC).plusDays(n);}
  UUID order(String qty){
   UUID o=UUID.randomUUID();
-  dispense.feedOrder(feed,k(),o,new DispenseService.OrderFeed(UUID.randomUUID(),"Synthetic Patient",1,PROD,qty,UNIT,"SYN_ROUTINE","ACTIVE",UUID.randomUUID()));
+  dispense.feedOrder(feed,k(),o,new DispenseService.OrderFeed(UUID.randomUUID(),"Synthetic Patient",1,PROD,qty,UNIT,"urn:synthetic:units",UNIT,"SYN_ROUTINE","ACTIVE",UUID.randomUUID()));
   return o;
  }
  DispenseService.Reserve res(UUID o,String q){return new DispenseService.Reserve(o,PROD,q,UNIT,LOC,null);}

@@ -31,9 +31,15 @@ public final class Domain {
    CONFIG_PROPOSE,CONFIG_REVIEW,EXCEPTION_RESOLVE,SUBSTITUTION_APPROVE,FEED);
  }
 
- /** Identity and scope, derived only from the verified bearer. */
- public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants){
+ /**
+  * Identity and scope, derived only from the verified bearer. tenant is clinical-core's tenant for this actor's cell, taken from the same verified token; subjectToken is that token,
+  * held only to be exchanged per actor (RFC 8693) when calling M08. Both are absent for callers that never reach M08.
+  */
+ public record Actor(UUID id,UUID cell,UUID facility,Set<String> grants,UUID tenant,String subjectToken){
+  public Actor(UUID id,UUID cell,UUID facility,Set<String> grants){this(id,cell,facility,grants,null,null);}
   public void require(String permission){if(!grants.contains(permission))throw new Violation("permission_denied");}
+  /** Never prints the bearer. */
+  @Override public String toString(){return "Actor["+id+"]";}
  }
 
  private static final Pattern QTY=Pattern.compile("^[0-9]{1,14}([.][0-9]{1,4})?$");
