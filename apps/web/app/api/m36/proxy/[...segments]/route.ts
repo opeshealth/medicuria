@@ -1,3 +1,4 @@
+import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {allowed,safeSegments,query,commandIdOk} from "../../../../../lib/m36/proxy-policy.mjs";
@@ -6,6 +7,7 @@ function error(code:string,status:number){
  return NextResponse.json({error:code},{status,headers:{"Cache-Control":"no-store"}});
 }
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
+ if(!moduleAuthorized("M36",process.env))return error("module_not_authorized",503);
  let config;
  try{config=opsConfig();}catch{return error("m36_not_configured",503);}
  const parts=(await context.params).segments;

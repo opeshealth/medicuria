@@ -1,3 +1,4 @@
+import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/m19/proxy-policy";
@@ -11,6 +12,7 @@ import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/m19/proxy-p
 type RouteContext={params:Promise<{segments:string[]}>};
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"){
+ if(!moduleAuthorized("M19",process.env))return send("module_not_authorized",503);
  let config;
  try{config=opsConfig();}catch{return send("billing_not_configured",503);}
  const parts=(await context.params).segments;

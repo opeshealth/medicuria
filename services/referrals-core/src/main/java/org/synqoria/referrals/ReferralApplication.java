@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class ReferralApplication{
  public static void main(String[] args){SpringApplication.run(ReferralApplication.class,args);}
  @Bean Clock clock(){return Clock.systemUTC();}
- @Bean org.synqoria.privacyclient.PrivacyGate privacyGate(){return org.synqoria.privacyclient.PrivacyGate.fromEnvironment(System.getenv());}
+ @Bean org.synqoria.privacyclient.PrivacyGate privacyGate(){return org.synqoria.privacyclient.PrivacyGate.forDeployment(System.getenv());}
  public record Actor(UUID id,UUID cell,UUID facility,Set<String> permissions){
   public Actor{
    Objects.requireNonNull(id);Objects.requireNonNull(cell);Objects.requireNonNull(facility);

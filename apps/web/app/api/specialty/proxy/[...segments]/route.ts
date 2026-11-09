@@ -1,3 +1,4 @@
+import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
@@ -15,6 +16,7 @@ function origin(){
  return parsed.origin;
 }
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
+ if(!moduleAuthorized("M17",process.env))return fail("module_not_authorized",503);
  let config,source;
  try{config=opsConfig();source=origin();}catch{return fail("specialty_not_configured",503);}
  const segments=(await context.params).segments;

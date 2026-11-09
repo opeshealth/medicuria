@@ -517,6 +517,10 @@
     {
       "date": "2026-11-09",
       "note": "services/privacy-client enforces GET /authorization/evaluate from one shared source; verified against the real privacy-core over HTTP. Allow requires explicit allowed=true; unmapped paths, missing config, errors and malformed replies are refused. No purpose/recipient/operation mapping ships. Statuses remain unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "2026-11-09 consolidation: PR #373 enforcement is inert unless SYNQORIA_M32_ENFORCEMENT_ENABLED=true (PrivacyGate.forDeployment), pending a clinical and legal decision on care reads; existing behaviour is unchanged while off, and it fails closed once on. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
     }
   ]
 }

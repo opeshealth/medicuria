@@ -40,6 +40,15 @@ public interface PrivacyGate {
 
  @FunctionalInterface interface Tokens{String token(UUID cell,UUID facility)throws Exception;}
 
+ /**
+  * Deployment switch. Enforcement changes care-read and disclosure behaviour and awaits a clinical and legal decision, so it applies
+  * only when SYNQORIA_M32_ENFORCEMENT_ENABLED is exactly "true"; otherwise this gate is inert and existing behaviour is unchanged.
+  * Once switched on, {@link #fromEnvironment} fails closed.
+  */
+ static PrivacyGate forDeployment(Map<String,String> env){
+  return "true".equals(env.get("SYNQORIA_M32_ENFORCEMENT_ENABLED"))?fromEnvironment(env):e->{};
+ }
+
  /** Any missing setting yields a gate that refuses everything, so a service stays up without disclosing anything. */
  static PrivacyGate fromEnvironment(Map<String,String> env){
   String base=env.get("SYNQORIA_PRIVACY_BASE_URL"),policy=env.get("SYNQORIA_PRIVACY_POLICY_FILE"),endpoint=env.get("SYNQORIA_PRIVACY_TOKEN_ENDPOINT"),

@@ -9,7 +9,7 @@ import org.synqoria.privacyclient.PrivacyGate;
 @org.springframework.stereotype.Component
 public class ConsentEnforcement {
  @org.springframework.context.annotation.Configuration(proxyBeanMethods=false)
- static class Wiring{@Bean PrivacyGate privacyGate(){return PrivacyGate.fromEnvironment(System.getenv());}}
+ static class Wiring{@Bean PrivacyGate privacyGate(){return PrivacyGate.forDeployment(System.getenv());}}
  private final PrivacyGate gate;
  public ConsentEnforcement(PrivacyGate gate){this.gate=java.util.Objects.requireNonNull(gate);}
  void require(Actor a,UUID patient,String path){

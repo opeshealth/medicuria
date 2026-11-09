@@ -1,3 +1,4 @@
+import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {validSegments,policy,upstreamRoute,scopedQuery} from "../../../../../lib/m15/proxy-policy";
@@ -6,6 +7,7 @@ function fail(error:string,status:number){
  return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 }
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
+ if(!moduleAuthorized("M15",process.env))return fail("module_not_authorized",503);
  let config;
  try{config=opsConfig();}catch{return fail("blood_bank_not_configured",503);}
  const segments=(await context.params).segments;

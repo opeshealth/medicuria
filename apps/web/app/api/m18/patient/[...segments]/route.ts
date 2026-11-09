@@ -1,3 +1,4 @@
+import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {NextRequest,NextResponse} from "next/server";
 import {safeSegments,isAllowed,safeQuery,patientCookieName,sameOrigin}
  from "../../../../../lib/m18/patient-policy";
@@ -15,6 +16,7 @@ function portalOrigin(){
  return u.origin;
 }
 async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
+ if(!moduleAuthorized("M18",process.env))return send("module_not_authorized",503);
  const cookieName=patientCookieName();
  if(!cookieName)return send("patient_identity_unverified",401);
  let origin;

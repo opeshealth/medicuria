@@ -1313,5 +1313,8 @@
     "sourceMappedItems": 69,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #282 integrated. Dark by default: /api/v1/specialty and /api/specialty/proxy answer 503 module_not_authorized unless SYNQORIA_M17_ENABLED=true and SYNQORIA_M17_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+  ]
 }

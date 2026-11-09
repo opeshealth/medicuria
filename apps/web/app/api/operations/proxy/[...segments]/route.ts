@@ -1,3 +1,4 @@
+import {operationsSegmentAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
 import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
@@ -192,6 +193,7 @@ function allow(path:string,method:"GET"|"POST"|"PUT"){
 const MAX_PATH_SEGMENTS=9;
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
+ if(!operationsSegmentAuthorized((await context.params).segments?.[0],process.env))return send("module_not_authorized",503);
  let config;
  try{config=opsConfig();}catch{return send("operations_not_configured",503);}
  const parts=(await context.params).segments;

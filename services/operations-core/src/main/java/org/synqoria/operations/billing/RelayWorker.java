@@ -29,6 +29,7 @@ public class RelayWorker implements SmartLifecycle {
   if(running)return;
   exec=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m19-relay");t.setDaemon(true);return t;});
   exec.scheduleWithFixedDelay(()->{
+   if(!org.synqoria.operations.Issue71ModuleGateFilter.authorized("M19",System::getenv))return; // Issue #71: dark unless M19 is authorized, even with the relay property on
    try{
     RelayService.Stats s=relay.runOnce(owner);
     if(s.leased()>0||s.fannedOut()>0)LOG.info("m19 relay pass scopes={} fannedOut={} leased={} delivered={} retried={} dead={} leaseLost={}",s.scopes(),s.fannedOut(),s.leased(),s.delivered(),s.retried(),s.dead(),s.leaseLost());

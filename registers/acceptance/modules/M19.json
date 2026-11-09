@@ -628,5 +628,8 @@
     "sourceMappedItems": 31,
     "wholeSpecReview": "pending",
     "runtimeVerification": "pending"
-  }
+  },
+  "implementationProgress": [
+    "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #290, #309, #328 integrated. Dark by default: /api/v1/operations/M19, /api/m19/proxy and the outbox relay worker answer 503 module_not_authorized unless SYNQORIA_M19_ENABLED=true and SYNQORIA_M19_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
+  ]
 }
