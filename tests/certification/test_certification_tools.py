@@ -77,7 +77,7 @@ class Sbom(unittest.TestCase):
             m = S.maven_sbom(svc)
             self.assertEqual(m["bomFormat"], "CycloneDX"); self.assertTrue(m["components"])
         cc = {c["name"]: c for c in S.maven_sbom("clinical-core")["components"]}
-        self.assertEqual(cc["postgresql"]["scope"], "excluded")  # JDK-only: driver is test scope only
+        self.assertEqual(cc["postgresql"]["scope"], "required")  # the production composition root loads the driver at runtime
 
     def test_cli_writes_files(self):
         with tempfile.TemporaryDirectory() as d:

@@ -6,7 +6,9 @@ function read(path){return JSON.parse(readFileSync(new URL("../"+path,import.met
 const canonical=read("registers/canonical-screens.json").screen_register;
 const routes=read("registers/screen-routes.json");
 const implementation=read("registers/operational-screen-progress-v0.1.json");
-const allowed=new Set(["api_read_subset_not_clinically_complete","nonclinical_functional","route_registered_domain_adapter_missing"]);
+const allowed=new Set(["api_read_subset_not_clinically_complete","nonclinical_functional","route_registered_domain_adapter_missing","existing_module_source_integrated_unaccepted","source_api_workflow_ci_verified_unaccepted"]);
+// Screens whose nonclinical slice has since been replaced by real module source; every other slice keeps its original status.
+const upgradedNonclinicalSlices=new Set(["M31-S01","M31-S03"]);
 const integrated=new Map(implementation.rows.map(s=>[s.id,s]));
 test("all 261 canonical IDs have exactly one real application URL with no route omissions",()=>{
  assert.equal(canonical.length,261);
@@ -26,19 +28,29 @@ test("all 261 canonical IDs have exactly one real application URL with no route 
 });
 test("route-only integration is never misreported as completed clinical work",()=>{
  assert.equal(routes.route_summary.registered,261);
- assert.equal(routes.route_summary.domainLocked,240);
+ assert.equal(routes.route_summary.domainLocked,156);
  assert.equal(routes.route_summary.apiReadSubsets,16);
- assert.equal(routes.route_summary.nonclinicalFunctional,5);
+ assert.equal(routes.route_summary.nonclinicalFunctional,3);
+ assert.equal(routes.route_summary.sourceApiCiVerified,16);
+ assert.equal(routes.route_summary.existingModuleSourceIntegrated,70);
+ assert.equal(routes.route_summary.clinicallyAccepted,0);
  assert.equal(implementation.routedScreenUrls,261);
  assert.equal(implementation.routeSlices,21);
- assert.equal(implementation.routeOnlyLocked,240);
- assert.equal(implementation.remainingWithoutOperationalRoute,240);
+ assert.equal(implementation.routeOnlyLocked,routes.route_summary.domainLocked);
+ assert.equal(implementation.remainingWithoutOperationalRoute,routes.route_summary.domainLocked);
+ assert.equal(implementation.nonclinicalFunctionalRoutes,routes.route_summary.nonclinicalFunctional);
  assert.equal(implementation.clinicallyAccepted,0);
  assert.equal(implementation.clinicallyCertifiedModules,0);
  assert.equal(implementation.clinicalRelease,"DENIED");
  const totals={};
  for(const r of routes.screens)totals[r.implementation_status]=(totals[r.implementation_status]||0)+1;
- assert.deepEqual(totals,{route_registered_domain_adapter_missing:240,api_read_subset_not_clinically_complete:16,nonclinical_functional:5});
+ assert.deepEqual(totals,{route_registered_domain_adapter_missing:156,api_read_subset_not_clinically_complete:16,nonclinical_functional:3,existing_module_source_integrated_unaccepted:70,source_api_workflow_ci_verified_unaccepted:16});
+ // The summary is a claim about the rows: it must equal what the rows actually say.
+ assert.equal(routes.route_summary.domainLocked,totals.route_registered_domain_adapter_missing);
+ assert.equal(routes.route_summary.apiReadSubsets,totals.api_read_subset_not_clinically_complete);
+ assert.equal(routes.route_summary.nonclinicalFunctional,totals.nonclinical_functional);
+ assert.equal(routes.route_summary.existingModuleSourceIntegrated,totals.existing_module_source_integrated_unaccepted);
+ assert.equal(routes.route_summary.sourceApiCiVerified,totals.source_api_workflow_ci_verified_unaccepted);
 });
 test("all 40 modules and shared routing families are covered, with explicit data groups",()=>{
  assert.equal(new Set(canonical.map(s=>s.module)).size,41);
@@ -55,7 +67,8 @@ test("all 21 partial and nonclinical slices are preserved without shadowing",()=
  assert.equal(integrated.size,21);
  for(const s of integrated.values()){
   const r=routes.screens.find(x=>x.screen_id===s.id);
-  assert.equal(r.implementation_status,s.category==="verified-api-read-subset"?"api_read_subset_not_clinically_complete":"nonclinical_functional");
+  const expected=s.category==="verified-api-read-subset"?"api_read_subset_not_clinically_complete":upgradedNonclinicalSlices.has(s.id)?"existing_module_source_integrated_unaccepted":"nonclinical_functional";
+  assert.equal(r.implementation_status,expected,s.id);
  }
  assert.ok(source.includes("if(operational.has(screenId))"));
  assert.ok(source.includes("return <ClinicalReadWorkspace"));

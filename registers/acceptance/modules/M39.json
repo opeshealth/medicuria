@@ -10,6 +10,9 @@
     "M39-S04",
     "M39-S05"
   ],
+  "implementationProgress": [
+    "2026-11-09 CI repair (test only, engineering evidence, no requirement claimed verified): CellEpochProofTest forged-signature case no longer flakes when the signature ends in A."
+  ],
   "coverageComplete": false,
   "coverageReview": null,
   "engineeringAccepted": false,

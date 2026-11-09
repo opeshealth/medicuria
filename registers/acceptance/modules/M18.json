@@ -621,6 +621,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+  "M18-S07 mounted on its canonical route and m18.module.css bare element selectors scoped under .workbench (engineering evidence only, no requirement claimed verified). Issue #71 independent review still required.",
     "2026-11-08 technical source pre-review: PortalApi.java and PortalStore.java exist; V110-V112 portal schema/guards/FORCE RLS and PortalPgIntegrationTest exist on inspected main. CI now targets Node 26 and asserts PortalPgIntegrationTest executed without skips. This is code presence and test-instrumentation evidence only: independent Issue #71 source authorization, browser/mobile E2E, clinical/patient/proxy approval remain pending. No acceptance state changed."
   ]
 }

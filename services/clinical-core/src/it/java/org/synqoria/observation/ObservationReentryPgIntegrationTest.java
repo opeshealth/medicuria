@@ -123,6 +123,9 @@ final class ObservationReentryPgIntegrationTest {
  private static Map<String,String> capture(UUID id,String value,Instant at){
   return Map.of("observationId",id.toString(),"code",CODE,"unit",UNIT,"value",value,"measuredAt",at.toString());
  }
+ /** A long random numeric value, implausible under the synthetic bound: its digits cannot occur by chance in ciphertext or in response ids. */
+ private static final String PHI_MARKER="7"+new java.math.BigInteger(72,new java.security.SecureRandom()).add(java.math.BigInteger.TEN.pow(22));
+ private byte[] sealedPayload(UUID q)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT sealed_payload FROM observation_quarantine WHERE quarantine_id=?")){s.setObject(1,q);try(ResultSet r=s.executeQuery()){assertTrue(r.next());return r.getBytes(1);}}}
  /** Quarantines a value (implausible under the synthetic bound) and returns the quarantine id. */
  private UUID quarantineOne(LongitudinalAuthenticatedGateway gw,String value)throws Exception{
   var n=ctx(nurse,NURSE_CAPS);
@@ -141,7 +144,7 @@ final class ObservationReentryPgIntegrationTest {
  @Test void releasedMeasurementIsRecordedOnceUnderItsOriginalCommandAndStillNeedsIndependentVerification()throws Exception{
   ready();start();try{
    activatePolicy(PolicyKind.PLAUSIBILITY,"0","300");var gw=gateway();
-   UUID q=quarantineOne(gw,"999");assertEquals(0L,observations(),"a quarantined value never reaches the case aggregate");
+   UUID q=quarantineOne(gw,PHI_MARKER);assertEquals(0L,observations(),"a quarantined value never reaches the case aggregate");
    String origCmd=str("SELECT command_id::text FROM observation_quarantine WHERE quarantine_id=?",q);
    // not releasable by re-entry before a second person released it
    assertEquals(409,call("POST",path(q,"reenter"),tok("NURSE2"),reenterBody()).statusCode(),"still QUARANTINED");
@@ -150,7 +153,7 @@ final class ObservationReentryPgIntegrationTest {
    // the quarantiner cannot release their own item; a different reviewer can
    release(q);
    var listed=call("GET","/api/v1/clinical/observation-quarantine?state=released",tok("NURSE2"),null);
-   assertEquals(200,listed.statusCode(),listed.body());assertTrue(listed.body().contains(q.toString())&&!listed.body().contains("999"),"released item listed, payload never returned");
+   assertEquals(200,listed.statusCode(),listed.body());assertTrue(listed.body().contains(q.toString())&&!listed.body().contains(PHI_MARKER),"released item listed, payload never returned");
    assertFalse(call("GET","/api/v1/clinical/observation-quarantine",tok("NURSE2"),null).body().contains(q.toString()),"no longer in the open queue");
    // negatives before the real call
    assertEquals(401,call("POST",path(q,"reenter"),null,reenterBody()).statusCode());
@@ -182,9 +185,9 @@ final class ObservationReentryPgIntegrationTest {
    // the recorded observation is an ordinary unverified capture authored by the re-entering person; they cannot verify it
    var n2=ctx(nurse2,NURSE_CAPS);Instant now=Instant.now();
    var row=gw.observationPage(n2,proof(n2,patient,now),scope,CODE,null,10,now).rows().get(0);
-   assertEquals("CAPTURED",row.status().name());assertEquals("999",row.value());
-   String sealedAtRest=str("SELECT encode(sealed_payload,'escape') FROM observation_quarantine WHERE quarantine_id=?",q);
-   assertFalse(sealedAtRest.contains("999"),"quarantined value is never stored in clear");
+   assertEquals("CAPTURED",row.status().name());assertEquals(PHI_MARKER,row.value());
+   byte[] sealedAtRest=sealedPayload(q);assertTrue(sealedAtRest.length>PHI_MARKER.length(),"a sealed payload was stored");
+   assertFalse(new String(sealedAtRest,java.nio.charset.StandardCharsets.ISO_8859_1).contains(PHI_MARKER),"quarantined value is never stored in clear");
    assertEquals(origCmd,str("SELECT command_id::text FROM observation_quarantine WHERE quarantine_id=?",q));
    // even the owner role cannot rewrite or re-open a consumed row
    try(Connection c=admin()){
