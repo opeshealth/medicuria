@@ -505,6 +505,10 @@
     {
       "date": "2026-11-09",
       "note": "Default port changed from 8096 to 8132 (clash with clinical-content-core; deploy/synthetic stack). No behaviour change. Status unchanged: unverified."
+    },
+    {
+      "date": "2026-11-09",
+      "note": "M32HttpConsentEvidencePort added: calls authorization/evaluate with a deployment-supplied policy file; unconfigured refuses. Status unchanged: unverified."
     }
   ]
 }

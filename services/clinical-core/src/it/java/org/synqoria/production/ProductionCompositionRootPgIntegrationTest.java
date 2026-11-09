@@ -262,6 +262,40 @@ final class ProductionCompositionRootPgIntegrationTest {
   }finally{server.stop(0);}
  }
 
+ private static String disclosure(UUID actor,UUID tenant,UUID fac,UUID patient,String resource){
+  return "{\"actorId\":\""+actor+"\",\"tenantId\":\""+tenant+"\",\"facilityId\":\""+fac+"\",\"patientId\":\""+patient+"\",\"resource\":\""+resource+"\",\"purpose\":\"TREATMENT\"}";
+ }
+ @Test void staffCellReadsBindToTheVerifiedActorAndDisclosuresFollowM32()throws Exception{
+  Assumptions.assumeTrue(on());
+  int port=freePort();var server=boot(config(port));
+  try{
+   var session=call(port,"GET","/api/v1/security/session",tok(clin),null);
+   assertEquals(200,session.statusCode());assertTrue(session.body().contains(clin.toString())&&session.body().contains("patient:read"),session.body());
+   assertEquals(401,call(port,"GET","/api/v1/security/session","not-a-token-value",null).statusCode());
+   var context=call(port,"GET","/api/v1/facility/context",tok(clin),null);
+   assertEquals(200,context.statusCode());assertTrue(context.body().contains(fac.toString()),context.body());
+   var read=call(port,"GET","/api/v1/patients/"+patient,tok(clin),null);
+   assertEquals(200,read.statusCode());assertTrue(read.body().contains("\"identityStatus\":\"provisional\""),read.body());
+   assertEquals(404,call(port,"GET","/api/v1/patients/"+UUID.randomUUID(),tok(clin),null).statusCode(),"unknown patient");
+   String path="/api/v1/security/patient-disclosure";
+   var allow=call(port,"POST",path,tok(clin),disclosure(clin,tenant,fac,patient,"patient.demographics"));
+   assertEquals(200,allow.statusCode(),allow.body());assertTrue(allow.body().contains("\"decision\":\"ALLOW\""));
+   assertEquals(404,call(port,"POST",path,tok(clin),disclosure(clin,tenant,fac,otherPatient,"patient.demographics")).statusCode(),"no M32 consent for this patient");
+   assertEquals(404,call(port,"POST",path,tok(clin),disclosure(noCare,tenant,fac,patient,"patient.demographics")).statusCode(),"body actor must equal the verified actor");
+   assertEquals(404,call(port,"POST",path,tok(clin),disclosure(clin,UUID.randomUUID(),fac,patient,"patient.demographics")).statusCode(),"tenant cannot be asserted");
+   assertEquals(400,call(port,"POST",path,tok(clin),disclosure(clin,tenant,fac,patient,"billing.records")).statusCode(),"unknown resource");
+   assertEquals(400,call(port,"POST",path,tok(clin),"{}").statusCode());
+   assertEquals(401,call(port,"POST",path,"not-a-token-value",disclosure(clin,tenant,fac,patient,"patient.demographics")).statusCode());
+  }finally{server.stop(0);}
+  var e=config(freePort());e.remove("SYNQORIA_M32_PROVIDER");
+  int unconfigured=Integer.parseInt(e.get("SYNQORIA_CLINICAL_PORT"));
+  var bare=boot(e);
+  try{
+   assertEquals(404,call(unconfigured,"POST","/api/v1/security/patient-disclosure",tok(clin),disclosure(clin,tenant,fac,patient,"patient.demographics")).statusCode(),"refused when M32 is not configured");
+   assertEquals(200,call(unconfigured,"GET","/api/v1/facility/context",tok(clin),null).statusCode());
+  }finally{bare.stop(0);}
+ }
+
  @Test void unconfiguredConsentRefusesPatientRoutesButTheProcessServes()throws Exception{
   Assumptions.assumeTrue(on());
   var e=config(freePort());e.remove("SYNQORIA_M32_PROVIDER");e.remove("SYNQORIA_CARE_SCOPE_PROVIDER");
@@ -305,6 +339,11 @@ final class ProductionCompositionRootPgIntegrationTest {
   UUID u=UUID.randomUUID();
   Map<String,String> samples=new LinkedHashMap<>();
   samples.put("/health/ready","health");
+  samples.put("/api/v1/security/session","staff-cell");
+  samples.put("/api/v1/facility/context","staff-cell");
+  samples.put("/api/v1/patients/"+u,"staff-cell");
+  samples.put("/api/v1/security/patient-disclosure","staff-cell");
+  samples.put("/api/v1/security/encounter-disclosure","staff-cell");
   samples.put("/api/v1/clinical/adt/census","adt");
   samples.put("/api/v1/clinical/patients/"+u+"/allergies","allergies");
   samples.put("/api/v1/clinical/allergies/"+u,"allergies");
