@@ -51,3 +51,5 @@ TriageArrivalGatePgIntegrationTest
 TriageEvidenceGatePgIntegrationTest
 TriagePgIntegrationTest
 TriageSyntheticFlowPgIntegrationTest
+MedicationPgIntegrationTest
+MedicationHttpPgIntegrationTest
