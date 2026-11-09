@@ -1,6 +1,11 @@
 # SYNTHETIC e2e overlay: adds a TLS edge, sign-in configuration for the web tier and browser ports. Use with deploy/synthetic/e2e/up-e2e.sh.
 # Values here are throw-away and synthetic; no real identity, secret or clinical value appears in this file.
 services:
+  # The issuer registers the redirect URI at this port, so a stack on a non-default port needs it here too.
+  secrets-init:
+    environment:
+      SYNQORIA_SYNTHETIC_WEB_PORT: ${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+
   clinical-core:
     networks:
       backend:

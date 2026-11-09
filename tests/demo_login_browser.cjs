@@ -23,8 +23,7 @@ const HOME = { doctor: "/workforce/clinical/M05-S01", nurse: "/workforce/clinica
 
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/synqoria/personas.txt"], { encoding: "utf8" });
 const subs = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[2]]; }));
-const labels = Object.fromEntries(personaFile.trim().split("
-").map(l => { const f = l.split("|"); return [f[0], f[1]]; }));
+const labels = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[1]]; }));
 const claims = jwt => JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString("utf8"));
 
 let failed = 0;
