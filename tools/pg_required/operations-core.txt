@@ -4,7 +4,11 @@ M14SurgeryPgTest
 M31ControlsPgTest
 MaintenancePgIntegrationTest
 MortuaryApiPgTest
+MortuaryConcurrencyPgTest
+MortuaryRecordAndReportPgTest
+MortuaryReleaseGatePgTest
 MortuaryStorePgIntegrationTest
+MortuarySyntheticSeedPgTest
 NotificationDeliveryPgTest
 OperationsAuthorityPgIntegrationTest
 OperationsBusinessPgIntegrationTest
@@ -14,10 +18,12 @@ OperationsM29PublicationPgTest
 OperationsM29SupersessionPgTest
 OperationsStorePgIntegrationTest
 ProcurementExtPgTest
+ProcurementGovernancePgTest
 ProcurementPgTest
 ProcurementSodDbPgTest
 StockControlPgTest
 TransportExceptionPgTest
 TransportHandoverPgTest
+TransportLifecyclePgTest
 TransportPgTest
 TransportTrackingPgTest

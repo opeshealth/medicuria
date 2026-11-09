@@ -4,8 +4,12 @@ import data from "./m22-stock-classes.json";
 export const STOCK_CLASSES: ReadonlyArray<{id:string;en:string;fr:string}> = data.classes;
 const CODES: Record<string,{en:string;fr:string}> = data.refusalCodes;
 
-/** Returns "EN / FR" for a known M22 refusal code, otherwise null so callers keep their generic handling. */
-export function m22RefusalMessage(code: string): string | null {
+/**
+ * Returns the localized message for a known M22 refusal code (EN or FR when `lang` is given), or "EN / FR" without `lang`;
+ * null for an unknown code so callers keep their generic handling.
+ */
+export function m22RefusalMessage(code: string, lang?: "en" | "fr"): string | null {
  const m = Object.prototype.hasOwnProperty.call(CODES, code) ? CODES[code] : null;
- return m ? m.en + " / " + m.fr : null;
+ if (!m) return null;
+ return lang ? m[lang] : m.en + " / " + m.fr;
 }

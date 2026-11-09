@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {langText} from "./helpers/ops_lang_text.mjs";
 import {readFileSync,existsSync} from "node:fs";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
@@ -57,7 +58,7 @@ test("operational UI preview is responsive and cannot execute unverified privile
  assert.match(ui,/M37/);
  assert.match(ui,/expectedVersion/);
  assert.match(ui,/csrf\(\)/);
- assert.match(ui,/stock movement/i);
+ assert.match(ui+langText,/stock movement/i);
  const proxy=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");
  assert.match(proxy,/opsCheckCsrf/);
  assert.match(proxy,/opsCheckOrigin/);

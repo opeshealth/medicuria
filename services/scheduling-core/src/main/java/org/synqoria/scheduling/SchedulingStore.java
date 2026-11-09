@@ -38,6 +38,8 @@ public class SchedulingStore {
  public record Block(long expectedVersion,String reasonCode){}
  public record Move(long expectedVersion,UUID slotId){}
  public record Version(long expectedVersion){}
+ /** Cancel / no-show request: the coded reason is optional and, when given, retained (V010). */
+ public record Closure(long expectedVersion,String reasonCode){}
  private final JdbcTemplate jdbc;
  private final JsonMapper json;
  private final Clock clock;
@@ -222,6 +224,31 @@ public class SchedulingStore {
   });
  }
 
+ /**
+  * Single-appointment read (additive, read-only, no row lock). Out-of-scope and unknown ids are indistinguishable (not_found), so it is not an existence oracle.
+  * Patient linkage is returned only to holders of m02:read_patient. Carries no clinical data; whether the appointment is still usable is the caller's decision from status.
+  */
+ public Map<String,Object> appointment(Actor a,UUID id){
+  a.require("m02:read");
+  return scoped(a,()->{
+   var rows=jdbc.queryForList("SELECT p.id,p.status,p.version,p.patient_ref,p.slot_id,s.starts_at,s.ends_at,r.id AS resource_id,r.resource_code,r.resource_type "+
+    "FROM synqoria_schedule.appointments p JOIN synqoria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
+    "JOIN synqoria_schedule.resources r ON r.cell_id=s.cell_id AND r.facility_id=s.facility_id AND r.id=s.resource_id "+
+    "WHERE p.cell_id=? AND p.facility_id=? AND p.id=?",a.cell(),a.facility(),id);
+   if(rows.isEmpty())throw new Denied("not_found");
+   var m=rows.get(0);
+   Map<String,Object> out=new LinkedHashMap<>();
+   out.put("appointmentId",str(m.get("id")));out.put("status",str(m.get("status")));out.put("version",((Number)m.get("version")).longValue());
+   if(a.grants().contains("m02:read_patient"))out.put("patientRef",str(m.get("patient_ref")));
+   out.put("slotId",str(m.get("slot_id")));
+   out.put("startsAt",((Timestamp)m.get("starts_at")).toInstant().toString());out.put("endsAt",((Timestamp)m.get("ends_at")).toInstant().toString());
+   out.put("resourceId",str(m.get("resource_id")));out.put("resourceCode",str(m.get("resource_code")));out.put("resourceType",str(m.get("resource_type")));
+   var closed=jdbc.queryForList("SELECT reason_code FROM synqoria_schedule.appointment_closure_reasons WHERE cell_id=? AND facility_id=? AND appointment_id=?",a.cell(),a.facility(),id);
+   if(!closed.isEmpty())out.put("closureReasonCode",str(closed.get(0).get("reason_code")));
+   return out;
+  });
+ }
+
  public record LinkRequest(UUID encounterRef,UUID referralRef){}
  /** Open, future, unbooked slots of one ACTIVE resource inside a bounded window, earliest first. */
  public Map<String,Object> availability(Actor a,UUID resourceId,Instant from,Instant to,int limit){
@@ -281,7 +308,7 @@ public class SchedulingStore {
   if(req==null)throw new Denied("invalid_resource");
   return command(a,key,"RESOURCE",req,()->{
    String type=code(req.resourceType()),resource=code(req.resourceCode());
-   if(!Set.of("CLINIC","ROOM","PROVIDER","EQUIPMENT").contains(type))throw new Denied("invalid_resource");
+   if(!Set.of("CLINIC","ROOM","PROVIDER","EQUIPMENT","IMAGING").contains(type))throw new Denied("invalid_resource");
    UUID uuid=UUID.randomUUID();
    String qualification=req.requiredQualification();
    if(qualification!=null&&!qualification.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Denied("invalid_resource");
@@ -350,7 +377,21 @@ public class SchedulingStore {
   };
   a.require(permission);
   if(request==null)throw new Denied("invalid_version");
-  return command(a,key,"APPOINTMENT_"+action,List.of(id,request),()->{
+  return appointmentAction(a,key,id,action,new Closure(request.expectedVersion(),null));
+ }
+ public Reply appointmentAction(Actor a,UUID key,UUID id,String action,Closure request){
+  String permission=switch(action){
+   case "confirm"->"m02:confirm";case "arrive"->"m02:arrive";
+   case "fulfil"->"m02:fulfil";case "cancel"->"m02:cancel";
+   case "no-show"->"m02:no_show";default->throw new Denied("invalid_action");
+  };
+  a.require(permission);
+  if(request==null)throw new Denied("invalid_version");
+  if(request.reasonCode()!=null){
+   code(request.reasonCode());
+   if(!Set.of("cancel","no-show").contains(action))throw new Denied("invalid_code");
+  }
+  return command(a,key,"APPOINTMENT_"+action,List.of(id,request.reasonCode()==null?(Object)new Version(request.expectedVersion()):request),()->{
    var row=row(a,"appointments",id);v(row,request.expectedVersion());
    String previous=str(row.get("status")),next=switch(action){
     case "confirm"->"CONFIRMED";case "arrive"->"ARRIVED";case "fulfil"->"FULFILLED";
@@ -365,6 +406,9 @@ public class SchedulingStore {
    jdbc.update("UPDATE synqoria_schedule.appointments SET status=?,version=version+1,"+
     "last_actor=?,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",
     next,a.id(),a.cell(),a.facility(),id);
+   if(request.reasonCode()!=null)
+    jdbc.update("INSERT INTO synqoria_schedule.appointment_closure_reasons(cell_id,facility_id,appointment_id,status,reason_code,recorded_by) VALUES(?,?,?,?,?,?)",
+     a.cell(),a.facility(),id,next,request.reasonCode(),a.id());
    if(Set.of("CANCELLED","NO_SHOW","FULFILLED").contains(next))
     jdbc.update("UPDATE synqoria_schedule.appointment_extra_slots SET released_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND appointment_id=? AND released_at IS NULL",
      a.cell(),a.facility(),id);
