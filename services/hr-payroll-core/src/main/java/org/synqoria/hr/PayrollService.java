@@ -211,7 +211,7 @@ public class PayrollService {
   return db.command(a,cmd,"RUN_SUBMIT|"+id,t,()->{
    Map<String,Object> run=lockRun(id,t.expectedVersion());
    if(!"CALCULATED".equals(run.get("status")))throw new Violation("invalid_transition");
-   db.jdbc.update("UPDATE synqoria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",id);
+   db.jdbc.update("UPDATE synqoria_hr.payroll_runs SET status='SUBMITTED',submitted_at=clock_timestamp(),submitted_by=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
    db.audit(a,cmd,"PAYROLLRUN",id,"SUBMIT","CALCULATED","SUBMITTED",t.expectedVersion()+1,m());
    return new Reply(200,runView(id,false));
   });
@@ -229,7 +229,7 @@ public class PayrollService {
   return db.command(a,cmd,"RUN_DECIDE|"+id,d,()->{
    Map<String,Object> run=lockRun(id,d.expectedVersion());
    if(!"SUBMITTED".equals(run.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(run.get("preparedBy")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(run.get("preparedBy"))||a.id().equals(run.get("submittedBy")))throw new Violation("approver_must_be_independent");
    if(!d.approve()){
     if(d.note()==null||d.note().isBlank()||d.note().length()>300)throw new Violation("reason_required");
     db.jdbc.update("UPDATE synqoria_hr.payroll_runs SET status='REJECTED',decision_note=?,approved_by=?,approved_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",d.note().strip(),a.id(),id);
@@ -253,7 +253,7 @@ public class PayrollService {
    if(a.id().equals(run.get("preparedBy")))throw new Violation("approver_must_be_independent");
    if(!db.rows("SELECT 1 FROM synqoria_hr.payment_instructions WHERE run_id=? AND status IN ('CONFIRMED','MISMATCH')",id).isEmpty())throw new Violation("reversal_requires_correction");
    db.jdbc.update("UPDATE synqoria_hr.payment_instructions SET status='CANCELLED',version=version+1 WHERE run_id=? AND status='INSTRUCTED'",id);
-   db.jdbc.update("UPDATE synqoria_hr.payroll_runs SET status='REVERSED',decision_note=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",r.reason().strip(),id);
+   db.jdbc.update("UPDATE synqoria_hr.payroll_runs SET status='REVERSED',decision_note=?,reversed_by=?,reversed_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",r.reason().strip(),a.id(),id);
    db.jdbc.update("UPDATE synqoria_hr.pay_periods SET status='OPEN',version=version+1 WHERE id=?",run.get("periodId"));
    db.audit(a,cmd,"PAYROLLRUN",id,"REVERSE","APPROVED","REVERSED",r.expectedVersion()+1,m("reason",r.reason().strip()));
    return new Reply(200,runView(id,false));
@@ -282,10 +282,45 @@ public class PayrollService {
   return db.scoped(a,()->{
    Map<String,Object> r=runView(id,true);
    r.put("adjustments",db.rows("SELECT id,staff_id,kind,amount,reason,status,requested_by,approved_by,version FROM synqoria_hr.pay_adjustments WHERE period_id=? ORDER BY created_at",r.get("periodId")));
+   r.put("variance",variance(r));
    r.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM synqoria_hr.audit_events WHERE aggregate_type='PAYROLLRUN' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    return r;
   });
  }
+ /** Hard cap on the per-employee variance list so a very large run cannot produce an unbounded response. */
+ static final int VARIANCE_LINE_LIMIT=500;
+ /**
+  * M24-S06 "variances": factual deltas between this run and the most recent EARLIER approved or reconciled run for the same employer and country.
+  * Pure arithmetic on stored lines - no threshold, tolerance or "acceptable variance" is encoded (that would be a policy decision); the approver judges.
+  * Employees hidden from the caller by row-level security (confidential staff) appear with no staff number.
+  */
+ Map<String,Object> variance(Map<String,Object> run){
+  Map<String,Object> period=db.one("SELECT employer_code,country_code,period_start FROM synqoria_hr.pay_periods WHERE id=?",run.get("periodId"));
+  List<Map<String,Object>> prev=db.rows("SELECT r.id,r.period_id,p.period_start,p.period_end,r.run_no,r.status,r.currency,r.staff_count,r.total_gross,r.total_net FROM synqoria_hr.payroll_runs r "+
+   "JOIN synqoria_hr.pay_periods p ON p.id=r.period_id WHERE p.employer_code=? AND p.country_code=? AND p.period_start<? AND r.status IN ('APPROVED','RECONCILED') "+
+   "ORDER BY p.period_start DESC,r.run_no DESC LIMIT 1",period.get("employerCode"),period.get("countryCode"),Date.valueOf((String)period.get("periodStart")));
+  if(prev.isEmpty())return m("basis","NO_EARLIER_APPROVED_RUN","previousRunId",null);
+  Map<String,Object> p=prev.getFirst();
+  boolean sameCurrency=((String)p.get("currency")).trim().equals(((String)run.get("currency")).trim());
+  Map<String,Object> out=m("basis","EARLIER_APPROVED_RUN","previousRunId",p.get("id").toString(),"previousPeriodStart",p.get("periodStart"),"previousPeriodEnd",p.get("periodEnd"),
+   "previousRunStatus",p.get("status"),"currencyChanged",!sameCurrency,
+   "staffCountDelta",((Number)run.get("staffCount")).intValue()-((Number)p.get("staffCount")).intValue());
+  if(!sameCurrency){out.put("lines",List.of());out.put("truncated",false);return out;}   // amounts in different currencies are never subtracted
+  out.put("totalGrossDelta",((BigDecimal)run.get("totalGross")).subtract((BigDecimal)p.get("totalGross")));
+  out.put("totalNetDelta",((BigDecimal)run.get("totalNet")).subtract((BigDecimal)p.get("totalNet")));
+  List<Map<String,Object>> lines=db.rows("SELECT coalesce(c.staff_id,q.staff_id) AS staff_id,s.staff_number,"+
+   "CASE WHEN q.staff_id IS NULL THEN 'NEW' WHEN c.staff_id IS NULL THEN 'DROPPED' ELSE 'CHANGED' END AS kind,"+
+   "c.gross,c.net,q.gross AS previous_gross,q.net AS previous_net,coalesce(c.net,0)-coalesce(q.net,0) AS net_delta "+
+   "FROM (SELECT staff_id,gross,net FROM synqoria_hr.payroll_lines WHERE run_id=?) c FULL JOIN (SELECT staff_id,gross,net FROM synqoria_hr.payroll_lines WHERE run_id=?) q ON q.staff_id=c.staff_id "+
+   "LEFT JOIN synqoria_hr.staff s ON s.id=coalesce(c.staff_id,q.staff_id) "+
+   "WHERE q.staff_id IS NULL OR c.staff_id IS NULL OR c.net<>q.net OR c.gross<>q.gross ORDER BY s.staff_number NULLS LAST,coalesce(c.staff_id,q.staff_id) LIMIT ?",
+   run.get("id"),p.get("id"),VARIANCE_LINE_LIMIT+1);
+  boolean truncated=lines.size()>VARIANCE_LINE_LIMIT;
+  out.put("lines",truncated?lines.subList(0,VARIANCE_LINE_LIMIT):lines);
+  out.put("truncated",truncated);
+  return out;
+ }
+
  /** CSV export with spreadsheet formula-injection defence: cells starting with = + - @ tab or CR are prefixed with an apostrophe. */
  static String csvCell(String v){
   String s=v==null?"":v;

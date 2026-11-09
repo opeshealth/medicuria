@@ -64,7 +64,7 @@ jobs:
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_clinical_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_outbox_dispatcher LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           docker exec synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE synqoria_lookup_indexer LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V[0-9]*.sql services/clinical-core/db/runtime-authority/R[0-9]*.sql; do
             docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Longitudinal integration tests against the real database
@@ -80,8 +80,31 @@ jobs:
           SYNQORIA_CC_TEST_INDEXER_USER: synqoria_lookup_indexer
           SYNQORIA_CC_TEST_INDEXER_PASSWORD: cc-ci-only
         run: mvn -B -ntp test
+      - name: Production build must NOT contain the synthetic test composition root (Issue 338)
+        working-directory: services/clinical-core
+        run: |
+          set -euo pipefail
+          test -d target/classes/org/synqoria
+          if [ -e target/classes/org/synqoria/testdeployment ]; then echo 'FAIL: org.synqoria.testdeployment is in the default build'; exit 1; fi
+          echo 'ok: default build has no org.synqoria.testdeployment classes'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/clinical-core.txt --allow tools/pg_skip_allowlist.txt
+      - name: Synthetic-data TEST-ONLY composition root (profile synthetic-test-deployment, database name contains 'synthetic_test', restricted role)
+        working-directory: services/clinical-core
+        env:
+          SYNQORIA_CC_PG_TEST: '1'
+          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_synthetic_test
+          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
+          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_synthetic_test
+          SYNQORIA_CC_TEST_ADMIN_USER: postgres
+          SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+        run: |
+          set -euo pipefail
+          docker exec synqoria-lg-pg psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE cc_synthetic_test TEMPLATE cc_ci"
+          mvn -B -ntp -Psynthetic-test-deployment test -Dtest='org.synqoria.testdeployment.*Test'
+      - name: Synthetic lane tests must really run (skip == FAIL)
+        run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/clinical-core-synthetic.txt
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true

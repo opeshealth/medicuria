@@ -76,4 +76,9 @@ public final class StockControlApi {
  public List<Map<String,Object>> returnsReview(@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
   return service.returnsNeedingReview(admission.requireAuthoritativeGrant(jwt),limit);
  }
+
+ @GetMapping("/reports/classification-review")
+ public List<Map<String,Object>> classificationReview(@RequestParam(defaultValue="100")int limit,@AuthenticationPrincipal Jwt jwt){
+  return service.classificationReview(admission.requireAuthoritativeGrant(jwt),limit);
+ }
 }

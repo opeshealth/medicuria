@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-08T11:06:45+00:00",
-  "mainShaInspected": "23416b85b4f88e787e8634ddd3e515d82666b58c",
+  "generatedAtUtc": "2026-11-09T00:39:38+00:00",
+  "mainShaInspected": "d968e30031fcde2c0770a63a009fcd79ac31aefe",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -16,12 +16,12 @@
   },
   "summary": {
     "moduleEntries": 40,
-    "modulesWithPathSignals": 26,
-    "modulesWithoutPathSignals": 14,
+    "modulesWithPathSignals": 30,
+    "modulesWithoutPathSignals": 10,
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 14
+    "openPrs": 16
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 282,
       "title": "M17: Specialty clinical packages - episode service, maker-checker config, S01-S04 screens",
-      "head": "5bff58ec273e1292ffe7ea6f259704b00025f083",
+      "head": "f346f412c61129f0161df3eed1c6328b9fc81900",
       "branch": "work/claude3-m17-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -237,7 +237,7 @@
     {
       "number": 284,
       "title": "M15: blood bank and transfusion build (V090)",
-      "head": "cc91e81a7b08beb9b4dc48c3795edd95f45eed60",
+      "head": "349f17055858e34a5c7bc551eb43c6c43e2186c8",
       "branch": "work/claude3-m15-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -245,7 +245,7 @@
     {
       "number": 286,
       "title": "M36: device, analyzer and bedside gateway integration (V140, Issue #71 gated)",
-      "head": "55b9abde79c8b7077808c14207ef29982ec5e7ab",
+      "head": "40e16b502f5a90d1838c1cd0efe4fbc2a9f3c662",
       "branch": "work/claude3-m36-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -253,7 +253,7 @@
     {
       "number": 287,
       "title": "M20 Insurance, payer authorization and claims: gated build (DO NOT MERGE before Issue #71 review)",
-      "head": "20d19a0939501eaf6131ad1904681124af19fa22",
+      "head": "ea4221c3f5bb1b88089ce77f3ab77f0897a82fe8",
       "branch": "work/claude3-m20-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -261,7 +261,7 @@
     {
       "number": 288,
       "title": "M14: surgery, theatre, anaesthesia and recovery (S01-S06) - built at product owner direction, Issue #71 review pending",
-      "head": "a4af4b46975e71e0f2c81800a1bfa0a055d3fc2e",
+      "head": "f133c1743a87b9fb2914af2fe8bf9e6f4c1b3bf7",
       "branch": "work/claude3-m14-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -269,7 +269,7 @@
     {
       "number": 290,
       "title": "M19: charges, invoices, cashier and payment reconciliation (built at product owner's direction; Issue #71 review pending)",
-      "head": "d7ac6bcc3b5b2f4ed3d14b7874accd821843e934",
+      "head": "4bec92295dcffb28060f9267d49017310210ce5d",
       "branch": "work/claude3-m19-build-2026-11-08",
       "base": "main",
       "draft": false
@@ -285,23 +285,15 @@
     {
       "number": 293,
       "title": "Accept m14/m15/m36 grants; apply all operations-core migrations in CI (Refs #175)",
-      "head": "561a6456640c6131a613c6029b6ae515b3982244",
+      "head": "d3a8c7ef025655c5e4603dbcf2cd7b38ccf3050c",
       "branch": "work/claude3-shared-conflicts-2026-11-08",
       "base": "main",
       "draft": false
     },
     {
-      "number": 300,
-      "title": "M33: break-glass audit reader + S07 audit panel (stacked on #281)",
-      "head": "0554dc75251c79a58c7d01f25b5ff66d17a2d184",
-      "branch": "work/claude3-m33-audit-reader-2026-11-08",
-      "base": "work/claude3-m33-screens-build-2026-11-08",
-      "draft": false
-    },
-    {
       "number": 302,
       "title": "M18: patient portal screens S01-S06, S08, S09 (fail-closed seams)",
-      "head": "a8b431115484ee9e4689853233f68702f17e06ef",
+      "head": "0bf1d6e98245f9774fcb826c664d672f3ba88760",
       "branch": "work/claude3-m18-patient-screens-2026-11-08",
       "base": "main",
       "draft": false
@@ -309,7 +301,7 @@
     {
       "number": 309,
       "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
-      "head": "a3c6e5c5c77d32147e3b088f369be91d833c76f2",
+      "head": "bc70a3cfd3f7383b89c72a9f96a931f150ac728a",
       "branch": "work/claude3-m19-print-relay-2026-11-08",
       "base": "work/claude3-m19-build-2026-11-08",
       "draft": false
@@ -317,7 +309,7 @@
     {
       "number": 310,
       "title": "M38: native adapters (secure-store, AsyncStorage, AES-GCM) behind mobile seams",
-      "head": "bcbd8435bffc4f25126de41a9f5983281494c6ac",
+      "head": "df54d61f60ac969d1c505bd374dc44e363267aa6",
       "branch": "work/claude3-m38-native-adapters-2026-11-08",
       "base": "main",
       "draft": false
@@ -325,7 +317,7 @@
     {
       "number": 316,
       "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
-      "head": "16426efc75e522092f450b7cebb56924d77648ab",
+      "head": "f3ef19b74e1526027f4299b57b77eb96a90734de",
       "branch": "work/claude3-m20-m19-adapter-2026-11-08",
       "base": "work/claude3-m20-build-2026-11-08",
       "draft": false
@@ -333,22 +325,48 @@
     {
       "number": 317,
       "title": "M18: /portal/patient page (fail-closed) and DOC-M18 read-only renderers (stacked on #302)",
-      "head": "87a85b9fa1653c069f5ba38113b602c36e4bef98",
+      "head": "a80da33f52c1c606c6c6ab6f9c6a721c9b0b36b5",
       "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
       "base": "work/claude3-m18-patient-screens-2026-11-08",
       "draft": false
+    },
+    {
+      "number": 328,
+      "title": "M19: remaining DOC-M19 printables and digest integrity (stacked on #309)",
+      "head": "a6d2b5b4e66dfb038765922d4bee755e57b3c225",
+      "branch": "work/claude3-m19-printables-2-2026-11-08",
+      "base": "work/claude3-m19-print-relay-2026-11-08",
+      "draft": false
+    },
+    {
+      "number": 329,
+      "title": "ci(supply-chain): pin all GitHub Actions to commit SHAs + Dependabot + pin gate",
+      "head": "96d4cdac621f8c3cdd835fb0bbe6133202823879",
+      "branch": "supply-actions-pin",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 339,
+      "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M11 laboratory, specimens and result verification (dark)",
+      "head": "c9addc44164a929b6be8fe5bd209f8e604813054",
+      "branch": "gated/m11-lab",
+      "base": "main",
+      "draft": true
     }
   ],
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 5,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
+        "services/clinical-core/db/migration/V053__platform_safety_state_m01_hook.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql"
+        "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql",
+        "services/clinical-core/db/runtime-authority/R053__platform_safety_state_m01_hook_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -358,7 +376,7 @@
     },
     {
       "id": "M02",
-      "codeSignals": 8,
+      "codeSignals": 10,
       "exampleSourcePaths": [
         "services/scheduling-core/db/migration/V001__m02_resource_appointments.sql",
         "services/scheduling-core/db/migration/V002__m02_rescheduling_transition.sql",
@@ -367,7 +385,9 @@
         "services/scheduling-core/db/migration/V005__m02_facility_timezone_recurrence_multiresource.sql",
         "services/scheduling-core/db/migration/V006__m02_roster_read_model.sql",
         "services/scheduling-core/db/migration/V007__m02_outbox_dispatch_state.sql",
-        "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql"
+        "services/scheduling-core/db/migration/V008__m02_waitlist_priority_expiry_slot_block.sql",
+        "services/scheduling-core/db/migration/V009__m02_imaging_resource_kind.sql",
+        "services/scheduling-core/db/migration/V010__m02_closure_reasons.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -432,10 +452,12 @@
     },
     {
       "id": "M06",
-      "codeSignals": 2,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V050__m06_observation_policy_quarantine.sql",
-        "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql"
+        "services/clinical-core/db/migration/V054__m06_quarantine_reentry.sql",
+        "services/clinical-core/db/runtime-authority/R050__m06_observation_policy_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R054__m06_quarantine_reentry_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -445,9 +467,12 @@
     },
     {
       "id": "M07",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 2,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V052__m07_allergy_intolerance_reconciliation.sql",
+        "services/clinical-core/db/runtime-authority/R052__m07_allergy_intolerance_reconciliation_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -475,9 +500,20 @@
     },
     {
       "id": "M10",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
+        "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
+        "services/clinical-core/db/migration/V082__m10_nursing_tasks.sql",
+        "services/clinical-core/db/migration/V083__m10_nursing_handovers.sql",
+        "services/clinical-core/db/migration/V084__m10_nursing_audit_chain.sql",
+        "services/clinical-core/db/runtime-authority/R080__m10_nursing_task_policy_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R081__m10_nursing_care_plans_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R082__m10_nursing_tasks_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R083__m10_nursing_handovers_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R084__m10_nursing_audit_chain_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -495,9 +531,20 @@
     },
     {
       "id": "M12",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 10,
+      "exampleSourcePaths": [
+        "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
+        "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
+        "services/clinical-core/db/migration/V102__m12_imaging_booking_acquisition.sql",
+        "services/clinical-core/db/migration/V103__m12_imaging_reports.sql",
+        "services/clinical-core/db/migration/V104__m12_imaging_event_ledger.sql",
+        "services/clinical-core/db/runtime-authority/R100__m12_imaging_configuration_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R101__m12_imaging_requests_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R102__m12_imaging_booking_acquisition_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R103__m12_imaging_reports_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R104__m12_imaging_events_runtime_scope.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
@@ -597,11 +644,13 @@
     },
     {
       "id": "M21",
-      "codeSignals": 3,
+      "codeSignals": 5,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V020__m21_procurement_three_way_match_budget.sql",
         "services/operations-core/db/migration/V021__m21_quotations_conflicts_returns_supplier_documents.sql",
-        "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql"
+        "services/operations-core/db/migration/V022__m21_segregation_of_duties_db_backstop.sql",
+        "services/operations-core/db/migration/V023__m21_procurement_policy_minimum_quotations.sql",
+        "services/operations-core/db/migration/V024__m21_supplier_contracts.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -650,9 +699,11 @@
     },
     {
       "id": "M24",
-      "codeSignals": 1,
+      "codeSignals": 3,
       "exampleSourcePaths": [
-        "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql"
+        "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
+        "services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql",
+        "services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -693,9 +744,14 @@
     },
     {
       "id": "M27",
-      "codeSignals": 0,
-      "exampleSourcePaths": [],
-      "sourceEvidence": "not_located_by_path_heuristic",
+      "codeSignals": 4,
+      "exampleSourcePaths": [
+        "services/operations-core/synthetic-data/m27/m27_synthetic_case_proof.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_incoming_proofs.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_legal_hold.sql",
+        "services/operations-core/synthetic-data/m27/m27_synthetic_roster.sql"
+      ],
+      "sourceEvidence": "located",
       "implementation": "evidence_review_required",
       "productionIntegrated": "not_verified",
       "clinicalAccepted": false,
