@@ -34,7 +34,7 @@ final class EmergencyIntakePgIntegrationTest {
 
  private final UUID cell=UUID.randomUUID(),tenantA=UUID.randomUUID(),tenantB=UUID.randomUUID(),facA1=UUID.randomUUID(),facA2=UUID.randomUUID();
  private final TriageJdbcPersistence port=new TriageJdbcPersistence(runtimeSource(),KEYS);
- private final EmergencyIntakeService service=new EmergencyIntakeService(port,new TriageCommandCoordinator(port),FP_KEY);
+ private final EmergencyIntakeService service=new EmergencyIntakeService(port,new TriageCommandCoordinator(port,TestPatientGates.ALLOW_ALL),FP_KEY);
 
  private void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private long count(String sql,Object...a)throws SQLException{try(Connection c=admin();PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);try(ResultSet r=s.executeQuery()){r.next();return r.getLong(1);}}}
@@ -114,7 +114,7 @@ final class EmergencyIntakePgIntegrationTest {
      public void update(TriageCase a,TriageCase b){u.update(a,b);} public void appendAuditAndOutbox(TriageCase x,TriageCase.Change ch){u.appendAuditAndOutbox(x,ch);}
      public void saveReceipt(Scope s,Receipt r){u.saveReceipt(s,r);}}));}
   };
-  var broken=new EmergencyIntakeService(failing,new TriageCommandCoordinator(failing),FP_KEY);
+  var broken=new EmergencyIntakeService(failing,new TriageCommandCoordinator(failing,TestPatientGates.ALLOW_ALL),FP_KEY);
   long patientsBefore=count("SELECT count(*) FROM patient_master_index WHERE tenant_id=?",tenantA);
   long outboxBefore=count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=?",tenantA);
   assertThrows(IllegalStateException.class,()->broken.intake(me,OPEN,cmd,unknown(),"WALK_IN",Instant.now()));

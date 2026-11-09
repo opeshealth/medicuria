@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.synqoria.hr.domain.Domain.*;
 
-/** Separate hospital-cell M26 service. It never writes clinical, identity or allergy authorities. */
+/** Separate hospital-cell M24 HR and payroll service. It never writes clinical, identity or privilege (P03/M33) authorities. */
 @SpringBootApplication
 public class Platform {
  public static void main(String[] args){SpringApplication.run(Platform.class,args);}
@@ -69,11 +69,15 @@ public class Platform {
     throw new IllegalStateException("hr_oidc_not_configured");
    JwtDecoder delegate=JwtDecoders.fromIssuerLocation(issuer);
    if(!(delegate instanceof NimbusJwtDecoder d))throw new IllegalStateException("hr_oidc_decoder_unavailable");
+   d.setJwtValidator(validator(issuer,audience));
+   return d;
+  }
+  /** The production issuer + expiry + audience validator; also used by the signed-token HTTP tests so only the key source differs. */
+  public static OAuth2TokenValidator<Jwt> validator(String issuer,String audience){
    OAuth2TokenValidator<Jwt> aud=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(audience)
     ?OAuth2TokenValidatorResult.success()
     :OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token","invalid_audience",null));
-   d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud));
-   return d;
+   return new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(issuer),aud);
   }
  }
 

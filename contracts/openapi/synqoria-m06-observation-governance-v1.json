@@ -450,7 +450,7 @@
   "/api/v1/clinical/observation-quarantine": {
    "get": {
     "operationId": "observationQuarantineList",
-    "summary": "Open quarantine items; sealed payload never returned",
+    "summary": "Open (default) or released-awaiting-re-entry quarantine items; sealed payload never returned",
     "security": [
      {
       "bearerAuth": []
@@ -472,6 +472,17 @@
       "schema": {
        "type": "integer",
        "minimum": 1
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "open",
+        "released"
+       ]
       }
      }
     ],
@@ -628,6 +639,138 @@
      },
      "503": {
       "description": "unavailable (fail closed)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "quarantineId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/clinical/observation-quarantine/{quarantineId}/reenter": {
+   "post": {
+    "operationId": "observationQuarantineReenter",
+    "summary": "Record a RELEASED quarantine once, under its original command id, as an unverified observation (V054)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "x-required-capability": "observation:quarantine_reenter",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "expectedRevision"
+        ],
+        "properties": {
+         "expectedRevision": {
+          "type": "integer",
+          "minimum": 0
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Recorded (or replayed)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "revision",
+          "auditDigest",
+          "replay"
+         ],
+         "properties": {
+          "revision": {
+           "type": "integer"
+          },
+          "auditDigest": {
+           "type": "string",
+           "pattern": "^[0-9a-f]{64}$"
+          },
+          "replay": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "authentication_required",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "permission_denied",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "conflict (quarantine_not_released, already_reentered, state_conflict: stale case revision or a state that does not allow the capture)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "refused by terminology or device admission (unknown_code, unknown_unit, unregistered_device)",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "unavailable (fail closed): reentry_not_configured, seal_unavailable, payload_invalid, policy or escalation source down",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "not_found (unknown, another facility, or not assigned to the patient)",
       "content": {
        "application/problem+json": {
         "schema": {

@@ -33,4 +33,15 @@ public final class TriageAuthenticatedReadGateway {
    return new Response(summaries,List.of());
   });
  }
+ /** Annotations for explicit, patient-scoped case IDs (same bounds and audit-chain verification as {@link #read}). The policy may be null (no active policy). */
+ public List<TriageReadService.Annotation> annotate(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,UUID patient,List<UUID> caseIds,
+  Instant trustedNow,TriageAcuityPolicy policyOrNull,boolean overdueOnly){
+  if(identity==null||patient==null||trustedNow==null||caseIds==null||caseIds.isEmpty()||caseIds.size()>50||caseIds.stream().anyMatch(Objects::isNull)||new HashSet<>(caseIds).size()!=caseIds.size())throw new SecurityException("triage projection unavailable");
+  TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
+  return port.transaction(tx->{
+   List<TriageCase> rows=new ArrayList<>();
+   for(var caseId:caseIds){var c=tx.loadLocked(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
+   return reader.annotations(identity,proof,rows,trustedNow,policyOrNull,overdueOnly);
+  });
+ }
 }

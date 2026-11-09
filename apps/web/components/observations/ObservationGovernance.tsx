@@ -16,6 +16,8 @@ const t={
   qTitle:"Quarantine queue",qIntro:"Values held by reviewed policies. The sealed payload is never shown. A second person than the quarantiner resolves each item.",
   refresh:"Load open items",more:"Load more",empty:"No open items",patient:"Patient",operation:"Operation",code:"Code",unit:"Unit",reason:"Reason",at:"Held at",
   resolutionCode:"Resolution code (capitals, digits, underscore)",release:"Release",discard:"Discard",
+  relTitle:"Released, awaiting re-entry",relIntro:"A different person released these. Re-entering records each once as an unverified observation under its original command; it still needs independent verification.",
+  loadReleased:"Load released items",reenter:"Re-enter observation",reentered:"Re-entered once; verification is still required.",emptyRel:"No released items",enc:"Encounter",
   pTitle:"Observation policy review",pIntro:"Policies are proposed with a cited source and take effect only after a different person activates them. No default policy exists.",
   lookup:"Observation code",history:"Load version history",kind:"Policy kind",lower:"Lower bound",upper:"Upper bound",maxAge:"Maximum age (seconds)",maxFuture:"Maximum future skew (seconds)",
   sourceRef:"Source reference (guideline or approval)",popNote:"Population note (optional)",propose:"Propose policy",version:"Version",status:"Status",activate:"Activate",rejectP:"Reject",retire:"Retire",
@@ -26,6 +28,8 @@ const t={
   qTitle:"File de quarantaine",qIntro:"Valeurs retenues par des politiques révisées. Le contenu scellé n’est jamais affiché. Une autre personne que celle qui a mis en quarantaine traite chaque élément.",
   refresh:"Charger les éléments ouverts",more:"Charger la suite",empty:"Aucun élément ouvert",patient:"Patient",operation:"Opération",code:"Code",unit:"Unité",reason:"Motif",at:"Retenu le",
   resolutionCode:"Code de résolution (majuscules, chiffres, souligné)",release:"Libérer",discard:"Écarter",
+  relTitle:"Libérés, en attente de réinsertion",relIntro:"Une autre personne les a libérés. La réinsertion enregistre chaque élément une seule fois comme observation non vérifiée sous sa commande d’origine ; une vérification indépendante reste requise.",
+  loadReleased:"Charger les éléments libérés",reenter:"Réinsérer l’observation",reentered:"Réinséré une seule fois ; la vérification reste requise.",emptyRel:"Aucun élément libéré",enc:"Consultation",
   pTitle:"Révision des politiques d’observation",pIntro:"Les politiques sont proposées avec une source citée et ne prennent effet qu’après activation par une autre personne. Aucune politique par défaut.",
   lookup:"Code d’observation",history:"Charger l’historique des versions",kind:"Type de politique",lower:"Borne inférieure",upper:"Borne supérieure",maxAge:"Âge maximal (secondes)",maxFuture:"Décalage futur maximal (secondes)",
   sourceRef:"Référence de source (directive ou approbation)",popNote:"Note de population (facultatif)",propose:"Proposer la politique",version:"Version",status:"Statut",activate:"Activer",rejectP:"Rejeter",retire:"Retirer",
@@ -39,6 +43,30 @@ export function QuarantineQueue(){
  const [items,setItems]=useState<Held[]>([]),[cursor,setCursor]=useState<string|null>(null);
  const [phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [codes,setCodes]=useState<Record<string,string>>({});
+ const [rel,setRel]=useState<Held[]|null>(null);
+ const loadReleased=useCallback(async()=>{
+  setPhase("loading");setMsg("");
+  try{
+   const r=await fetch("/api/clinical/observation-governance/quarantine?state=released&limit=25",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(r.status!==200){setPhase(phaseFor(r.status));return;}
+   const j=await r.json();
+   if(!Array.isArray(j.items))throw new Error("shape");
+   setRel(j.items);setPhase("ready");
+  }catch{setPhase("unavailable");}
+ },[]);
+ const reenter=useCallback(async(i:Held)=>{
+  if(!i.encounterId||!uuid.test(i.patientId)||!uuid.test(i.encounterId)){setPhase("invalid");return;}
+  setPhase("saving");setMsg("");
+  try{
+   const s=await fetch("/api/clinical/longitudinal/"+i.patientId+"/"+i.encounterId+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+   if(s.status!==200){setPhase(phaseFor(s.status));return;}
+   const sj=await s.json();
+   if(!Number.isSafeInteger(sj.data?.revision)){setPhase("unavailable");return;}
+   const r=await post("/api/clinical/observation-governance/quarantine/"+i.quarantineId+"/reenter",{expectedRevision:sj.data.revision});
+   if(r.status!==200){setPhase(phaseFor(r.status));return;}
+   setRel(p=>(p??[]).filter(h=>h.quarantineId!==i.quarantineId));setPhase("ready");setMsg(x.reentered);
+  }catch{setPhase("unavailable");}
+ },[x.reentered]);
  const load=useCallback(async(after:string|null)=>{
   setPhase("loading");setMsg("");
   try{
@@ -74,6 +102,14 @@ export function QuarantineQueue(){
     <button type="button" disabled={busy} onClick={()=>{void resolve(i.quarantineId,false);}}>{x.discard}</button>
    </div></li>)}</ul>}
   {cursor&&<button type="button" disabled={busy} onClick={()=>{void load(cursor);}}>{x.more}</button>}
+  <h3>{x.relTitle}</h3>
+  <p role="note">{x.relIntro}</p>
+  <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void loadReleased();}}>{x.loadReleased}</button></div>
+  {rel!==null&&rel.length===0&&<p>{x.emptyRel}</p>}
+  {rel!==null&&rel.length>0&&<ul className="syn-m06-list">{rel.map(i=><li key={i.quarantineId}>
+   <dl><dt>{x.patient}</dt><dd>{i.patientId}</dd><dt>{x.enc}</dt><dd>{i.encounterId??"—"}</dd><dt>{x.operation}</dt><dd>{i.operation}</dd><dt>{x.code}</dt><dd>{i.code}</dd><dt>{x.unit}</dt><dd>{i.unit}</dd>
+    <dt>{x.reason}</dt><dd>{i.reason}</dd><dt>{x.at}</dt><dd><time dateTime={i.at}>{i.at}</time></dd></dl>
+   <div className="syn-m06-actions"><button type="button" disabled={busy||!i.encounterId} onClick={()=>{void reenter(i);}}>{x.reenter}</button></div></li>)}</ul>}
  </section>;
 }
 

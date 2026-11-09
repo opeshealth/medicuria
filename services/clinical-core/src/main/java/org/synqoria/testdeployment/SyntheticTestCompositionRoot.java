@@ -1,0 +1,183 @@
+package org.synqoria.testdeployment;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.net.InetSocketAddress;
+import java.sql.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.sql.DataSource;
+import org.synqoria.facility.*;
+import org.synqoria.http.BearerAdmission;
+import org.synqoria.http.ClinicalResponse;
+import org.synqoria.longitudinal.*;
+import org.synqoria.security.TrustedAccessContext;
+
+/**
+ * TEST-ONLY composition root (Issue #338, M04): wires {@link LongitudinalHttpHandler}, {@link BedOccupancyHttpHandler} (guarded) and
+ * {@link AdtWorkflowHttpHandler} onto the REAL code paths (restricted-role PostgreSQL, FORCE RLS, AES-GCM aggregate, GatedPlacementGuard) with
+ * synthetic stand-ins ONLY for the four inputs that production does not yet have: identity verifier, key custody, roster, consent evidence.
+ *
+ * <p>It is additive and isolated:
+ * <ul>
+ * <li>nothing outside {@code org.synqoria.testdeployment} references it, and the default Maven build does not even compile this package
+ *     (profile {@code synthetic-test-deployment}); the production profile therefore still has no composition root and fails closed;</li>
+ * <li>{@link SyntheticDeploymentConfig#fromEnvironment} must succeed first (three switches, synthetic issuer/audience/key ids, synthetic database name);</li>
+ * <li>the database login must be NOSUPERUSER and NOBYPASSRLS and the connected database name must contain {@code synthetic} or {@code test};</li>
+ * <li>the mode is decided once at start-up and is never read from a request; every response carries {@code X-Synqoria-Synthetic-Data-Only: true};</li>
+ * <li>a conspicuous banner is written to stderr and the system logger at start-up.</li>
+ * </ul>
+ * Safe-to-enable scope is synthetic data in an isolated test deployment only. It makes no production, clinical or security-acceptance claim.
+ */
+public final class SyntheticTestCompositionRoot {
+ private SyntheticTestCompositionRoot(){}
+ public static final String HEADER="X-Synqoria-Synthetic-Data-Only";
+
+ public record Assembly(Map<String,HttpHandler> routes,List<String> banner){}
+
+ public static List<String> banner(SyntheticDeploymentConfig cfg){
+  List<String> l=new ArrayList<>();
+  String bar="!".repeat(96);
+  l.add(bar);
+  l.add("!!  SYNQORIA SYNTHETIC-DATA TEST DEPLOYMENT - NOT FOR REAL PATIENTS - NOT A PRODUCTION AUTHENTICATION PATH");
+  l.add("!!  Identity = TEST-ONLY issuer pinned by config ("+cfg.issuer()+"); key custody = config-supplied SYNTHETIC key;");
+  l.add("!!  roster and consent evidence = SYNTHETIC file. Never point this at real patient data. Discard the database with the test run.");
+  if(cfg.bindsBeyondLoopback())l.add("!!  WARNING: listening on a non-loopback interface ("+cfg.bindHost()+"); keep it on an isolated private network.");
+  l.add(bar);
+  return List.copyOf(l);
+ }
+
+ static void verifyDatabase(DataSource ds){
+  try(Connection c=ds.getConnection();Statement s=c.createStatement();
+      ResultSet r=s.executeQuery("SELECT r.rolsuper,r.rolbypassrls,current_database() FROM pg_roles r WHERE r.rolname=current_user")){
+   if(!r.next())throw new SyntheticDeploymentRefused("database_role_unknown");
+   if(r.getBoolean(1)||r.getBoolean(2))throw new SyntheticDeploymentRefused("database_role_unrestricted");
+   String db=r.getString(3).toLowerCase(Locale.ROOT);
+   if(!(db.contains("synthetic")||db.contains("test"))||db.contains("prod")||db.contains("live")||db.equals("postgres"))throw new SyntheticDeploymentRefused("database_not_synthetic");
+  }catch(SQLException e){throw new SyntheticDeploymentRefused("database_unavailable");}
+ }
+
+ /** Builds the handlers. Validates the database role BEFORE anything is mounted. */
+ public static Assembly assemble(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock){
+  Objects.requireNonNull(cfg);Objects.requireNonNull(ds);Objects.requireNonNull(clock);
+  // FINDING for any real composition root: the audit chain hashes command instants that PostgreSQL stores at microsecond precision, so a
+  // nanosecond clock (Linux, JDK 25) breaks the chain on the next load. The server clock MUST be truncated to microseconds.
+  clock=Clock.tick(clock,java.time.Duration.ofNanos(1000));
+  SyntheticDeploymentConfig.requireSyntheticIssuer(cfg.issuer());
+  verifyDatabase(ds);
+  var roster=SyntheticRoster.load(cfg.rosterFile());
+  var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(31)));
+  BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
+  var evidence=roster.evidence(clock);
+  var keys=new SyntheticKeyResolver(cfg);
+  var persistence=new LongitudinalJdbcPersistence(ds,keys);
+  EncounterAdmissionGateway gateway=new EncounterAdmissionGateway.CaseStateGateway(new PersistenceStateLoader(persistence));
+  BedOccupancyHttpHandler.ScopedConnections scoped=a->()->{
+   Connection c=ds.getConnection();
+   try{c.setAutoCommit(false);ScopedDbTransaction.bind(c,a);return c;}catch(SQLException|RuntimeException e){try{c.close();}catch(SQLException ignored){}throw e;}
+  };
+  GatedPlacementGuard.PatientGate patients=(a,p)->new org.synqoria.registration.PatientExistence(()->scoped.forActor(a).open()).requireActive(a,p);
+  Map<String,HttpHandler> routes=new LinkedHashMap<>();
+  routes.put("/api/v1/clinical/synthetic",marked(new SyntheticSupportHandler(bearer,evidence,new LongitudinalJdbcProvisioning(ds,keys),patients,clock)));
+  routes.put("/api/v1/clinical/adt",marked(new AdtWorkflowHttpHandler(bearer,scoped,clock,gateway)));
+  routes.put("/api/v1/clinical/patients",marked(LongitudinalClinicalWiring.jdbcHandler(ds,keys,bearer,evidence,clock)));
+  routes.put("/api/v1/clinical",marked(new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock))));
+  return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
+ }
+
+ private static HttpHandler marked(HttpHandler delegate){
+  return x->{x.getResponseHeaders().set(HEADER,"true");x.getResponseHeaders().set("X-Synqoria-Deployment-Mode","synthetic-test-only");delegate.handle(x);};
+ }
+
+ /** Starts the isolated test server. Refuses (throws) before binding a port if any gate fails. */
+ public static HttpServer start(SyntheticDeploymentConfig cfg,DataSource ds,Clock clock)throws IOException{
+  Assembly a=assemble(cfg,ds,clock);
+  for(String line:a.banner()){System.err.println(line);System.getLogger("org.synqoria.testdeployment").log(System.Logger.Level.WARNING,line);}
+  HttpServer server=HttpServer.create(new InetSocketAddress(cfg.bindHost(),cfg.port()),0);
+  a.routes().forEach(server::createContext);
+  server.setExecutor(Executors.newFixedThreadPool(8));
+  server.start();
+  return server;
+ }
+
+ static DataSource driverManager(SyntheticDeploymentConfig cfg){
+  return (DataSource)Proxy.newProxyInstance(DataSource.class.getClassLoader(),new Class<?>[]{DataSource.class},(p,m,a)->{
+   if(m.getName().equals("getConnection")&&(a==null||a.length==0))return DriverManager.getConnection(cfg.jdbcUrl(),cfg.dbUser(),cfg.dbPassword());
+   if(m.getName().equals("toString"))return "SyntheticDriverManagerSource";
+   throw new UnsupportedOperationException(m.getName());
+  });
+ }
+
+ /** Process entry point. Exits non-zero with a stable refusal code unless every gate passes. */
+ public static void main(String[] args)throws Exception{
+  SyntheticDeploymentConfig cfg;
+  try{cfg=SyntheticDeploymentConfig.fromEnvironment(System.getenv());}
+  catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
+  HttpServer server;
+  try{server=start(cfg,driverManager(cfg),Clock.systemUTC());}
+  catch(SyntheticDeploymentRefused r){System.err.println(r.getMessage());System.exit(78);return;}
+  Runtime.getRuntime().addShutdownHook(new Thread(()->server.stop(0)));
+  System.err.println("synthetic test deployment listening on "+server.getAddress());
+ }
+
+ /**
+  * Synthetic-only support routes:
+  *   GET  /api/v1/clinical/synthetic/mode                                            (no auth; no data) lets a BFF detect the mode
+  *   POST /api/v1/clinical/synthetic/patients/{patientId}/encounters/{encounterId}/provision   (needs capability encounter.provision)
+  * Provisioning creates the EMPTY planned case row that production reaches through an unbuilt onboarding service; it is the only way a BFF can
+  * start an M04 case in a test cell.
+  */
+ static final class SyntheticSupportHandler implements HttpHandler {
+  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+  private static final Pattern MODE=Pattern.compile("^/api/v1/clinical/synthetic/mode$");
+  private static final Pattern PROVISION=Pattern.compile("^/api/v1/clinical/synthetic/patients/("+U+")/encounters/("+U+")/provision$");
+  private final BearerAdmission bearer;private final LongitudinalHttpHandler.ClinicalEvidenceSource evidence;
+  private final LongitudinalJdbcProvisioning provisioning;private final GatedPlacementGuard.PatientGate patients;private final Clock clock;
+  SyntheticSupportHandler(BearerAdmission bearer,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,LongitudinalJdbcProvisioning provisioning,GatedPlacementGuard.PatientGate patients,Clock clock){
+   this.bearer=bearer;this.evidence=evidence;this.provisioning=provisioning;this.patients=patients;this.clock=clock;
+  }
+  @Override public void handle(HttpExchange x)throws IOException{
+   UUID rid=UUID.randomUUID();
+   try{
+    var uri=x.getRequestURI();String path=uri.getRawPath();
+    if(uri.getRawQuery()!=null||uri.getRawFragment()!=null||path==null){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(MODE.matcher(path).matches()){
+     if(!x.getRequestMethod().equals("GET")){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+     ClinicalResponse.send(x,200,"{\"mode\":\"synthetic-test-only\",\"realPatientData\":false,\"authentication\":\"test-issuer-pinned-by-config\"}",rid);return;
+    }
+    Matcher m=PROVISION.matcher(path);
+    if(!m.matches()){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    if(!x.getRequestMethod().equals("POST")){ClinicalResponse.send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
+    var h=x.getRequestHeaders();
+    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
+     if(h.containsKey(n)){ClinicalResponse.send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    var len=h.getFirst("Content-Length");
+    if(h.containsKey("Content-Type")||(len!=null&&!len.equals("0"))||x.getRequestBody().readNBytes(1).length!=0){ClinicalResponse.send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
+    Instant now=clock.instant();
+    Optional<TrustedAccessContext> id=bearer.admit(h,now);
+    if(id.isEmpty()){ClinicalResponse.send(x,401,ClinicalResponse.problem(401,"authentication_required"),rid);return;}
+    UUID patient=UUID.fromString(m.group(1)),encounter=UUID.fromString(m.group(2));
+    var proof=evidence.resolve(id.get(),patient,"encounter.provision",now);
+    if(proof==null||proof.isEmpty()){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
+    try{
+     try{patients.requireActive(id.get(),patient);}
+     catch(org.synqoria.registration.PatientIdentityJdbc.Refused r){
+      if(r.code().equals("patient_merged")){ClinicalResponse.send(x,409,ClinicalResponse.problem(409,"patient_merged"),rid);return;}
+      if(r.code().equals("unavailable")){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);return;}
+      ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;
+     }
+     provisioning.initialize(id.get(),proof.get(),new ClinicalCaseCore.Scope(id.get().tenantId(),id.get().facilityId(),patient,encounter),now);
+     ClinicalResponse.send(x,201,"{\"provisioned\":true}",rid);
+    }catch(SecurityException e){ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"),rid);}
+     catch(IllegalStateException e){ClinicalResponse.send(x,409,ClinicalResponse.problem(409,"state_conflict"),rid);}
+   }catch(RuntimeException e){ClinicalResponse.send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}
+  }
+ }
+}

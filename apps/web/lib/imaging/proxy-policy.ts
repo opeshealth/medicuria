@@ -1,0 +1,41 @@
+/**
+ * M12 imaging browser BFF policy (GATED BUILD, Issue #71): documented routes only, canonical ids, no query parameters, no scope from the browser.
+ * The BFF is DARK: unless SYNQORIA_M12_ENABLED=true AND SYNQORIA_M12_AUTHORIZATION_REF is set, every route answers 503 module_not_authorized.
+ */
+const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+const GET_RES=[
+ /^worklists\/(requests|screening|schedule|acquisition|verification)$/,
+ new RegExp("^requests/"+U+"$","i"),
+ /^config\/(screening-protocols|report-templates|critical-finding-definitions)$/
+];
+const POST_RES=[
+ /^requests$/,
+ new RegExp("^requests/"+U+"/(screening-review|book|acquire|cancel|reports|viewer-launch)$","i"),
+ new RegExp("^reports/"+U+"/(edit|submit|verify|return)$","i"),
+ /^config$/,
+ new RegExp("^config/"+U+"/(approve|retire)$","i")
+];
+export const REFUSAL="module_not_authorized";
+export const NOT_INTEGRATED="cell_not_integrated";
+const REF=/^[A-Za-z0-9:._/#-]{8,200}$/;
+/** Both the explicit flag (exactly "true") and a well-formed authorization reference are required. */
+export function moduleAuthorized(env:Record<string,string|undefined>):boolean{
+ return env.SYNQORIA_M12_ENABLED==="true"&&typeof env.SYNQORIA_M12_AUTHORIZATION_REF==="string"&&REF.test(env.SYNQORIA_M12_AUTHORIZATION_REF);
+}
+export function validSegments(parts:unknown):parts is string[]{
+ return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
+  parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
+}
+export function policy(method:"GET"|"POST",route:string){return (method==="GET"?GET_RES:POST_RES).some(re=>re.test(route));}
+/** The upstream path is the BFF route itself under the documented API prefix; ids are lower-cased canonical UUIDs. */
+export function upstreamRoute(method:"GET"|"POST",route:string){
+ if(!policy(method,route))return null;
+ return "/api/v1/imaging/"+route.toLowerCase();
+}
+export function scopedQuery(_method:"GET"|"POST",search:URLSearchParams){return search.size===0?new URLSearchParams():null;}
+/** The idempotency key and the command id of the body must be the same value. */
+export function keyMatchesCommand(key:string,body:unknown):boolean{
+ if(body===null||typeof body!=="object"||Array.isArray(body))return false;
+ const c=(body as Record<string,unknown>).commandId;
+ return c===undefined||(typeof c==="string"&&c.toLowerCase()===key.toLowerCase());
+}
