@@ -1,12 +1,12 @@
 {
-  "version": "2026-11-05-m04-m06-read-integration",
+  "version": "2026-11-09-reconciled-with-screen-routes",
   "sourceBranch": "work/m04-m06-read-operations-consolidation-2026-11-05",
   "authority": "registers/canonical-screens.json",
   "canonicalScreenCount": 261,
   "routeSlices": 21,
   "liveApiReadSubsets": 16,
-  "nonclinicalFunctionalRoutes": 5,
-  "remainingWithoutOperationalRoute": 240,
+  "nonclinicalFunctionalRoutes": 3,
+  "remainingWithoutOperationalRoute": 156,
   "clinicallyAccepted": 0,
   "clinicallyCertifiedModules": 0,
   "clinicalRelease": "DENIED",
@@ -361,7 +361,7 @@
     }
   ],
   "routedScreenUrls": 261,
-  "routeOnlyLocked": 240,
+  "routeOnlyLocked": 156,
   "routeOnlyDefinition": "HTTP route exists, but its authoritative clinical data service, command handling and patient-scope workflow are not implemented. Route-only must never be represented as operational software.",
-  "criticalClarification": "261/261 route URLs; 21/261 partial API/nonclinical read surfaces; 240/261 domain-locked routes; 0/261 clinically accepted; clinical write workflows not delivered."
+  "criticalClarification": "261/261 route URLs; 156/261 domain-locked routes; 16 API read subsets, 3 nonclinical functional routes, 70 existing-module source integrations and 16 source/API workflows CI-verified, none institutionally accepted; 0/261 clinically accepted; clinical write workflows not delivered."
 }
