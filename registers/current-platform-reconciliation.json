@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T00:32:18+00:00",
-  "mainShaInspected": "e1160c2bab1defe0e6087197429dfc4b0fbcef3a",
+  "generatedAtUtc": "2026-11-09T00:33:08+00:00",
+  "mainShaInspected": "d7c8de62d04d0844d0122f5753b520363111fba4",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 17
   },
   "activeWork": {
     "claude": {
@@ -347,17 +347,9 @@
       "draft": false
     },
     {
-      "number": 332,
-      "title": "feat(i18n): complete EN/FR for ops panels, workbench body, clinical directory and mortuary switch",
-      "head": "8b73fb357e7391b620b9c1d651c4c841a721da64",
-      "branch": "w11/ops-lang-complete",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 333,
       "title": "[GATED BUILD - DO NOT ENABLE until Issue #71 sign-off] M10 nursing care plans, inpatient tasks and handovers",
-      "head": "ab3dd325eb4dc61f9286cc14cf42a0361055c787",
+      "head": "984b37c78b422f16807b53f38648efe67d754881",
       "branch": "w10/m10-gated",
       "base": "main",
       "draft": false
