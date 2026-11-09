@@ -168,7 +168,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
    if(!live())return new ReleaseAuthority.Unavailable();
    rig();
    Map<String,String> env=Map.of(HttpReleaseAuthority.BASE_URL_ENV,"https://localhost:"+proxy.getAddress().getPort(),HttpReleaseAuthority.AUDIENCE_ENV,M08_AUD,
-    HttpReleaseAuthority.TOKEN_ENDPOINT_ENV,"https://localhost:"+issuer.getAddress().getPort()+"/token",HttpReleaseAuthority.CLIENT_ID_ENV,CLIENT,HttpReleaseAuthority.CLIENT_SECRET_ENV,SECRET);
+    HttpReleaseAuthority.TOKEN_ENDPOINT_ENV,"https://localhost:"+issuer.getAddress().getPort()+"/token",HttpReleaseAuthority.CLIENT_ID_ENV,CLIENT,HttpReleaseAuthority.CLIENT_SECRET_ENV,SECRET,"SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS","3600"); // a test fixture, like PR #409's
    NimbusJwtDecoder decoder=NimbusJwtDecoder.withPublicKey((RSAPublicKey)KEYS.getPublic()).build();
    decoder.setJwtValidator(Platform.Security.exchangedTokenValidator(ISSUER,M08_AUD));
    return new HttpReleaseAuthority(HttpReleaseAuthority.config(env::get).orElseThrow(),TLS,decoder,gate,clock,json);

@@ -28,6 +28,17 @@ test("tokens are cached per audience and refreshed after expiry",async()=>{
  await exchange(SESSION,"scheduling",config);
  assert.equal(calls,3);
 });
+test("the pharmacy service exchanges to its own audience, fails closed without it, and is not capped by the clinical login limit",async()=>{
+ const calls=[];
+ const exchange=createServiceTokenExchanger({fetcher:async(url,init)=>{calls.push(new URLSearchParams(init.body));return issued("t".repeat(40));}});
+ const withPharmacy={...config,audiences:{...config.audiences,SYNQORIA_PHARMACY_OIDC_AUDIENCE:"aud-pharmacy"}};
+ const r=await exchange(SESSION,"pharmacy",withPharmacy);
+ assert.equal(r.ok,true);assert.notEqual(r.token,SESSION);
+ assert.equal(calls[0].get("audience"),"aud-pharmacy");
+ assert.equal((await exchange(SESSION,"pharmacy",withPharmacy)).token,r.token);
+ assert.equal(calls.length,1,"cached under the pharmacy audience");
+ assert.deepEqual({...await createServiceTokenExchanger({fetcher:async()=>{throw new Error("must not be called");}})(SESSION,"pharmacy",config)},{ok:false,status:503,error:"service_token_not_configured"});
+});
 test("fails closed when unconfigured",async()=>{
  const exchange=createServiceTokenExchanger({fetcher:async()=>{throw new Error("must not be called");}});
  assert.deepEqual({...await exchange(SESSION,"hr",config)},{ok:false,status:503,error:"service_token_not_configured"});

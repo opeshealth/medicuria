@@ -3,6 +3,7 @@ import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
 import {validSegments,policy,upstreamRoute,scopedQuery,pharmacyModuleState} from "../../../../../lib/pharmacy/proxy-policy";
+import {serviceBearer} from "../../../../../lib/service-token";
 /** M13 pharmacy BFF. GATED BUILD (Issue #71): refuses with 503 module_not_authorized unless explicitly enabled AND authorised; 503 cell_not_integrated until a trusted origin exists. */
 type Context={params:Promise<{segments:string[]}>};
 function fail(error:string,status:number){
@@ -32,8 +33,11 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  const search=scopedQuery(method,request.nextUrl.searchParams);
  if(!search)return fail("unsupported_filter",400);
  const endpoint=new URL(upstreamRoute(route),source);
+ // The session token is for the web client only, so pharmacy-core would refuse it. It is exchanged (RFC 8693) and never forwarded; an exchange failure refuses the call.
+ const exchanged=await serviceBearer(access,"pharmacy");
+ if(!exchanged.ok)return fail(exchanged.error,exchanged.status);
  let body:string|undefined;
- const headers:Record<string,string>={"Accept":"application/json","Authorization":"Bearer "+access};
+ const headers:Record<string,string>={"Accept":"application/json","Authorization":"Bearer "+exchanged.token};
  if(method==="POST"){
   if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
    return fail("json_required",415);

@@ -1,0 +1,360 @@
+package org.synqoria.pharmacy;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Carries M08 order changes and release stops from clinical_outbox to M13's /feed/orders and /feed/stop-requests (contract section 6). GATED BUILD, Issue #71: does nothing while the M13 gate is closed.
+ * Modelled on the M34 audit relay: keyset capture with an overlap into durable state, leased delivery, backoff, and health that reports a failure rather than an empty queue.
+ * Unlike M34, events do not form a chain, so one undeliverable event never holds back another. Stops go first and are never given up on, because a stop that does not arrive leaves an unsafe handover possible.
+ * The relay stores identifiers and counters only. Order content is read from the immutable M08 version row at delivery and is exact: nothing is defaulted, rounded or converted.
+ */
+public final class FeedRelay {
+ @FunctionalInterface public interface Connections{Connection open()throws SQLException;}
+ @FunctionalInterface public interface Tokens{String token(Scope scope)throws Exception;}
+ /** M08 scopes by tenant and facility, M13 by cell and facility. The pair is deployment configuration. */
+ public record Scope(UUID cell,UUID tenant,UUID facility){public Scope{Objects.requireNonNull(cell);Objects.requireNonNull(tenant);Objects.requireNonNull(facility);}}
+ public record Policy(Duration captureOverlap,int batch,int leaseSeconds,Duration baseBackoff,Duration maxBackoff){
+  public Policy{if(batch<1||batch>1000||leaseSeconds<15||leaseSeconds>600)throw new IllegalArgumentException("relay_policy");}
+  /** Delivery mechanics only. No clinical timer lives here. */
+  public static Policy standard(){return new Policy(Duration.ofSeconds(900),200,60,Duration.ofSeconds(2),Duration.ofSeconds(300));}
+ }
+ public record Summary(boolean dark,int captured,int delivered,int skipped,int retrying,int blocked){}
+ public record ScopeStatus(UUID cell,UUID facility,long pending,long blocked,long delivered,long skipped,Instant oldestUndelivered,String lastError,Instant lastCaptureAt,String lastCaptureError){}
+ public enum Result{DELIVERED,RETRY,BLOCKED}
+ public record Outcome(Result result,String code){}
+
+ static final String READER_ROLE="synqoria_m13_feed_reader";
+ private static final JsonMapper JSON=JsonMapper.builder().build();
+ private static final String S="synqoria_pharmacy.",ORDER_EVENT="medication.order.changed",STOP_EVENT="medication.release.stop_requested";
+ private static final int MAX_CLAIMS_PER_PASS=20;
+
+ private final Connections pharmacyDb,sourceDb;private final List<Scope> scopes;private final Client client;private final PharmacyModuleGate gate;private final Policy policy;private final Clock clock;
+ private final UUID worker=UUID.randomUUID();
+
+ public FeedRelay(Connections pharmacyDb,Connections sourceDb,List<Scope> scopes,Client client,PharmacyModuleGate gate,Policy policy,Clock clock){
+  if(scopes.isEmpty())throw new IllegalStateException("relay_scopes_not_configured");
+  this.pharmacyDb=pharmacyDb;this.sourceDb=sourceDb;this.scopes=List.copyOf(scopes);this.client=Objects.requireNonNull(client);this.gate=Objects.requireNonNull(gate);this.policy=policy;this.clock=clock;
+ }
+
+ private interface Work<T>{T run(Connection c)throws SQLException;}
+ private <T> T scoped(Connections db,String first,String firstValue,String second,String secondValue,Work<T> w)throws SQLException{
+  try(Connection c=db.open()){
+   c.setAutoCommit(false);
+   try(PreparedStatement s=c.prepareStatement("SELECT set_config(?,?,true),set_config(?,?,true)")){s.setString(1,first);s.setString(2,firstValue);s.setString(3,second);s.setString(4,secondValue);s.executeQuery();}
+   try{T out=w.run(c);c.commit();return out;}catch(SQLException|RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
+  }
+ }
+ private <T> T local(Scope s,Work<T> w)throws SQLException{return scoped(pharmacyDb,"synqoria.cell",s.cell().toString(),"synqoria.facility",s.facility().toString(),w);}
+ private <T> T source(Scope s,Work<T> w)throws SQLException{return scoped(sourceDb,"app.tenant_id",s.tenant().toString(),"app.facility_id",s.facility().toString(),w);}
+ private static void report(Scope s,String code){System.err.println("{\"level\":\"ERROR\",\"event\":\"m13_feed_relay\",\"code\":\""+code+"\",\"cell\":\""+s.cell()+"\",\"facility\":\""+s.facility()+"\"}");}
+
+ /** One pass over every scope. Re-reads the gate first, so revoking the authorization reference stops the relay without a restart. */
+ public Summary runOnce(){
+  if(gate.authorizationRef().isEmpty())return new Summary(true,0,0,0,0,0);
+  int captured=0;int[] totals=new int[4];
+  for(Scope s:scopes){
+   try{captured+=capture(s);markCapture(s,null);}
+   catch(SQLException|RuntimeException e){report(s,"SOURCE_CAPTURE_FAILED");markCaptureQuietly(s,"SOURCE_CAPTURE_FAILED");}
+   try{
+    for(int n=0;n<MAX_CLAIMS_PER_PASS;n++){
+     List<Row> rows=claim(s);
+     if(rows.isEmpty())break;
+     for(Row r:rows){if(gate.authorizationRef().isEmpty())break;deliver(s,r,totals);}
+    }
+   }catch(SQLException e){report(s,"RELAY_STATE_UNAVAILABLE");}
+  }
+  return new Summary(false,captured,totals[0],totals[1],totals[2],totals[3]);
+ }
+
+ // ---------------------------------------------------------------- capture
+ private record Event(UUID id,String type,Instant at,String payload){}
+
+ /** created_at is the transaction time, so a row can appear behind one already read. Each pass re-reads an overlap window, and the primary key makes that harmless. */
+ int capture(Scope s)throws SQLException{
+  Instant watermark=local(s,c->{
+   try(PreparedStatement p=c.prepareStatement("INSERT INTO "+S+"feed_relay_cursors(cell_id,facility_id) VALUES(?,?) ON CONFLICT DO NOTHING")){p.setObject(1,s.cell());p.setObject(2,s.facility());p.executeUpdate();}
+   try(PreparedStatement p=c.prepareStatement("SELECT captured_until FROM "+S+"feed_relay_cursors WHERE cell_id=? AND facility_id=?")){
+    p.setObject(1,s.cell());p.setObject(2,s.facility());
+    try(ResultSet r=p.executeQuery()){r.next();Timestamp t=r.getTimestamp(1);return t==null?null:t.toInstant();}
+   }
+  });
+  Instant from=watermark==null?Instant.EPOCH:watermark.minus(policy.captureOverlap()),high=watermark,lastAt=from;
+  UUID lastId=new UUID(0,0);int total=0;
+  while(true){
+   Instant pageAt=lastAt;UUID pageId=lastId;
+   List<Event> page=source(s,c->read(c,s,pageAt,pageId));
+   if(page.isEmpty())break;
+   total+=enqueue(s,page);
+   Event last=page.getLast();lastAt=last.at();lastId=last.id();
+   if(high==null||lastAt.isAfter(high))high=lastAt;
+   if(page.size()<policy.batch())break;
+  }
+  if(high!=null&&!high.equals(watermark)){
+   Instant done=high;
+   local(s,c->{
+    try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_relay_cursors SET captured_until=GREATEST(captured_until,?) WHERE cell_id=? AND facility_id=?")){p.setTimestamp(1,Timestamp.from(done));p.setObject(2,s.cell());p.setObject(3,s.facility());return p.executeUpdate();}
+   });
+  }
+  return total;
+ }
+ private List<Event> read(Connection c,Scope s,Instant after,UUID afterId)throws SQLException{
+  List<Event> out=new ArrayList<>();
+  try(PreparedStatement p=c.prepareStatement("SELECT event_id,event_type,created_at,payload::text FROM clinical_outbox WHERE tenant_id=? AND facility_id=? AND event_type IN(?,?) AND (created_at,event_id)>(?,?::uuid) ORDER BY created_at,event_id LIMIT ?")){
+   p.setQueryTimeout(30);p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setString(3,ORDER_EVENT);p.setString(4,STOP_EVENT);p.setTimestamp(5,Timestamp.from(after));p.setObject(6,afterId);p.setInt(7,policy.batch());
+   try(ResultSet r=p.executeQuery()){while(r.next())out.add(new Event(r.getObject(1,UUID.class),r.getString(2),r.getTimestamp(3).toInstant(),r.getString(4)));}
+  }
+  return out;
+ }
+ private int enqueue(Scope s,List<Event> page)throws SQLException{
+  return local(s,c->{
+   int added=0;
+   try(PreparedStatement p=c.prepareStatement("INSERT INTO "+S+"feed_deliveries(cell_id,facility_id,source_event_id,kind,order_ref,order_version,dispense_id,occurred_at,status,last_error) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")){
+    for(Event e:page){
+     boolean stop=STOP_EVENT.equals(e.type());
+     UUID order=null,dispense=null;Long version=null;
+     try{
+      JsonNode n=JSON.readTree(e.payload());
+      if(stop)dispense=UUID.fromString(n.path("dispenseId").asString(""));
+      else{order=UUID.fromString(n.path("orderId").asString(""));if(!n.path("version").isIntegralNumber())throw new IllegalArgumentException();version=n.path("version").asLong();}
+     }catch(RuntimeException x){order=null;dispense=null;version=null;}
+     boolean malformed=stop?dispense==null:order==null;
+     int i=1;p.setObject(i++,s.cell());p.setObject(i++,s.facility());p.setObject(i++,e.id());p.setString(i++,stop?"STOP":"ORDER");p.setObject(i++,order);
+     if(version==null)p.setNull(i++,Types.BIGINT);else p.setLong(i++,version);
+     p.setObject(i++,dispense);p.setTimestamp(i++,Timestamp.from(e.at()));
+     p.setString(i++,malformed?"BLOCKED":"PENDING");p.setString(i,malformed?"MALFORMED_SOURCE_EVENT":null);
+     added+=p.executeUpdate();
+    }
+   }
+   return added;
+  });
+ }
+ private void markCapture(Scope s,String error)throws SQLException{
+  Instant now=clock.instant();
+  local(s,c->{
+   try(PreparedStatement p=c.prepareStatement("INSERT INTO "+S+"feed_relay_cursors AS k(cell_id,facility_id,last_capture_at,last_capture_error) VALUES(?,?,?,?) ON CONFLICT (cell_id,facility_id) DO UPDATE SET last_capture_at=COALESCE(EXCLUDED.last_capture_at,k.last_capture_at),last_capture_error=EXCLUDED.last_capture_error")){
+    p.setObject(1,s.cell());p.setObject(2,s.facility());p.setTimestamp(3,error==null?Timestamp.from(now):null);p.setString(4,error);return p.executeUpdate();
+   }
+  });
+ }
+ private void markCaptureQuietly(Scope s,String error){try{markCapture(s,error);}catch(SQLException e){report(s,"RELAY_STATE_UNAVAILABLE");}}
+
+ // ---------------------------------------------------------------- delivery
+ private record Row(UUID eventId,String kind,UUID orderRef,Long orderVersion,UUID dispenseId,int attempts,Instant occurredAt){}
+
+ /** Leases due rows. attempts is advanced here and doubles as the fence: a worker whose lease expired can no longer write a result. */
+ private List<Row> claim(Scope s)throws SQLException{
+  Instant now=clock.instant();
+  List<Row> rows=local(s,c->{
+   String pick="SELECT cell_id,facility_id,source_event_id FROM "+S+"feed_deliveries WHERE status='PENDING' AND (next_attempt_at IS NULL OR next_attempt_at<=?) AND (lease_until IS NULL OR lease_until<=?) "+
+    "ORDER BY (kind='STOP') DESC,occurred_at,source_event_id LIMIT ? FOR UPDATE SKIP LOCKED";
+   try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_deliveries d SET lease_owner=?,lease_until=?,attempts=d.attempts+1 FROM ("+pick+") x WHERE d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.source_event_id=x.source_event_id "+
+     "RETURNING d.source_event_id,d.kind,d.order_ref,d.order_version,d.dispense_id,d.attempts,d.occurred_at")){
+    p.setObject(1,worker);p.setTimestamp(2,Timestamp.from(now.plusSeconds(policy.leaseSeconds())));p.setTimestamp(3,Timestamp.from(now));p.setTimestamp(4,Timestamp.from(now));p.setInt(5,policy.batch());
+    List<Row> out=new ArrayList<>();
+    try(ResultSet r=p.executeQuery()){
+     while(r.next()){long v=r.getLong(4);out.add(new Row(r.getObject(1,UUID.class),r.getString(2),r.getObject(3,UUID.class),r.wasNull()?null:v,r.getObject(5,UUID.class),r.getInt(6),r.getTimestamp(7).toInstant()));}
+    }
+    return out;
+   }
+  });
+  rows.sort(Comparator.comparing((Row r)->!"STOP".equals(r.kind())).thenComparing(Row::occurredAt).thenComparing(Row::eventId));
+  return rows;
+ }
+ private void deliver(Scope s,Row r,int[] totals)throws SQLException{
+  Outcome o;boolean skipped=false;
+  try{
+   if("STOP".equals(r.kind()))o=classifyStop(client.stop(s,r.eventId(),r.dispenseId()));
+   else{
+    Feed feed=source(s,c->loadOrder(c,s,r));
+    if(feed.skip()!=null){o=new Outcome(Result.DELIVERED,feed.skip());skipped=true;}
+    else if(feed.refusal()!=null)o=new Outcome(Result.BLOCKED,feed.refusal());
+    else o=classifyOrder(client.order(s,r.eventId(),r.orderRef(),feed.body()));
+   }
+  }catch(SQLException|RuntimeException e){o=new Outcome(Result.RETRY,"SOURCE_UNAVAILABLE");}
+  record(s,r,o,skipped);
+  switch(o.result()){
+   case DELIVERED->totals[skipped?1:0]++;
+   case RETRY->totals[2]++;
+   case BLOCKED->{totals[3]++;report(s,o.code());}
+  }
+ }
+ record Feed(Map<String,Object> body,String skip,String refusal){}
+
+ private Feed loadOrder(Connection c,Scope s,Row r)throws SQLException{
+  try(PreparedStatement p=c.prepareStatement("SELECT v.status,v.formulary_entry_id,v.priority,v.dispense_quantity_value,v.dispense_unit_system,v.dispense_unit_code,o.patient_id "+
+    "FROM medication_order_versions v JOIN medication_orders o ON o.tenant_id=v.tenant_id AND o.facility_id=v.facility_id AND o.order_id=v.order_id WHERE v.tenant_id=? AND v.facility_id=? AND v.order_id=? AND v.version=?")){
+   p.setObject(1,s.tenant());p.setObject(2,s.facility());p.setObject(3,r.orderRef());p.setLong(4,r.orderVersion());
+   try(ResultSet x=p.executeQuery()){
+    if(!x.next())throw new IllegalStateException("source_version_missing"); // written in the same transaction as the event, so this is transient or a wrong scope
+    return feedOf(r.eventId(),r.orderVersion(),x.getString(1),x.getObject(2,UUID.class),x.getString(3),x.getBigDecimal(4),x.getString(5),x.getString(6),x.getObject(7,UUID.class));
+   }
+  }
+ }
+ /** A draft never reaches pharmacy, and an order with no dispense quantity is not a dispensing order. Every other non-active status closes the order at M13, so no new reservation can start. */
+ static Feed feedOf(UUID event,long version,String status,UUID formularyEntry,String priority,BigDecimal quantity,String unitSystem,String unitCode,UUID patient){
+  if("DRAFT".equals(status))return new Feed(null,"ORDER_DRAFT",null);
+  if(quantity==null)return new Feed(null,"NO_DISPENSE_QUANTITY",null);
+  BigDecimal exact=quantity.stripTrailingZeros();
+  if(exact.scale()<0)exact=exact.setScale(0);
+  if(exact.scale()>4||exact.precision()-exact.scale()>14)return new Feed(null,null,"QUANTITY_NOT_REPRESENTABLE");
+  Map<String,Object> b=new LinkedHashMap<>();
+  b.put("patientRef",patient);
+  b.put("patientLabel",patient.toString()); // M08 events carry identifiers only; patient display identity is not read by this relay
+  b.put("orderVersion",version);
+  b.put("productCode",formularyEntry.toString().toUpperCase(Locale.ROOT)); // the M30 formulary reference, carried opaquely; M13 stock is registered against the same code
+  b.put("quantity",exact.toPlainString());
+  b.put("unit",unitCode);b.put("unitSystem",unitSystem);b.put("unitCode",unitCode);
+  b.put("priority",priority);
+  b.put("status","AUTHORIZED".equals(status)?"ACTIVE":"CANCELLED");
+  b.put("sourceEventId",event);
+  return new Feed(b,null,null);
+ }
+
+ /** A stop is never given up on: anything but success is retried and shows in health as an ageing backlog. */
+ static Outcome classifyStop(Response r){
+  if(r.status()==200||r.status()==201)return new Outcome(Result.DELIVERED,null);
+  if(r.status()==-1)return new Outcome(Result.RETRY,r.error());
+  return new Outcome(Result.RETRY,code(r.status(),r.error()));
+ }
+ /** Delivery of an older or equal version after a newer one is a success: M13 already holds at least this version. */
+ static Outcome classifyOrder(Response r){
+  if(r.status()==200||r.status()==201)return new Outcome(Result.DELIVERED,null);
+  if(r.status()==409&&"stale_order_version".equals(r.error()))return new Outcome(Result.DELIVERED,null);
+  if(r.status()==-1)return new Outcome(Result.RETRY,r.error());
+  if(r.status()==401||r.status()==403||r.status()==429||r.status()>=500)return new Outcome(Result.RETRY,code(r.status(),r.error()));
+  return new Outcome(Result.BLOCKED,code(r.status(),r.error()));
+ }
+ private static String code(int status,String error){
+  String c=error==null?"HTTP_"+status:error.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]","_");
+  return c.length()>64?c.substring(0,64):c;
+ }
+ private void record(Scope s,Row r,Outcome o,boolean skipped)throws SQLException{
+  Instant now=clock.instant();
+  long factor=1L<<Math.min(20,r.attempts()-1);
+  Duration wait=policy.baseBackoff().multipliedBy(factor);if(wait.compareTo(policy.maxBackoff())>0)wait=policy.maxBackoff();
+  Instant next=now.plus(wait);
+  String status=o.result()==Result.DELIVERED?(skipped?"SKIPPED":"DELIVERED"):o.result()==Result.BLOCKED?"BLOCKED":"PENDING";
+  boolean retry=o.result()==Result.RETRY,finished=o.result()==Result.DELIVERED;
+  local(s,c->{
+   try(PreparedStatement p=c.prepareStatement("UPDATE "+S+"feed_deliveries SET status=?,last_error=?,next_attempt_at=?,finished_at=?,lease_owner=NULL,lease_until=NULL WHERE cell_id=? AND facility_id=? AND source_event_id=? AND status='PENDING' AND lease_owner=? AND attempts=?")){
+    p.setString(1,status);p.setString(2,o.code());p.setTimestamp(3,retry?Timestamp.from(next):null);p.setTimestamp(4,finished?Timestamp.from(now):null);
+    p.setObject(5,s.cell());p.setObject(6,s.facility());p.setObject(7,r.eventId());p.setObject(8,worker);p.setInt(9,r.attempts());return p.executeUpdate();
+   }
+  });
+ }
+
+ // ---------------------------------------------------------------- health
+ public List<ScopeStatus> status()throws SQLException{
+  List<ScopeStatus> out=new ArrayList<>();
+  for(Scope s:scopes)out.add(local(s,c->{
+   try(PreparedStatement p=c.prepareStatement("SELECT count(*) FILTER(WHERE d.status='PENDING'),count(*) FILTER(WHERE d.status='BLOCKED'),count(*) FILTER(WHERE d.status='DELIVERED'),count(*) FILTER(WHERE d.status='SKIPPED'),"+
+     "min(d.captured_at) FILTER(WHERE d.status IN('PENDING','BLOCKED')),(array_agg(d.last_error ORDER BY d.occurred_at) FILTER(WHERE d.status IN('PENDING','BLOCKED') AND d.last_error IS NOT NULL))[1],"+
+     "(SELECT last_capture_at FROM "+S+"feed_relay_cursors k WHERE k.cell_id=? AND k.facility_id=?),(SELECT last_capture_error FROM "+S+"feed_relay_cursors k WHERE k.cell_id=? AND k.facility_id=?) "+
+     "FROM "+S+"feed_deliveries d WHERE d.cell_id=? AND d.facility_id=?")){
+    for(int i=0;i<3;i++){p.setObject(2*i+1,s.cell());p.setObject(2*i+2,s.facility());}
+    try(ResultSet r=p.executeQuery()){
+     r.next();Timestamp oldest=r.getTimestamp(5),capture=r.getTimestamp(7);
+     return new ScopeStatus(s.cell(),s.facility(),r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),oldest==null?null:oldest.toInstant(),r.getString(6),capture==null?null:capture.toInstant(),r.getString(8));
+    }
+   }
+  }));
+  return out;
+ }
+ /** Healthy needs a recent successful capture, nothing blocked, and no event waiting beyond the limit. A source that cannot be read is not an empty queue. */
+ public static boolean healthy(List<ScopeStatus> scopes,Instant now,Duration maxAge){
+  return scopes.stream().allMatch(s->s.blocked()==0&&s.lastCaptureError()==null&&s.lastCaptureAt()!=null&&!s.lastCaptureAt().plus(maxAge).isBefore(now)&&(s.oldestUndelivered()==null||!s.oldestUndelivered().plus(maxAge).isBefore(now)));
+ }
+
+ /** SQL a clinical-core owner applies once: read-only, only the medication feed events and the columns needed, and still limited to the facility the relay sets. */
+ public static String sourceAuthoritySql(){
+  String tenantFacility="tenant_id=NULLIF(current_setting('app.tenant_id',true),'')::uuid AND facility_id=NULLIF(current_setting('app.facility_id',true),'')::uuid";
+  return "BEGIN;\n"+
+   "GRANT SELECT (tenant_id,facility_id,event_id,event_type,payload,created_at) ON clinical_outbox TO "+READER_ROLE+";\n"+
+   "GRANT SELECT (tenant_id,facility_id,order_id,patient_id) ON medication_orders TO "+READER_ROLE+";\n"+
+   "GRANT SELECT (tenant_id,facility_id,order_id,version,status,formulary_entry_id,priority,dispense_quantity_value,dispense_unit_system,dispense_unit_code) ON medication_order_versions TO "+READER_ROLE+";\n"+
+   "DROP POLICY IF EXISTS m13_feed_read ON clinical_outbox;\n"+
+   "CREATE POLICY m13_feed_read ON clinical_outbox FOR SELECT TO "+READER_ROLE+" USING ("+tenantFacility+" AND event_type IN('"+ORDER_EVENT+"','"+STOP_EVENT+"'));\n"+
+   "DROP POLICY IF EXISTS m13_feed_read ON medication_orders;\n"+
+   "CREATE POLICY m13_feed_read ON medication_orders FOR SELECT TO "+READER_ROLE+" USING ("+tenantFacility+");\n"+
+   "DROP POLICY IF EXISTS m13_feed_read ON medication_order_versions;\n"+
+   "CREATE POLICY m13_feed_read ON medication_order_versions FOR SELECT TO "+READER_ROLE+" USING ("+tenantFacility+");\n"+
+   "COMMIT;\n";
+ }
+
+ // ---------------------------------------------------------------- HTTP
+ /** status -1 means no response was received. */
+ public record Response(int status,String error){}
+
+ public static final class Client{
+  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
+  private final String base;private final Tokens tokens;
+  public Client(String baseUrl,Tokens tokens){
+   if(baseUrl==null||!baseUrl.matches("https?://.+"))throw new IllegalStateException("relay_pharmacy_endpoint_not_configured");
+   this.base=baseUrl.replaceAll("/+$","")+"/api/v1/pharmacy";this.tokens=Objects.requireNonNull(tokens);
+  }
+  /** The idempotency key derives from the event alone, so a retry after a lost response replays the first result. */
+  private static String key(String kind,UUID event){return UUID.nameUUIDFromBytes(("synqoria-m13-feed|"+kind+"|"+event).getBytes(StandardCharsets.UTF_8)).toString();}
+  Response stop(Scope s,UUID event,UUID dispense){
+   return send(s,"POST","/feed/stop-requests",key("stop",event),Map.of("sourceEventId",event,"dispenseId",dispense));
+  }
+  Response order(Scope s,UUID event,UUID order,Map<String,Object> body){
+   return send(s,"PUT","/feed/orders/"+order,key("order",event),body);
+  }
+  private Response send(Scope s,String method,String path,String key,Map<String,Object> body){
+   String bearer;
+   try{bearer=tokens.token(s);}
+   catch(InterruptedException x){Thread.currentThread().interrupt();return new Response(-1,"TOKEN_UNAVAILABLE");}
+   catch(Exception x){return new Response(-1,"TOKEN_UNAVAILABLE");}
+   HttpRequest req=HttpRequest.newBuilder(URI.create(base+path)).timeout(Duration.ofSeconds(10)).header("Authorization","Bearer "+bearer).header("Content-Type","application/json").header("Accept","application/json")
+    .header("Idempotency-Key",key).method(method,HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+   try{
+    HttpResponse<String> r=http.send(req,HttpResponse.BodyHandlers.ofString());
+    return new Response(r.statusCode(),errorCode(r.body()));
+   }catch(InterruptedException x){Thread.currentThread().interrupt();return new Response(-1,"M13_UNREACHABLE");}
+   catch(IOException x){return new Response(-1,"M13_UNREACHABLE");}
+  }
+  private static String errorCode(String body){
+   try{JsonNode n=JSON.readTree(body);return n.hasNonNull("error")?n.get("error").asString():null;}catch(RuntimeException x){return null;}
+  }
+ }
+
+ /** OAuth2 client credentials, per scope: the M13 feed grant is minted for one cell and facility, by the IdP. */
+ public static final class ClientCredentials implements Tokens{
+  private record Held(String token,Instant renewAt){}
+  private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
+  private final URI endpoint;private final String clientId,secret,audience;private final Clock clock;
+  private final Map<Scope,Held> held=new ConcurrentHashMap<>();
+  public ClientCredentials(String endpoint,String clientId,String secret,String audience,Clock clock){
+   if(endpoint==null||!endpoint.startsWith("https://")||clientId==null||clientId.isBlank()||secret==null||secret.isBlank()||audience==null||audience.isBlank())
+    throw new IllegalStateException("relay_token_endpoint_not_configured");
+   this.endpoint=URI.create(endpoint);this.clientId=clientId;this.secret=secret;this.audience=audience;this.clock=clock;
+  }
+  @Override public String token(Scope s)throws Exception{
+   Held h=held.get(s);Instant now=clock.instant();
+   if(h!=null&&now.isBefore(h.renewAt()))return h.token();
+   String form="grant_type=client_credentials&audience="+enc(audience)+"&synqoria_cell="+s.cell()+"&synqoria_facility="+s.facility();
+   HttpRequest req=HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(10)).header("Content-Type","application/x-www-form-urlencoded")
+    .header("Authorization","Basic "+Base64.getEncoder().encodeToString((enc(clientId)+":"+enc(secret)).getBytes(StandardCharsets.UTF_8)))
+    .POST(HttpRequest.BodyPublishers.ofString(form)).build();
+   HttpResponse<String> r=http.send(req,HttpResponse.BodyHandlers.ofString());
+   if(r.statusCode()!=200)throw new IOException("token_endpoint_status");
+   JsonNode n=JSON.readTree(r.body());
+   if(!n.hasNonNull("access_token"))throw new IOException("token_missing");
+   long ttl=n.hasNonNull("expires_in")?n.get("expires_in").asLong():0;
+   held.put(s,new Held(n.get("access_token").asString(),now.plusSeconds(Math.max(0,ttl-60))));
+   return n.get("access_token").asString();
+  }
+  private static String enc(String v){return URLEncoder.encode(v,StandardCharsets.UTF_8);}
+ }
+}

@@ -336,6 +336,7 @@ services:
       SYNQORIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
       SYNQORIA_OPS_API_ORIGIN: http://operations-core:8094
       SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8096
+      SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
       SYNQORIA_PORTAL_API_ORIGIN: http://portal-core:8118
       SYNQORIA_PRIVACY_API_ORIGIN: http://privacy-core:8132
       SYNQORIA_REFERRAL_API_ORIGIN: http://referrals-core:8116

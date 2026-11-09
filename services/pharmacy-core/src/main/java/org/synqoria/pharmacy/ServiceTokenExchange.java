@@ -31,14 +31,15 @@ import tools.jackson.databind.json.JsonMapper;
 final class ServiceTokenExchange {
  private static final String GRANT="urn:ietf:params:oauth:grant-type:token-exchange",ACCESS="urn:ietf:params:oauth:token-type:access_token";
  private static final Pattern BEARER=Pattern.compile("^[A-Za-z0-9_.~-]{16,8192}$");
- private static final int MAX_ENTRIES=2048;
+ private static final Pattern LOGIN_AGE=Pattern.compile("^[1-9][0-9]{0,8}$");
+ private static final int MAX_ENTRIES=2048,SAFETY_SECONDS=20;
  private record Cached(String token,long expiresAtMillis){}
 
- private final HttpClient client;private final URI endpoint;private final String audience,clientId,clientSecret;private final JwtDecoder decoder;private final Clock clock;private final JsonMapper json;
+ private final HttpClient client;private final URI endpoint;private final String audience,clientId,clientSecret,maxLoginAgeSeconds;private final JwtDecoder decoder;private final Clock clock;private final JsonMapper json;
  private final Map<String,Cached> cache=new ConcurrentHashMap<>();
 
- ServiceTokenExchange(HttpClient client,URI endpoint,String audience,String clientId,String clientSecret,JwtDecoder decoder,Clock clock,JsonMapper json){
-  this.client=client;this.endpoint=endpoint;this.audience=audience;this.clientId=clientId;this.clientSecret=clientSecret;this.decoder=decoder;this.clock=clock;this.json=json;
+ ServiceTokenExchange(HttpClient client,URI endpoint,String audience,String clientId,String clientSecret,String maxLoginAgeSeconds,JwtDecoder decoder,Clock clock,JsonMapper json){
+  this.client=client;this.endpoint=endpoint;this.audience=audience;this.clientId=clientId;this.clientSecret=clientSecret;this.maxLoginAgeSeconds=maxLoginAgeSeconds;this.decoder=decoder;this.clock=clock;this.json=json;
  }
 
  private static String form(Map<String,String> fields){
@@ -81,16 +82,35 @@ final class ServiceTokenExchange {
   long lifetime=body.path("expires_in").asLong(-1);
   String token=body.path("access_token").asString("");
   if(status!=200||!ACCESS.equals(body.path("issued_token_type").asString(""))||!"bearer".equalsIgnoreCase(body.path("token_type").asString(""))||!BEARER.matcher(token).matches()||lifetime<30)throw unavailable();
-  verify(actor,token);
-  remember(key,new Cached(token,now+Math.min(lifetime-20,840)*1000L));
+  long until=cacheUntil(verify(actor,token),lifetime,now);
+  if(until>now)remember(key,new Cached(token,until));
   return token;
  }
 
- private void verify(Actor actor,String token){
+ /**
+  * The last instant the token may be served from memory, the same rule as apps/web/lib/service-token-exchange.mjs (PR #409). clinical-core refuses a token once its login is older than
+  * SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS, so without that limit or a readable auth_time the token is used once and not cached.
+  */
+ private long cacheUntil(Jwt jwt,long lifetime,long now){
+  long until=now+Math.min(lifetime-SAFETY_SECONDS,840)*1000L;
+  if(jwt.getExpiresAt()!=null)until=Math.min(until,(jwt.getExpiresAt().getEpochSecond()-SAFETY_SECONDS)*1000L);
+  String limit=maxLoginAgeSeconds==null?"":maxLoginAgeSeconds.trim();
+  Long authTime=epochSeconds(jwt.getClaim("auth_time"));
+  if(!LOGIN_AGE.matcher(limit).matches()||authTime==null)return now;
+  return Math.min(until,(authTime+Long.parseLong(limit)-SAFETY_SECONDS)*1000L);
+ }
+ private static Long epochSeconds(Object claim){
+  if(claim instanceof java.time.Instant i)return i.getEpochSecond();
+  if(claim instanceof Long||claim instanceof Integer)return ((Number)claim).longValue();
+  return null;
+ }
+
+ private Jwt verify(Actor actor,String token){
   Jwt jwt;
   try{jwt=decoder.decode(token);}catch(JwtException e){throw unavailable();}
   if(!actor.id().toString().equals(jwt.getSubject())||!actor.tenant().toString().equals(jwt.getClaimAsString("tenant_id"))||!actor.facility().toString().equals(jwt.getClaimAsString("facility_id")))
    throw new Violation("tenant_mapping_mismatch");
+  return jwt;
  }
  private void remember(String key,Cached entry){
   long now=clock.millis();

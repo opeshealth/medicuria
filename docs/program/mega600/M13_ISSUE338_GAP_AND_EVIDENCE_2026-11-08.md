@@ -33,7 +33,7 @@ PR title and head SHA are recorded on the pull request and in the delivery repor
 ## (d) Dependencies
 * **M08 (blocking for enablement).** M13 follows contract v1 (`docs/program/mega600/M08_RELEASE_TICKET_CONTRACT_2026-11-09.md`): one ticket per dispense id for ever, consume, query by dispense id, handover confirmation, stop resolution. `HttpReleaseAuthority` implements it and is selected only by `SYNQORIA_M13_M08_BASE_URL` (https, no default) with the RFC 8693 exchange settings; with no configuration the wiring is `ReleaseAuthority.Unavailable`, which refuses every call. Enablement still needs Issue #71 sign-off and an issuer that mints `tenant_id` on M13 tokens and exchanges per actor.
 * M07 safety state: only through M08. M13 never reads or writes `patient_safety_state` (contract section 1).
-* M08 order feed and `medication.release.stop_requested`: inbound `PUT /feed/orders/{order}` and `POST /feed/stop-requests` exist; no publisher exists.
+* M08 order feed and `medication.release.stop_requested`: delivered by the relay `FeedRelay` (`java -jar app.jar feed-relay`, dark behind the M13 gate, config `SYNQORIA_M13_FEED_RELAY_CONFIG`, source grants from `feed-relay source-authority`). Not deployed; needs an issuer that mints the `pharmacy.feed` grant per cell and facility.
 * M30 product identity: `product_code` is an opaque reference and is not validated against M30.
 * M33 privilege codes and credentialing. M19 billing (none built; outbox events only).
 
