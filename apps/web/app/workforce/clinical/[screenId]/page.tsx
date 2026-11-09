@@ -27,10 +27,10 @@ import {PatientIdentityPanel} from "../../../../components/registry/PatientIdent
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {LabWorkbench,type Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
+import {PharmacyWorkbench,type Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
 import {NursingWorkbench,type Screen as NursingScreen} from "../../../../components/nursing/NursingWorkbench";
 import {ImagingWorkbench,type Screen as ImagingScreen} from "../../../../components/imaging/ImagingWorkbench";
 import {AllergyWorkbench,type AllergyScreen} from "../../../../components/allergies/AllergyWorkbench";
-import {PharmacyWorkbench,type Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
 import {EmergencyIntakeWorkbench} from "../../../../components/triage/EmergencyIntakeWorkbench";
 import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPanel";
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
@@ -118,12 +118,12 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
+ // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
+ if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen}/>;
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M07")return <AllergyWorkbench screen={screenId as AllergyScreen}/>;
- // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
- if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;
