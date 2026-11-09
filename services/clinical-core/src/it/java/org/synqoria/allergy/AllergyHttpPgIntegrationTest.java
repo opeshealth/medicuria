@@ -19,16 +19,17 @@ import static org.synqoria.safety.SafetyPgFixture.*;
 final class AllergyHttpPgIntegrationTest {
  private static void ready(){Assumptions.assumeTrue("1".equals(System.getenv("SYNQORIA_CC_PG_TEST")));}
  private final SafetyPgFixture fx=new SafetyPgFixture();
- private final UUID doctor=UUID.randomUUID(),checker=UUID.randomUUID(),viewer=UUID.randomUUID(),elsewhere=UUID.randomUUID();
+ private final UUID doctor=UUID.randomUUID(),checker=UUID.randomUUID(),viewer=UUID.randomUUID(),elsewhere=UUID.randomUUID(),cfgAdmin=UUID.randomUUID(),cfgAdmin2=UUID.randomUUID();
+ private static final Set<String> CONFIG_CAPS=Set.of("safety:config:propose","safety:config:approve");
  private final Map<String,String> env=new HashMap<>();
  private HttpServer server;private final HttpClient client=HttpClient.newHttpClient();private URI base;
  private static String tok(String n){return "SYNQORIA_M07_TEST_TOKEN_"+n+"_0123456789";}
  private void start(boolean enabled)throws Exception{
   fx.base();fx.activateM07Config(true);
   if(enabled){env.put("SYNQORIA_M07_ENABLED","true");env.put("SYNQORIA_M07_AUTHORIZATION_REF",AUTH);}
-  Map<String,UUID> actors=Map.of(tok("DOC"),doctor,tok("CHK"),checker,tok("VIEW"),viewer,tok("ELSE"),elsewhere);Instant now=Instant.now();
+  Map<String,UUID> actors=Map.of(tok("DOC"),doctor,tok("CHK"),checker,tok("VIEW"),viewer,tok("ELSE"),elsewhere,tok("CFG"),cfgAdmin,tok("CFG2"),cfgAdmin2);Instant now=Instant.now();
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,fx.tenant,a.equals(elsewhere)?fx.fac2:fx.fac,now.minusSeconds(60),now.plusSeconds(600),true,false));},
-   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(viewer)?Set.of("allergy:read"):id.actor().equals(checker)?Set.of("allergy:read","allergy:reconcile:check"):M07_CAPS,Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
+   id->Optional.of(new TrustedSessionAdmission.Privileges(id.actor().equals(cfgAdmin)||id.actor().equals(cfgAdmin2)?CONFIG_CAPS:id.actor().equals(viewer)?Set.of("allergy:read"):id.actor().equals(checker)?Set.of("allergy:read","allergy:reconcile:check"):M07_CAPS,Set.of(),true,true)),"synthetic-issuer","synqoria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
   server.createContext("/",new AllergyHttpHandler(new BearerAdmission(session),a->fx.scoped(a),Clock.systemUTC(),new ModuleGate("M07",env::get)));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
@@ -40,6 +41,37 @@ final class AllergyHttpPgIntegrationTest {
   return client.send(b.build(),HttpResponse.BodyHandlers.ofString());
  }
  private static String field(String json,String key){var m=java.util.regex.Pattern.compile("\""+key+"\":\"?([^\",}\\]]*)").matcher(json);return m.find()?m.group(1):null;}
+ private static final String CONFIG="/api/v1/clinical/safety-config/"+SafetyGovernedConfig.M07_TERMINOLOGY;
+ private static String proposeConfig(String cmd){return "{\"commandId\":\""+cmd+"\",\"evidenceRef\":\"SYNTHETIC-EVIDENCE-0002\",\"payload\":{\"substanceSystems\":[\""+SUBSTANCES+"\"],\"manifestationSystems\":[\""+MANIFESTATIONS+"\"],\"allowUncodedSubstance\":true}}";}
+ private static String approveConfig(){return "{\"commandId\":\""+UUID.randomUUID()+"\"}";}
+ @Test void configRoutesAreDarkUntilTheGateOpens()throws Exception{
+  ready();start(false);try{
+   var r=call("POST",CONFIG,null,proposeConfig(UUID.randomUUID().toString()));
+   assertEquals(503,r.statusCode());assertTrue(r.body().contains("module_not_authorized"));
+   assertEquals(503,call("POST",CONFIG+"/1/approve",null,approveConfig()).statusCode());
+  }finally{server.stop(0);}
+ }
+ @Test void governedConfigIsProposedAndApprovedByTwoDifferentActorsOverHttp()throws Exception{
+  ready();start(true);try{
+   String cmd=UUID.randomUUID().toString();
+   assertEquals(401,call("POST",CONFIG,null,proposeConfig(cmd)).statusCode());
+   assertEquals(403,call("POST",CONFIG,tok("DOC"),proposeConfig(cmd)).statusCode(),"no propose capability");
+   assertEquals(422,call("POST","/api/v1/clinical/safety-config/NOT_A_KIND",tok("CFG"),proposeConfig(UUID.randomUUID().toString())).statusCode());
+   var made=call("POST",CONFIG,tok("CFG"),proposeConfig(cmd));assertEquals(201,made.statusCode(),made.body());
+   String v=field(made.body(),"version");
+   assertEquals(409,call("POST",CONFIG,tok("CFG"),proposeConfig(cmd)).statusCode(),"a commandId is usable once");
+   assertEquals(1L,count("SELECT count(*) FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND status='DRAFT'",fx.tenant,SafetyGovernedConfig.M07_TERMINOLOGY),"the retry made no second draft");
+   String path=CONFIG+"/"+v+"/approve";
+   var self=call("POST",path,tok("CFG"),approveConfig());assertEquals(403,self.statusCode());assertTrue(self.body().contains("maker_checker_violation"),self.body());
+   assertEquals(403,call("POST",path,tok("DOC"),approveConfig()).statusCode());
+   var ok=call("POST",path,tok("CFG2"),approveConfig());assertEquals(200,ok.statusCode(),ok.body());
+   assertEquals(409,call("POST",path,tok("CFG2"),approveConfig()).statusCode(),"config_not_draft");
+   assertEquals(1L,count("SELECT count(*) FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND status='ACTIVE' AND approved_by=? AND proposed_by=? AND authorization_ref=?",fx.tenant,SafetyGovernedConfig.M07_TERMINOLOGY,cfgAdmin2,cfgAdmin,AUTH));
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='safety.config.propose' AND outcome='OK'",fx.tenant,cfgAdmin));
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='safety.config.approve' AND outcome='OK'",fx.tenant,cfgAdmin2));
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='safety.config.approve' AND outcome='REFUSED' AND detail_code='maker_checker_violation'",fx.tenant,cfgAdmin));
+  }finally{server.stop(0);}
+ }
  private static String entry(String code,String extra){
   return "\"type\":\"allergy\",\"verificationStatus\":\"confirmed\",\"substance\":{\"system\":\""+SUBSTANCES+"\",\"code\":\""+code+"\",\"display\":\"Synthetic "+code+"\"},\"reactions\":[{\"system\":\""+MANIFESTATIONS+"\",\"code\":\"R1\",\"severity\":\"mild\"}],\"sourceType\":\"PATIENT\""+extra;
  }

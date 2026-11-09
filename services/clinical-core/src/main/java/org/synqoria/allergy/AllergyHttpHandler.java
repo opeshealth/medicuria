@@ -27,14 +27,16 @@ import org.synqoria.security.TrustedAccessContext;
  *   POST  /api/v1/clinical/patients/{id}/allergy-reconciliations        M07-S03 maker step
  *   POST  /api/v1/clinical/allergy-reconciliations/{id}/decision        M07-S03 checker step (CONFIRM|REJECT) or maker CANCEL
  *   GET   /api/v1/clinical/patients/{id}/allergy-feed                   M26 AllergyFeed projection (pull)
+ *   POST  /api/v1/clinical/safety-config/{kind}                         maker: propose a DRAFT of a governed configuration (safety:config:propose)
+ *   POST  /api/v1/clinical/safety-config/{kind}/{version}/approve       checker, a different actor (safety:config:approve)
  */
 public final class AllergyHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/(allergies|allergy-assessments|allergy-reconciliations|allergy-feed)|allergies/("+U+")|allergy-reconciliations/("+U+")/decision)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/(allergies|allergy-assessments|allergy-reconciliations|allergy-feed)|allergies/("+U+")|allergy-reconciliations/("+U+")/decision|safety-config/([A-Z0-9_]{4,40})(?:/([1-9][0-9]{0,8})/approve)?)$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
- private static final int MAX_BODY=8192;
+ private static final int MAX_BODY=8192,MAX_CONFIG_BODY=SafetyJson.MAX_BYTES;
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;
  public AllergyHttpHandler(BearerAdmission bearer,ScopedConnections connections,Clock clock,ModuleGate gate){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);this.gate=Objects.requireNonNull(gate);
@@ -72,8 +74,8 @@ public final class AllergyHttpHandler implements HttpHandler {
    case "permission_denied","maker_checker_violation","forbidden"->403;
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
-   case "command_id_reused","conflict","duplicate_active_entry","patient_merged","stale_basis","entry_closed","reconciliation_closed","active_entries_exist","declared_state_conflict"->409;
-   case "invalid_entry","invalid_assessment","invalid_reconciliation","invalid_decision","reason_required","no_change","unreviewed_entries","terminology_system_not_allowed","uncoded_substance_not_allowed","constraint_violation","invalid_safety_change"->422;
+   case "command_id_reused","conflict","duplicate_active_entry","patient_merged","stale_basis","entry_closed","reconciliation_closed","active_entries_exist","declared_state_conflict","config_not_draft"->409;
+   case "invalid_entry","invalid_assessment","invalid_reconciliation","invalid_decision","reason_required","no_change","unreviewed_entries","terminology_system_not_allowed","uncoded_substance_not_allowed","invalid_config","constraint_violation","invalid_safety_change"->422;
    default->503;   // module_not_authorized, *_unconfigured, input_not_registered, lock_timeout, serialization_conflict, unavailable, forbidden (database refused)
   };
  }
@@ -91,18 +93,22 @@ public final class AllergyHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod();
    String kind,key;UUID id;
-   if(m.group(1)!=null){id=UUID.fromString(m.group(1));key=m.group(2);}
+   if(m.group(5)!=null){id=null;key=m.group(6)==null?"config":"config-approve";}
+   else if(m.group(1)!=null){id=UUID.fromString(m.group(1));key=m.group(2);}
    else if(m.group(3)!=null){id=UUID.fromString(m.group(3));key="entry";}
    else{id=UUID.fromString(m.group(4));key="decision";}
    switch(key){
     case "allergies"->kind=method.equals("GET")?"summary":method.equals("POST")?"record":"";
     case "allergy-assessments"->kind=method.equals("POST")?"assess":"";
+    case "config"->kind=method.equals("POST")?"config-propose":"";
+    case "config-approve"->kind=method.equals("POST")?"config-approve":"";
     case "allergy-reconciliations"->kind=method.equals("GET")?"reconciliations":method.equals("POST")?"prepare":"";
     case "allergy-feed"->kind=method.equals("GET")?"feed":"";
     case "entry"->kind=method.equals("GET")?"history":method.equals("PATCH")?"correct":"";
     default->kind=method.equals("POST")?"decide":"";
    }
    if(kind.isEmpty()){send(x,405,problem(405,"method_not_allowed"),rid);return;}
+   int limit=kind.startsWith("config-")?MAX_CONFIG_BODY:MAX_BODY;
    boolean read=method.equals("GET");
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -113,7 +119,7 @@ public final class AllergyHttpHandler implements HttpHandler {
    if(!read){
     var ct=h.get("Content-Type");var len=h.get("Content-Length");
     if(ct==null||ct.size()!=1||!"application/json".equals(ct.get(0).trim().toLowerCase(Locale.ROOT))){send(x,415,problem(415,"unsupported_media_type"),rid);return;}
-    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,4}")||Integer.parseInt(len.get(0))>MAX_BODY){send(x,400,problem(400,"invalid_request"),rid);return;}
+    if(len==null||len.size()!=1||!len.get(0).matches("[1-9][0-9]{0,4}")||Integer.parseInt(len.get(0))>limit){send(x,400,problem(400,"invalid_request"),rid);return;}
    }else if(h.containsKey("Content-Type")||(h.containsKey("Content-Length")&&!"0".equals(h.getFirst("Content-Length")))){send(x,400,problem(400,"invalid_request"),rid);return;}
    Instant now=clock.instant();
    Optional<TrustedAccessContext> identity=bearer.admit(h,now);
@@ -121,8 +127,8 @@ public final class AllergyHttpHandler implements HttpHandler {
    TrustedAccessContext a=identity.get();
    Map<String,Object> body=null;
    if(!read){
-    byte[] raw=x.getRequestBody().readNBytes(MAX_BODY+1);
-    if(raw.length>MAX_BODY||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,problem(400,"invalid_request"),rid);return;}
+    byte[] raw=x.getRequestBody().readNBytes(limit+1);
+    if(raw.length>limit||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,problem(400,"invalid_request"),rid);return;}
     try{body=SafetyJson.parseObject(raw);}catch(RuntimeException e){send(x,400,problem(400,"invalid_request"),rid);return;}
    }
    var svc=new AllergyJdbc(connections.forActor(a),gate);
@@ -132,6 +138,17 @@ public final class AllergyHttpHandler implements HttpHandler {
      case "history"->send(x,200,SafetyJson.render(svc.history(a,id,now)),rid);
      case "reconciliations"->send(x,200,SafetyJson.render(svc.reconciliations(a,id,now)),rid);
      case "feed"->send(x,200,SafetyJson.render(svc.feed(a,id,now)),rid);
+     case "config-propose"->{
+      allow(body,Set.of("commandId","evidenceRef","payload"),Set.of());
+      int v=svc.proposeConfig(a,uuid(body.get("commandId")),m.group(5),map(body.get("payload")),req(body,"evidenceRef"),now);
+      Map<String,Object> o=new LinkedHashMap<>();o.put("kind",m.group(5));o.put("version",(long)v);o.put("status","DRAFT");
+      send(x,201,SafetyJson.render(o),rid);}
+     case "config-approve"->{
+      allow(body,Set.of("commandId"),Set.of());
+      int v=Integer.parseInt(m.group(6));
+      svc.approveConfig(a,uuid(body.get("commandId")),m.group(5),v,now);
+      Map<String,Object> o=new LinkedHashMap<>();o.put("kind",m.group(5));o.put("version",(long)v);o.put("status","ACTIVE");
+      send(x,200,SafetyJson.render(o),rid);}
      case "record"->{
       UUID cmd=uuid(body.get("commandId"));
       var r=svc.record(a,cmd,id,entry(withoutCommand(body),true),now);

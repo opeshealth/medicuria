@@ -8,8 +8,9 @@ import java.util.regex.Pattern;
 /**
  * M11 build-dark gate (Issue #71). The laboratory module is DISABLED BY DEFAULT: every command and query refuses with {@code module_not_authorized}
  * (HTTP 503) unless BOTH {@code SYNQORIA_M11_ENABLED=true} AND a well-formed non-empty {@code SYNQORIA_M11_AUTHORIZATION_REF} are configured. The
- * reference is recorded in the hash-chained audit row of every command. The environment is read on every call (no cached "enabled"), so revoking the
- * reference closes the module without a restart.
+ * reference is recorded in the hash-chained audit row of every command. The configured source is read on every call and no decision is cached, but in
+ * production that source is the process environment, which cannot change while the process runs: revoking the reference closes the module only when the
+ * process is restarted with the new values.
  */
 public final class LabModuleGate {
  public static final String ENABLED_ENV = "SYNQORIA_M11_ENABLED";

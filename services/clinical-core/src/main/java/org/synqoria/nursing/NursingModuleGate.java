@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 /**
  * M10 GATED BUILD (Issue #71) enablement gate. The module is DISABLED BY DEFAULT and fails closed: it is active only when BOTH
  * SYNQORIA_M10_ENABLED is exactly "true" AND SYNQORIA_M10_AUTHORIZATION_REF is a well-formed, non-empty reference. The reference is recorded
- * on every command ledger row and outbox payload. Evaluated on every request (no caching) so a revoked authorization takes effect at once.
+ * on every command ledger row and outbox payload. Evaluated on every request with no cached decision, but in production the source is the process environment, which cannot change while the process runs: revoking takes effect only when the process is restarted with the new values.
  * Setting the flag without a reference, or a reference without the flag, leaves the module refusing everything with 503 module_not_authorized.
  */
 public final class NursingModuleGate {

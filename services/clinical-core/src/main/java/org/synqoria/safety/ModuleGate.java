@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
  *   SYNQORIA_&lt;MODULE&gt;_ENABLED=true  (exactly the string "true")  AND
  *   SYNQORIA_&lt;MODULE&gt;_AUTHORIZATION_REF=&lt;non-empty reference of the written authorization&gt;
  * are configured. Anything else is the stable refusal {@value #REFUSAL}. The reference is recorded in the audit trail of every command.
- * It is read on every call (never cached) so a revoked flag takes effect immediately.
+ * The configured source is read on every call and no decision is cached, but in production that source is the process environment, which cannot change while the process runs: revoking takes effect only when the process is restarted with the new values.
  */
 public final class ModuleGate {
  public static final String REFUSAL="module_not_authorized";

@@ -16,8 +16,8 @@ public final class MedicationDoses extends MedicationSupport {
  public static final String HIGH_ALERT_FLAG="HIGH_ALERT";
  public MedicationDoses(BedOccupancyJdbc.Connections connections,ModuleGate gate){super(connections,gate);}
 
- /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set is M30's explicit statement that the drug is not flagged. */
- public record DoseView(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String status,UUID formularyEntryId,long formularyVersion,String display,BigDecimal doseValue,String unitSystem,String unitCode,String routeSystem,String routeCode,Instant scheduledAt,Set<String> alertFlags,UUID encounterId){}
+ /** status is the M08 lifecycle state of the order now, and orderVersion its current version. alertFlags is never null: an empty set is M30's explicit statement that the drug is not flagged. assessedPost is the safety revision the order was last assessed at; null when never assessed. */
+ public record DoseView(UUID doseId,UUID patientId,UUID orderId,long orderVersion,String status,UUID formularyEntryId,long formularyVersion,String display,BigDecimal doseValue,String unitSystem,String unitCode,String routeSystem,String routeCode,Instant scheduledAt,Set<String> alertFlags,UUID encounterId,Long assessedPost){}
 
  public Map<String,Object> issue(TrustedAccessContext a,UUID command,UUID order,int ifVersion,List<Instant> scheduledTimes,Instant now){
   String auth=gate.authorizationRef();Objects.requireNonNull(command);need(a,"medication:dose:issue");
@@ -30,7 +30,7 @@ public final class MedicationDoses extends MedicationSupport {
    OrderHead h=lockOrder(c,a,order);
    if(!"AUTHORIZED".equals(h.status()))throw new SafetyRefused("order_not_active");
    if(h.version()!=ifVersion)throw new SafetyRefused("stale_version");
-   if(h.assessedPost()==null||l.revision()>h.assessedPost())throw new SafetyRefused("order_review_required");
+   if(PatientSafetyState.orderReviewRequired(h.assessedPost(),l.revision()))throw new SafetyRefused("order_review_required");
    List<Object> ids=new ArrayList<>();
    for(Instant t:times){
     UUID dose=UUID.randomUUID();
@@ -42,10 +42,10 @@ public final class MedicationDoses extends MedicationSupport {
   });
  }
 
- private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,o.status,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id";
+ private static final String COLS="d.dose_id,d.patient_id,d.order_id,o.current_version,o.status,v.formulary_entry_id,v.formulary_version,v.medication_display,v.dose_value,v.dose_unit_system,v.dose_unit_code,v.route_system,v.route_code,d.scheduled_at,v.high_alert,o.encounter_id,o.assessed_post_revision";
  private static final String FROM=" FROM medication_order_doses d JOIN medication_orders o ON o.tenant_id=d.tenant_id AND o.order_id=d.order_id JOIN medication_order_versions v ON v.tenant_id=o.tenant_id AND v.order_id=o.order_id AND v.version=o.current_version";
  private static DoseView view(ResultSet r) throws SQLException {
-  return new DoseView(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getString(5),r.getObject(6,UUID.class),r.getLong(7),r.getString(8),r.getBigDecimal(9),r.getString(10),r.getString(11),r.getString(12),r.getString(13),r.getTimestamp(14).toInstant(),r.getBoolean(15)?Set.of(HIGH_ALERT_FLAG):Set.of(),r.getObject(16,UUID.class));
+  return new DoseView(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getInt(4),r.getString(5),r.getObject(6,UUID.class),r.getLong(7),r.getString(8),r.getBigDecimal(9),r.getString(10),r.getString(11),r.getString(12),r.getString(13),r.getTimestamp(14).toInstant(),r.getBoolean(15)?Set.of(HIGH_ALERT_FLAG):Set.of(),r.getObject(16,UUID.class),r.getObject(17,Long.class));
  }
  private static void inTransaction(Connection c) throws SQLException {if(c.getAutoCommit()||c.isReadOnly())throw new SafetyRefused("unavailable");}
 

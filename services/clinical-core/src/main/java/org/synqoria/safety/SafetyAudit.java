@@ -13,6 +13,11 @@ import org.synqoria.security.TrustedAccessContext;
  */
 public final class SafetyAudit {
  private SafetyAudit(){}
+ /** Once-only commands that have no effect row of their own (governed configuration). Serializes on the command id, then refuses one this facility has already committed. */
+ public static void claimCommand(Connection c,TrustedAccessContext a,UUID command) throws SQLException {
+  SafetySql.one(c,"SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))::text",r->1,a.tenantId()+"|"+a.facilityId()+"|"+command);
+  if(SafetySql.one(c,"SELECT 1 FROM safety_command_audit WHERE tenant_id=? AND facility_id=? AND command_id=? AND outcome='OK' LIMIT 1",r->1,a.tenantId(),a.facilityId(),command).isPresent())throw new SafetyRefused("command_id_reused");
+ }
  public static void record(Connection c,TrustedAccessContext a,UUID patient,String module,String operation,UUID command,String authorizationRef,String outcome,String detail) throws SQLException {
   SafetySql.exec(c,"INSERT INTO safety_command_audit (tenant_id,facility_id,audit_id,patient_id,module,operation,actor_id,command_id,authorization_ref,outcome,detail_code) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
    a.tenantId(),a.facilityId(),UUID.randomUUID(),patient,module,operation,a.actorId(),command,authorizationRef,outcome,detail);

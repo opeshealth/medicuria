@@ -42,6 +42,26 @@ public final class AllergyJdbc {
    catch(RuntimeException e){try{c.rollback();}catch(SQLException ignored){}throw e;}
   }catch(SQLException e){throw new SafetyRefused("unavailable");}
  }
+ /** Maker over HTTP for safety_governed_config. A commandId is usable once. The authorization reference comes from the gate, never from the caller. Ships no values: the payload is the hospital's. */
+ public int proposeConfig(TrustedAccessContext a,UUID command,String kind,Map<String,Object> payload,String evidenceRef,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);
+  return guarded(a,null,"safety.config.propose",command,auth,"safety:config:propose",c->{
+   SafetyAudit.claimCommand(c,a,command);
+   int v=SafetyGovernedConfig.propose(c,a,kind,payload,evidenceRef,auth,now);
+   SafetyAudit.record(c,a,null,AllergyModel.MODULE,"safety.config.propose",command,auth,"OK",null);
+   return v;
+  });
+ }
+ /** Checker over HTTP: a different actor from the maker, enforced by SafetyGovernedConfig.approve; a refusal is audited. */
+ public void approveConfig(TrustedAccessContext a,UUID command,String kind,int version,Instant now){
+  String auth=gate.authorizationRef();Objects.requireNonNull(command);
+  guarded(a,null,"safety.config.approve",command,auth,"safety:config:approve",c->{
+   SafetyAudit.claimCommand(c,a,command);
+   SafetyGovernedConfig.approve(c,a,kind,version,now);
+   SafetyAudit.record(c,a,null,AllergyModel.MODULE,"safety.config.approve",command,auth,"OK",null);
+   return null;
+  });
+ }
  private <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
   try{
    need(a,capability);
