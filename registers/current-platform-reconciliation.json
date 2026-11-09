@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T12:04:56+00:00",
-  "mainShaInspected": "fe60f8121d1919040451c577a1eac04d6f56bda1",
+  "generatedAtUtc": "2026-11-09T12:11:58+00:00",
+  "mainShaInspected": "287d1bbcf913b32d4a0d1cd7c77ad96e2b8f3b98",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 6
+    "openPrs": 5
   },
   "activeWork": {
     "claude": {
@@ -261,16 +261,8 @@
     {
       "number": 410,
       "title": "fix(ci): lock migrations, enable dormant lanes on main, fix dependency gate and M28 server",
-      "head": "736f48bf3e656de0357605da206777f1bd058048",
+      "head": "3b2c1ed04f3eb8e3e87e44ab44129e7052c4abae",
       "branch": "fix/w1-ci-gates",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 412,
-      "title": "feat(synthetic): mount gated M07-M13 in the synthetic deployment, dark by default",
-      "head": "3ef4c102930b18bb3edf835b8f002be0dee8964d",
-      "branch": "feat/synthetic-gated-modules",
       "base": "main",
       "draft": false
     }
