@@ -5,6 +5,8 @@ EvidenceIssuancePgTest
 M29HierarchyImpactPgTest
 M31ControlsPgTest
 M31TemplateDesignerPgTest
+M36ApiPgTest
+M36PgIntegrationTest
 MaintenancePgIntegrationTest
 MortuaryApiPgTest
 MortuaryConcurrencyPgTest
