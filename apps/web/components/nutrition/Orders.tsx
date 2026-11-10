@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {call,dietProblem,newKey,parseCodes,validCodes} from "../../lib/nutrition/client";
 import type {AuditEvent,Failure,Order,Page} from "../../lib/nutrition/client";
 import {enumLabel,errorKey,safetyLabel} from "../../lib/nutrition/i18n";
-import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition} from "./ui";
+import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,Loading,Notice,NutritionFrame,Pager,styles,toneFor,useLoad,useNutrition,carriedPatient} from "./ui";
 
 const DIETS=["REGULAR","DIABETIC","RENAL","CARDIAC","LOW_SODIUM","HIGH_PROTEIN","CLEAR_LIQUID","FULL_LIQUID","PUREED","NIL_BY_MOUTH"];
 const TEXTURES=["NORMAL","SOFT_BITE_SIZED","MINCED_MOIST","PUREED","LIQUIDISED","NONE"];
@@ -39,7 +39,7 @@ function Inner(){
  const key=useRef(newKey());
 
  useEffect(()=>{
-  const p=new URLSearchParams(window.location.search).get("patientRef")??"";
+  const p=carriedPatient();
   if(UUID.test(p)){setPatient(p);setForm(blank(p));}
  },[]);
 
