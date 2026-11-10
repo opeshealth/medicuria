@@ -1,5 +1,5 @@
 -- SYNTHETIC-DEMO ONLY. Maps the owner's fictional demo baseline (PR #432) into operations_synthetic_test. Never run against real data.
--- Run by init/seed.sh as the admin role with: -v cell -v facility -v storekeeper -v assetofficer; it reads /demo/synqoria-demo-v2.json itself (too large for a command-line variable).
+-- Run by init/seed.sh as the admin role with: -v cell -v facility -v storekeeper -v assetofficer; it reads /demo/synqoria-demo.json itself (too large for a command-line variable).
 -- Records start in each module's first status, created by the maker persona, so the separate checker persona can act on them in the browser.
 -- Idempotent: ids derive from the DEMO id; ON CONFLICT DO NOTHING. Every record is titled and described SYNTHETIC-DEMO.
 DO $$ BEGIN
@@ -7,7 +7,7 @@ DO $$ BEGIN
     RAISE EXCEPTION 'refused: set synqoria.synthetic_only=yes to confirm this is a synthetic-data database';
   END IF;
 END $$;
-\set demo `cat /demo/synqoria-demo-v2.json`
+\set demo `cat /demo/synqoria-demo.json`
 CREATE TEMP TABLE demo AS SELECT (:'demo')::jsonb AS d;
 DO $$ BEGIN
   IF (SELECT (d->'manifest'->>'synthetic') FROM demo) IS DISTINCT FROM 'true' THEN

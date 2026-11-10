@@ -1,12 +1,12 @@
 -- SYNTHETIC-DEMO ONLY. Maps the owner's fictional demo baseline (PR #432) into clinical_synthetic_test. Never run against real data.
--- Run by init/seed.sh as the admin role with: -v tenant -v facility -v approver -v labverifier; it reads /demo/synqoria-demo-v2.json itself (too large for a command-line variable).
+-- Run by init/seed.sh as the admin role with: -v tenant -v facility -v approver -v labverifier; it reads /demo/synqoria-demo.json itself (too large for a command-line variable).
 -- Idempotent: every id is derived from the DEMO id, and every insert is ON CONFLICT DO NOTHING. Every row is labelled SYNTHETIC-DEMO.
 DO $$ BEGIN
   IF coalesce(current_setting('synqoria.synthetic_only', true),'') <> 'yes' THEN
     RAISE EXCEPTION 'refused: set synqoria.synthetic_only=yes to confirm this is a synthetic-data database';
   END IF;
 END $$;
-\set demo `cat /demo/synqoria-demo-v2.json`
+\set demo `cat /demo/synqoria-demo.json`
 CREATE TEMP TABLE demo AS SELECT (:'demo')::jsonb AS d;
 DO $$ BEGIN
   IF (SELECT (d->'manifest'->>'synthetic') FROM demo) IS DISTINCT FROM 'true' THEN

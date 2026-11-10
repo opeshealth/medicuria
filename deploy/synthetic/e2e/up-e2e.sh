@@ -37,7 +37,7 @@ for s in "${CORE[@]}"; do
   printf '%-22s %s\n' "$s" "$st"
 done
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
-DEMO_ZIP="../../demo data/SYNQORIA_Demo_Dataset_v2.zip"
+DEMO_ZIP="../../demo data/SYNQORIA_Demo_Dataset_v3.zip"
 if [ -f "$DEMO_ZIP" ]; then
   export SYNQORIA_DEMO_DATA_DIR; SYNQORIA_DEMO_DATA_DIR=$(mktemp -d)
   python3 -I init/demo_dataset.py "$DEMO_ZIP" "$SYNQORIA_DEMO_DATA_DIR" || ok=0

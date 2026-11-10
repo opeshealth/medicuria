@@ -28,6 +28,7 @@ jobs:
             tests/app_shell_web.test.mjs \
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_cell_session.test.mjs \
+            tests/demo_login.test.mjs \
             tests/m05_note_rendering_security.test.mjs \
             tests/m12_imaging_web.test.mjs \
             tests/m14_proxy_mount.test.mjs \

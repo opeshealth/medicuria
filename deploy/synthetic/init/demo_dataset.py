@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""SYNTHETIC-DEMO only. Extracts the owner's fictional demo baseline (demo data/SYNQORIA_Demo_Dataset_v2.zip, PR #432) for the synthetic seed.
+"""SYNTHETIC-DEMO only. Extracts the owner's fictional demo baseline (demo data/SYNQORIA_Demo_Dataset_v3.zip) for the synthetic seed.
 
-Run on the CI host by deploy/synthetic/e2e/up-e2e.sh, never inside a production deployment. It reads only synqoria-demo-v2.json from the
+Run on the CI host by deploy/synthetic/e2e/up-e2e.sh, never inside a production deployment. It reads only synqoria-demo-v3.json from the
 archive (the generator scripts in the archive are never executed) and writes into OUT_DIR:
-  synqoria-demo-v2.json  the baseline, read by init/seed-demo.sql through psql's jsonb functions
+  synqoria-demo.json     the v3 baseline, read by init/seed-demo.sql through psql's jsonb functions
   encounters.txt         one deterministic UUID per demo reference encounter, provisioned through the real clinical API by init/seed-clinical.sh
 Usage: python3 -I demo_dataset.py <zip> <out_dir>
 """
@@ -25,16 +25,16 @@ def main(zip_path: str, out_dir: str) -> int:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as z:
-        names = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "synqoria-demo-v2.json"]
+        names = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "synqoria-demo-v3.json"]
         if len(names) != 1:
-            print("demo dataset: synqoria-demo-v2.json not found exactly once", file=sys.stderr)
+            print("demo dataset: synqoria-demo-v3.json not found exactly once", file=sys.stderr)
             return 1
         raw = z.read(names[0])
     data = json.loads(raw)
     if data.get("manifest", {}).get("synthetic") is not True:
         print("demo dataset: manifest is not marked synthetic; refusing", file=sys.stderr)
         return 1
-    (out / "synqoria-demo-v2.json").write_bytes(raw)
+    (out / "synqoria-demo.json").write_bytes(raw)
     # Scenario reference encounters first (chart navigation anchors), then baseline order, bounded so CI stays light.
     encounters = [s["reference_encounter_id"] for s in data.get("scenarios", []) if s.get("reference_encounter_id")]
     encounters += [e["id"] for e in data["baseline"]["records"]["encounters"]]

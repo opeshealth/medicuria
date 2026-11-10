@@ -38,7 +38,7 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results
         run: node tests/e2e_synthetic_browser.cjs --lang both
-      - name: Run demo login flows
+      - name: Run demo login role cards
         if: always()
         env:
           CHROME_PATH: /usr/bin/google-chrome
