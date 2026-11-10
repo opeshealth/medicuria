@@ -10,12 +10,13 @@
 // A case that cannot run reports BLOCKED with the exact reason (module switched off, persona lacks the permission), never PASS.
 // No acceptance, clinical or security claim is made. It reads no database and writes nothing.
 // Usage: node tests/e2e/navigation_newest_claude.cjs [--modules M32,M34,M38,M40]
-// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), E2E_OUT (artifact directory)
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT (artifact directory)
 const path = require("node:path");
 const fs = require("node:fs");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
 const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-navigation-results");
@@ -92,7 +93,9 @@ async function openFromSidebar(page, route) {
 
 async function run() {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ executablePath: CHROME, args: ["--ignore-certificate-errors"] });
+  // Same launch as tests/e2e_synthetic_browser.cjs: the synthetic host names resolve to the local stack only inside this browser.
+  const browser = await chromium.launch({ headless: true, executablePath: CHROME,
+    args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
   for (const id of OWNED) if (!PERSONA[id] && MODULES.includes(id)) record("-", id, "all", "BLOCKED", "no synthetic persona holds this module's permissions; personas live in the shared deploy/synthetic/init/secrets.sh");
   for (const moduleId of MODULES) {
     const mod = byId[moduleId];
