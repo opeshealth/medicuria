@@ -1,0 +1,43 @@
+name: Navigation M03 triage browser evidence (synthetic, non-gating)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/nav_m03_triage_browser.cjs'
+      - '.github/workflows/nav-m03-triage-browser.yml'
+      - 'apps/web/app/workforce/clinical/Triage*.tsx'
+      - 'apps/web/components/triage/**'
+      - 'apps/web/app/api/clinical/triage/**'
+      - 'registers/acceptance/modules/M03.json'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Build and boot synthetic stack with the e2e overlay
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Run M03 navigation cases (each case reports PASS, BROKEN, BLOCKED or NOT_VERIFIED; the step fails only if the harness crashes)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/nav-m03-results
+        run: node tests/nav_m03_triage_browser.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: nav-m03-results
+          path: nav-m03-results
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+      - name: Explicit denial
+        if: always()
+        run: echo "Synthetic data only. Navigation evidence is not clinical, security or production acceptance."
