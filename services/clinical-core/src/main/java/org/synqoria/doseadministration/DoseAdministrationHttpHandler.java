@@ -26,12 +26,13 @@ import org.synqoria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/medication-administrations/{doseId}/corrections  M09-S05, If-Match: "correction sequence seen"
  *   GET  /api/v1/clinical/medication-administrations/{doseId}/fhir         HL7 FHIR R4 MedicationAdministration
  *   POST /api/v1/clinical/medication-administration-policies               maker: propose a DRAFT policy (medication:policy:propose)
+ *   GET  /api/v1/clinical/medication-administration-policies/{v}           checker reads a DRAFT before deciding (medication:policy:approve)
  *   POST /api/v1/clinical/medication-administration-policies/{v}/approve   checker, a different actor (medication:policy:approve)
  */
 public final class DoseAdministrationHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
- private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/medication-administration-record|(medication-dose-checks|medication-dose-witnesses|medication-administrations|medication-dose-outcomes)|medication-administrations/("+U+")(/corrections|/fhir)?|(medication-administration-policies)(?:/([1-9][0-9]{0,8})/approve)?)$");
+ private static final Pattern ROUTE=Pattern.compile("^/api/v1/clinical/(?:patients/("+U+")/medication-administration-record|(medication-dose-checks|medication-dose-witnesses|medication-administrations|medication-dose-outcomes)|medication-administrations/("+U+")(/corrections|/fhir)?|(medication-administration-policies)(?:/([1-9][0-9]{0,8})(/approve)?)?)$");
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private static final int MAX_BODY=8192;
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Clock clock;private final ModuleGate gate;private final DoseAdministrationPorts ports;
@@ -79,7 +80,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
    var m=ROUTE.matcher(uri.getRawPath());
    if(!m.matches()){send(x,404,problem(404,"not_found"),rid);return;}
    String method=x.getRequestMethod(),kind;UUID id=null;
-   if(m.group(5)!=null){kind=!method.equals("POST")?"":m.group(6)==null?"policy-propose":"policy-approve";}
+   if(m.group(5)!=null){kind=m.group(6)!=null&&m.group(7)==null?(method.equals("GET")?"policy-draft":""):!method.equals("POST")?"":m.group(6)==null?"policy-propose":"policy-approve";}
    else if(m.group(1)!=null){id=UUID.fromString(m.group(1));kind=method.equals("GET")?"mar":"";}
    else if(m.group(2)!=null){kind=method.equals("POST")?m.group(2):"";}
    else{id=UUID.fromString(m.group(3));String tail=m.group(4);kind=tail==null?(method.equals("GET")?"history":""):tail.equals("/fhir")?(method.equals("GET")?"fhir":""):(method.equals("POST")?"correct":"");}
@@ -112,6 +113,7 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
      case "mar"->send(x,200,SafetyJson.render(svc.administrationRecord(a,id,now)),rid);
      case "history"->send(x,200,SafetyJson.render(svc.history(a,id,now)),rid);
      case "fhir"->send(x,200,SafetyJson.render(svc.fhir(a,id,now)),rid);
+     case "policy-draft"->send(x,200,SafetyJson.render(svc.draftPolicy(a,Integer.parseInt(m.group(6)),now)),rid);
      case "policy-propose"->{
       allow(b,Set.of("commandId","evidenceRef","payload"),Set.of());
       if(!(b.get("payload") instanceof Map<?,?> raw))throw new IllegalArgumentException("payload");

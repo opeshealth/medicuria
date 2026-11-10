@@ -1,4 +1,4 @@
-# specialty-core: Spring Boot service image. Build context is this directory. Tests run in the module CI lanes, not here.
+# specialty-core (GATED BUILD): Spring Boot service image. Build context is this directory. Tests run in the module CI lanes, not here.
 FROM maven:3.9.16-eclipse-temurin-25-noble@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS build
 WORKDIR /src
 COPY pom.xml ./
@@ -11,7 +11,7 @@ COPY --from=build --chown=10001:10001 /app.jar /app/app.jar
 USER 10001:10001
 ENV PROBE_PORT=8117
 EXPOSE 8117
-# Every route needs a verified JWT, so an anonymous 401 proves the context started and the security chain is live. No service ships actuator.
+# The module gate covers only /api/v1/specialty, so an anonymous 401 elsewhere proves the context started and the security chain is live, even while the module is dark.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=180s --retries=6 CMD ["bash","-c","exec 3<>/dev/tcp/127.0.0.1/$PROBE_PORT && printf 'GET /synthetic-liveness-probe HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 401'"]
 # service.env is generated per service at stack start (throwaway secrets, never baked into the image).
 ENTRYPOINT ["sh","-c",". /run/synqoria/service.env && exec java $JAVA_OPTS -jar /app/app.jar"]

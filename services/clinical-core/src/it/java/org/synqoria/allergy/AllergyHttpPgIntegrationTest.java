@@ -61,11 +61,16 @@ final class AllergyHttpPgIntegrationTest {
    String v=field(made.body(),"version");
    assertEquals(409,call("POST",CONFIG,tok("CFG"),proposeConfig(cmd)).statusCode(),"a commandId is usable once");
    assertEquals(1L,count("SELECT count(*) FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND status='DRAFT'",fx.tenant,SafetyGovernedConfig.M07_TERMINOLOGY),"the retry made no second draft");
+   assertEquals(403,call("GET",CONFIG+"/"+v,tok("DOC"),null).statusCode(),"no approve capability");
+   var seen=call("GET",CONFIG+"/"+v,tok("CFG2"),null);assertEquals(200,seen.statusCode(),seen.body());
+   assertTrue(seen.body().contains("DRAFT")&&seen.body().contains(cfgAdmin.toString()),"the checker sees the draft and its maker");
+   assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='safety.config.read' AND outcome='OK'",fx.tenant,cfgAdmin2));
    String path=CONFIG+"/"+v+"/approve";
    var self=call("POST",path,tok("CFG"),approveConfig());assertEquals(403,self.statusCode());assertTrue(self.body().contains("maker_checker_violation"),self.body());
    assertEquals(403,call("POST",path,tok("DOC"),approveConfig()).statusCode());
    var ok=call("POST",path,tok("CFG2"),approveConfig());assertEquals(200,ok.statusCode(),ok.body());
    assertEquals(409,call("POST",path,tok("CFG2"),approveConfig()).statusCode(),"config_not_draft");
+   assertEquals(404,call("GET",CONFIG+"/"+v,tok("CFG2"),null).statusCode(),"only a DRAFT is served by this route");
    assertEquals(1L,count("SELECT count(*) FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND status='ACTIVE' AND approved_by=? AND proposed_by=? AND authorization_ref=?",fx.tenant,SafetyGovernedConfig.M07_TERMINOLOGY,cfgAdmin2,cfgAdmin,AUTH));
    assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='safety.config.propose' AND outcome='OK'",fx.tenant,cfgAdmin));
    assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='safety.config.approve' AND outcome='OK'",fx.tenant,cfgAdmin2));

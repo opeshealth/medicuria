@@ -14,6 +14,15 @@ services:
       SYNQORIA_M32_AUDIENCE: synqoria-synthetic-privacy
       SYNQORIA_M32_POLICY_FILE: /run/synqoria/m32_policy.txt
 
+  # M20 reaches the M19 ledger through the TLS edge as its own service principal (grants m19:read, m19:payer), never with the staff token.
+  insurance-core:
+    environment:
+      SYNQORIA_INSURANCE_BILLING_LEDGER_BASE_URL: https://ops-api-synthetic.test:8443
+      SYNQORIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: synqoria-synthetic-m20-ledger
+      SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/synqoria/ledger_client_secret
+      SYNQORIA_INSURANCE_BILLING_LEDGER_AUDIENCE: synqoria-synthetic-operations
+
   oidc-issuer:
     networks:
       backend:

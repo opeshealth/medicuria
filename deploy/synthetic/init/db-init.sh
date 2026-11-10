@@ -19,6 +19,8 @@ dir_for() {
     fleet_synthetic_test) echo cell-lifecycle-core ;;
     content_synthetic_test) echo clinical-content-core ;;
     hr_synthetic_test) echo hr-payroll-core ;;
+    insurance_synthetic_test) echo insurance-core ;;
+    specialty_synthetic_test) echo specialty-core ;;
     integration_synthetic_test) echo integration-management-core ;;
     nutrition_synthetic_test) echo nutrition-core ;;
     offline_synthetic_test) echo offline-sync-core ;;

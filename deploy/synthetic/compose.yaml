@@ -238,6 +238,9 @@ services:
       SYNQORIA_OPS_DB_USERNAME: synqoria_operations_runtime
       SYNQORIA_OPS_OIDC_ISSUER: *issuer
       SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+      # Dedicated least-privilege login (db/runtime-authority/R001); password arrives in service.env.
+      SYNQORIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      SYNQORIA_OPS_EVIDENCE_ISSUER_USERNAME: synqoria_operations_evidence_issuer
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: operations-core } }
 

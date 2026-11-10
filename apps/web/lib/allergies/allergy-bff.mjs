@@ -127,7 +127,7 @@ export function parseBody(verb,v){
 }
 
 const PASS=new Set([200,201,400,401,403,404,409,412,422,503]);
-async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
+export async function upstream(origin,path,bearer,fetcher,{method,body,ifMatch}){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),9000);
  try{
   const headers={Accept:"application/json",Authorization:"Bearer "+bearer};
