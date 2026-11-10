@@ -22,6 +22,8 @@ if [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NU
 [ $((hr+nu)) -gt 0 ] && PROFILES=(--profile needs-governed-config)
 # M13 is opt-in, gated and dark by default.
 if [ "${SYNQORIA_M13_ENABLED:-}" = true ]; then TARGETS+=(pharmacy-core); PROFILES+=(--profile m13-pharmacy); fi
+if [ "${SYNQORIA_M17_ENABLED:-}" = true ]; then TARGETS+=(specialty-core); PROFILES+=(--profile m17-specialty); fi
+if [ "${SYNQORIA_M20_ENABLED:-}" = true ]; then TARGETS+=(insurance-core); PROFILES+=(--profile m20-insurance); fi
 
 "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1
 

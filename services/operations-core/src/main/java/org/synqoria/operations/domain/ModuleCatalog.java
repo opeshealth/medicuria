@@ -87,7 +87,7 @@ public final class ModuleCatalog {
     s("FACILITY_REQUESTED","CANCEL_REQUEST","FACILITY_CANCELLED","m23:maintenance"),
     s("FACILITY_TRIAGED","CANCEL_REQUEST","FACILITY_CANCELLED","m23:maintenance"))));
   add(all,new Module("M25","Transport & Ambulances","REQUESTED",screens("M25",5),
-   Set.of("TRIP","VEHICLE"),Set.of("title","vehicleRef","driverRef","originRef","destinationRef","requestPriority","description","handoverRef","plate","inspectionRef","capacity","vehicleType","transferKind","consentRef","receivingFacilityRef"),
+   Set.of("TRIP","VEHICLE"),Set.of("title","vehicleRef","driverRef","originRef","destinationRef","requestPriority","description","handoverRef","plate","inspectionRef","capacity","vehicleType","transferKind","consentRef","receivingFacilityRef","requesterRef","neededAt","crewRef","routeRef","equipmentCheckRef","departedAt","arrivedAt","receiverRef","delayReason","cancellationReason"),
    List.of(proof("REQUESTED","ASSIGN","ASSIGNED","m25:assign","vehicle_driver_qualified"),
     proof("ASSIGNED","DISPATCH","DISPATCHED","m25:dispatch","vehicle_driver_qualified"),
     s("DISPATCHED","ARRIVE","ARRIVED","m25:arrive"),

@@ -14,6 +14,12 @@
   {"key": "m23.procurement-policy", "service": "operations-core", "table": "synqoria_operations.procurement_policy_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
   {"key": "m21.procurement-codes", "service": "operations-core", "table": "synqoria_operations.procurement_code_audit", "eventId": "audit_id", "actor": "actor_id", "action": "event", "occurredAt": "occurred_at"},
   {"key": "m13.pharmacy", "service": "pharmacy-core", "table": "synqoria_pharmacy.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "recorded_at"},
+  {"key": "m14.surgery", "service": "operations-core", "table": "synqoria_operations.m14_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "m15.blood", "service": "operations-core", "table": "synqoria_operations.blood_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "m19.billing", "service": "operations-core", "table": "synqoria_operations.m19_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "m36.devices", "service": "operations-core", "table": "synqoria_operations.m36_audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "m20.insurance", "service": "insurance-core", "table": "synqoria_insurance.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
+  {"key": "m17.specialty", "service": "specialty-core", "table": "synqoria_specialty.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m18.portal", "service": "portal-core", "table": "synqoria_portal.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m32.privacy", "service": "privacy-core", "table": "synqoria_privacy.audit_events", "eventId": "event_id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
   {"key": "m16.referral", "service": "referrals-core", "table": "synqoria_referral.audit_events", "eventId": "id", "actor": "actor_id", "action": "action", "occurredAt": "occurred_at"},
@@ -39,12 +45,6 @@
   "synqoria_audit.commands": "M34 idempotency ledger",
   "synqoria_audit.outbox": "M34 own outbox",
   "synqoria_appointment_command_audit_quarantine": "Quarantined; pseudonymous actor and clinical writes disabled, no restricted-role wiring",
-  "synqoria_insurance.audit_events": "Not relayed yet: M20 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
-  "synqoria_operations.blood_audit_events": "Not relayed yet: M15 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
-  "synqoria_operations.m14_audit_events": "Not relayed yet: M14 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
-  "synqoria_operations.m19_audit_events": "Not relayed yet: M19 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
-  "synqoria_operations.m36_audit_events": "Not relayed yet: M36 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
-  "synqoria_specialty.audit_events": "Not relayed yet: M17 is dark under Issue #71 (503 module_not_authorized), so this table holds no production events. Must be mapped to M34 before enablement",
   "synqoria_operations.notification_audit_chain": "Hash chain over synqoria_operations.audit_events, which is forwarded"
  }
 }
