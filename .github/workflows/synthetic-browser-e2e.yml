@@ -6,11 +6,13 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/demo_login_browser.cjs'
       - '.github/workflows/synthetic-browser-e2e.yml'
   pull_request:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/demo_login_browser.cjs'
       - '.github/workflows/synthetic-browser-e2e.yml'
 permissions:
   contents: read
@@ -34,6 +36,12 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results
         run: node tests/e2e_synthetic_browser.cjs --lang both
+      - name: Run demo login role cards
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/demo-login
+        run: node tests/demo_login_browser.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
