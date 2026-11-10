@@ -8,6 +8,7 @@ on:
       - 'apps/web/app/workforce/clinical/Triage*.tsx'
       - 'apps/web/components/triage/**'
       - 'apps/web/app/api/clinical/triage/**'
+      - 'registers/acceptance/modules/M03.json'
 permissions:
   contents: read
 jobs:
