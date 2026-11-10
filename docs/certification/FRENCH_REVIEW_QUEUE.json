@@ -9939,6 +9939,116 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "wbf.M25.requesterRef",
+   "en": "Requester reference",
+   "fr": "Référence du demandeur",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.neededAt",
+   "en": "Time needed",
+   "fr": "Heure souhaitée",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.crewRef",
+   "en": "Crew reference",
+   "fr": "Référence de l'équipage",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.routeRef",
+   "en": "Route reference",
+   "fr": "Référence de l'itinéraire",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.equipmentCheckRef",
+   "en": "Equipment check reference",
+   "fr": "Référence du contrôle de l'équipement",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.departedAt",
+   "en": "Departure time",
+   "fr": "Heure de départ",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.arrivedAt",
+   "en": "Arrival time",
+   "fr": "Heure d'arrivée",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.receiverRef",
+   "en": "Receiver reference",
+   "fr": "Référence du réceptionnaire",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.delayReason",
+   "en": "Delay reason",
+   "fr": "Motif du retard",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.cancellationReason",
+   "en": "Cancellation reason",
+   "fr": "Motif d'annulation",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }
