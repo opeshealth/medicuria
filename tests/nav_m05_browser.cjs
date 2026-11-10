@@ -31,7 +31,9 @@ const results = [];
 function record(lang, id, status, detail, extra = {}) { results.push({ lang, id, status, detail, ...extra }); console.log(`[${lang}] ${id}: ${status}${detail ? " - " + detail : ""}`); }
 async function step(lang, id, page, fn) {
   const network = [];
-  const onResp = r => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/")) network.push(`${r.request().method()} ${u.pathname.replace(new RegExp(UUID, "gi"), "{uuid}")} ${r.status()}`); };
+  const onResp = async r => { const u = new URL(r.url()); if (!u.pathname.startsWith("/api/")) return;
+    let code = ""; if (r.status() >= 400) { try { const j = await r.json(); code = " " + String(j.error || j.code || "").slice(0, 60); } catch {} }
+    network.push(`${r.request().method()} ${u.pathname.replace(new RegExp(UUID, "gi"), "{uuid}")} ${r.status()}${code}`); };
   page?.on("response", onResp);
   try { const detail = await fn(); record(lang, id, "PASS", detail || "", { network }); }
   catch (e) { record(lang, id, e instanceof Blocked ? "BLOCKED" : "FAIL", String(e.message).slice(0, 300), { network }); }
@@ -193,18 +195,39 @@ async function journey(page, lang, ctx) {
   await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
   if ((await s04.locator("form input").nth(2).inputValue()) !== noteId) throw new Error("note context not carried to S04");
   if (await page.evaluate(() => sessionStorage.getItem("synqoria.m05.taskContext"))) throw new Error("hand-off not consumed");
+  await s04.locator('[data-m05-target="M05-S05"]').click();
+  await assertActive(page, "M05-S05", lang);
+  const s05 = page.locator('main[data-real-screen-id="M05-S05"]');
+  await s05.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  if ((await s05.locator("form input").nth(2).inputValue()) !== noteId) throw new Error("note context not carried to S05");
+  await s05.locator('[data-m05-target="M05-S04"]').click();
+  await assertActive(page, "M05-S04", lang);
+  await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  await page.goBack(); await assertActive(page, "M05-S05", lang);
+  await page.goForward(); await assertActive(page, "M05-S04", lang);
+  await s04.locator('[data-clinical-status="ready"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+  ctx.note = noteId;
+  return `M04 encounter -> S02 draft+save -> S04 readback -> S05 -> S04 -> Back/Forward; note ${noteId.slice(0, 8)}`;
+}
+// 3b. Note review -> diagnoses for the same encounter (M05-S04 -> M05-S03): context carried, and the diagnosis read answered by the server.
+async function toDiagnoses(page, lang, ctx) {
+  await page.goto(WEB + "/workforce/clinical/M05-S04", { waitUntil: "domcontentloaded" });
+  const s04 = page.locator('main[data-real-screen-id="M05-S04"]');
+  const inputs = s04.locator("form input");
+  await inputs.nth(0).fill(ctx.patient); await inputs.nth(1).fill(ctx.encounter); await inputs.nth(2).fill(ctx.note);
+  await s04.getByRole("button", { name: /^(Load authorized record|Charger le dossier autorisé)$/ }).click();
+  await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  const lineage = awaitResponse(page, r => new URL(r.url()).pathname.startsWith("/api/diagnoses/proxy/lineage/"));
   await s04.locator('[data-m05-target="M05-S03"]').click();
   await assertActive(page, "M05-S03", lang);
-  await page.locator('[data-m05-task-links="M05-S03"]').waitFor({ timeout: 15000 });
   if ((await page.locator("#dg-enc").inputValue()) !== ctx.encounter) throw new Error("encounter context not carried to S03");
+  const lr = await lineage;
+  if (lr.status() !== 200) { let code = ""; try { const j = await lr.json(); code = j.error || j.code || ""; } catch {} throw new Error(`diagnosis lineage answered ${lr.status()} ${code}`); }
+  await page.locator('[data-m05-task-links="M05-S03"]').waitFor({ timeout: 15000 });
   await page.locator('[data-m05-target="M05-S04"]').click();
   await assertActive(page, "M05-S04", lang);
   await s04.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
-  await s04.locator('[data-m05-target="M05-S05"]').click();
-  await assertActive(page, "M05-S05", lang);
-  await page.locator('main[data-real-screen-id="M05-S05"] [data-clinical-status="ready"]').waitFor({ timeout: 15000 });
-  await page.goBack(); await assertActive(page, "M05-S04", lang);
-  return `M04 encounter -> S02 draft+save -> S04 readback -> S03 -> S04 -> S05 -> Back; note ${noteId.slice(0, 8)}`;
+  return "S04 -> S03 (lineage 200, encounter carried) -> S04 (note reloaded)";
 }
 // 4. Refusals: another role, expired session and offline, each on a real screen with real identifiers.
 async function loadOnS04(page, ctx, noteId) {
@@ -292,6 +315,7 @@ async function keyboardMobile(browser, lang) {
     await step(lang, "M05-deep-link-history", page, () => deepLinkHistory(page, lang));
     await step(lang, "M04-to-M05-encounter", page, async () => { encounter = await encounterFromM04(page, lang); return "provisioned, checked in and activated through M04 screens"; });
     await step(lang, "M05-journey", page, () => { if (!encounter) throw new Blocked("no encounter from M04 in this run"); return journey(page, lang, encounter); });
+    await step(lang, "M05-S04-to-S03", page, () => { if (!encounter?.note) throw new Blocked("no note from the journey in this run"); return toDiagnoses(page, lang, encounter); });
     await step(lang, "M05-refusals", null, () => { if (!encounter) throw new Blocked("no encounter from M04 in this run"); return refusals(browser, lang, encounter); });
     await step(lang, "M05-keyboard-mobile", null, () => keyboardMobile(browser, lang));
     await ctx.tracing.stop({ path: path.join(OUT, `${lang}-trace.zip`) }).catch(() => {});
