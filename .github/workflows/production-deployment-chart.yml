@@ -1,0 +1,54 @@
+name: Production deployment chart (render validation only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/production/**'
+      - 'services/clinical-core/Dockerfile.production'
+      - '.github/workflows/production-deployment-chart.yml'
+  pull_request:
+    paths:
+      - 'deploy/production/**'
+      - 'services/clinical-core/Dockerfile.production'
+      - '.github/workflows/production-deployment-chart.yml'
+permissions:
+  contents: read
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CHART: deploy/production/chart/synqoria
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install helm and kubeconform at pinned checksums
+        run: |
+          set -euo pipefail
+          curl -fsSL -o helm.tgz https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz
+          echo "a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496  helm.tgz" | sha256sum -c
+          tar xzf helm.tgz linux-amd64/helm
+          curl -fsSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz
+          echo "c31518ddd122663b3f3aa874cfe8178cb0988de944f29c74a0b9260920d115d3  kc.tgz" | sha256sum -c
+          tar xzf kc.tgz kubeconform
+      - name: Lint and render
+        run: |
+          set -euo pipefail
+          ./linux-amd64/helm lint "$CHART" -f "$CHART/ci/render-values.yaml"
+          ./linux-amd64/helm template rel "$CHART" -n synqoria -f "$CHART/ci/render-values.yaml" > out.yaml
+      - name: Validate against Kubernetes schemas
+        run: ./kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 out.yaml
+      - name: Chart policy
+        run: |
+          pip install --quiet pyyaml==6.0.2
+          python3 deploy/production/tests/check_chart.py out.yaml
+      - name: Missing inputs and forbidden switches refuse to render
+        run: |
+          set -uo pipefail
+          H=./linux-amd64/helm
+          V="$CHART/ci/render-values.yaml"
+          ! $H template rel "$CHART" >/dev/null 2>&1
+          ! $H template rel "$CHART" -f "$V" --set web.env.SYNQORIA_ALLOW_DEMO_SESSIONS=1 >/dev/null 2>&1
+          ! $H template rel "$CHART" -f "$V" --set gatedModules.M07.enabled=true >/dev/null 2>&1
+          ! $H template rel "$CHART" -f "$V" --set kms.provider=file-nonprod >/dev/null 2>&1
+      - name: Explicit denial
+        run: echo "Rendered manifests only. Nothing was deployed; no production, clinical or security acceptance is implied."

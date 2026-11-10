@@ -1,0 +1,47 @@
+# SYNQORIA production deployment assets
+
+Helm chart (`chart/synqoria`) for one hospital cell: every service, the web tier, migration jobs and network policies. **Nothing here has been deployed.** It has been linted and rendered only. No production, clinical or security acceptance is implied (AGENTS.md).
+
+| Document | Purpose |
+| --- | --- |
+| [REQUIRED_INPUTS.md](REQUIRED_INPUTS.md) | Everything a deployer must supply |
+| [KMS_PROVIDER_INTERFACE.md](KMS_PROVIDER_INTERFACE.md) | How a real key custody adapter plugs in |
+| [BACKUP_RESTORE_RUNBOOK.md](BACKUP_RESTORE_RUNBOOK.md) | Backup and restore procedure |
+
+## Images
+
+| Image | Build |
+| --- | --- |
+| Spring services | `docker build services/<name>` (nutrition-core and referrals-core: context `services`, `-f <name>/Dockerfile`) |
+| clinical-core | `docker build -f services/clinical-core/Dockerfile.production services/clinical-core`, then a derived image with the KMS adapter. `services/clinical-core/Dockerfile` stays the synthetic image |
+| web | `docker build -f apps/web/Dockerfile .` |
+| migrator | `docker build -f deploy/production/images/migrator/Dockerfile .` |
+
+The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
+
+## Posture
+
+- Non-root, read-only root filesystem, no capabilities, seccomp RuntimeDefault, resource limits, no service-account token. `tests/check_chart.py` asserts this over rendered output.
+- A default-deny policy, plus one policy per workload. Traffic enters only from the ingress controller; egress is DNS, the database, the OIDC issuer and the edge. Label the namespace `pod-security.kubernetes.io/enforce: restricted`.
+- The chart creates no `Secret`. Each is an `ExternalSecret` read from `<secretStore.pathPrefix>/...`. This requires the External Secrets Operator.
+- Each service connects as its own NOSUPERUSER, NOBYPASSRLS, non-owner runtime role. Migrations run as a separate per-service migrator role, in pre-install and pre-upgrade hooks, and the admin-credential secret is removed on success.
+- Issue #71 modules (M07-M15, M17-M20, M36) are off by default. Enabling one takes a written authorization reference, which the chart cannot verify.
+- Demo login cannot be enabled: the chart has no setting for `SYNQORIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
+
+## Validate
+
+```sh
+helm lint chart/synqoria -f chart/synqoria/ci/render-values.yaml
+helm template rel chart/synqoria -n synqoria -f chart/synqoria/ci/render-values.yaml > /tmp/out.yaml
+kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 /tmp/out.yaml
+python3 tests/check_chart.py /tmp/out.yaml
+```
+
+`ci/render-values.yaml` uses `.invalid` hosts and zero digests and exists only for rendering. kubeconform skips ExternalSecret (no bundled schema).
+
+## Known gaps
+
+- A real cluster, KMS adapter, IdP, edge, database and secret store have never been used with this chart. Probes, resource figures and hook ordering are unproven on a cluster.
+- The identity database has no ordered migration manifest (`services/identity/db`, marked for DBA review), so the jobs do not apply it. Until a DBA has, clinical-core refuses to start (`roster_unavailable`) and staff login stays 503.
+- audit-relay source-reader grants (`RelayMain source-authority`) and analytics-feed readers are generated per source and applied by an operator.
+- Spring readiness shows the security chain is live, not that the database is reachable; those services ship no actuator.

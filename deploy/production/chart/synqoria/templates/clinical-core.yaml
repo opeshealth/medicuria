@@ -1,0 +1,166 @@
+{{- $root := . -}}
+{{- $v := .Values.clinicalCore -}}
+{{- $name := "clinical-core" -}}
+{{- if $v.enabled }}
+{{- $selector := dict "root" $root "name" $name }}
+{{- $secretName := printf "%s-%s" (include "synqoria.name" $root) $name }}
+{{- $k := .Values.kms -}}
+{{- if or (eq $k.provider "file-nonprod") (not $k.provider) }}{{ fail "kms.provider must name a deployer-supplied production-grade ClinicalKmsProvider; see KMS_PROVIDER_INTERFACE.md" }}{{ end }}
+{{- $secrets := dict "SYNQORIA_CLINICAL_DB_PASSWORD" "db-password" "SYNQORIA_ROSTER_DB_PASSWORD" "roster-db-password" }}
+{{- $items := list (dict "key" "db-password" "remote" "clinical-core/db-password") (dict "key" "roster-db-password" "remote" "clinical-core/roster-db-password") }}
+{{- range $sk := $k.providerSecretKeys }}{{ $items = append $items (dict "key" (lower $sk) "remote" (printf "clinical-core/kms/%s" (lower $sk))) }}{{ end }}
+---
+{{ include "synqoria.externalSecret" (dict "root" $root "name" $secretName "items" $items) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $secretName }}
+  labels: {{- include "synqoria.labels" $selector | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "synqoria.labels" $selector | nindent 4 }}
+spec:
+  selector: {{- include "synqoria.selector" $selector | nindent 4 }}
+  ports:
+    - {name: http, port: 8480, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "synqoria.labels" $selector | nindent 4 }}
+spec:
+  replicas: {{ $v.replicas }}
+  selector:
+    matchLabels: {{- include "synqoria.selector" $selector | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "synqoria.labels" $selector | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $secretName }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "synqoria.podSecurity" 10001 | nindent 8 }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "synqoria.image" (dict "name" $name "image" $v.image) }}
+          imagePullPolicy: IfNotPresent
+          securityContext: {{- include "synqoria.containerSecurity" . | nindent 12 }}
+          ports:
+            - {name: http, containerPort: 8480}
+          env:
+            - {name: SYNQORIA_DEPLOYMENT_PROFILE, value: production}
+            - name: SYNQORIA_TRUSTSTORE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
+            - name: JAVA_OPTS
+              value: {{ include "synqoria.javaOpts" . | quote }}
+            - name: SYNQORIA_CELL_ID
+              value: {{ required "cell.id is required" $root.Values.cell.id | quote }}
+            - name: SYNQORIA_CELL_TENANT_ID
+              value: {{ required "cell.tenantId is required" $root.Values.cell.tenantId | quote }}
+            # The composition root refuses a wildcard bind, so it binds the pod address.
+            - name: SYNQORIA_CLINICAL_BIND
+              valueFrom:
+                fieldRef: {fieldPath: status.podIP}
+            - {name: SYNQORIA_CLINICAL_PORT, value: "8480"}
+            - name: SYNQORIA_CLINICAL_DB_URL
+              value: {{ include "synqoria.jdbc" (dict "root" $root "db" "clinical") | quote }}
+            - {name: SYNQORIA_CLINICAL_DB_USER, value: synqoria_clinical_runtime}
+            - name: SYNQORIA_ROSTER_DB_URL
+              value: {{ required "clinicalCore.roster.jdbcUrl is required" $v.roster.jdbcUrl | quote }}
+            - name: SYNQORIA_ROSTER_DB_USER
+              value: {{ required "clinicalCore.roster.username is required" $v.roster.username | quote }}
+            {{- range $env, $key := $secrets }}
+            - name: {{ $env }}
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: {{ $key }}}
+            {{- end }}
+            - name: SYNQORIA_OIDC_ISSUER
+              value: {{ required "oidc.issuer is required" $root.Values.oidc.issuer | quote }}
+            - name: SYNQORIA_OIDC_AUDIENCE
+              value: {{ required "clinicalCore.oidcAudience is required" $v.oidcAudience | quote }}
+            - name: SYNQORIA_OIDC_JWKS_URI
+              value: {{ required "oidc.jwksUri is required" $root.Values.oidc.jwksUri | quote }}
+            - name: SYNQORIA_OIDC_JWKS_PINS
+              value: {{ required "oidc.jwksPins is required" $root.Values.oidc.jwksPins | quote }}
+            - name: SYNQORIA_OIDC_MAX_LOGIN_AGE_SECONDS
+              value: {{ required "oidc.maxLoginAgeSeconds is required; it has no default" $root.Values.oidc.maxLoginAgeSeconds | quote }}
+            - {name: SYNQORIA_KMS_PROVIDER, value: {{ $k.provider | quote }}}
+            - name: SYNQORIA_KMS_LONGITUDINAL_KEY_ID
+              value: {{ required "kms.longitudinalKeyId is required" $k.longitudinalKeyId | quote }}
+            - name: SYNQORIA_KMS_TRIAGE_KEY_ID
+              value: {{ required "kms.triageKeyId is required" $k.triageKeyId | quote }}
+            - name: SYNQORIA_KMS_FINGERPRINT_KEY_ID
+              value: {{ required "kms.fingerprintKeyId is required" $k.fingerprintKeyId | quote }}
+            - name: SYNQORIA_KMS_QUARANTINE_KEY_ID
+              value: {{ required "kms.quarantineKeyId is required" $k.quarantineKeyId | quote }}
+            {{- with $k.retiredKeyIds }}
+            - {name: SYNQORIA_KMS_RETIRED_KEY_IDS, value: {{ . | quote }}}
+            {{- end }}
+            {{- range $k.providerSettings }}
+            - {name: {{ .name }}, value: {{ .value | quote }}}
+            {{- end }}
+            {{- range $sk := $k.providerSecretKeys }}
+            - name: {{ $sk }}
+              valueFrom:
+                secretKeyRef: {name: {{ $secretName }}, key: {{ lower $sk }}}
+            {{- end }}
+            {{- with $v.noteSigningCodes }}
+            - {name: SYNQORIA_NOTE_SIGNING_CODES, value: {{ . | quote }}}
+            {{- end }}
+            {{- with $v.m32Provider }}
+            - {name: SYNQORIA_M32_PROVIDER, value: {{ . | quote }}}
+            {{- end }}
+            {{- with $v.careScopeProvider }}
+            - {name: SYNQORIA_CARE_SCOPE_PROVIDER, value: {{ . | quote }}}
+            {{- end }}
+            {{- include "synqoria.gateEnv" (dict "root" $root "gates" (include "synqoria.clinicalGates" . | fromYamlArray)) | nindent 12 }}
+          startupProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources: {{- toYaml $v.resources | nindent 12 }}
+          volumeMounts:
+            - {name: trust, mountPath: /run/synqoria/trust, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: trust
+          secret: {secretName: {{ include "synqoria.name" $root }}-trust}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels: {{- include "synqoria.labels" $selector | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "synqoria.selector" $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: {{- include "synqoria.edgePeer" $root | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 8480}
+  egress:
+    {{- include "synqoria.dnsEgress" $root | nindent 4 }}
+    {{- include "synqoria.cidrEgress" (dict "cidrs" $root.Values.database.cidrs "port" $root.Values.database.port) | nindent 4 }}
+    {{- include "synqoria.cidrEgress" (dict "cidrs" $root.Values.oidc.cidrs "port" 443) | nindent 4 }}
+    {{- include "synqoria.cidrEgress" (dict "cidrs" (required "kms.cidrs is required" $k.cidrs) "port" (required "kms.port is required" $k.port)) | nindent 4 }}
+    - to: {{- include "synqoria.edgePeer" $root | nindent 8 }}
+      ports:
+        - {protocol: TCP, port: 443}
+{{- end }}

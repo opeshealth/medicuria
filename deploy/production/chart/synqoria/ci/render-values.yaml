@@ -1,0 +1,23 @@
+# RENDER-ONLY values for helm lint/template and kubeconform in CI. Every host is under .invalid and every digest is zero: nothing here can be deployed.
+secretStore: {name: render-only, pathPrefix: render/only}
+cell: {id: 00000000-0000-4000-8000-000000000000, tenantId: 00000000-0000-4000-8000-000000000000, facilityId: 00000000-0000-4000-8000-000000000000, facilityZone: UTC}
+database: {host: db.render.invalid, adminUser: render_admin, cidrs: ["192.0.2.0/24"]}
+oidc: {issuer: "https://idp.render.invalid/realms/render", jwksUri: "https://idp.render.invalid/realms/render/certs", jwksPins: "renderkid0=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", maxLoginAgeSeconds: "1", cidrs: ["192.0.2.0/24"]}
+edge: {ingressClassName: render-only, namespaceLabels: {kubernetes.io/metadata.name: edge}, podLabels: {app: edge}}
+kms: {provider: render-only, longitudinalKeyId: render-1, triageKeyId: render-2, fingerprintKeyId: render-3, quarantineKeyId: render-4, cidrs: ["192.0.2.0/24"], port: 443}
+migrator: {image: {repository: render.invalid/migrator, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+clinicalCore: {host: clinical.render.invalid, oidcAudience: render-clinical, image: {repository: render.invalid/clinical-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}, roster: {jdbcUrl: "jdbc:postgresql://db.render.invalid:5432/synqoria_identity?sslmode=verify-full", username: render_roster}}
+web: {host: web.render.invalid, image: {repository: render.invalid/web, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+services:
+  analytics-core: {host: analytics-core.render.invalid, oidcAudience: render-analytics-core, image: {repository: render.invalid/analytics-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  audit-core: {host: audit-core.render.invalid, oidcAudience: render-audit-core, image: {repository: render.invalid/audit-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  cell-lifecycle-core: {host: cell-lifecycle-core.render.invalid, oidcAudience: render-cell-lifecycle-core, image: {repository: render.invalid/cell-lifecycle-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  clinical-content-core: {host: clinical-content-core.render.invalid, oidcAudience: render-clinical-content-core, image: {repository: render.invalid/clinical-content-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  integration-management-core: {host: integration-management-core.render.invalid, oidcAudience: render-integration-management-core, image: {repository: render.invalid/integration-management-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  offline-sync-core: {host: offline-sync-core.render.invalid, oidcAudience: render-offline-sync-core, image: {repository: render.invalid/offline-sync-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  operations-core: {host: operations-core.render.invalid, oidcAudience: render-operations-core, image: {repository: render.invalid/operations-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  portal-core: {host: portal-core.render.invalid, oidcAudience: render-portal-core, image: {repository: render.invalid/portal-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  privacy-core: {host: privacy-core.render.invalid, oidcAudience: render-privacy-core, image: {repository: render.invalid/privacy-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  referrals-core: {host: referrals-core.render.invalid, oidcAudience: render-referrals-core, image: {repository: render.invalid/referrals-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  reliability-core: {host: reliability-core.render.invalid, oidcAudience: render-reliability-core, image: {repository: render.invalid/reliability-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  scheduling-core: {host: scheduling-core.render.invalid, oidcAudience: render-scheduling-core, image: {repository: render.invalid/scheduling-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
