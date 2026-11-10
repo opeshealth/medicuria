@@ -12,6 +12,7 @@ import styles from "../../app/workforce/referrals/referrals.module.css";
 export type Screen="M10-S01"|"M10-S02"|"M10-S03"|"M10-S04"|"M10-S05";
 type Locale="en"|"fr";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const HANDOFF="synq.m10.worklist.encounter";
 const REASON=/^[A-Z][A-Z0-9_]{2,63}$/;
 const dict={
  en:{language:"Language",gated:"Gated build (Issue #71): not clinically certified, disabled until independently authorized.",notAuthorized:"This module is not authorized for use. No action is available.",
@@ -80,7 +81,8 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  /** A command id is kept until the action succeeds, so a retry after a lost response is an idempotent replay, not a second action. */
  const commandId=(key:string)=>(pending.current[key]??=crypto.randomUUID());
  useEffect(()=>{
-  try{const h=window.location.hash.replace(/^#/,"");if(UUID.test(h)&&screen==="M10-S02")setF(s=>({...s,encounter:h.toLowerCase()}));}catch{/* ignore */}
+  // The worklist hands the encounter to the care plan through same-tab sessionStorage, read once, so no identifier is put in the URL.
+  try{const h=window.sessionStorage.getItem(HANDOFF)||"";window.sessionStorage.removeItem(HANDOFF);if(UUID.test(h)&&screen==="M10-S02")setF(s=>({...s,encounter:h.toLowerCase()}));}catch{/* ignore */}
  },[screen]);
  const fail=useCallback((r:{error:string;status:number})=>{
   if(r.error==="module_not_authorized"){setState("gated");return;}
@@ -144,13 +146,13 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const revs=arr(planDoc?.revisions);
  const pendingRev=revs.find(r=>r.status==="PROPOSED");
 
- return <main className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   {head}
   {screen==="M10-S01"&&!locked&&<div className={styles.panel}>
    <div className={styles.grid}><Field id="nw-ward" label={t.ward} value={f.ward} onChange={set("ward")}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadWard()}>{t.load}</button>
     <button type="button" disabled={busy} onClick={()=>void loadMine()}>{t.mine}</button><button type="button" disabled={busy} onClick={()=>void loadVerify()}>{t.toVerify}</button></div>
-   {state==="ready"&&taskTable(tasks,(_id,enc)=>{window.location.href="/workforce/clinical/M10-S02#"+enc;})}
+   {state==="ready"&&taskTable(tasks,(_id,enc)=>{try{window.sessionStorage.setItem(HANDOFF,enc);}catch{/* ignore */}window.location.href="/workforce/clinical/M10-S02";})}
   </div>}
 
   {screen==="M10-S02"&&!locked&&<div className={styles.panel}>
