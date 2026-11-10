@@ -1,4 +1,5 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {allowed,safeSegments,query,commandIdOk} from "../../../../../lib/m36/proxy-policy.mjs";
@@ -14,10 +15,14 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!safeSegments(parts))return error("invalid_path",404);
  const path=parts.join("/");
  if(!allowed(method,path))return error("route_denied",404);
- const token=request.cookies.get(OPS_COOKIE.token)?.value;
- if(!token||token.length<80||token.length>16000)return error("sign_in_required",401);
+ const session=request.cookies.get(OPS_COOKIE.token)?.value;
+ if(!session||session.length<80||session.length>16000)return error("sign_in_required",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return error("csrf_denied",403);
+ // The browser's session token is never forwarded: it is exchanged for a token whose audience is the operations service (RFC 8693).
+ const exchange=await serviceBearer(session,"operations");
+ if(!exchange.ok)return error(exchange.error,exchange.status);
+ const token=exchange.token;
  const qs=query(method,path,request.nextUrl.searchParams);
  if(!qs)return error("unsupported_filter",400);
  const target=new URL("/api/v1/operations/M36/"+path,config.apiOrigin);
