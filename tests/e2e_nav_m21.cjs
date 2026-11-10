@@ -132,7 +132,9 @@ async function recordFlow(page, screen, lang) {
       const submit = page.locator('section[aria-labelledby="record-detail-heading"] button', { hasText: /^(Submit|Soumettre)/i }).first();
       if (!(await submit.count())) throw new Error("SUBMIT transition not offered on a DRAFT requisition");
       const [res] = await Promise.all([page.waitForResponse(r => r.url().includes(`/M21/items/${created.id}/transitions`), { timeout: 20000 }), submit.click()]);
-      if (res.status() === 403) throw new Blocked("BFF denied SUBMIT (403 " + ((await res.text().catch(() => "")) || "").slice(0, 80) + ") although the persona holds m21:submit");
+      const body = ((await res.text().catch(() => "")) || "").slice(0, 80);
+      if (res.status() === 403 && body.includes("required_business_field_missing")) throw new NotVerified("SUBMIT refused with required_business_field_missing: this runner fills only the title, and no SYNTHETIC-DEMO supplier, cost centre or code values are seeded for the remaining fields");
+      if (res.status() === 403) throw new Blocked("BFF denied SUBMIT (403 " + body + ")");
       if (res.status() >= 300) throw new Error(`SUBMIT answered ${res.status()}`);
       const after = (await readBack(page)).find(r => r.id === created.id);
       if (!after || after.status === row.status || after.version <= row.version) throw new Error("submitted status and version not read back");
