@@ -41,6 +41,21 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  private static void updated(PreparedStatement ps,TriageCase c,TriageEnvelopeCrypto.Envelope envelope,int index)throws SQLException{
   ps.setString(index,envelope.keyId());ps.setBytes(index+1,envelope.ciphertext());ps.setString(index+2,TriageAudit.stateDigest(c));ps.setObject(index+3,java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC));
  }
+ /** The patient's case ids for one facility, newest first, read under the existing patient-scoped case policy. */
+ public List<UUID> caseIds(UUID tenant,UUID facility,UUID patient,int limit){
+  try(Connection c=source.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(var b=c.prepareStatement("SELECT set_config('app.tenant_id',?,true),set_config('app.facility_id',?,true),set_config('app.patient_id',?,true)")){b.setQueryTimeout(5);b.setString(1,tenant.toString());b.setString(2,facility.toString());b.setString(3,patient.toString());try(var r=b.executeQuery()){if(!r.next())throw new SecurityException("triage scope unavailable");}}
+    List<UUID> out=new ArrayList<>();
+    try(var s=c.prepareStatement("SELECT case_id FROM synqoria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? ORDER BY updated_at DESC,case_id LIMIT ?")){
+     s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,facility);s.setObject(3,patient);s.setInt(4,limit);
+     try(var r=s.executeQuery()){while(r.next())out.add(r.getObject(1,UUID.class));}
+    }
+    return out;
+   }finally{c.rollback();}
+  }catch(SQLException e){throw new IllegalStateException("triage_unavailable",e);}
+ }
  private final class JdbcUnit implements Unit {
   private final Connection db;
   JdbcUnit(Connection db){this.db=db;}

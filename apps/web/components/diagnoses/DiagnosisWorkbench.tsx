@@ -1,4 +1,5 @@
 "use client";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
@@ -85,8 +86,8 @@ export function DiagnosisWorkbench(){
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div className={styles.panel}><div className={styles.grid}>
-   <Field id="dg-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/>
-   <Field id="dg-pat" label={t.patient} value={f.patient} onChange={set("patient")}/></div>
+   <EncounterPicker id="dg-enc" lang={lang} patient={f.patient} value={f.encounter} onChange={set("encounter")}/>
+   <PatientPicker id="dg-pat" lang={lang} value={f.patient} onChange={id=>{set("patient")(id);set("encounter")("");}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

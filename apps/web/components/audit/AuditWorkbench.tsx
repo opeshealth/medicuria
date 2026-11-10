@@ -252,7 +252,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
   <div className={styles.toolbar}><h2>{t.title}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}
-  {state==="signin"&&<p role="alert">{t.signIn} · <Link href="/api/operations/auth/login">Sign in</Link></p>}
+  {state==="signin"&&<p role="alert"><a href="/api/operations/auth/start">{t.signIn}</a></p>}
   {state==="forbidden"&&<p role="alert">{t.noAccess}</p>}
   {state==="error"&&<p role="alert">{t.failed} ({notice})</p>}
   {state==="ready"&&<>

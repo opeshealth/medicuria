@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_HR_PORT:8097}
+  port: ${SYNQORIA_HR_PORT:8103}
   error:
     include-message: never
     include-stacktrace: never

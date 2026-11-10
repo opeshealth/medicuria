@@ -6,6 +6,8 @@ import Link from "next/link";
 import {bff,uuid,reason,evidence} from "../../lib/clinical-bff";
 import {AttributeCodeGovernance,PatientAttributesPanel} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {PatientPicker} from "../shared-pickers/pickers";
+import {MergeGovernance} from "./MergeGovernance";
 export type Screen="M01-S02"|"M01-S04"|"M01-S05"|"M01-S06";
 type Locale="en"|"fr";
 type Patient={patientId:string;identityStatus:string;revision:number};
@@ -102,8 +104,6 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   void run("verify/"+sel!.patientId,{commandId:crypto.randomUUID(),expectedRevision:sel!.revision,evidenceRef:f.evidence});};
  const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!evidence.test(f.evidence)){setNotice(t.invalid);return;}
   void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
- const decide=(approve:boolean)=>{if(!uuid.test(f.request)||!reason.test(f.decision)){setNotice(t.invalid);return;}
-  void run("merge-decision/"+f.request.toLowerCase(),{commandId:crypto.randomUUID(),approve,reasonCode:f.decision});};
  return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M01 · {screen}</p><h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
@@ -144,16 +144,13 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <div className={styles.actions}><button type="button" disabled={busy} onClick={applyDemographics}>{t.apply}</button></div>
    <h3>{t.lineage}</h3>{!sel||!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode} · {new Date(h.supersededAt).toLocaleString(lang)}</li>)}</ul>}</div>}
   {screen==="M01-S05"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
-   <Field id="dp-target" label={t.target} value={f.target} onChange={set("target")}/>
+   <PatientPicker id="dp-target" lang={lang} label={t.target} value={f.target} onChange={set("target")}/>
    <Field id="dp-evidence" label={t.evidence} value={f.evidence} onChange={set("evidence")}/></div>
    <h3>{t.candTitle}</h3><p className={styles.muted}>{t.candNote}</p>
    <div aria-live="polite">{candErr?<p role="alert">{t.candDenied}</p>:!sel?<p className={styles.muted}>{t.noSelection}</p>:cands===null?null:!cands.length?<p className={styles.muted}>{t.candEmpty}</p>:
     <ul>{cands.map(c=><li key={c.patientId}><code>{c.patientId.slice(0,8)}</code> · {c.identityStatus} · r{c.candidateRevision} · {c.basis} <button type="button" onClick={()=>set("target")(c.patientId)}>{t.candUse}</button></li>)}</ul>}</div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={propose}>{t.request}</button><button type="button" disabled={busy} onClick={verify}>{t.verify}</button></div></div>}
-  {screen==="M01-S06"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
-   <Field id="mg-request" label={t.requestId} value={f.request} onChange={set("request")}/>
-   <Field id="mg-reason" label={t.decisionReason} value={f.decision} onChange={set("decision")}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>decide(true)}>{t.approve}</button><button type="button" disabled={busy} onClick={()=>decide(false)}>{t.reject}</button></div></div>}
+  {screen==="M01-S06"&&<MergeGovernance lang={lang} source={sel?.patientId??""} selected={f.request} onSelect={set("request")}/>}
   {screen==="M01-S06"&&<AttributeCodeGovernance lang={lang}/>}
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;

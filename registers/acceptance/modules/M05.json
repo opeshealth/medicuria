@@ -19,7 +19,7 @@
     {
       "id": "M05-LIFECYCLE",
       "type": "invariant",
-      "description": "draft → signed → amended; entered-in-error branch; signed content preserved",
+      "description": "draft â†’ signed â†’ amended; entered-in-error branch; signed content preserved",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -135,7 +135,7 @@
     {
       "id": "M05-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -171,12 +171,12 @@
     {
       "id": "M05-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "draft → signed → amended; entered-in-error branch; signed content preserved",
+      "description": "draft â†’ signed â†’ amended; entered-in-error branch; signed content preserved",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 322,
-      "sourceVerbatim": "| M05 | Clinical notes, diagnoses and encounter documentation | Clinical records / core | A | draft → signed → amended; entered-in-error branch; signed content preserved |",
+      "sourceVerbatim": "| M05 | Clinical notes, diagnoses and encounter documentation | Clinical records / core | A | draft â†’ signed â†’ amended; entered-in-error branch; signed content preserved |",
       "specificationId": "M05-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -337,12 +337,12 @@
     {
       "id": "M05-FLOW-W01",
       "type": "cross_module_journey",
-      "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
+      "description": "Outpatient visit | normal: M01-S01 â†’ M01-S03 â†’ M04-S01/S02 â†’ M03-S03 â†’ M05-S01/S02 â†’ M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1105,
-      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
+      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 â†’ M01-S03 â†’ M04-S01/S02 â†’ M03-S03 â†’ M05-S01/S02 â†’ M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
       "specificationId": "M05-FLOW-W01",
       "sourceDerived": true
     },
@@ -498,7 +498,8 @@
       "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
     },
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-    "2026-11-10 NAV worker w5 (PR #441, ORIGINAL CLAUDE navigation work order): M05 task navigation between M05-S02/S03/S04/S05 through a one-use, 15-minute sessionStorage hand-off of opaque patient/encounter/note UUIDs (apps/web/lib/m05/task-context.ts; never in a URL), next-task links shown only for a server-loaded record (apps/web/components/notes/M05TaskLinks.tsx), auto-load on arrival through the existing BFF (which re-authorizes), and an unsaved-change guard on M05-S02 (beforeunload + link confirm). Contract tests tests/nav_m05_task_navigation.test.mjs; synthetic browser lane tests/nav_m05_browser.cjs in .github/workflows/nav-m05-clinical-notes.yml (click-through, deep link, refresh, Back/Forward, single active item/breadcrumb, M04->M05 journey with readback, role/expired/offline refusals, EN/FR, 375px). Navigation evidence on synthetic data only; all requirement statuses remain unverified.",
-    "2026-11-10 synthetic CI unblock (feat/synthetic-unblock-navigation): SyntheticTestCompositionRoot now mounts the production DiagnosisHttpHandler, and the synthetic clinician roster grant carries diagnosis:read/record/correct, so the M05-S03 diagnosis read is served on the synthetic stack (PR #441 BLOCKED cause). Synthetic test deployment only; production wiring, gates and RLS unchanged. Status stays unverified until browser evidence is attached."
+    "Patient, encounter and note pickers replace typed identifiers on M05 screens. The note reviewer stays a typed identifier: no staff directory route exists. Engineering evidence on synthetic data only; no browser run of this flow. Status unchanged: unverified.",
+    "2026-11-10 synthetic CI unblock (feat/synthetic-unblock-navigation): SyntheticTestCompositionRoot now mounts the production DiagnosisHttpHandler, and the synthetic clinician roster grant carries diagnosis:read/record/correct, so the M05-S03 diagnosis read is served on the synthetic stack (PR #441 BLOCKED cause). Synthetic test deployment only; production wiring, gates and RLS unchanged. Status stays unverified until browser evidence is attached.",
+    "2026-11-10 NAV worker w5 (PR #441, ORIGINAL CLAUDE navigation work order): M05 task navigation between M05-S02/S03/S04/S05 through a one-use, 15-minute sessionStorage hand-off of opaque patient/encounter/note UUIDs (apps/web/lib/m05/task-context.ts; never in a URL), next-task links shown only for a server-loaded record (apps/web/components/notes/M05TaskLinks.tsx), auto-load on arrival through the existing BFF (which re-authorizes), and an unsaved-change guard on M05-S02 (beforeunload + link confirm). Contract tests tests/nav_m05_task_navigation.test.mjs; synthetic browser lane tests/nav_m05_browser.cjs in .github/workflows/nav-m05-clinical-notes.yml (click-through, deep link, refresh, Back/Forward, single active item/breadcrumb, M04->M05 journey with readback, role/expired/offline refusals, EN/FR, 375px). Navigation evidence on synthetic data only; all requirement statuses remain unverified."
   ]
 }

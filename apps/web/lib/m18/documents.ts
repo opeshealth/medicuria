@@ -35,10 +35,10 @@ export const DOC_STRINGS:Record<Locale,Record<string,string>>={
   notConfigured:"No facility-approved wording is configured for this document.",
   back:"All portal documents",portal:"Back to the patient portal",lang:"Language",blank:"blank",
   notFound:"This document is not available."},
- fr:{title:"Documents du portail patient",sample:"MODELE - NON DELIVRE NI VALIDE",
-  readonly:"Specimen vierge en lecture seule. Il ne contient aucune donnee patient et ne peut etre ni delivre, ni signe, ni envoye depuis cet ecran.",
-  gate:"Statut de delivrance : bloque",blockers:"Conditions de delivrance non remplies",
-  notConfigured:"Aucun texte approuve par l'etablissement n'est configure pour ce document.",
+ fr:{title:"Documents du portail patient",sample:"MODÈLE - NON DÉLIVRÉ NI VALIDÉ",
+  readonly:"Spécimen vierge en lecture seule. Il ne contient aucune donnée patient et ne peut être ni délivré, ni signé, ni envoyé depuis cet écran.",
+  gate:"Statut de délivrance : bloqué",blockers:"Conditions de délivrance non remplies",
+  notConfigured:"Aucun texte approuvé par l'établissement n'est configuré pour ce document.",
   back:"Tous les documents du portail",portal:"Retour au portail patient",lang:"Langue",blank:"vide",
   notFound:"Ce document n'est pas disponible."}
 };

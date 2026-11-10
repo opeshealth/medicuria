@@ -183,6 +183,107 @@ public final class PatientIdentityJdbc {
   });
  }
 
+ /** Proposes reversing the current merge of this patient, with evidence. Nothing changes until a different person approves. A replay returns the original request. */
+ public UUID requestUnmerge(TrustedAccessContext a,UUID command,UUID requestId,UUID source,String evidenceRef,Instant now){
+  need(a,"patient:merge-request");evidence(evidenceRef);
+  return tx(c->{
+   if(replay(c,command,source,"UNMERGE_REQUESTED")!=null){
+    try(PreparedStatement s=c.prepareStatement("SELECT request_id FROM patient_unmerge_requests WHERE source_patient_id=? ORDER BY requested_at DESC LIMIT 1")){
+     s.setQueryTimeout(5);s.setObject(1,source);
+     try(ResultSet r=s.executeQuery()){if(r.next())return r.getObject(1,UUID.class);throw new Refused("not_found");}
+    }
+   }
+   Master s=lock(c,source);
+   if(!"MERGED".equals(s.status())||s.mergedInto()==null)throw new Refused("not_merged");
+   UUID merge;
+   try(PreparedStatement q=c.prepareStatement("SELECT request_id FROM patient_merge_requests WHERE source_patient_id=? AND target_patient_id=? AND status='APPROVED' ORDER BY decided_at DESC LIMIT 1")){
+    q.setQueryTimeout(5);q.setObject(1,source);q.setObject(2,s.mergedInto());
+    try(ResultSet r=q.executeQuery()){if(!r.next())throw new Refused("not_merged");merge=r.getObject(1,UUID.class);}
+   }
+   // VERIFIED never downgrades and is only reached through a recorded verification, so that event decides what the patient returns to.
+   String restore;
+   try(PreparedStatement q=c.prepareStatement("SELECT 1 FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' LIMIT 1")){
+    q.setQueryTimeout(5);q.setObject(1,source);
+    try(ResultSet r=q.executeQuery()){restore=r.next()?"VERIFIED":"PROVISIONAL";}
+   }
+   exec(c,"INSERT INTO patient_unmerge_requests (tenant_id,facility_id,request_id,merge_request_id,source_patient_id,target_patient_id,merged_revision,restore_status,evidence_ref,requested_by,requested_at,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'PENDING')",
+    a.tenantId(),a.facilityId(),requestId,merge,source,s.mergedInto(),s.revision(),restore,evidenceRef,a.actorId(),now);
+   event(c,a,command,source,s.revision(),"UNMERGE_REQUESTED",null,evidenceRef,s.mergedInto(),now);
+   outbox(c,a,source,s.revision(),"patient.unmerge.requested",command);
+   return requestId;
+  });
+ }
+
+ /** A different person approves (the patient returns to its pre-merge status and the pointer clears) or rejects. Refused if the patient changed since the request. */
+ public Outcome decideUnmerge(TrustedAccessContext a,UUID command,UUID requestId,boolean approve,String reasonCode,Instant now){
+  need(a,"patient:merge-decide");reason(reasonCode);
+  return tx(c->{
+   UUID source,target,requester;long mergedRev;String status,restore;
+   try(PreparedStatement q=c.prepareStatement("SELECT source_patient_id,target_patient_id,merged_revision,requested_by,status,restore_status FROM patient_unmerge_requests WHERE request_id=?")){
+    q.setQueryTimeout(5);q.setObject(1,requestId);
+    try(ResultSet r=q.executeQuery()){
+     if(!r.next())throw new Refused("not_found");
+     source=r.getObject(1,UUID.class);target=r.getObject(2,UUID.class);mergedRev=r.getLong(3);requester=r.getObject(4,UUID.class);status=r.getString(5);restore=r.getString(6);
+    }
+   }
+   String kind=approve?"UNMERGE_APPROVED":"UNMERGE_REJECTED";
+   Long done=replay(c,command,source,kind);if(done!=null)return new Outcome(true,done);
+   if(!"PENDING".equals(status))throw new Refused("already_decided");
+   if(requester.equals(a.actorId()))throw new Refused("maker_checker_same_person");
+   Master s=lock(c,source);
+   if(approve&&(!"MERGED".equals(s.status())||!target.equals(s.mergedInto())||s.revision()!=mergedRev))throw new Refused("stale_merge_basis");
+   if(exec(c,"UPDATE patient_unmerge_requests SET status=?,decided_by=?,decided_at=?,decision_reason=? WHERE request_id=? AND status='PENDING'",approve?"APPROVED":"REJECTED",a.actorId(),now,reasonCode,requestId)!=1)throw new Refused("already_decided");
+   long rev=s.revision();
+   if(approve){
+    rev=s.revision()+1;
+    event(c,a,command,source,rev,kind,reasonCode,null,target,now);
+    if(exec(c,"UPDATE patient_master_index SET identity_status=?,merged_into_patient_id=NULL,revision=? WHERE patient_id=? AND revision=?",restore,rev,source,s.revision())!=1)throw new Refused("stale_merge_basis");
+    outbox(c,a,source,rev,"patient.unmerged",command);
+   }else{
+    event(c,a,command,source,rev,kind,reasonCode,null,target,now);
+    outbox(c,a,source,rev,"patient.unmerge.rejected",command);
+   }
+   return new Outcome(false,rev);
+  });
+ }
+
+ private static String instant(ResultSet r,int column)throws SQLException{Timestamp t=r.getTimestamp(column);return t==null?null:t.toInstant().toString();}
+
+ /** Merge and unmerge history of one patient, as source or target. */
+ public Map<String,Object> lineage(TrustedAccessContext a,UUID patient){
+  need(a,"patient:read");
+  return tx(c->{
+   lock(c,patient);
+   List<Map<String,Object>> merges=new ArrayList<>(),unmerges=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT request_id,source_patient_id,target_patient_id,status,requested_at,decided_at,decision_reason FROM patient_merge_requests WHERE source_patient_id=? OR target_patient_id=? ORDER BY requested_at,request_id LIMIT 100")){
+    s.setQueryTimeout(5);s.setObject(1,patient);s.setObject(2,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("sourcePatientId",r.getString(2));m.put("targetPatientId",r.getString(3));m.put("status",r.getString(4));m.put("requestedAt",instant(r,5));m.put("decidedAt",instant(r,6));m.put("decisionReason",r.getString(7));merges.add(m);}}
+   }
+   try(PreparedStatement s=c.prepareStatement("SELECT request_id,merge_request_id,source_patient_id,target_patient_id,status,restore_status,evidence_ref,requested_by,requested_at,decided_at,decision_reason FROM patient_unmerge_requests WHERE source_patient_id=? OR target_patient_id=? ORDER BY requested_at,request_id LIMIT 100")){
+    s.setQueryTimeout(5);s.setObject(1,patient);s.setObject(2,patient);
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("mergeRequestId",r.getString(2));m.put("sourcePatientId",r.getString(3));m.put("targetPatientId",r.getString(4));m.put("status",r.getString(5));m.put("restoreStatus",r.getString(6));m.put("evidenceRef",r.getString(7));m.put("requestedBy",r.getString(8));m.put("requestedAt",instant(r,9));m.put("decidedAt",instant(r,10));m.put("decisionReason",r.getString(11));unmerges.add(m);}}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("merges",merges);out.put("unmerges",unmerges);return out;
+  });
+ }
+
+ /** Requests waiting for a decision in the actor's facility, so a decider chooses from a queue. */
+ public Map<String,Object> mergeQueue(TrustedAccessContext a){
+  need(a,"patient:merge-decide");
+  return tx(c->{
+   List<Map<String,Object>> merges=new ArrayList<>(),unmerges=new ArrayList<>();
+   try(PreparedStatement s=c.prepareStatement("SELECT request_id,source_patient_id,target_patient_id,evidence_ref,requested_at FROM patient_merge_requests WHERE status='PENDING' ORDER BY requested_at,request_id LIMIT 100")){
+    s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("sourcePatientId",r.getString(2));m.put("targetPatientId",r.getString(3));m.put("evidenceRef",r.getString(4));m.put("requestedAt",instant(r,5));merges.add(m);}}
+   }
+   try(PreparedStatement s=c.prepareStatement("SELECT request_id,source_patient_id,target_patient_id,restore_status,evidence_ref,requested_at FROM patient_unmerge_requests WHERE status='PENDING' ORDER BY requested_at,request_id LIMIT 100")){
+    s.setQueryTimeout(5);
+    try(ResultSet r=s.executeQuery()){while(r.next()){Map<String,Object> m=new LinkedHashMap<>();m.put("requestId",r.getString(1));m.put("sourcePatientId",r.getString(2));m.put("targetPatientId",r.getString(3));m.put("restoreStatus",r.getString(4));m.put("evidenceRef",r.getString(5));m.put("requestedAt",instant(r,6));unmerges.add(m);}}
+   }
+   Map<String,Object> out=new LinkedHashMap<>();out.put("merges",merges);out.put("unmerges",unmerges);return out;
+  });
+ }
+
  /** Existing patients in scope sharing a server-computed keyed lookup HMAC (the index is populated by the reviewed indexing service). */
  public List<UUID> duplicateCandidates(TrustedAccessContext a,byte[] lookupHmac,int limit){
   need(a,"patient:register");

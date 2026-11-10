@@ -1,4 +1,5 @@
 "use client";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import Link from "next/link";
@@ -112,8 +113,8 @@ export default function ObservationCapture(){
    <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.note}</p>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
-   <label>{x.patient}<input value={patient} onChange={e=>setPatient(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-   <label>{x.encounter}<input value={encounter} onChange={e=>setEncounter(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+   <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>{setPatient(id);setEncounter("");}}/>
+   <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={setEncounter}/>
    <div className="syn-m06-actions">
     <button type="submit" disabled={busy}>{x.load}</button>
     <button type="button" onClick={()=>{setPatient("");setEncounter("");setRevision(null);setValue("");setPhase("idle");setMessage("");}}>{x.clear}</button>
