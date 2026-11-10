@@ -73,6 +73,14 @@ async function assertActive(page, screen, lang) {
   if (text !== screen[lang]) throw new Error(`breadcrumb current item is "${text}", expected "${screen[lang]}"`);
 }
 
+// Requests go through the page so they use the browser's host mapping and the page's own cookies.
+async function pageGet(page, url) {
+  return page.evaluate(async u => {
+    const r = await fetch(u, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+    return { status: r.status, text: await r.text() };
+  }, url.replace(WEB, ""));
+}
+
 async function screenCases(ctx, screen, lang) {
   const page = await ctx.newPage();
   const errors = [];
@@ -134,11 +142,12 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "worklist>record>save>return", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
       await assertRealScreen(page, screen);
-      const probe = await page.request.get(WEB + "/api/nursing/proxy/my-tasks?limit=1").catch(() => null);
-      const code = probe ? probe.status() : 0;
+      const probe = await pageGet(page, WEB + "/api/nursing/proxy/my-tasks?limit=1");
+      const code = probe.status;
+      const gate = (/"(?:code|error)"\s*:\s*"([a-z_]+)"/.exec(probe.text) || [])[1] || "";
       if (code === 200) throw new NotVerified("nursing BFF answered 200; the worklist>record>save path is not scripted in this runner yet");
       if (code === 401) throw new Error("nursing BFF answered 401 for a signed-in nurse planner");
-      throw new Blocked(`M10 is a GATED BUILD (Issue #71): the nursing BFF answered ${code} until enabled and authorized, so no record can be saved`);
+      throw new Blocked(`M10 is a GATED BUILD (Issue #71): the nursing BFF answered ${code} ${gate} until enabled and authorized, so no record can be saved`);
     });
     await check(screen.id, lang, "expired session", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
@@ -147,8 +156,8 @@ async function screenCases(ctx, screen, lang) {
       await page.waitForTimeout(800);
       const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
       if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
-      const statusRes = await page.request.get(WEB + "/api/operations/auth/session").catch(() => null);
-      if (statusRes && statusRes.status() === 200 && /"signedIn"\s*:\s*true/.test(await statusRes.text())) throw new Error("session endpoint still reports signed in");
+      const statusRes = await pageGet(page, WEB + "/api/operations/auth/session").catch(() => null);
+      if (statusRes && statusRes.status === 200 && /"signedIn"\s*:\s*true/.test(statusRes.text)) throw new Error("session endpoint still reports signed in");
     });
     if (errors.length) record(screen.id, lang, "page errors", "BROKEN", errors.join(" | "));
   } finally {
@@ -165,8 +174,8 @@ async function unsignedCase(browser, screen) {
     await page.waitForTimeout(800);
     if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
     if (await page.locator('main[data-real-screen-id] table tbody tr').count()) throw new Error("unsigned visitor sees nursing rows");
-    const api = await page.request.get(WEB + "/api/nursing/proxy/my-tasks?limit=1").catch(() => null);
-    if (api && api.status() === 200) throw new Error("nursing proxy answered 200 to an unsigned request");
+    const api = await pageGet(page, WEB + "/api/nursing/proxy/my-tasks?limit=1");
+    if (api.status === 200) throw new Error("nursing proxy answered 200 to an unsigned request");
   });
   await ctx.close();
 }
