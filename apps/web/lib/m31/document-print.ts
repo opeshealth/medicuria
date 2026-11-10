@@ -26,20 +26,20 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   retry:"Retry"},
  fr:{
   heading:"Imprimer ce document",
-  intro:"L'impression enregistre un evenement d'impression immuable et audite pour la derniere version signee. Un document non signe ou sans liaison de rendu ne peut pas etre imprime.",
-  lineage:"Historique des versions",prior:"Impressions precedentes",none:"Aucune impression enregistree.",loading:"Chargement des details autorises…",
-  noLineage:"Aucune version signee n'existe : ce document ne peut pas etre imprime.",
-  version:"Version",disposition:"Disposition",digest:"Empreinte du contenu",signedAt:"Enregistre",language:"Langue",
-  render:"Version de rendu",schema:"Empreinte du schema de champs",retention:"Code de conservation",purpose:"Motif d'impression (obligatoire)",
-  sequence:"Impression n°",printedAt:"Imprime",by:"Par",
-  review:"Verifier l'impression",confirmTitle:"Confirmer l'impression",
-  confirmBody:"Un evenement d'impression permanent sera enregistre pour la version {v} ({lang}, rendu {r}). Il ne peut ni etre annule ni modifie.",
+  intro:"L'impression enregistre un événement d'impression immuable et audité pour la dernière version signée. Un document non signé ou sans liaison de rendu ne peut pas être imprimé.",
+  lineage:"Historique des versions",prior:"Impressions précédentes",none:"Aucune impression enregistrée.",loading:"Chargement des détails autorisés…",
+  noLineage:"Aucune version signée n'existe : ce document ne peut pas être imprimé.",
+  version:"Version",disposition:"Disposition",digest:"Empreinte du contenu",signedAt:"Enregistré",language:"Langue",
+  render:"Version de rendu",schema:"Empreinte du schéma de champs",retention:"Code de conservation",purpose:"Motif d'impression (obligatoire)",
+  sequence:"Impression n°",printedAt:"Imprimé",by:"Par",
+  review:"Vérifier l'impression",confirmTitle:"Confirmer l'impression",
+  confirmBody:"Un événement d'impression permanent sera enregistré pour la version {v} ({lang}, rendu {r}). Il ne peut ni être annulé ni modifié.",
   confirm:"Confirmer et enregistrer",cancel:"Annuler",busy:"Enregistrement…",
-  done:"Evenement d'impression enregistre. Reportez-vous au numero ci-dessous.",
+  done:"Événement d'impression enregistré. Reportez-vous au numéro ci-dessous.",
   forbidden:"Vous n'avez pas l'autorisation d'imprimer des documents (m31:print).",
-  unavailable:"Les details sont indisponibles. Reessayez.",failed:"L'impression n'a pas ete enregistree : ",
-  notPrintable:"Cette version n'a pas de liaison de rendu et ne peut pas etre imprimee.",
-  retry:"Reessayer"}
+  unavailable:"Les détails sont indisponibles. Réessayez.",failed:"L'impression n'a pas été enregistrée : ",
+  notPrintable:"Cette version n'a pas de liaison de rendu et ne peut pas être imprimée.",
+  retry:"Réessayer"}
 };
 
 /** Latest SIGNED/RESIGNED version (rows arrive newest first, but do not rely on it). */
