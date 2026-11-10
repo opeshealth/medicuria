@@ -135,7 +135,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
-   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,unmergeDecision=m.group(8)!=null,queue=m.group(9)!=null;
+   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue=m.group(9)!=null;
    boolean isWrite=merge||unmerge?(method.equals("POST")):queue?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&method.equals("POST"));
    boolean isRead=!merge&&!unmerge&&method.equals("GET")&&(queue||sub==null||cand||lineage);
    if(!isWrite&&!isRead){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
@@ -163,16 +163,12 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    var svc=new PatientIdentityJdbc(connections.forActor(a));
    try{
     if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
-    if(unmerge&&!unmergeDecision){
-     allow(body,"commandId","sourcePatientId","evidenceRef");
-     UUID req=svc.requestUnmerge(a,uuid(body.get("commandId")),UUID.randomUUID(),uuid(body.get("sourcePatientId")),text(body,"evidenceRef",true),now);
-     send(x,201,"{\"requestId\":"+json(req.toString())+",\"status\":\"PENDING\",\"replay\":false}",rid);return;
-    }
-    if(unmergeDecision){
-     allow(body,"commandId","approve","reasonCode");
-     if(!(body.get("approve") instanceof Boolean ap))throw new IllegalArgumentException("approve");
-     var done=svc.decideUnmerge(a,uuid(body.get("commandId")),UUID.fromString(m.group(7)),ap,text(body,"reasonCode",true),now);
-     send(x,200,"{\"status\":"+json(ap?"APPROVED":"REJECTED")+",\"revision\":"+done.revision()+",\"replay\":"+done.replayed()+"}",rid);return;
+    // Unmerge stays fail-closed (gate UNMERGE_POLICY_APPROVAL): no governance policy yet says who may reverse a merge, when, or how records are re-attributed.
+    // The reviewed unmerge store exists, but this route refuses before reaching it until that policy is approved.
+    if(unmerge){
+     // The request shape is still validated, so the contract stays exact when the gate opens.
+     if(m.group(8)==null)allow(body,"commandId","sourcePatientId","evidenceRef");else allow(body,"commandId","approve","reasonCode");
+     send(x,501,"{\"status\":501,\"code\":\"not_implemented_fail_closed\",\"gate\":\"UNMERGE_POLICY_APPROVAL\"}",rid);return;
     }
     if(isRead&&patient==null){
      int limit=25;String after=null;String q=uri.getRawQuery();
