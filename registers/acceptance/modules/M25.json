@@ -19,7 +19,7 @@
     {
       "id": "M25-LIFECYCLE",
       "type": "invariant",
-      "description": "requested \u2192 assigned \u2192 dispatched \u2192 arrived \u2192 completed; cancellation/escalation; handover record",
+      "description": "requested → assigned → dispatched → arrived → completed; cancellation/escalation; handover record",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -135,7 +135,7 @@
     {
       "id": "M25-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -171,12 +171,12 @@
     {
       "id": "M25-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "requested \u2192 assigned \u2192 dispatched \u2192 arrived \u2192 completed; cancellation/escalation; handover record",
+      "description": "requested → assigned → dispatched → arrived → completed; cancellation/escalation; handover record",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 342,
-      "sourceVerbatim": "| M25 | Transport and ambulance coordination | Transport / service | B | requested \u2192 assigned \u2192 dispatched \u2192 arrived \u2192 completed; cancellation/escalation; handover record |",
+      "sourceVerbatim": "| M25 | Transport and ambulance coordination | Transport / service | B | requested → assigned → dispatched → arrived → completed; cancellation/escalation; handover record |",
       "specificationId": "M25-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
