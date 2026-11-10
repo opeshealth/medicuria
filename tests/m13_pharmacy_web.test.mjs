@@ -72,3 +72,13 @@ test("M13-S01..S07 render through the one canonical route, bilingual, labelled, 
 test("the CSS module has no bare element selectors added for pharmacy and the BFF client knows the namespace",()=>{
  assert.ok(read(root+"lib/clinical-bff.ts").includes('"pharmacy"'));
 });
+
+test("S01 queue opens S02 with the selected order held in memory (never in the URL), and S02 links back to the queue",()=>{
+ const ui=read(root+"components/pharmacy/PharmacyWorkbench.tsx");
+ assert.ok(ui.includes('<Link key="o" href="/workforce/clinical/M13-S02" onClick={()=>stashOrder(r)}>'),"client-side link carries the order hand-off");
+ assert.ok(!/href=\{?[`"'][^`"']*M13-S02\?/.test(ui),"no order or patient identifier in the S02 URL");
+ assert.ok(!ui.includes('<a key="o" href='),"no full-page reload from the queue");
+ assert.match(ui,/function takeOrder\(\)[^\n]*handoff=null/,"the hand-off is read once");
+ assert.ok(ui.includes('<Link href="/workforce/clinical/M13-S01">{t.backToQueue}</Link>'));
+ assert.ok(ui.includes("Back to the dispensing queue")&&ui.includes("Retour à la file de dispensation"));
+});
