@@ -286,6 +286,7 @@ export function PatientPortal({initial="S01"}:{initial?:Screen}){
   const u=new URL(window.location.href);
   u.searchParams.set("screen","M18-"+next);
   window.history.pushState(null,"",u.pathname+u.search+u.hash);
+  window.dispatchEvent(new Event("synqoria:navigation-change"));
  },[]);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");

@@ -663,9 +663,21 @@
     "2026-11-09 wiring (engineering evidence only, statuses remain unverified): patient screens render on canonical routes behind the same patient-session gate as /portal/patient. No patient authentication is built; without a verified patient session the screen refuses."
   ],
   "navigationContractReview": {
-    "status": "PENDING_RUNTIME_VERIFICATION",
+    "status": "PENDING_EXACT_HEAD_RUNTIME_EVIDENCE",
     "scope": "P03 shared app-shell navigation and active-item/role link correction",
     "owner": "claude_newest",
-    "note": "Not evidence of M18 domain functionality or clinical authorization"
+    "note": "Not evidence of M18 domain functionality or clinical authorization",
+    "reviewedScope": [
+      "P03 shared-shell route contract",
+      "M18 patient task selection, history and invalid screen validation"
+    ],
+    "requiredTests": [
+      "patient portal direct URL task selector",
+      "back forward reload",
+      "locale switch after task change",
+      "independent newest-Claude owner review",
+      "patient/proxy denied link"
+    ],
+    "clinicalApproval": "NOT_GRANTED"
   }
 }

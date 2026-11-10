@@ -95,7 +95,7 @@ const router=useRouter();
  },[open]);
  const change=useCallback((next:Lang)=>{setLang(next);setShellLang(next);},[]);
  const trail=useMemo(()=>crumbs(activeScreenId,lang),[activeScreenId,lang]);
- const groups=shell==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups;
+ const groups=shell==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups.filter(g=>g.id!=="platform");
  const home=shell==="platform"?"/platform":"/workforce";
  const signOut=async()=>{
   setSignOutError(false);

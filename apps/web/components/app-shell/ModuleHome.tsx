@@ -20,7 +20,7 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
  const [lang,setLang]=useState<Lang>("en");
  useShellLangSync(setLang);
  const t=T[lang];
- const groups=scope==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups;
+ const groups=scope==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups.filter(g=>g.id!=="platform").map(g=>({...g,modules:g.modules.filter(m=>m.id!=="M18")}));
  const allScreens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
  const counts=new Map<ModuleStatus,number>();
  for(const group of groups)for(const module of group.modules){const s=state.statuses[module.id] as ModuleStatus;counts.set(s,(counts.get(s)||0)+1);}
