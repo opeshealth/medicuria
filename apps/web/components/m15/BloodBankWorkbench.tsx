@@ -161,7 +161,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const blocked=policy?[policy.storageLocations===0&&t.storageRules,policy.screeningRules===0&&t.screeningRules,policy.compatibilityRules===0&&t.compatRules].filter(Boolean) as string[]:[];
  return <section className={styles.root}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M15 · {screen}</p><h1>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Francais</option></select></label></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label="Blood bank workstations">{screens.map(s=>
    <Link key={s.id} href={"/workforce/blood-bank/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} - {s[lang]}</Link>)}</nav>

@@ -12,7 +12,8 @@ test("M15 canonical screens are all mounted on the blood bank workbench",()=>{
  const page=read(root+"app/workforce/blood-bank/[screen]/page.tsx");
  for(const id of ids)assert.ok(ui.includes(id),id);
  assert.ok(page.includes("notFound"));
- for(const needed of ["Francais","aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
+ assert.ok(!ui.includes('<option value="fr">Francais</option>'),"the French option is spelled with its cedilla");
+ for(const needed of ['<option value="fr">Français</option>',"aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
 });
 test("M15 browser BFF is authenticated, CSRF protected and exposes no policy or evidence route",async()=>{
