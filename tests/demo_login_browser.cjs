@@ -87,8 +87,11 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} 
   await p.goto(WEB + "/login", { waitUntil: "domcontentloaded" });
   const unknown = await p.evaluate(async () => (await fetch("/api/operations/auth/demo-start", { method: "POST", body: new URLSearchParams({ role: "superuser" }) })).status);
   check("unknown role refused", unknown === 400, String(unknown));
-  const cross = await c.request.post(WEB + "/api/operations/auth/demo-start", { form: { role: "doctor" }, headers: { Origin: "https://evil.example" }, maxRedirects: 0 });
-  check("cross-origin demo start refused", cross.status() === 403, String(cross.status()));
+  // Sent through the browser (same host mapping as every other step); Origin is forbidden to page code, so the route sets it.
+  await p.route("**/api/operations/auth/demo-start", route => route.continue({ headers: { ...route.request().headers(), origin: "https://evil.example" } }));
+  const cross = await p.evaluate(async () => (await fetch("/api/operations/auth/demo-start", { method: "POST", body: new URLSearchParams({ role: "doctor" }), redirect: "manual" })).status);
+  await p.unroute("**/api/operations/auth/demo-start");
+  check("cross-origin demo start refused", cross === 403, String(cross));
   await browser.close();
   console.log(failed ? `FAILED: ${failed}` : "ALL PASS");
   process.exit(failed ? 1 : 0);
