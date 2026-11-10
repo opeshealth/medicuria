@@ -1,7 +1,18 @@
 name: SYNQORIA all-screen browser verification
 on:
+  workflow_dispatch:
   push:
-    branches: [work/ui-all-261-specific-2026-11-05]
+    branches:
+      - main
+      - work/ui-all-261-specific-2026-11-05
+  pull_request:
+    paths:
+      - '.github/workflows/ui-all-browser.yml'
+      - 'apps/web/**'
+      - 'packages/ux-core/**'
+      - 'package-lock.json'
+      - 'tests/ui_all_specific_browser_audit.mjs'
+      - 'tests/ui_identity_browser_audit.mjs'
 permissions:
   contents: read
 jobs:

@@ -1,6 +1,11 @@
 # SYNTHETIC e2e overlay: adds a TLS edge, sign-in configuration for the web tier and browser ports. Use with deploy/synthetic/e2e/up-e2e.sh.
 # Values here are throw-away and synthetic; no real identity, secret or clinical value appears in this file.
 services:
+  # The issuer registers the redirect URI at this port, so a stack on a non-default port needs it here too.
+  secrets-init:
+    environment:
+      SYNQORIA_SYNTHETIC_WEB_PORT: ${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+
   clinical-core:
     networks:
       backend:
@@ -58,6 +63,10 @@ services:
     ports: !override []
     environment:
       NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+      # Login-page demo panel. Only this synthetic overlay sets it; the server also requires the synthetic issuer below.
+      SYNQORIA_DEMO_LOGIN: "true"
+      SYNQORIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
+      SYNQORIA_PORTAL_OIDC_AUDIENCE: synqoria-synthetic-portal
       SYNQORIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
       SYNQORIA_OPS_OIDC_CLIENT_ID: synqoria-synthetic-web
       SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations

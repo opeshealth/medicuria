@@ -1,11 +1,12 @@
 import {createHash, randomBytes, timingSafeEqual} from "node:crypto";
-import type {NextRequest} from "next/server";
+import {NextResponse,type NextRequest} from "next/server";
 
 export const OPS_COOKIE={
   token:"__Host-synq_ops_access",
   state:"__Host-synq_ops_oauth_state",
   verifier:"__Host-synq_ops_oauth_verifier",
-  csrf:"__Host-synq_ops_csrf"
+  csrf:"__Host-synq_ops_csrf",
+  demoRole:"__Host-synq_ops_demo_role"
 } as const;
 export type OpsConfig={issuer:string;clientId:string;webOrigin:string;apiOrigin:string;clientSecret?:string};
 function secureOrigin(value:string):string{
@@ -62,3 +63,20 @@ export function opsCheckCsrf(request:NextRequest){
  return !!cookie&&!!header&&opsEqual(cookie,header)&&cookie.length>=32;
 }
 export const opsCookieDefaults={secure:true,httpOnly:true,path:"/",sameSite:"lax" as const};
+/** Sets the state and PKCE cookies and redirects to the issuer. loginHint is added only by the gated demo route. */
+export async function opsBeginLogin(loginHint?:string):Promise<NextResponse>{
+ const config=opsConfig(),discovery=await opsDiscovery(config);
+ const state=opsRandom(),verifier=opsRandom(),nonce=opsRandom();
+ const url=new URL(discovery.authorization_endpoint);
+ const entries:Record<string,string>={
+  response_type:"code",client_id:config.clientId,redirect_uri:opsCallback(config),
+  scope:"openid profile",state,nonce,code_challenge:opsChallenge(verifier),
+  code_challenge_method:"S256",prompt:"login"
+ };
+ if(loginHint)entries.login_hint=loginHint;
+ for(const [name,value] of Object.entries(entries))url.searchParams.set(name,value);
+ const response=NextResponse.redirect(url,loginHint?303:302);
+ response.cookies.set(OPS_COOKIE.state,state,{...opsCookieDefaults,maxAge:300});
+ response.cookies.set(OPS_COOKIE.verifier,verifier,{...opsCookieDefaults,maxAge:300});
+ return response;
+}

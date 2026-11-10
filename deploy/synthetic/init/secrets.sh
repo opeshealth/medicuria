@@ -141,6 +141,8 @@ SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uui
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
+# Login-page demo personas: one role each, least privilege, no approval or configuration authority. PORTALACCT is the portal account of the one synthetic patient.
+BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRIVER=$(uuid); DIETITIAN=$(uuid); MORTUARY=$(uuid); ITADMIN=$(uuid); AUDITOR=$(uuid); PORTALACCT=$(uuid)
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
 # Operations personas: one role each, makers and checkers are different people. M20/M17 use their own service audiences.
 EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid); BBREVIEW=$(uuid); CASHIER=$(uuid); BILLAPPROVER=$(uuid); DEVTECH=$(uuid); DEVAPPROVER=$(uuid); CLAIMS=$(uuid); CLAIMCHECK=$(uuid); SPECCLIN=$(uuid); SPECCFG=$(uuid)
@@ -213,6 +215,16 @@ claimsreviewer|SYNTHETIC M20 adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY
 specialtyclinician|SYNTHETIC M17 specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECP
 specialtyconfig|SYNTHETIC M17 configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECC
 pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
+billing|SYNTHETIC billing officer|$BILLING|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m19:read,m19:invoice,m19:capture
+hrmanager|SYNTHETIC HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:leave_read,m24:leave_decide,m24:roster_read,m24:roster_review
+storekeeper|SYNTHETIC storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m22:read,m22:receive,m22:issue,m22:transfer,m22:count
+facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m23:read,m23:maintenance
+driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
+dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:order_read,m26:worklist_read,m26:order_prescribe
+mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m27:read,m27:identify,m27:store,m27:transfer
+itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read
+auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|synqoria-synthetic-audit=m34:read,m34:search,m34:timeline
+patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=patient.self
 offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
 deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read
 portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=
@@ -321,6 +333,7 @@ EOF
 printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
+printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
 cat > "$OUT/seed/ops_grants.txt" <<EOG
 $EVREQ|$EVR
