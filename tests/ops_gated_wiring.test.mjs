@@ -37,7 +37,10 @@ test("synthetic deployment supplies the evidence issuer, a separate ledger princ
  assert.ok(secrets.includes("SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD"));
  assert.ok(!/evidence_request[^"\n]*evidence_issue|evidence_issue[^"\n]*evidence_request/.test(secrets),"no persona both requests and issues");
  assert.ok(e2e.includes("SYNQORIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT"));
- assert.ok(!e2e.includes("SYNQORIA_M20_ENABLED")&&!compose.includes("SYNQORIA_M20_ENABLED: \"true\""),"M20 stays dark by default");
+ // M20 stays dark in the default stack; only the CI e2e overlay opens it, and only with the reference that says it is not an authorization.
+ assert.ok(!compose.includes("SYNQORIA_M20_ENABLED: \"true\"")&&compose.includes("SYNQORIA_M20_ENABLED: ${SYNQORIA_M20_ENABLED:-}"),"M20 stays dark by default");
+ assert.ok(!read("deploy/synthetic/up.sh").includes("SYNQORIA_M20_ENABLED=true"),"M20 stays dark in up.sh");
+ assert.match(e2e,/SYNQORIA_M20_ENABLED: "true"\r?\n\s+SYNQORIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED\r?\n/,"e2e opens M20 only with the not-authorized CI reference");
  assert.ok(seed.includes("ops_grants.txt"));
  assert.ok(secrets.includes("m19:read,m19:payer"));
 });

@@ -1,6 +1,7 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {bff,uuid,reason} from "../../lib/clinical-bff";
@@ -42,6 +43,9 @@ const dict={
 } as const;
 const PRIORITIES=["ROUTINE","URGENT","ASAP","STAT"] as const;
 const s=(v:unknown)=>v==null?"":String(v);
+// The bench worklist hands the specimen and order to result entry in memory, over a client-side navigation, read once, so no
+// identifier is put in the URL, browser history or browser storage. A reload or a new tab starts result entry empty.
+let entryHandoff:{specimen:string;order:string}|null=null;
 function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
@@ -74,7 +78,7 @@ export function LabWorkbench({screen}:{screen:Screen}){
   }finally{setBusy(false);}
  };
  const num=screen.slice(4);
- return <main className={styles.root} lang={lang} data-testid={"lab-"+screen}>
+ return <main className={styles.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M11 · {screen}</p><h1>{t.names[screen]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
@@ -187,11 +191,15 @@ function Worklist({t,get}:{t:T;get:Props["get"]}){
  return <div className={styles.panel}><h2>{t.worklist}</h2>
   <Table head={[t.accession,t.type,t.priority,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows.map(r=>[s(r.accessionNo),s(r.specimenTypeCode),s(r.priority),s(r.orderStatus).replaceAll("_"," ")])}/>
   <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.load}</button>
-   {sel>=0?<a href={"/workforce/clinical/M11-S06#specimen="+s(rows[sel].specimenId)+"&order="+s(rows[sel].orderId)}>{t.openEntry}</a>:<span>{t.openEntry}</span>}</div></div>;
+   {sel>=0?<Link href="/workforce/clinical/M11-S06" onClick={()=>{entryHandoff={specimen:s(rows[sel].specimenId),order:s(rows[sel].orderId)};}}>{t.openEntry}</Link>:<span>{t.openEntry}</span>}</div></div>;
 }
 function Entry({t,get,post,busy,setNotice}:Props){
- const [hash]=useState(()=>typeof location==="undefined"?new URLSearchParams():new URLSearchParams(location.hash.slice(1)));
- const [orderId,setOrderId]=useState(hash.get("order")??"");const [spec,setSpec]=useState(hash.get("specimen")??"");
+ const [orderId,setOrderId]=useState("");const [spec,setSpec]=useState("");
+ useEffect(()=>{
+  const h=entryHandoff;entryHandoff=null;if(!h)return;
+  if(uuid.test(h.order))setOrderId(h.order.toLowerCase());
+  if(uuid.test(h.specimen))setSpec(h.specimen.toLowerCase());
+ },[]);
  const [order,setOrder]=useState<Row|null>(null);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
  const [f,setF]=useState({test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",method:"",at:new Date().toISOString()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
