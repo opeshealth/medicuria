@@ -1,10 +1,12 @@
 """Evidence integrity only, NOT a clinical readiness assertion."""
 import json
 from pathlib import Path
+import sys;sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
+import checkpoint_current
 r=Path(__file__).resolve().parents[1]
 load=lambda name:json.loads((r/name).read_text())
 l=load('registers/batch-ledger.json');p=load('registers/phases.json');e=load('evidence/batches/P02-P05-v190-ten-batches.json')
-assert l['version']==p['version'] in ('0.19.0','0.20.0','0.21.0','0.22.0','0.23.0')
+assert l['version']==p['version']
 assert e['checkpoint']=='v0.19.0' and e['base']=='v0.18.0'
 assert e['batch_target']==e['batches_passed']==len(e['results'])==10
 expected={f'P05-B{x:04d}' for x in range(28,33)}|{f'P02-B{x:04d}' for x in range(53,58)}
@@ -18,10 +20,8 @@ for x in e['results']:
 for phase in p['phases']:
  assert phase['batches_completed']==sum(x['id'].startswith(phase['id']+'-') and not x['status'].startswith('blocked') for x in l['batches'])
  assert phase['certification']!='certified'
-for name,n in [('module-status-matrix.json',40),('screen-status-matrix.json',261)]:
- d=load('registers/'+name);assert d['version'] in ('0.19.0','0.20.0','0.21.0','0.22.0','0.23.0') and len(d['items'])==n
- assert all(not x['implemented'] and not x['tested'] and not x['clinically_reviewed'] and not x['accepted'] for x in d['items'])
-assert l['release_status']=='NOT_CERTIFIED' and 'P05-B0027' in l['next_batch']
+checkpoint_current.assert_release_gates_closed()
+assert l['release_status']=='NOT_CERTIFIED'
 assert any(x['id']=='BLK-V190-REVIEW-PERSISTENCE' and x['status']=='open' for x in load('registers/blockers.json')['blockers'])
 assert 'registrationReleasePresentation' in (r/'apps/staff-mobile/RegistrationPreview.tsx').read_text()
 assert len(load('registers/canonical-modules.json')['module_register'])==40

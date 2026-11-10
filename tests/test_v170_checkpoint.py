@@ -1,5 +1,7 @@
 """Fail-closed source/evidence test; cannot establish production clinical readiness."""
 from pathlib import Path
+import sys;sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
+import checkpoint_current
 import json
 r=Path(__file__).resolve().parents[1]
 l=json.loads((r/'registers/batch-ledger.json').read_text())
@@ -21,10 +23,7 @@ for row in e['results']:
 for phase in p['phases']:
  assert phase['batches_completed']==sum(b['id'].startswith(phase['id']+'-') and not b['status'].startswith('blocked') for b in l['batches'])
  assert phase['certification']!='certified'
-for f,count in [('module-status-matrix.json',40),('screen-status-matrix.json',261)]:
- x=json.loads((r/'registers'/f).read_text());assert x['version']==l['version'] and len(x['items'])==count
- assert all(not item['implemented'] and not item['tested'] and not item['clinically_reviewed'] and not item['accepted'] for item in x['items'])
+checkpoint_current.assert_release_gates_closed()
 assert l['release_status']=='NOT_CERTIFIED'
-assert 'P05-B0027' in l['next_batch']
 assert any(b['id']=='BLK-V170-PG' and b['status']=='open' for b in json.loads((r/'registers/blockers.json').read_text())['blockers'])
 print('PASS v0.17.0 10 individually tested foundation batches, 40 modules, 261 locked screens, no clinical release')

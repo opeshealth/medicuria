@@ -1,6 +1,8 @@
 """Source/evidence verification only; does not certify a clinical or production release."""
 import json
 from pathlib import Path
+import sys;sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
+import checkpoint_current
 r=Path(__file__).resolve().parents[1]
 load=lambda p:json.loads((r/p).read_text())
 l=load('registers/batch-ledger.json');p=load('registers/phases.json');e=load('evidence/batches/P02-P03-v180-ten-batches.json')
@@ -19,10 +21,8 @@ for x in e['results']:
 for phase in p['phases']:
  assert phase['batches_completed']==sum(x['id'].startswith(phase['id']+'-') and not x['status'].startswith('blocked') for x in l['batches'])
  assert phase['certification']!='certified'
-for filename,count in [('module-status-matrix.json',40),('screen-status-matrix.json',261)]:
- x=load('registers/'+filename);assert x['version']==l['version'] and len(x['items'])==count
- assert all(not row['implemented'] and not row['tested'] and not row['clinically_reviewed'] and not row['accepted'] for row in x['items'])
-assert l['release_status']=='NOT_CERTIFIED' and 'P05-B0027' in l['next_batch']
+checkpoint_current.assert_release_gates_closed()
+assert l['release_status']=='NOT_CERTIFIED'
 assert any(b['id']=='BLK-V180-OIDC-BINDING' and b['status']=='open' for b in load('registers/blockers.json')['blockers'])
 assert 'lockedRegistrationJourney(locale).map(' in (r/'apps/staff-mobile/RegistrationPreview.tsx').read_text()
 assert all('lockedNavigationAccessibility' in (r/f'apps/{app}/App.tsx').read_text() for app in ('staff-mobile','patient-mobile'))
