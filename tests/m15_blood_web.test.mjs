@@ -50,6 +50,6 @@ test("M15 French text is written with its accents (no unaccented forms of common
  const all=french+" "+values;
  assert.ok(all.length>2000,"the French dictionary and messages were found");
  for(const wrong of ["unite","unites","regle","regles","depistage","controle","controles","reaction","verifie","reference","Reference","resultat","Resultat","approuvee","approuve","independante","independant","etat","Etat","hospitaliere","Eliminer","Delivrer","reussis","expiree"])
-  assert.ok(!new RegExp("(^|[^\p{L}])"+wrong+"([^\p{L}]|$)","u").test(all),"unaccented French word: "+wrong);
+  assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(all),"unaccented French word: "+wrong);
  for(const right of ["unité","règles","dépistage","contrôle","réaction","Référence","État","Éliminer"])assert.ok(all.includes(right),"accented French present: "+right);
 });
