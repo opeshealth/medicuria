@@ -33,6 +33,8 @@ jobs:
           SYNQORIA_M17_TEST_ADMIN_USER: postgres
           SYNQORIA_M17_TEST_ADMIN_PASSWORD: m17-admin-ci
         run: mvn -B -ntp verify
+      - name: Require the PostgreSQL integration classes ran
+        run: python3 tools/assert_surefire_ran.py services/specialty-core/target/surefire-reports --required tools/pg_required/specialty-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Evidence boundary
         if: always()
         run: echo 'Synthetic data only. No clinical protocol content exists; clinical acceptance and Issue 71 review are withheld.'

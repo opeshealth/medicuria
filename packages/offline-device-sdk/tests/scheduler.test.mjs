@@ -3,10 +3,16 @@ import assert from "node:assert/strict";
 import {SyncScheduler, DEFAULT_SCHEDULER, webLockLeader} from "../src/index.ts";
 import {FakeServer, ready, input} from "./helpers.mjs";
 
+// A timer callback starts a tick without awaiting it. Wait for that tick itself rather than for a fixed real-time delay, which raced
+// the drain's crypto and storage work on a loaded runner.
+const inflight = new Set(), realTick = SyncScheduler.prototype.tick;
+SyncScheduler.prototype.tick = function () { const p = realTick.call(this); inflight.add(p); p.finally(() => inflight.delete(p)); return p; };
+async function settled() { await new Promise(r => setImmediate(r)); while (inflight.size) { await Promise.all(inflight); await new Promise(r => setImmediate(r)); } }
+
 function fakeTimers() {
  const q = []; let id = 0, now = 0;
  return {q, set(fn, ms) { q.push({id: ++id, at: now + ms, fn}); return id; }, clear(h) { const i = q.findIndex(x => x.id === h); if (i >= 0) q.splice(i, 1); },
-  async advance(ms) { now += ms; for (;;) { q.sort((a, b) => a.at - b.at); const t = q[0]; if (!t || t.at > now) return; q.shift(); t.fn(); await new Promise(r => setTimeout(r, 40)); } },
+  async advance(ms) { now += ms; for (;;) { q.sort((a, b) => a.at - b.at); const t = q[0]; if (!t || t.at > now) return; q.shift(); t.fn(); await settled(); } },
   pending: () => q.map(x => x.at - now)};
 }
 

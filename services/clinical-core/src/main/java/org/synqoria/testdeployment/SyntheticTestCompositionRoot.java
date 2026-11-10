@@ -120,10 +120,30 @@ public final class SyntheticTestCompositionRoot {
   var triageGate=new org.synqoria.triage.TriagePatientGate(actor->org.synqoria.registration.PatientExistenceAccess.forCaller(existenceScope,actor));
   var coordinator=new org.synqoria.triage.TriageCommandCoordinator(triagePort,triageGate);
   var emergency=new org.synqoria.triage.EmergencyIntakeHttpHandler(bearer,new org.synqoria.triage.EmergencyIntakeService(triagePort,coordinator,cfg.dataKey()),roster,clock);
-  routes.put(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH,marked(emergency));
+  // M03 queue, intake, assessment and handover: the production triage handlers, dispatched as ProductionRouter dispatches them.
+  var acuity=new org.synqoria.triage.TriageAcuityPolicyJdbc(a->()->scoped.forActor(a).open());
+  var reader=new org.synqoria.triage.TriageAuthenticatedReadGateway(triagePort);
+  org.synqoria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence::resolve;
+  var triageCommands=new org.synqoria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.synqoria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
+  var triageIntake=new org.synqoria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
+  var triageRead=new org.synqoria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock);
+  var triageWorklist=new org.synqoria.triage.TriageWorklistHttpHandler(bearer,triageEvidence,reader,clock);
+  var triageAnnotations=new org.synqoria.triage.TriageQueueAnnotationHttpHandler(bearer,triageEvidence,reader,acuity::active,clock);
+  var acuityHandler=new org.synqoria.triage.TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
+  routes.put("/api/v1/triage",marked(x->{java.net.URI u=x.getRequestURI();String p=u.getRawPath();
+   if(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))emergency.handle(x);
+   else if(org.synqoria.triage.TriageAcuityPolicyHttpHandler.handles(p))acuityHandler.handle(x);
+   else if(org.synqoria.triage.TriageIntakeHttpHandler.route(u)!=null)triageIntake.handle(x);
+   else if(org.synqoria.triage.TriageCommandHttpHandler.route(u)!=null)triageCommands.handle(x);
+   else if(org.synqoria.triage.TriageWorklistHttpHandler.route(u)!=null)triageWorklist.handle(x);
+   else if(org.synqoria.triage.TriageQueueAnnotationHttpHandler.route(u)!=null)triageAnnotations.handle(x);
+   else if(org.synqoria.triage.TriageReadHttpHandler.route(u)!=null)triageRead.handle(x);
+   else ClinicalResponse.send(x,404,ClinicalResponse.problem(404,"not_found"));}));
   routes.put("/api/v1/clinical/encounters/worklist",marked(new org.synqoria.longitudinal.EncounterWorklistHttpHandler(bearer,scoped,clock)));
   var beds=new BedOccupancyHttpHandler(bearer,scoped,clock,new GatedPlacementGuard(gateway,clock));
-  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(org.synqoria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.synqoria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
+  // M05 diagnoses: the production handler on the same scoped connections, dispatched on its own route test as ProductionRouter does.
+  var diagnoses=new DiagnosisHttpHandler(bearer,scoped::forActor,clock);
+  routes.put("/api/v1/clinical",marked(x->{String p=x.getRequestURI().getRawPath();if(DiagnosisHttpHandler.handles(p))diagnoses.handle(x);else if(org.synqoria.allergy.AllergyHttpHandler.handles(p))allergies.handle(x);else if(org.synqoria.doseadministration.DoseAdministrationHttpHandler.handles(p))doses.handle(x);else beds.handle(x);}));
   return new Assembly(Collections.unmodifiableMap(routes),banner(cfg));
  }
 

@@ -56,7 +56,7 @@ jobs:
           SYNQORIA_PORTAL_TEST_ADMIN_PASSWORD: m18-admin-ci
         run: mvn -B -ntp verify
       - name: Assert real PortalPgIntegrationTest executed without skips
-        run: python3 tools/assert_surefire_ran.py services/portal-core/target/surefire-reports PortalPgIntegrationTest
+        run: python3 tools/assert_surefire_ran.py services/portal-core/target/surefire-reports --required tools/pg_required/portal-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Print real surefire class results
         if: always()
         run: grep -h 'Tests run' services/portal-core/target/surefire-reports/*.txt || true

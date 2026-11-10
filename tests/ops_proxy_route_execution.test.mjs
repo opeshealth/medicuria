@@ -23,6 +23,10 @@ for(const [from,to] of Object.entries(stubs)){
  assert.ok(source.includes('"'+from+'"'),"route still imports "+from);
  source=source.replaceAll('"'+from+'"','"'+to+'"');
 }
+// The Issue #71 gate is exercised for real, not stubbed: with no env the dark modules must stay closed.
+const gate="../../../../../lib/issue71-module-gate.mjs";
+assert.ok(source.includes('"'+gate+'"'),"route still imports "+gate);
+source=source.replaceAll('"'+gate+'"','"'+pathToFileURL(resolve("apps/web/lib/issue71-module-gate.mjs")).href+'"');
 const dir=mkdtempSync(join(tmpdir(),"ops-proxy-route-"));
 writeFileSync(join(dir,"route.ts"),source);
 const route=await import(pathToFileURL(join(dir,"route.ts")).href);
