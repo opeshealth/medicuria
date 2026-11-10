@@ -3,6 +3,11 @@
 # Issue #71 gated modules are switched on HERE ONLY, for the synthetic CI browser lanes. SYNTHETIC-CI-NOT-AUTHORIZED is not an authorization:
 # it only satisfies the gate's reference format on a throw-away synthetic stack. compose.yaml and every production profile keep them dark (503).
 services:
+  # The issuer registers the redirect URI at this port, so a stack on a non-default port needs it here too.
+  secrets-init:
+    environment:
+      SYNQORIA_SYNTHETIC_WEB_PORT: ${SYNQORIA_SYNTHETIC_WEB_PORT:-13443}
+
   clinical-core:
     networks:
       backend:
@@ -116,6 +121,10 @@ services:
     ports: !override []
     environment:
       NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+      # Login-page demo panel. Only this synthetic overlay sets it; the server also requires the synthetic issuer below.
+      SYNQORIA_DEMO_LOGIN: "true"
+      SYNQORIA_PATIENT_SESSION_COOKIE: __Host-synq_demo_patient
+      SYNQORIA_PORTAL_OIDC_AUDIENCE: synqoria-synthetic-portal
       SYNQORIA_OPS_OIDC_ISSUER: https://oidc-synthetic.test
       SYNQORIA_OPS_OIDC_CLIENT_ID: synqoria-synthetic-web
       SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations

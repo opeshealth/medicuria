@@ -1,8 +1,17 @@
 name: SYNQORIA UI browser specimen audit
 on:
+  workflow_dispatch:
   push:
     branches:
+      - main
       - work/ui-controls-coverage-2026-11-05
+  pull_request:
+    paths:
+      - '.github/workflows/ui-browser-audit.yml'
+      - 'apps/web/**'
+      - 'packages/ux-core/**'
+      - 'package-lock.json'
+      - 'tests/ui_browser_audit.mjs'
 permissions:
   contents: read
 jobs:

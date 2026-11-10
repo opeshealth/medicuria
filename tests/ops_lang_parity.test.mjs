@@ -15,7 +15,7 @@ const COMPONENTS = [
  "apps/web/components/OperationsCatalogue.tsx", "apps/web/components/MortuaryDirectory.tsx", "apps/web/components/OperationsWorkbench.tsx",
  "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx", "apps/web/components/ProcurementPanel.tsx", "apps/web/components/ProcurementExtPanel.tsx",
  "apps/web/components/StoresControlPanel.tsx", "apps/web/components/maintenance/MaintenancePanel.tsx", "apps/web/components/maintenance/AssetDetailScreens.tsx",
- "apps/web/components/transport/TransportActionsPanel.tsx", "apps/web/components/transport/TransportBoardPanel.tsx"
+ "apps/web/components/transport/TransportActionsPanel.tsx", "apps/web/components/transport/TransportBoardPanel.tsx", "apps/web/components/ProcurementGovernancePanel.tsx"
 ];
 // Keys that were already French inline before the switch existed (not part of the review queue).
 const PRE_EXISTING_FR = ["lang.label", "ops.skip", "ops.eyebrow", "ops.title", "ops.mortuaryLink", "mor.skip", "wb.records", "wb.selectClass", "wb.stockHint"];
@@ -65,7 +65,7 @@ test("components only use known keys, and every static key is used by some compo
    assert.ok(keys.has(key), `${f}: unknown key ${key}`);
    used.add(key);
   }
-  for (const m of src.matchAll(/"((?:proc|procx|stores|maint|asset|trans|board|common|dir|wb)\.[\w.]+)"/g)) {
+  for (const m of src.matchAll(/"((?:proc|procx|stores|maint|asset|trans|board|common|dir|wb|m21g)\.[\w.]+)"/g)) {
    if (m[1].endsWith(".")) continue; // dynamic prefix such as "wb.stock." + field
    assert.ok(keys.has(m[1]), `${f}: unknown key literal ${m[1]}`);
    used.add(m[1]);

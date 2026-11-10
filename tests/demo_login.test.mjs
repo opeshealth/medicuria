@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync,statSync} from "node:fs";
+import {DEMO_ROLES,SYNTHETIC_ISSUER,demoLoginEnabled,demoRole} from "../apps/web/lib/demo-login.mjs";
+
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const enabled={SYNQORIA_DEMO_LOGIN:"true",SYNQORIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER};
+// Every persona line of the synthetic seed: key -> {label, entitlements by audience}.
+const seed=read("deploy/synthetic/init/secrets.sh");
+const personas=new Map(seed.split("\n").filter(l=>/^[a-z]+\|SYNTHETIC [^|]*\|\$[A-Z]+\|\$TENANT\|\$FACILITY\|\$CELL\|/.test(l)).map(l=>{
+ const f=l.trim().split("|");return [f[0],{label:f[1],ents:f[6].split(";")}];
+}));
+const held=p=>p.ents.flatMap(e=>e.split("=")[1]?.split(",").filter(Boolean)??[]);
+
+test("demo panel is off by default and with a partial configuration",()=>{
+ assert.equal(demoLoginEnabled({}),false);
+ assert.equal(demoLoginEnabled({SYNQORIA_OPS_OIDC_ISSUER:SYNTHETIC_ISSUER}),false);
+ assert.equal(demoLoginEnabled({SYNQORIA_DEMO_LOGIN:"true"}),false);
+ for(const v of ["1","TRUE","yes"," true"])assert.equal(demoLoginEnabled({...enabled,SYNQORIA_DEMO_LOGIN:v}),false);
+ assert.equal(demoLoginEnabled(enabled),true);
+});
+test("production configuration is refused even with the flag set",()=>{
+ for(const issuer of ["https://idp.hospital.example","https://oidc-synthetic.test.attacker.example","http://oidc-synthetic.test"])
+  assert.equal(demoLoginEnabled({...enabled,SYNQORIA_OPS_OIDC_ISSUER:issuer}),false,issuer);
+ assert.equal(demoLoginEnabled({...enabled,SYNQORIA_OIDC_ISSUER:"https://idp.hospital.org/realms/x"}),false);
+});
+test("only deploy/synthetic sets the flag",()=>{
+ const hits=[];
+ const walk=d=>{for(const n of readdirSync(new URL("../"+d,import.meta.url))){
+  const p=d+"/"+n;
+  if(statSync(new URL("../"+p,import.meta.url)).isDirectory())walk(p);
+  else if(read(p).includes("SYNQORIA_DEMO_LOGIN"))hits.push(p);
+ }};
+ walk("deploy");
+ assert.deepEqual(hits,["deploy/synthetic/compose.e2e.yaml"]);
+});
+test("server routes re-check the gate and demo sign-in is POST, same-origin",()=>{
+ const start=read("apps/web/app/api/operations/auth/demo-start/route.ts");
+ assert.match(start,/if\(!demoLoginEnabled\(process\.env\)\)return NextResponse\.json\(\{error:"demo_login_disabled"\},\{status:404\}\)/);
+ assert.match(start,/opsCheckOrigin/);
+ assert.doesNotMatch(start,/export async function GET/);
+ assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/demoLoginEnabled\(process\.env\)\?demoRole/);
+ assert.doesNotMatch(read("apps/web/app/api/operations/auth/start/route.ts"),/login_hint|persona|demo/i);
+ assert.match(read("apps/web/app/login/page.tsx"),/const demo=demoLoginEnabled\(process\.env\)/);
+});
+test("the requested role cards exist, each mapped to one distinct seeded persona",()=>{
+ assert.deepEqual(DEMO_ROLES.map(r=>r.id),["doctor","nurse","patient","pharmacist","lab-technician","radiographer","receptionist","ward-manager","accountant","hr-manager","procurement","stores","facilities","driver","dietitian","mortuary","it-admin","auditor"]);
+ assert.equal(new Set(DEMO_ROLES.map(r=>r.persona)).size,DEMO_ROLES.length);
+ for(const r of DEMO_ROLES){
+  assert.ok(personas.has(r.persona),r.persona);
+  assert.match(personas.get(r.persona).label,/^SYNTHETIC /);
+  assert.ok(r.en&&r.fr,r.id);assert.match(r.home,/^\/(workforce|portal)\//);
+ }
+ assert.equal(demoRole("nobody"),null);assert.equal(demoRole(undefined),null);
+});
+test("no persona holds every capability and new personas carry no approval or configuration grant",()=>{
+ const all=new Set([...personas.values()].flatMap(held));
+ for(const [k,p] of personas){
+  assert.ok(held(p).length<all.size,k);assert.ok(!held(p).includes("*"),k);
+  assert.equal(p.ents.length,1,k+": one audience per persona");
+ }
+ for(const k of ["billing","hrmanager","storekeeper","facilities","driver","dietitian","mortuary","itadmin","auditor","patient"])
+  assert.doesNotMatch(held(personas.get(k)).join(","),/approve|config|authorize|manage|activate/,k);
+});
+test("the patient persona is portal-only and gets no staff session",()=>{
+ assert.deepEqual(personas.get("patient").ents,["synqoria-synthetic-portal=patient.self"]);
+ assert.equal(demoRole("patient").portal,true);
+ const cb=read("apps/web/app/api/operations/auth/callback/route.ts");
+ const portal=cb.slice(cb.indexOf("if(demo?.portal)"),cb.indexOf("const response=clear("));
+ assert.doesNotMatch(portal,/OPS_COOKIE\.token|OPS_COOKIE\.csrf/);
+ assert.match(portal,/serviceBearer\(result\.access_token,"portal"\)/);
+});
+test("issuer honours login_hint only for a known persona, on the same code path, and the page has no password field",()=>{
+ const issuer=read("deploy/synthetic/oidc-issuer/Issuer.java");
+ assert.match(issuer,/hinted == null \|\| q\.get\("state"\) == null\) \{ send\(x, 400/);
+ assert.equal(issuer.match(/issueCode\(x,/g).length,2);
+ assert.doesNotMatch(read("apps/web/app/login/page.tsx"),/password/i);
+});

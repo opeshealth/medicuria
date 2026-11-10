@@ -2,7 +2,7 @@
 """Individual, honest P06 batch evidence for v0.27.1 recovery branch; no PostgreSQL."""
 from pathlib import Path
 import subprocess,json,datetime,sys
-r=Path(__file__).resolve().parents[1]
+r=Path(__file__).resolve().parents[3]
 source=r/'services/clinical-core/src/main/java';tests=r/'services/clinical-core/src/test/java';classes='/tmp/synqoria-v0271-classes'
 files=sorted(map(str,source.rglob('*.java')))+sorted(map(str,tests.rglob('*.java')))
 compile=subprocess.run(['javac','-d',classes,*files],cwd=r,text=True,capture_output=True,timeout=120)

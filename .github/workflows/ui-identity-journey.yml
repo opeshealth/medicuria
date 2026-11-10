@@ -1,12 +1,17 @@
 name: SYNQORIA identity UI build and browser gates
 on:
+  workflow_dispatch:
   push:
-    branches: [work/ui-identity-registration-2026-11-05]
+    branches:
+      - main
+      - work/ui-identity-registration-2026-11-05
   pull_request:
     paths:
+      - '.github/workflows/ui-identity-journey.yml'
       - 'apps/web/app/ui/catalog/**'
       - 'tests/ui_identity_browser_audit.mjs'
       - 'tests/ui_browser_audit.mjs'
+      - 'tests/ui_catalog_coverage.test.mjs'
       - 'registers/canonical-screens.json'
 permissions:
   contents: read

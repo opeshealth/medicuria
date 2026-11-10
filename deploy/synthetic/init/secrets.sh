@@ -141,6 +141,8 @@ SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uui
 # M07-M13 personas: one role per persona, no all-capability persona, and every maker and checker is a separate user.
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
+# Login-page demo personas: one role each, least privilege, no approval or configuration authority. PORTALACCT is the portal account of the one synthetic patient.
+BILLING=$(uuid); HRMANAGER=$(uuid); STOREKEEPER=$(uuid); FACILITIES=$(uuid); DRIVER=$(uuid); DIETITIAN=$(uuid); MORTUARY=$(uuid); ITADMIN=$(uuid); AUDITOR=$(uuid); PORTALACCT=$(uuid)
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
 # Operations personas: one role each, makers and checkers are different people. M20/M17 use their own service audiences.
 EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid); BBREVIEW=$(uuid); CASHIER=$(uuid); BILLAPPROVER=$(uuid); DEVTECH=$(uuid); DEVAPPROVER=$(uuid); CLAIMS=$(uuid); CLAIMCHECK=$(uuid); SPECCLIN=$(uuid); SPECCFG=$(uuid)
@@ -161,9 +163,10 @@ SPECP="m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:link,m17:cance
 SPECC="m17:read,m17:configure,m17:approve_config"
 OFFLINEOP=$(uuid); DEVICEVERIFIER=$(uuid); PORTALPATIENT=$(uuid)
 # Navigation-lane personas (PRs #433-#453): one role each, every maker separate from its checker, no persona holds a whole module.
-PROCAPPROVER=$(uuid); PROCBUYER=$(uuid); STOREKEEPER=$(uuid); STORESAPPROVER=$(uuid); ASSETOFFICER=$(uuid); ASSETAPPROVER=$(uuid); DISPATCHER=$(uuid)
-MORTINTAKE=$(uuid); MORTREVIEW=$(uuid); MORTAUTH=$(uuid); MORTHANDOVER=$(uuid); MORTCUSTODY=$(uuid)
-HRMANAGER=$(uuid); HRAPPROVER=$(uuid); DIETITIAN=$(uuid); DIETCHECKER=$(uuid); KITCHEN=$(uuid)
+# storekeeper, facilities, mortuary, hrmanager and dietitian are the existing personas, widened to their own role; their checkers are new.
+PROCAPPROVER=$(uuid); PROCBUYER=$(uuid); STORESAPPROVER=$(uuid); ASSETAPPROVER=$(uuid); DISPATCHER=$(uuid)
+MORTREVIEW=$(uuid); MORTAUTH=$(uuid); MORTHANDOVER=$(uuid); MORTCUSTODY=$(uuid)
+HRAPPROVER=$(uuid); DIETCHECKER=$(uuid); KITCHEN=$(uuid)
 PROCAP="m21:read,m21:approve,m21:match"
 PROCBUY="m21:read,m21:order,m21:receive"
 STOREP="m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return"
@@ -234,24 +237,29 @@ claimsreviewer|SYNTHETIC M20 adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY
 specialtyclinician|SYNTHETIC M17 specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECP
 specialtyconfig|SYNTHETIC M17 configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECC
 pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
+billing|SYNTHETIC billing officer|$BILLING|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m19:read,m19:invoice,m19:capture
+hrmanager|SYNTHETIC HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=$HRM
+storekeeper|SYNTHETIC storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=$STOREP
+facilities|SYNTHETIC facilities technician|$FACILITIES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=$ASSETP
+driver|SYNTHETIC transport driver|$DRIVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m25:read,m25:track,m25:respond,m25:arrive,m25:complete
+dietitian|SYNTHETIC dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=$DIETP
+mortuary|SYNTHETIC mortuary attendant|$MORTUARY|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=$MORTI
+itadmin|SYNTHETIC platform administrator|$ITADMIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-reliability=m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read
+auditor|SYNTHETIC auditor|$AUDITOR|$TENANT|$FACILITY|$CELL|synqoria-synthetic-audit=m34:read,m34:search,m34:timeline
+patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=patient.self
 offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
 deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read
 portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=
 procurementapprover|SYNTHETIC M21 purchase approver|$PROCAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$PROCAP
 procurementbuyer|SYNTHETIC M21 buyer and goods receiver|$PROCBUYER|$TENANT|$FACILITY|$CELL|$OPS=$PROCBUY
-storekeeper|SYNTHETIC M22 storekeeper|$STOREKEEPER|$TENANT|$FACILITY|$CELL|$OPS=$STOREP
 storesapprover|SYNTHETIC M22 stores approver|$STORESAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$STOREA
-facilities|SYNTHETIC M23 asset officer|$ASSETOFFICER|$TENANT|$FACILITY|$CELL|$OPS=$ASSETP
 assetapprover|SYNTHETIC M23 commissioning and retirement approver|$ASSETAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$ASSETA
 dispatcher|SYNTHETIC M25 transport dispatcher|$DISPATCHER|$TENANT|$FACILITY|$CELL|$OPS=$DISPP
-mortuaryintake|SYNTHETIC M27 mortuary intake officer|$MORTINTAKE|$TENANT|$FACILITY|$CELL|$OPS=$MORTI
 mortuaryreviewer|SYNTHETIC M27 release reviewer|$MORTREVIEW|$TENANT|$FACILITY|$CELL|$OPS=$MORTR
 mortuaryauthorizer|SYNTHETIC M27 release authorizer|$MORTAUTH|$TENANT|$FACILITY|$CELL|$OPS=$MORTA
 mortuaryhandover|SYNTHETIC M27 handover officer|$MORTHANDOVER|$TENANT|$FACILITY|$CELL|$OPS=$MORTH
 mortuarycustody|SYNTHETIC M27 custody receiver and witness|$MORTCUSTODY|$TENANT|$FACILITY|$CELL|$OPS=$MORTC
-hrmanager|SYNTHETIC M24 HR manager|$HRMANAGER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=$HRM
 hrapprover|SYNTHETIC M24 HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=$HRA
-dietitian|SYNTHETIC M26 dietitian|$DIETITIAN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=$DIETP
 dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=$DIETC
 kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=$KITCH
 PERS
@@ -359,7 +367,15 @@ EOF
 printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
-printf 'LABVERIFIER=%s\nLABTECH=%s\nCLINICIAN=%s\nSTOREKEEPER=%s\nASSETOFFICER=%s\nMORTINTAKE=%s\nHRMANAGER=%s\n' "$LABVERIFIER" "$LABTECH" "$CLINICIAN" "$STOREKEEPER" "$ASSETOFFICER" "$MORTINTAKE" "$HRMANAGER" >> "$OUT/seed/ids.env"
+printf 'BILLING=%s
+STOREKEEPER=%s
+FACILITIES=%s
+DRIVER=%s
+MORTUARY=%s
+PORTALACCT=%s
+' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
+printf 'LABVERIFIER=%s
+' "$LABVERIFIER" >> "$OUT/seed/ids.env"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
 cat > "$OUT/seed/ops_grants.txt" <<EOG
 $EVREQ|$EVR
@@ -375,12 +391,9 @@ $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
 $PROCAPPROVER|$PROCAP
 $PROCBUYER|$PROCBUY
-$STOREKEEPER|$STOREP
 $STORESAPPROVER|$STOREA
-$ASSETOFFICER|$ASSETP
 $ASSETAPPROVER|$ASSETA
 $DISPATCHER|$DISPP
-$MORTINTAKE|$MORTI
 $MORTREVIEW|$MORTR
 $MORTAUTH|$MORTA
 $MORTHANDOVER|$MORTH
