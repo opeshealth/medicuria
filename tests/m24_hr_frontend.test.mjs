@@ -180,3 +180,14 @@ test("payment-account change routes are allow-listed (list and independent decis
  assert.ok(!/c\.accountToken/.test(src), "history shows masks only");
  for (const k of ["emp.accountRequested", "emp.accountHistory", "enum.acct.REQUESTED"]) for (const l of ["en", "fr"]) assert.ok(i18n.dictionaries[l][k], `${k} ${l}`);
 });
+
+test("in-screen M24 navigation targets the canonical routes and marks exactly one screen (none on the hub)", () => {
+ const src = read("components/hr/ui.tsx");
+ const nav = src.slice(src.indexOf("const NAV:"), src.indexOf("export {NAV};"));
+ assert.ok(!nav.includes("/workforce/hr/"), "in-screen tabs must not link through the legacy redirects");
+ for (let i = 1; i <= 6; i++) assert.ok(nav.includes(`href:"/workforce/clinical/M24-S0${i}"`), `M24-S0${i} canonical link`);
+ assert.ok(!src.includes("n.href.endsWith(active)"), "an empty active slug (the hub) must not mark every tab current");
+ assert.match(src, /aria-current=\{current\?\.id===n\.id\?"page":undefined\}/);
+ assert.match(src, /data-real-screen-id=\{current\?\.id\}/);
+ assert.match(read("components/hr/Hub.tsx"), /active=""/);
+});
