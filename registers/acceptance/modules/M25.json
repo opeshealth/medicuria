@@ -31,7 +31,8 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-screens.json",
-      "screenId": "M25-S01"
+      "screenId": "M25-S01",
+      "evidenceNote": "Role home /workforce/operations/M25 now renders M25-S01 inside the workforce shell (PR #454); was a 404 outside it. Status unchanged."
     },
     {
       "id": "M25-S02",
@@ -476,6 +477,7 @@
     },
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 wiring (engineering evidence only, statuses remain unverified): evidence request and decision panel (EN/FR) on OperationsWorkbench records calls the existing evidence-requests routes, and the synthetic deployment configures SYNQORIA_OPS_EVIDENCE_ISSUER_* with separate requester and issuer personas. Issuance attests two-person review of a reference; it verifies no signature and inspects no artifact.",
-    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): added non-patient logistics fields requesterRef, neededAt, crewRef, routeRef, equipmentCheckRef, departedAt, arrivedAt, receiverRef, delayReason and cancellationReason. The M25-S02 patient and clinical needs fields and the M25-S04 care notes are not added: they need the owner's decision on patient identifiers in this module."
+    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): added non-patient logistics fields requesterRef, neededAt, crewRef, routeRef, equipmentCheckRef, departedAt, arrivedAt, receiverRef, delayReason and cancellationReason. The M25-S02 patient and clinical needs fields and the M25-S04 care notes are not added: they need the owner's decision on patient identifiers in this module.",
+    "2026-11-10 navigation w1 (tests only, no product code): tests/e2e_nav_w1.cjs --module M25 via .github/workflows/nav-w1-m25-browser.yml at b31bf9508029585def904e6bc86f2a09312a922b, run https://github.com/exerateanalytical/synqoria/actions/runs/42747266145 - M25-S01..S05 click-through (desktop+mobile, EN+FR), deep-link+refresh, Back/Forward, single active menu/breadcrumb, skip-link focus, offline alert, denial (registrar persona) and session expiry recorded PASS per case as synthetic driver; save-readback, linked journey, unsaved-changes, conflict and unknown-outcome NOT_VERIFIED. Statuses remain unverified."
   ]
 }
