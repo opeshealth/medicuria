@@ -5,9 +5,9 @@ Run from a clone of the canonical repository. It NEVER claims actual clinical ap
 executes no migration, and intentionally cannot infer working API/DB connections.
 
 Commands:
- python3 tools/synqoria_wiring_gate.py scaffold --module M01 --out wiring/manifests/M01.json
- python3 tools/synqoria_wiring_gate.py check --module M01 --manifest wiring/manifests/M01.json
- python3 tools/synqoria_wiring_gate.py e2e-summary --file e2e-synthetic-results/summary.json --required M01
+ python3 "wiring guide/tools/synqoria_wiring_gate.py" scaffold --module M01 --out "wiring guide/manifests/M01.json"
+ python3 "wiring guide/tools/synqoria_wiring_gate.py" check --module M01 --manifest "wiring guide/manifests/M01.json"
+ python3 "wiring guide/tools/synqoria_wiring_gate.py" e2e-summary --file e2e-synthetic-results/summary.json --required M01
 """
 import argparse
 import json
