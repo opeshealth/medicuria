@@ -60,7 +60,7 @@ test("M14 French text is written with its accents (no unaccented forms of common
  const fr=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" ");
  assert.ok(fr.length>3000,"the French dictionary was found");
  for(const wrong of ["ete","etre","etat","Etat","deja","reveil","resultat","controle","Reference","identite","approuvee","independante","operatoire","element","critere","preparation","reservation","apres","debut","verifie","annule","equipe","Reessayer","proprietaire"])
-  assert.ok(!new RegExp("(^|[^\p{L}])"+wrong+"([^\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
+  assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
  for(const right of ["été","être","État","réveil","Résultat","contrôle","Référence","identité","opératoire","élément","préparation","Réservation"])assert.ok(fr.includes(right),"accented French present: "+right);
  assert.ok(fr.includes("Ceci enregistre que"),"the present-tense verb 'enregistre' is correct and stays unaccented");
 });
