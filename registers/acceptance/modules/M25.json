@@ -31,7 +31,8 @@
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-screens.json",
-      "screenId": "M25-S01"
+      "screenId": "M25-S01",
+      "evidenceNote": "Role home /workforce/operations/M25 now renders M25-S01 inside the workforce shell (PR #454); was a 404 outside it. Status unchanged."
     },
     {
       "id": "M25-S02",
