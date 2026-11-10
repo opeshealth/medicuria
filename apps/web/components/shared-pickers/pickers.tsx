@@ -30,7 +30,7 @@ const box={display:"grid",gap:"0.3rem"} as const;
 const when=(v:string|null|undefined,lang:PickerLocale)=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString(lang==="fr"?"fr-FR":"en-GB"):"—";};
 
 /** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
-export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean}){
+export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
  const t=text[lang];
  const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
  const [listNote,setListNote]=useState("");
@@ -63,7 +63,7 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
   </div>
   {note&&<p role="status" aria-live="polite">{note}</p>}
   <label htmlFor={id} style={box}>{t.list}
-   <select id={id} value={value} onChange={e=>onChange(e.target.value)}>
+   <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
     <option value="">{t.none}</option>
     {!known&&<option value={value}>{value.slice(0,8)}</option>}
     {options.map(r=><option key={r.patientId} value={r.patientId}>{r.patientId.slice(0,8)} · {r.identityStatus}</option>)}

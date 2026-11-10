@@ -60,7 +60,7 @@ export function EncounterWorklist(){
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.note}</p>
   <div className={styles.panel}><h2>{t.provisionTitle}</h2>
-   <div className={styles.grid}><PatientPicker id="wl-patient" lang={lang} value={patient} onChange={setPatient}/></div>
+   <div className={styles.grid}><PatientPicker id="wl-patient" aria-describedby="wl-need" lang={lang} value={patient} onChange={setPatient}/></div>
    {!valid&&<p id="wl-need">{t.needPatient}</p>}
    <div className={styles.actions}><button type="button" disabled={!valid||provision==="saving"} onClick={()=>void submit()}>{t.provision}</button></div>
    <div role="status" aria-live="polite" data-provision-status={provision}>{message}{created&&<> <code data-provisioned-encounter={created}>{created}</code></>}</div>

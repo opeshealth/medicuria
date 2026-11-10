@@ -31,7 +31,7 @@ import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../compo
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
 import {EncounterWorklist} from "../../../../components/encounters/EncounterWorklist";
-import {AdmissionWorkbench,DischargeAuthorizationWorkbench,DischargePlanningWorkbench,EncounterStatePanel} from "../../../../components/encounters/EncounterCommands";
+import {AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,EncounterStatePanel} from "../../../../components/encounters/EncounterCommands";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
 import {LabWorkbench,type Screen as LabScreen} from "../../../../components/lab/LabWorkbench";
 import {PharmacyWorkbench,type Screen as PharmacyScreen} from "../../../../components/pharmacy/PharmacyWorkbench";
@@ -132,7 +132,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screenId==="M04-S01")return <EncounterWorklist/>;
  if(screenId==="M04-S03")return <AdmissionWorkbench/>;
  if(screenId==="M04-S06")return <DischargePlanningWorkbench/>;
- if(screenId==="M04-S07")return <DischargeAuthorizationWorkbench/>;
+ if(screenId==="M04-S07")return <DischargeAuthorityWorkbench/>;
  // M11 laboratory (GATED BUILD, Issue #71): fail-closed through /api/lab/proxy until enabled and authorised.
  if(screen.module==="M11")return <LabWorkbench screen={screenId as LabScreen}/>;
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;

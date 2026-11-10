@@ -35,7 +35,7 @@ const dict={
   facilityZone:"Facility time zone",facilityZoneHelp:"Times are stored in UTC and shown in the facility time zone.",
   zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
   zoneInput:"IANA time zone (for example America/Toronto)",
-  alternatives:"This slot is no longer available. Open slots for the same resource in the next 7 days:",noAlternatives:"This slot is no longer available and the resource has no open slots in the next 7 days.",altUnknown:"This slot is no longer available. Select a slot from a resource to see alternatives.",useSlot:"Use this slot",availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
+  alternatives:"This slot is no longer available. Open slots for the same resource in the next 7 days.",noAlternatives:"This slot is no longer available and the resource has no open slots in the next 7 days.",altUnknown:"This slot is no longer available. Select a slot from a resource to see alternatives.",useSlot:"Use this slot",availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
   windowFrom:"Window start",windowTo:"Window end (at most 31 days)",bookSlot:"Use this slot for booking",
   recurrence:"Recurring availability",ruleStart:"Local start time (HH:MM)",ruleDuration:"Slot length in minutes",
   ruleDays:"Weekdays (1 = Monday to 7 = Sunday, comma separated)",ruleFrom:"First date",ruleUntil:"Last date (within 92 days)",

@@ -21,7 +21,7 @@ const dict={
   S01:"Encounter worklist",S02:"Encounter overview",S03:"Admission assessment",S04:"Bed board",title:"Admission assessment",S05:"Transfer coordination",S06:"Discharge planning",S07:"Discharge authorization",
   transferTitle:"Transfer request and acceptance",transferNote:"A request records the destination; a different person with the acceptance right accepts it. The encounter state does not show whether a request is already pending, so an impossible step is refused by the service.",destWard:"Destination ward",needWardDest:"Select a destination ward.",requestTransfer:"Request transfer",acceptTransfer:"Accept transfer",cancelTransfer:"Cancel transfer",recordTransfer:"Record accepted transfer",
   planTitle:"Discharge plan",plan:"Discharge plan (entered by the clinician)",needPlan:"Enter the discharge plan.",submitPlan:"Submit discharge plan",planNote:"The plan is recorded exactly as entered. A responsible clinician must be assigned and the patient must not be on leave; the service refuses otherwise.",
-  authTitle:"Discharge authorization",authority:"Authorizing authority reference (entered by the clinician)",needAuthority:"Enter the authority reference.",authorize:"Authorize discharge",needPlanned2:"Available only while the encounter status is DISCHARGE_PLANNED.",authNote:"Authorization needs its own right and moves the encounter to DISCHARGED. No authority value is suggested.",
+  authTitle:"Discharge authorization",authority:"Authorizing authority reference (entered by the clinician)",needAuthority:"Enter the authority reference.",authorize:"Authorize discharge",needPlanned2:"Available only while the encounter status is DISCHARGE_PLANNED.",authNote:"Discharge authorization needs its own right and moves the encounter to DISCHARGED. No authority value is suggested.",
   notCertified:"Not clinically certified; synthetic engineering evidence only."},
  fr:{language:"Langue",patient:"Identifiant du patient (UUID)",encounter:"Identifiant de la consultation (UUID)",load:"Charger la consultation",stage:"Statut",revision:"Révision",idle:"Aucune consultation chargée.",loading:"Chargement",ready:"Consultation chargée.",saving:"Envoi",done:"Acceptée par le service à la révision",
   signin:"Connexion hospitalière requise.",denied:"Introuvable, ou votre rôle n'est pas autorisé.",conflict:"Refusé : la consultation n'est pas dans l'état requis, ou elle a changé. Rechargez avant de réessayer.",invalid:"Vérifiez les valeurs saisies.",unavailable:"Service des consultations indisponible, ou commande refusée. Rien n'a été modifié.",
@@ -185,7 +185,7 @@ export function DischargePlanningWorkbench(){
 }
 
 /** M04-S07. Needs encounter.discharge.authorize at the service; the authority value is entered by the clinician and never defaulted. */
-export function DischargeAuthorizationWorkbench(){
+export function DischargeAuthorityWorkbench(){
  const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
  const [authority,setAuthority]=useState("");
  const planned=e.revision===null?t.needLoad:e.stage!=="DISCHARGE_PLANNED"?t.needPlanned2:"";

@@ -86,9 +86,10 @@ try{
     if(["M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"].includes(screen)){
      await page.getByRole("button",{name:"Load authorized record"}).click();
      await page.locator('[data-clinical-status="invalid"]').waitFor();
-     await page.locator("#lr-patient").selectOption(patient);
-     await page.locator("#lr-encounter").selectOption(caseId);
-     if(["M05-S04","M05-S05"].includes(screen))await page.locator("#lr-note").selectOption("66666666-6666-4666-8666-666666666666");
+     const noteUi=["M05-S04","M05-S05"].includes(screen),pick=noteUi?"#note-":"#lr-"; // M05-S04/S05 render NoteWorkbench
+     await page.locator(pick+"patient").selectOption(patient);
+     await page.locator(pick+"encounter").selectOption(caseId);
+     if(["M05-S04","M05-S05"].includes(screen))await page.locator("#note-id").selectOption("66666666-6666-4666-8666-666666666666");
      if(["M06-S03","M06-S05"].includes(screen))
        await page.getByLabel("Clinical note / observation UUID").fill("66666666-6666-4666-8666-666666666666");
      if(["M06-S02","M06-S04"].includes(screen))
@@ -96,7 +97,7 @@ try{
      await page.getByRole("button",{name:"Load authorized record"}).click();
      await page.locator('[data-clinical-status="login"]').waitFor();
      await page.getByRole("button",{name:"Clear patient context"}).click();
-     assert.equal(await page.locator("#lr-patient").inputValue(),"");
+     assert.equal(await page.locator(pick+"patient").inputValue(),"");
     }
     if(screen==="M03-S04"){
      await page.getByRole("button",{name:"Read source audit history"}).click();
