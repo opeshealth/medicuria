@@ -26,7 +26,7 @@ function record(lang, screen, id, status, detail) { results.push({ lang, screen,
 async function step(page, lang, screen, id, fn) {
   try { await fn(); record(lang, screen, id, "PASS", ""); }
   catch (e) { record(lang, screen, id, e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN", String(e.message).slice(0, 300)); }
-  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`.replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
 }
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
