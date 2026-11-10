@@ -294,3 +294,28 @@ export async function readTriageAudit(request,patientId,caseId,options={}){
   history:verified.history,nextAfterRevision:verified.nextAfterRevision
  });
 }
+
+const FACILITY_QUEUE_VIEWS=new Set(["FACILITY_QUEUE","STATION_QUEUE","PENDING_HANDOVERS","MANUAL_ESCALATIONS","PENDING_REASSESSMENTS","SAFETY_HOLDS","CLINICIAN_WORKLIST","ARRIVALS_SINCE"]);
+const QUEUE_ITEM_KEYS="arrivedAt,assignee,caseId,manualEscalation,patientId,paused,revision,safetyHold,stage,station";
+/** M03-S01 facility queue. Query is a closed allowlist; the service lists only patients in the verified actor's care scope, each with its own evidence. */
+export async function readFacilityTriageQueue(request,options={}){
+ const params=new URL(request.url).searchParams;
+ for(const k of params.keys())if(!["view","stationOrClinician","after"].includes(k)||params.getAll(k).length!==1)return reject(400,"invalid_request");
+ const view=params.get("view"),station=params.get("stationOrClinician"),after=params.get("after");
+ if(!FACILITY_QUEUE_VIEWS.has(view)||(station!==null&&!validUuid(station))||(after!==null&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(after)||!Number.isFinite(Date.parse(after)))))return reject(400,"invalid_request");
+ const needsStation=view==="STATION_QUEUE"||view==="CLINICIAN_WORKLIST",needsAfter=view==="ARRIVALS_SINCE";
+ if(needsStation!==(station!==null)||needsAfter!==(after!==null))return reject(400,"invalid_request");
+ const scope=await admission(request,{...options,capability:"triage:queue",additionalCapabilities:["patient:view"]});
+ if(scope.error)return scope.error;
+ const query=new URLSearchParams({view,...(station?{stationOrClinician:station.toLowerCase()}:{}),...(after?{after}:{})});
+ const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:131072});
+ if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"triage_unavailable");
+ const b=result.body;
+ if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>200||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
+ for(const row of b.items){
+  if(!row||Object.keys(row).sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
+  const {patientId:_patient,...summary}=row;
+  if(!verifyTriageCase({case:summary},row.caseId))return reject(503,"invalid_source_record");
+ }
+ return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view});
+}

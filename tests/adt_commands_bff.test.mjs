@@ -67,7 +67,7 @@ test("refuses scope members, unknown operations and malformed inputs before any 
   command("encounter.propose_bed",{bedId:"not-a-uuid"}),
   command("encounter.propose_bed",{bedId:BED.toUpperCase()}),
   command("encounter.checkin",{}),
-  command("encounter.authorize_discharge",{authority:"x"}),
+  command("encounter.record_leave",{}),
   {...command("encounter.approve_admission",{}),expectedRevision:-1},
   {...command("encounter.approve_admission",{}),commandId:COMMAND.toUpperCase()}
  ];

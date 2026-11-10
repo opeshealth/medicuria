@@ -1,4 +1,5 @@
 "use client";
+import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import Link from "next/link";
@@ -95,13 +96,13 @@ function useEncounter(){
  return {patient,setPatient,encounter,setEncounter,revision,setRevision,phase,setPhase,message,setMessage,ids,load,run,inspect};
 }
 
-function Context({e,x,screen}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;screen:string}){
+function Context({e,x,screen,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;screen:string;lang:"en"|"fr"}){
  const busy=e.phase==="loading"||e.phase==="saving";
  return <>
   <nav><Link href="/workforce/clinical">←</Link> <strong>{screen}</strong></nav>
   <form noValidate onSubmit={ev=>{ev.preventDefault();void e.load();}}>
-   <label>{x.patient}<input value={e.patient} onChange={ev=>e.setPatient(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-   <label>{x.encounter}<input value={e.encounter} onChange={ev=>e.setEncounter(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+   <PatientPicker id="obsl-patient" lang={lang} value={e.patient} onChange={id=>{e.setPatient(id);e.setEncounter("");}}/>
+   <EncounterPicker id="obsl-encounter" lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/>
    <div className="syn-m06-actions">
     <button type="submit" disabled={busy}>{x.load}</button>
     <button type="button" onClick={()=>{e.setPatient("");e.setEncounter("");e.setRevision(null);e.setPhase("idle");e.setMessage("");}}>{x.clear}</button>
@@ -131,7 +132,7 @@ export function ObservationVerification(){
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-v-h" data-real-screen-id="M06-S03">
   <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.vNote}</p>
-  <Context e={e} x={x} screen="M06-S03"/>
+  <Context lang={lang} e={e} x={x} screen="M06-S03"/>
   {e.revision!==null&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(obs).then(r=>{if(r)setRows(r);});}}>
     <label>{x.obs}<input value={obs} onChange={ev=>setObs(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
@@ -172,7 +173,7 @@ export function ObservationCorrection(){
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-c-h" data-real-screen-id="M06-S05">
   <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.cNote}</p>
-  <Context e={e} x={x} screen="M06-S05"/>
+  <Context lang={lang} e={e} x={x} screen="M06-S05"/>
   {e.revision!==null&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(prior).then(r=>{if(r)setRows(r);});}}>
     <label>{x.original}<input value={prior} onChange={ev=>setPrior(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>

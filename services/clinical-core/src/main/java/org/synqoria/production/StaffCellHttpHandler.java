@@ -68,6 +68,18 @@ public final class StaffCellHttpHandler implements HttpHandler {
    }finally{c.rollback();}
   }
  }
+ /** The encounter must be this patient's, read under the case policy (tenant, facility, patient and encounter scope), so a foreign pair is simply not visible. */
+ private boolean encounterBelongs(TrustedAccessContext a,UUID patient,UUID encounter)throws SQLException{
+  try(Connection c=scoped(a)){
+   try{
+    try(PreparedStatement b=c.prepareStatement("SELECT set_config('app.patient_id',?,true),set_config('app.encounter_id',?,true)")){b.setQueryTimeout(5);b.setString(1,patient.toString());b.setString(2,encounter.toString());try(ResultSet r=b.executeQuery()){if(!r.next())return false;}}
+    try(PreparedStatement s=c.prepareStatement("SELECT 1 FROM synqoria_longitudinal_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND encounter_id=?")){
+     s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,patient);s.setObject(4,encounter);
+     try(ResultSet r=s.executeQuery()){return r.next();}
+    }
+   }finally{c.rollback();}
+  }
+ }
  private static String text(Map<String,Object> body,String key){return body.get(key) instanceof String s?s:"";}
 
  private void disclose(HttpExchange x,TrustedAccessContext a,boolean encounter,Instant now,UUID rid)throws IOException,SQLException{
@@ -83,6 +95,7 @@ public final class StaffCellHttpHandler implements HttpHandler {
   if(!a.permittedPatientIds().contains(patientId)||!a.capabilities().contains("patient:read")){fail(x,404,"not_found",rid);return;}
   var row=patient(a,patientId);
   if(row.isEmpty()){fail(x,404,"not_found",rid);return;}
+  if(encounter&&!encounterBelongs(a,patientId,UUID.fromString(text(body,"encounterId")))){fail(x,404,"not_found",rid);return;}
   Optional<ConsentEvidencePort.Decision> answer;
   try{answer=consent.evaluate(a,patientId,resource,now);}catch(RuntimeException e){answer=Optional.empty();}
   if(answer==null||answer.isEmpty()){fail(x,404,"not_found",rid);return;}

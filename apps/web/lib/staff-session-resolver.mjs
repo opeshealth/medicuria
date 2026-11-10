@@ -36,6 +36,13 @@ function validSession(b){
  return b&&Object.keys(b).sort().join(",")==="actorId,capabilities,facilityId,tenantId"&&[b.actorId,b.tenantId,b.facilityId].every(x=>typeof x==="string"&&uuid.test(x))&&
   Array.isArray(b.capabilities)&&b.capabilities.length>0&&b.capabilities.length<=64&&new Set(b.capabilities).size===b.capabilities.length&&b.capabilities.every(c=>typeof c==="string"&&capability.test(c));
 }
+/**
+ * clinical-core calls the patient read right patient:read; the BFF gates call it patient:view. This is the one place the two names meet. It only renames a right the
+ * service itself returned for this verified token, so no right is created, and the service still enforces patient:read on every upstream call.
+ */
+export function toBffCapabilities(capabilities){
+ return [...new Set(capabilities.map(c=>c==="patient:read"?"patient:view":c))];
+}
 /** Throws on anything other than a verified session; admission() turns that into 401. */
 export function createExchangedSessionResolver({env,origin,fetcher=fetch,now=Date.now,exchange=exchangerFor(fetcher)}){
  return async request=>{
@@ -48,6 +55,6 @@ export function createExchangedSessionResolver({env,origin,fetcher=fetch,now=Dat
   if(r.status!==200)throw new Error("session refused");
   const body=await r.json();
   if(!validSession(body))throw new Error("invalid session");
-  return Object.freeze({...body,bearer:result.token,sessionExpiresAt:now()+SESSION_MS});
+  return Object.freeze({...body,capabilities:toBffCapabilities(body.capabilities),bearer:result.token,sessionExpiresAt:now()+SESSION_MS});
  };
 }

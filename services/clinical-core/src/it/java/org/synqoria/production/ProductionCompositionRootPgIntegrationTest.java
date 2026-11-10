@@ -346,6 +346,9 @@ final class ProductionCompositionRootPgIntegrationTest {
    var other=race(8,()->call(port,"POST",path,tok(noCare),disclosure(noCare,tenant,fac,patient,"patient.demographics")));
    assertEquals(8,statusCount(other,404),"no care scope: refused under concurrency");
    UUID e=UUID.randomUUID();
+   assertEquals(201,call(port,"POST",prov(patient,e),tok(clin),null).statusCode(),"the disclosure below is about a real encounter of this patient");
+   String foreignBody="{\"actorId\":\""+clin+"\",\"tenantId\":\""+tenant+"\",\"facilityId\":\""+fac+"\",\"patientId\":\""+patient+"\",\"encounterId\":\""+UUID.randomUUID()+"\",\"resource\":\"encounter.summary\",\"purpose\":\"TREATMENT\"}";
+   assertEquals(404,call(port,"POST","/api/v1/security/encounter-disclosure",tok(clin),foreignBody).statusCode(),"an encounter that is not this patient's is refused even with consent");
    String encounterBody="{\"actorId\":\""+clin+"\",\"tenantId\":\""+tenant+"\",\"facilityId\":\""+fac+"\",\"patientId\":\""+patient+"\",\"encounterId\":\""+e+"\",\"resource\":\"encounter.summary\",\"purpose\":\"TREATMENT\"}";
    assertEquals(200,call(port,"POST","/api/v1/security/encounter-disclosure",tok(clin),encounterBody).statusCode());
    // consent withdrawn between two identical requests: the next identical request is refused, so no decision is cached or replayed
