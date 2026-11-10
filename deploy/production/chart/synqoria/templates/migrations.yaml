@@ -1,0 +1,144 @@
+{{- $root := . -}}
+{{- $prefix := include "synqoria.name" . -}}
+{{- $reg := include "synqoria.registry" . | fromYaml -}}
+{{- $wreg := include "synqoria.workerRegistry" . | fromYaml -}}
+{{/* Build the list of enabled databases: dir (under services/), db, runtime role. */}}
+{{- $targets := list -}}
+{{- if .Values.clinicalCore.enabled -}}{{- $targets = append $targets (dict "dir" "clinical-core" "db" "clinical" "role" "synqoria_clinical_runtime") -}}{{- end -}}
+{{- range $name := keys $reg | sortAlpha -}}{{- $f := index $reg $name -}}{{- if (index $root.Values.services $name).enabled -}}{{- $targets = append $targets (dict "dir" $name "db" $f.db "role" $f.role) -}}{{- end -}}{{- end -}}
+{{- range $name := keys $wreg | sortAlpha -}}{{- $f := index $wreg $name -}}{{- if (index $root.Values.workers $name).enabled -}}{{- $targets = append $targets (dict "dir" $name "db" $f.db "role" $f.role) -}}{{- end -}}{{- end -}}
+{{- $d := .Values.database -}}
+{{- $image := include "synqoria.image" (dict "name" "migrator" "image" .Values.migrator.image) -}}
+{{- $hookSetup := dict "helm.sh/hook" "pre-install,pre-upgrade" "helm.sh/hook-weight" "-30" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded" -}}
+{{- $labels := dict "root" $root "name" "migrator" -}}
+{{- $admin := printf "%s-db-admin" $prefix -}}
+{{- $adminItems := list (dict "key" "admin-password" "remote" "shared/db-admin-password") (dict "key" "db-ca.pem" "remote" "shared/db-ca-pem") -}}
+{{- $manifest := "" -}}
+{{- range $t := $targets -}}
+{{- $mig := printf "synqoria_%s_migrator" $t.db -}}
+{{- $manifest = printf "%s%s|%s|%s\n" $manifest (printf "synqoria_%s" $t.db) $mig $t.role -}}
+{{- $adminItems = append $adminItems (dict "key" $mig "remote" (printf "%s/migrator-password" $t.dir)) -}}
+{{- $adminItems = append $adminItems (dict "key" $t.role "remote" (printf "%s/db-password" $t.dir)) -}}
+{{- end -}}
+---
+{{ include "synqoria.externalSecret" (dict "root" $root "name" $admin "annotations" $hookSetup "items" $adminItems) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $prefix }}-migrator
+  labels: {{- include "synqoria.labels" $labels | nindent 4 }}
+  annotations: {{- toYaml $hookSetup | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $prefix }}-migrator
+  labels: {{- include "synqoria.labels" $labels | nindent 4 }}
+  annotations: {{- toYaml $hookSetup | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "synqoria.selector" $labels | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "synqoria.dnsEgress" $root | nindent 4 }}
+    {{- include "synqoria.cidrEgress" (dict "cidrs" (required "database.cidrs is required" $d.cidrs) "port" $d.port) | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $prefix }}-db-provision
+  labels: {{- include "synqoria.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-20"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "synqoria.labels" $labels | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ $prefix }}-migrator
+      automountServiceAccountToken: false
+      securityContext: {{- include "synqoria.podSecurity" 999 | nindent 8 }}
+      containers:
+        - name: provision
+          image: {{ $image }}
+          args: ["/opt/synqoria/provision.sh"]
+          securityContext: {{- include "synqoria.containerSecurity" . | nindent 12 }}
+          env:
+            - {name: PGHOST, value: {{ required "database.host is required" $d.host | quote }}}
+            - {name: PGPORT, value: {{ $d.port | quote }}}
+            - {name: PGUSER, value: {{ required "database.adminUser is required" $d.adminUser | quote }}}
+            - {name: PGSSLMODE, value: verify-full}
+            - {name: PGSSLROOTCERT, value: /run/synqoria/provision/db-ca.pem}
+            - {name: SYNQORIA_SECRET_DIR, value: /run/synqoria/provision}
+            - {name: SYNQORIA_HELPER_ROLES, value: {{ include "synqoria.helperRoles" . | quote }}}
+            - name: SYNQORIA_PROVISION_MANIFEST
+              value: {{ $manifest | quote }}
+          resources: {{- toYaml $root.Values.migrator.resources | nindent 12 }}
+          volumeMounts:
+            - {name: secrets, mountPath: /run/synqoria/provision, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: secrets
+          secret: {secretName: {{ $admin }}, defaultMode: 0400}
+        - name: tmp
+          emptyDir: {}
+{{- range $t := $targets }}
+{{- $mig := printf "synqoria_%s_migrator" $t.db }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $prefix }}-migrate-{{ $t.dir }}
+  labels: {{- include "synqoria.labels" $labels | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: {{- include "synqoria.labels" $labels | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ $prefix }}-migrator
+      automountServiceAccountToken: false
+      securityContext: {{- include "synqoria.podSecurity" 999 | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ $image }}
+          args: ["/opt/synqoria/migrate.sh"]
+          securityContext: {{- include "synqoria.containerSecurity" $root | nindent 12 }}
+          env:
+            - {name: PGHOST, value: {{ $d.host | quote }}}
+            - {name: PGPORT, value: {{ $d.port | quote }}}
+            - {name: PGUSER, value: {{ $mig }}}
+            - {name: PGDATABASE, value: synqoria_{{ $t.db }}}
+            - {name: PGSSLMODE, value: verify-full}
+            - {name: PGSSLROOTCERT, value: /run/synqoria/provision/db-ca.pem}
+            - {name: SYNQORIA_SERVICE_DIR, value: {{ $t.dir }}}
+            - {name: SYNQORIA_RUNTIME_ROLE, value: {{ $t.role }}}
+            - {name: SYNQORIA_MIGRATOR_PASSWORD_FILE, value: /run/synqoria/provision/{{ $mig }}}
+          resources: {{- toYaml $root.Values.migrator.resources | nindent 12 }}
+          volumeMounts:
+            - {name: secrets, mountPath: /run/synqoria/provision, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: secrets
+          secret:
+            secretName: {{ $admin }}
+            defaultMode: 0400
+            items:
+              - {key: {{ $mig }}, path: {{ $mig }}}
+              - {key: db-ca.pem, path: db-ca.pem}
+        - name: tmp
+          emptyDir: {}
+{{- end }}
