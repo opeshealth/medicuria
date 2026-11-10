@@ -18,7 +18,8 @@ const short=(value:unknown)=>typeof value==="string"&&value?value.slice(0,8):nul
 const displayName=(claims:VerifiedClaims)=>{
  for(const value of [claims.name,claims.preferred_username])
   if(typeof value==="string"&&value.length>0&&value.length<=80)return value;
- return short(claims.sub);
+ // Never show the raw subject: without a name, the shell shows a neutral role label.
+ return "Staff member";
 };
 const modules=catalog.groups.flatMap(group=>group.modules);
 const services=[...new Set(modules.map(m=>m.service).filter((s):s is ServiceName=>!!s))];
