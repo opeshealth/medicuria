@@ -35,7 +35,7 @@ const T = {
     book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", carried: "Carried over from the previous screen",
     openDetail: "Open appointment detail", confirm: "Confirm", back: "Back to appointment calendar", offline: "Offline: commands unavailable.", refresh: "Refresh",
     role: "Your role does not have access", signin: "Sign-in required", findSlots: "Find open slots for this resource", createWait: "Add to waitlist" },
-  fr: { group: "Accès patient", module: "Rendez-vous et planification",
+  fr: { group: "Accueil des patients", module: "Rendez-vous et planification",
     titles: null, h1: { "M02-S01": "Calendrier des rendez-vous", "M02-S02": "Réservation d'un rendez-vous", "M02-S03": "Détails du rendez-vous", "M02-S04": "Liste d'attente et reprogrammation", "M02-S05": "Disponibilité des ressources" },
     register: "Enregistrer un patient provisoire", registered: "Enregistré",
     addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resource: "UUID de la ressource", publish: "Publier la disponibilité", showOpen: "Afficher les créneaux ouverts", bookSlot: "Utiliser ce créneau pour la réservation",
@@ -98,9 +98,10 @@ async function navigation(page, lang, screen) {
   const t = T[lang];
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
   if (lang === "fr") { await page.locator("header button", { hasText: /^FR$/ }).first().click(); await page.waitForTimeout(300); }
-  const mod = page.locator("#app-sidebar details", { has: page.locator("summary", { hasText: lang === "en" ? "Appointments and scheduling" : "Rendez-vous" }) }).first();
-  const group = page.locator("#app-sidebar section", { has: mod });
-  if (!(await group.locator("h2").first().innerText()).trim()) throw new Error("module is not under a group heading");
+  const group = page.locator("#app-sidebar section").filter({ has: page.locator("h2", { hasText: t.group }) }).first();
+  await group.waitFor({ timeout: 15000 });
+  const mod = group.locator("details").filter({ has: page.locator("summary", { hasText: t.module }) }).first();
+  await mod.waitFor({ timeout: 10000 });
   if (!(await mod.getAttribute("open"))) await mod.locator("summary").click();
   await Promise.all([page.waitForURL(u => u.pathname === `/workforce/clinical/${screen}`, { timeout: 20000 }),
     mod.locator(`a[href="/workforce/clinical/${screen}"]`).click()]);
@@ -139,7 +140,7 @@ async function registerPatient(page, lang) {
   await page.locator("#rg-dob").fill("1980-01-01"); // synthetic
   await page.locator("#rg-cleared").check();
   const post = awaitResponse(page, r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Register provisional patient" }).click();
+  await page.getByRole("button", { name: /^(Register provisional patient|Enregistrer un patient provisoire)$/ }).click();
   const resp = await post;
   if (!resp || resp.status() !== 201) throw new Blocked(`M01 registration unavailable (${resp?.status()})`);
   return (await resp.json()).patientId;
