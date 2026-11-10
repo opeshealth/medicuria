@@ -24,7 +24,7 @@ export async function PatientPortalGate({locale,initial}:{locale:Locale;initial?
  const name = patientCookieName();
  const present = name !== null && (await cookies()).has(name);
  return <main lang={locale} style={{maxWidth: "64rem", margin: "1rem auto", padding: "0 1rem"}}>
-  <nav aria-label={t.title}><Link href={"/portal/patient?lang=" + (locale === "fr" ? "en" : "fr")} hrefLang={locale === "fr" ? "en" : "fr"}>{t.lang}</Link>{" "}
+  <nav aria-label={t.title}><Link href={"/portal/patient?screen=M18-" + (initial||"S01") + "&lang=" + (locale === "fr" ? "en" : "fr")} hrefLang={locale === "fr" ? "en" : "fr"}>{t.lang}</Link>{" "}
    <Link href={"/portal/documents?lang=" + locale}>{t.docs}</Link></nav>
   {present ? <PatientPortal initial={initial} /> : <section role="alert" aria-labelledby="pp-h">
    <h1 id="pp-h">{name === null ? t.na : t.signin}</h1>
