@@ -5,7 +5,7 @@ import {Frame,styles,useBilling} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
 
 const TABS=["S01","S02","S03","S04","S05","S06","S07","setup"] as const;
-type Tab=(typeof TABS)[number];
+export type Tab=(typeof TABS)[number];
 
 /** Loads currency minor-unit digits once so every amount renders exactly; unknown currencies fall back to 2 only for display. */
 function Digits(){
@@ -20,9 +20,9 @@ function Digits(){
  },[]);
  return null;
 }
-function Tabs(){
+function Tabs({initial}:{initial:Tab}){
  const {t}=useBilling();
- const [tab,setTab]=useState<Tab>("S01");
+ const [tab,setTab]=useState<Tab>(initial);
  useEffect(()=>{const h=window.location.hash.slice(1) as Tab;if((TABS as readonly string[]).includes(h))setTab(h);},[]);
  const pick=(x:Tab)=>{setTab(x);window.history.replaceState(null,"","#"+x);};
  const onKey=(e:React.KeyboardEvent,i:number)=>{
@@ -49,6 +49,6 @@ function Head({lang,setLang}:{lang:string;setLang:(l:string)=>void}){
    <select id="m19-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></div>
  </header>;
 }
-export function BillingWorkbench(){
- return <Frame header={(lang,setLang)=><Head lang={lang} setLang={setLang}/>}><Tabs/></Frame>;
+export function BillingWorkbench({initial="S01"}:{initial?:Tab}){
+ return <Frame header={(lang,setLang)=><Head lang={lang} setLang={setLang}/>}><Tabs initial={initial}/></Frame>;
 }

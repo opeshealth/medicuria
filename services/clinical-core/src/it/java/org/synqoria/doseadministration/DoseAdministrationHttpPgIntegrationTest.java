@@ -65,6 +65,10 @@ final class DoseAdministrationHttpPgIntegrationTest {
    assertEquals(422,call("POST",POLICIES,tok("PADM"),"{\"commandId\":\""+UUID.randomUUID()+"\",\"evidenceRef\":\"SYNTHETIC-EVIDENCE-0002\",\"payload\":{}}").statusCode(),"shape is validated");
    var made=call("POST",POLICIES,tok("PADM"),proposePolicy(cmd));assertEquals(201,made.statusCode(),made.body());
    String v=field(made.body(),"policyVersion");
+   String draftPath="/api/v1/clinical/medication-administration-policies/"+v;
+   assertEquals(403,call("GET",draftPath,tok("NURSE"),null).statusCode(),"no approve capability");
+   var seen=call("GET",draftPath,tok("PADM2"),null);assertEquals(200,seen.statusCode(),seen.body());
+   assertTrue(seen.body().contains("DRAFT")&&seen.body().contains(policyAdmin.toString()),"the checker sees the draft and its maker");
    assertEquals(409,call("POST",POLICIES,tok("PADM"),proposePolicy(cmd)).statusCode(),"a commandId is usable once");
    assertEquals(1L,count("SELECT count(*) FROM medication_admin_policy WHERE tenant_id=? AND status='DRAFT'",fx.tenant),"the retry made no second draft");
    String path=POLICIES+"/"+v+"/approve";

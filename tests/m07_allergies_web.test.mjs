@@ -58,7 +58,10 @@ test("the BFF allow-list equals the OpenAPI contract route for route",()=>{
  const bff=new Set();
  for(const v of Object.values(VERBS))if(!v.path("x").includes("allergy-feed"))bff.add((v.upstreamMethod??"GET")+" "+v.path("{id}"));
  for(const s of bff)assert.ok(spec.has(s),"BFF route not in contract: "+s);
- for(const s of spec)if(!s.includes("allergy-feed"))assert.ok(bff.has(s),"contract route missing in BFF: "+s);
+ // Governed configuration has its own allow-list (safetyConfigRoute), asserted in tests/ops_gated_wiring.test.mjs.
+ const governed=new Set(["POST /api/v1/clinical/safety-config/{id}","GET /api/v1/clinical/safety-config/{id}/{id}","POST /api/v1/clinical/safety-config/{id}/{id}/approve"]);
+ for(const s of governed)assert.ok(spec.has(s),"governed route not in contract: "+s);
+ for(const s of spec)if(!s.includes("allergy-feed")&&!governed.has(s))assert.ok(bff.has(s),"contract route missing in BFF: "+s);
  assert.equal(Object.keys(VERBS).length,8);
 });
 

@@ -1,4 +1,5 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig}
  from "../../../../../lib/operations-auth";
@@ -25,7 +26,9 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  if(!policy(method,route))return fail("route_denied",404);
  const path=upstreamRoute(route);
  if(!path)return fail("route_denied",404);
- const access=request.cookies.get(OPS_COOKIE.token)?.value;
+ const exchanged=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"specialty");
+ if(!exchanged.ok)return fail(exchanged.error,exchanged.status);
+ const access=exchanged.token;
  if(!access||access.length<80||access.length>16000)return fail("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))
   return fail("csrf_denied",403);
