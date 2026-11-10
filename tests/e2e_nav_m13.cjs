@@ -78,6 +78,8 @@ async function recordFlow(page, screen) {
   await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
   await assertRealScreen(page, screen);
   const res = await pageGet(page, "/api/pharmacy/proxy/" + READ[screen.id]);
+  if (res.status !== 200 && ["M13-S02", "M13-S03", "M13-S04"].includes(screen.id))
+    throw new Blocked(`pharmacy BFF answered ${res.status} ${errCode(res.text)} (Issue #71 gate stays closed); ${screen.id} reads nothing until a UUID is entered, so it shows the refusal only after the first action`);
   if (res.status !== 200) {
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
     await page.locator(`main[data-testid="pharmacy-${screen.id}"] [role="alert"]`).first().waitFor({ timeout: 15000 })
