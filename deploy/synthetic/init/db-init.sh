@@ -32,6 +32,10 @@ dir_for() {
     reliability_synthetic_test) echo reliability-core ;;
     scheduling_synthetic_test) echo scheduling-core ;;
     clinical_synthetic_test) echo clinical-core ;;
+    insurance_synthetic_test) echo insurance-core ;;
+    specialty_synthetic_test) echo specialty-core ;;
+    audit_relay_synthetic_test) echo audit-relay ;;
+    analytics_feed_synthetic_test) echo analytics-feed ;;
     *) echo "unknown database $1" >&2; exit 1 ;;
   esac
 }
@@ -59,4 +63,11 @@ while read -r db role pw; do
   if [ "$bad" != 0 ] || [ "$owned" != 0 ]; then echo "FAIL $svc: runtime role not restricted (bad=$bad owned=$owned)"; ok=no; rc=1; fi
   echo "$svc: migrations_applied=$count ok=$ok tables_without_force_rls=$norls"
 done < /run/synqoria/role_passwords
+
+# Worker source grants, printed by the worker images (see gen-authority.sh). Absent when the workers profile is not used.
+for f in /authority/*.sql; do
+  [ -f "$f" ] || continue
+  db=$(basename "$f" | sed 's/__.*//')
+  if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi
+done
 exit $rc
