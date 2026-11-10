@@ -109,8 +109,8 @@ async function clickThrough(page, screen, lang, mobile) {
 
 async function keyboardFocus(page, screen, lang) {
   await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" }); await settle(page); await setLang(page, lang);
-  await page.locator("body").click({ position: { x: 1, y: 1 } }).catch(() => {});
-  await page.evaluate(() => document.activeElement?.blur());
+  // Fresh load with no prior click, so sequential focus starts at the top of the document.
+  await page.reload({ waitUntil: "domcontentloaded" }); await settle(page);
   await page.keyboard.press("Tab");
   const skip = await page.evaluate(() => ({ href: document.activeElement?.getAttribute("href"), text: document.activeElement?.textContent }));
   if (skip.href !== "#app-content") throw broken(`first Tab stop is ${JSON.stringify(skip)}, not the skip link`);
