@@ -129,10 +129,10 @@ async function recordFlow(page, screen, lang) {
     await waitAuthorized(page);
     await openRecord(page, stamp);
     if (screen.id === "M21-S02") {
-      const submit = page.locator('section[aria-labelledby="record-detail-heading"] button', { hasText: /^(Submit|Soumettre)/ }).first();
+      const submit = page.locator('section[aria-labelledby="record-detail-heading"] button', { hasText: /^(Submit|Soumettre)/i }).first();
       if (!(await submit.count())) throw new Error("SUBMIT transition not offered on a DRAFT requisition");
       const [res] = await Promise.all([page.waitForResponse(r => r.url().includes(`/M21/items/${created.id}/transitions`), { timeout: 20000 }), submit.click()]);
-      if (res.status() === 403) throw new Blocked("BFF denied SUBMIT (403)");
+      if (res.status() === 403) throw new Blocked("BFF denied SUBMIT (403 " + ((await res.text().catch(() => "")) || "").slice(0, 80) + ") although the persona holds m21:submit");
       if (res.status() >= 300) throw new Error(`SUBMIT answered ${res.status()}`);
       const after = (await readBack(page)).find(r => r.id === created.id);
       if (!after || after.status === row.status || after.version <= row.version) throw new Error("submitted status and version not read back");
@@ -145,7 +145,7 @@ async function recordFlow(page, screen, lang) {
   // and an independent actor. The synthetic issuer defines no persona holding m21:approve, order or receive.
   if (screen.id === "M21-S03" && shared.submittedTitle) {
     await openRecord(page, shared.submittedTitle);
-    const approve = page.locator('section[aria-labelledby="record-detail-heading"] button', { hasText: /^(Approve|Approuver)/ }).first();
+    const approve = page.locator('section[aria-labelledby="record-detail-heading"] button', { hasText: /^(Approve|Approuver)/i }).first();
     if (await approve.count()) {
       const [res] = await Promise.all([page.waitForResponse(r => r.url().includes("/transitions"), { timeout: 20000 }), approve.click()]);
       if (res.status() < 300) throw new Error("the maker approved their own requisition: the BFF did not enforce maker-checker");
