@@ -18,7 +18,7 @@ test("every screen declares required configuration and fails closed when status 
 });
 test("error text is localised for gate codes and never echoes unknown internals unbounded", () => {
   assert.match(m.errorText("m14_room_conflict", "en"), /already booked/);
-  assert.match(m.errorText("m14_room_conflict", "fr"), /deja reservee/);
+  assert.match(m.errorText("m14_room_conflict", "fr"), /déjà réservée/);
   assert.ok(m.errorText("x".repeat(500), "en").length < 200);
 });
 test("errorKind maps 401/403 and capability codes", () => {
@@ -51,4 +51,16 @@ test("toInstant and fill", () => {
   assert.equal(m.toInstant("garbage"), null);
   assert.match(m.toInstant("2030-01-01T10:00"), /^2030-01-01T/);
   assert.equal(m.fill("a {x} b", { x: "1" }), "a 1 b");
+});
+
+test("M14 French text is written with its accents (no unaccented forms of common words)",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/lib/m14/m14.ts",import.meta.url),"utf8");
+ const block=src.slice(src.indexOf("\n fr:{"),src.indexOf("\n};",src.indexOf("\n fr:{")));
+ const fr=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" ");
+ assert.ok(fr.length>3000,"the French dictionary was found");
+ for(const wrong of ["ete","etre","etat","Etat","deja","reveil","resultat","controle","Reference","identite","approuvee","independante","operatoire","element","critere","preparation","reservation","apres","debut","verifie","annule","equipe","Reessayer","proprietaire"])
+  assert.ok(!new RegExp("(^|[^\p{L}])"+wrong+"([^\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
+ for(const right of ["été","être","État","réveil","Résultat","contrôle","Référence","identité","opératoire","élément","préparation","Réservation"])assert.ok(fr.includes(right),"accented French present: "+right);
+ assert.ok(fr.includes("Ceci enregistre que"),"the present-tense verb 'enregistre' is correct and stays unaccented");
 });
