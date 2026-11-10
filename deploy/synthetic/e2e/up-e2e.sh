@@ -11,12 +11,14 @@ CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web
 PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.
 if [ "${SYNQORIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
-  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core)
+  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core
+         referrals-core audit-relay analytics-feed feed-token)
+  PROFILES=(--profile workers)
 fi
 # compose.e2e.yaml switches the Issue #71 gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED and carries SYNTHETIC-DEMO HR and nutrition values (not real
 # policy), so the browser lanes always start these services. The default stack (compose.yaml, up.sh) still keeps every one of them dark.
 CORE+=(hr-payroll-core nutrition-core pharmacy-core specialty-core insurance-core portal-core)
-PROFILES=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
+PROFILES+=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-420}
 "${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
@@ -31,10 +33,12 @@ for s in "${CORE[@]}"; do
   while :; do
     st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$("${DC[@]}" ps -a -q "$s")" 2>/dev/null)
     case "$st" in */healthy) break ;; exited/*|dead/*) ok=0; break ;; esac
+    case " audit-relay analytics-feed feed-token " in *" $s "*) [ "$st" = running/ ] && break ;; esac
     [ $SECONDS -lt $deadline ] || { ok=0; break; }
     sleep 3
   done
   printf '%-22s %s\n' "$s" "$st"
+  case "$st" in */healthy|running/) ;; *) "${DC[@]}" logs --tail 15 --no-log-prefix "$s" 2>&1 | cut -c1-240 ;; esac
 done
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
 DEMO_ZIP="../../demo data/SYNQORIA_Demo_Dataset_v3.zip"

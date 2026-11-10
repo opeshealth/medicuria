@@ -1,24 +1,29 @@
 /** M01 browser BFF policy: only the documented patient-registry routes, canonical ids, bounded queries. No scope, tenant or role ever comes from the browser. */
 const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const re=(s:string)=>new RegExp("^"+s+"$","i");
+const LINEAGE=re("lineage/"+U), UNMERGE_DECIDE=re("unmerge-decision/"+U);
 const READ=re("read/"+U), DEMO=re("demographics/"+U), VERIFY=re("verify/"+U), CAND=re("candidates/"+U), DECIDE=re("merge-decision/"+U), ATTR=re("attributes/"+U), ATTR_RETIRE=re("attribute-retire/"+U), CODE_DECIDE=re("attribute-code-decision/"+U), CODE_RETIRE=re("attribute-code-retire/"+U);
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="page"||route==="attribute-codes"||READ.test(route)||CAND.test(route)||ATTR.test(route):
-  route==="register"||route==="merge-request"||route==="search"||route==="attribute-codes"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
+ return method==="GET"?route==="page"||route==="merge-queue"||LINEAGE.test(route)||route==="attribute-codes"||READ.test(route)||CAND.test(route)||ATTR.test(route):
+  route==="register"||route==="merge-request"||route==="unmerge-request"||UNMERGE_DECIDE.test(route)||route==="search"||route==="attribute-codes"||ATTR.test(route)||ATTR_RETIRE.test(route)||CODE_DECIDE.test(route)||CODE_RETIRE.test(route)||DEMO.test(route)||VERIFY.test(route)||DECIDE.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/clinical/patients";
  if(route==="page"||route==="register")return base;
  if(route==="merge-request")return base+"/merge-requests";
+ if(route==="unmerge-request")return base+"/unmerge-requests";
+ if(route==="merge-queue")return base+"/merge-queue";
  if(route==="search"||route==="attribute-codes")return base+"/"+route;
- const m=route.match(new RegExp("^(read|demographics|verify|merge-decision|candidates|attributes|attribute-retire|attribute-code-decision|attribute-code-retire)/("+U+")$","i"));
+ const m=route.match(new RegExp("^(lineage|unmerge-decision|read|demographics|verify|merge-decision|candidates|attributes|attribute-retire|attribute-code-decision|attribute-code-retire)/("+U+")$","i"));
  if(!m)return null;
  const id=m[2].toLowerCase();
  switch(m[1]){
+  case "lineage":return base+"/"+id+"/lineage";
+  case "unmerge-decision":return base+"/unmerge-requests/"+id+"/decision";
   case "read":return base+"/"+id;
   case "demographics":return base+"/"+id+"/demographics";
   case "verify":return base+"/"+id+"/identity-verification";

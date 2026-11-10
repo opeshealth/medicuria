@@ -117,3 +117,13 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
  for (const [m, p] of browserFacing) assert.ok(policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} not allowed by the proxy policy`);
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
 });
+
+test("M19 French text is written with its accents (no unaccented forms of common words)",()=>{
+ const fr=Object.values(i18n.dictionaries.fr).join(" ");
+ assert.ok(fr.length>3000,"the French dictionary was found");
+ for(const wrong of ["ete","etre","etat","unite","configure","approuve","approuvee","Recu","recu","Reference","numero","differer","Especes","especes","Verifier","apres","Parametrage","creer","Cree","Reessayer","Reessayez","Emise","Echoue"])
+  assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
+ for(const right of ["été","être","état","unité","Reçu","Référence","numéro","Espèces","Vérifier","Paramétrage","Réessayer","Solde dû"])assert.ok(fr.includes(right),"accented French present: "+right);
+ assert.ok(fr.includes("L'annulation comptabilise des"),"the present-tense verb 'comptabilise' is correct and stays unaccented");
+ assert.equal(i18n.dictionaries.fr["s02.tax"],"Taxe","the noun 'Taxe' stays unaccented");
+});

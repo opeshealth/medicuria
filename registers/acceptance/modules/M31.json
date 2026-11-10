@@ -20,7 +20,7 @@
     {
       "id": "M31-LIFECYCLE",
       "type": "invariant",
-      "description": "template draft → approved → published; document draft → signed → amended; schema version preserved",
+      "description": "template draft â†’ approved â†’ published; document draft â†’ signed â†’ amended; schema version preserved",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -145,7 +145,7 @@
     {
       "id": "M31-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -181,12 +181,12 @@
     {
       "id": "M31-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "template draft → approved → published; document draft → signed → amended; schema version preserved",
+      "description": "template draft â†’ approved â†’ published; document draft â†’ signed â†’ amended; schema version preserved",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 348,
-      "sourceVerbatim": "| M31 | Forms, templates, documents and signatures | Document governance / core + object storage | A | template draft → approved → published; document draft → signed → amended; schema version preserved |",
+      "sourceVerbatim": "| M31 | Forms, templates, documents and signatures | Document governance / core + object storage | A | template draft â†’ approved â†’ published; document draft â†’ signed â†’ amended; schema version preserved |",
       "specificationId": "M31-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -373,12 +373,12 @@
     {
       "id": "M31-FLOW-W13",
       "type": "cross_module_journey",
-      "description": "Privacy disclosure | normal: M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
+      "description": "Privacy disclosure | normal: M32-S01/S02/S03 â†’ M32-S04 â†’ M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1117,
-      "sourceVerbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |",
+      "sourceVerbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 â†’ M32-S04 â†’ M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |",
       "specificationId": "M31-FLOW-W13",
       "sourceDerived": true
     },
@@ -530,6 +530,7 @@
     "2026-11-09 Governed evidence issuance: V032 request ledger, R001 overlay for the dedicated synqoria_operations_evidence_issuer login, EvidenceIssuanceService/Api with permissions <module>:evidence_request and <module>:evidence_issue. Requester and issuer must differ and neither may be the record maker, enforced in service and by database trigger; every step audited and outboxed. Attests that two authorized people reviewed an external reference; it does not verify the artifact. Status remains unverified.",
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 wiring (engineering evidence only, statuses remain unverified): evidence request and decision panel (EN/FR) on OperationsWorkbench records calls the existing evidence-requests routes, and the synthetic deployment configures SYNQORIA_OPS_EVIDENCE_ISSUER_* with separate requester and issuer personas. Issuance attests two-person review of a reference; it verifies no signature and inspects no artifact.",
-    "2026-11-10 (engineering evidence only, no requirement claimed verified): the M31 document print panel's French text (apps/web/lib/m31/document-print.ts) was written without diacritics; 15 strings corrected (événement, dernière version signée, ni être annulé ni modifié, numéro, Réessayez, ...). A guard during the edit refused any change other than accents. 'L'impression enregistre' keeps its present-tense verb. Regression test in tests/m31_template_designer.test.mjs (fails without the fix, passes with it). Not browser-verified; not reviewed by a native French speaker."
+    "2026-11-10 (engineering evidence only, no requirement claimed verified): the M31 template screens' back link to the operations home was labelled with both languages at once (\"All seven modules / Tous les modules\") and its menu label was English only. Both now come from the EN/FR strings table and follow the selected language. Test in tests/m31_template_designer.test.mjs (fails without the fix, passes with it). Not browser-verified.",
+    "2026-11-10 (engineering evidence only, no requirement claimed verified): the M31 document print panel's French text (apps/web/lib/m31/document-print.ts) was written without diacritics; 15 strings corrected (Ã©vÃ©nement, derniÃ¨re version signÃ©e, ni Ãªtre annulÃ© ni modifiÃ©, numÃ©ro, RÃ©essayez, ...). A guard during the edit refused any change other than accents. 'L'impression enregistre' keeps its present-tense verb. Regression test in tests/m31_template_designer.test.mjs (fails without the fix, passes with it). Not browser-verified; not reviewed by a native French speaker."
   ]
 }

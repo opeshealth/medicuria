@@ -70,3 +70,14 @@ test("screens are mounted on the canonical routes and proxied read-only",()=>{
  assert.match(slot,/M29\\\/hierarchy/);assert.match(slot,/impact/);
  assert.doesNotMatch(slot,/extraPost/);
 });
+
+test("the M29 back link and its menu label are localized, one language at a time",()=>{
+ for(const l of ["en","fr"]){
+  assert.ok(lib.STRINGS[l].opsNav&&lib.STRINGS[l].allModules,l+" defines both labels");
+  assert.ok(!lib.STRINGS[l].allModules.includes(" / "),l+": the link text is not two languages glued together");
+ }
+ assert.notEqual(lib.STRINGS.en.allModules,lib.STRINGS.fr.allModules);
+ const frame=readFileSync(resolve("apps/web/components/m29/M29ScreenFrame.tsx"),"utf8");
+ assert.match(frame,/<nav className=\{styles\.opsBack\} aria-label=\{t\.opsNav\}><Link href="\/workforce\/operations">\{t\.allModules\}<\/Link><\/nav>/,"the frame uses the localized strings");
+ assert.ok(!frame.includes("All seven modules / Tous les modules"),"no hard-coded bilingual label");
+});

@@ -100,7 +100,7 @@ services:
       net.ipv4.ip_unprivileged_port_start: "0"
     networks:
       backend:
-        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, portal-api-synthetic.test]
+        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, referrals-api-synthetic.test, portal-api-synthetic.test]
       edge: {}
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -116,6 +116,27 @@ services:
       - ./e2e:/e2e:ro
     depends_on:
       secrets-init: { condition: service_completed_successfully }
+
+  # M13 feed relay (M08 orders to M13). Same image as pharmacy-core; idles with no effect while the M13 gate is closed.
+  m13-feed-relay:
+    profiles: [m13-pharmacy]
+    image: synqoria-synthetic/pharmacy-core
+    networks: [backend]
+    restart: "no"
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec java $$JAVA_OPTS -jar /app/app.jar feed-relay run"]
+    environment:
+      SYNQORIA_M13_ENABLED: ${SYNQORIA_M13_ENABLED:-}
+      SYNQORIA_M13_AUTHORIZATION_REF: ${SYNQORIA_M13_AUTHORIZATION_REF:-}
+      SYNQORIA_M13_FEED_RELAY_CONFIG: /run/synqoria/relay.json
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: m13-feed-relay } }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      tls-edge: { condition: service_healthy }
 
   web:
     ports: !override []
@@ -165,6 +186,14 @@ services:
       SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
       SYNQORIA_SPECIALTY_API_ORIGIN: https://specialty-api-synthetic.test:8443
       SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
+      SYNQORIA_REFERRAL_API_ORIGIN: https://referrals-api-synthetic.test:8443
+      SYNQORIA_REFERRAL_OIDC_AUDIENCE: synqoria-synthetic-referrals
+      SYNQORIA_PORTAL_API_ORIGIN: https://portal-api-synthetic.test:8443
+      SYNQORIA_ANALYTICS_OIDC_AUDIENCE: synqoria-synthetic-analytics
+      # The analytics BFF normally needs the P03 staff runtime, which this stack does not run. These opt into the same exchange the other BFFs use; a production deployment sets none of them.
+      SYNQORIA_PROFILE: test-deployment
+      SYNQORIA_ANALYTICS_BFF_MODE: synthetic-service-exchange
+      SYNQORIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
       # The web BFF checks the same Issue #71 gates before proxying; on for the synthetic CI lanes only.
       SYNQORIA_M07_ENABLED: "true"
       SYNQORIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED

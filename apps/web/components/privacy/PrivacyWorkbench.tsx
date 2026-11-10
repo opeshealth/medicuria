@@ -209,7 +209,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
   <div className={styles.bar}><h2>{t.data}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {status==="loading"&&<p role="status">{t.loading}</p>}
-  {status==="signin"&&<p role="alert">{t.signIn} — <Link href="/api/operations/auth/login">{t.logout}</Link></p>}
+  {status==="signin"&&<p role="alert"><a href="/api/operations/auth/start">{t.signIn}</a></p>}
   {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {status==="error"&&<p role="alert">{t.notConfigured} ({message})</p>}
   {status==="ready"&&<>

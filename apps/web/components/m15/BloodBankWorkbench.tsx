@@ -9,12 +9,12 @@ import {SCREEN_IDS,type Screen} from "../../lib/m15/screens";
 export type {Screen};
 type Locale="en"|"fr";
 const screens:{id:Screen;en:string;fr:string}[]=[
- {id:"M15-S01",en:"Blood unit inventory",fr:"Inventaire des unites de sang"},
- {id:"M15-S02",en:"Blood unit intake and screening",fr:"Reception et depistage des unites"},
- {id:"M15-S03",en:"Compatibility and reservation",fr:"Compatibilite et reservation"},
- {id:"M15-S04",en:"Blood unit issue and return",fr:"Delivrance et retour des unites"},
- {id:"M15-S05",en:"Bedside transfusion verification",fr:"Verification transfusionnelle au chevet"},
- {id:"M15-S06",en:"Transfusion monitoring and reaction",fr:"Surveillance transfusionnelle et reaction"}
+ {id:"M15-S01",en:"Blood unit inventory",fr:"Inventaire des unités de sang"},
+ {id:"M15-S02",en:"Blood unit intake and screening",fr:"Réception et dépistage des unités"},
+ {id:"M15-S03",en:"Compatibility and reservation",fr:"Compatibilité et réservation"},
+ {id:"M15-S04",en:"Blood unit issue and return",fr:"Délivrance et retour des unités"},
+ {id:"M15-S05",en:"Bedside transfusion verification",fr:"Vérification transfusionnelle au chevet"},
+ {id:"M15-S06",en:"Transfusion monitoring and reaction",fr:"Surveillance transfusionnelle et réaction"}
 ];
 const d={
  en:{language:"Language",refresh:"Refresh",loading:"Loading",signin:"Hospital sign-in required.",forbidden:"Your role cannot access blood bank records.",
@@ -41,47 +41,47 @@ const d={
   confirmReaction:"Report a transfusion reaction? This escalates immediately.",confirmReturn:"Record this unit as returned?",
   success:"Saved.",denied:"Not done: ",reservation:"Reservation",status:"Status",stale:"This unit changed. Refreshed; review and retry.",
   footer:"Built at the product owner direction on an unknown source (Issue 71). Not approved for clinical use until the independent review and transfusion-service sign-off."},
- fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitaliere requise.",forbidden:"Votre role ne permet pas d'acceder a la banque de sang.",
-  unavailable:"Service de banque de sang indisponible.",empty:"Aucune unite pour cette vue.",select:"Ouvrir l'unite",state:"Etat",all:"Tous les etats",
-  unit:"Unite",product:"Produit",group:"Groupe",expiry:"Expire",expired:"EXPIREE",storage:"Stockage",version:"Version",
-  warning:"Les regles de compatibilite, de depistage et de stockage sont chargees par une autorite independante du service de transfusion. Rien n'est suppose ici : sans regle approuvee, l'action est bloquee.",
-  notConfigured:"Non configure : les donnees approuvees suivantes sont vides, les actions liees sont bloquees : ",
-  storageRules:"lieux de stockage approuves",screeningRules:"regles de depistage",compatRules:"regles de compatibilite",
-  intake:"Enregistrer une unite recue",unitRef:"Identifiant de l'unite",productCode:"Code du produit",groupCode:"Code du groupe de l'unite",origin:"Reference d'origine",
-  collected:"Heure de prelevement (facultatif)",expires:"Heure d'expiration",results:"Resultats de depistage (un par ligne : TEST=RESULTAT)",
-  submitIntake:"Enregistrer l'unite",addResults:"Enregistrer les resultats",review:"Soumettre la revue de depistage",reviewStorage:"Code de stockage approuve",
-  quarantine:"Mettre en quarantaine",discard:"Eliminer l'unite",reason:"Code du motif",
-  patient:"UUID du patient (verifie)",request:"Reference de la demande",reserve:"Reserver l'unite compatible",release:"Liberer la reservation",
-  receiver:"UUID du receveur (independant, en service)",transport:"Reference de transport",issue:"Delivrer l'unite",condition:"Code de l'etat au retour",
-  returnUnit:"Enregistrer le retour",returnReview:"Revoir l'unite retournee",disposition:"Decision",backToStock:"Remettre en stock",
-  scannedUnit:"Identifiant d'unite scanne",scannedPatient:"UUID patient scanne",check:"Enregistrer le controle au chevet",administer:"Confirmer les controles et debuter la transfusion",
-  checks:"Controles independants reussis",needTwo:"Deux membres du personnel differents doivent chacun reussir le controle avant l'administration.",
-  mismatch:"STOP. L'identite du patient ou de l'unite ne correspond pas. Ne pas transfuser. L'ecart est enregistre et escalade.",
-  obsCode:"Code d'observation",obsRef:"Reference de l'observation",observe:"Enregistrer l'observation",reaction:"Signaler une reaction",
-  reviewReaction:"Enregistrer la revue independante de la reaction",complete:"Terminer la transfusion",reactionOpen:"Une reaction est ouverte et escaladee ; la fin est bloquee jusqu'a la revue independante.",
-  timeline:"Chronologie de la transfusion",trace:"Tracabilite patient et unite",noEvents:"Aucun evenement.",noSelection:"Choisissez d'abord une unite.",
-  invalid:"Verifiez les valeurs : references en lettres, chiffres et . _ : / - ; identifiants patient et personnel en UUID.",
-  confirmDiscard:"Eliminer cette unite ? Action irreversible.",confirmQuarantine:"Mettre cette unite en quarantaine ?",confirmAdminister:"Confirmer que les deux controles d'identite sont reussis et debuter la transfusion ?",
-  confirmReaction:"Signaler une reaction transfusionnelle ? Escalade immediate.",confirmReturn:"Enregistrer cette unite comme retournee ?",
-  success:"Enregistre.",denied:"Non effectue : ",reservation:"Reservation",status:"Statut",stale:"Cette unite a change. Actualisee ; verifiez et reessayez.",
-  footer:"Realise sur directive du proprietaire du produit a partir d'une source inconnue (point 71). Non approuve pour l'usage clinique avant la revue independante et la validation du service de transfusion."}
+ fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas d'accéder à la banque de sang.",
+  unavailable:"Service de banque de sang indisponible.",empty:"Aucune unité pour cette vue.",select:"Ouvrir l'unité",state:"État",all:"Tous les états",
+  unit:"Unité",product:"Produit",group:"Groupe",expiry:"Expire",expired:"EXPIRÉE",storage:"Stockage",version:"Version",
+  warning:"Les règles de compatibilité, de dépistage et de stockage sont chargées par une autorité indépendante du service de transfusion. Rien n'est supposé ici : sans règle approuvée, l'action est bloquée.",
+  notConfigured:"Non configuré : les données approuvées suivantes sont vides, les actions liées sont bloquées : ",
+  storageRules:"lieux de stockage approuvés",screeningRules:"règles de dépistage",compatRules:"règles de compatibilité",
+  intake:"Enregistrer une unité reçue",unitRef:"Identifiant de l'unité",productCode:"Code du produit",groupCode:"Code du groupe de l'unité",origin:"Référence d'origine",
+  collected:"Heure de prélèvement (facultatif)",expires:"Heure d'expiration",results:"Résultats de dépistage (un par ligne : TEST=RÉSULTAT)",
+  submitIntake:"Enregistrer l'unité",addResults:"Enregistrer les résultats",review:"Soumettre la revue de dépistage",reviewStorage:"Code de stockage approuvé",
+  quarantine:"Mettre en quarantaine",discard:"Éliminer l'unité",reason:"Code du motif",
+  patient:"UUID du patient (vérifié)",request:"Référence de la demande",reserve:"Réserver l'unité compatible",release:"Libérer la réservation",
+  receiver:"UUID du receveur (indépendant, en service)",transport:"Référence de transport",issue:"Délivrer l'unité",condition:"Code de l'état au retour",
+  returnUnit:"Enregistrer le retour",returnReview:"Revoir l'unité retournée",disposition:"Décision",backToStock:"Remettre en stock",
+  scannedUnit:"Identifiant d'unité scanné",scannedPatient:"UUID patient scanné",check:"Enregistrer le contrôle au chevet",administer:"Confirmer les contrôles et débuter la transfusion",
+  checks:"Contrôles indépendants réussis",needTwo:"Deux membres du personnel différents doivent chacun réussir le contrôle avant l'administration.",
+  mismatch:"STOP. L'identité du patient ou de l'unité ne correspond pas. Ne pas transfuser. L'écart est enregistré et escaladé.",
+  obsCode:"Code d'observation",obsRef:"Référence de l'observation",observe:"Enregistrer l'observation",reaction:"Signaler une réaction",
+  reviewReaction:"Enregistrer la revue indépendante de la réaction",complete:"Terminer la transfusion",reactionOpen:"Une réaction est ouverte et escaladée ; la fin est bloquée jusqu'à la revue indépendante.",
+  timeline:"Chronologie de la transfusion",trace:"Traçabilité patient et unité",noEvents:"Aucun événement.",noSelection:"Choisissez d'abord une unité.",
+  invalid:"Vérifiez les valeurs : références en lettres, chiffres et . _ : / - ; identifiants patient et personnel en UUID.",
+  confirmDiscard:"Éliminer cette unité ? Action irréversible.",confirmQuarantine:"Mettre cette unité en quarantaine ?",confirmAdminister:"Confirmer que les deux contrôles d'identité sont réussis et débuter la transfusion ?",
+  confirmReaction:"Signaler une réaction transfusionnelle ? Escalade immédiate.",confirmReturn:"Enregistrer cette unité comme retournée ?",
+  success:"Enregistré.",denied:"Non effectué : ",reservation:"Réservation",status:"Statut",stale:"Cette unité a changé. Actualisée ; vérifiez et réessayez.",
+  footer:"Réalisé sur directive du propriétaire du produit à partir d'une source inconnue (point 71). Non approuvé pour l'usage clinique avant la revue indépendante et la validation du service de transfusion."}
 } as const;
 const reasons:Record<string,{en:string;fr:string}>={
- screening_policy_not_configured:{en:"No approved screening rule is configured for this product.",fr:"Aucune regle de depistage approuvee pour ce produit."},
- compatibility_policy_not_configured:{en:"No approved compatibility rule is configured.",fr:"Aucune regle de compatibilite approuvee."},
- storage_policy_not_configured:{en:"No approved storage location is configured.",fr:"Aucun lieu de stockage approuve."},
- storage_not_approved:{en:"That storage code is not approved.",fr:"Ce code de stockage n'est pas approuve."},
- incompatible_unit:{en:"This unit is not compatible under the approved rules.",fr:"Unite non compatible selon les regles approuvees."},
+ screening_policy_not_configured:{en:"No approved screening rule is configured for this product.",fr:"Aucune règle de dépistage approuvée pour ce produit."},
+ compatibility_policy_not_configured:{en:"No approved compatibility rule is configured.",fr:"Aucune règle de compatibilité approuvée."},
+ storage_policy_not_configured:{en:"No approved storage location is configured.",fr:"Aucun lieu de stockage approuvé."},
+ storage_not_approved:{en:"That storage code is not approved.",fr:"Ce code de stockage n'est pas approuvé."},
+ incompatible_unit:{en:"This unit is not compatible under the approved rules.",fr:"Unité non compatible selon les règles approuvées."},
  patient_grouping_evidence_required:{en:"Independent laboratory grouping evidence is required.",fr:"Une preuve de groupage du laboratoire est requise."},
- crossmatch_evidence_required:{en:"Independent crossmatch evidence is required.",fr:"Une preuve d'epreuve de compatibilite est requise."},
- crossmatch_incompatible:{en:"Crossmatch result is not compatible.",fr:"Resultat d'epreuve non compatible."},
- maker_checker_denied:{en:"An independent person must perform this step.",fr:"Une personne independante doit realiser cette etape."},
- bedside_checker_must_be_independent:{en:"A different staff member must perform the second check.",fr:"Un autre membre du personnel doit faire le second controle."},
- bedside_checks_incomplete:{en:"Two independent passed checks are required.",fr:"Deux controles reussis independants sont requis."},
- reaction_review_pending:{en:"Open reaction must be reviewed first.",fr:"La reaction ouverte doit d'abord etre revue."},
- unit_expired:{en:"The unit is expired.",fr:"L'unite est expiree."},
- stale_version:{en:"This unit changed. Refresh and retry.",fr:"Cette unite a change. Actualisez et reessayez."},
- evidence_revoked_or_expired:{en:"Laboratory evidence or policy was revoked or expired.",fr:"Preuve ou regle revoquee ou expiree."}
+ crossmatch_evidence_required:{en:"Independent crossmatch evidence is required.",fr:"Une preuve d'épreuve de compatibilité est requise."},
+ crossmatch_incompatible:{en:"Crossmatch result is not compatible.",fr:"Résultat d'épreuve non compatible."},
+ maker_checker_denied:{en:"An independent person must perform this step.",fr:"Une personne indépendante doit réaliser cette étape."},
+ bedside_checker_must_be_independent:{en:"A different staff member must perform the second check.",fr:"Un autre membre du personnel doit faire le second contrôle."},
+ bedside_checks_incomplete:{en:"Two independent passed checks are required.",fr:"Deux contrôles réussis indépendants sont requis."},
+ reaction_review_pending:{en:"Open reaction must be reviewed first.",fr:"La réaction ouverte doit d'abord être revue."},
+ unit_expired:{en:"The unit is expired.",fr:"L'unité est expirée."},
+ stale_version:{en:"This unit changed. Refresh and retry.",fr:"Cette unité a changé. Actualisez et réessayez."},
+ evidence_revoked_or_expired:{en:"Laboratory evidence or policy was revoked or expired.",fr:"Preuve ou règle révoquée ou expirée."}
 };
 type Form={unitRef:string;productCode:string;groupCode:string;origin:string;collected:string;expires:string;results:string;storage:string;reason:string;
  patient:string;request:string;receiver:string;transport:string;condition:string;disposition:string;scannedUnit:string;scannedPatient:string;obsCode:string;obsRef:string};
@@ -161,7 +161,7 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const blocked=policy?[policy.storageLocations===0&&t.storageRules,policy.screeningRules===0&&t.screeningRules,policy.compatibilityRules===0&&t.compatRules].filter(Boolean) as string[]:[];
  return <section className={styles.root}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M15 · {screen}</p><h1>{current[lang]}</h1></div>
-   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Francais</option></select></label></div>
+   <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label="Blood bank workstations">{screens.map(s=>
    <Link key={s.id} href={"/workforce/blood-bank/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} - {s[lang]}</Link>)}</nav>

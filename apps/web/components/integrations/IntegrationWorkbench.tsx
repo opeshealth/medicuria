@@ -18,7 +18,7 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M35-S06",en:"Quarantine and replay review",fr:"Quarantaine et réexamen des reprises"}
 ];
 const languages={
- en:{language:"Language",refresh:"Refresh",work:"Real scoped control-plane records",select:"Select",
+ en:{language:"Language",refresh:"Refresh",loading:"Loading",work:"Real scoped control-plane records",select:"Select",
   status:"Status",created:"Created",type:"Type",none:"No authorized records found.",
   code:"Partner code",partnerType:"Partner type",partner:"Partner UUID",proof:"External KYB proof UUID",
   createPartner:"Register partner",verify:"Verify independent KYB",enable:"Enable verified partner",
@@ -37,7 +37,7 @@ const languages={
   noReplay:"Replay approval does not dispatch a network message.",
   warning:"This is an integration governance service. Production credentials, live network connectors, external message issuers and clinical interoperability require independent approval.",
   notCertified:"No real partner credential, clinical message delivery or replay has been executed."},
- fr:{language:"Langue",refresh:"Actualiser",work:"Données réelles de gouvernance autorisées",select:"Sélectionner",
+ fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",work:"Données réelles de gouvernance autorisées",select:"Sélectionner",
   status:"État",created:"Créé",type:"Type",none:"Aucun enregistrement autorisé.",
   code:"Code du partenaire",partnerType:"Type de partenaire",partner:"UUID du partenaire",proof:"UUID de preuve KYB externe",
   createPartner:"Enregistrer le partenaire",verify:"Vérifier le KYB indépendant",enable:"Activer le partenaire vérifié",
@@ -155,7 +155,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
     aria-current={screen===s.id?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
    <button disabled={busy} type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
