@@ -1,0 +1,109 @@
+{
+  "departments": 100,
+  "scenario_roles": 121,
+  "scenario_accounts": 122,
+  "scenario_record_types": 124,
+  "scenarios": 53,
+  "scenario_records": 124,
+  "module_records": 4425,
+  "prescriptions": 100,
+  "modules": {
+    "M07": {
+      "allergy_intolerance_versions": 100
+    },
+    "M09": {
+      "medication_dose_records": 100
+    },
+    "M10": {
+      "nursing_care_plans": 100,
+      "nursing_tasks": 100,
+      "nursing_handovers": 100
+    },
+    "M12": {
+      "imaging_requests": 100,
+      "imaging_bookings": 100,
+      "imaging_report_versions": 100
+    },
+    "M14": {
+      "theatre_lists": 100,
+      "m14_cases": 100
+    },
+    "M15": {
+      "blood_donors": 100,
+      "blood_units": 100
+    },
+    "M17": {
+      "episodes": 100
+    },
+    "M18": {
+      "accounts": 100
+    },
+    "M20": {
+      "payers": 100,
+      "policies": 100,
+      "coverages": 100
+    },
+    "M21": {
+      "suppliers": 100,
+      "catalogue_items": 100
+    },
+    "M22": {
+      "stock_items": 100,
+      "stock_balances": 100
+    },
+    "M23": {
+      "assets": 100
+    },
+    "M24": {
+      "contracts": 100,
+      "rosters": 100,
+      "leave_requests": 100,
+      "attendance_records": 100
+    },
+    "M25": {
+      "vehicles": 100,
+      "drivers": 100
+    },
+    "M26": {
+      "menus": 100,
+      "dietary_orders": 100
+    },
+    "M27": {
+      "mortuary_cases": 100
+    },
+    "M28": {
+      "metric_definitions": 100
+    },
+    "M30": {
+      "formulary_entries": 100,
+      "lab_test_catalogue": 100,
+      "imaging_catalogue": 100,
+      "order_sets": 100
+    },
+    "M31": {
+      "template_definitions": 100
+    },
+    "M33": {
+      "role_permissions": 22,
+      "staff_accounts": 100
+    },
+    "M36": {
+      "m36_devices": 100,
+      "m36_readings": 100
+    },
+    "M37": {
+      "notification_jobs": 100
+    },
+    "M38": {
+      "devices": 100
+    },
+    "M39": {
+      "tenants": 1,
+      "facilities": 2,
+      "cells": 100
+    },
+    "M40": {
+      "backups": 100
+    }
+  }
+}
