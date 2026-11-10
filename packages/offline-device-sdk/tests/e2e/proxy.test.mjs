@@ -112,7 +112,7 @@ test2("proxy: cookie authentication, allow-list, query filter, bounds and idempo
  // Head registration is forwarded and the service enforces m38:head_publish; revisions stay service-to-service.
  assert.notEqual((await web_("POST", "/api/offline/proxy/heads", t, {body: {recordType: "note", recordKey: "x", ownerRef: randomUUID(), headHash: "a".repeat(64)}})).status, 404, "head registration is forwarded");
  assert.equal((await web_("POST", `/api/offline/proxy/heads/${randomUUID()}/revisions`, t, {body: {expectedVersion: 1, headHash: "a".repeat(64), changedFields: ["text"]}})).status, 404, "head revision is not browser-reachable");
- assert.equal((await web_("POST", "/api/offline/proxy/contracts", t, {body: {}})).status, 404);
+ assert.equal((await web_("POST", "/api/offline/proxy/contracts", t, {body: {}})).status, 400, "contract authoring is forwarded and the service refuses an empty body");
  assert.equal((await web_("GET", "/api/offline/proxy/status?cell=x", t)).status, 400, "unsupported query key");
  assert.equal((await web_("POST", "/api/offline/proxy/devices", t, {raw: "{not json", headers: {}})).status, 400);
  assert.equal((await web_("POST", "/api/offline/proxy/devices", t, {body: {}, headers: {"Idempotency-Key": "short"}})).status, 422, "idempotency key required");
