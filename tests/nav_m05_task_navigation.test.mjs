@@ -1,0 +1,58 @@
+// M05 navigation contract tests (worker w5): task hand-off validation and source wiring. Synthetic UUIDs only.
+// Not browser evidence; tests/nav_m05_browser.cjs is the click-through lane. No clinical acceptance is implied.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {parseContext,TTL_MS,M05_ROUTE} from "../apps/web/lib/m05/task-context.ts";
+
+const P="44444444-4444-4444-8444-444444444444",E="55555555-5555-4555-8555-555555555555",N="66666666-6666-4666-8666-666666666666";
+const now=1_800_000_000_000;
+const src=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const catalog=JSON.parse(src("apps/web/lib/app-shell/catalog.json"));
+
+test("a fresh, well-formed hand-off is accepted and lower-cased",()=>{
+ assert.deepEqual(parseContext(JSON.stringify({patient:P.toUpperCase(),encounter:E,note:N,at:now-1000}),now),{patient:P,encounter:E,note:N});
+ assert.deepEqual(parseContext(JSON.stringify({patient:P,encounter:E,at:now}),now),{patient:P,encounter:E});
+});
+test("expired, future-dated, untimed or malformed hand-offs are refused",()=>{
+ assert.equal(parseContext(JSON.stringify({patient:P,encounter:E,at:now-TTL_MS-1}),now),null);
+ assert.equal(parseContext(JSON.stringify({patient:P,encounter:E,at:now+60000}),now),null);
+ assert.equal(parseContext(JSON.stringify({patient:P,encounter:E}),now),null);
+ for(const raw of [null,"","{","[]","null",JSON.stringify({patient:"x",encounter:E,at:now}),JSON.stringify({patient:P,encounter:"../"+E,at:now}),JSON.stringify({patient:P,at:now})])
+  assert.equal(parseContext(raw,now),null,String(raw));
+});
+test("an invalid note id is dropped, never forwarded",()=>{
+ assert.deepEqual(parseContext(JSON.stringify({patient:P,encounter:E,note:"not-a-uuid",at:now}),now),{patient:P,encounter:E});
+});
+test("the legacy M05-S01 start-note hand-off (no timestamp) is still honoured when freshness is not required",()=>{
+ assert.deepEqual(parseContext(JSON.stringify({patient:P,encounter:E}),now,false),{patient:P,encounter:E});
+});
+test("every M05 task link target is the catalog route of a real M05 screen, with no query or fragment",()=>{
+ const m05=catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M05");
+ assert.equal(m05.screens.length,5);
+ for(const s of m05.screens){assert.equal(M05_ROUTE(s.id),s.route);assert.ok(!/[?#]/.test(s.route));}
+});
+test("identifiers travel through sessionStorage, never in an href, and are consumed once",()=>{
+ const ctx=src("apps/web/lib/m05/task-context.ts"),links=src("apps/web/components/notes/M05TaskLinks.tsx");
+ assert.match(ctx,/sessionStorage\.removeItem\(M05_CONTEXT_KEY\)/);
+ assert.doesNotMatch(links,/href=\{[^}]*(patient|encounter|note)/);
+ assert.doesNotMatch(ctx,/localStorage|location\.|URLSearchParams/);
+});
+test("note screens and the diagnosis screen consume the hand-off and render next-task links only for a loaded record",()=>{
+ const notes=src("apps/web/components/notes/NoteWorkbench.tsx"),dx=src("apps/web/components/diagnoses/DiagnosisWorkbench.tsx");
+ for(const s of [notes,dx]){assert.match(s,/takeContext\(\)/);assert.match(s,/<M05TaskLinks /);}
+ assert.match(notes,/loadedFor\.note===note\.id/);
+ assert.match(dx,/state==="ready"/);
+});
+test("unsaved M05-S02 edits guard refresh/close and in-app task links",()=>{
+ const notes=src("apps/web/components/notes/NoteWorkbench.tsx"),links=src("apps/web/components/notes/M05TaskLinks.tsx");
+ assert.match(notes,/addEventListener\("beforeunload",guard\)/);
+ assert.match(notes,/removeEventListener\("beforeunload",guard\)/);
+ assert.match(links,/if\(dirty&&!window\.confirm\(leave\[lang\]\)\)\{e\.preventDefault\(\);return;\}/);
+});
+test("M05 canonical routes still resolve to the existing M05 renderers",()=>{
+ const page=src("apps/web/app/workforce/clinical/[screenId]/page.tsx");
+ assert.match(page,/const noteScreens=new Set\(\["M05-S02","M05-S04","M05-S05"\]\)/);
+ assert.match(page,/if\(screenId==="M05-S03"\)return <DiagnosisWorkbench\/>/);
+ assert.match(page,/"M05-S01"/);
+});

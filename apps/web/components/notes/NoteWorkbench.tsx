@@ -4,6 +4,8 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import "./note-workbench.css";
+import {takeContext} from "../../lib/m05/task-context";
+import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>};
@@ -11,6 +13,7 @@ type Diagnosis={diagnosisId:string;codeSystem:string;code:string;display:string;
 type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:Diagnosis[]};
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
 const SECTION_KEYS=["history","examination","assessment","plan"] as const;
+/** M05-S01 "Start clinical note" hand-off key; read and validated by lib/m05/task-context together with the M05 task context. */
 const START_NOTE_KEY="synqoria.m05.startNote";
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
@@ -43,20 +46,19 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0);
+ const [autoLoad,setAutoLoad]=useState(false),[loadedFor,setLoadedFor]=useState<{patient:string;encounter:string;note:string}|null>(null);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[reviewer,setReviewer]=useState(""),[reason,setReason]=useState("");
  const [amendId,setAmendId]=useState(""),[amendBody,setAmendBody]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
  const ids=uuid.test(patient)&&uuid.test(encounter);
  useEffect(()=>{
-  if(screen!=="M05-S02")return;
-  try{
-   const raw=sessionStorage.getItem(START_NOTE_KEY);
-   sessionStorage.removeItem(START_NOTE_KEY);
-   if(!raw)return;
-   const v=JSON.parse(raw);
-   if(uuid.test(v?.patient)&&uuid.test(v?.encounter)){setPatient(v.patient);setEncounter(v.encounter);}
-  }catch{/* no hand-off: the identifiers are entered by hand */}
+  // One-use M05 task hand-off (M05-S01 "Start clinical note" or an M05 next-task link); no identifier is ever read from the URL.
+  const v=takeContext();
+  try{sessionStorage.removeItem(START_NOTE_KEY);}catch{/* storage blocked */}
+  if(!v)return;/* no hand-off: the identifiers are entered by hand */
+  setPatient(v.patient);setEncounter(v.encounter);
+  if(v.note){setNoteId(v.note);setAutoLoad(true);}
  },[screen]);
  const loadDiagnoses=useCallback(async()=>{
   const request=++dxRequest.current;
@@ -80,7 +82,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    }
    const sj=await s.json(),nj=await n.json();
    if(sj.patientId!==patient||sj.encounterId!==encounter||nj.data?.id!==id||!Number.isSafeInteger(sj.data?.revision)){setPhase("unavailable");return;}
-   setLoadedRevision(sj.data.revision);setNote(nj.data);setTitle(nj.data.title);setBody(nj.data.body);setPhase("ready");
+   setLoadedRevision(sj.data.revision);setNote(nj.data);setTitle(nj.data.title);setBody(nj.data.body);setLoadedFor({patient,encounter,note:id});setPhase("ready");
    if(screen==="M05-S04")void loadDiagnoses();
   }catch{setPhase("unavailable");}
  },[base,ids,noteId,patient,encounter,screen,loadDiagnoses]);
@@ -120,6 +122,15 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   const inputs:Record<string,string>=operation==="note.set_section"?{noteId,section,text}:{noteId,section};
   if(await send(operation,inputs))setEdits(e=>{const next={...e};delete next[section];return next;});
  },[noteId,send]);
+ useEffect(()=>{if(autoLoad&&ids&&uuid.test(noteId)){setAutoLoad(false);void load(noteId);}},[autoLoad,ids,noteId,load]);
+ // Unsaved editor text: the browser asks before refresh, tab close or an external navigation; the M05 task links ask too.
+ const dirty=screen==="M05-S02"&&!!note&&note.status==="DRAFT"&&(Object.keys(edits).length>0||title!==note.title||body!==note.body);
+ useEffect(()=>{
+  if(!dirty)return;
+  const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=M05_LEAVE_PROMPT[lang];return M05_LEAVE_PROMPT[lang];};
+  window.addEventListener("beforeunload",guard);
+  return()=>window.removeEventListener("beforeunload",guard);
+ },[dirty,lang]);
  const nid={noteId};
  const busy=phase==="loading"||phase==="saving";
  const status=note?.status??"";
@@ -199,5 +210,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     {btn(x.error,()=>{void send("note.entered_in_error",{...nid,reason});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"))}
    </>}
   </section>}
+  <M05TaskLinks from={screen} lang={lang} dirty={dirty}
+   ctx={note&&loadedFor&&loadedFor.note===note.id&&loadedFor.patient===patient&&loadedFor.encounter===encounter&&phase!=="denied"&&phase!=="login"?loadedFor:null}
+   targets={["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"]}/>
  </main>;
 }

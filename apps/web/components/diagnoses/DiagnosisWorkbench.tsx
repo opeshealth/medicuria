@@ -4,6 +4,9 @@ import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import {bff,uuid,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import {useEffect} from "react";
+import {takeContext,type M05Context} from "../../lib/m05/task-context";
+import {M05TaskLinks} from "../notes/M05TaskLinks";
 type Locale="en"|"fr";
 type Row={diagnosisId:string;codeSystem:string;code:string;display:string;certainty:string;role:string;differentialOf:string|null;status:string;supersedes:string|null;errorReason:string|null;recordedBy:string;recordedAt:string};
 const SYSTEMS=["ICD-10","ICD-11","SNOMED-CT","LOCAL"] as const;
@@ -36,12 +39,16 @@ export function DiagnosisWorkbench(){
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
  const encounterOk=uuid.test(f.encounter);
+ // One-use M05 hand-off from a note screen; identifiers never come from the URL and the BFF re-authorizes the read.
+ const [handed,setHanded]=useState<M05Context|null>(null),[autoLoad,setAutoLoad]=useState(false);
+ useEffect(()=>{const v=takeContext();if(v){setHanded(v);setF(s=>({...s,patient:v.patient,encounter:v.encounter}));setAutoLoad(true);}},[]);
  const load=useCallback(async()=>{
   if(!uuid.test(f.encounter)){setNotice(t.invalid);return;}
   const r=await bff<{diagnoses:Row[]}>("diagnoses","GET","lineage/"+f.encounter.toLowerCase());
   if(r.ok){setRows(r.data.diagnoses);setSel(p=>r.data.diagnoses.find(x=>x.diagnosisId===p?.diagnosisId&&x.status==="ACTIVE")||null);setLoaded(true);setState("ready");setNotice("");}
   else{setRows([]);setNotice(r.error);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[f.encounter,t.invalid]);
+ useEffect(()=>{if(autoLoad&&uuid.test(f.encounter)){setAutoLoad(false);void load();}},[autoLoad,f.encounter,load]);
  const run=async(route:string,body:object)=>{
   if(busy)return;setBusy(true);setNotice("");
   try{
@@ -103,6 +110,8 @@ export function DiagnosisWorkbench(){
    <div className={styles.actions}><button type="button" disabled={busy||!loaded} onClick={record}>{t.record}</button>
     <button type="button" disabled={busy||!sel} onClick={correct}>{t.correct}</button>
     <button type="button" disabled={busy||!sel} onClick={markError}>{t.markError}</button></div></div>
+  <M05TaskLinks from="M05-S03" lang={lang} targets={["M05-S02","M05-S04","M05-S05"]}
+   ctx={state==="ready"&&uuid.test(f.patient)&&uuid.test(f.encounter)?{patient:f.patient.toLowerCase(),encounter:f.encounter.toLowerCase(),...(handed?.note&&handed.encounter===f.encounter.toLowerCase()?{note:handed.note}:{})}:null}/>
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;
 }
