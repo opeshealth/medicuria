@@ -12,18 +12,20 @@ type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boo
 const HrContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
 export function useHr(){return useContext(HrContext);}
 
-const NAV:{href:string;key:Key;id:string}[]=[
- {href:"/workforce/hr/directory",key:"nav.directory",id:"M24-S01"},
- {href:"/workforce/hr/employment",key:"nav.employment",id:"M24-S02"},
- {href:"/workforce/hr/roster",key:"nav.roster",id:"M24-S03"},
- {href:"/workforce/hr/attendance",key:"nav.attendance",id:"M24-S04"},
- {href:"/workforce/hr/preparation",key:"nav.preparation",id:"M24-S05"},
- {href:"/workforce/hr/approval",key:"nav.approval",id:"M24-S06"}
+// Canonical workstation routes only: the /workforce/hr/* paths are legacy redirects and would add a hop to history.
+const NAV:{href:string;key:Key;id:string;slug:string}[]=[
+ {href:"/workforce/clinical/M24-S01",key:"nav.directory",id:"M24-S01",slug:"directory"},
+ {href:"/workforce/clinical/M24-S02",key:"nav.employment",id:"M24-S02",slug:"employment"},
+ {href:"/workforce/clinical/M24-S03",key:"nav.roster",id:"M24-S03",slug:"roster"},
+ {href:"/workforce/clinical/M24-S04",key:"nav.attendance",id:"M24-S04",slug:"attendance"},
+ {href:"/workforce/clinical/M24-S05",key:"nav.preparation",id:"M24-S05",slug:"preparation"},
+ {href:"/workforce/clinical/M24-S06",key:"nav.approval",id:"M24-S06",slug:"approval"}
 ];
 export {NAV};
 
 export function HrFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
+ const current=NAV.find(n=>n.slug===active)??null;
  const [online,setOnline]=useState(true);
  useEffect(()=>{
   let stored:string|null=null;
@@ -46,7 +48,7 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow}>{t("app.subtitle")} · {NAV.find(n=>n.href.endsWith(active))?.id??""}</p>
+      <p className={styles.eyebrow}>{t("app.subtitle")}{current?<> · {current.id}</>:null}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -59,12 +61,12 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={n.href.endsWith(active)?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={current?.id===n.id?"page":undefined}>
        <span className={styles.mono}>{n.id}</span> {t(n.key)}</Link></li>)}
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}
-    <main id="content" tabIndex={-1}>{children}</main>
+    <main id="content" tabIndex={-1} data-real-screen-id={current?.id}>{children}</main>
    </div>
   </div>
  </HrContext.Provider>;
