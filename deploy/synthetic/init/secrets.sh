@@ -162,6 +162,29 @@ CLAIMR="m20:read,m20:payer_activate,m20:auth_record,m20:adjudicate,m20:adjudicat
 SPECP="m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:link,m17:cancel,m17:close"
 SPECC="m17:read,m17:configure,m17:approve_config"
 OFFLINEOP=$(uuid); DEVICEVERIFIER=$(uuid); PORTALPATIENT=$(uuid)
+# Navigation-lane personas (PRs #433-#453): one role each, every maker separate from its checker, no persona holds a whole module.
+# The login-page demo personas (storekeeper, facilities, mortuary, hrmanager, dietitian) are unchanged; the workflow makers and checkers below are separate people.
+STORESCLERK=$(uuid); ASSETOFFICER=$(uuid); MORTINTAKE=$(uuid); HROFFICER=$(uuid); DIETPLANNER=$(uuid)
+PROCAPPROVER=$(uuid); PROCBUYER=$(uuid); STORESAPPROVER=$(uuid); ASSETAPPROVER=$(uuid); DISPATCHER=$(uuid)
+MORTREVIEW=$(uuid); MORTAUTH=$(uuid); MORTHANDOVER=$(uuid); MORTCUSTODY=$(uuid)
+HRAPPROVER=$(uuid); DIETCHECKER=$(uuid); KITCHEN=$(uuid)
+PROCAP="m21:read,m21:approve,m21:match"
+PROCBUY="m21:read,m21:order,m21:receive"
+STOREP="m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return"
+STOREA="m22:read,m22:approve,m22:release,m22:adjust"
+ASSETP="m23:read,m23:create,m23:maintenance,m23:return"
+ASSETA="m23:read,m23:commission,m23:activate,m23:retire"
+DISPP="m25:read,m25:create,m25:assign"
+MORTI="m27:read,m27:intake,m27:identify,m27:store,m27:transfer"
+MORTR="m27:read,m27:review"
+MORTA="m27:read,m27:authorize"
+MORTH="m27:read,m27:handover"
+MORTC="m27:read,m27:custody_receive"
+HRM="m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request"
+HRA="m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide"
+DIETP="m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read"
+DIETC="m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read"
+KITCH="m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray"
 PHARM=synqoria-synthetic-pharmacy
 CLIN=synqoria-synthetic-clinical
 PRIV=synqoria-synthetic-privacy
@@ -175,7 +198,7 @@ admissionapprover|SYNTHETIC admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|
 directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
 directivechecker|SYNTHETIC M32 directive checker|$DIRCHECKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_verify
 directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
-scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings
+scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer
 procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m21:read,m21:create,m21:submit
 allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=
 allergychecker|SYNTHETIC M07 reconciliation checker|$ALLERGYCHK|$TENANT|$FACILITY|$CELL|$CLIN=
@@ -228,6 +251,23 @@ patient|SYNTHETIC patient|$PORTALACCT|$TENANT|$FACILITY|$CELL|synqoria-synthetic
 offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
 deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read
 portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=
+procurementapprover|SYNTHETIC M21 purchase approver|$PROCAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:approve,m21:match
+procurementbuyer|SYNTHETIC M21 buyer and goods receiver|$PROCBUYER|$TENANT|$FACILITY|$CELL|$OPS=m21:read,m21:order,m21:receive
+storesclerk|SYNTHETIC M22 stores clerk|$STORESCLERK|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return
+storesapprover|SYNTHETIC M22 stores approver|$STORESAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m22:read,m22:approve,m22:release,m22:adjust
+assetofficer|SYNTHETIC M23 asset officer|$ASSETOFFICER|$TENANT|$FACILITY|$CELL|$OPS=m23:read,m23:create,m23:maintenance,m23:return
+assetapprover|SYNTHETIC M23 commissioning and retirement approver|$ASSETAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=m23:read,m23:commission,m23:activate,m23:retire
+dispatcher|SYNTHETIC M25 transport dispatcher|$DISPATCHER|$TENANT|$FACILITY|$CELL|$OPS=m25:read,m25:create,m25:assign
+mortuaryintake|SYNTHETIC M27 mortuary intake officer|$MORTINTAKE|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:intake,m27:identify,m27:store,m27:transfer
+mortuaryreviewer|SYNTHETIC M27 release reviewer|$MORTREVIEW|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:review
+mortuaryauthorizer|SYNTHETIC M27 release authorizer|$MORTAUTH|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:authorize
+mortuaryhandover|SYNTHETIC M27 handover officer|$MORTHANDOVER|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:handover
+mortuarycustody|SYNTHETIC M27 custody receiver and witness|$MORTCUSTODY|$TENANT|$FACILITY|$CELL|$OPS=m27:read,m27:custody_receive
+hrofficer|SYNTHETIC M24 HR officer|$HROFFICER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:staff_manage,m24:contract_manage,m24:roster_read,m24:roster_manage,m24:leave_read,m24:leave_request
+hrapprover|SYNTHETIC M24 HR approver|$HRAPPROVER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-hr=m24:staff_read,m24:staff_approve,m24:contract_approve,m24:roster_read,m24:roster_review,m24:leave_read,m24:leave_decide
+dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_prescribe,m26:order_amend,m26:order_cancel,m26:plan_manage,m26:subst_propose,nutrition.patient.read
+dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read
+kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray
 PERS
 # Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
@@ -238,7 +278,7 @@ cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE
 grant.3.tenant=$TENANT
 grant.3.facility=$FACILITY
-grant.3.capabilities=triage:emergency-intake,triage:intake,patient:register,patient:identity-review,patient:read,patient:view,facility:view
+grant.3.capabilities=triage:emergency-intake,triage:intake,triage:read,triage:queue,triage:assess,triage:prioritize,triage:sign,triage:handover,triage:receive,patient:register,patient:identity-review,patient:read,patient:view,facility:view
 grant.3.patients=
 grant.3.facilityActive=true
 grant.3.shiftActive=true
@@ -246,7 +286,7 @@ grant.3.revoked=false
 grant.4.actor=$CLINICIAN
 grant.4.tenant=$TENANT
 grant.4.facility=$FACILITY
-grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.write,note.read,note.write,observation.read,observation.write
+grant.4.capabilities=patient:read,patient:view,facility:view,encounter.read,encounter.write,note.read,note.write,observation.read,observation.write,diagnosis:read,diagnosis:record,diagnosis:correct
 grant.4.patients=$PATIENT
 grant.4.facilityActive=true
 grant.4.shiftActive=true
@@ -334,6 +374,7 @@ printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
 printf 'BILLING=%s\nSTOREKEEPER=%s\nFACILITIES=%s\nDRIVER=%s\nMORTUARY=%s\nPORTALACCT=%s\n' "$BILLING" "$STOREKEEPER" "$FACILITIES" "$DRIVER" "$MORTUARY" "$PORTALACCT" >> "$OUT/seed/ids.env"
+printf 'LABVERIFIER=%s\nSTORESCLERK=%s\nASSETOFFICER=%s\n' "$LABVERIFIER" "$STORESCLERK" "$ASSETOFFICER" >> "$OUT/seed/ids.env"
 # actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
 cat > "$OUT/seed/ops_grants.txt" <<EOG
 $EVREQ|$EVR
@@ -347,6 +388,18 @@ $BILLAPPROVER|$BILLA
 $DEVTECH|$DEVP
 $DEVAPPROVER|$DEVA
 $BILLINGSVC|m19:read,m19:payer
+$STORESCLERK|$STOREP
+$ASSETOFFICER|$ASSETP
+$MORTINTAKE|$MORTI
+$PROCAPPROVER|$PROCAP
+$PROCBUYER|$PROCBUY
+$STORESAPPROVER|$STOREA
+$ASSETAPPROVER|$ASSETA
+$DISPATCHER|$DISPP
+$MORTREVIEW|$MORTR
+$MORTAUTH|$MORTA
+$MORTHANDOVER|$MORTH
+$MORTCUSTODY|$MORTC
 EOG
 printf '%s' "$ADMIN" > "$OUT/seed/postgres_password"
 
