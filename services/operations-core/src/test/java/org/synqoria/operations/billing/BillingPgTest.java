@@ -48,6 +48,8 @@ final class BillingPgTest {
    Result n=nextCharge;
    return n.outcome()==Outcome.CONFIRMED&&n.confirmedAmountMinor()==null?new Result(Outcome.CONFIRMED,n.gatewayRef(),r.amountMinor(),null):n;
   }
+  volatile java.time.Duration finalAfter=null;
+  @Override public java.time.Duration notFoundFinalAfter(){return finalAfter;}
   @Override public Result lookup(String k){lookups.incrementAndGet();return nextLookup;}
  }
 
@@ -303,6 +305,12 @@ final class BillingPgTest {
   assertEquals("INITIATED",replay.get("status"));assertEquals(charges,f.gw.charges.get(),"retry must not call the provider again");
   code("amount_exceeds_balance",()->f.pay(f.cashierA,inv,"CARDX",1,"G-C2","externalRef","s"));
   f.gw.nextLookup=new PaymentGateway.Result(PaymentGateway.Outcome.NOT_FOUND,null,null,null);
+  // NOT_FOUND under provider lag frees nothing: without a declared window the amount stays reserved
+  assertEquals("UNKNOWN_PENDING_LOOKUP",f.cashier.lookup(f.c(f.cashierA),f.id(replay,"paymentId")).get("status"));
+  code("amount_exceeds_balance",()->f.pay(f.cashierA,inv,"CARDX",1,"G-C3","externalRef","s"));
+  f.gw.finalAfter=java.time.Duration.ofHours(1);    // still inside the provider's window
+  assertEquals("UNKNOWN_PENDING_LOOKUP",f.cashier.lookup(f.c(f.cashierA),f.id(replay,"paymentId")).get("status"));
+  f.gw.finalAfter=java.time.Duration.ZERO;          // window elapsed: NOT_FOUND is now authoritative
   assertEquals("FAILED",f.cashier.lookup(f.c(f.cashierA),f.id(replay,"paymentId")).get("status"));
   // balance is free again; a fresh business key charges normally
   f.gw.nextCharge=new PaymentGateway.Result(PaymentGateway.Outcome.CONFIRMED,"gw-ok",null,null);
@@ -492,6 +500,13 @@ final class BillingPgTest {
   assertEquals("workforce_grant_not_current",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read"),2L))).getMessage());
   assertEquals("workforce_grant_not_current",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","m19:issue"),3L))).getMessage());
   assertEquals("grant_denied",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m21:read"),3L))).getMessage());
+  ad.update("UPDATE synqoria_operations.workforce_grants SET permissions=ARRAY['m19:read','m21:read'] WHERE cell_id=? AND actor_id=?",cell,user);
+  assertEquals(Set.of("m19:read"),adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","m21:read"),3L)).permissions(),"M19 keeps only its own grants");
+  org.synqoria.operations.WorkforceAdmission ops=new org.synqoria.operations.WorkforceAdmission(new JdbcTemplate(shared),new DataSourceTransactionManager(shared));
+  assertEquals(Set.of("m21:read"),ops.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","m21:read"),3L)).permissions(),"operations keeps only its own grants");
+  assertEquals("grant_denied",assertThrows(WorkflowViolation.class,()->ops.requireAuthoritativeGrant(jwt.apply(List.of("m19:read"),3L))).getMessage(),"nothing this path owns");
+  assertEquals("grant_denied",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","ADMIN"),3L))).getMessage(),"malformed grant still rejects");
+  ad.update("UPDATE synqoria_operations.workforce_grants SET permissions=ARRAY['m19:read','m19:cashier'] WHERE cell_id=? AND actor_id=?",cell,user);
   ad.update("UPDATE synqoria_operations.workforce_grants SET active=false WHERE cell_id=? AND actor_id=?",cell,user);
   assertEquals("workforce_grant_not_current",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read"),3L))).getMessage());
  }

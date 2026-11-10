@@ -22,9 +22,21 @@ import shellCatalog from "../../../../lib/app-shell/catalog.json";
 import {NotificationWorkbench,type Screen as NotificationScreen} from "../../../../components/notifications/NotificationWorkbench";
 import {SchedulingWorkbench,type Screen as SchedulingScreen} from "../../../../components/scheduling/SchedulingWorkbench";
 import {ReferralWorkbench,type Screen as ReferralScreen} from "../../../../components/referrals/ReferralWorkbench";
+import {PatientPortalGate} from "../../../../components/m18/PatientPortalGate";
+import type {Screen as PatientScreen} from "../../../../components/m18/PatientPortal";
+import {GovernedConfigPanel} from "../../../../components/clinical/GovernedConfigPanel";
 import {ProxyAccessWorkbench} from "../../../../components/m18/ProxyAccessWorkbench";
 import {M14Workbench} from "../../../../components/m14/M14Workbench";
+import {SpecialtyPackageScreen} from "../../../../components/specialty/SpecialtyPackageScreen";
+import {packageScreen} from "../../../../lib/specialty/package-screens";
 import type {ScreenId as M14ScreenId} from "../../../../lib/m14/m14";
+import {InsuranceWorkbench,type Screen as InsuranceScreen} from "../../../../components/insurance/InsuranceWorkbench";
+import {BloodBankWorkbench} from "../../../../components/m15/BloodBankWorkbench";
+import type {Screen as BloodBankScreen} from "../../../../lib/m15/screens";
+import {SpecialtyWorkbench,type Screen as SpecialtyScreen} from "../../../../components/specialty/SpecialtyWorkbench";
+import {BillingWorkbench,type Tab as BillingTab} from "../../../../components/m19/BillingWorkbench";
+import {M36Workbench} from "../../../../components/m36/M36Workbench";
+import type {Screen as DeviceScreen} from "../../../../lib/m36/screens";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
@@ -85,6 +97,7 @@ export const dynamic="force-dynamic";
 const allScreens=canonical.screen_register as CanonicalRouteSpec[];
 const operational=new Set(implementation.rows.map(x=>x.id));
 const ops001=new Set(["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09","M01-S02"]);
+const specialtyScreens=new Set(["M17-S01","M17-S02","M17-S03","M17-S04"]);
 const registryScreens=new Set(["M01-S02","M01-S04","M01-S05","M01-S06"]);
 const bedScreens=new Set(["M04-S04","M04-S05"]);
 const noteScreens=new Set(["M05-S02","M05-S04","M05-S05"]);
@@ -119,8 +132,19 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(screen.module==="M16")return <ReferralWorkbench screen={screenId as ReferralScreen}/>;
  // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
  if(screenId==="M18-S07")return <ProxyAccessWorkbench/>;
+ // M18 patient screens: the patient session decides access; a staff session gets the same refusal as /portal/patient.
+ if(screen.module==="M18")return <PatientPortalGate locale="en" initial={screenId.slice(4) as PatientScreen}/>;
  // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
  if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;
+ // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.
+ if(screen.module==="M15")return <BloodBankWorkbench screen={screenId as BloodBankScreen}/>;
+ if(specialtyScreens.has(screenId))return <SpecialtyWorkbench screen={screenId as SpecialtyScreen}/>;
+ if(screen.module==="M19")return <BillingWorkbench initial={screenId.slice(4) as BillingTab}/>;
+ if(screen.module==="M20")return <InsuranceWorkbench screen={screenId as InsuranceScreen}/>;
+ if(screen.module==="M36")return <M36Workbench screen={screenId as DeviceScreen}/>;
+ // M17 package screens (Issue #71 review pending): the M17 gate stays in the BFF and the service; no protocol content is built in.
+ const specialtyPackage=packageScreen(screenId);
+ if(specialtyPackage)return <SpecialtyPackageScreen screen={specialtyPackage}/>;
  // M01 identity lifecycle and M04 bed authority: live, authenticated BFF screens (no scope from the browser).
  if(registryScreens.has(screenId))return <RegistryWorkbench screen={screenId as RegistryScreen}/>;
  if(bedScreens.has(screenId))return <BedBoard screen={screenId as BedScreen}/>;
@@ -134,11 +158,11 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
  if(screen.module==="M10")return <NursingWorkbench screen={screenId as NursingScreen}/>;
  // M07 allergies: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
- if(screen.module==="M07")return <AllergyWorkbench screen={screenId as AllergyScreen}/>;
+ if(screen.module==="M07")return screenId==="M07-S05"?<><AllergyWorkbench screen="M07-S05"/><GovernedConfigPanel mode="safety"/></>:<AllergyWorkbench screen={screenId as AllergyScreen}/>;
  // M08 medication: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
  if(screen.module==="M08")return <MedicationWorkbench screen={screenId as MedicationScreen}/>;
  // M09 medication administration: GATED BUILD (Issue #71) - the BFF answers 503 module_not_authorized until explicitly enabled and authorized.
- if(screen.module==="M09")return <DoseAdministrationWorkbench screen={screenId as DoseAdministrationScreen}/>;
+ if(screen.module==="M09")return screenId==="M09-S05"?<><DoseAdministrationWorkbench screen="M09-S05"/><GovernedConfigPanel mode="policy"/></>:<DoseAdministrationWorkbench screen={screenId as DoseAdministrationScreen}/>;
  if(screenId==="M03-S02")return <EmergencyIntakeWorkbench/>;
  if(screenId==="M06-S01")return <ObservationCapture/>;
  if(noteScreens.has(screenId))return <NoteWorkbench screen={screenId as NoteScreen}/>;

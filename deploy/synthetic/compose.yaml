@@ -233,6 +233,9 @@ services:
       SYNQORIA_OPS_DB_USERNAME: synqoria_operations_runtime
       SYNQORIA_OPS_OIDC_ISSUER: *issuer
       SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+      # Dedicated least-privilege login (db/runtime-authority/R001); password arrives in service.env.
+      SYNQORIA_OPS_EVIDENCE_ISSUER_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
+      SYNQORIA_OPS_EVIDENCE_ISSUER_USERNAME: synqoria_operations_evidence_issuer
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: operations-core } }
 
@@ -253,6 +256,37 @@ services:
       SYNQORIA_M13_AUTHORIZATION_REF: ${SYNQORIA_M13_AUTHORIZATION_REF:-}
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: pharmacy-core } }
+
+  # M17 and M20 are gated modules (Issue #71): started only with these profiles; each route answers 503 module_not_authorized unless the flag and written reference are set.
+  specialty-core:
+    <<: *spring
+    profiles: [m17-specialty]
+    build: { context: ../../services/specialty-core }
+    image: synqoria-synthetic/specialty-core
+    environment:
+      SYNQORIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
+      SYNQORIA_SPECIALTY_DB_USERNAME: synqoria_specialty_runtime
+      SYNQORIA_SPECIALTY_OIDC_ISSUER: *issuer
+      SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
+      SYNQORIA_M17_ENABLED: ${SYNQORIA_M17_ENABLED:-}
+      SYNQORIA_M17_AUTHORIZATION_REF: ${SYNQORIA_M17_AUTHORIZATION_REF:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: specialty-core } }
+
+  insurance-core:
+    <<: *spring
+    profiles: [m20-insurance]
+    build: { context: ../../services/insurance-core }
+    image: synqoria-synthetic/insurance-core
+    environment:
+      SYNQORIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
+      SYNQORIA_INSURANCE_DB_USERNAME: synqoria_insurance_runtime
+      SYNQORIA_INSURANCE_OIDC_ISSUER: *issuer
+      SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
+      SYNQORIA_M20_ENABLED: ${SYNQORIA_M20_ENABLED:-}
+      SYNQORIA_M20_AUTHORIZATION_REF: ${SYNQORIA_M20_AUTHORIZATION_REF:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: insurance-core } }
 
   portal-core:
     <<: *spring

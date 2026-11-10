@@ -49,7 +49,7 @@ keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
@@ -78,6 +78,7 @@ audit-core|AUDIT|audit_synthetic_test|synqoria_audit_runtime
 cell-lifecycle-core|FLEET|fleet_synthetic_test|synqoria_fleet_runtime
 clinical-content-core|CONTENT|content_synthetic_test|synqoria_content_runtime
 hr-payroll-core|HR|hr_synthetic_test|synqoria_hr_runtime
+insurance-core|INSURANCE|insurance_synthetic_test|synqoria_insurance_runtime
 integration-management-core|INTEGRATION_MANAGEMENT|integration_synthetic_test|synqoria_integration_runtime
 nutrition-core|NUTRITION|nutrition_synthetic_test|synqoria_nutrition_runtime
 offline-sync-core|OFFLINE|offline_synthetic_test|synqoria_offline_runtime
@@ -88,6 +89,7 @@ privacy-core|PRIVACY|privacy_synthetic_test|synqoria_privacy_runtime
 referrals-core|REFERRAL|referrals_synthetic_test|synqoria_referral_runtime
 reliability-core|RELIABILITY|reliability_synthetic_test|synqoria_reliability_runtime
 scheduling-core|SCHEDULING|scheduling_synthetic_test|synqoria_schedule_runtime
+specialty-core|SPECIALTY|specialty_synthetic_test|synqoria_specialty_runtime
 EOF
 
 # clinical-core: the PR #346 synthetic composition root. Synthetic roster, identifiers random per stack.
@@ -128,7 +130,11 @@ printf '%s' "$WEB_CLIENT_SECRET" > "$OUT/issuer/client_secret"
 printf "export SYNQORIA_OPS_OIDC_CLIENT_SECRET='%s'\n" "$WEB_CLIENT_SECRET" > "$OUT/web/service.env"
 printf 'synqoria-synthetic-clinical' > "$OUT/issuer/clinical_audience"
 M32_CLIENT_SECRET=$(hex)
-printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY" > "$OUT/issuer/service_client"
+printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY" > "$OUT/issuer/service_client"
+# M20 reads and settles against the M19 ledger as a service principal; its m19 grants are the workforce_grants row seed.sh writes.
+BILLINGSVC=$(uuid); BILLING_CLIENT_SECRET=$(hex)
+printf 'synqoria-synthetic-m20-ledger|%s|synqoria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_client"
+printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
 SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uuid); WARDMGR=$(uuid); ADMITAPPROVER=$(uuid); DIRMAKER=$(uuid); DIRCHECKER=$(uuid); DIRACTIVATOR=$(uuid)
@@ -136,6 +142,24 @@ SCHEDULER=$(uuid); WARD=$(uuid); STORES=$(uuid); TRIAGE=$(uuid); CLINICIAN=$(uui
 ALLERGYREC=$(uuid); ALLERGYCHK=$(uuid); PRESCRIBER=$(uuid); MEDAUTH=$(uuid); MEDCFGMAKER=$(uuid); MEDCFGCHECK=$(uuid); MARNURSE=$(uuid); MARWITNESS=$(uuid)
 NURSEPLAN=$(uuid); NURSECHECK=$(uuid); LABORDER=$(uuid); LABTECH=$(uuid); LABVERIFIER=$(uuid); LABCFGMAKER=$(uuid); LABCFGCHECK=$(uuid)
 IMGORDER=$(uuid); IMGTECH=$(uuid); IMGREPORT=$(uuid); IMGVERIFY=$(uuid); IMGCFGMAKER=$(uuid); IMGCFGCHECK=$(uuid); PHARMTECH=$(uuid); PHARMACIST=$(uuid); PHARMCHECK=$(uuid)
+# Operations personas: one role each, makers and checkers are different people. M20/M17 use their own service audiences.
+EVREQ=$(uuid); EVISSUE=$(uuid); SURGEON=$(uuid); SURGCFG=$(uuid); BBTECH=$(uuid); BBREVIEW=$(uuid); CASHIER=$(uuid); BILLAPPROVER=$(uuid); DEVTECH=$(uuid); DEVAPPROVER=$(uuid); CLAIMS=$(uuid); CLAIMCHECK=$(uuid); SPECCLIN=$(uuid); SPECCFG=$(uuid)
+OPS=synqoria-synthetic-operations
+EVR="m21:read,m21:evidence_request,m22:read,m22:evidence_request,m23:read,m23:evidence_request,m25:read,m25:evidence_request,m29:read,m29:evidence_request,m31:read,m31:evidence_request"
+EVI="m21:read,m21:evidence_issue,m22:read,m22:evidence_issue,m23:read,m23:evidence_issue,m25:read,m25:evidence_issue,m29:read,m29:evidence_issue,m31:read,m31:evidence_issue"
+SURGP="m14:read,m14:book,m14:schedule,m14:checklist,m14:readiness,m14:intraop,m14:anaesthesia,m14:recovery,m14:perform,m14:handover,m14:cancel"
+SURGCP="m14:read,m14:configure,m14:configure_approve,m14:emergency_approve,m14:emergency_record"
+BBP="m15:read,m15:intake,m15:reserve,m15:issue,m15:return,m15:discard,m15:bedside_verify,m15:administer,m15:monitor,m15:custody_receive"
+BBR="m15:read,m15:screen_review,m15:return_review,m15:reaction_review,m15:audit"
+BILLP="m19:read,m19:capture,m19:invoice,m19:issue,m19:post,m19:cashier,m19:print,m19:dispute,m19:refund_request,m19:reverse_charge,m19:config"
+BILLA="m19:read,m19:config_approve,m19:discount_approve,m19:refund_approve,m19:dispute_resolve,m19:shift_approve,m19:cancel_invoice,m19:relay_admin"
+DEVP="m36:read,m36:enrol,m36:associate,m36:ingest,m36:review,m36:gateway,m36:lifecycle,m36:map_propose,m36:model_propose,m36:policy_propose"
+DEVA="m36:read,m36:activate,m36:verify,m36:map_decide,m36:model_decide,m36:policy_decide,m36:audit"
+CLAIMP="m20:read,m20:coverage,m20:eligibility,m20:auth_request,m20:claim_prepare,m20:claim_validate,m20:claim_submit,m20:appeal,m20:cancel,m20:configure"
+CLAIMR="m20:read,m20:payer_activate,m20:auth_record,m20:adjudicate,m20:adjudicate_confirm,m20:appeal_record,m20:settle"
+SPECP="m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:link,m17:cancel,m17:close"
+SPECC="m17:read,m17:configure,m17:approve_config"
+OFFLINEOP=$(uuid); DEVICEVERIFIER=$(uuid); PORTALPATIENT=$(uuid)
 PHARM=synqoria-synthetic-pharmacy
 CLIN=synqoria-synthetic-clinical
 PRIV=synqoria-synthetic-privacy
@@ -177,8 +201,30 @@ imagingconfigmaker|SYNTHETIC M12 configuration maker|$IMGCFGMAKER|$TENANT|$FACIL
 imagingconfigchecker|SYNTHETIC M12 configuration checker|$IMGCFGCHECK|$TENANT|$FACILITY|$CELL|$CLIN=
 pharmtech|SYNTHETIC M13 pharmacy technician|$PHARMTECH|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.reserve,pharmacy.stock.propose,pharmacy.config.propose
 pharmacist|SYNTHETIC M13 pharmacist|$PHARMACIST|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.dispense,pharmacy.exception.resolve,medication:release:request,medication:release:consume,medication:release:read,medication:release:confirm
+evidencerequester|SYNTHETIC evidence requester|$EVREQ|$TENANT|$FACILITY|$CELL|$OPS=$EVR
+evidenceissuer|SYNTHETIC evidence issuer|$EVISSUE|$TENANT|$FACILITY|$CELL|$OPS=$EVI
+surgeon|SYNTHETIC M14 theatre clinician|$SURGEON|$TENANT|$FACILITY|$CELL|$OPS=$SURGP
+surgeryconfig|SYNTHETIC M14 configuration approver|$SURGCFG|$TENANT|$FACILITY|$CELL|$OPS=$SURGCP
+bloodbanktech|SYNTHETIC M15 blood bank technician|$BBTECH|$TENANT|$FACILITY|$CELL|$OPS=$BBP
+bloodbankreview|SYNTHETIC M15 blood bank reviewer|$BBREVIEW|$TENANT|$FACILITY|$CELL|$OPS=$BBR
+cashier|SYNTHETIC M19 billing officer|$CASHIER|$TENANT|$FACILITY|$CELL|$OPS=$BILLP
+billingapprover|SYNTHETIC M19 billing approver|$BILLAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$BILLA
+devicetech|SYNTHETIC M36 device technician|$DEVTECH|$TENANT|$FACILITY|$CELL|$OPS=$DEVP
+deviceapprover|SYNTHETIC M36 device approver|$DEVAPPROVER|$TENANT|$FACILITY|$CELL|$OPS=$DEVA
+claimsofficer|SYNTHETIC M20 claims officer|$CLAIMS|$TENANT|$FACILITY|$CELL|synqoria-synthetic-insurance=$CLAIMP
+claimsreviewer|SYNTHETIC M20 adjudication reviewer|$CLAIMCHECK|$TENANT|$FACILITY|$CELL|synqoria-synthetic-insurance=$CLAIMR
+specialtyclinician|SYNTHETIC M17 specialty clinician|$SPECCLIN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECP
+specialtyconfig|SYNTHETIC M17 configuration approver|$SPECCFG|$TENANT|$FACILITY|$CELL|synqoria-synthetic-specialty=$SPECC
 pharmacychecker|SYNTHETIC M13 stock and configuration checker|$PHARMCHECK|$TENANT|$FACILITY|$CELL|$PHARM=pharmacy.read,pharmacy.stock.approve,pharmacy.config.review,pharmacy.substitution.approve
+offlineoperator|SYNTHETIC M38 mobile device operator|$OFFLINEOP|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read,m38:sync_submit
+deviceverifier|SYNTHETIC M38 independent device verifier|$DEVICEVERIFIER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:device_manage,m38:sync_read
+portalpatient|SYNTHETIC patient (mobile portal)|$PORTALPATIENT|$TENANT|$FACILITY|$CELL|synqoria-synthetic-portal=
 PERS
+# Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
+cat > "$OUT/issuer/mobile_clients" <<MOBILE
+synqoria-synthetic-staff-mobile|org.synqoria.staff://oauth/callback|synqoria-synthetic-offline
+synqoria-synthetic-patient-mobile|org.synqoria.patient://oauth/callback|synqoria-synthetic-portal,synqoria-synthetic-offline
+MOBILE
 cat >> "$OUT/clinical-core/roster.txt" <<EOF2
 grant.3.actor=$TRIAGE
 grant.3.tenant=$TENANT
@@ -237,8 +283,8 @@ $ALLERGYREC|P|allergy:read,allergy:record,allergy:assess,allergy:correct,allergy
 $ALLERGYCHK|P|allergy:read,allergy:reconcile:check
 $PRESCRIBER|P|medication:read,medication:prescribe,medication:assess,medication:reconcile,medication:lifecycle
 $MEDAUTH|P|medication:read,medication:authorize,medication:override,medication:order:check,medication:reconcile:check,medication:dose:issue
-$MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propose
-$MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve
+$MEDCFGMAKER||medication:read,medication:config:propose,medication:policy:propose,safety:config:propose
+$MEDCFGCHECK||medication:read,medication:config:approve,medication:policy:approve,safety:config:approve
 $MARNURSE|P|medication:read,medication:check,medication:administer,medication:correct,medication:dose:outcome
 $MARWITNESS|P|medication:read,medication:witness
 $NURSEPLAN|P|nursing_plan:read,nursing_plan:write,nursing_plan:publish,nursing_task:read,nursing_task:create,nursing_task:assign,nursing_task:perform,nursing_handover:read,nursing_handover:submit,nursing_policy:read,nursing_policy:propose
@@ -259,9 +305,13 @@ EOF3
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 
 # Non-privileged helper roles the migrations grant to. They get a random password nobody receives.
-for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher synqoria_operations_evidence_issuer; do
+for role in synqoria_lookup_indexer synqoria_outbox_dispatcher synqoria_nutrition_dispatcher synqoria_schedule_dispatcher; do
   printf '%s %s\n' "$role" "$(hex)"
 done > "$OUT/db/helper_roles"
+# The evidence issuer signs in with its own credential, so only operations-core can use it.
+ISSUER_PW=$(hex)
+printf 'synqoria_operations_evidence_issuer %s\n' "$ISSUER_PW" >> "$OUT/db/helper_roles"
+printf "export SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD='%s'\n" "$ISSUER_PW" >> "$OUT/operations-core/service.env"
 
 cat > "$OUT/seed/ids.env" <<EOF
 CELL=$CELL
@@ -274,6 +324,20 @@ EOF
 printf 'TENANT=%s
 ' "$TENANT" >> "$OUT/seed/ids.env"
 printf 'SCHEDULER=%s\nSTORES=%s\nWARD=%s\nPATIENT=%s\n' "$SCHEDULER" "$STORES" "$WARD" "$PATIENT" >> "$OUT/seed/ids.env"
+# actor|permissions: workforce_grants the seed writes. BFF and M20 tokens are a subset of these.
+cat > "$OUT/seed/ops_grants.txt" <<EOG
+$EVREQ|$EVR
+$EVISSUE|$EVI
+$SURGEON|$SURGP
+$SURGCFG|$SURGCP
+$BBTECH|$BBP
+$BBREVIEW|$BBR
+$CASHIER|$BILLP
+$BILLAPPROVER|$BILLA
+$DEVTECH|$DEVP
+$DEVAPPROVER|$DEVA
+$BILLINGSVC|m19:read,m19:payer
+EOG
 printf '%s' "$ADMIN" > "$OUT/seed/postgres_password"
 
 cat > "$OUT/probe/ids.env" <<EOF

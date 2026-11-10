@@ -13,6 +13,11 @@ $PSQL -v approver="$APPROVER" -v actor="$ACTOR" -v perms="m27:read,m27:review" -
 $PSQL -v decedent="$DECEDENT" -v issuer="$ISSUER_ACTOR" -v death=DEATH-SYN-1 -v intake=INCOMING-SYN-1 \
   -v authorization=INTAKE-AUTH-SYN-1 -v seal=SEAL-SYN-1 -f "$S/m27_synthetic_incoming_proofs.sql"
 $PSQL -v approver="$APPROVER" -v actor="$STORES" -v perms="m21:read,m21:create,m21:submit" -f "$S/m27_synthetic_roster.sql"
+# Evidence, surgery, blood bank, billing, device and M20 ledger-principal grants: one synthetic roster row per actor.
+while IFS='|' read -r who perms; do
+  [ -n "$who" ] || continue
+  $PSQL -v approver="$APPROVER" -v actor="$who" -v perms="$perms" -f "$S/m27_synthetic_roster.sql"
+done < /run/synqoria/ops_grants.txt
 # Clinical reference data the registry and bed board need; there is no admin API for facilities or wards. Synthetic codes only.
 CL="psql -d clinical_synthetic_test -v ON_ERROR_STOP=1 -q"
 $CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')"

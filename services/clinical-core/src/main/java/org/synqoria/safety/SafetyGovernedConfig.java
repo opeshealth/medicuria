@@ -110,6 +110,12 @@ public final class SafetyGovernedConfig {
    r->new Config(r.getString(1),r.getInt(2),r.getString(3),SafetyJson.parseObject(r.getString(4))),tenant,kind,version);
  }
 
+ /** A DRAFT awaiting its checker: payload, evidence and the maker, so the checker sees what is being approved. */
+ public static Optional<java.util.Map<String,Object>> draft(Connection c,UUID tenant,String kind,int version) throws SQLException {
+  return SafetySql.one(c,"SELECT config_kind,config_version,status,payload::text,evidence_ref,proposed_by FROM safety_governed_config WHERE tenant_id=? AND config_kind=? AND config_version=? AND status='DRAFT'",
+   r->{var o=new java.util.LinkedHashMap<String,Object>();o.put("kind",r.getString(1));o.put("version",(long)r.getInt(2));o.put("status",r.getString(3));o.put("payload",SafetyJson.parseObject(r.getString(4)));o.put("evidenceRef",r.getString(5));o.put("proposedBy",r.getObject(6,UUID.class).toString());return o;},tenant,kind,version);
+ }
+
  private interface Work<T>{T run(Connection c) throws SQLException;}
  private static <T> T tx(Connection c,Work<T> w){
   try{return w.run(c);}catch(SQLException e){throw new SafetyRefused(SafetySql.map(e));}

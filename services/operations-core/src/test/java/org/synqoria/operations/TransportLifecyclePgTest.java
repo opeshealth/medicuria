@@ -155,4 +155,12 @@ final class TransportLifecyclePgTest {
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.transport_assignments WHERE vehicle_ref=? AND active",Long.class,v.id().toString()));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM synqoria_operations.items WHERE id IN (?,?) AND status='ASSIGNED'",Long.class,t1.id(),t2.id()));
  }
+
+ @org.junit.jupiter.api.Test void nonPatientLogisticsFieldsAreStoredAndUnknownFieldsStayRefused(){
+  ready();var s=store();
+  var trip=s.create(maker(),"M25",new OperationsApi.NewItem("TRIP",Map.of("title","Transfer","requesterRef","REQ-1","routeRef","R-7","crewRef","CREW-2","equipmentCheckRef","EQ-9","delayReason","TRAFFIC","receiverRef","RCV-1","cancellationReason","NONE"),UUID.randomUUID()));
+  org.junit.jupiter.api.Assertions.assertEquals("R-7",trip.fields().get("routeRef"));
+  org.junit.jupiter.api.Assertions.assertEquals("CREW-2",trip.fields().get("crewRef"));
+  org.junit.jupiter.api.Assertions.assertEquals("field_not_allowed",org.junit.jupiter.api.Assertions.assertThrows(org.synqoria.operations.domain.WorkflowViolation.class,()->s.create(maker(),"M25",new OperationsApi.NewItem("TRIP",Map.of("title","x","patientId","P-1"),UUID.randomUUID()))).getMessage(),"a patient identifier is not a transport field");
+ }
 }

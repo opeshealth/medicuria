@@ -8,7 +8,7 @@ import styles from "./m18.module.css";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
-type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09";
+export type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09";
 const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09"];
 
 function useLoad<D>(route:string,subject:string,query:Record<string,string|undefined>={},enabled=true){

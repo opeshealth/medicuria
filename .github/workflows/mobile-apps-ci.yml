@@ -1,0 +1,48 @@
+name: SYNQORIA mobile apps CI (engineering evidence; bundling only, never run on a device)
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'apps/staff-mobile/**'
+      - 'apps/patient-mobile/**'
+      - 'packages/mobile-runtime/**'
+      - 'packages/offline-device-sdk/**'
+      - 'packages/ux-core/**'
+      - 'apps/web/lib/m18/patient-i18n.ts'
+      - 'tests/m38_native_adapters_wiring.test.mjs'
+      - 'package-lock.json'
+      - '.github/workflows/mobile-apps-ci.yml'
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  mobile:
+    name: Typecheck, runtime tests, source guards and Android export
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck both apps
+        run: |
+          npm run typecheck --workspace @synqoria/staff-mobile
+          npm run typecheck --workspace @synqoria/patient-mobile
+      - name: Runtime typecheck and tests
+        run: |
+          npx --no-install tsc -p packages/mobile-runtime/tsconfig.json
+          node --test packages/mobile-runtime/tests/
+      - name: Source guards
+        run: |
+          node --test tests/m38_native_adapters_wiring.test.mjs
+          npm run check:source
+      - name: Android export, no native toolchain or device involved
+        run: |
+          (cd apps/staff-mobile && npx --no-install expo export --platform android)
+          (cd apps/patient-mobile && npx --no-install expo export --platform android)

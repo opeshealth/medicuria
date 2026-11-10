@@ -4,7 +4,7 @@ import {RegistrationPreview} from './RegistrationPreview';
 import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, AppState, KeyboardAvoidingView, Platform } from 'react-native';
 import OfflinePanel from './OfflinePanel';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-/** Native presentation-only foundation; verified API authentication is not connected. */
+/** Locked pre-session shell, rendered by Root.tsx until sign-in completes: verified API authentication is not connected on this screen. `gate` is the sign-in card. */
 const colors={navy:'#073656',canvas:'#F7F5F0',surface:'#FFFFFF',text:'#172B4D',muted:'#475569',border:'#DEDCD5',blue:'#1664D4',subtle:'#F0EEE7'};
 const tabs=[{id:'work',en:'Work',fr:'Travail'},{id:'patients',en:'Patients',fr:'Patients'},{id:'tasks',en:'Tasks',fr:'Tâches'},{id:'more',en:'More',fr:'Plus'}] as const;
 type Tab=typeof tabs[number]['id'];
@@ -13,7 +13,7 @@ const copy={
  en:{context:'Staff · Facility not selected',intro:'Secure access requires verified identity, facility, role and shift. No patient or work queue data can be displayed.',status:'ACCESS STATUS',notConnected:'Not connected',content:'No clinical data, work queues or offline drafts have been loaded.',unavailable:'Requires verified sign-in and authorization',language:'Language',prototype:'Engineering foundation — not ready for clinical use.'},
  fr:{context:'Personnel · Établissement non sélectionné',intro:'L’accès exige une identité, un établissement, un rôle et un service vérifiés. Aucune donnée patient ou file de travail n’est accessible.',status:'ÉTAT DE L’ACCÈS',notConnected:'Non connecté',content:'Aucune donnée clinique, file de travail ou brouillon hors ligne n’a été chargé.',unavailable:'Authentification et autorisation vérifiées nécessaires',language:'Langue',prototype:'Fondation technique — non prête pour un usage clinique.'}
 } as const;
-export default function App(){
+export default function App({gate,initialLocale,onLocale}:{gate?:(locale:'en'|'fr')=>React.ReactNode;initialLocale?:'en'|'fr';onLocale?:(locale:'en'|'fr')=>void}){
  const [active,setActive]=useState<Tab>(tabs[0].id);
  const [visibility]=useState(()=>new MobileVisibilityFence());
  const [privacy]=useState(()=>new MobilePrivacyLatch());
@@ -23,7 +23,8 @@ export default function App(){
  const [responseEpoch]=useState(()=>new NativeResponseEpoch());
  const [offlineQueue]=useState(()=>new NativeOfflineWriteQueue());
  useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state==='active'){privacy.foreground();curtain.resume();setPrivacyCovered(true);}else{curtain.background();setPrivacyCovered(true);scopeTransition.suspend();responseEpoch.invalidate();privacy.hide();visibility.hide();setActive(tabs[0].id);} });return ()=>sub.remove();},[privacy,visibility,curtain,scopeTransition,responseEpoch]);
- const [locale,setLocale]=useState<Locale>('en');
+ const [locale,setLocale]=useState<Locale>(initialLocale??'en');
+ useEffect(()=>{onLocale?.(locale);},[locale,onLocale]);
  const t=copy[locale];
  const lockedAnnouncement=nativeLockedAnnouncement('staff',locale);
  const clinicalAction=nativeOfflineAction('patient_register',false,false);
@@ -46,6 +47,7 @@ export default function App(){
    <Text {...nativeTextSafety('label')} style={[s.context,nativeTextSafety('label').style]}>{trustedScope.verified?trustedScope.label:scope.label}</Text>
   </View>
   <ScrollView style={s.scroller} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+   {gate?.(locale)}
    <Text {...nativeTextSafety('heading')} accessibilityRole="header" style={[s.heading,nativeTextSafety('heading').style]}>{locale==='en'?selected.en:selected.fr}</Text>
    <Text {...nativeTextSafety('body')} style={[s.description,nativeTextSafety('body').style]}>{t.intro}</Text>
    <View style={s.card}><Text style={s.eyebrow}>{t.status}</Text><Text style={s.cardTitle}>{t.notConnected}</Text>

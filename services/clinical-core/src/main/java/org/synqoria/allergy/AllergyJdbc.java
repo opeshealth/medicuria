@@ -62,6 +62,15 @@ public final class AllergyJdbc {
    return null;
   });
  }
+ /** Checker reads a DRAFT before deciding. Audited; an absent or non-DRAFT version answers not_found. */
+ public Map<String,Object> draftConfig(TrustedAccessContext a,String kind,int version,Instant now){
+  String auth=gate.authorizationRef();UUID command=UUID.randomUUID();
+  return guarded(a,null,"safety.config.read",command,auth,"safety:config:approve",c->{
+   var draft=SafetyGovernedConfig.draft(c,a.tenantId(),kind,version).orElseThrow(()->new SafetyRefused("not_found"));
+   SafetyAudit.record(c,a,null,AllergyModel.MODULE,"safety.config.read",command,auth,"OK",null);
+   return draft;
+  });
+ }
  private <T> T guarded(TrustedAccessContext a,UUID patient,String op,UUID command,String auth,String capability,Work<T> w){
   try{
    need(a,capability);
