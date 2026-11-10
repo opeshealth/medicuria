@@ -75,9 +75,9 @@ async function waitAuthorized(page) {
 }
 const API = WEB + "/api/operations/proxy/M22/items?limit=50";
 async function readBack(page) {
-  const res = await page.request.get(API, { headers: { Accept: "application/json" } });
-  if (res.status() !== 200) throw new Error(`readback GET answered ${res.status()}`);
-  return res.json();
+  const res = await apiGet(page, API);
+  if (res.status !== 200) throw new Error(`readback GET answered ${res.status}`);
+  return res.body;
 }
 async function openRecord(page, title) {
   const btn = page.locator("section[aria-label] button[aria-pressed]", { hasText: title }).first();
@@ -151,6 +151,10 @@ async function assertActive(page, screen, lang) {
   if (text !== screen[lang]) throw new Error(`breadcrumb current item is "${text}", expected "${screen[lang]}"`);
 }
 
+// Playwright's request context ignores Chrome's --host-resolver-rules, so API probes run as same-origin fetch in the page.
+async function apiGet(page, url) {
+  return page.evaluate(async u => { const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "same-origin" }); let body = null; try { body = await r.json(); } catch { body = null; } return { status: r.status, body }; }, url);
+}
 async function screenCases(ctx, screen, lang) {
   const page = await ctx.newPage();
   const errors = [];
@@ -219,8 +223,8 @@ async function screenCases(ctx, screen, lang) {
       await page.waitForTimeout(800);
       const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
       if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
-      const statusRes = await page.request.get(WEB + "/api/operations/auth/session").catch(() => null);
-      if (statusRes && statusRes.status() === 200 && /"signedIn"\s*:\s*true/.test(await statusRes.text())) throw new Error("session endpoint still reports signed in");
+      const statusRes = await apiGet(page, WEB + "/api/operations/auth/session");
+      if (statusRes.status === 200 && statusRes.body && statusRes.body.signedIn === true) throw new Error("session endpoint still reports signed in");
     });
     if (errors.length) record(screen.id, lang, "page errors", "BROKEN", errors.join(" | "));
   } finally {
@@ -237,8 +241,8 @@ async function unsignedCase(browser, screen) {
     await page.waitForTimeout(800);
     if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
     if (await page.locator('section[aria-label] button[aria-pressed]').count()) throw new Error("unsigned visitor sees stores records");
-    const api = await page.request.get(API);
-    if (api.status() === 200) throw new Error("operations proxy answered 200 to an unsigned request");
+    const api = await apiGet(page, API);
+    if (api.status === 200) throw new Error("operations proxy answered 200 to an unsigned request");
   });
   await ctx.close();
 }
@@ -250,8 +254,8 @@ async function deniedCase(browser, screen) {
     await signIn(page, DENIED_PERSONA);
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
-    const api = await page.request.get(API);
-    if (api.status() === 200) throw new Error(`operations proxy answered 200 to persona ${DENIED_PERSONA}, which holds no m22 permission`);
+    const api = await apiGet(page, API);
+    if (api.status === 200) throw new Error(`operations proxy answered 200 to persona ${DENIED_PERSONA}, which holds no m22 permission`);
     if (await page.locator('section[aria-label] button[aria-pressed]').count()) throw new Error("denied persona sees stores records");
   });
   await ctx.close();
