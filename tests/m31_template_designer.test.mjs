@@ -60,3 +60,14 @@ test("no e-signature provider ships",()=>{
  const src=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/ESignatureProvider.java","utf8");
  assert.match(src,/esignature_provider_not_configured/);
 });
+
+test("M31 document print: French text is written with its accents (no unaccented forms of common words)",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/lib/m31/document-print.ts",import.meta.url),"utf8");
+ const start=src.search(/\bfr:\{/);
+ const block=src.slice(start,src.indexOf("\n}",start));
+ const fr=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" ");
+ assert.ok(fr.length>200,"the French text was found");
+ for(const wrong of ["evenement","derniere","signee","precedentes","enregistree","details","schema","Verifier","numero","Reessayez","Reessayer","annule"])assert.ok(!new RegExp("(^|[^\p{L}])"+wrong+"([^\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
+ for(const right of ["événement","dernière","signée","précédentes","enregistrée","détails","Réessayez","Réessayer"])assert.ok(fr.includes(right),"accented French present: "+right);
+});
