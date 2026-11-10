@@ -42,6 +42,12 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/demo-login
         run: node tests/demo_login_browser.cjs
+      - name: Run newest-Claude navigation flows (M32, M34, M38, M40; other owned modules reported BLOCKED)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/navigation-newest-claude
+        run: node tests/e2e/navigation_newest_claude.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
