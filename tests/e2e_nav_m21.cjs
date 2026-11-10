@@ -73,11 +73,18 @@ async function waitAuthorized(page) {
     throw new Blocked("operations BFF refused or is unavailable: " + alert.trim().slice(0, 120));
   }
 }
+// Requests go through the page so they use the browser's host mapping and the page's own cookies.
+async function pageGet(page, url) {
+  return page.evaluate(async u => {
+    const r = await fetch(u, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+    return { status: r.status, text: await r.text() };
+  }, url.replace(WEB, ""));
+}
 const API = WEB + "/api/operations/proxy/M21/items?limit=50";
 async function readBack(page) {
-  const res = await page.request.get(API, { headers: { Accept: "application/json" } });
-  if (res.status() !== 200) throw new Error(`readback GET answered ${res.status()}`);
-  return res.json();
+  const res = await pageGet(page, API);
+  if (res.status !== 200) throw new Error(`readback GET answered ${res.status}`);
+  return JSON.parse(res.text);
 }
 async function createViaUi(page, recordType, title) {
   const panel = page.locator('section[aria-labelledby="create-record-heading"]');
@@ -231,8 +238,8 @@ async function screenCases(ctx, screen, lang) {
       await page.waitForTimeout(800);
       const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
       if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
-      const statusRes = await page.request.get(WEB + "/api/operations/auth/session").catch(() => null);
-      if (statusRes && statusRes.status() === 200 && /"signedIn"\s*:\s*true/.test(await statusRes.text())) throw new Error("session endpoint still reports signed in");
+      const statusRes = await pageGet(page, WEB + "/api/operations/auth/session").catch(() => null);
+      if (statusRes && statusRes.status === 200 && /"signedIn"\s*:\s*true/.test(statusRes.text)) throw new Error("session endpoint still reports signed in");
     });
     if (errors.length) record(screen.id, lang, "page errors", "BROKEN", errors.join(" | "));
   } finally {
@@ -249,8 +256,8 @@ async function unsignedCase(browser, screen) {
     await page.waitForTimeout(800);
     if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
     if (await page.locator('section[aria-label] button[aria-pressed]').count()) throw new Error("unsigned visitor sees procurement records");
-    const api = await page.request.get(API);
-    if (api.status() === 200) throw new Error("operations proxy answered 200 to an unsigned request");
+    const api = await pageGet(page, API);
+    if (api.status === 200) throw new Error("operations proxy answered 200 to an unsigned request");
   });
   await ctx.close();
 }
@@ -262,8 +269,8 @@ async function deniedCase(browser, screen) {
     await signIn(page, DENIED_PERSONA);
     await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(1500);
-    const api = await page.request.get(API);
-    if (api.status() === 200) throw new Error(`operations proxy answered 200 to persona ${DENIED_PERSONA}, which holds no m21 permission`);
+    const api = await pageGet(page, API);
+    if (api.status === 200) throw new Error(`operations proxy answered 200 to persona ${DENIED_PERSONA}, which holds no m21 permission`);
     if (await page.locator('section[aria-label] button[aria-pressed]').count()) throw new Error("denied persona sees procurement records");
   });
   await ctx.close();
