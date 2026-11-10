@@ -676,6 +676,169 @@
      }
     }
    }
+  },
+  "/api/v1/clinical/medication-administration-policies": {
+   "post": {
+    "summary": "Maker proposes a DRAFT policy (medication:policy:propose)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId",
+         "evidenceRef",
+         "payload"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "evidenceRef": {
+          "type": "string"
+         },
+         "payload": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "operationId": "proposeAdministrationPolicy"
+   }
+  },
+  "/api/v1/clinical/medication-administration-policies/{version}": {
+   "get": {
+    "summary": "Checker reads a DRAFT (medication:policy:approve)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
+     }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "operationId": "readAdministrationPolicyDraft"
+   }
+  },
+  "/api/v1/clinical/medication-administration-policies/{version}/approve": {
+   "post": {
+    "summary": "A different actor approves the DRAFT (medication:policy:approve)",
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     },
+     "401": {
+      "description": "authentication_required"
+     },
+     "403": {
+      "description": "permission_denied or maker_checker_violation"
+     },
+     "404": {
+      "description": "not_found"
+     },
+     "503": {
+      "description": "module_not_authorized"
+     },
+     "400": {
+      "description": "invalid_request"
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "commandId"
+        ],
+        "properties": {
+         "commandId": {
+          "type": "string",
+          "format": "uuid"
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "version",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "operationId": "approveAdministrationPolicy"
+   }
   }
  }
 }

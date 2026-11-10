@@ -14,6 +14,15 @@ services:
       SYNQORIA_M32_AUDIENCE: synqoria-synthetic-privacy
       SYNQORIA_M32_POLICY_FILE: /run/synqoria/m32_policy.txt
 
+  # M20 reaches the M19 ledger through the TLS edge as its own service principal (grants m19:read, m19:payer), never with the staff token.
+  insurance-core:
+    environment:
+      SYNQORIA_INSURANCE_BILLING_LEDGER_BASE_URL: https://ops-api-synthetic.test:8443
+      SYNQORIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT: https://oidc-synthetic.test/token
+      SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: synqoria-synthetic-m20-ledger
+      SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/synqoria/ledger_client_secret
+      SYNQORIA_INSURANCE_BILLING_LEDGER_AUDIENCE: synqoria-synthetic-operations
+
   oidc-issuer:
     networks:
       backend:
@@ -28,7 +37,7 @@ services:
       net.ipv4.ip_unprivileged_port_start: "0"
     networks:
       backend:
-        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test]
+        aliases: [clinical-cell.synthetic.internal, privacy-api-synthetic.test, web-synthetic.test, clinical-api-synthetic.test, scheduling-api-synthetic.test, ops-api-synthetic.test, hr-api-synthetic.test, nutrition-api-synthetic.test, analytics-api-synthetic.test, audit-api-synthetic.test, content-api-synthetic.test, fleet-api-synthetic.test, integrations-api-synthetic.test, offline-api-synthetic.test, reliability-api-synthetic.test, pharmacy-api-synthetic.test, insurance-api-synthetic.test, specialty-api-synthetic.test, portal-api-synthetic.test]
       edge: {}
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -85,6 +94,10 @@ services:
       SYNQORIA_RELIABILITY_API_ORIGIN: https://reliability-api-synthetic.test:8443
       SYNQORIA_RELIABILITY_OIDC_AUDIENCE: synqoria-synthetic-reliability
       SYNQORIA_PHARMACY_API_ORIGIN: https://pharmacy-api-synthetic.test:8443
+      SYNQORIA_INSURANCE_API_ORIGIN: https://insurance-api-synthetic.test:8443
+      SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
+      SYNQORIA_SPECIALTY_API_ORIGIN: https://specialty-api-synthetic.test:8443
+      SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
     entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: web } }

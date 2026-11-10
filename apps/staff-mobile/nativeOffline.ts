@@ -1,19 +1,22 @@
-// M38 native adapters composition for the Expo shell. NOT wired into App.tsx: no clinical offline write path is enabled here (P02 lock stays).
-// A host calls createNativeOfflineDevice(identity) only after the P03 identity seam exists, then hands the result to configureOfflineRuntime().
+// M38 native adapters and the sign-in controller for the Expo app. Root.tsx is the only caller; the runtime exists only after a verified sign-in and an ACTIVE server-side device.
 // Without identity, session, enrolled device id or a working AES-GCM provider the runtime fails closed (see MobileOfflineDevice).
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ExpoCrypto from 'expo-crypto';
+import * as WebBrowser from 'expo-web-browser';
 import { gcm } from '@noble/ciphers/aes';
 import { MobileOfflineDevice, createAesGcmCrypto, createKeyValueBackend, createSecureStorage, installCryptoProvider } from '../../packages/offline-device-sdk/src/index';
 import type { MobileIdentitySeam } from '../../packages/offline-device-sdk/src/index';
+import { MobileController, readConfig } from '../../packages/mobile-runtime/src/index';
+import type { HttpLike } from '../../packages/mobile-runtime/src/index';
+
+const primitives = {
+  randomBytes: (n: number) => ExpoCrypto.getRandomBytes(n),
+  sha256: (data: Uint8Array) => ExpoCrypto.digest(ExpoCrypto.CryptoDigestAlgorithm.SHA256, data as Uint8Array<ArrayBuffer>)
+};
 
 export async function createNativeOfflineDevice(identity: MobileIdentitySeam): Promise<{ ok: true; device: MobileOfflineDevice } | { ok: false; code: string }> {
-  const provider = createAesGcmCrypto({
-    gcm,
-    randomBytes: (n: number) => ExpoCrypto.getRandomBytes(n),
-    sha256: (data: Uint8Array) => ExpoCrypto.digest(ExpoCrypto.CryptoDigestAlgorithm.SHA256, data)
-  });
+  const provider = createAesGcmCrypto({ gcm, randomBytes: primitives.randomBytes, sha256: primitives.sha256 });
   const installed = await installCryptoProvider(globalThis as { crypto?: unknown }, provider);
   if (!installed.ok) return installed;
   const device = new MobileOfflineDevice({
@@ -25,4 +28,26 @@ export async function createNativeOfflineDevice(identity: MobileIdentitySeam): P
     subtle: (globalThis as { crypto: Crypto }).crypto.subtle
   });
   return { ok: true, device };
+}
+
+// Expo inlines EXPO_PUBLIC_* only for static member access, so each name is spelled out.
+const env = {
+  EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER: process.env.EXPO_PUBLIC_SYNQORIA_OIDC_ISSUER,
+  EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID: process.env.EXPO_PUBLIC_SYNQORIA_STAFF_CLIENT_ID,
+  EXPO_PUBLIC_SYNQORIA_PATIENT_CLIENT_ID: process.env.EXPO_PUBLIC_SYNQORIA_PATIENT_CLIENT_ID,
+  EXPO_PUBLIC_SYNQORIA_OFFLINE_API: process.env.EXPO_PUBLIC_SYNQORIA_OFFLINE_API,
+  EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE: process.env.EXPO_PUBLIC_SYNQORIA_OFFLINE_AUDIENCE,
+  EXPO_PUBLIC_SYNQORIA_PORTAL_API: process.env.EXPO_PUBLIC_SYNQORIA_PORTAL_API,
+  EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE: process.env.EXPO_PUBLIC_SYNQORIA_PORTAL_AUDIENCE
+};
+
+export const newUuid = () => ExpoCrypto.randomUUID();
+
+export function createController(app: 'staff' | 'patient', attachRuntime: (d: MobileOfflineDevice | null) => void): MobileController {
+  return new MobileController({
+    config: readConfig(env, app), http: ((url, init) => fetch(url, init)) as HttpLike, crypto: primitives,
+    secure: createSecureStorage(SecureStore, 'synq.mobile'), uuid: newUuid, clock: Date.now,
+    openAuth: async (url, redirectUri) => { const r = await WebBrowser.openAuthSessionAsync(url, redirectUri); return r.type === 'success' ? r.url : null; },
+    createDevice: createNativeOfflineDevice, attachRuntime
+  });
 }

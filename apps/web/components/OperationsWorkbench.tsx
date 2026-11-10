@@ -7,6 +7,7 @@ import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
+import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 // ===== import slot M21 begin =====
 import {ProcurementPanel} from "./ProcurementPanel";
 import {ProcurementReportPanel,RequisitionExtPanel,SupplierDocumentsPanel} from "./ProcurementExtPanel";
@@ -59,6 +60,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("inspectionRef","Vehicle safety certificate"),D("vehicleType","Ambulance / transport type"),
   D("transferKind","PATIENT or NON_PATIENT (set at assignment; undeclared = PATIENT)"),D("consentRef","Patient transfer consent proof reference"),
   D("receivingFacilityRef","Receiving facility acceptance proof reference"),
+  D("requesterRef","Requester reference"),D("neededAt","Time needed","datetime"),D("crewRef","Crew reference"),D("routeRef","Route reference"),D("equipmentCheckRef","Equipment check reference"),D("departedAt","Departure time","datetime"),D("arrivedAt","Arrival time","datetime"),D("receiverRef","Receiver reference"),D("delayReason","Delay reason"),D("cancellationReason","Cancellation reason"),
   D("capacity","Passenger capacity","number"),D("description","Route notes")]},
  M29:{recordTypes:["CONFIGURATION","SERVICE"],fields:[
   D("title","Department / service","text",true),D("locationRef","Location identifier"),
@@ -340,6 +342,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
         </tr>)}</tbody>
        </table>
       </div>}
+    {EVIDENCE_MODULES.has(moduleId)&&moduleSpec&&<EvidencePanel call={call} moduleId={moduleId} itemId={selected.id} status={selected.status} version={selected.version} steps={moduleSpec.steps}/>}
     {moduleId==="M21"&&selected.recordType==="REQUISITION"&&<ProcurementPanel call={call}
      itemId={selected.id} status={selected.status} version={selected.version} screenId={screenId}
      onChanged={()=>{refresh().catch(()=>undefined);}}/>}
