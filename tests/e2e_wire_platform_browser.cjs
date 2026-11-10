@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// SYNTHETIC-DATA ONLY: real-browser journeys for M28, M32 and M38 against deploy/synthetic (compose.yaml + compose.e2e.yaml with SYNQORIA_E2E_BFF_BACKENDS=1).
+// Each journey signs in as a persona holding only the permissions that screen needs, opens the screen from the sidebar, saves, reloads and checks the record is still shown.
+// No acceptance, clinical or security claim is made. Exit code is non-zero if any journey fails.
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+const path = require("node:path");
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+
+const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-wire-platform-results");
+const token = crypto.randomBytes(4).toString("hex");
+
+async function signIn(page, persona) {
+  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
+  await page.locator(`button[data-persona="${persona}"]`).click({ timeout: 15000 });
+  await page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname === "/", { timeout: 30000 });
+  await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+}
+/** Opens the screen by its sidebar link: the module group is expanded the way a user would, then the link is clicked. */
+async function fromSidebar(page, route) {
+  const link = page.locator(`aside a[href="${route}"], nav a[href="${route}"]`).first();
+  await link.waitFor({ state: "attached", timeout: 20000 });
+  await link.evaluate(el => { const d = el.closest("details"); if (d) d.open = true; });
+  await link.click();
+  await page.waitForURL(u => u.pathname === route, { timeout: 30000 });
+}
+async function savedAfterReload(page, text) {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByText(text, { exact: false }).first().waitFor({ timeout: 20000 });
+}
+
+const journeys = [
+ ["M28-S04 report definition", "reportdesigner", async page => {
+  const key = "synthetic.report_" + token;
+  await fromSidebar(page, "/workforce/clinical/M28-S04");
+  await page.locator("#gv-rk").fill(key);
+  await page.locator("#gv-re").fill("Synthetic report " + token);
+  await page.locator("#gv-rf").fill("Rapport synthétique " + token);
+  await page.locator("#gv-rm").fill("synthetic.metric");
+  await page.locator("#gv-rd").fill("31");
+  await page.locator("#gv-rp").fill("m28:report_read");
+  await page.getByRole("button", { name: "Propose report" }).click();
+  await page.getByText("Draft recorded.").waitFor({ timeout: 20000 });
+  await savedAfterReload(page, key);
+ }],
+ ["M32-S02 consent directive", "privacyclerk", async page => {
+  const subject = crypto.randomUUID();
+  await fromSidebar(page, "/workforce/clinical/M32-S02");
+  await page.getByLabel("Verified subject UUID").fill(subject);
+  await page.getByLabel("Purpose code").fill("CARE");
+  await page.getByLabel("Recipient code").fill("HOSPITAL");
+  await page.getByLabel("Operation code").fill("READ");
+  await page.getByLabel("Effective from").fill("2026-01-01T08:00");
+  await page.getByLabel("Expires at").fill("2030-01-01T08:00");
+  await page.getByLabel("Evidence reference").fill("SYNTHETIC-EVIDENCE-" + token);
+  await page.getByLabel("Interpreter reference (when used)").fill("SYNTHETIC-INTERPRETER-" + token);
+  await page.getByLabel("Withdrawal information reference").fill("SYNTHETIC-WITHDRAWAL-" + token);
+  const saved = page.waitForResponse(r => r.url().includes("/directives") && r.request().method() === "POST", { timeout: 20000 });
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  const res = await saved;
+  if (!res.ok()) throw new Error("save refused: " + res.status() + " " + await res.text());
+  const id = (await res.json()).id;
+  await savedAfterReload(page, id);
+ }],
+ ["M38-S01 offline contract", "contractauthor", async page => {
+  const operation = "synthetic.op_" + token;
+  await fromSidebar(page, "/workforce/offline/status");
+  await page.locator("#ad-op").fill(operation);
+  await page.locator("#ad-rt").fill("note");
+  await page.locator("#ad-dm").fill("synthetic-domain");
+  await page.locator("#ad-ag").fill("60");
+  await page.getByRole("button", { name: "Propose contract" }).click();
+  await page.getByText("Contract draft recorded.").waitFor({ timeout: 20000 });
+  await savedAfterReload(page, operation);
+ }],
+];
+
+(async () => {
+ fs.mkdirSync(OUT, { recursive: true });
+ const browser = await chromium.launch({ headless: true, executablePath: CHROME,
+  args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
+ let failed = 0;
+ for (const [name, persona, run] of journeys) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: "en-CA" });
+  const page = await ctx.newPage();
+  try { await signIn(page, persona); await run(page); console.log(`PASS ${name}`); }
+  catch (e) {
+   failed++; console.log(`FAIL ${name} at ${page.url()}: ${String(e.message).slice(0, 400)}`);
+   await page.screenshot({ path: path.join(OUT, name.split(" ")[0] + ".png"), fullPage: true }).catch(() => {});
+  }
+  await ctx.close();
+ }
+ await browser.close();
+ process.exit(failed ? 1 : 0);
+})();
