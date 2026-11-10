@@ -23,8 +23,44 @@ function Digits(){
 function Tabs({initial}:{initial:Tab}){
  const {t}=useBilling();
  const [tab,setTab]=useState<Tab>(initial);
- useEffect(()=>{const h=window.location.hash.slice(1) as Tab;if((TABS as readonly string[]).includes(h))setTab(h);},[]);
- const pick=(x:Tab)=>{setTab(x);window.history.replaceState(null,"","#"+x);};
+ useEffect(()=>{setTab(initial);},[initial]);
+ useEffect(()=>{
+  const fromLocation=()=>{
+   const u=new URL(window.location.href);
+   const param=u.searchParams.get("screen");
+   const query=param?.startsWith("M19-")?param.slice(4):null;
+   const legacy=u.hash.slice(1);
+   const next=query&&TABS.includes(query as Tab)?query as Tab:
+     TABS.includes(legacy as Tab)?legacy as Tab:"S01";
+   setTab(next);
+  };
+  const onIntent=(event:Event)=>{
+   const href=(event as CustomEvent<string>).detail;
+   if(typeof href!=="string")return;
+   const u=new URL(href,window.location.origin);
+   if(u.pathname!=="/workforce/revenue/billing")return;
+   const task=u.searchParams.get("screen");
+   const name=task?.startsWith("M19-")?task.slice(4):null;
+   if(name&&TABS.includes(name as Tab))setTab(name as Tab);
+  };
+  fromLocation();
+  window.addEventListener("popstate",fromLocation);
+  window.addEventListener("hashchange",fromLocation);
+  window.addEventListener("synqoria:navigation-intent",onIntent);
+  return()=>{
+   window.removeEventListener("popstate",fromLocation);
+   window.removeEventListener("hashchange",fromLocation);
+   window.removeEventListener("synqoria:navigation-intent",onIntent);
+  };
+ },[]);
+ const pick=(x:Tab)=>{
+  setTab(x);
+  const u=new URL(window.location.href);
+  u.searchParams.set("screen","M19-"+x);
+  u.hash="";
+  window.history.pushState(null,"",u.pathname+u.search);
+  window.dispatchEvent(new Event("synqoria:navigation-change"));
+ };
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%TABS.length:e.key==="ArrowLeft"?(i+TABS.length-1)%TABS.length:-1;
   if(n>=0){e.preventDefault();pick(TABS[n]);document.getElementById("m19-tab-"+TABS[n])?.focus();}

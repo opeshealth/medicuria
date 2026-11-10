@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {STATUS_LABEL} from "./status-text";
+import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 
 type Lang="en"|"fr";
@@ -15,22 +16,23 @@ const T={
  fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Modules hospitaliers",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français"},
 } as const;
 
-const stripHash=(route:string)=>route.split("#")[0];
 type Crumb={label:string;href:string|null};
-
-function crumbs(pathname:string,lang:Lang):Crumb[]{
+function crumbs(id:string|null,lang:Lang):Crumb[]{
+ if(!id)return [];
  for(const group of catalog.groups)for(const module of group.modules){
-  const screen=module.screens.find(s=>stripHash(s.route)===pathname);
-  if(screen)return [{label:group[lang],href:null},{label:module[lang],href:stripHash(module.screens[0].route)},{label:screen[lang],href:null}];
+  const found=module.screens.find(s=>s.id===id);
+  if(found)return [{label:group[lang],href:null},{label:module[lang],href:module.screens[0].route},{label:found[lang],href:null}];
  }
- for(const screen of catalog.shared.screens)if(screen.route===pathname)return [{label:catalog.shared[lang],href:null},{label:screen[lang],href:null}];
- return [];
+ const found=catalog.shared.screens.find(s=>s.id===id);
+ return found?[{label:catalog.shared[lang],href:null},{label:found[lang],href:null}]:[];
 }
 
 export function AppShell({shell,state,children}:{shell:"workforce"|"platform";state:ShellState;children:ReactNode}){
  const pathname=usePathname()||"/";
  const [lang,setLang]=useState<Lang>("en");
  const [open,setOpen]=useState(false);
+ const [currentHref,setCurrentHref]=useState(pathname);
+ const [headerHeight,setHeaderHeight]=useState(61);
  const [signOutError,setSignOutError]=useState(false);
 const router=useRouter();
  const refreshed=useRef(false);
@@ -41,6 +43,17 @@ const router=useRouter();
   refreshed.current=true;
   router.refresh();
  },[state.signedIn,router]);
+ const headerRef=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  const header=headerRef.current;
+  if(!header)return;
+  const update=()=>setHeaderHeight(Math.ceil(header.getBoundingClientRect().height));
+  update();
+  const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
+  observer?.observe(header);
+  window.addEventListener("resize",update);
+  return()=>{observer?.disconnect();window.removeEventListener("resize",update);};
+ },[]);
  const menuButton=useRef<HTMLButtonElement>(null);
  const firstLink=useRef<HTMLAnchorElement>(null);
  const t=T[lang];
@@ -48,14 +61,41 @@ const router=useRouter();
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{setOpen(false);},[pathname]);
  useEffect(()=>{
+  const sync=()=>setCurrentHref(window.location.pathname+window.location.search+window.location.hash);
+  sync();
+  window.addEventListener("popstate",sync);
+  window.addEventListener("hashchange",sync);
+  window.addEventListener("synqoria:navigation-change",sync);
+  return()=>{
+   window.removeEventListener("popstate",sync);
+   window.removeEventListener("hashchange",sync);
+   window.removeEventListener("synqoria:navigation-change",sync);
+  };
+ },[pathname]);
+ const navigateIntent=(href:string)=>{
+  setCurrentHref(href);setOpen(false);
+  window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));
+ };
+ const activeScreenId=useMemo(()=>resolveScreenId(catalog,currentHref),[currentHref]);
+ useEffect(()=>{
   if(!open)return;
   firstLink.current?.focus();
-  const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setOpen(false);menuButton.current?.focus();}};
+  const key=(e:KeyboardEvent)=>{
+    if(e.key==="Escape"){e.preventDefault();setOpen(false);menuButton.current?.focus();return;}
+    if(e.key!=="Tab")return;
+    const sidebar=document.getElementById("app-sidebar");
+    const list=Array.from(sidebar?.querySelectorAll<HTMLElement>('a[href],summary,[tabindex]:not([tabindex="-1"])')||[])
+      .filter(el=>el.getClientRects().length>0);
+    if(!list.length)return;
+    if(e.shiftKey&&document.activeElement===list[0]){e.preventDefault();list[list.length-1].focus();}
+    else if(!e.shiftKey&&document.activeElement===list[list.length-1]){e.preventDefault();list[0].focus();}
+   };
   window.addEventListener("keydown",key);
   return()=>window.removeEventListener("keydown",key);
  },[open]);
  const change=useCallback((next:Lang)=>{setLang(next);setShellLang(next);},[]);
- const trail=useMemo(()=>crumbs(pathname,lang),[pathname,lang]);
+ const trail=useMemo(()=>crumbs(activeScreenId,lang),[activeScreenId,lang]);
+ const groups=shell==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups.filter(g=>g.id!=="platform");
  const home=shell==="platform"?"/platform":"/workforce";
  const signOut=async()=>{
   setSignOutError(false);
@@ -65,9 +105,9 @@ const router=useRouter();
   }catch{/* reported below */}
   setSignOutError(true);
  };
- return <div className={styles.shell} lang={lang}>
+ return <div className={styles.shell} lang={lang} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   <a className={styles.skip} href="#app-content">{t.skip}</a>
-  <header className={styles.top}>
+  <header ref={headerRef} className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
    <Link className={styles.brand} href={home}>SYNQORIA</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
@@ -89,22 +129,27 @@ const router=useRouter();
    {signOutError&&<p role="alert" className={styles.signoutError}>{t.signOutFailed}</p>}
   </header>
   <div className={styles.body}>
-   {open&&<div className={styles.backdrop} onClick={()=>setOpen(false)} aria-hidden="true"/>}
+   {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
    <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
     <nav>
      <Link ref={firstLink} className={styles.homeLink} href={home} aria-current={pathname===home?"page":undefined}>{t.home}</Link>
-     <details className={styles.module}>
+     {shell==="workforce"&&<details className={styles.module}>
       <summary>{catalog.shared[lang]}</summary>
-      <ul>{catalog.shared.screens.map(s=><li key={s.id}><Link href={s.route} aria-current={pathname===s.route?"page":undefined}>{s[lang]}</Link></li>)}</ul>
-     </details>
-     {catalog.groups.map(group=><section key={group.id} className={styles.group}>
+      <ul>{catalog.shared.screens.map(s=><li key={s.id}><Link href={s.route} aria-current={activeScreenId===s.id?"page":undefined} onClick={()=>navigateIntent(s.route)}>{s[lang]}</Link></li>)}</ul>
+     </details>}
+     {groups.map(group=><section key={group.id} className={styles.group}>
       <h2>{group[lang]}</h2>
       {group.modules.map(module=>{
-       const active=module.screens.some(s=>stripHash(s.route)===pathname);
+       const screens=module.screens.filter(s=>shell!=="workforce"||!s.route.startsWith("/portal/"));
+       if(!screens.length)return null;
+       const active=screens.some(s=>s.id===activeScreenId);
        const status=state.statuses[module.id];
+       const allowed=isNavigableStatus(status);
        return <details key={module.id} className={styles.module} open={active||undefined}>
         <summary><span>{module[lang]}</span> <span className={styles.badge} data-status={status}>{STATUS_LABEL[lang][status]}</span></summary>
-        <ul>{module.screens.map(s=><li key={s.id}><Link href={s.route} aria-current={stripHash(s.route)===pathname?"page":undefined}>{s[lang]}</Link></li>)}</ul>
+        <ul>{screens.map(s=><li key={s.id}>{allowed
+         ?<Link href={s.route} onClick={()=>navigateIntent(s.route)} aria-current={activeScreenId===s.id?"page":undefined}>{s[lang]}</Link>
+         :<span className={styles.unavailable} aria-disabled="true">{s[lang]}</span>}</li>)}</ul>
        </details>;
       })}
      </section>)}

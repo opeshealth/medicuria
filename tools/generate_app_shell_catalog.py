@@ -103,8 +103,8 @@ PERMISSION_PREFIXES = {"M13": ["pharmacy.", "medication:"]}
 ROUTES = {f"M38-S0{i}": f"/workforce/offline/{p}" for i, p in enumerate(["status", "queue", "conflicts", "transfers", "history"], 1)}
 ROUTES.update({f"M39-S0{i}": f"/workforce/fleet/{p}" for i, p in enumerate(["fleet", "provisioning", "qualification", "releases", "migration"], 1)})
 ROUTES.update({f"M40-S0{i}": f"/workforce/reliability/{p}" for i, p in enumerate(["health", "incidents", "backups", "recovery", "validation", "telemetry"], 1)})
-ROUTES.update({f"M19-S0{i}": f"/workforce/revenue/billing#S0{i}" for i in range(1, 8)})
-ROUTES.update({f"M18-S0{i}": "/portal/patient" for i in [1, 2, 3, 4, 5, 6, 8, 9]})
+ROUTES.update({f"M19-S0{i}": f"/workforce/revenue/billing?screen=M19-S0{i}" for i in range(1, 8)})
+ROUTES.update({f"M18-S0{i}": f"/portal/patient?screen=M18-S0{i}" for i in [1, 2, 3, 4, 5, 6, 8, 9]})
 ROUTES.update({f"M17-S0{i}": f"/workforce/specialties/M17-S0{i}" for i in range(1, 5)})
 for module, prefix, count in [("M15", "/workforce/blood-bank/", 6), ("M36", "/workforce/devices/", 5), ("M33", "/workforce/access-admin/", 7), ("M20", "/workforce/insurance/", 6)]:
     ROUTES.update({f"{module}-S0{i}": f"{prefix}{module}-S0{i}" for i in range(1, count + 1)})

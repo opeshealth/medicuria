@@ -6,6 +6,7 @@ import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import type {ModuleStatus} from "../../lib/app-shell/module-status.mjs";
 import {STATUS_HINT,STATUS_LABEL} from "./status-text";
+import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 
 type Lang="en"|"fr";
@@ -19,7 +20,7 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
  const [lang,setLang]=useState<Lang>("en");
  useShellLangSync(setLang);
  const t=T[lang];
- const groups=scope==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups;
+ const groups=scope==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups.filter(g=>g.id!=="platform");
  const allScreens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
  const counts=new Map<ModuleStatus,number>();
  for(const group of groups)for(const module of group.modules){const s=state.statuses[module.id] as ModuleStatus;counts.set(s,(counts.get(s)||0)+1);}
@@ -34,7 +35,10 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
   </ul>
   {scope==="workforce"&&<section aria-labelledby="quick-links"><h2 id="quick-links">{t.quick}</h2>
    <ul className={styles.quick}>
-    {QUICK.map(id=>{const s=allScreens.find(x=>x.id===id)!;return <li key={id}><Link href={s.route}>{s[lang]}</Link></li>;})}
+    {QUICK.map(id=>{const s=allScreens.find(x=>x.id===id)!;
+     const owner=id.startsWith("G-")?null:id.split("-")[0];
+     if(owner&&!isNavigableStatus(state.statuses[owner]))return null;
+     return <li key={id}><Link href={s.route}>{s[lang]}</Link></li>;})}
     <li><Link href="/workforce/clinical">{t.directory}</Link></li>
    </ul></section>}
   {groups.map(group=><section key={group.id} aria-labelledby={"group-"+group.id}>
@@ -45,7 +49,9 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
      <p><span className={styles.badge} data-status={status}>{STATUS_LABEL[lang][status]}</span></p>
      <p className={styles.hint}>{STATUS_HINT[lang][status]}</p>
      <p className={styles.hint}>{module.id} · {module.screens.length} {t.screens}</p>
-     <Link href={module.screens[0].route} aria-label={t.open+" "+module[lang]}>{t.open}</Link>
+     {isNavigableStatus(status)
+      ?<Link href={(scope==="workforce"?module.screens.find(s=>!s.route.startsWith("/portal/")):undefined)?.route||module.screens[0].route} aria-label={t.open+" "+module[lang]}>{t.open}</Link>
+      :<p className={styles.hint} aria-disabled="true">{STATUS_LABEL[lang][status]}</p>}
     </li>;})}
    </ul>
   </section>)}

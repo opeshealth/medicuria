@@ -1,5 +1,6 @@
 import {cookies} from "next/headers";
 import Link from "next/link";
+import {PatientPortalLocaleLink} from "./PatientPortalLocaleLink";
 import {PatientPortal,type Screen} from "./PatientPortal";
 import {patientCookieName} from "../../lib/m18/patient-policy";
 import type {Locale} from "../../lib/m18/patient-i18n";
@@ -24,9 +25,9 @@ export async function PatientPortalGate({locale,initial}:{locale:Locale;initial?
  const name = patientCookieName();
  const present = name !== null && (await cookies()).has(name);
  return <main lang={locale} style={{maxWidth: "64rem", margin: "1rem auto", padding: "0 1rem"}}>
-  <nav aria-label={t.title}><Link href={"/portal/patient?lang=" + (locale === "fr" ? "en" : "fr")} hrefLang={locale === "fr" ? "en" : "fr"}>{t.lang}</Link>{" "}
+  <nav aria-label={t.title}><PatientPortalLocaleLink locale={locale} initial={initial}/>{" "}
    <Link href={"/portal/documents?lang=" + locale}>{t.docs}</Link></nav>
-  {present ? <PatientPortal initial={initial} /> : <section role="alert" aria-labelledby="pp-h">
+  {present ? <PatientPortal initial={initial} initialLocale={locale} /> : <section role="alert" aria-labelledby="pp-h">
    <h1 id="pp-h">{name === null ? t.na : t.signin}</h1>
    <p>{name === null ? t.naBody : t.body}</p>
   </section>}

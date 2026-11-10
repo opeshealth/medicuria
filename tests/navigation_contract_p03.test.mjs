@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolveScreenId,isNavigableStatus} from "../apps/web/lib/app-shell/navigation-contract.mjs";
+const read=p=>readFileSync(p,"utf8");
+const catalog=JSON.parse(read("apps/web/lib/app-shell/catalog.json"));
+const screens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
+test("261 screen IDs have 261 stable and distinct navigation destinations",()=>{
+ assert.equal(screens.length,261);
+ assert.equal(new Set(screens.map(s=>s.id)).size,261);
+ assert.equal(new Set(screens.map(s=>s.route)).size,261);
+ for(const s of screens)assert.equal(resolveScreenId(catalog,s.route),s.id,s.id+" -> "+s.route);
+});
+test("all M18 portal task deep links are distinct, valid and patient-data-free",()=>{
+ for(const s of screens.filter(s=>s.id.startsWith("M18-")&&s.id!=="M18-S07")){
+  const href=s.route+"&lang=fr";
+  assert.equal(resolveScreenId(catalog,href),s.id);
+  assert.equal(href.includes("patientId"),false);
+ }
+ assert.equal(resolveScreenId(catalog,"/portal/patient"),"M18-S01");
+ assert.equal(resolveScreenId(catalog,"/portal/patient?screen=M18-S99"),null);
+});
+test("M19 deep links preserve task identity despite accessibility anchors",()=>{
+ for(let i=1;i<=7;i++){
+  const id="M19-S0"+i;
+  assert.equal(resolveScreenId(catalog,"/workforce/revenue/billing?screen="+id+"#app-content"),id);
+  assert.equal(resolveScreenId(catalog,"/workforce/revenue/billing#S0"+i),id);
+ }
+ assert.equal(resolveScreenId(catalog,"/workforce/revenue/billing"),"M19-S01");
+});
+test("an invalid task is not displayed as the wrong active screen",()=>{
+ assert.equal(resolveScreenId(catalog,"/workforce/revenue/billing?screen=M19-S99"),null);
+ assert.equal(resolveScreenId(catalog,"/workforce/revenue/billing?screen=M18-S01"),null);
+ assert.equal(resolveScreenId(catalog,"/invalid"),null);
+});
+test("unavailable roles and modules do not expose navigable menu links",()=>{
+ for(const s of ["role","off","setup","signin","unreachable"])assert.equal(isNavigableStatus(s),false);
+ for(const s of ["available","check"])assert.equal(isNavigableStatus(s),true);
+});
+test("the source uses URL/history and immutable route tasks, not path-only guesses",()=>{
+ const shell=read("apps/web/components/app-shell/AppShell.tsx");
+ const m18=read("apps/web/components/m18/PatientPortal.tsx");
+ const m19=read("apps/web/components/m19/BillingWorkbench.tsx");
+ assert.ok(shell.includes("resolveScreenId(catalog,currentHref)"));
+ assert.ok(shell.includes("activeScreenId===s.id"));
+ assert.ok(shell.includes("navigation-intent"));
+ assert.ok(shell.includes("--nav-top"));
+ assert.ok(m18.includes("popstate")&&m18.includes("window.history.pushState"));
+ assert.ok(m19.includes("popstate")&&m19.includes("window.history.pushState"));
+});
+
+test("operational runtime map reconciles all 261 distinct task destinations with catalog",()=>{
+ const map=JSON.parse(read("registers/navigation-runtime-map-v1.json"));
+ assert.equal(map.expectedCount,261);
+ assert.equal(map.verifiedCount,0);
+ assert.equal(map.entries.length,261);
+ assert.deepEqual(new Set(map.entries.map(x=>x.screenId)),new Set(screens.map(x=>x.id)));
+ for(const row of map.entries){
+  const entry=screens.find(x=>x.id===row.screenId);
+  assert.equal(row.href,entry.route,row.screenId);
+  assert.equal(resolveScreenId(catalog,row.href),row.screenId);
+ }
+ assert.equal(map.entries.find(x=>x.screenId==="M18-S07").shell,"workforce");
+ assert.equal(map.entries.find(x=>x.screenId==="M18-S01").shell,"portal");
+});
+test("M19 billing page initializes an exact query task and rejects unknown task",()=>{
+ const page=read("apps/web/app/workforce/revenue/billing/page.tsx");
+ assert.ok(page.includes("notFound()"));
+ assert.ok(page.includes("searchParams"));
+ assert.ok(page.includes("<BillingWorkbench initial={initial}/>"));
+});
+
+test("portal language navigation preserves the current non-sensitive task",()=>{
+ const l=read("apps/web/components/m18/PatientPortalLocaleLink.tsx");
+ const p=read("apps/web/components/m18/PatientPortal.tsx");
+ const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
+ assert.ok(l.includes('"/portal/patient?screen=M18-"+screen+"&lang="+next'));
+ assert.ok(l.includes("synqoria:navigation-change"));
+ assert.ok(gate.includes("PatientPortalLocaleLink"));
+ assert.ok(gate.includes("initialLocale={locale}"));
+ assert.ok(p.includes("changeLocale"));
+});

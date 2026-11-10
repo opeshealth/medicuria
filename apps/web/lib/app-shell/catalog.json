@@ -276,37 +276,37 @@
        "id": "M18-S01",
        "en": "Patient home",
        "fr": "Accueil du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S01"
       },
       {
        "id": "M18-S02",
        "en": "My health record",
        "fr": "Mon dossier de santé",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S02"
       },
       {
        "id": "M18-S03",
        "en": "Patient appointment booking",
        "fr": "Prise de rendez-vous du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S03"
       },
       {
        "id": "M18-S04",
        "en": "Patient appointment detail",
        "fr": "Détail du rendez-vous du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S04"
       },
       {
        "id": "M18-S05",
        "en": "Patient messages",
        "fr": "Messages du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S05"
       },
       {
        "id": "M18-S06",
        "en": "Patient message composer",
        "fr": "Rédaction d’un message du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S06"
       },
       {
        "id": "M18-S07",
@@ -318,13 +318,13 @@
        "id": "M18-S08",
        "en": "Patient bills and payments",
        "fr": "Factures et paiements du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S08"
       },
       {
        "id": "M18-S09",
        "en": "Patient preferences and correction requests",
        "fr": "Préférences et demandes de correction du patient",
-       "route": "/portal/patient"
+       "route": "/portal/patient?screen=M18-S09"
       }
      ]
     }
@@ -1491,43 +1491,43 @@
        "id": "M19-S01",
        "en": "Billing account",
        "fr": "Compte de facturation",
-       "route": "/workforce/revenue/billing#S01"
+       "route": "/workforce/revenue/billing?screen=M19-S01"
       },
       {
        "id": "M19-S02",
        "en": "Charge capture",
        "fr": "Saisie des charges",
-       "route": "/workforce/revenue/billing#S02"
+       "route": "/workforce/revenue/billing?screen=M19-S02"
       },
       {
        "id": "M19-S03",
        "en": "Invoice review and issue",
        "fr": "Revue et émission des factures",
-       "route": "/workforce/revenue/billing#S03"
+       "route": "/workforce/revenue/billing?screen=M19-S03"
       },
       {
        "id": "M19-S04",
        "en": "Cashier payment",
        "fr": "Paiement en caisse",
-       "route": "/workforce/revenue/billing#S04"
+       "route": "/workforce/revenue/billing?screen=M19-S04"
       },
       {
        "id": "M19-S05",
        "en": "Payment receipt",
        "fr": "Reçu de paiement",
-       "route": "/workforce/revenue/billing#S05"
+       "route": "/workforce/revenue/billing?screen=M19-S05"
       },
       {
        "id": "M19-S06",
        "en": "Refund and reversal",
        "fr": "Remboursement et annulation",
-       "route": "/workforce/revenue/billing#S06"
+       "route": "/workforce/revenue/billing?screen=M19-S06"
       },
       {
        "id": "M19-S07",
        "en": "Cashier shift reconciliation",
        "fr": "Rapprochement du poste de caisse",
-       "route": "/workforce/revenue/billing#S07"
+       "route": "/workforce/revenue/billing?screen=M19-S07"
       }
      ]
     },

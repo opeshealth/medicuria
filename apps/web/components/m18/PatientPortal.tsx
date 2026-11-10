@@ -1,6 +1,6 @@
 "use client";
 
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
@@ -266,10 +266,40 @@ function S09({c}:{c:Ctx}){
 }
 
 /* ---------- shell ---------- */
-export function PatientPortal({initial="S01"}:{initial?:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Screen;initialLocale?:Locale}){
+ const [lang,setLang]=useState<Locale>(initialLocale);
+ useShellLangSync(setLang);
+ useEffect(()=>{
+  const explicit=new URLSearchParams(window.location.search).get("lang");
+  if(explicit==="en"||explicit==="fr")setLang(explicit);
+ },[initialLocale]);
+ const changeLocale=(next:Locale)=>{
+  setLang(next);setShellLang(next);
+  const u=new URL(window.location.href);
+  u.searchParams.set("lang",next);
+  window.history.replaceState(null,"",u.pathname+u.search+u.hash);
+  window.dispatchEvent(new Event("synqoria:navigation-change"));
+ };
  const t=pdict[lang];
  const [screen,setScreen]=useState<Screen>(initial);
+ useEffect(()=>{setScreen(initial);},[initial]);
+ // Only a non-sensitive task ID is encoded in the URL. Patient/proxy scope is never a URL value.
+ useEffect(()=>{
+  const sync=()=>{
+   const id=new URLSearchParams(window.location.search).get("screen");
+   const part=id?.startsWith("M18-")?id.slice(4):"S01";
+   setScreen(SCREENS.includes(part as Screen)?part as Screen:"S01");
+  };
+  window.addEventListener("popstate",sync);
+  return()=>window.removeEventListener("popstate",sync);
+ },[]);
+ const navigate=useCallback((next:Screen)=>{
+  setScreen(next);
+  const u=new URL(window.location.href);
+  u.searchParams.set("screen","M18-"+next);
+  window.history.pushState(null,"",u.pathname+u.search+u.hash);
+  window.dispatchEvent(new Event("synqoria:navigation-change"));
+ },[]);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");
  const [offline,setOffline]=useState(false);
@@ -293,7 +323,7 @@ export function PatientPortal({initial="S01"}:{initial?:Screen}){
   if(v&&!UUID.test(v)){setMessage(t.invalid);return;}
   setSubject(v);setMessage("");
  };
- const c:Ctx={t,lang,subject,busy,offline,act,go:setScreen};
+ const c:Ctx={t,lang,subject,busy,offline,act,go:navigate};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
@@ -301,11 +331,11 @@ export function PatientPortal({initial="S01"}:{initial?:Screen}){
   <div className={styles.header}>
    <div><p className={styles.eyebrow}>SYNQORIA / M18 / {screen}</p><h1>{t.title}: {t.nav[screen]}</h1></div>
    <label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
+    <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>
   </div>
   <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=><li key={s}>
-   <button type="button" aria-current={s===screen?"page":undefined} onClick={()=>setScreen(s)}>{t.nav[s]}</button></li>)}</ul></nav>
+   <button type="button" aria-current={s===screen?"page":undefined} onClick={()=>navigate(s)}>{t.nav[s]}</button></li>)}</ul></nav>
   <form className={styles.bar} onSubmit={e=>{e.preventDefault();applySubject();}}>
    <Field label={t.actingLabel} value={draft} onChange={setDraft} required={false}/>
    <button type="submit">{t.apply}</button>
