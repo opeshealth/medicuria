@@ -1,4 +1,5 @@
 "use client";
+import {TriageCasePicker} from "../../../components/shared-pickers/pickers";
 import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -69,8 +70,8 @@ export default function TriageReassessmentReview(){
   <section id="audit-content" className="syn-audit-panel">
    <h2>{t.history}</h2><p>{t.intro}</p>
    <form noValidate onSubmit={e=>{e.preventDefault();setRecords([]);setNext(null);void read(0);}} className="syn-audit-form">
-    <label>{t.patient}<input type="text" inputMode="text" maxLength={36} spellCheck={false} autoComplete="off" value={patientId} onChange={e=>setPatientId(e.target.value.trim().toLowerCase())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
-    <label>{t.triage}<input type="text" maxLength={36} spellCheck={false} autoComplete="off" value={caseId} onChange={e=>setCaseId(e.target.value.trim().toLowerCase())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
+    
+    <TriageCasePicker id="tr-case" lang={locale} value={caseId} onChange={r=>{setPatientId(r?.patientId??"");setCaseId(r?.caseId??"");}}/>
     <div className="syn-audit-actions"><button type="submit" disabled={phase==="loading"}><RefreshCcw size={16} aria-hidden="true"/>{t.load}</button><button type="button" onClick={clear}>{t.clear}</button></div>
    </form>
    <div role="status" aria-live="polite" className="syn-audit-status" data-audit-status={phase}>{t[phase]}</div>

@@ -1,4 +1,5 @@
 "use client";
+import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -59,7 +60,7 @@ export function EncounterWorklist(){
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.note}</p>
   <div className={styles.panel}><h2>{t.provisionTitle}</h2>
-   <div className={styles.grid}><label className={styles.field} htmlFor="wl-patient">{t.patient}<input id="wl-patient" value={patient} maxLength={36} spellCheck={false} autoComplete="off" aria-describedby="wl-need" onChange={e=>setPatient(e.target.value.trim())}/></label></div>
+   <div className={styles.grid}><PatientPicker id="wl-patient" aria-describedby="wl-need" lang={lang} value={patient} onChange={setPatient}/></div>
    {!valid&&<p id="wl-need">{t.needPatient}</p>}
    <div className={styles.actions}><button type="button" disabled={!valid||provision==="saving"} onClick={()=>void submit()}>{t.provision}</button></div>
    <div role="status" aria-live="polite" data-provision-status={provision}>{message}{created&&<> <code data-provisioned-encounter={created}>{created}</code></>}</div>

@@ -154,7 +154,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   <tbody>{detail.reports.map(r=><tr key={r.versionId}><td>{r.versionNo} {r.kind==="AMENDMENT"?"(+)":""}</td><td>{label(r.status)}{r.criticalFinding?" · !":""}</td><td>{r.authorId.slice(0,8)}</td><td>{r.verifiedBy?r.verifiedBy.slice(0,8):"-"}</td><td>{r.findings}</td><td>{r.impression}</td></tr>)}</tbody></table></div>}</div>;
  const historyTable=detail&&<div className={styles.panel}><h2>{t.history}</h2><ol>{detail.events.map(e=><li key={e.seq}>{e.seq}. {e.eventType} · {e.occurredAt} · {e.authorizationRef}</li>)}</ol></div>;
  const refuse=state==="dark"?t.notAuthorized:state==="cell"?t.notIntegrated:state==="signin"?t.signin:state==="forbidden"?t.forbidden:"";
- return <main className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M12 · {screen}</p><h1>{title(t,screen)}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>

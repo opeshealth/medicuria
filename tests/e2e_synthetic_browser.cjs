@@ -224,7 +224,7 @@ async function provision(page, lang, persona) {
   const t = T[lang], patient = seededPatient();
   await signIn(page, persona);
   await open(page, "M04-S01", lang);
-  await page.locator("#wl-patient").fill(patient);
+  await page.locator("#wl-patient").selectOption(patient);
   const r = await clickAwaiting(page, t.provisionBtn, "/provision");
   if (r.status() !== 200) throw new Error(`provision answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
   const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
@@ -242,8 +242,8 @@ async function M04start(page, lang, { encounter }) {
   if (lang === "fr") await page.getByRole("button", { name: t.langButton, exact: true }).click();
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
   const panel = page.locator("section:has(#es-patient)");
-  await panel.locator("#es-patient").fill(state[lang].encounter.patient);
-  await panel.locator("#es-encounter").fill(encounter);
+  await panel.locator("#es-patient").selectOption(state[lang].encounter.patient);
+  await panel.locator("#es-encounter").selectOption(encounter);
   await panel.getByRole("button", { name: t.loadEnc, exact: true }).click();
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   for (const [label, operation] of [[t.checkin, "encounter.checkin"], [t.activate, "encounter.activate"]]) {
@@ -257,8 +257,8 @@ async function admissionStep(page, lang, persona, { patient, encounter }, label,
   const t = T[lang];
   await signIn(page, persona);
   await open(page, "M04-S03", lang);
-  await page.locator("#ad-patient").fill(patient);
-  await page.locator("#ad-encounter").fill(encounter);
+  await page.locator("#ad-patient").selectOption(patient);
+  await page.locator("#ad-encounter").selectOption(encounter);
   await page.getByRole("button", { name: t.loadEnc, exact: true }).click();
   await page.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   if (fill) await fill();

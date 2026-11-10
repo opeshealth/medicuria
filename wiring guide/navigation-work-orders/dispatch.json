@@ -1,0 +1,879 @@
+{
+  "schemaVersion": "synqoria.navigation-two-claude-dispatch.v1",
+  "created": "2026-11-10",
+  "repo": "exerateanalytical/synqoria",
+  "mainShaAtCreation": "17c45012452f92b0da160dd74367c426d1085249",
+  "intent": "Complete all module navigation and functional task transitions before formal certification, without replacing verified source",
+  "ownerPolicy": "exclusive_20_20_no_coding_by_p03_or_codex",
+  "status": "WORK_ORDERS_PUBLISHED_ONLY_CLAUDE_RUNTIME_NOT_STARTED",
+  "sharedP03": {
+    "screenIds": [
+      "G-S01",
+      "G-S02",
+      "G-S03",
+      "G-S04",
+      "G-S05",
+      "G-S06",
+      "G-S07",
+      "G-S08",
+      "G-S09",
+      "G-S10",
+      "G-S11",
+      "G-S12"
+    ],
+    "owns": "shared shell navigation contracts, cross-module integration and CI; no domain module",
+    "pr430": "https://github.com/exerateanalytical/synqoria/pull/430",
+    "required": "P03 owns all shared navigation source changes, reviewer accepts exact-head CI"
+  },
+  "lanes": {
+    "claude_original": {
+      "owner": "claude_original",
+      "maxConcurrentGenuineWorkers": 10,
+      "exclusiveModuleCount": 20,
+      "canonicalScreenCount": 114,
+      "slots": [
+        {
+          "slot": 1,
+          "modulesInOrder": [
+            "M01",
+            "M25"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 2,
+          "modulesInOrder": [
+            "M02",
+            "M26"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 3,
+          "modulesInOrder": [
+            "M03",
+            "M27"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 4,
+          "modulesInOrder": [
+            "M04",
+            "M07"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 5,
+          "modulesInOrder": [
+            "M05",
+            "M08"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 6,
+          "modulesInOrder": [
+            "M06",
+            "M09"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 7,
+          "modulesInOrder": [
+            "M21",
+            "M10"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 8,
+          "modulesInOrder": [
+            "M22",
+            "M11"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 9,
+          "modulesInOrder": [
+            "M23",
+            "M12"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 10,
+          "modulesInOrder": [
+            "M24",
+            "M13"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        }
+      ],
+      "modules": [
+        {
+          "id": "M01",
+          "name": "Patient registration",
+          "canonicalScreenIds": [
+            "M01-S01",
+            "M01-S02",
+            "M01-S03",
+            "M01-S04",
+            "M01-S05",
+            "M01-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M02",
+          "name": "Appointments and scheduling",
+          "canonicalScreenIds": [
+            "M02-S01",
+            "M02-S02",
+            "M02-S03",
+            "M02-S04",
+            "M02-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M03",
+          "name": "Triage and emergency intake",
+          "canonicalScreenIds": [
+            "M03-S01",
+            "M03-S02",
+            "M03-S03",
+            "M03-S04",
+            "M03-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M04",
+          "name": "Encounters, admission and beds",
+          "canonicalScreenIds": [
+            "M04-S01",
+            "M04-S02",
+            "M04-S03",
+            "M04-S04",
+            "M04-S05",
+            "M04-S06",
+            "M04-S07"
+          ],
+          "canonicalScreenCount": 7,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M05",
+          "name": "Clinical notes and diagnoses",
+          "canonicalScreenIds": [
+            "M05-S01",
+            "M05-S02",
+            "M05-S03",
+            "M05-S04",
+            "M05-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M06",
+          "name": "Observations and vitals",
+          "canonicalScreenIds": [
+            "M06-S01",
+            "M06-S02",
+            "M06-S03",
+            "M06-S04",
+            "M06-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M07",
+          "name": "Allergies",
+          "canonicalScreenIds": [
+            "M07-S01",
+            "M07-S02",
+            "M07-S03",
+            "M07-S04",
+            "M07-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M08",
+          "name": "Medication prescribing",
+          "canonicalScreenIds": [
+            "M08-S01",
+            "M08-S02",
+            "M08-S03",
+            "M08-S04",
+            "M08-S05",
+            "M08-S06",
+            "M08-S07"
+          ],
+          "canonicalScreenCount": 7,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M09",
+          "name": "Medication administration",
+          "canonicalScreenIds": [
+            "M09-S01",
+            "M09-S02",
+            "M09-S03",
+            "M09-S04",
+            "M09-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M10",
+          "name": "Nursing care",
+          "canonicalScreenIds": [
+            "M10-S01",
+            "M10-S02",
+            "M10-S03",
+            "M10-S04",
+            "M10-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M11",
+          "name": "Laboratory",
+          "canonicalScreenIds": [
+            "M11-S01",
+            "M11-S02",
+            "M11-S03",
+            "M11-S04",
+            "M11-S05",
+            "M11-S06",
+            "M11-S07",
+            "M11-S08",
+            "M11-S09"
+          ],
+          "canonicalScreenCount": 9,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M12",
+          "name": "Imaging and radiology",
+          "canonicalScreenIds": [
+            "M12-S01",
+            "M12-S02",
+            "M12-S03",
+            "M12-S04",
+            "M12-S05",
+            "M12-S06",
+            "M12-S07"
+          ],
+          "canonicalScreenCount": 7,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M13",
+          "name": "Pharmacy dispensing",
+          "canonicalScreenIds": [
+            "M13-S01",
+            "M13-S02",
+            "M13-S03",
+            "M13-S04",
+            "M13-S05",
+            "M13-S06",
+            "M13-S07"
+          ],
+          "canonicalScreenCount": 7,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M21",
+          "name": "Procurement and suppliers",
+          "canonicalScreenIds": [
+            "M21-S01",
+            "M21-S02",
+            "M21-S03",
+            "M21-S04",
+            "M21-S05",
+            "M21-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M22",
+          "name": "Stores",
+          "canonicalScreenIds": [
+            "M22-S01",
+            "M22-S02",
+            "M22-S03",
+            "M22-S04",
+            "M22-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M23",
+          "name": "Assets and maintenance",
+          "canonicalScreenIds": [
+            "M23-S01",
+            "M23-S02",
+            "M23-S03",
+            "M23-S04",
+            "M23-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M24",
+          "name": "Human resources and payroll",
+          "canonicalScreenIds": [
+            "M24-S01",
+            "M24-S02",
+            "M24-S03",
+            "M24-S04",
+            "M24-S05",
+            "M24-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M25",
+          "name": "Transport and ambulances",
+          "canonicalScreenIds": [
+            "M25-S01",
+            "M25-S02",
+            "M25-S03",
+            "M25-S04",
+            "M25-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M26",
+          "name": "Catering and diets",
+          "canonicalScreenIds": [
+            "M26-S01",
+            "M26-S02",
+            "M26-S03",
+            "M26-S04"
+          ],
+          "canonicalScreenCount": 4,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M27",
+          "name": "Mortuary",
+          "canonicalScreenIds": [
+            "M27-S01",
+            "M27-S02",
+            "M27-S03",
+            "M27-S04",
+            "M27-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_original",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        }
+      ]
+    },
+    "claude_newest": {
+      "owner": "claude_newest",
+      "maxConcurrentGenuineWorkers": 10,
+      "exclusiveModuleCount": 20,
+      "canonicalScreenCount": 135,
+      "slots": [
+        {
+          "slot": 1,
+          "modulesInOrder": [
+            "M16",
+            "M38"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 2,
+          "modulesInOrder": [
+            "M28",
+            "M39"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 3,
+          "modulesInOrder": [
+            "M29",
+            "M40"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 4,
+          "modulesInOrder": [
+            "M30",
+            "M14"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 5,
+          "modulesInOrder": [
+            "M31",
+            "M15"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 6,
+          "modulesInOrder": [
+            "M32",
+            "M17"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 7,
+          "modulesInOrder": [
+            "M33",
+            "M18"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 8,
+          "modulesInOrder": [
+            "M34",
+            "M19"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 9,
+          "modulesInOrder": [
+            "M35",
+            "M20"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        },
+        {
+          "slot": 10,
+          "modulesInOrder": [
+            "M37",
+            "M36"
+          ],
+          "activeModule": null,
+          "executionStatus": "NOT_STARTED"
+        }
+      ],
+      "modules": [
+        {
+          "id": "M14",
+          "name": "Surgery and theatre",
+          "canonicalScreenIds": [
+            "M14-S01",
+            "M14-S02",
+            "M14-S03",
+            "M14-S04",
+            "M14-S05",
+            "M14-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M15",
+          "name": "Blood bank",
+          "canonicalScreenIds": [
+            "M15-S01",
+            "M15-S02",
+            "M15-S03",
+            "M15-S04",
+            "M15-S05",
+            "M15-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M16",
+          "name": "Referrals and transitions",
+          "canonicalScreenIds": [
+            "M16-S01",
+            "M16-S02",
+            "M16-S03",
+            "M16-S04",
+            "M16-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M17",
+          "name": "Specialty clinical packages",
+          "canonicalScreenIds": [
+            "M17-S01",
+            "M17-S02",
+            "M17-S03",
+            "M17-S04",
+            "M17-P01-S01",
+            "M17-P01-S02",
+            "M17-P01-S03",
+            "M17-P02-S01",
+            "M17-P02-S02",
+            "M17-P02-S03",
+            "M17-P03-S01",
+            "M17-P03-S02",
+            "M17-P03-S03",
+            "M17-P04-S01",
+            "M17-P04-S02",
+            "M17-P04-S03",
+            "M17-P05-S01",
+            "M17-P05-S02",
+            "M17-P05-S03",
+            "M17-P06-S01",
+            "M17-P06-S02",
+            "M17-P06-S03",
+            "M17-P07-S01",
+            "M17-P07-S02",
+            "M17-P07-S03",
+            "M17-P08-S01",
+            "M17-P08-S02",
+            "M17-P08-S03"
+          ],
+          "canonicalScreenCount": 28,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M18",
+          "name": "Patient portal",
+          "canonicalScreenIds": [
+            "M18-S01",
+            "M18-S02",
+            "M18-S03",
+            "M18-S04",
+            "M18-S05",
+            "M18-S06",
+            "M18-S07",
+            "M18-S08",
+            "M18-S09"
+          ],
+          "canonicalScreenCount": 9,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M19",
+          "name": "Billing and cashier",
+          "canonicalScreenIds": [
+            "M19-S01",
+            "M19-S02",
+            "M19-S03",
+            "M19-S04",
+            "M19-S05",
+            "M19-S06",
+            "M19-S07"
+          ],
+          "canonicalScreenCount": 7,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M20",
+          "name": "Insurance and claims",
+          "canonicalScreenIds": [
+            "M20-S01",
+            "M20-S02",
+            "M20-S03",
+            "M20-S04",
+            "M20-S05",
+            "M20-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M28",
+          "name": "Operations and analytics",
+          "canonicalScreenIds": [
+            "M28-S01",
+            "M28-S02",
+            "M28-S03",
+            "M28-S04",
+            "M28-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M29",
+          "name": "Facility configuration",
+          "canonicalScreenIds": [
+            "M29-S01",
+            "M29-S02",
+            "M29-S03",
+            "M29-S04"
+          ],
+          "canonicalScreenCount": 4,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M30",
+          "name": "Terminology and clinical content",
+          "canonicalScreenIds": [
+            "M30-S01",
+            "M30-S02",
+            "M30-S03",
+            "M30-S04",
+            "M30-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M31",
+          "name": "Forms and documents",
+          "canonicalScreenIds": [
+            "M31-S01",
+            "M31-S02",
+            "M31-S03",
+            "M31-S04",
+            "M31-S05",
+            "M31-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M32",
+          "name": "Consent and privacy",
+          "canonicalScreenIds": [
+            "M32-S01",
+            "M32-S02",
+            "M32-S03",
+            "M32-S04",
+            "M32-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M33",
+          "name": "Identity and access",
+          "canonicalScreenIds": [
+            "M33-S01",
+            "M33-S02",
+            "M33-S03",
+            "M33-S04",
+            "M33-S05",
+            "M33-S06",
+            "M33-S07"
+          ],
+          "canonicalScreenCount": 7,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M34",
+          "name": "Audit and provenance",
+          "canonicalScreenIds": [
+            "M34-S01",
+            "M34-S02",
+            "M34-S03",
+            "M34-S04",
+            "M34-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M35",
+          "name": "Interoperability",
+          "canonicalScreenIds": [
+            "M35-S01",
+            "M35-S02",
+            "M35-S03",
+            "M35-S04",
+            "M35-S05",
+            "M35-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M36",
+          "name": "Devices and gateways",
+          "canonicalScreenIds": [
+            "M36-S01",
+            "M36-S02",
+            "M36-S03",
+            "M36-S04",
+            "M36-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M37",
+          "name": "Notifications",
+          "canonicalScreenIds": [
+            "M37-S01",
+            "M37-S02",
+            "M37-S03",
+            "M37-S04"
+          ],
+          "canonicalScreenCount": 4,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M38",
+          "name": "Offline synchronization",
+          "canonicalScreenIds": [
+            "M38-S01",
+            "M38-S02",
+            "M38-S03",
+            "M38-S04",
+            "M38-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M39",
+          "name": "Tenant and cell fleet",
+          "canonicalScreenIds": [
+            "M39-S01",
+            "M39-S02",
+            "M39-S03",
+            "M39-S04",
+            "M39-S05"
+          ],
+          "canonicalScreenCount": 5,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        },
+        {
+          "id": "M40",
+          "name": "Reliability and recovery",
+          "canonicalScreenIds": [
+            "M40-S01",
+            "M40-S02",
+            "M40-S03",
+            "M40-S04",
+            "M40-S05",
+            "M40-S06"
+          ],
+          "canonicalScreenCount": 6,
+          "owner": "claude_newest",
+          "status": "NOT_VERIFIED",
+          "testEvidence": []
+        }
+      ]
+    }
+  }
+}

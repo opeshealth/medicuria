@@ -49,7 +49,7 @@ keytool -genkeypair -alias edge -keyalg RSA -keysize 2048 -validity 7 -dname "CN
   -keystore "$OUT/tls-edge/tls.p12" -storetype PKCS12 -storepass "$EDGE_PASS" 2>/dev/null
 keytool -certreq -alias edge -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null | \
   keytool -gencert -alias ca -keystore "$TMP/ca.p12" -storepass "$CA_PASS" -validity 7 -rfc \
-    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
+    -ext san=dns:clinical-cell.synthetic.internal,dns:privacy-api-synthetic.test,dns:web-synthetic.test,dns:clinical-api-synthetic.test,dns:scheduling-api-synthetic.test,dns:ops-api-synthetic.test,dns:hr-api-synthetic.test,dns:nutrition-api-synthetic.test,dns:analytics-api-synthetic.test,dns:audit-api-synthetic.test,dns:content-api-synthetic.test,dns:fleet-api-synthetic.test,dns:integrations-api-synthetic.test,dns:offline-api-synthetic.test,dns:reliability-api-synthetic.test,dns:pharmacy-api-synthetic.test,dns:insurance-api-synthetic.test,dns:specialty-api-synthetic.test,dns:referrals-api-synthetic.test,dns:portal-api-synthetic.test -ext eku=serverAuth -outfile "$TMP/edge.pem" 2>/dev/null
 keytool -importcert -noprompt -alias ca -file "$TMP/ca.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 keytool -importcert -noprompt -alias edge -file "$TMP/edge.pem" -keystore "$OUT/tls-edge/tls.p12" -storepass "$EDGE_PASS" 2>/dev/null
 printf '%s' "$EDGE_PASS" > "$OUT/tls-edge/tls.pass"
@@ -87,6 +87,8 @@ pharmacy-core|PHARMACY|pharmacy_synthetic_test|synqoria_pharmacy_runtime
 portal-core|PORTAL|portal_synthetic_test|synqoria_portal_runtime
 privacy-core|PRIVACY|privacy_synthetic_test|synqoria_privacy_runtime
 referrals-core|REFERRAL|referrals_synthetic_test|synqoria_referral_runtime
+audit-relay|AUDIT_RELAY|audit_relay_synthetic_test|synqoria_audit_relay_runtime
+analytics-feed|ANALYTICS_FEED|analytics_feed_synthetic_test|synqoria_analytics_feed_runtime
 reliability-core|RELIABILITY|reliability_synthetic_test|synqoria_reliability_runtime
 scheduling-core|SCHEDULING|scheduling_synthetic_test|synqoria_schedule_runtime
 specialty-core|SPECIALTY|specialty_synthetic_test|synqoria_specialty_runtime
@@ -130,10 +132,17 @@ printf '%s' "$WEB_CLIENT_SECRET" > "$OUT/issuer/client_secret"
 printf "export SYNQORIA_OPS_OIDC_CLIENT_SECRET='%s'\n" "$WEB_CLIENT_SECRET" > "$OUT/web/service.env"
 printf 'synqoria-synthetic-clinical' > "$OUT/issuer/clinical_audience"
 M32_CLIENT_SECRET=$(hex)
-printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY" > "$OUT/issuer/service_client"
+AUDIT_RELAY_SECRET=$(hex); ANALYTICS_FEED_SECRET=$(hex); M13_FEED_SECRET=$(hex)
+# Service clients: id|secret|audience|cell|facility|permissions. Each worker gets only its own ingest permission.
+{
+  printf 'synqoria-synthetic-clinical-m32|%s|synqoria-synthetic-privacy|%s|%s|m32:policy_evaluate\n' "$M32_CLIENT_SECRET" "$CELL" "$FACILITY"
+  printf 'synqoria-synthetic-audit-relay|%s|synqoria-synthetic-audit|%s|%s|m34:ingest\n' "$AUDIT_RELAY_SECRET" "$CELL" "$FACILITY"
+  printf 'synqoria-synthetic-analytics-feed|%s|synqoria-synthetic-analytics|%s|%s|m28:ingest\n' "$ANALYTICS_FEED_SECRET" "$CELL" "$FACILITY"
+  printf 'synqoria-synthetic-m13-feed|%s|synqoria-synthetic-pharmacy|%s|%s|pharmacy.feed\n' "$M13_FEED_SECRET" "$CELL" "$FACILITY"
+} > "$OUT/issuer/service_clients"
 # M20 reads and settles against the M19 ledger as a service principal; its m19 grants are the workforce_grants row seed.sh writes.
 BILLINGSVC=$(uuid); BILLING_CLIENT_SECRET=$(hex)
-printf 'synqoria-synthetic-m20-ledger|%s|synqoria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_client"
+printf 'synqoria-synthetic-m20-ledger|%s|synqoria-synthetic-operations|%s|%s|m19:read,m19:payer|%s\n' "$BILLING_CLIENT_SECRET" "$CELL" "$FACILITY" "$BILLINGSVC" >> "$OUT/issuer/service_clients"
 printf '%s' "$BILLING_CLIENT_SECRET" > "$OUT/insurance-core/ledger_client_secret"
 printf '%s' "$M32_CLIENT_SECRET" > "$OUT/clinical-core/m32_client_secret"
 printf 'https://web-synthetic.test:%s/api/operations/auth/callback' "$WEB_PORT" > "$OUT/issuer/redirect_uri"
@@ -269,6 +278,15 @@ dietplanner|SYNTHETIC M26 diet planner|$DIETPLANNER|$TENANT|$FACILITY|$CELL|synq
 dietchecker|SYNTHETIC M26 diet order checker|$DIETCHECKER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:order_approve,m26:plan_release,m26:subst_decide,m26:dispatch_approve,nutrition.patient.read
 kitchen|SYNTHETIC M26 kitchen and delivery|$KITCHEN|$TENANT|$FACILITY|$CELL|synqoria-synthetic-nutrition=m26:worklist_read,m26:order_read,m26:prep_record,m26:delivery_read,m26:delivery_record,m26:ack_record,nutrition.print.tray
 PERS
+# Personas from init/personas.catalog, one uuid each; existing rows reuse the actors above. operations-audience personas get a workforce grant in seed.sh.
+: > "$OUT/seed/ops_roster.txt"
+grep -v '^#' /init/personas.catalog | while IFS='|' read -r module key label audience perms; do
+  [ "$audience" != existing ] || continue
+  grep -q "^$key|" "$OUT/issuer/personas.txt" && continue
+  sub=$(uuid)
+  printf '%s|%s|%s|%s|%s|%s|synqoria-synthetic-%s=%s\n' "$key" "$label" "$sub" "$TENANT" "$FACILITY" "$CELL" "$audience" "$perms" >> "$OUT/issuer/personas.txt"
+  if [ "$audience" = operations ]; then printf '%s %s\n' "$sub" "$perms" >> "$OUT/seed/ops_roster.txt"; fi
+done
 # Public native clients of the two Expo apps: id|exact redirect|service audiences. They hold no secret, so the audience list is their only privilege boundary.
 cat > "$OUT/issuer/mobile_clients" <<MOBILE
 synqoria-synthetic-staff-mobile|org.synqoria.staff://oauth/callback|synqoria-synthetic-offline
@@ -362,6 +380,61 @@ ISSUER_PW=$(hex)
 printf 'synqoria_operations_evidence_issuer %s\n' "$ISSUER_PW" >> "$OUT/db/helper_roles"
 printf "export SYNQORIA_OPS_EVIDENCE_ISSUER_PASSWORD='%s'\n" "$ISSUER_PW" >> "$OUT/operations-core/service.env"
 
+. /init/source-db.sh
+pw_for() { awk -v db="$1" '$1==db {print $3}' "$OUT/db/role_passwords"; }
+AUDIT_READER_PW=$(hex); FEED_READER_PW=$(hex); M13_READER_PW=$(hex)
+{ printf 'synqoria_audit_relay_reader %s\n' "$AUDIT_READER_PW"; printf 'synqoria_analytics_feed_reader %s\n' "$FEED_READER_PW"; printf 'synqoria_m13_feed_reader %s\n' "$M13_READER_PW"; } >> "$OUT/db/helper_roles"
+
+# audit-relay: Ed25519 evidence key generated per stack (never committed), one reader connection per registered source.
+mkdir -p "$OUT/audit-relay"
+openssl genpkey -algorithm ed25519 -out "$OUT/audit-relay/signing.pk8"
+printf '%s' "$AUDIT_RELAY_SECRET" > "$OUT/audit-relay/client_secret"
+pw_for audit_relay_synthetic_test > "$OUT/audit-relay/db_password"
+printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
+{
+  printf '{"scopes":[{"cell":"%s","facility":"%s"}],' "$CELL" "$FACILITY"
+  printf '"relayDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/audit_relay_synthetic_test","username":"synqoria_audit_relay_runtime","passwordFile":"/run/synqoria/db_password"},'
+  printf '"token":{"endpoint":"%s/token","clientId":"synqoria-synthetic-audit-relay","clientSecretFile":"/run/synqoria/client_secret","audience":"synqoria-synthetic-audit"},' "$ISSUER"
+  printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/synqoria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
+  sep=
+  for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' /services/audit-relay/config/sources.json); do
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_audit_relay_reader","passwordFile":"/run/synqoria/reader_password"}' "$sep" "${pair%|*}" "$(db_for_service "${pair#*|}")"
+    sep=,
+  done
+  printf ']}'
+} > "$OUT/audit-relay/relay.json"
+
+# analytics-feed: a stable analytics source id per registered source; the sidecar refreshes the facility bearer file. Sources are registered through M28, not here.
+mkdir -p "$OUT/analytics-feed" "$OUT/feed-token"
+pw_for analytics_feed_synthetic_test > "$OUT/analytics-feed/db_password"
+printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
+{
+  printf '{"scopes":[{"cell":"%s","facility":"%s"}],"analyticsBaseUrl":"http://analytics-core:8098",' "$CELL" "$FACILITY"
+  printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test","username":"synqoria_analytics_feed_runtime","passwordFile":"/run/synqoria/db_password"},'
+  printf '"token":{"bearerFile":"/feed-token/{facility}"},"sources":['
+  sep=
+  for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_analytics_feed_reader","passwordFile":"/run/synqoria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$(db_for_schema "${pair#*|}")" "$(uuid)"
+    sep=,
+  done
+  printf ']}'
+} > "$OUT/analytics-feed/feed.json"
+printf 'synqoria-synthetic-analytics-feed' > "$OUT/feed-token/client_id"
+printf '%s' "$ANALYTICS_FEED_SECRET" > "$OUT/feed-token/client_secret"
+printf 'synqoria-synthetic-analytics' > "$OUT/feed-token/audience"
+printf '%s' "$FACILITY" > "$OUT/feed-token/facility"
+printf '%s/token' "$ISSUER" > "$OUT/feed-token/token_endpoint"
+cp "$TMP/ca.pem" "$OUT/feed-token/ca.pem"
+
+# M13 feed relay: idles while the gate is closed; this config applies only once the module is authorized.
+mkdir -p "$OUT/m13-feed-relay"
+printf 'export JAVA_OPTS='"'"'%s -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'"'"'\n' "$JAVA_OPTS_COMMON" "$TRUST_PASS" > "$OUT/m13-feed-relay/service.env"
+cp "$TMP/truststore.p12" "$OUT/m13-feed-relay/truststore.p12"
+printf '%s' "$M13_FEED_SECRET" > "$OUT/m13-feed-relay/client_secret"
+pw_for pharmacy_synthetic_test > "$OUT/m13-feed-relay/pharmacy_password"
+printf '%s' "$M13_READER_PW" > "$OUT/m13-feed-relay/reader_password"
+printf '{"scopes":[{"cell":"%s","tenant":"%s","facility":"%s"}],"pharmacyBaseUrl":"https://pharmacy-api-synthetic.test:8443","pharmacyDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/pharmacy_synthetic_test","username":"synqoria_pharmacy_runtime","passwordFile":"/run/synqoria/pharmacy_password"},"sourceDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/clinical_synthetic_test","username":"synqoria_m13_feed_reader","passwordFile":"/run/synqoria/reader_password"},"token":{"endpoint":"%s/token","clientId":"synqoria-synthetic-m13-feed","clientSecretFile":"/run/synqoria/client_secret","audience":"synqoria-synthetic-pharmacy"}}' "$CELL" "$TENANT" "$FACILITY" "$ISSUER" > "$OUT/m13-feed-relay/relay.json"
+
 cat > "$OUT/seed/ids.env" <<EOF
 CELL=$CELL
 FACILITY=$FACILITY
@@ -416,5 +489,7 @@ rm -rf "$TMP"
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
 chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge"
+# feed-token runs as root with all capabilities dropped, so it can read only files root owns.
+chown -R 0:0 "$OUT/feed-token"
 touch "$OUT/.done"
 echo "throwaway secrets generated"

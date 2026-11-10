@@ -1,5 +1,8 @@
 import {NextRequest,NextResponse} from "next/server";
 import {getM28StaffAuthorization} from "../staff-authorization.mjs";
+import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
+import {serviceBearer} from "../../../../../lib/service-token";
+import {syntheticAnalyticsExchange} from "../../../../../lib/analytics/synthetic-exchange.mjs";
 import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/analytics/proxy-policy";
 
 /**
@@ -37,17 +40,29 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  let origin;
  try{origin=apiOrigin();}catch{return send("analytics_not_configured",503);}
  const staff=getM28StaffAuthorization();
- if(!staff)return send("analytics_not_configured",503);
+ // Without the P03 runtime, only an explicitly synthetic deployment may use the service token exchange that the other BFFs use.
+ const synthetic=!staff&&syntheticAnalyticsExchange(process.env);
+ if(!staff&&!synthetic)return send("analytics_not_configured",503);
  const parts=(await context.params).segments;
  if(!isSafeSegments(parts))return send("invalid_path",404);
  const path=parts.join("/");
  if(!isAllowed(method,path))return send("route_denied",404);
  // A write requires the P03 public Origin, browser fetch metadata and a
  // non-simple JSON request with an idempotency header. No cross-origin CORS is offered.
- if(method==="POST"&&(request.headers.get("origin")!==staff.publicOrigin||
+ if(method==="POST"&&staff&&(request.headers.get("origin")!==staff.publicOrigin||
     request.headers.get("sec-fetch-site")!=="same-origin"))return send("csrf_denied",403);
+ if(method==="POST"&&synthetic){
+  let config;
+  try{config=opsConfig();}catch{return send("analytics_not_configured",503);}
+  if(!opsCheckOrigin(request,config)||!opsCheckCsrf(request))return send("csrf_denied",403);
+ }
  let token:string;
- try{token=await staff.bearerFor(request);}catch{return send("identity_denied",401);}
+ if(staff){try{token=await staff.bearerFor(request);}catch{return send("identity_denied",401);}}
+ else{
+  const exchange=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"analytics");
+  if(!exchange.ok)return send(exchange.error,exchange.status);
+  token=exchange.token;
+ }
  const query=safeQuery(request.nextUrl.searchParams);
  if(!query)return send("unsupported_filter",400);
  const url=new URL("/api/v1/analytics/"+path,origin);

@@ -19,7 +19,7 @@
     {
       "id": "M03-LIFECYCLE",
       "type": "invariant",
-      "description": "waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved",
+      "description": "waiting â†’ assessed â†’ prioritized â†’ assigned â†’ handed-over; reassessment/escalation; priority rules clinically approved",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -135,7 +135,7 @@
     {
       "id": "M03-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -171,12 +171,12 @@
     {
       "id": "M03-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved",
+      "description": "waiting â†’ assessed â†’ prioritized â†’ assigned â†’ handed-over; reassessment/escalation; priority rules clinically approved",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 320,
-      "sourceVerbatim": "| M03 | Triage, emergency intake and queues | Emergency care / core | A | waiting → assessed → prioritized → assigned → handed-over; reassessment/escalation; priority rules clinically approved |",
+      "sourceVerbatim": "| M03 | Triage, emergency intake and queues | Emergency care / core | A | waiting â†’ assessed â†’ prioritized â†’ assigned â†’ handed-over; reassessment/escalation; priority rules clinically approved |",
       "specificationId": "M03-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -337,12 +337,12 @@
     {
       "id": "M03-FLOW-W01",
       "type": "cross_module_journey",
-      "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
+      "description": "Outpatient visit | normal: M01-S01 â†’ M01-S03 â†’ M04-S01/S02 â†’ M03-S03 â†’ M05-S01/S02 â†’ M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1105,
-      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
+      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 â†’ M01-S03 â†’ M04-S01/S02 â†’ M03-S03 â†’ M05-S01/S02 â†’ M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
       "specificationId": "M03-FLOW-W01",
       "sourceDerived": true
     },
@@ -486,7 +486,8 @@
       "note": "Double-submit CSRF check added to the state-changing clinical BFF routes (apps/web/lib/clinical-csrf.mjs) and the screens now send the token. Security fix, engineering evidence only. Status unchanged: unverified."
     },
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-    "2026-11-10 navigation worker w3 (branch nav/w3-m03-triage-navigation-20261110): new non-gating synthetic browser lane .github/workflows/nav-m03-triage-browser.yml runs tests/nav_m03_triage_browser.cjs against deploy/synthetic for M03-S01..S05: shell click group>module>screen, deep link, refresh, Back/Forward, single active sidebar item and breadcrumb, EN/FR shell switch, skip link, 375px drawer, unsigned, denied, offline, expired session, unsaved-change leave, intake save with PostgreSQL readback. Each case reports PASS/BROKEN/BLOCKED/NOT_VERIFIED in the nav-m03-results artifact; per-screen results are in the PR body. No source change; navigation evidence only. All requirement statuses remain unverified.",
-    "2026-11-10 synthetic CI unblock (feat/synthetic-unblock-navigation): SyntheticTestCompositionRoot now mounts the production triage intake, command, worklist, annotation, read and acuity-policy handlers (previously only emergency intake, so the worklist answered 404, PR #437), and the synthetic triage nurse grant carries triage read/queue/assess/prioritize/sign/handover/receive (no policy propose/review). Synthetic test deployment only. Status stays unverified."
+    "M03-S01 facility queue (GET /api/v1/triage/facility-queue, BFF /api/clinical/triage/facility-queue): lists cases of patients in the actor's care scope under the existing patient-scoped RLS, each patient needing its own evidence; patients without evidence are left out and bounds are reported as truncated. No typed patient or case identifiers on M03-S01. Station and clinician identifiers stay typed: no directory route exists. Engineering evidence on synthetic data only. Status unchanged: unverified.",
+    "2026-11-10 synthetic CI unblock (feat/synthetic-unblock-navigation): SyntheticTestCompositionRoot now mounts the production triage intake, command, worklist, annotation, read and acuity-policy handlers (previously only emergency intake, so the worklist answered 404, PR #437), and the synthetic triage nurse grant carries triage read/queue/assess/prioritize/sign/handover/receive (no policy propose/review). Synthetic test deployment only. Status stays unverified.",
+    "2026-11-10 navigation worker w3 (branch nav/w3-m03-triage-navigation-20261110): new non-gating synthetic browser lane .github/workflows/nav-m03-triage-browser.yml runs tests/nav_m03_triage_browser.cjs against deploy/synthetic for M03-S01..S05: shell click group>module>screen, deep link, refresh, Back/Forward, single active sidebar item and breadcrumb, EN/FR shell switch, skip link, 375px drawer, unsigned, denied, offline, expired session, unsaved-change leave, intake save with PostgreSQL readback. Each case reports PASS/BROKEN/BLOCKED/NOT_VERIFIED in the nav-m03-results artifact; per-screen results are in the PR body. No source change; navigation evidence only. All requirement statuses remain unverified."
   ]
 }

@@ -88,7 +88,7 @@ test("browser clients cannot reach other routes or fabricate records", () => {
  const client = read(root + "lib/clinical-bff.ts");
  assert.ok(client.includes('credentials:"same-origin"') && client.includes('cache:"no-store"') && client.includes("x-synq-ops-csrf"));
  assert.ok(client.includes("/api/\"+base+\"/proxy/"));
- const registryUi = read(root + "components/registry/RegistryWorkbench.tsx");
+ const registryUi = read(root + "components/registry/RegistryWorkbench.tsx") + read(root + "components/registry/MergeGovernance.tsx"); // merge decisions moved to the M01-S06 governance panel
  assert.ok(registryUi.includes('bff<Page>("registry","GET","page"') && registryUi.includes('"verify/"') && registryUi.includes('"merge-decision/"') && registryUi.includes('"POST","register"'));
  const unknownNeverInvented = registryUi.includes('legalName:f.name.trim()||null') && registryUi.includes('dateOfBirth:f.birth==="KNOWN"?f.dob:null');
  assert.ok(unknownNeverInvented, 'unknown demographics are sent as null, never invented');

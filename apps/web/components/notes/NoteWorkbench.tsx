@@ -1,4 +1,5 @@
 "use client";
+import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
@@ -131,9 +132,9 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.note_}</p>
   <form noValidate onSubmit={e=>{e.preventDefault();setEdits({});void load();}}>
-   <label>{x.patient}<input value={patient} onChange={e=>setPatient(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-   <label>{x.encounter}<input value={encounter} onChange={e=>setEncounter(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
-   <label>{x.note}<input value={noteId} onChange={e=>setNoteId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+   <PatientPicker id="note-patient" lang={lang} value={patient} onChange={id=>{setPatient(id);setEncounter("");}}/>
+   <EncounterPicker id="note-encounter" lang={lang} patient={patient} value={encounter} onChange={setEncounter}/>
+   <NotePicker id="note-id" lang={lang} patient={patient} encounter={encounter} value={noteId} onChange={setNoteId}/>
    <button type="submit" disabled={busy}>{x.load}</button>
    <button type="button" onClick={()=>{setPatient("");setEncounter("");setNoteId("");setNote(null);setTitle("");setBody("");setEdits({});dxRequest.current++;setDx({state:"idle",rows:[]});setPhase("idle");setMessage("");}}>{x.clear}</button>
    {screen==="M05-S02"&&<button type="button" disabled={busy||!ids} onClick={()=>{void startDraft();}}>{x.start}</button>}

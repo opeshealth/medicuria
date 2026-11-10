@@ -15,7 +15,7 @@ const screens:{id:Screen;en:string;fr:string}[]=[
  {id:"M16-S05",en:"Referral follow-up and closure",fr:"Suivi et clôture de la référence"}
 ];
 const dictionary={
- en:{language:"Language",refresh:"Refresh",subject:"Verified patient UUID",recipient:"Receiving facility UUID",
+ en:{language:"Language",refresh:"Refresh",loading:"Loading",all:"All",subject:"Verified patient UUID",recipient:"Receiving facility UUID",
   reason:"Referral reason code",summary:"Clinician-signed summary SHA-256",
   consent:"Independent consent proof UUID",proof:"External receiving/handover proof UUID",
   create:"Prepare referral",authorize:"Authorize independently",send:"Send authorized referral",
@@ -40,7 +40,7 @@ const dictionary={
   outstanding:"Outstanding result codes (comma separated; empty if none)",advice:"Returned advice SHA-256",reopen:"Reopen as draft",reopenReason:"Reopen reason code",
   returned:"Rejected: responsibility is back with the referring team. Reopen or withdraw this referral.",recorded:"Recorded step data",
   more:"Load more",loadingDetail:"Loading detail",detailFailed:"Could not load detail: ",openEsc:"open"},
- fr:{language:"Langue",refresh:"Actualiser",subject:"UUID du patient vérifié",recipient:"UUID de l'établissement receveur",
+ fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",all:"Tous",subject:"UUID du patient vérifié",recipient:"UUID de l'établissement receveur",
   reason:"Code du motif de référence",summary:"Empreinte SHA-256 du résumé médical signé",
   consent:"UUID de preuve de consentement indépendante",proof:"UUID de preuve de réception/transfert",
   create:"Préparer la référence",authorize:"Autoriser indépendamment",send:"Envoyer la référence autorisée",
@@ -206,13 +206,13 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
     aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
    <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}
   {state==="ready"&&<div className={styles.panel}>
    <label className={styles.field}>{t.status}<select value={filter}
-    onChange={e=>setFilter(e.target.value)}><option value="">All / Tous</option>
+    onChange={e=>setFilter(e.target.value)}><option value="">{t.all}</option>
     {["DRAFT","AUTHORIZED","SENT","ACCEPTED","REJECTED","TRANSFERRED","ATTENDED","CLOSED","CANCELLED","WITHDRAWN"].map(x=><option key={x}>{x}</option>)}</select></label>
    {!options.length?<p role="status">{t.empty}</p>:
     <div className={styles.tableWrap}><table className={styles.table}>

@@ -1,0 +1,58 @@
+name: NAV M08 medication prescribing (Issue #71 gate unchanged) - navigation contract and synthetic browser lane (engineering evidence only)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/web/components/medication/**'
+      - 'apps/web/lib/medication/**'
+      - 'apps/web/lib/m08/**'
+      - 'apps/web/app/api/medication/**'
+      - 'apps/web/app/workforce/clinical/**'
+      - 'apps/web/components/app-shell/**'
+      - 'apps/web/lib/app-shell/**'
+      - 'tests/nav_m08_task_navigation.test.mjs'
+      - 'tests/nav_m08_browser.cjs'
+      - '.github/workflows/nav-m08-medication.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    name: M08 task hand-off and route contract (node 26)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '26'
+      - run: node --test tests/nav_m08_task_navigation.test.mjs tests/m08_medication_web.test.mjs
+  browser:
+    name: M08 navigation in a real browser on the synthetic stack, gated (EN, FR, 375px)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Build and boot synthetic stack with the e2e overlay (no governed value is set in CI)
+        run: bash deploy/synthetic/e2e/up-e2e.sh
+      - name: Install browser driver
+        run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Run M08 navigation cases
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/nav-m08-results
+        run: node tests/nav_m08_browser.cjs --lang both
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: nav-m08-results
+          path: nav-m08-results
+      - name: Tear down
+        if: always()
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+      - name: Boundary of this evidence
+        if: always()
+        run: echo "Synthetic data and throw-away secrets only. Navigation evidence; no production, clinical or security acceptance is implied."

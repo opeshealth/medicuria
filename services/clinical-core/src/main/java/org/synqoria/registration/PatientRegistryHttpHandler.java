@@ -31,7 +31,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
 
  private static final String BASE="/api/v1/clinical/patients";
  private static final Pattern UUID_RE=Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
- private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates))?)?$");
+ private static final Pattern ROUTE=Pattern.compile("^"+BASE+"(?:/(merge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/("+UUID_RE.pattern()+")(?:/(demographics|identity-verification|duplicate-candidates|lineage))?|/(unmerge-requests)(?:/("+UUID_RE.pattern()+")/(decision))?|/(merge-queue))?$");
  /** True when this handler owns the path; the production router dispatches on it. */
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
  private final BearerAdmission bearer;private final ScopedConnections connections;private final Posture posture;private final Clock clock;
@@ -120,7 +120,7 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
  private static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;case "not_found"->404;
-   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person"->409;
+   case "stale_revision","command_id_reused","conflict","already_decided","stale_merge_basis","patient_merged","not_provisional","verified_requires_correction","maker_checker_same_person","not_merged"->409;
    case "invalid_reason","invalid_evidence","implausible_birth_date","invalid_limit","invalid_cursor","invalid_lookup","same_patient","constraint_violation"->422;
    default->503;
   };
@@ -135,9 +135,9 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    if(!m.matches()){send(x,404,ClinicalResponse.problem(404,"not_found"),rid);return;}
    boolean merge=m.group(1)!=null,decision=m.group(3)!=null;UUID patient=m.group(4)==null?null:UUID.fromString(m.group(4));String sub=m.group(5);
    String method=x.getRequestMethod();
-   boolean cand="duplicate-candidates".equals(sub);
-   boolean isWrite=merge?(method.equals("POST")):(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&method.equals("POST"));
-   boolean isRead=!merge&&method.equals("GET")&&(sub==null||cand);
+   boolean cand="duplicate-candidates".equals(sub),lineage="lineage".equals(sub),unmerge=m.group(6)!=null,queue=m.group(9)!=null;
+   boolean isWrite=merge||unmerge?(method.equals("POST")):queue?false:(patient==null?method.equals("POST")&&uri.getRawQuery()==null:sub!=null&&!cand&&!lineage&&method.equals("POST"));
+   boolean isRead=!merge&&!unmerge&&method.equals("GET")&&(queue||sub==null||cand||lineage);
    if(!isWrite&&!isRead){send(x,405,ClinicalResponse.problem(405,"method_not_allowed"),rid);return;}
    var h=x.getRequestHeaders();
    for(String n:List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User"))
@@ -162,6 +162,14 @@ public final class PatientRegistryHttpHandler implements HttpHandler {
    }
    var svc=new PatientIdentityJdbc(connections.forActor(a));
    try{
+    if(isRead&&(queue||lineage)){if(uri.getRawQuery()!=null)throw new IllegalArgumentException("query");send(x,200,render(queue?svc.mergeQueue(a):svc.lineage(a,patient)),rid);return;}
+    // Unmerge stays fail-closed (gate UNMERGE_POLICY_APPROVAL): no governance policy yet says who may reverse a merge, when, or how records are re-attributed.
+    // The reviewed unmerge store exists, but this route refuses before reaching it until that policy is approved.
+    if(unmerge){
+     // The request shape is still validated, so the contract stays exact when the gate opens.
+     if(m.group(8)==null)allow(body,"commandId","sourcePatientId","evidenceRef");else allow(body,"commandId","approve","reasonCode");
+     send(x,501,"{\"status\":501,\"code\":\"not_implemented_fail_closed\",\"gate\":\"UNMERGE_POLICY_APPROVAL\"}",rid);return;
+    }
     if(isRead&&patient==null){
      int limit=25;String after=null;String q=uri.getRawQuery();
      if(q!=null)for(String kv:q.split("&",-1)){int e=kv.indexOf('=');if(e<1)throw new IllegalArgumentException("query");String k=kv.substring(0,e),v=kv.substring(e+1);

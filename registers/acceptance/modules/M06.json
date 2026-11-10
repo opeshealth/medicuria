@@ -24,6 +24,9 @@
       "date": "2026-11-09",
       "note": "M06-S01 now lists recorded observations for a code on its own screen through the existing observations read route, EN/FR with a live region and role-denied state. Engineering evidence on synthetic data only. Status unchanged: unverified."
     },
+    "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
+    "Patient and encounter pickers replace typed identifiers on M06 screens. Observation identifiers on M06-S03, S04 and S05 stay typed: the observations route requires a code, so no list source exists. Engineering evidence on synthetic data only; no browser run of this flow. Status unchanged: unverified.",
+    "2026-11-09 engineering evidence only, no requirement claimed verified: P08 route added but refuses: no authoritative discharge-summary read exists, and the print catalog assigns P08 to M04 rather than M06. Statuses remain unverified.",
     "2026-11-09 engineering evidence only, no requirement claimed verified: P08 route added but refuses: no authoritative discharge-summary read exists, and the print catalog assigns P08 to M04 rather than M06. Statuses remain unverified.",
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-10 navigation work order ORIGINAL_CLAUDE worker w6 (engineering evidence only, no requirement claimed verified, every status stays unverified): tests/e2e_nav_m06.cjs and .github/workflows/nav-m06-browser.yml add a non-gating synthetic browser lane for M06-S01..S05 as the clinician persona: click group>module>screen, deep link, refresh, Back/Forward, single active sidebar item and breadcrumb, real-screen marker (rejects the unintegrated placeholder), EN/FR shell labels, skip-link focus, 375px mobile menu and no horizontal scroll, unsigned deep link and expired session. Each case reports PASS, NOT_VERIFIED, BROKEN or BLOCKED; worklist>record>save, role denial, offline, dirty, conflict, unknown outcome and next-module journey are reported NOT_VERIFIED. No source, route, shell or migration change."
@@ -37,7 +40,7 @@
     {
       "id": "M06-LIFECYCLE",
       "type": "invariant",
-      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
+      "description": "captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -153,7 +156,7 @@
     {
       "id": "M06-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -189,12 +192,12 @@
     {
       "id": "M06-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
+      "description": "captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 323,
-      "sourceVerbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured → verified → corrected; invalidated branch; units/time/source retained |",
+      "sourceVerbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained |",
       "specificationId": "M06-SPEC-LIFECYCLE",
       "sourceDerived": true
     },

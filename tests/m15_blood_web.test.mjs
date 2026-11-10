@@ -12,7 +12,8 @@ test("M15 canonical screens are all mounted on the blood bank workbench",()=>{
  const page=read(root+"app/workforce/blood-bank/[screen]/page.tsx");
  for(const id of ids)assert.ok(ui.includes(id),id);
  assert.ok(page.includes("notFound"));
- for(const needed of ["Francais","aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
+ assert.ok(!ui.includes('<option value="fr">Francais</option>'),"the French option is spelled with its cedilla");
+ for(const needed of ['<option value="fr">Français</option>',"aria-current","aria-live",'role="status"','role="alert"',"window.confirm","bedside_identity_mismatch","not configured".slice(0,0)])assert.ok(ui.includes(needed),needed);
  assert.ok(!ui.includes("mockData")&&!ui.includes("localStorage"));
 });
 test("M15 browser BFF is authenticated, CSRF protected and exposes no policy or evidence route",async()=>{
@@ -38,4 +39,17 @@ test("M15 client posts only to the same-origin BFF and never fabricates data",()
  const client=read(root+"lib/m15/client.ts");
  assert.ok(client.includes('credentials:"same-origin"'));assert.ok(client.includes("/api/m15/proxy/"));
  assert.ok(!client.includes("localStorage"));
+});
+
+test("M15 French text is written with its accents (no unaccented forms of common words)",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/m15/BloodBankWorkbench.tsx",import.meta.url),"utf8");
+ const french=[...src.matchAll(/fr:"([^"]*)"/g)].map(m=>m[1]).join(" ");
+ const block=src.slice(src.indexOf(" fr:{language:\"Langue\""),src.indexOf("\n} as const;"));
+ const values=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" "); // text only, not the English key names
+ const all=french+" "+values;
+ assert.ok(all.length>2000,"the French dictionary and messages were found");
+ for(const wrong of ["unite","unites","regle","regles","depistage","controle","controles","reaction","verifie","reference","Reference","resultat","Resultat","approuvee","approuve","independante","independant","etat","Etat","hospitaliere","Eliminer","Delivrer","reussis","expiree"])
+  assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(all),"unaccented French word: "+wrong);
+ for(const right of ["unité","règles","dépistage","contrôle","réaction","Référence","État","Éliminer"])assert.ok(all.includes(right),"accented French present: "+right);
 });

@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// SYNTHETIC deployment only: validates init/personas.catalog (no all-capability persona, no maker-checker self-pairing, no root grants) and writes PERSONAS.md.
+// Usage: node deploy/synthetic/e2e/persona-table.cjs [--check]   (--check fails if PERSONAS.md is stale)
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.join(__dirname, "..");
+const rows = fs.readFileSync(path.join(root, "init/personas.catalog"), "utf8").split("\n")
+  .filter(l => l && !l.startsWith("#")).map(l => { const [module, key, label, audience, perms] = l.split("|"); return { module, key, label, audience, perms: perms ? perms.split(",") : [] }; });
+
+// Pairs where one person must not hold both: the permission that initiates and the one that approves it.
+const MAKER_CHECKER = [
+  ["m14:configure", "m14:configure_approve"], ["m15:return", "m15:return_review"], ["m16:create", "m16:authorize"], ["m17:configure", "m17:approve_config"],
+  ["m18:release_request", "m18:release_approve"], ["m18:correction_open", "m18:correction_resolve"], ["m18:proxy_create", "m18:proxy_verify"], ["m19:refund_request", "m19:refund_approve"],
+  ["m19:config", "m19:config_approve"], ["m20:claim_prepare", "m20:adjudicate_confirm"], ["m20:adjudicate", "m20:adjudicate_confirm"], ["m20:configure", "m20:payer_activate"],
+  ["m21:create", "m21:approve"], ["m22:adjust", "m22:approve"], ["m23:pm_propose", "m23:pm_approve"], ["m24:contract_manage", "m24:contract_approve"], ["m24:rules_manage", "m24:rules_approve"],
+  ["m24:payroll_prepare", "m24:payroll_approve"], ["m24:payment_instruct", "m24:payment_confirm"], ["m24:staff_manage", "m24:staff_approve"], ["m24:roster_manage", "m24:roster_review"],
+  ["m26:order_prescribe", "m26:order_approve"], ["m26:subst_propose", "m26:subst_decide"], ["m28:metric_manage", "m28:metric_approve"], ["m28:source_manage", "m28:source_verify"],
+  ["m28:report_manage", "m28:report_approve"], ["m28:policy_manage", "m28:policy_approve"], ["m28:export_request", "m28:export_approve"], ["m29:create", "m29:review"], ["m31:create", "m31:approve"],
+  ["m32:case_create", "m32:case_review"], ["m32:disclosure_request", "m32:disclosure_review"], ["m32:erasure_request", "m32:erasure_review"], ["m32:retention_manage", "m32:retention_review"],
+  ["m34:export_request", "m34:export_review"], ["m34:retention_request", "m34:retention_review"], ["m34:hold_place", "m34:hold_rescind"], ["m35:partner_create", "m35:partner_verify"],
+  ["m35:mapping_create", "m35:mapping_approve"], ["m35:replay_request", "m35:replay_review"], ["m35:api_create", "m35:api_publish"], ["m35:app_request", "m35:app_review"],
+  ["m36:map_propose", "m36:map_decide"], ["m36:model_propose", "m36:model_decide"], ["m36:policy_propose", "m36:policy_decide"], ["m37:create", "m37:approve"], ["m38:contract_manage", "m38:contract_approve"],
+  ["m38:transfer_propose", "m38:transfer_approve"], ["m39:config_manage", "m39:config_approve"], ["m39:release_manage", "m39:release_approve"], ["m39:tenant_request", "m39:tenant_approve"],
+  ["m39:migration_plan", "m39:migration_approve"], ["m39:qualify_record", "m39:qualify_complete"], ["m40:policy_manage", "m40:policy_approve"], ["m40:recovery_plan", "m40:recovery_authorize"],
+  ["m40:backup_record", "m40:backup_verify"], ["m40:incident_manage", "m40:incident_verify"],
+];
+
+const problems = [];
+const moduleGrants = {};
+for (const row of rows) {
+  const mod = row.module.toLowerCase();
+  (moduleGrants[mod] ||= new Set()); row.perms.forEach(p => moduleGrants[mod].add(p));
+  if (row.perms.some(p => /:(root|superuser)$/.test(p))) problems.push(`${row.key}: holds a root or superuser grant`);
+  const own = new Set(row.perms);
+  for (const [a, b] of MAKER_CHECKER) if (own.has(a) && own.has(b)) problems.push(`${row.key}: holds both ${a} and ${b}`);
+}
+for (const row of rows) {
+  const all = moduleGrants[row.module.toLowerCase()];
+  if (row.perms.length && all.size > 1 && row.perms.length === all.size && row.perms.every(p => all.has(p))) problems.push(`${row.key}: holds every capability seen for ${row.module}`);
+}
+const keys = rows.map(r => r.module + "/" + r.key);
+if (new Set(keys).size !== keys.length) problems.push("duplicate module/key in catalog");
+
+if (problems.length) { for (const p of problems) console.error("PERSONA ERROR:", p); process.exit(1); }
+
+let md = `# Synthetic personas by module\n\nGenerated from \`init/personas.catalog\` by \`e2e/persona-table.cjs\`. SYNTHETIC identities only; no real staff, patient or clinical value.\nThe first persona listed for each module is the one \`tests/e2e_every_screen.cjs\` signs in as. Modules M07-M15, M17-M20 and M36 are dark gated builds (Issue #71); their personas exist so the gate refusal is observed, not bypassed.\nM24 and M26 need governed values and stay off without them. "existing" personas take their grants from \`init/secrets.sh\`.\n\n| Module | Persona | Role | Audience | Permissions |\n|---|---|---|---|---|\n`;
+for (const r of rows) md += `| ${r.module} | \`${r.key}\` | ${r.label.replace(/^SYNTHETIC /, "")} | ${r.audience} | ${r.perms.length ? r.perms.join(", ") : (r.audience === "existing" ? "see init/secrets.sh" : "none (session only)")} |\n`;
+const file = path.join(root, "PERSONAS.md");
+if (process.argv.includes("--check")) {
+  if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== md) { console.error("PERSONA ERROR: deploy/synthetic/PERSONAS.md is stale; run node deploy/synthetic/e2e/persona-table.cjs"); process.exit(1); }
+  console.log(`personas OK: ${rows.length} rows`);
+} else { fs.writeFileSync(file, md); console.log(`wrote ${file} (${rows.length} rows)`); }

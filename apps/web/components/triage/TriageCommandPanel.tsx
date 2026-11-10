@@ -1,4 +1,5 @@
 "use client";
+import {TriageCasePicker} from "../shared-pickers/pickers";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useRef,useState} from "react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -109,8 +110,8 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   <p className={styles.warning} role="note">{t.hint}</p>
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void load();}} noValidate>
    <div className={styles.grid}>
-    <label className={styles.field} htmlFor={screen+"-patient"}>{t.patient}<input id={screen+"-patient"} value={patient} maxLength={36} autoComplete="off" spellCheck={false} onChange={e=>{setPatient(e.target.value.trim().toLowerCase());setInfo(null);}}/></label>
-    <label className={styles.field} htmlFor={screen+"-case"}>{t.kase}<input id={screen+"-case"} value={kase} maxLength={36} autoComplete="off" spellCheck={false} onChange={e=>{setKase(e.target.value.trim().toLowerCase());setInfo(null);}}/></label>
+    
+    <TriageCasePicker id={screen+"-case"} lang={lang} value={kase} onChange={r=>{setPatient(r?.patientId??"");setKase(r?.caseId??"");setInfo(null);}}/>
    </div>
    <div className={styles.actions}><button type="submit" disabled={busy}>{info?t.reload:t.load}</button></div>
   </form>

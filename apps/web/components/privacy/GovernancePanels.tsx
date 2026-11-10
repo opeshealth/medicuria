@@ -2,7 +2,6 @@
 
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useId,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
-import Link from "next/link";
 import {call,code,uuid,reference,PAGE_SIZE,
  type PolicyRow,type HoldRow,type ErasureRow,type AccountingReport} from "../../lib/privacy/client";
 import {gov,failureText,type Locale} from "../../lib/privacy/strings";
@@ -89,7 +88,7 @@ function useAction(lang:Locale,refresh:()=>Promise<void>){
 function StateView({state,failure,lang,onRetry}:{state:State;failure:string;lang:Locale;onRetry:()=>void}){
  const t=gov[lang];
  if(state==="loading")return <p role="status">{t.loading}</p>;
- if(state==="signin")return <p role="alert">{t.signIn} — <Link href="/api/operations/auth/login">{t.signIn}</Link></p>;
+ if(state==="signin")return <p role="alert"><a href="/api/operations/auth/start">{t.signIn}</a></p>;
  if(state==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
  if(state==="offline")return <p role="alert">{t.offline}</p>;
  if(state==="error")return <p role="alert">{t.unavailable} ({failure}) <button type="button" onClick={onRetry}>{t.retry}</button></p>;

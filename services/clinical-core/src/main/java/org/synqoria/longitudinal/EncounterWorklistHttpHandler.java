@@ -18,7 +18,7 @@ import org.synqoria.http.ClinicalResponse;
  */
 public final class EncounterWorklistHttpHandler implements HttpHandler {
  private static final String PATH="/api/v1/clinical/encounters/worklist";
- private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|after=[0-9a-f-]{36}|limit=[0-9]{1,3})(?:&|$))+$");
+ private static final Pattern QUERY=Pattern.compile("^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|after=[0-9a-f-]{36}|patient=[0-9a-f-]{36}|limit=[0-9]{1,3})(?:&|$))+$");
  private static final List<String> FORBIDDEN=List.of("Origin","Cookie","Expect","Transfer-Encoding","X-HTTP-Method-Override","X-Tenant-Id","X-Facility-Id","X-Patient-Id","X-Actor-Id","X-Role","X-Capabilities","X-Forwarded-User");
  private static final int DEFAULT_LIMIT=50,MAX_LIMIT=200;
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
@@ -38,7 +38,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(!"GET".equals(x.getRequestMethod())){problem(x,405,"method_not_allowed",rid);return;}
    var h=x.getRequestHeaders();
    for(String n:FORBIDDEN)if(h.containsKey(n)){problem(x,400,"invalid_request",rid);return;}
-   String stage=null;UUID after=null;int limit=DEFAULT_LIMIT;
+   String stage=null;UUID after=null,only=null;int limit=DEFAULT_LIMIT;
    String q=uri.getRawQuery();
    if(q!=null){
     if(!QUERY.matcher(q).matches()){problem(x,400,"invalid_request",rid);return;}
@@ -49,6 +49,10 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
      switch(k){
       case "stage"->stage=v;
       case "limit"->limit=Integer.parseInt(v);
+      case "patient"->{
+       try{only=UUID.fromString(v);}catch(IllegalArgumentException e){problem(x,400,"invalid_request",rid);return;}
+       if(!only.toString().equals(v)){problem(x,400,"invalid_request",rid);return;}
+      }
       default->{
        try{after=UUID.fromString(v);}catch(IllegalArgumentException e){problem(x,400,"invalid_request",rid);return;}
        if(!after.toString().equals(v)){problem(x,400,"invalid_request",rid);return;}
@@ -61,8 +65,9 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
    if(id.isEmpty()){problem(x,401,"authentication_required",rid);return;}
    var actor=id.get();
    if(!actor.capabilities().contains("encounter.worklist")){problem(x,403,"forbidden",rid);return;}
-   if(actor.permittedPatientIds().isEmpty()){ClinicalResponse.send(x,200,"{\"items\":[],\"nextAfter\":null}",rid);return;}
+   if(actor.permittedPatientIds().isEmpty()||(only!=null&&!actor.permittedPatientIds().contains(only))){ClinicalResponse.send(x,200,"{\"items\":[],\"nextAfter\":null}",rid);return;}
    StringBuilder sql=new StringBuilder("SELECT patient_id,encounter_id,stage,revision,started_at,updated_at FROM encounter_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=ANY(?)");
+   if(only!=null)sql.append(" AND patient_id=?");
    if(stage!=null)sql.append(" AND stage=?");
    if(after!=null)sql.append(" AND encounter_id>?");
    sql.append(" ORDER BY encounter_id LIMIT ?");
@@ -73,6 +78,7 @@ public final class EncounterWorklistHttpHandler implements HttpHandler {
     int i=1;
     p.setObject(i++,actor.tenantId());p.setObject(i++,actor.facilityId());
     p.setArray(i++,c.createArrayOf("uuid",actor.permittedPatientIds().toArray()));
+    if(only!=null)p.setObject(i++,only);
     if(stage!=null)p.setString(i++,stage);
     if(after!=null)p.setObject(i++,after);
     p.setInt(i,limit+1);

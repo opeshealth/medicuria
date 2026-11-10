@@ -52,7 +52,7 @@ test("all four canonical M37 screens render the live bilingual workstation", () 
  for (const id of canon) assert.ok(ui.includes('"'+id+'"'), id);
  assert.ok(page.includes('screen.module==="M37"')&&page.includes("<NotificationWorkbench"));
  assert.ok(page.indexOf('screen.module==="M37"')<page.indexOf("opsCatalog.modules.find"),"M37 is routed before the generic workbench");
- for (const marker of ["Français","aria-current",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}","Loading / Chargement"]) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français","aria-current",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","aria-pressed","lang={lang}",'loading:"Loading"','loading:"Chargement"',"{t.loading}"]) assert.ok(ui.includes(marker), marker);
  for (const call of ['"connectors/M37/queue"',"/attempts","/receipts","/acknowledge",'"connectors/M37/templates"','"connectors/M37/templates/activate"','"connectors/M37/preferences"','"connectors/M37/escalations/sweep"','"connectors/M37/unconfirmed/sweep"','"connectors/M37/dispatch"','"connectors/M37/settings"',"/redrive"]) assert.ok(ui.includes(call), call);
 });
 
@@ -103,4 +103,15 @@ test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, 
  for (const needle of ["ask(t.confirmRedrive)","ask(t.confirmDispatch)","ask(t.confirmSweep)"]) assert.ok(ui.includes(needle), needle);
  // the primary S04 action (resolve a failure) also lets the accountable owner acknowledge an escalated item
  assert.ok(ui.includes('(screen==="M37-S02"||screen==="M37-S04")'));
+});
+
+test("M37: the loading label is localized, one language at a time",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/notifications/NotificationWorkbench.tsx",import.meta.url),"utf8");
+ for(const glued of ["Loading / Chargement"])assert.ok(!src.includes(glued),"no hard-coded bilingual label: "+glued);
+ assert.match(src,/<p role="status">\{t\.loading\}<\/p>/,"the loading state uses the dictionary");
+ for(const key of ["loading"]){
+  assert.match(src,new RegExp(' en:\\{language:"Language",refresh:"Refresh",[^\\n]*\\b'+key+':"'),"English defines "+key);
+  assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);
+ }
 });
