@@ -1,6 +1,6 @@
 "use client";
 
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
@@ -266,8 +266,20 @@ function S09({c}:{c:Ctx}){
 }
 
 /* ---------- shell ---------- */
-export function PatientPortal({initial="S01"}:{initial?:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Screen;initialLocale?:Locale}){
+ const [lang,setLang]=useState<Locale>(initialLocale);
+ useShellLangSync(setLang);
+ useEffect(()=>{
+  const explicit=new URLSearchParams(window.location.search).get("lang");
+  if(explicit==="en"||explicit==="fr")setLang(explicit);
+ },[initialLocale]);
+ const changeLocale=(next:Locale)=>{
+  setLang(next);setShellLang(next);
+  const u=new URL(window.location.href);
+  u.searchParams.set("lang",next);
+  window.history.replaceState(null,"",u.pathname+u.search+u.hash);
+  window.dispatchEvent(new Event("synqoria:navigation-change"));
+ };
  const t=pdict[lang];
  const [screen,setScreen]=useState<Screen>(initial);
  useEffect(()=>{setScreen(initial);},[initial]);
@@ -319,7 +331,7 @@ export function PatientPortal({initial="S01"}:{initial?:Screen}){
   <div className={styles.header}>
    <div><p className={styles.eyebrow}>SYNQORIA / M18 / {screen}</p><h1>{t.title}: {t.nav[screen]}</h1></div>
    <label className={styles.lang}>{t.language}
-    <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
+    <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>
   </div>
   <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=><li key={s}>

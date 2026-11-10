@@ -69,3 +69,14 @@ test("M19 billing page initializes an exact query task and rejects unknown task"
  assert.ok(page.includes("searchParams"));
  assert.ok(page.includes("<BillingWorkbench initial={initial}/>"));
 });
+
+test("portal language navigation preserves the current non-sensitive task",()=>{
+ const l=read("apps/web/components/m18/PatientPortalLocaleLink.tsx");
+ const p=read("apps/web/components/m18/PatientPortal.tsx");
+ const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
+ assert.ok(l.includes("M18-"+'"'+screen+'+"'+"+"));
+ assert.ok(l.includes("synqoria:navigation-change"));
+ assert.ok(gate.includes("PatientPortalLocaleLink"));
+ assert.ok(gate.includes("initialLocale={locale}"));
+ assert.ok(p.includes("changeLocale"));
+});
