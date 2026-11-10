@@ -117,3 +117,68 @@ test("the proxy forwards only to routes the M19 service really serves", () => {
  for (const [m, p] of browserFacing) assert.ok(policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} not allowed by the proxy policy`);
  for (const [m, p] of mapped.filter(x => !browserFacing.includes(x))) assert.ok(!policy.isAllowed(m, concretize(p).slice(1)), `${m} ${p} must not be browser reachable`);
 });
+
+// ---- Navigation: the selected workbench follows the URL and browser history (unit + source contract; NOT a browser run) ----
+const tabs = await imp("lib/m19/tab-url.mjs");
+const readText = p => readFileSync(join(root, p), "utf8");
+
+test("navigation: the seven billing screens and Setup are the only selectable workbenches", () => {
+ assert.deepEqual([...tabs.TABS], ["S01", "S02", "S03", "S04", "S05", "S06", "S07", "setup"]);
+});
+
+test("navigation: a #hash selects its workbench (the legacy and shell-catalog form)", () => {
+ for (const t of tabs.TABS) assert.equal(tabs.tabFromLocation("", `#${t}`), t);
+ assert.equal(tabs.tabFromLocation("", "S04"), "S04", "hash without the leading #");
+});
+
+test("navigation: ?screen= and ?tab= are accepted as direct links, case-insensitively", () => {
+ assert.equal(tabs.tabFromLocation("?screen=S03", ""), "S03");
+ assert.equal(tabs.tabFromLocation("?tab=s05", ""), "S05");
+ assert.equal(tabs.tabFromLocation("?screen=SETUP", ""), "setup");
+ assert.equal(tabs.tabFromLocation("?other=1&screen=S07", ""), "S07");
+});
+
+test("navigation: a hash wins over a query, because it is the most recent in-page choice", () => {
+ assert.equal(tabs.tabFromLocation("?screen=S03", "#S06"), "S06");
+ assert.equal(tabs.tabFromLocation("?screen=S03", "#nonsense"), "S03", "an unknown hash falls through to a valid query");
+});
+
+test("navigation: unknown, empty or hostile values select nothing, so the caller uses its default", () => {
+ for (const [s, h] of [["", ""], ["?screen=S99", ""], ["", "#S9"], ["?screen=", "#"], ["?screen=<script>", ""], ["", "#../../etc"], ["?screen=S01%00", ""], [undefined, undefined]])
+  assert.equal(tabs.tabFromLocation(s, h), null, JSON.stringify([s, h]));
+});
+
+test("navigation: tabUrl keeps the path and unrelated query, drops screen/tab, and sets the hash", () => {
+ assert.equal(tabs.tabUrl("/workforce/revenue/billing", "", "S03"), "/workforce/revenue/billing#S03");
+ assert.equal(tabs.tabUrl("/workforce/revenue/billing", "?screen=S01&lang=fr", "S05"), "/workforce/revenue/billing?lang=fr#S05");
+ assert.equal(tabs.tabUrl("/workforce/revenue/billing", "?tab=S02&screen=S02", "setup"), "/workforce/revenue/billing#setup");
+ assert.throws(() => tabs.tabUrl("/x", "", "S99"), /unknown_tab/);
+ assert.throws(() => tabs.tabUrl("/x", "", "javascript:alert(1)"), /unknown_tab/);
+});
+
+test("navigation: every M19 link in the shell catalog selects exactly its own workbench", () => {
+ const catalog = JSON.parse(readText("apps/web/lib/app-shell/catalog.json"));
+ const m19 = catalog.groups.flatMap(g => g.modules).find(m => m.id === "M19");
+ assert.ok(m19, "M19 is in the shell catalog");
+ assert.equal(m19.screens.length, 7);
+ for (const s of m19.screens) {
+  const url = new URL(s.route, "https://example.invalid");
+  assert.equal(url.pathname, "/workforce/revenue/billing", `${s.id} lands on the billing page`);
+  assert.equal(tabs.tabFromLocation(url.search, url.hash), s.id.replace("M19-", ""), `${s.id} selects its own tab`);
+ }
+});
+
+test("navigation: the workbench follows the URL and browser history (source contract; not a browser run)", () => {
+ const src = readText("apps/web/components/m19/BillingWorkbench.tsx");
+ assert.match(src, /tabFromLocation\(window\.location\.search,window\.location\.hash\)/, "reads both the query and the hash");
+ assert.match(src, /addEventListener\("hashchange"/, "follows hash changes");
+ assert.match(src, /addEventListener\("popstate"/, "follows Back/Forward");
+ assert.match(src, /removeEventListener\("hashchange"/);
+ assert.match(src, /removeEventListener\("popstate"/);
+ assert.match(src, /window\.history\.pushState\(/, "one history entry per choice");
+ assert.doesNotMatch(src, /replaceState/, "replaceState would make Back skip workbenches");
+ assert.match(src, /useSearchParams\(\)/, "reacts to ?screen= links");
+ assert.match(src, /<Suspense fallback=\{null\}><Tabs/, "useSearchParams sits under a Suspense boundary so the page can stay static");
+ assert.match(src, /aria-selected=\{tab===x\}/, "the selected tab is exposed to assistive technology");
+ assert.match(src, /role="tabpanel" aria-labelledby=\{"m19-tab-"\+tab\}/, "the panel is labelled by the selected tab");
+});
