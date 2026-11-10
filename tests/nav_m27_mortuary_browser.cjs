@@ -155,9 +155,11 @@ async function navCases(page, s) {
     await page.goto(WEB + route(id), { waitUntil: "domcontentloaded" });
     const links = page.locator("nav[aria-label='Mortuary module navigation'] a");
     const hrefs = await links.evaluateAll(as => as.map(a => a.getAttribute("href")));
+    // Navigate in the browser itself: the API request context does not use Chrome's host-resolver mapping.
     for (const h of hrefs) {
-      const r = await page.request.get(WEB + h, { maxRedirects: 0 });
-      if (r.status() >= 400) throw new Broken(`${h} answered ${r.status()}`);
+      const r = await page.goto(WEB + h, { waitUntil: "domcontentloaded" });
+      if (!r || r.status() >= 400) throw new Broken(`${h} answered ${r ? r.status() : "no response"}`);
+      if (!(await page.locator("#app-content").count())) throw new Broken(`${h} did not render inside the workforce shell`);
     }
     return hrefs.join(", ");
   });
