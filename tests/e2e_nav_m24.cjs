@@ -74,11 +74,12 @@ function errCode(text) { try { return JSON.parse(text).error || ""; } catch { re
 // labour rule SYNQORIA_HR_MIN_REST_HOURS; this lane never invents it. The hrmanager persona holds staff_read,
 // leave_read, leave_decide, roster_read and roster_review, and no staff record is seeded. Anything the stack cannot
 // provide is BLOCKED with the BFF's own answer; nothing is bypassed.
-const READ = { "M24-S01": "staff?size=25", "M24-S02": "staff?size=25", "M24-S03": "rosters?size=25", "M24-S04": "leave-requests?size=25", "M24-S05": "payroll-periods?size=25", "M24-S06": "payroll-periods?size=25" };
+const READ = { "M24-S01": "staff?size=25", "M24-S02": "staff?size=25", "M24-S03": "rosters?size=25", "M24-S04": "leave-requests?size=25", "M24-S05": "periods?size=25", "M24-S06": "runs?size=25" };
 async function recordFlow(page, screen) {
   await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
   await assertRealScreen(page, screen);
   const res = await pageGet(page, "/api/hr/proxy/" + READ[screen.id]);
+  if (res.status === 404) throw new Error(`HR BFF does not route the ${screen.id} worklist read (${errCode(res.text)})`);
   if (res.status !== 200) throw new Blocked(`HR BFF answered ${res.status} ${errCode(res.text)} for the ${screen.id} worklist (hr-payroll-core needs the governed SYNQORIA_HR_MIN_REST_HOURS, which the lane does not invent)`);
   if (screen.id !== "M24-S01") throw new Blocked(`${screen.id} save needs seeded HR records and write permissions (m24:staff_write / payroll roles) that no synthetic persona holds`);
   const items = (JSON.parse(res.text).items || []);
