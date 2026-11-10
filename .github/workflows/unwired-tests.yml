@@ -47,7 +47,9 @@ jobs:
             tests/m38_queue_enrollment_web.test.mjs \
             tests/ops_gated_wiring.test.mjs \
             tests/ops_lang_parity.test.mjs \
-            tests/ops_proxy_route_execution.test.mjs
+            tests/ops_proxy_route_execution.test.mjs \
+            tests/demo_login.test.mjs \
+            tests/synthetic_ci_gates_default_dark.test.mjs
       - name: Python contract tests
         run: |
           set -e
