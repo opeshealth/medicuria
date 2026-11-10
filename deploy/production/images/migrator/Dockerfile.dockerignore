@@ -1,0 +1,3 @@
+**
+!deploy/production/images/migrator/*.sh
+!services/*/db/**

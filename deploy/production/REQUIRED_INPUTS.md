@@ -1,0 +1,65 @@
+# Required inputs
+
+None of these exist in this repository, and none may be invented. The chart refuses to render or start when a required one is missing.
+
+## Platform
+
+| Value | Meaning |
+| --- | --- |
+| Kubernetes >= 1.29 | With a NetworkPolicy-enforcing CNI and External Secrets Operator (`external-secrets.io/v1`) |
+| `secretStore.name`, `secretStore.pathPrefix` | Secret store and path prefix |
+| `edge.ingressClassName`, `edge.namespaceLabels`, `edge.podLabels` | Ingress controller that terminates TLS; labels used by network policies |
+| `network.dnsNamespaceLabels`, `network.dnsPodLabels` | Cluster DNS, if it differs from the kube-dns convention in the defaults |
+| `*.image.repository`, `*.image.digest` | Built and scanned images, by sha256 digest |
+| `web.host`, `clinicalCore.host`, `services.<name>.host` | Public DNS names under the edge certificate |
+| `cell.id`, `cell.tenantId`, `cell.facilityId`, `cell.facilityZone` | Cell scope: canonical UUIDs and an IANA zone |
+
+## Database (PostgreSQL 18.6 with verified TLS)
+
+| Value | Meaning |
+| --- | --- |
+| `database.host`, `database.port`, `database.adminUser`, `database.cidrs` | Server, admin login for provisioning, egress ranges |
+| Identity database | Applied by a DBA from `services/identity/db`; there is no ordered manifest and the files are marked for DBA review |
+| `clinicalCore.roster.jdbcUrl`, `clinicalCore.roster.username` | Identity-database login that can `SET ROLE synqoria_identity_grant_feed_reader`, with `sslmode=verify-full` |
+
+The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners. Keep `log_statement` below `ddl` while the provision job runs.
+
+## Identity and governance
+
+| Value | Meaning |
+| --- | --- |
+| `oidc.issuer`, `oidc.jwksUri`, `oidc.cidrs` | HTTPS issuer on the default port, JWKS under it, egress ranges |
+| `oidc.jwksPins` | `kid=rfc7638-thumbprint[,...]` |
+| `oidc.maxLoginAgeSeconds` | Longest token login age. The hospital session owner decides; there is no default |
+| `services.<name>.oidcAudience`, `clinicalCore.oidcAudience` | One audience per service |
+| `web.opsOidc.clientId` | Operations BFF client, optional |
+| `web.identity.*` | Staff sign-in, off by default. `SYNQORIA_OIDC_*` endpoints, client, API audience, redirect URI, trusted cell origin |
+| `services.hr-payroll-core.governed.minRestHours` | Labour rule, supplied by HR governance |
+| `services.nutrition-core.governed.allergyMaxAgeHours`, `.mealWindowMinutes` | Clinical windows, supplied by clinical governance |
+| `gatedModules.<Mxx>` | `enabled` plus a written authorization reference from independent Issue #71 review |
+| `clinicalCore.m32Provider`, `careScopeProvider`, `noteSigningCodes` | Optional; unset means those functions refuse |
+
+## Key custody
+
+`kms.provider`, the four `kms.*KeyId` values, `kms.cidrs`, `kms.port`, and a derived clinical-core image. See [KMS_PROVIDER_INTERFACE.md](KMS_PROVIDER_INTERFACE.md).
+
+## Secrets, under `<secretStore.pathPrefix>/`
+
+| Path | Used by |
+| --- | --- |
+| `shared/db-admin-password` | Provision job only |
+| `shared/db-ca-pem` | Database CA, all workloads and jobs |
+| `shared/truststore-p12` (base64), `shared/truststore-password` | JVM trust store containing the issuer and edge CAs |
+| `shared/edge-tls-crt`, `shared/edge-tls-key` | Edge certificate |
+| `<service>/db-password` | Each enabled service, clinical-core and worker runtime role |
+| `<service>/migrator-password` | Each migrator role |
+| `cell-lifecycle-core/routing-key` | Fleet routing key |
+| `clinical-core/roster-db-password` | Roster login |
+| `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
+| `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |
+| `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |
+| `<worker>/config-json`, `<worker>/db-password` | When a worker is enabled |
+
+## Service images missing on main
+
+`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` have no Dockerfile on `main` (PRs #418 and #419 add some). Each stays disabled here until an image exists.
