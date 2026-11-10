@@ -1,7 +1,7 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
 import styles from "../../app/workforce/scheduling/scheduling.module.css";
@@ -49,7 +49,14 @@ const dict={
   blockReason:"Block reason code (UPPER_SNAKE_CASE, for example MAINTENANCE)",closureReason:"Cancellation or no-show reason code (optional, UPPER_SNAKE_CASE)",blockedWith:"Blocked with reason",
   historyTitle:"Appointment history",historyEmpty:"No audit events recorded.",historyAction:"Action",historyVersion:"Version",
   historyTime:"Time",historyActor:"Staff identifier",
-  governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected."},
+  governance:"Overrides and reminders are disabled until clinical governance and the notification service are connected.",
+  conflict:"This record was changed by someone else. The list has been refreshed; review the record and try again.",
+  unknown:"Outcome unknown: the service did not confirm this action. Refresh and check the record before trying again.",
+  expired:"Your session has expired. Sign in again; unsaved entries on this screen are not sent.",
+  leave:"You have unsaved entries on this screen. Leave without saving?",
+  openDetail:"Open appointment detail",nextRecord:"Next record",backCalendar:"Back to appointment calendar",
+  findSlots:"Find open slots for this resource",carried:"Carried over from the previous screen",
+  workflow:"Scheduling workflow"},
  fr:{language:"Langue",reload:"Actualiser",subject:"UUID du patient vérifié",proof:"UUID de preuve d'identité indépendante",
   resource:"UUID de la ressource",resourceCode:"Code de ressource",resourceType:"Type de ressource",slot:"UUID du créneau disponible",
   start:"Début du créneau",end:"Fin du créneau",book:"Réserver le rendez-vous",publish:"Publier la disponibilité",
@@ -83,7 +90,14 @@ const dict={
   blockReason:"Code du motif de blocage (MAJUSCULES_SOULIGNÉES, par exemple MAINTENANCE)",closureReason:"Code du motif d’annulation ou d’absence (facultatif, MAJUSCULES_SOULIGNÉES)",blockedWith:"Bloqué pour le motif",
   historyTitle:"Historique du rendez-vous",historyEmpty:"Aucun événement d'audit enregistré.",historyAction:"Action",historyVersion:"Version",
   historyTime:"Heure",historyActor:"Identifiant du personnel",
-  governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés."}
+  governance:"Les dérogations et les rappels restent désactivés tant que la gouvernance clinique et le service de notification ne sont pas connectés.",
+  conflict:"Cet enregistrement a été modifié par quelqu'un d'autre. La liste a été actualisée ; vérifiez l'enregistrement et réessayez.",
+  unknown:"Résultat inconnu : le service n'a pas confirmé cette action. Actualisez et vérifiez l'enregistrement avant de réessayer.",
+  expired:"Votre session a expiré. Reconnectez-vous ; les saisies non enregistrées de cet écran ne sont pas envoyées.",
+  leave:"Des saisies de cet écran ne sont pas enregistrées. Quitter sans enregistrer ?",
+  openDetail:"Ouvrir le détail du rendez-vous",nextRecord:"Enregistrement suivant",backCalendar:"Retour au calendrier des rendez-vous",
+  findSlots:"Chercher les créneaux ouverts de cette ressource",carried:"Repris de l'écran précédent",
+  workflow:"Parcours de planification"}
 } as const;
 type Form={patientRef:string;proofId:string;resourceId:string;slotId:string;resourceCode:string;
  resourceType:string;startsAt:string;endsAt:string;offeredSlotId:string;extraSlots:string;rosterRequired:string;
@@ -108,6 +122,18 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;
   autoComplete="off" spellCheck={false}/></label>;
 }
 const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
+// Cross-screen context travels in this tab's sessionStorage, never in the URL, and holds record UUIDs only (no patient reference).
+const HANDOFF="synq.m02.handoff";
+type Handoff={slotId?:string;resourceId?:string;appointmentId?:string};
+export function readHandoff():Handoff{
+ try{
+  const raw=JSON.parse(sessionStorage.getItem(HANDOFF)||"{}") as Record<string,unknown>;
+  const out:Handoff={};
+  for(const k of ["slotId","resourceId","appointmentId"] as const){const v=raw?.[k];if(typeof v==="string"&&uuid.test(v))out[k]=v;}
+  return out;
+ }catch{return {};}
+}
+export function writeHandoff(h:Handoff){try{sessionStorage.setItem(HANDOFF,JSON.stringify(h));}catch{/* storage unavailable: context is re-entered by hand */}}
 export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useState<Locale>("en"),t=dict[lang];useShellLangSync(setLang);
  const [form,setForm]=useState<Form>(initial);
@@ -122,10 +148,35 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [state,setState]=useState<"loading"|"ready"|"forbidden"|"signin"|"error">("loading");
  const [history,setHistory]=useState<HistoryEvent[]|null>(null);
  const [message,setMessage]=useState("");
+ const [online,setOnline]=useState(true);
+ const [dirty,setDirty]=useState(false);
+ const [carried,setCarried]=useState(false);
+ const [booked,setBooked]=useState<string|null>(null);
+ const wanted=useRef<string|undefined>(undefined);
+ const locked=busy||!online;
  const current=screens.find(s=>s.id===screen)!;
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
   screen==="M02-S03"?"appointments":screen==="M02-S04"?"waitlist":"resources";
- const change=(key:keyof Form)=>(v:string)=>setForm(f=>({...f,[key]:v}));
+ const change=(key:keyof Form)=>(v:string)=>{setDirty(true);setForm(f=>({...f,[key]:v}));};
+ const pick=(key:keyof Form,v:string)=>setForm(f=>({...f,[key]:v}));
+ useEffect(()=>{
+  const h=readHandoff();
+  wanted.current=h.appointmentId;
+  if(h.slotId||h.resourceId){
+   setForm(f=>({...f,...(h.slotId?{slotId:h.slotId,offeredSlotId:h.slotId}:{}),...(h.resourceId?{resourceId:h.resourceId}:{})}));
+   setCarried(true);
+  }
+  const sync=()=>setOnline(navigator.onLine!==false);
+  sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
+  return ()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
+ },[]);
+ useEffect(()=>{
+  if(!dirty)return;
+  const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
+  window.addEventListener("beforeunload",warn);
+  return ()=>window.removeEventListener("beforeunload",warn);
+ },[dirty]);
+ const guard=(e:{preventDefault:()=>void})=>{if(dirty&&!window.confirm(t.leave))e.preventDefault();};
  const zone=facility.configured?facility.timeZone:undefined;
  const when=(iso:string)=>{
   try{return new Date(iso).toLocaleString(lang,zone?{timeZone:zone}:undefined);}
@@ -135,7 +186,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const reply=await api<Page>("GET",table+"/page",{query:{limit:50}});
   if(reply.ok){
    setRows(reply.data.items);setCursor(reply.data.nextCursor);setState("ready");
-   setSelected(previous=>reply.data.items.find(x=>x.id===previous?.id)||null);
+   setSelected(previous=>reply.data.items.find(x=>x.id===(previous?.id||wanted.current))||null);
    if(screen==="M02-S04"){
     const a=await api<Row[]>("GET","appointments",{query:{limit:50}});
     if(a.ok)setAppointments(a.data);
@@ -173,10 +224,21 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  },[screen,selected,loadHistory]);
  const run=async(route:string,body:object,after?:()=>Promise<void>)=>{
   if(busy)return;
+  if(!online){setMessage(t.offline);return;}
   setBusy(true);setMessage("");
   try{
    const result=await api<Reply>("POST",route,{body});
-   if(!result.ok){setMessage(t.error+result.error.replaceAll("_"," "));return;}
+   if(!result.ok){
+    if(result.error==="offline"){setOnline(false);setMessage(t.offline);return;}
+    if(result.status===401){setState("signin");setMessage(t.expired);return;}
+    if(result.status===409){await refresh();setMessage(t.conflict);return;}
+    if(result.status===0||result.status===503){await refresh();setMessage(t.unknown);return;}
+    setMessage(t.error+result.error.replaceAll("_"," "));return;
+   }
+   setDirty(false);
+   if(route==="appointments"&&result.data.id&&uuid.test(result.data.id)){
+    writeHandoff({appointmentId:result.data.id});setBooked(result.data.id);
+   }
    await refresh();if(after)await after();
    if(screen==="M02-S03"&&route.startsWith("appointments/")&&selected)void loadHistory(selected.id);
    const d=result.data;
@@ -294,13 +356,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning}>{t.warning}</p>
-  <nav className={styles.nav} aria-label="Scheduling workstations">{screens.map(x=>
-   <Link key={x.id} href={"/workforce/clinical/"+x.id} aria-current={screen===x.id?"page":undefined}>
+  <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
+   <Link key={x.id} href={"/workforce/clinical/"+x.id} aria-current={screen===x.id?"page":undefined} onClick={guard}>
     {x.id} — {x[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.records}</h2>
-   <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.reload}</button></div>
+   <button type="button" disabled={locked} onClick={()=>void refresh()}>{t.reload}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
-  {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
+  {!online&&<p role="alert" className={styles.warning}>{t.offline}</p>}
+  {state==="signin"&&<div role="alert">{message===t.expired&&<p>{t.expired}</p>}<RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<p role="alert">{t.unavailable} ({message})</p>}
   {state==="ready"&&<div className={styles.panel}>
@@ -311,16 +374,17 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
      <tbody>{rows.map(row=><tr key={row.id}>
       <td><button type="button" aria-pressed={selected?.id===row.id}
-       onClick={()=>{setSelected(row);change("slotId")(row.id);if(row.resource_id)change("resourceId")(row.resource_id);}}>
+       onClick={()=>{setSelected(row);pick("slotId",row.id);if(row.resource_id)pick("resourceId",row.resource_id);}}>
        {row.id.slice(0,8)}</button></td><td>{row.status}</td>
       <td>{when(row.starts_at||row.created_at)}</td>
      </tr>)}</tbody></table></div>}
-   {cursor&&<div className={styles.actions}><button type="button" disabled={busy}
+   {cursor&&<div className={styles.actions}><button type="button" disabled={locked}
     onClick={()=>void loadMore()}>{t.loadMore}</button></div>}
    {selected&&<details className={styles.details}><summary>{t.details}: {selected.id}</summary>
     <dl>{Object.entries(selected).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt>
      <dd>{String(v??"—")}</dd></div>)}</dl></details>}
-   {screen==="M02-S01"&&selected&&<Link href="/workforce/clinical/M02-S02">
+   {screen==="M02-S01"&&selected&&<Link href="/workforce/clinical/M02-S02"
+    onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:selected.id,...(selected.resource_id?{resourceId:selected.resource_id}:{})});}}>
     {t.book} — {selected.id.slice(0,8)}</Link>}
    {screen==="M02-S01"&&<div>
     <h2>{t.blockSlot}</h2>
@@ -329,8 +393,8 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <div className={styles.grid}>
       <Field label={t.blockReason} value={form.blockReason} onChange={change("blockReason")}/>
      </div><div className={styles.actions}>
-      <button disabled={busy||!selected||selected.status!=="OPEN"} type="submit">{t.blockSlot}</button>
-      <button type="button" disabled={busy||!selected||selected.status!=="BLOCKED"}
+      <button disabled={locked||!selected||selected.status!=="OPEN"} type="submit">{t.blockSlot}</button>
+      <button type="button" disabled={locked||!selected||selected.status!=="BLOCKED"}
        onClick={()=>blockAction("unblock")}>{t.unblockSlot}</button></div></form></div>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>
@@ -340,20 +404,22 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
      <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
      <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
-    </div><button type="submit" disabled={busy}>{t.book}</button></form>}
+    </div>{carried&&form.slotId&&<p className={styles.muted}>{t.carried}: {t.slot} {form.slotId.slice(0,8)}</p>}
+    <button type="submit" disabled={locked}>{t.book}</button>
+    {booked&&<p><Link href="/workforce/clinical/M02-S03">{t.openDetail} — {booked.slice(0,8)}</Link></p>}</form>}
    {screen==="M02-S03"&&selected&&<div>
     <h2>{t.actions}</h2><p>{t.selected}: {selected.id} ({selected.status})</p>
     <div className={styles.grid}><Field label={t.closureReason} value={form.closureReason} onChange={change("closureReason")}/></div>
     <div className={styles.actions}>
-     {selected.status==="REQUESTED"&&<button type="button" disabled={busy}
+     {selected.status==="REQUESTED"&&<button type="button" disabled={locked}
       onClick={()=>action("confirm")}>{t.confirm}</button>}
      {selected.status==="CONFIRMED"&&<>
-      <button type="button" disabled={busy} onClick={()=>action("arrive")}>{t.arrive}</button>
-      <button type="button" disabled={busy} onClick={()=>action("no-show")}>{t.noShow}</button></>}
-     {selected.status==="ARRIVED"&&<button type="button" disabled={busy}
+      <button type="button" disabled={locked} onClick={()=>action("arrive")}>{t.arrive}</button>
+      <button type="button" disabled={locked} onClick={()=>action("no-show")}>{t.noShow}</button></>}
+     {selected.status==="ARRIVED"&&<button type="button" disabled={locked}
       onClick={()=>action("fulfil")}>{t.fulfil}</button>}
      {["REQUESTED","CONFIRMED","ARRIVED"].includes(selected.status)&&
-      <button type="button" disabled={busy} onClick={()=>action("cancel")}>{t.cancel}</button>}
+      <button type="button" disabled={locked} onClick={()=>action("cancel")}>{t.cancel}</button>}
     </div>
     <h2>{t.historyTitle}</h2>
     {history&&history.length?<div className={styles.tableWrap}><table className={styles.table}>
@@ -374,9 +440,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
         <div className={styles.grid}>
          <Field label={t.encounterRef} value={form.encounterRef} onChange={change("encounterRef")}/>
          <Field label={t.referralRef} value={form.referralRef} onChange={change("referralRef")}/>
-        </div><button type="submit" disabled={busy}>{t.saveLinks}</button></form>}
+        </div><button type="submit" disabled={locked}>{t.saveLinks}</button></form>}
      </>}
     <p className={styles.muted}>{t.governance}</p>
+    <div className={styles.actions}>
+     {rows.findIndex(r=>r.id===selected.id)<rows.length-1&&<button type="button" disabled={locked}
+      onClick={()=>{if(dirty&&!window.confirm(t.leave))return;setDirty(false);
+       const next=rows[rows.findIndex(r=>r.id===selected.id)+1];wanted.current=next.id;setSelected(next);}}>{t.nextRecord}</button>}
+     <Link href="/workforce/clinical/M02-S01" onClick={guard}>{t.backCalendar}</Link></div>
    </div>}
    {screen==="M02-S04"&&<>
     <h2>{t.createWait}</h2>
@@ -390,7 +461,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
        {[1,2,3,4,5,6,7,8,9].map(v=><option key={v} value={String(v)}>{v}</option>)}</select></label>
       <Field label={t.prefFrom} type="datetime-local" value={form.prefFrom} onChange={change("prefFrom")}/>
       <Field label={t.prefUntil} type="datetime-local" value={form.prefUntil} onChange={change("prefUntil")}/>
-     </div><button disabled={busy} type="submit">{t.createWait}</button></form>
+     </div><button disabled={locked} type="submit">{t.createWait}</button></form>
+    {selected?.resource_id&&<p><Link href="/workforce/clinical/M02-S05"
+     onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.resource_id)writeHandoff({resourceId:selected.resource_id});}}>{t.findSlots}</Link></p>}
     <h2>{t.offer}</h2><div className={styles.grid}>
      <Field label={t.slot} value={form.offeredSlotId} onChange={change("offeredSlotId")}/>
      <Field label={t.offerExpiry} type="datetime-local" value={form.offerExpiry} onChange={change("offerExpiry")}/></div>
@@ -400,18 +473,18 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       (selected.preferred_from?when(selected.preferred_from):"…")+" → "+(selected.preferred_until?when(selected.preferred_until):"…"):"—"}</dd></div>
      <div><dt>{t.expiresAt}</dt><dd>{selected.offer_expires_at?when(selected.offer_expires_at):"—"}</dd></div></dl>}
     <div className={styles.actions}>
-     {selected?.status==="WAITING"&&<button type="button" disabled={busy}
+     {selected?.status==="WAITING"&&<button type="button" disabled={locked}
       onClick={()=>action("offer",true)}>{t.offer}</button>}
-     {selected?.status==="OFFERED"&&<button type="button" disabled={busy}
+     {selected?.status==="OFFERED"&&<button type="button" disabled={locked}
       onClick={()=>action("accept")}>{t.accept}</button>}
      {selected?.status==="OFFERED"&&selected.offer_expires_at&&Date.parse(selected.offer_expires_at)<=Date.now()&&
-      <button type="button" disabled={busy} onClick={()=>action("expire")}>{t.expire}</button>}
+      <button type="button" disabled={locked} onClick={()=>action("expire")}>{t.expire}</button>}
     </div>
     <h2>{t.move}</h2><p className={styles.muted}>{t.work}</p>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
-      <tr key={x.id}><td><button type="button" disabled={busy} onClick={()=>move(x.id,x.version)}>
+      <tr key={x.id}><td><button type="button" disabled={locked} onClick={()=>move(x.id,x.version)}>
        {x.id.slice(0,8)}</button></td><td>{x.status}</td>
        <td>{when(x.created_at)}</td></tr>)}</tbody>
     </table></div>
@@ -421,7 +494,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <form onSubmit={e=>{e.preventDefault();saveZone();}}>
      <div className={styles.grid}>
       <Field label={t.zoneInput} value={form.timeZone} onChange={change("timeZone")}/>
-     </div><button disabled={busy} type="submit">{t.setZone}</button></form>
+     </div><button disabled={locked} type="submit">{t.setZone}</button></form>
     <h2>{t.addResource}</h2>
     <form onSubmit={e=>{e.preventDefault();addResource();}}>
      <div className={styles.grid}>
@@ -434,14 +507,14 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
        <option value="no">{t.no}</option><option value="yes">{t.yes}</option></select></label>
       <Field label={t.qualification} value={form.qualification} onChange={change("qualification")}/>
      </div><p className={styles.muted}>{t.roster}</p>
-     <button disabled={busy} type="submit">{t.addResource}</button></form>
+     <button disabled={locked} type="submit">{t.addResource}</button></form>
     <h2>{t.publish}</h2>
     <form onSubmit={e=>{e.preventDefault();publishSlot();}}>
      <div className={styles.grid}>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <Field label={t.start} type="datetime-local" value={form.startsAt} onChange={change("startsAt")}/>
       <Field label={t.end} type="datetime-local" value={form.endsAt} onChange={change("endsAt")}/>
-     </div><button disabled={busy} type="submit">{t.publish}</button></form>
+     </div><button disabled={locked} type="submit">{t.publish}</button></form>
     <h2>{t.recurrence}</h2>
     <form onSubmit={e=>{e.preventDefault();expand();}}>
      <div className={styles.grid}>
@@ -451,18 +524,19 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <Field label={t.ruleDays} value={form.ruleDays} onChange={change("ruleDays")}/>
       <Field label={t.ruleFrom} type="date" value={form.ruleFrom} onChange={change("ruleFrom")}/>
       <Field label={t.ruleUntil} type="date" value={form.ruleUntil} onChange={change("ruleUntil")}/>
-     </div><button disabled={busy} type="submit">{t.expand}</button></form>
+     </div><button disabled={locked} type="submit">{t.expand}</button></form>
     <h2>{t.availability}</h2>
     <form onSubmit={e=>{e.preventDefault();void showOpen();}}>
      <div className={styles.grid}>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <Field label={t.windowFrom} type="datetime-local" value={form.availFrom} onChange={change("availFrom")}/>
       <Field label={t.windowTo} type="datetime-local" value={form.availTo} onChange={change("availTo")}/>
-     </div><button disabled={busy} type="submit">{t.checkAvailability}</button></form>
+     </div><button disabled={locked} type="submit">{t.checkAvailability}</button></form>
     {open&&(open.slots.length?<div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.start}</th><th>{t.end}</th></tr></thead>
      <tbody>{open.slots.map(s=><tr key={s.slotId}>
-      <td><Link href="/workforce/clinical/M02-S02" onClick={()=>change("slotId")(s.slotId)}>
+      <td><Link href="/workforce/clinical/M02-S02"
+       onClick={e=>{guard(e);if(!e.defaultPrevented)writeHandoff({slotId:s.slotId,resourceId:open.resourceId});}}>
        {t.bookSlot} {s.slotId.slice(0,8)}</Link></td>
       <td>{when(s.startsAt)}</td><td>{when(s.endsAt)}</td></tr>)}</tbody></table></div>:
      <p role="status">{t.noSlots}</p>)}

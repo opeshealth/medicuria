@@ -2,7 +2,9 @@
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useState,type ReactNode} from "react";
+import Link from "next/link";
+import {setAllergyContext,takeAllergyContext,type AllergyContext} from "./allergy-context";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
 import {dict,detectLang,errorText,label,type Lang,type Key} from "./allergy-i18n";
@@ -91,7 +93,7 @@ function EntryFields({prefix,d,set,lang,t,mode}:{prefix:string;d:Draft;set:(next
  </>;
 }
 
-function EntryTable({items,lang,t,detailHref}:{items:Item[];lang:Lang;t:(k:Key)=>string;detailHref:(id:string)=>string}){
+function EntryTable({items,lang,t,detail}:{items:Item[];lang:Lang;t:(k:Key)=>string;detail:(id:string,label:string,children:ReactNode)=>ReactNode}){
  return <div className={styles.tableWrap}><table className={styles.table}>
   <caption className={styles.muted}>{t("entries")}</caption>
   <thead><tr><th scope="col">{t("colSubstance")}</th><th scope="col">{t("colType")}</th><th scope="col">{t("colReactions")}</th><th scope="col">{t("colCriticality")}</th><th scope="col">{t("colClinical")}</th>
@@ -103,7 +105,7 @@ function EntryTable({items,lang,t,detailHref}:{items:Item[];lang:Lang;t:(k:Key)=
    <td>{i.criticality??"-"}</td><td>{i.clinicalStatus??"-"}</td><td>{i.verificationStatus}</td>
    <td>{label(lang,"src",i.sourceType)}{i.sourceRef?" "+i.sourceRef:""}</td>
    <td>{i.recordedBy}<br/>{i.recordedAt}</td>
-   <td><a href={detailHref(i.allergyId)} aria-label={t("colDetail")+" "+i.allergyId}>v{i.version}</a></td></tr>)}</tbody>
+   <td>{detail(i.allergyId,t("colDetail")+" "+i.allergyId,<>v{i.version}</>)}</td></tr>)}</tbody>
  </table></div>;
 }
 
@@ -120,8 +122,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  useEffect(()=>{
   let stored:string|null=null;try{stored=window.localStorage.getItem("synq_lang");}catch{/* storage may be blocked */}
   setLang(detectLang(stored,navigator.language));
-  const q=new URLSearchParams(window.location.search);
-  const p=q.get("patient")??"",a=q.get("allergy")??"";
+  // Context arrives in memory from the previous M07 screen only; identifiers never travel in the URL.
+  const c=takeAllergyContext(),p=c?.patient??"",a=c?.allergy??"";
   if(uuid.test(p))setPatient(p.toLowerCase());if(uuid.test(a))setAllergy(a.toLowerCase());
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
@@ -159,7 +161,9 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   if(!r.ok){fail(r.status,r.error);return;}
   setNotice(t("ok"));await after();
  };
- const here=(s:AllergyScreen,q:Record<string,string>)=>"/workforce/clinical/"+s+"?"+new URLSearchParams(q).toString();
+ // Same-app navigation that hands the patient or allergy to the next screen in memory (no URL query, no browser storage).
+ const go=(s:AllergyScreen,ctx:AllergyContext,children:ReactNode,extra?:{key?:string;label?:string;current?:boolean})=>
+  <Link key={extra?.key} href={"/workforce/clinical/"+s} aria-label={extra?.label} aria-current={extra?.current?"page":undefined} onClick={()=>setAllergyContext(ctx)}>{children}</Link>;
  const live=summary?.entries.filter(e=>e.clinicalStatus==="active"&&e.verificationStatus!=="refuted")??[];
  const st=summary?.assessmentState??"NOT_ASSESSED";
  const titleKey=SCREENS.find(s=>s.id===screen)!.key;
@@ -174,10 +178,10 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
     <div><dt>{t("assessedBy")}</dt><dd>{summary.assessment.recordedBy}</dd></div><div><dt>{t("assessedAt")}</dt><dd>{summary.assessment.recordedAt}</dd></div></>}
   </dl></div></section>;
 
- return <main className={styles.root} lang={lang}>
+ return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M07 · {screen}</p><h1>{t(titleKey)}</h1></div>
    <label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={here(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})})} aria-current={s.id===screen?"page":undefined}>{s.id} · {t(s.key)}</a>)}</nav>
+  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<>{s.id} · {t(s.key)}</>,{key:s.id,current:s.id===screen}))}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}
@@ -188,8 +192,8 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
 
   {screen==="M07-S01"&&<>{stateBanner}
    {summary&&<section className={styles.panel} aria-labelledby="al-entries"><h2 id="al-entries">{t("entries")}</h2>
-    {summary.entries.length?<EntryTable items={summary.entries} lang={lang} t={t} detailHref={id=>here("M07-S04",{allergy:id})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
-    <div className={styles.actions}><a href={here("M07-S03",{patient})}><button type="button">{t("startReconciliation")}</button></a><a href={here("M07-S02",{patient})}><button type="button">{t("recordAllergy")}</button></a></div></section>}
+    {summary.entries.length?<EntryTable items={summary.entries} lang={lang} t={t} detail={(id,l,c)=>go("M07-S04",{allergy:id},c,{label:l})}/>:<p role="status" className={styles.muted}>{t("noEntries")}</p>}
+    <div className={styles.actions}>{go("M07-S03",{patient},<button type="button">{t("startReconciliation")}</button>)}{go("M07-S02",{patient},<button type="button">{t("recordAllergy")}</button>)}</div></section>}
    {summary&&<section className={styles.panel} aria-labelledby="al-assess"><h2 id="al-assess">{t("assessHeading")}</h2>
     {live.length>0&&<p className={styles.warning} role="note">{t("assessBlocked")}</p>}
     <div className={styles.grid}>
@@ -256,10 +260,10 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
    <div className={styles.actions}><button type="button" disabled={busy||!allergyOk} onClick={()=>void run(loadHistory)}>{busy?t("loading"):t("load")}</button></div></div>}
 
   {screen==="M07-S04"&&versions.length>0&&<section className={styles.panel} aria-labelledby="al-hist"><h2 id="al-hist">{t("historyHeading")}</h2>
-   <EntryTable items={versions} lang={lang} t={t} detailHref={()=>"#al-hist"}/>
+   <EntryTable items={versions} lang={lang} t={t} detail={(_id,l,c)=><a href="#al-hist" aria-label={l}>{c}</a>}/>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t("colVersion")}</th><th scope="col">{t("reason")}</th><th scope="col">{t("assessedBy")}</th><th scope="col">{t("assessedAt")}</th></tr></thead>
     <tbody>{versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{v.reasonCode??"-"}</td><td>{v.recordedBy}</td><td>{v.recordedAt}</td></tr>)}</tbody></table></div>
-   {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}><a href={here("M07-S05",{allergy})}><button type="button">{t("requestCorrection")}</button></a></div>}</section>}
+   {current&&current.verificationStatus!=="entered-in-error"&&<div className={styles.actions}>{go("M07-S05",{allergy},<button type="button">{t("requestCorrection")}</button>)}</div>}</section>}
 
   {screen==="M07-S05"&&current&&<section className={styles.panel} aria-labelledby="al-fix"><h2 id="al-fix">{t("s05")}</h2>
    <p className={styles.warning} role="note">{t("correctionNote")}</p>
