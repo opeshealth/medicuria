@@ -203,11 +203,16 @@ async function mobile(browser, lang) {
     await page.locator("#app-sidebar").waitFor({ state: "attached" });
     await page.keyboard.press("Tab");
     if (!(await page.evaluate(() => document.activeElement?.getAttribute("href") === "#app-content"))) throw new Error("first Tab is not the skip link");
+    const menu = page.locator('button[aria-controls="app-sidebar"]');
+    await menu.focus(); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.closest("#app-sidebar"), null, { timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-controls") === "app-sidebar", null, { timeout: 5000 });
     const details = await openSidebarModule(page);
     await details.getByRole("link", { name: M08.screens[3][lang], exact: true }).click();
     await assertActive(page, "M08-S04", lang);
     await page.screenshot({ path: path.join(OUT, `${lang}-mobile-M08-S04.png`), fullPage: true });
-    return "375px: 7/7 screens without horizontal scroll; skip link; drawer click";
+    return "375px: 7/7 screens without horizontal scroll; skip link, drawer Escape focus return, drawer click";
   } finally { await ctx.close(); }
 }
 
