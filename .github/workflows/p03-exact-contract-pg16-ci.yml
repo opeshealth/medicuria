@@ -1,8 +1,17 @@
-name: P03 exact SQL contracts real PG16 and TLS candidate
+name: P03 exact SQL contracts real PG18.6 and TLS candidate
 on:
+  workflow_dispatch:
   push:
     branches:
+      - main
       - work/p03-b0124-b0153-contract-guard-engineering-2026-11-06
+  pull_request:
+    paths:
+      - '.github/workflows/p03-exact-contract-pg16-ci.yml'
+      - 'apps/web/lib/**'
+      - 'db/**'
+      - 'services/identity/**'
+      - 'tests/identity_*.mjs'
 permissions:
   contents: read
 jobs:
@@ -29,10 +38,10 @@ jobs:
           openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
             -out server.crt -days 2 -extfile server.ext
           chmod 600 server.key
-      - name: Start local disposable PostgreSQL16 and enable verified TLS
+      - name: Start local disposable PostgreSQL18.6 and enable verified TLS
         run: |
           set -euo pipefail
-          docker run -d --name synqoria-p03-pg -e POSTGRES_PASSWORD=ci-admin -e POSTGRES_DB=synqoria_ci -p 5432:5432 postgres:16
+          docker run -d --name synqoria-p03-pg -e POSTGRES_PASSWORD=ci-admin -e POSTGRES_DB=synqoria_ci -p 5432:5432 postgres:18.6
           # The postgres image briefly opens its init cluster, then shuts it down.
           # Do not treat pg_isready in that transient phase as stable SQL service.
           sleep 5
@@ -44,10 +53,10 @@ jobs:
             sleep 1
           done
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -Atc 'SELECT 1' | grep -qx 1
-          docker cp "$RUNNER_TEMP/p03tls/server.key" synqoria-p03-pg:/var/lib/postgresql/data/server.key
-          docker cp "$RUNNER_TEMP/p03tls/server.crt" synqoria-p03-pg:/var/lib/postgresql/data/server.crt
-          docker exec -u root synqoria-p03-pg chown postgres:postgres /var/lib/postgresql/data/server.key /var/lib/postgresql/data/server.crt
-          docker exec -u root synqoria-p03-pg chmod 600 /var/lib/postgresql/data/server.key
+          docker cp "$RUNNER_TEMP/p03tls/server.key" synqoria-p03-pg:/var/lib/postgresql/18/docker/server.key
+          docker cp "$RUNNER_TEMP/p03tls/server.crt" synqoria-p03-pg:/var/lib/postgresql/18/docker/server.crt
+          docker exec -u root synqoria-p03-pg chown postgres:postgres /var/lib/postgresql/18/docker/server.key /var/lib/postgresql/18/docker/server.crt
+          docker exec -u root synqoria-p03-pg chmod 600 /var/lib/postgresql/18/docker/server.key
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -c "ALTER SYSTEM SET ssl = 'on'"
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -c "ALTER SYSTEM SET ssl_cert_file = 'server.crt'"
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -c "ALTER SYSTEM SET ssl_key_file = 'server.key'"

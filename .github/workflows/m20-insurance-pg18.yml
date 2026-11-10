@@ -52,6 +52,8 @@ jobs:
           SYNQORIA_M20_TEST_ADMIN_USER: postgres
           SYNQORIA_M20_TEST_ADMIN_PASSWORD: m20-admin-ci
         run: mvn -B -ntp -Dtest=InsuranceAdmissionTest,InsurancePgIntegrationTest,InsuranceJwtHttpIntegrationTest,BillingLedgerAdapterHttpTest,BillingLedgerAdapterPgTest test
+      - name: Require the PostgreSQL integration classes ran
+        run: python3 tools/assert_surefire_ran.py services/insurance-core/target/surefire-reports --required tools/pg_required/insurance-core.txt --allow tools/pg_skip_allowlist.txt
       - name: Clinical acceptance explicitly withheld
         if: always()
         run: echo 'Test data is synthetic. Independent Issue 71 review, payer contracts and the M19 ledger adapter are outstanding; production release denied.'

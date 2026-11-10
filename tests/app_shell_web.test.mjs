@@ -39,7 +39,7 @@ test("entry routes resolve to the real pages and sign-in lands on the workforce 
  assert.match(read("apps/web/app/workforce/revenue/page.tsx"),/redirect\("\/workforce\/revenue\/billing"\)/);
  assert.match(read("apps/web/app/patient/page.tsx"),/redirect\("\/portal\/patient"\)/);
  assert.match(read("apps/web/app/workforce/patients/page.tsx"),/redirect\("\/workforce\/clinical\/M01-S01"\)/);
- assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/webOrigin\+"\/workforce",303/);
+ assert.match(read("apps/web/app/api/operations/auth/callback/route.ts"),/demo\?\.home\?\?"\/workforce"/);
  for(const layout of ["workforce","platform"])assert.ok(read(`apps/web/app/${layout}/layout.tsx`).includes("AppShell"));
 });
 

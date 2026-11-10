@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18.6
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test-only-never-use-production
@@ -35,7 +35,7 @@ jobs:
           node-version: "22"
       - name: Check isolated identity DB role source invariants
         run: node --test tests/identity_db_role_verification.test.mjs
-      - name: Validate real roles against PostgreSQL 16
+      - name: Validate real roles against PostgreSQL 18.6
         run: node --test tests/identity_db_role_postgres.test.mjs
         env:
           SYNQORIA_POSTGRES_INTEGRATION: "1"

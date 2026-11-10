@@ -5,7 +5,7 @@ for app in ('staff-mobile','patient-mobile'):
  s=(r/'apps'/app/'App.tsx').read_text()
  assert 'AppState.addEventListener' in s and "privacy.hide();visibility.hide()" in s and "privacy.foreground()" in s
  assert 'visibility.hide()' in s and 'sub.remove()' in s
- assert 'disabled={true}' in s and 'No verified server session adapter installed' in s
+ assert 'disabled={!nativeMoreCanOpen(tab.id,false)}' in s and 'verified API authentication is not connected' in s
  assert 'mobileShellTabs(' in s
 assert 'proxyContext.background()' in (r/'apps/patient-mobile/App.tsx').read_text()
 s=(r/'apps/staff-mobile/RegistrationPreview.tsx').read_text()

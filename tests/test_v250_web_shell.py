@@ -18,7 +18,7 @@ with sync_playwright() as p:
   page.set_content(html,wait_until='load')
   if batch=='P02-B0084':
    ok('aria-controls="mobile-more-panel"' in source,'Next source missing More semantics')
-   ok('event.key===\'Escape\'' in source,'Next source missing Escape')
+   ok('attachMobileMoreDisclosure' in source and 'Escape' in (root/'apps/web/lib/mobile-more-controller.ts').read_text(),'Next source missing Escape')
    ok(page.locator('#bottom').locator('a,span,button').count()==4,'too many mobile destinations')
    ok(page.locator('#mobile-more-panel').is_hidden(),'More visible initially')
    page.locator('#more').click()
