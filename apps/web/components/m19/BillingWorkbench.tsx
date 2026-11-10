@@ -23,6 +23,7 @@ function Digits(){
 function Tabs({initial}:{initial:Tab}){
  const {t}=useBilling();
  const [tab,setTab]=useState<Tab>(initial);
+ useEffect(()=>{setTab(initial);},[initial]);
  useEffect(()=>{
   const fromLocation=()=>{
    const u=new URL(window.location.href);
