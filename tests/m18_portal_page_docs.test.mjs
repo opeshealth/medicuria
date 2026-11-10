@@ -48,6 +48,6 @@ test("M18 documents: French text is written with its accents (no unaccented form
  const block=src.slice(start,src.indexOf("\n}",start));
  const fr=[...block.matchAll(/:"([^"]*)"/g)].map(m=>m[1]).join(" ");
  assert.ok(fr.length>200,"the French text was found");
- for(const wrong of ["MODELE","DELIVRE","VALIDE","Specimen","donnee","delivre","signe","ecran","delivrance","bloque","approuve","etablissement","configure"])assert.ok(!new RegExp("(^|[^\p{L}])"+wrong+"([^\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
+ for(const wrong of ["MODELE","DELIVRE","VALIDE","Specimen","donnee","delivre","signe","ecran","delivrance","bloque","approuve","etablissement","configure"])assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
  for(const right of ["MODÈLE","délivrance","bloqué","approuvé","établissement","configuré","écran"])assert.ok(fr.includes(right),"accented French present: "+right);
 });
