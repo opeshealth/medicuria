@@ -12,13 +12,19 @@ type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boo
 const NutritionContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
 export function useNutrition(){return useContext(NutritionContext);}
 
-const NAV:{href:string;key:Key;id:string}[]=[
- {href:"/workforce/nutrition/worklist",key:"nav.worklist",id:"M26-S01"},
- {href:"/workforce/nutrition/orders",key:"nav.orders",id:"M26-S02"},
- {href:"/workforce/nutrition/production",key:"nav.production",id:"M26-S03"},
- {href:"/workforce/nutrition/delivery",key:"nav.delivery",id:"M26-S04"}
+// Canonical workstation routes only; the legacy /workforce/nutrition/* paths just redirect here.
+const NAV:{href:string;key:Key;id:string;screen:string}[]=[
+ {href:"/workforce/clinical/M26-S01",key:"nav.worklist",id:"M26-S01",screen:"worklist"},
+ {href:"/workforce/clinical/M26-S02",key:"nav.orders",id:"M26-S02",screen:"orders"},
+ {href:"/workforce/clinical/M26-S03",key:"nav.production",id:"M26-S03",screen:"production"},
+ {href:"/workforce/clinical/M26-S04",key:"nav.delivery",id:"M26-S04",screen:"delivery"}
 ];
 export {NAV};
+/** Patient context between M26 screens lives in this tab's sessionStorage, never in the URL or logs. */
+const PATIENT_KEY="synq.m26.patient";
+const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function carryPatient(ref:string){try{if(UUID_RE.test(ref))sessionStorage.setItem(PATIENT_KEY,ref);}catch{/* storage blocked: re-enter by hand */}}
+export function carriedPatient():string{try{const v=sessionStorage.getItem(PATIENT_KEY)||"";return UUID_RE.test(v)?v:"";}catch{return "";}}
 
 export function NutritionFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
  const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
@@ -44,7 +50,7 @@ export function NutritionFrame({active,title,intro,children}:{active:string;titl
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow}>{t("app.subtitle")} · {NAV.find(n=>n.href.endsWith(active))?.id??""}</p>
+      <p className={styles.eyebrow}>{t("app.subtitle")} · {NAV.find(n=>n.screen===active)?.id??""}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -57,7 +63,7 @@ export function NutritionFrame({active,title,intro,children}:{active:string;titl
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={n.href.endsWith(active)?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={n.screen===active?"page":undefined}>
        <span className={styles.mono}>{n.id}</span> {t(n.key)}</Link></li>)}
      </ul>
     </nav>

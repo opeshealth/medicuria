@@ -1,0 +1,271 @@
+#!/usr/bin/env node
+// SYNTHETIC-DATA ONLY navigation evidence for M02 (worker w2). Drives system Chrome through deploy/synthetic (compose.yaml + compose.e2e.yaml).
+// Every case reports exactly one of PASS, NOT_VERIFIED, BROKEN or BLOCKED. Nothing here is a clinical, security or production acceptance.
+// Usage: node tests/e2e_nav_m02_browser.cjs [--lang en|fr|both]
+// Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
+const path = require("node:path");
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+
+const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
+const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
+const WEB = `https://web-synthetic.test:${WEB_PORT}`;
+const CHROME = process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const OUT = process.env.E2E_OUT || path.join(process.cwd(), "e2e-nav-m02-results");
+const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); return i > 0 ? process.argv[i + 1] : fallback; };
+const LANGS = arg("lang", "both") === "both" ? ["en", "fr"] : [arg("lang", "en")];
+const COMPOSE = ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml"];
+const SCREENS = ["M02-S01", "M02-S02", "M02-S03", "M02-S04", "M02-S05"];
+
+function sql(db, query) {
+  // Evidence reads (and the one synthetic proof seed) through the stack's own postgres container as admin; the app itself uses restricted roles.
+  return execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "sh", "-c",
+    `PGPASSWORD=$(cat /run/synqoria/postgres_password) psql -U postgres -d ${db} -At -v ON_ERROR_STOP=1 -c "${query}"`],
+  { encoding: "utf8" }).trim();
+}
+const newUuid = () => execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
+
+const T = {
+  en: { group: "Patient access", module: "Appointments and scheduling",
+    titles: { "M02-S01": "Appointment calendar", "M02-S02": "Appointment booking", "M02-S03": "Appointment detail", "M02-S04": "Waitlist and rescheduling", "M02-S05": "Resource availability" },
+    h1: { "M02-S01": "Appointment calendar", "M02-S02": "Appointment booking", "M02-S03": "Appointment details", "M02-S04": "Waitlist and rescheduling", "M02-S05": "Resource availability" },
+    register: "Register provisional patient", registered: "Registered",
+    addResource: "Register resource", resourceCode: "Resource code", resource: "Resource UUID", publish: "Publish availability", showOpen: "Show open slots", bookSlot: "Use this slot for booking",
+    book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", carried: "Carried over from the previous screen",
+    openDetail: "Open appointment detail", confirm: "Confirm", back: "Back to appointment calendar", offline: "Offline: commands unavailable.", refresh: "Refresh",
+    role: "Your role does not have access", signin: "Sign-in required", findSlots: "Find open slots for this resource", createWait: "Add to waitlist" },
+  fr: { group: "Accueil des patients", module: "Rendez-vous et planification",
+    titles: null, h1: { "M02-S01": "Calendrier des rendez-vous", "M02-S02": "Réservation d'un rendez-vous", "M02-S03": "Détails du rendez-vous", "M02-S04": "Liste d'attente et reprogrammation", "M02-S05": "Disponibilité des ressources" },
+    register: "Enregistrer un patient provisoire", registered: "Enregistré",
+    addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resource: "UUID de la ressource", publish: "Publier la disponibilité", showOpen: "Afficher les créneaux ouverts", bookSlot: "Utiliser ce créneau pour la réservation",
+    book: "Réserver le rendez-vous", subject: "UUID du patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", carried: "Repris de l'écran précédent",
+    openDetail: "Ouvrir le détail du rendez-vous", confirm: "Confirmer", back: "Retour au calendrier des rendez-vous", offline: "Hors connexion : modifications indisponibles.", refresh: "Actualiser",
+    role: "Votre rôle", signin: "Connexion", findSlots: "Chercher les créneaux ouverts de cette ressource", createWait: "Ajouter à la liste d'attente" },
+};
+
+class Blocked extends Error {}
+class NotVerified extends Error {}
+const results = [];
+function record(lang, screen, id, status, detail) { results.push({ lang, screen, id, status, detail }); console.log(`[${lang}] ${screen} ${id}: ${status}${detail ? " - " + detail : ""}`); }
+async function step(page, lang, screen, id, fn) {
+  try { await fn(); record(lang, screen, id, "PASS", ""); }
+  catch (e) {
+    const status = e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN";
+    record(lang, screen, id, status, String(e.message).slice(0, 300));
+  }
+  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`.replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
+}
+const awaitResponse = (page, match) => { const p = page.waitForResponse(match, { timeout: 20000 }); p.catch(() => {}); return p; };
+
+async function signIn(page, persona) {
+  await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
+  const button = page.locator(`button[data-persona="${persona}"]`);
+  await button.waitFor({ timeout: 10000 });
+  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
+  await page.waitForLoadState("domcontentloaded");
+  if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
+}
+async function setLang(page, lang) {
+  const sel = page.locator('main select:has(option[value="fr"])').first();
+  await sel.waitFor({ timeout: 10000 });
+  await sel.selectOption(lang);
+  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+}
+async function open(page, screen, lang) {
+  await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
+  await setLang(page, lang);
+}
+async function expectH1(page, lang, screen) {
+  await page.locator("main h1", { hasText: T[lang].h1[screen] }).first().waitFor({ timeout: 15000 });
+}
+async function singleActive(page, screen) {
+  const side = await page.locator('#app-sidebar a[aria-current="page"]').evaluateAll(as => as.map(a => a.getAttribute("href")));
+  if (side.length !== 1 || !side[0].endsWith("/" + screen)) throw new Error(`sidebar active items ${JSON.stringify(side)}`);
+  const crumbs = await page.locator('nav[aria-label] ol [aria-current="page"]').count();
+  if (crumbs !== 1) throw new Error(`breadcrumb active items ${crumbs}`);
+}
+async function liveRecords(page) {
+  // The real task: a hospital-scoped list or an honest empty state from the service, never a refusal or service-unavailable placeholder.
+  await page.locator("main table, main [role=status]").first().waitFor({ timeout: 15000 });
+  if (await page.locator("main [role=alert]").count()) throw new Error("screen shows an alert instead of the task: " + (await page.locator("main [role=alert]").first().innerText()).slice(0, 120));
+}
+
+const uniq = Date.now().toString(36);
+const ctxState = {};
+
+async function navigation(page, lang, screen) {
+  const t = T[lang];
+  await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
+  if (lang === "fr") { await page.locator("header button", { hasText: /^FR$/ }).first().click(); await page.waitForTimeout(300); }
+  const group = page.locator("#app-sidebar section").filter({ has: page.locator("h2", { hasText: t.group }) }).first();
+  await group.waitFor({ timeout: 15000 });
+  const mod = group.locator("details").filter({ has: page.locator("summary", { hasText: t.module }) }).first();
+  await mod.waitFor({ timeout: 10000 });
+  if (!(await mod.getAttribute("open"))) await mod.locator("summary").click();
+  await Promise.all([page.waitForURL(u => u.pathname === `/workforce/clinical/${screen}`, { timeout: 20000 }),
+    mod.locator(`a[href="/workforce/clinical/${screen}"]`).click()]);
+  await setLang(page, lang);
+  await expectH1(page, lang, screen);
+  await singleActive(page, screen);
+  await liveRecords(page);
+}
+async function deepLink(page, lang, screen) {
+  await open(page, screen, lang); await expectH1(page, lang, screen); await singleActive(page, screen);
+  await page.reload({ waitUntil: "domcontentloaded" }); await setLang(page, lang); await expectH1(page, lang, screen); await singleActive(page, screen);
+  const other = screen === "M02-S01" ? "M02-S02" : "M02-S01";
+  await page.locator(`main nav a[href="/workforce/clinical/${other}"]`).click();
+  await page.waitForURL(u => u.pathname.endsWith(other), { timeout: 15000 });
+  await page.goBack({ waitUntil: "domcontentloaded" }); await page.waitForURL(u => u.pathname.endsWith(screen), { timeout: 15000 }); await singleActive(page, screen);
+  await page.goForward({ waitUntil: "domcontentloaded" }); await page.waitForURL(u => u.pathname.endsWith(other), { timeout: 15000 }); await singleActive(page, other);
+  const legacy = await page.goto(WEB + `/workforce/scheduling/${screen}`, { waitUntil: "domcontentloaded" });
+  if (!page.url().endsWith(`/workforce/clinical/${screen}`)) throw new Error("legacy URL did not redirect to the canonical route, status " + legacy?.status());
+}
+async function mobile(page, lang, screen) {
+  await page.setViewportSize({ width: 375, height: 812 });
+  try {
+    await open(page, screen, lang); await expectH1(page, lang, screen);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 1) throw new Error(`horizontal page overflow ${over}px at 375px`);
+    await page.keyboard.press("Tab");
+    const focused = await page.evaluate(() => document.activeElement && document.activeElement !== document.body);
+    if (!focused) throw new Error("keyboard focus did not land on an element");
+  } finally { await page.setViewportSize({ width: 1280, height: 900 }); }
+}
+
+async function registerPatient(page, lang) {
+  await signIn(page, "registrar");
+  await page.goto(WEB + "/workforce/clinical/M01-S02", { waitUntil: "domcontentloaded" });
+  await page.locator("#rg-name").fill(`SYNTHETIC-E2E nav ${lang} ${uniq}`);
+  await page.locator("#rg-dob").fill("1980-01-01"); // synthetic
+  await page.locator("#rg-cleared").check();
+  const post = awaitResponse(page, r => r.url().includes("/api/registry/proxy/register") && r.request().method() === "POST");
+  await page.getByRole("button", { name: /^(Register provisional patient|Enregistrer un patient provisoire)$/ }).click();
+  const resp = await post;
+  if (!resp || resp.status() !== 201) throw new Blocked(`M01 registration unavailable (${resp?.status()})`);
+  return (await resp.json()).patientId;
+}
+
+// S05 -> S02 -> S03 -> S01: resource, slot, open-slot hand-off, booking, detail with context carried, confirm, return.
+async function journey(page, lang) {
+  const t = T[lang], code = `SYN_NAV_${lang}_${uniq}`.toUpperCase();
+  const patient = await registerPatient(page, lang);
+  await signIn(page, "scheduler");
+  await open(page, "M02-S05", lang);
+  await page.getByLabel(t.resourceCode).fill(code);
+  const made = awaitResponse(page, r => /\/api\/scheduling\/proxy\/resources$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
+  await page.getByRole("button", { name: t.addResource }).click();
+  const res = await made; if (![200, 201].includes(res?.status())) throw new Error(`resource create ${res?.status()}`);
+  const resourceId = (await res.json()).id;
+  await page.getByLabel(t.resource).first().fill(resourceId);
+  const start = new Date(Date.now() + 3 * 3600e3), end = new Date(start.getTime() + 1800e3);
+  const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  await page.locator('input[type="datetime-local"]').nth(0).fill(local(start));
+  await page.locator('input[type="datetime-local"]').nth(1).fill(local(end));
+  const pub = awaitResponse(page, r => /proxy\/slots$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
+  await page.getByRole("button", { name: t.publish }).click();
+  const pr = await pub; if (![200, 201].includes(pr?.status())) throw new Error(`slot publish ${pr?.status()}`);
+  const slotId = (await pr.json()).id;
+  if (sql("scheduling_synthetic_test", `SELECT status FROM synqoria_schedule.slots WHERE id='${slotId}'`) !== "OPEN") throw new Error("published slot not OPEN in database");
+  await page.getByLabel(t.resource).last().fill(resourceId);
+  await page.getByRole("button", { name: t.showOpen }).click();
+  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S02"), { timeout: 15000 }),
+    page.getByRole("link", { name: new RegExp(t.bookSlot + " " + slotId.slice(0, 8)) }).click()]);
+  await setLang(page, lang);
+  if ((await page.getByLabel(t.slot).first().inputValue()) !== slotId) throw new Error("slot context was not carried from M02-S05 to M02-S02");
+  if (page.url().includes(slotId)) throw new Error("record identifier leaked into the URL");
+  const proof = newUuid();
+  sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
+  await page.getByLabel(t.subject).first().fill(patient);
+  await page.getByLabel(t.proof).first().fill(proof);
+  const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
+  await page.getByRole("button", { name: t.book }).click();
+  const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
+  const appointmentId = (await br.json()).id;
+  if (sql("scheduling_synthetic_test", `SELECT count(*) FROM synqoria_schedule.appointments WHERE id='${appointmentId}' AND patient_ref='${patient}'`) !== "1") throw new Error("booked appointment not read back from database");
+  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S03"), { timeout: 15000 }),
+    page.getByRole("link", { name: new RegExp(t.openDetail) }).click()]);
+  await setLang(page, lang);
+  await page.locator(`main button[aria-pressed="true"]`, { hasText: appointmentId.slice(0, 8) }).waitFor({ timeout: 15000 });
+  const conf = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/appointments/${appointmentId}/confirm`) && r.request().method() === "POST");
+  await page.getByRole("button", { name: t.confirm, exact: true }).click();
+  const cr = await conf; if (![200, 201].includes(cr?.status())) throw new Error(`confirm ${cr?.status()}`);
+  const status = sql("scheduling_synthetic_test", `SELECT status FROM synqoria_schedule.appointments WHERE id='${appointmentId}'`);
+  if (status !== "CONFIRMED") throw new Error(`appointment status read back ${status}`);
+  await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S01"), { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
+  ctxState[lang] = { resourceId, slotId, appointmentId };
+}
+async function waitlistContext(page, lang) {
+  const t = T[lang];
+  if (!ctxState[lang]) throw new Blocked("journey did not produce a resource in this run");
+  await signIn(page, "scheduler");
+  await open(page, "M02-S04", lang);
+  await liveRecords(page);
+  await page.getByLabel(t.resource).first().waitFor({ timeout: 10000 });
+  throw new NotVerified("waitlist write needs a persona with m02 waitlist permissions; the synthetic scheduler persona has none, so offer/accept/reschedule are not exercised");
+}
+async function denied(page, lang, screen) {
+  await signIn(page, "dietitian");
+  await open(page, screen, lang);
+  await page.locator("main [role=alert]").first().waitFor({ timeout: 15000 });
+  if (await page.locator("main table").count()) throw new Error("records rendered for a persona without m02 permissions");
+  const net = await page.evaluate(async () => (await fetch("/api/scheduling/proxy/appointments/page?limit=1", { cache: "no-store" })).status);
+  if (![401, 403].includes(net)) throw new Error(`BFF answered ${net} to a persona without m02 permissions`);
+}
+async function expired(page, lang, screen) {
+  await signIn(page, "scheduler");
+  await open(page, screen, lang); await liveRecords(page);
+  await page.context().clearCookies();
+  await page.locator("main").getByRole("button", { name: T[lang].refresh }).click();
+  await page.locator("main [role=alert] a[href='/api/operations/auth/start']").waitFor({ timeout: 15000 });
+}
+async function offlineDirty(page, lang) {
+  const t = T[lang];
+  await signIn(page, "scheduler");
+  await open(page, "M02-S02", lang); await liveRecords(page);
+  await page.getByLabel(t.subject).first().fill(newUuid());
+  let asked = false;
+  page.once("dialog", d => { asked = true; void d.dismiss(); });
+  await page.locator('main nav a[href="/workforce/clinical/M02-S01"]').click();
+  await page.waitForTimeout(800);
+  if (!asked || !page.url().endsWith("M02-S02")) throw new Error("leaving with unsaved entries did not ask or did not stay");
+  await page.context().setOffline(true);
+  try {
+    await page.getByText(t.offline).first().waitFor({ timeout: 10000 });
+    if (!(await page.getByRole("button", { name: t.book }).isDisabled())) throw new Error("booking stays enabled while offline");
+  } finally { await page.context().setOffline(false); }
+}
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch({ headless: true, executablePath: CHROME,
+    args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
+  for (const lang of LANGS) {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-FR" : "en-CA", viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    page.on("pageerror", e => console.log(`[${lang}] pageerror: ${String(e).slice(0, 200)}`));
+    let signed = true;
+    try { await signIn(page, "scheduler"); } catch (e) { signed = false; for (const s of SCREENS) record(lang, s, "all", "BLOCKED", e.message); }
+    if (signed) {
+      for (const s of SCREENS) {
+        await step(page, lang, s, "click-through", () => navigation(page, lang, s));
+        await step(page, lang, s, "deep-link-refresh-back-forward", () => deepLink(page, lang, s));
+        await step(page, lang, s, "mobile-keyboard", () => mobile(page, lang, s));
+      }
+      await step(page, lang, "M02-S05>S02>S03>S01", "journey-save-readback", () => journey(page, lang));
+      await step(page, lang, "M02-S04", "waitlist-write", () => waitlistContext(page, lang));
+      await step(page, lang, "M02-S02", "unsaved-and-offline", () => offlineDirty(page, lang));
+      for (const s of SCREENS) {
+        await step(page, lang, s, "denied", () => denied(page, lang, s));
+        await step(page, lang, s, "session-expired", () => expired(page, lang, s));
+      }
+    }
+    await ctx.close();
+  }
+  await browser.close();
+  const count = s => results.filter(r => r.status === s).length;
+  const summary = { module: "M02", steps: results.length, PASS: count("PASS"), NOT_VERIFIED: count("NOT_VERIFIED"), BROKEN: count("BROKEN"), BLOCKED: count("BLOCKED"), results };
+  fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
+  console.log(`SUMMARY pass=${summary.PASS} not_verified=${summary.NOT_VERIFIED} broken=${summary.BROKEN} blocked=${summary.BLOCKED} of ${summary.steps}`);
+  process.exitCode = summary.BROKEN || summary.BLOCKED ? 1 : 0;
+})().catch(e => { console.error(e); process.exit(2); });
