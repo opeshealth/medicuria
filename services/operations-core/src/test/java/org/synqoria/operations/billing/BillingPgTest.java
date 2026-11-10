@@ -500,6 +500,13 @@ final class BillingPgTest {
   assertEquals("workforce_grant_not_current",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read"),2L))).getMessage());
   assertEquals("workforce_grant_not_current",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","m19:issue"),3L))).getMessage());
   assertEquals("grant_denied",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m21:read"),3L))).getMessage());
+  ad.update("UPDATE synqoria_operations.workforce_grants SET permissions=ARRAY['m19:read','m21:read'] WHERE cell_id=? AND actor_id=?",cell,user);
+  assertEquals(Set.of("m19:read"),adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","m21:read"),3L)).permissions(),"M19 keeps only its own grants");
+  org.synqoria.operations.WorkforceAdmission ops=new org.synqoria.operations.WorkforceAdmission(new JdbcTemplate(shared),new DataSourceTransactionManager(shared));
+  assertEquals(Set.of("m21:read"),ops.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","m21:read"),3L)).permissions(),"operations keeps only its own grants");
+  assertEquals("grant_denied",assertThrows(WorkflowViolation.class,()->ops.requireAuthoritativeGrant(jwt.apply(List.of("m19:read"),3L))).getMessage(),"nothing this path owns");
+  assertEquals("grant_denied",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read","ADMIN"),3L))).getMessage(),"malformed grant still rejects");
+  ad.update("UPDATE synqoria_operations.workforce_grants SET permissions=ARRAY['m19:read','m19:cashier'] WHERE cell_id=? AND actor_id=?",cell,user);
   ad.update("UPDATE synqoria_operations.workforce_grants SET active=false WHERE cell_id=? AND actor_id=?",cell,user);
   assertEquals("workforce_grant_not_current",assertThrows(WorkflowViolation.class,()->adm.requireAuthoritativeGrant(jwt.apply(List.of("m19:read"),3L))).getMessage());
  }
