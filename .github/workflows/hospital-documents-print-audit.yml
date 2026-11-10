@@ -1,7 +1,17 @@
 name: SYNQORIA all 304 printable hospital document samples
 on:
+  workflow_dispatch:
   push:
-    branches: [work/hospital-document-templates-2026-11-05]
+    branches:
+      - main
+      - work/hospital-document-templates-2026-11-05
+  pull_request:
+    paths:
+      - '.github/workflows/hospital-documents-print-audit.yml'
+      - 'apps/web/**'
+      - 'packages/ux-core/**'
+      - 'package-lock.json'
+      - 'tests/hospital_documents_browser.mjs'
 permissions:
   contents: read
 jobs:
