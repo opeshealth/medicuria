@@ -28,6 +28,7 @@ jobs:
             tests/app_shell_web.test.mjs \
             tests/clinical_bff_csrf.test.mjs \
             tests/clinical_cell_session.test.mjs \
+            tests/demo_login.test.mjs \
             tests/m05_note_rendering_security.test.mjs \
             tests/m12_imaging_web.test.mjs \
             tests/m14_proxy_mount.test.mjs \
@@ -46,7 +47,9 @@ jobs:
             tests/m38_queue_enrollment_web.test.mjs \
             tests/ops_gated_wiring.test.mjs \
             tests/ops_lang_parity.test.mjs \
-            tests/ops_proxy_route_execution.test.mjs
+            tests/ops_proxy_route_execution.test.mjs \
+            tests/demo_login.test.mjs \
+            tests/synthetic_ci_gates_default_dark.test.mjs
       - name: Python contract tests
         run: |
           set -e
