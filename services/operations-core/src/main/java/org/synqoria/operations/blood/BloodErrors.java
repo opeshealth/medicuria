@@ -19,7 +19,7 @@ import org.synqoria.operations.domain.WorkflowViolation;
 public class BloodErrors {
  private static final Set<String> CONFLICT=Set.of("stale_version","idempotency_collision","idempotency_result_superseded","invalid_state_transition",
   "maker_checker_denied","unit_expired","screening_incomplete","incompatible_unit","crossmatch_incompatible","crossmatch_evidence_required",
-  "patient_grouping_evidence_required","patient_grouping_conflict","evidence_revoked_or_expired","bedside_identity_mismatch","bedside_checker_must_be_independent",
+  "patient_grouping_evidence_required","patient_grouping_conflict","evidence_revoked_or_expired","bedside_identity_mismatch","bedside_mismatch_unresolved","bedside_checker_must_be_independent",
   "bedside_checks_complete","bedside_checks_incomplete","reaction_already_open","no_open_reaction","reaction_review_pending","storage_not_approved",
   "custody_receiver_not_on_shift","custody_receiver_must_be_independent");
  /** Configured-policy gaps: the workflow is blocked until an independent authority loads reviewed data. */

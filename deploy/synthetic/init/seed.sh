@@ -18,6 +18,11 @@ for row in "$BILLING:m19:read,m19:invoice,m19:capture" "$STOREKEEPER:m22:read,m2
   "$DRIVER:m25:read,m25:track,m25:respond,m25:arrive,m25:complete" "$MORTUARY:m27:read,m27:identify,m27:store,m27:transfer"; do
   $PSQL -v approver="$APPROVER" -v actor="${row%%:*}" -v perms="${row#*:}" -f "$S/m27_synthetic_roster.sql"
 done
+# Evidence, surgery, blood bank, billing, device and M20 ledger-principal grants: one synthetic roster row per actor.
+while IFS='|' read -r who perms; do
+  [ -n "$who" ] || continue
+  $PSQL -v approver="$APPROVER" -v actor="$who" -v perms="$perms" -f "$S/m27_synthetic_roster.sql"
+done < /run/synqoria/ops_grants.txt
 # Clinical reference data the registry and bed board need; there is no admin API for facilities or wards. Synthetic codes only.
 CL="psql -d clinical_synthetic_test -v ON_ERROR_STOP=1 -q"
 $CL -c "INSERT INTO hospital_cells(cell_id,cell_status) VALUES('$CELL','ACTIVE')"

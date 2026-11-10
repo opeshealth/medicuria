@@ -8,3 +8,4 @@ export function parseBody(verb:string,value:unknown):Readonly<Record<string,unkn
 export type HandleOptions={env?:Record<string,string|undefined>;fetcher?:typeof fetch};
 export function handleAllergyRequest(request:Request,verb:string,subjectId:string,bodyText:string|null,options?:HandleOptions):Promise<Response>;
 export function configuredCellOrigin(env?:Record<string,string|undefined>):string|null;
+export function upstream(origin:string,path:string,bearer:string,fetcher:unknown,init:{method:string;body?:unknown;ifMatch?:number}):Promise<Response>;

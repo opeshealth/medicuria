@@ -1,4 +1,5 @@
 import {moduleAuthorized} from "../../../../../lib/issue71-module-gate.mjs";
+import {serviceBearer} from "../../../../../lib/service-token";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
 import {isAllowed,isSafeSegments,safeQuery} from "../../../../../lib/m19/proxy-policy";
@@ -19,7 +20,9 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  if(!isSafeSegments(parts))return send("invalid_path",404);
  const path=parts.join("/");
  if(!isAllowed(method,path))return send("route_denied",404);
- const token=request.cookies.get(OPS_COOKIE.token)?.value;
+ const exchanged=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"operations");
+ if(!exchanged.ok)return send(exchanged.error,exchanged.status);
+ const token=exchanged.token;
  if(!token||token.length>16000||token.length<80)return send("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))return send("csrf_denied",403);
  const query=safeQuery(request.nextUrl.searchParams);

@@ -1,0 +1,24 @@
+import React, { useSyncExternalStore } from 'react';
+import { MobileController } from '../src/controller.ts';
+import { dict } from '../src/i18n.ts';
+import type { Locale } from '../src/i18n.ts';
+import { Btn, Card, Note, P, Row } from './kit';
+
+export function useSnapshot(c: MobileController) { return useSyncExternalStore(cb => c.subscribe(cb), () => c.snapshot()); }
+
+/** Sign-in and device-enrollment state. Rendered inside the locked shell until the session is READY, and at the top of the signed-in home. */
+export function SessionCard({ controller, locale }: { controller: MobileController; locale: Locale }) {
+ const t = dict[locale], s = useSnapshot(controller);
+ const busy = s.status === 'SIGNING_IN' || s.status === 'ENROLLING';
+ const signedIn = s.userId !== null;
+ return <Card>
+  <P>{t.status[s.status]}</P>
+  <Note>{t.syntheticOnly}</Note>
+  {s.error ? <Note alert>{t.errorPrefix}: {s.error.replace(/_/g, ' ')}</Note> : null}
+  {s.deviceId ? <Row label={t.deviceId} value={s.deviceId} /> : null}
+  {s.verificationCode ? <><Row label={t.codeLabel} value={s.verificationCode} />{s.codeExpiresAt ? <Row label={t.codeExpires} value={new Date(s.codeExpiresAt).toLocaleString(locale)} /> : null}<Note>{t.codeHelp}</Note></> : s.status === 'AWAITING_VERIFICATION' ? <Note>{t.codeGone}</Note> : null}
+  {(s.status === 'SIGNED_OUT') ? <Btn label={t.signIn} onPress={() => { void controller.signIn(); }} /> : null}
+  {(s.status === 'AWAITING_VERIFICATION' || (s.status === 'NOT_ENROLLED' && s.error !== 'offline_not_entitled')) ? <Btn label={t.checkActivation} disabled={busy} onPress={() => { void controller.enroll(); }} /> : null}
+  {signedIn ? <Btn secondary label={t.signOut} disabled={busy} onPress={() => { void controller.signOut(); }} /> : null}
+ </Card>;
+}

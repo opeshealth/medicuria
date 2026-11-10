@@ -29,10 +29,7 @@ public final class BillingAdmission {
    UUID actor=UUID.fromString(jwt.getSubject());
    UUID cell=UUID.fromString(jwt.getClaimAsString("synqoria_cell"));
    UUID facility=UUID.fromString(jwt.getClaimAsString("synqoria_facility"));
-   List<String> grants=jwt.getClaimAsStringList("synqoria_permissions");
-   if(grants==null||grants.isEmpty()||grants.size()>128)throw new WorkflowViolation("grant_denied");
-   Set<String> distinct=new HashSet<>(grants);
-   if(distinct.size()!=grants.size()||distinct.stream().anyMatch(v->v==null||!GRANT.matcher(v).matches()))throw new WorkflowViolation("grant_denied");
+   Set<String> distinct=org.synqoria.operations.ModuleGrants.owned(jwt.getClaimAsStringList("synqoria_permissions"),GRANT);
    Number expires=jwt.getClaim("synqoria_grant_expires");
    long now=Instant.now().getEpochSecond();
    if(expires==null||expires.longValue()<=now||expires.longValue()>now+900)throw new WorkflowViolation("grant_expired");

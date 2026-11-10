@@ -37,6 +37,21 @@ public class BillingLedgerConfig{
   return new HttpBillingLedgerAdapter(baseUrl.trim(),token,Duration.ofSeconds(Math.max(1,Math.min(timeoutSeconds,60))));
  }
 
+ /** Registered only when a token endpoint is set; a partial service-principal configuration stops startup. */
+ @Bean @ConditionalOnMissingBean(BillingLedgerBearer.class)
+ @org.springframework.boot.autoconfigure.condition.ConditionalOnExpression("'${synqoria.insurance.billing-ledger.token-endpoint:}'!=''")
+ BillingLedgerBearer servicePrincipalBearer(@Value("${synqoria.insurance.billing-ledger.token-endpoint}")String endpoint,
+   @Value("${synqoria.insurance.billing-ledger.client-id:}")String clientId,
+   @Value("${synqoria.insurance.billing-ledger.client-secret-file:}")String secretFile,
+   @Value("${synqoria.insurance.billing-ledger.audience:}")String audience)throws java.io.IOException{
+  if(clientId.isBlank()||secretFile.isBlank()||audience.isBlank())throw new IllegalStateException("m20_billing_ledger_principal_incomplete");
+  validate(endpoint.trim());
+  String secret=java.nio.file.Files.readString(java.nio.file.Path.of(secretFile)).strip();
+  if(secret.isEmpty())throw new IllegalStateException("m20_billing_ledger_principal_incomplete");
+  return new ServicePrincipalBillingLedgerBearer(URI.create(endpoint.trim()),clientId,secret,audience,
+   java.net.http.HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).followRedirects(java.net.http.HttpClient.Redirect.NEVER).build(),java.time.Instant::now);
+ }
+
  /** https only; plain http solely for loopback (local development and tests). */
  static void validate(String url){
   URI u;

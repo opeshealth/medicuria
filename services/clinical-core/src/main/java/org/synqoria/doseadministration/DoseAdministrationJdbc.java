@@ -100,6 +100,16 @@ public final class DoseAdministrationJdbc {
    return null;
   });
  }
+ /** Checker reads a DRAFT before deciding. Audited; an absent or non-DRAFT version answers not_found. */
+ public Map<String,Object> draftPolicy(TrustedAccessContext a,int version,Instant now){
+  String auth=gate.authorizationRef();UUID command=UUID.randomUUID();
+  return guarded(a,null,"medication.policy.read",command,auth,DoseAdministrationModel.CAP_APPROVE,c->{
+   var draft=SafetySql.one(c,"SELECT policy_version,status,payload::text,evidence_ref,proposed_by FROM medication_admin_policy WHERE tenant_id=? AND policy_version=? AND status='DRAFT'",
+    r->{var o=new java.util.LinkedHashMap<String,Object>();o.put("policyVersion",(long)r.getInt(1));o.put("status",r.getString(2));o.put("payload",SafetyJson.parseObject(r.getString(3)));o.put("evidenceRef",r.getString(4));o.put("proposedBy",r.getObject(5,UUID.class).toString());return (Map<String,Object>)o;},a.tenantId(),version).orElseThrow(()->new SafetyRefused("not_found"));
+   SafetyAudit.record(c,a,null,DoseAdministrationModel.MODULE,"medication.policy.read",command,auth,"OK",null);
+   return draft;
+  });
+ }
  private static Policy policy(Connection c,TrustedAccessContext a) throws SQLException {
   var row=SafetySql.one(c,"SELECT policy_version,payload::text FROM medication_admin_policy WHERE tenant_id=? AND status='ACTIVE'",r->new Object[]{r.getInt(1),r.getString(2)},a.tenantId()).orElseThrow(()->new SafetyRefused("policy_unconfigured"));
   return DoseAdministrationModel.parsePolicy((Integer)row[0],SafetyJson.parseObject((String)row[1]));
