@@ -1,10 +1,11 @@
 "use client";
-import {useEffect,useState} from "react";
+import {Suspense,useEffect,useState} from "react";
+import {useSearchParams} from "next/navigation";
+import {TABS,tabFromLocation,tabUrl} from "../../lib/m19/tab-url.mjs";
 import {call} from "../../lib/m19/client";
 import {Frame,styles,useBilling} from "./ui";
 import {S01,S02,S03,S04,S05,S06,S07,Setup} from "./Screens";
 
-const TABS=["S01","S02","S03","S04","S05","S06","S07","setup"] as const;
 export type Tab=(typeof TABS)[number];
 
 /** Loads currency minor-unit digits once so every amount renders exactly; unknown currencies fall back to 2 only for display. */
@@ -23,8 +24,23 @@ function Digits(){
 function Tabs({initial}:{initial:Tab}){
  const {t}=useBilling();
  const [tab,setTab]=useState<Tab>(initial);
- useEffect(()=>{const h=window.location.hash.slice(1) as Tab;if((TABS as readonly string[]).includes(h))setTab(h);},[]);
- const pick=(x:Tab)=>{setTab(x);window.history.replaceState(null,"","#"+x);};
+ // ?screen=S03 links arrive through the router, so this re-runs whenever the query changes (a shell link, Back/Forward).
+ const query=useSearchParams().toString();
+ useEffect(()=>{
+  // The URL decides the workbench: a #hash (the legacy and catalog form) wins over ?screen= / ?tab=; unknown values fall back to the default.
+  const sync=()=>setTab(tabFromLocation(window.location.search,window.location.hash)??initial);
+  sync();
+  // Back/Forward and typed hash changes. (A router link that only changes the hash does not emit either event; ?screen= links do change `query`.)
+  window.addEventListener("hashchange",sync);
+  window.addEventListener("popstate",sync);
+  return()=>{window.removeEventListener("hashchange",sync);window.removeEventListener("popstate",sync);};
+ },[initial,query]);
+ // One history entry per choice, so Back and Forward move between workbenches and a refresh reopens the same one.
+ const pick=(x:Tab)=>{
+  if(x===tab)return;
+  setTab(x);
+  window.history.pushState(null,"",tabUrl(window.location.pathname,window.location.search,x));
+ };
  const onKey=(e:React.KeyboardEvent,i:number)=>{
   const n=e.key==="ArrowRight"?(i+1)%TABS.length:e.key==="ArrowLeft"?(i+TABS.length-1)%TABS.length:-1;
   if(n>=0){e.preventDefault();pick(TABS[n]);document.getElementById("m19-tab-"+TABS[n])?.focus();}
@@ -50,5 +66,5 @@ function Head({lang,setLang}:{lang:string;setLang:(l:string)=>void}){
  </header>;
 }
 export function BillingWorkbench({initial="S01"}:{initial?:Tab}){
- return <Frame header={(lang,setLang)=><Head lang={lang} setLang={setLang}/>}><Tabs initial={initial}/></Frame>;
+ return <Frame header={(lang,setLang)=><Head lang={lang} setLang={setLang}/>}><Suspense fallback={null}><Tabs initial={initial}/></Suspense></Frame>;
 }
