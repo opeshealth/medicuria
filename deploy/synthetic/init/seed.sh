@@ -14,8 +14,8 @@ $PSQL -v decedent="$DECEDENT" -v issuer="$ISSUER_ACTOR" -v death=DEATH-SYN-1 -v 
   -v authorization=INTAKE-AUTH-SYN-1 -v seal=SEAL-SYN-1 -f "$S/m27_synthetic_incoming_proofs.sql"
 $PSQL -v approver="$APPROVER" -v actor="$STORES" -v perms="m21:read,m21:create,m21:submit" -f "$S/m27_synthetic_roster.sql"
 # Login-page demo personas that act on operations-core: the same perms as their issuer entitlements, nothing more.
-for row in "$BILLING:m19:read,m19:invoice,m19:capture" "$STOREKEEPER:m22:read,m22:create,m22:receive,m22:issue,m22:transfer,m22:count,m22:reserve,m22:return" "$FACILITIES:m23:read,m23:create,m23:maintenance,m23:return" \
-  "$DRIVER:m25:read,m25:track,m25:respond,m25:arrive,m25:complete" "$MORTUARY:m27:read,m27:intake,m27:identify,m27:store,m27:transfer"; do
+for row in "$BILLING:m19:read,m19:invoice,m19:capture" "$STOREKEEPER:m22:read,m22:receive,m22:issue,m22:transfer,m22:count" "$FACILITIES:m23:read,m23:maintenance" \
+  "$DRIVER:m25:read,m25:track,m25:respond,m25:arrive,m25:complete" "$MORTUARY:m27:read,m27:identify,m27:store,m27:transfer"; do
   $PSQL -v approver="$APPROVER" -v actor="${row%%:*}" -v perms="${row#*:}" -f "$S/m27_synthetic_roster.sql"
 done
 # Evidence, surgery, blood bank, billing, device and M20 ledger-principal grants: one synthetic roster row per actor.
@@ -42,7 +42,7 @@ psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO synqoria_por
 # SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432), present only when the e2e lane extracted it to /demo.
 if [ -f /demo/synqoria-demo-v2.json ]; then
   $CL -v tenant="$TENANT" -v facility="$FACILITY" -v approver="$APPROVER" -v labverifier="$LABVERIFIER" -f /init/seed-demo-clinical.sql
-  $PSQL -v storekeeper="$STOREKEEPER" -v assetofficer="$FACILITIES" -f /init/seed-demo-operations.sql
+  $PSQL -v storekeeper="$STORESCLERK" -v assetofficer="$ASSETOFFICER" -f /init/seed-demo-operations.sql
   echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM synqoria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
 else
   echo "demo dataset not mounted: SYNTHETIC-DEMO records skipped"
