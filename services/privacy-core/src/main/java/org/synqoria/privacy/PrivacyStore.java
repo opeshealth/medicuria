@@ -139,10 +139,10 @@ public class PrivacyStore {
   return command(actor,key,"CREATE_DIRECTIVE",request,()->{
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO synqoria_privacy.directives(id,cell_id,facility_id,subject_ref,purpose,recipient,"+
-     "operation,effective_at,expires_at,creator_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+     "operation,effective_at,expires_at,creator_id,evidence_ref,interpreter_ref,withdrawal_ref) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
      id,actor.cell(),actor.facility(),request.subjectRef(),request.purpose(),request.recipient(),
      request.operation(),java.sql.Timestamp.from(request.effectiveAt()),
-     java.sql.Timestamp.from(request.expiresAt()),actor.id());
+     java.sql.Timestamp.from(request.expiresAt()),actor.id(),request.evidenceRef(),request.interpreterRef(),request.withdrawalRef());
    event(actor,key,"directive",id,"CREATE",1);
    return new Reply(201,result("directives",actor,id));
   });
@@ -179,6 +179,7 @@ public class PrivacyStore {
     "activated_by=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     actor.id(),id,actor.cell(),actor.facility());
    event(actor,key,"directive",id,"ACTIVATE",v.expectedVersion()+1);
+   supersede(actor,key,id,d);
    return new Reply(200,result("directives",actor,id));
   });
  }
@@ -193,6 +194,7 @@ public class PrivacyStore {
     "revoked_by=?,revoked_at=clock_timestamp(),updated_at=clock_timestamp() "+
     "WHERE id=? AND cell_id=? AND facility_id=?",actor.id(),id,actor.cell(),actor.facility());
    event(actor,key,"directive",id,"REVOKE",v.expectedVersion()+1);
+   reevaluateDisclosures(actor,key,id,"CONSENT_REVOKED");
    return new Reply(200,result("directives",actor,id));
   });
  }
@@ -232,13 +234,51 @@ public class PrivacyStore {
    return new Reply(201,result("disclosures",actor,id));
   });
  }
+ /** A newly active directive replaces any earlier active one for exactly the same subject, purpose, recipient and operation. Its disclosures keep their standing because the same consent continues. */
+ private void supersede(Actor actor,UUID key,UUID replacement,Map<String,Object> d){
+  for(var old:jdbc.queryForList("SELECT id,version FROM synqoria_privacy.directives WHERE cell_id=? AND facility_id=? AND subject_ref=? AND purpose=? "+
+    "AND recipient=? AND operation=? AND status='ACTIVE' AND id<>? ORDER BY id FOR UPDATE",
+    actor.cell(),actor.facility(),d.get("subject_ref"),d.get("purpose"),d.get("recipient"),d.get("operation"),replacement)){
+   UUID id=(UUID)old.get("id");long next=((Number)old.get("version")).longValue()+1;
+   transition("ACTIVE","SUPERSEDED");
+   jdbc.update("UPDATE synqoria_privacy.directives SET status='SUPERSEDED',version=version+1,superseded_by=?,updated_at=clock_timestamp() "+
+    "WHERE id=? AND cell_id=? AND facility_id=?",replacement,id,actor.cell(),actor.facility());
+   event(actor,key,"directive",id,"SUPERSEDE",next);
+  }
+ }
+ /** An authorization must not outlive its consent: every AUTHORIZED disclosure under an ended directive moves to REVIEW_REQUIRED in the same transaction. */
+ private void reevaluateDisclosures(Actor actor,UUID key,UUID directive,String reason){
+  for(var row:jdbc.queryForList("SELECT id,version FROM synqoria_privacy.disclosures WHERE cell_id=? AND facility_id=? AND directive_id=? AND status='AUTHORIZED' ORDER BY id FOR UPDATE",
+    actor.cell(),actor.facility(),directive)){
+   UUID id=(UUID)row.get("id");long next=((Number)row.get("version")).longValue()+1;
+   jdbc.update("UPDATE synqoria_privacy.disclosures SET status='REVIEW_REQUIRED',version=version+1,reason=? WHERE id=? AND cell_id=? AND facility_id=?",
+    reason,id,actor.cell(),actor.facility());
+   event(actor,key,"disclosure",id,"REEVALUATE",next);
+  }
+ }
+ /** Marks directives past their expiry. Evaluation already refuses them by time; this makes the record say so and re-evaluates their disclosures. */
+ public Reply expireDue(Actor actor,UUID key){
+  actor.require("m32:directive_revoke");
+  return command(actor,key,"EXPIRE_DUE",Map.of(),()->{
+   var due=jdbc.queryForList("SELECT id,version FROM synqoria_privacy.directives WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND expires_at<=? "+
+     "ORDER BY expires_at,id LIMIT 100 FOR UPDATE",actor.cell(),actor.facility(),java.sql.Timestamp.from(clock.instant()));
+   for(var row:due){
+    UUID id=(UUID)row.get("id");long next=((Number)row.get("version")).longValue()+1;
+    jdbc.update("UPDATE synqoria_privacy.directives SET status='EXPIRED',version=version+1,expired_at=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+     java.sql.Timestamp.from(clock.instant()),id,actor.cell(),actor.facility());
+    event(actor,key,"directive",id,"EXPIRE",next);
+    reevaluateDisclosures(actor,key,id,"CONSENT_EXPIRED");
+   }
+   return new Reply(200,Map.of("expired",due.size()));
+  });
+ }
  public Reply reviewDisclosure(Actor actor,UUID key,UUID id,Decision decision){
   actor.require("m32:disclosure_review");
   if(decision==null)throw new Problem("invalid_decision");
   return command(actor,key,"REVIEW_DISCLOSURE",List.of(id,decision),()->{
    var d=row("disclosures",actor,id);
    version(d,decision.expectedVersion());
-   if(!"PENDING".equals(d.get("status")))throw new Problem("invalid_transition");
+   if(!Set.of("PENDING","REVIEW_REQUIRED").contains(d.get("status")))throw new Problem("invalid_transition");
    if(actor.id().equals(d.get("requester_id")))throw new Problem("independent_checker_required");
    if(decision.approve()){
     scopedActive(actor,(UUID)d.get("directive_id"),

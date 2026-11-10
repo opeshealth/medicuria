@@ -452,6 +452,14 @@ services:
       SYNQORIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
       SYNQORIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
       SYNQORIA_OPS_API_ORIGIN: http://operations-core:8094
+      # M33 reads the identity schema directly and requires TLS to PostgreSQL. The synthetic stack provisions neither that database nor TLS,
+      # so these stay empty and the M33 routes answer 503 m33_not_configured until an operator supplies them.
+      SYNQORIA_OPS_OIDC_AUDIENCE: synqoria-synthetic-operations
+      SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL: ${SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_URL:-}
+      SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_CA: ${SYNQORIA_IDENTITY_M33_SCREENS_DATABASE_CA:-}
+      SYNQORIA_IDENTITY_ADMIN_DATABASE_URL: ${SYNQORIA_IDENTITY_ADMIN_DATABASE_URL:-}
+      SYNQORIA_IDENTITY_ADMIN_DATABASE_CA: ${SYNQORIA_IDENTITY_ADMIN_DATABASE_CA:-}
+      SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8096
       SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8104
       SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
       SYNQORIA_PORTAL_API_ORIGIN: http://portal-core:8118

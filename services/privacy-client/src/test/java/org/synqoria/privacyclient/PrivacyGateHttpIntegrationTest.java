@@ -66,7 +66,7 @@ class PrivacyGateHttpIntegrationTest {
   Assumptions.assumeTrue("1".equals(env("SYNQORIA_PRIVACY_CLIENT_PG_TEST")));
   admin.execute("DROP SCHEMA IF EXISTS synqoria_privacy CASCADE");
   try(Connection c=admin.getDataSource().getConnection();Statement s=c.createStatement()){
-   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
+   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold","V004__m32_directive_lifecycle_capture_fields"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
   }
  }
  String token(UUID cell,UUID facility,List<String> grants)throws Exception{

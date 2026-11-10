@@ -207,6 +207,9 @@ admissionapprover|SYNTHETIC admission approver|$ADMITAPPROVER|$TENANT|$FACILITY|
 directivemaker|SYNTHETIC M32 directive maker|$DIRMAKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create
 directivechecker|SYNTHETIC M32 directive checker|$DIRCHECKER|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_verify
 directiveactivator|SYNTHETIC M32 directive activator|$DIRACTIVATOR|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_activate
+privacyclerk|SYNTHETIC M32 consent clerk|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|$PRIV=m32:directive_create,m32:read
+reportdesigner|SYNTHETIC M28 report designer|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|synqoria-synthetic-analytics=m28:report_manage,m28:report_read
+contractauthor|SYNTHETIC M38 contract author|$(cat /proc/sys/kernel/random/uuid)|$TENANT|$FACILITY|$CELL|synqoria-synthetic-offline=m38:contract_manage,m38:sync_read
 scheduler|SYNTHETIC scheduler|$SCHEDULER|$TENANT|$FACILITY|$CELL|synqoria-synthetic-scheduling=m02:read,m02:resource_write,m02:slot_publish,m02:book,m02:confirm,m02:arrive,m02:read_patient,m02:facility_settings,m02:cancel,m02:waitlist,m02:waitlist_accept,m02:offer
 procurement|SYNTHETIC procurement officer|$STORES|$TENANT|$FACILITY|$CELL|synqoria-synthetic-operations=m21:read,m21:create,m21:submit
 allergyrecorder|SYNTHETIC M07 allergy recorder|$ALLERGYREC|$TENANT|$FACILITY|$CELL|$CLIN=

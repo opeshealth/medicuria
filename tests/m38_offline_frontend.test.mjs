@@ -55,11 +55,12 @@ test("server error and outcome codes users can hit have translated messages", ()
  assert.equal(i18n.detectLang(null, "fr-CM"), "fr");
 });
 
-test("proxy allow-list admits only documented browser routes: the installed device may upload its own queue, nothing authors heads, contracts or devices", () => {
+test("proxy allow-list admits only documented browser routes: the installed device may upload its own queue, head revisions and domain confirmation stay service-to-service", () => {
  for (const p of ["status", "devices", "heads", "contracts", "commands", `commands/${U}`, "conflicts", `conflicts/${U}`, "transfers", "reconciliations"]) assert.ok(policy.isAllowed("GET", p), p);
- for (const p of [`devices/${U}/revocation`, `conflicts/${U}/resolution`, "transfers", `transfers/${U}/freeze`, `transfers/${U}/fence`, `transfers/${U}/decision`, `transfers/${U}/completion`, `transfers/${U}/abort`])
+ for (const p of [`devices/${U}/revocation`, `conflicts/${U}/resolution`, "transfers", `transfers/${U}/freeze`, `transfers/${U}/fence`, `transfers/${U}/decision`, `transfers/${U}/completion`, `transfers/${U}/abort`, "contracts", `contracts/${U}/decision`, "heads", `devices/${U}/session-renewal`, `devices/${U}/logout`, `devices/${U}/replacement`, `devices/${U}/erase-confirmation`])
   assert.ok(policy.isAllowed("POST", p), p);
- for (const p of ["heads", `heads/${U}/revisions`, "contracts", `contracts/${U}/decision`, "../x", "actuator/health", `conflicts/${U}/delete`, "conflicts/not-a-uuid/resolution"])
+ assert.ok(policy.isAllowed("GET", "devices/pending-erasures"));
+ for (const p of [`heads/${U}/revisions`, `commands/${U}/domain-confirmation`, "../x", "actuator/health", `conflicts/${U}/delete`, "conflicts/not-a-uuid/resolution"])
   assert.ok(!policy.isAllowed("POST", p), p);
  assert.ok(policy.isAllowed("POST", "devices"), "enrollment is forwarded; the service enforces m38:device_manage");
  assert.ok(policy.isAllowed("POST", "sync/batches") && policy.isAllowed("GET", `devices/${U}/cursor`), "the installed device uploads its own queue and reads its cursor");
@@ -107,7 +108,7 @@ test("the five canonical routes, hub and guarded proxy exist", () => {
 
 test("safety rules: no silent overwrite, independent decisions, evidence required, browser cannot upload commands", () => {
  const all = tsx().map(f => readFileSync(join(compDir, f), "utf8")).join("\n");
- assert.ok(!/sync\/batches|heads\/|contracts\//.test(all), "browser code must not upload commands or publish heads");
+ assert.ok(!/sync\/batches|heads\/[^"`]*revisions|domain-confirmation/.test(all), "browser code must not upload commands, revise heads or confirm domain outcomes");
  const conflicts = read("components/offline/Conflicts.tsx");
  assert.ok(/expectedHeadVersion:c\.currentHeadVersion/.test(conflicts), "the reviewer confirms the head version they saw");
  assert.ok(/reasonCode/.test(conflicts) && /cf\.acceptWarn/.test(conflicts));

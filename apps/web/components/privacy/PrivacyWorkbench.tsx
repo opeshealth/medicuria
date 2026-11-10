@@ -26,6 +26,7 @@ const dict={
   source:"External proof UUID",submit:"Submit",select:"Select",verify:"Verify independent proof",
   activate:"Activate independently",revoke:"Revoke consent",disclosure:"Request scoped disclosure",
   review:"Approve authorization",deny:"Deny request",recordClass:"Record class code",
+  evidenceRef:"Evidence reference",interpreterRef:"Interpreter reference (when used)",withdrawalRef:"Withdrawal information reference",expireDue:"Mark expired directives",
   directive:"Directive UUID",reason:"Reason code",category:"Request category",close:"Close case",
   status:"Status",version:"Version",empty:"No authorized records were returned.",
   offline:"Offline. State-changing actions are unavailable.",
@@ -47,6 +48,7 @@ const dict={
   source:"UUID de la preuve externe",submit:"Soumettre",select:"Sélectionner",verify:"Vérifier la preuve indépendante",
   activate:"Activer indépendamment",revoke:"Révoquer le consentement",disclosure:"Demander la divulgation ciblée",
   review:"Approuver l'autorisation",deny:"Refuser la demande",recordClass:"Code de catégorie des dossiers",
+  evidenceRef:"Référence de la preuve",interpreterRef:"Référence de l’interprète (le cas échéant)",withdrawalRef:"Référence de l’information sur le retrait",expireDue:"Marquer les directives expirées",
   directive:"UUID de la directive",reason:"Code du motif",category:"Catégorie de la demande",close:"Clore le dossier",
   status:"État",version:"Version",empty:"Aucun enregistrement autorisé retourné.",
   offline:"Hors connexion. Les modifications sont indisponibles.",
@@ -66,6 +68,7 @@ const dict={
 
 const blank={subjectRef:"",purpose:"CARE",recipient:"HOSPITAL",operation:"READ",
  effectiveAt:"",expiresAt:"",evidenceId:"",directiveId:"",recordClass:"CLINICAL_SUMMARY",
+ evidenceRef:"",interpreterRef:"",withdrawalRef:"",
  category:"ACCESS",reason:"PRIVACY_REVIEW"};
 type Form=typeof blank;
 const uuidValid=(v:string)=>uuid.test(v.trim());
@@ -139,7 +142,8 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
   void run("directives",{subjectRef:form.subjectRef.trim(),purpose:form.purpose,
    recipient:form.recipient,operation:form.operation,
    effectiveAt:new Date(form.effectiveAt).toISOString(),
-   expiresAt:new Date(form.expiresAt).toISOString()});
+   expiresAt:new Date(form.expiresAt).toISOString(),
+   evidenceRef:form.evidenceRef.trim()||undefined,interpreterRef:form.interpreterRef.trim()||undefined,withdrawalRef:form.withdrawalRef.trim()||undefined});
  };
  const stateAction=(action:"verify"|"activate"|"revoke"|"review"|"close",approve=true)=>{
   if(!selected){setError(t.noSelection);return;}
@@ -239,6 +243,9 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
      <Field label={t.operation} value={form.operation} onChange={change("operation")}/>
      <Field label={t.from} type="datetime-local" value={form.effectiveAt} onChange={change("effectiveAt")}/>
      <Field label={t.until} type="datetime-local" value={form.expiresAt} onChange={change("expiresAt")}/>
+     <Field label={t.evidenceRef} value={form.evidenceRef} onChange={change("evidenceRef")}/>
+     <Field label={t.interpreterRef} value={form.interpreterRef} onChange={change("interpreterRef")}/>
+     <Field label={t.withdrawalRef} value={form.withdrawalRef} onChange={change("withdrawalRef")}/>
     </div><button disabled={busy} type="submit">{busy?t.busy:t.submit}</button></form>}
    {screen==="M32-S03"&&<div>
     <h2>{t.selected}</h2><p className={styles.muted}>{selected?.id||t.noSelection}</p>
@@ -251,6 +258,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
       onClick={()=>stateAction("activate")}>{t.activate}</button>}
      {selected?.status==="ACTIVE"&&<button type="button" disabled={busy}
       onClick={()=>stateAction("revoke")}>{t.revoke}</button>}
+     <button type="button" disabled={busy} onClick={()=>void run("directives/expire-due",{})}>{t.expireDue}</button>
     </div></div>}
    {screen==="M32-S04"&&<>
     <h2>{t.disclosure}</h2><p className={styles.muted}>{t.noClinical}</p>

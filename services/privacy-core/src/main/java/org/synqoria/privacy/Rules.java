@@ -27,8 +27,12 @@ public final class Rules {
   public String code(){return code;}
  }
  public record Directive(UUID subjectRef,String purpose,String recipient,String operation,
-                         Instant effectiveAt,Instant expiresAt){
+                         Instant effectiveAt,Instant expiresAt,String evidenceRef,String interpreterRef,String withdrawalRef){
+  public Directive(UUID subjectRef,String purpose,String recipient,String operation,Instant effectiveAt,Instant expiresAt){
+   this(subjectRef,purpose,recipient,operation,effectiveAt,expiresAt,null,null,null);
+  }
   public Directive{
+   evidenceRef=optionalRef(evidenceRef);interpreterRef=optionalRef(interpreterRef);withdrawalRef=optionalRef(withdrawalRef);
    Objects.requireNonNull(subjectRef);
    purpose=code(purpose);recipient=code(recipient);operation=code(operation);
    Objects.requireNonNull(effectiveAt);Objects.requireNonNull(expiresAt);
@@ -93,6 +97,9 @@ public final class Rules {
   if(input==null||input.strip().length()<3||input.length()>160)throw new Problem("invalid_reference");
   return input;
  }
+ public static String optionalRef(String input){
+  return input==null||input.isBlank()?null:ref(input);
+ }
  public static String code(String input){
   if(input==null||!input.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem("invalid_code");
   return input;
@@ -101,7 +108,7 @@ public final class Rules {
   boolean permitted=switch(previous){
    case "DRAFT"->"VERIFIED".equals(next);
    case "VERIFIED"->"ACTIVE".equals(next);
-   case "ACTIVE"->"REVOKED".equals(next);
+   case "ACTIVE"->Set.of("REVOKED","EXPIRED","SUPERSEDED").contains(next);
    default->false;
   };
   if(!permitted)throw new Problem("invalid_transition");

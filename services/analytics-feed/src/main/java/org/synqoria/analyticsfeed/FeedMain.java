@@ -42,9 +42,10 @@ public final class FeedMain {
   Map<String,Feed.Connections> dbs=new HashMap<>();Map<String,UUID> ids=new HashMap<>();
   if(cfg.has("sources"))for(JsonNode s:cfg.get("sources")){dbs.put(need(s,"key"),db(need(s,"jdbcUrl"),need(s,"username"),secret(s,"passwordFile")));ids.put(need(s,"key"),UUID.fromString(need(s,"analyticsSourceId")));}
   JsonNode state=cfg.get("feedDatabase"),token=cfg.get("token");
-  String tokenFile=need(token,"bearerFile");
+  if(token==null)throw new IllegalStateException("feed_config_missing_token");
+  FeedTokens tokens=new FeedTokens(need(token,"endpoint"),need(token,"clientId"),secret(token,"clientSecretFile"),need(token,"audience"),java.time.Clock.systemUTC());
   Feed feed=new Feed(db(need(state,"jdbcUrl"),need(state,"username"),secret(state,"passwordFile")),dbs,sources,scopes,ids,need(cfg,"analyticsBaseUrl"),
-   s->Files.readString(Path.of(tokenFile.replace("{facility}",s.facility().toString())),StandardCharsets.UTF_8).strip(),Duration.ofMinutes(5),200);
+   tokens,Duration.ofMinutes(5),200);
   JsonMapper json=JsonMapper.builder().build();
   switch(mode){
    case "run-once"->{System.out.println(json.writeValueAsString(feed.runOnce()));return 0;}

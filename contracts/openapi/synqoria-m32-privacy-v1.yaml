@@ -56,6 +56,9 @@ components:
         operation: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
         effectiveAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
+        evidenceRef: {type: string, maxLength: 160}
+        interpreterRef: {type: string, maxLength: 160}
+        withdrawalRef: {type: string, maxLength: 160}
     Version:
       type: object
       required: [expectedVersion]
@@ -104,6 +107,11 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/Directive'}}}
       responses: {'201': {description: Draft created}, '409': {description: Conflict}}
+  /api/v1/privacy/directives/expire-due:
+    post:
+      summary: Mark directives past expiry as EXPIRED and re-evaluate their authorized disclosures
+      parameters: [{name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}]
+      responses: {'200': {description: Count of directives expired}}
   /api/v1/privacy/directives/{id}/verify:
     post:
       operationId: verifyDirective
