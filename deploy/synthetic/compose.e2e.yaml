@@ -1,5 +1,7 @@
 # SYNTHETIC e2e overlay: adds a TLS edge, sign-in configuration for the web tier and browser ports. Use with deploy/synthetic/e2e/up-e2e.sh.
 # Values here are throw-away and synthetic; no real identity, secret or clinical value appears in this file.
+# Issue #71 gated modules are switched on HERE ONLY, for the synthetic CI browser lanes. SYNTHETIC-CI-NOT-AUTHORIZED is not an authorization:
+# it only satisfies the gate's reference format on a throw-away synthetic stack. compose.yaml and every production profile keep them dark (503).
 services:
   clinical-core:
     networks:
@@ -13,6 +15,18 @@ services:
       SYNQORIA_M32_CLIENT_SECRET_FILE: /run/synqoria/m32_client_secret
       SYNQORIA_M32_AUDIENCE: synqoria-synthetic-privacy
       SYNQORIA_M32_POLICY_FILE: /run/synqoria/m32_policy.txt
+      SYNQORIA_M07_ENABLED: "true"
+      SYNQORIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M08_ENABLED: "true"
+      SYNQORIA_M08_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M09_ENABLED: "true"
+      SYNQORIA_M09_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M10_ENABLED: "true"
+      SYNQORIA_M10_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M11_ENABLED: "true"
+      SYNQORIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M12_ENABLED: "true"
+      SYNQORIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
 
   # M20 reaches the M19 ledger through the TLS edge as its own service principal (grants m19:read, m19:payer), never with the staff token.
   insurance-core:
@@ -22,6 +36,50 @@ services:
       SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_ID: synqoria-synthetic-m20-ledger
       SYNQORIA_INSURANCE_BILLING_LEDGER_CLIENT_SECRET_FILE: /run/synqoria/ledger_client_secret
       SYNQORIA_INSURANCE_BILLING_LEDGER_AUDIENCE: synqoria-synthetic-operations
+      SYNQORIA_M20_ENABLED: "true"
+      SYNQORIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+    profiles: !reset []
+
+  operations-core:
+    environment:
+      SYNQORIA_M14_ENABLED: "true"
+      SYNQORIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M15_ENABLED: "true"
+      SYNQORIA_M15_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M19_ENABLED: "true"
+      SYNQORIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M36_ENABLED: "true"
+      SYNQORIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+
+  pharmacy-core:
+    profiles: !reset []
+    environment:
+      SYNQORIA_M13_ENABLED: "true"
+      SYNQORIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+
+  specialty-core:
+    profiles: !reset []
+    environment:
+      SYNQORIA_M17_ENABLED: "true"
+      SYNQORIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+
+  portal-core:
+    environment:
+      SYNQORIA_M18_ENABLED: "true"
+      SYNQORIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+
+  # SYNTHETIC-DEMO values, NOT real policy: no labour rule or clinical window is approved by them. They exist only so the CI browser lanes can
+  # start hr-payroll-core and nutrition-core on a throw-away synthetic stack. compose.yaml keeps them empty, so a default stack still refuses to start them.
+  hr-payroll-core:
+    profiles: !reset []
+    environment:
+      SYNQORIA_HR_MIN_REST_HOURS: "11" # SYNTHETIC-DEMO, not real policy
+
+  nutrition-core:
+    profiles: !reset []
+    environment:
+      SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: "24" # SYNTHETIC-DEMO, not real policy
+      SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES: "60" # SYNTHETIC-DEMO, not real policy
 
   oidc-issuer:
     networks:
@@ -98,8 +156,58 @@ services:
       SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
       SYNQORIA_SPECIALTY_API_ORIGIN: https://specialty-api-synthetic.test:8443
       SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
+      # The web BFF checks the same Issue #71 gates before proxying; on for the synthetic CI lanes only.
+      SYNQORIA_M07_ENABLED: "true"
+      SYNQORIA_M07_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M08_ENABLED: "true"
+      SYNQORIA_M08_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M09_ENABLED: "true"
+      SYNQORIA_M09_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M10_ENABLED: "true"
+      SYNQORIA_M10_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M11_ENABLED: "true"
+      SYNQORIA_M11_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M12_ENABLED: "true"
+      SYNQORIA_M12_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M13_ENABLED: "true"
+      SYNQORIA_M13_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M14_ENABLED: "true"
+      SYNQORIA_M14_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M15_ENABLED: "true"
+      SYNQORIA_M15_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M17_ENABLED: "true"
+      SYNQORIA_M17_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M18_ENABLED: "true"
+      SYNQORIA_M18_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M19_ENABLED: "true"
+      SYNQORIA_M19_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M20_ENABLED: "true"
+      SYNQORIA_M20_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
+      SYNQORIA_M36_ENABLED: "true"
+      SYNQORIA_M36_AUTHORIZATION_REF: SYNTHETIC-CI-NOT-AUTHORIZED
     entrypoint: ["sh", "-c", ". /run/synqoria/service.env && exec node ../../node_modules/next/dist/bin/next start -p 3000"]
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: web } }
     depends_on:
       secrets-init: { condition: service_completed_successfully }
+
+  # SYNTHETIC-DEMO seed (PR #432 baseline). up-e2e.sh extracts the dataset to SYNQORIA_DEMO_DATA_DIR; without it both loaders skip.
+  seed:
+    volumes:
+      - ${SYNQORIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
+
+  clinical-seed:
+    image: synqoria-synthetic/clinical-core
+    profiles: [tools]
+    networks: [backend]
+    entrypoint: ["bash", "/init/seed-clinical.sh"]
+    environment:
+      SYNQORIA_TEST_DEPLOYMENT: "true"
+      SYNQORIA_PROFILE: test-deployment
+      SYNQORIA_SYNTHETIC_DATA_ACK: I-ACKNOWLEDGE-SYNTHETIC-DATA-ONLY-NO-REAL-PATIENTS
+      SYNQORIA_TEST_ISSUER: https://oidc-synthetic.test
+      SYNQORIA_TEST_AUDIENCE: synqoria-synthetic-clinical
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: probe } }
+      - ./init:/init:ro
+      - ${SYNQORIA_DEMO_DATA_DIR:-./e2e}:/demo:ro
