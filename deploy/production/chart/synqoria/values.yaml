@@ -1,0 +1,289 @@
+# SYNQORIA production values. Every empty value is a required deployer input (see deploy/production/REQUIRED_INPUTS.md); the chart refuses to render without it.
+# Nothing here is a real endpoint, key, or credential. Resource figures are engineering starting points, not load-tested.
+
+secretStore:
+  kind: ClusterSecretStore
+  name: ""
+  pathPrefix: ""
+  refreshInterval: 1h
+
+cell:
+  id: ""
+  tenantId: ""
+  facilityId: ""
+  facilityZone: ""
+
+database:
+  host: ""
+  port: 5432
+  adminUser: ""
+  cidrs: []
+
+oidc:
+  issuer: ""
+  jwksUri: ""
+  jwksPins: ""
+  maxLoginAgeSeconds: ""
+  cidrs: []
+
+edge:
+  ingressClassName: ""
+  namespaceLabels: {}
+  podLabels: {}
+
+network:
+  dnsNamespaceLabels:
+    kubernetes.io/metadata.name: kube-system
+  dnsPodLabels:
+    k8s-app: kube-dns
+
+# clinical-core key custody. No production adapter ships in this repository; see KMS_PROVIDER_INTERFACE.md.
+kms:
+  provider: ""
+  longitudinalKeyId: ""
+  triageKeyId: ""
+  fingerprintKeyId: ""
+  quarantineKeyId: ""
+  retiredKeyIds: ""
+  # Non-secret adapter settings, name/value pairs that must start SYNQORIA_KMS_.
+  providerSettings: []
+  # Env names of adapter credentials, each read from <pathPrefix>/clinical-core/kms/<lowercased name>.
+  providerSecretKeys: []
+  cidrs: []
+  port: null
+
+# Issue #71 modules. All off. Enabling one needs a written authorization reference, and that authorization is outside this chart.
+gatedModules:
+  M07: {enabled: false, authorizationRef: ""}
+  M08: {enabled: false, authorizationRef: ""}
+  M09: {enabled: false, authorizationRef: ""}
+  M10: {enabled: false, authorizationRef: ""}
+  M11: {enabled: false, authorizationRef: ""}
+  M12: {enabled: false, authorizationRef: ""}
+  M13: {enabled: false, authorizationRef: ""}
+  M14: {enabled: false, authorizationRef: ""}
+  M15: {enabled: false, authorizationRef: ""}
+  M17: {enabled: false, authorizationRef: ""}
+  M18: {enabled: false, authorizationRef: ""}
+  M19: {enabled: false, authorizationRef: ""}
+  M20: {enabled: false, authorizationRef: ""}
+  M36: {enabled: false, authorizationRef: ""}
+
+migrator:
+  image: {repository: "", digest: ""}
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+
+clinicalCore:
+  enabled: true
+  host: ""
+  oidcAudience: ""
+  replicas: 2
+  image: {repository: "", digest: ""}
+  # The login may SET ROLE synqoria_identity_grant_feed_reader. The identity database is provisioned by a DBA (REQUIRED_INPUTS.md).
+  roster: {jdbcUrl: "", username: ""}
+  noteSigningCodes: ""
+  m32Provider: ""
+  careScopeProvider: ""
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {cpu: "2", memory: 1Gi}
+
+web:
+  host: ""
+  replicas: 2
+  image: {repository: "", digest: ""}
+  opsOidc: {clientId: ""}
+  # Off: staff login answers 503. Turning it on requires every field below and the DBA-applied identity database.
+  identity:
+    enabled: false
+    trustedCellOrigin: ""
+    authorizationEndpoint: ""
+    tokenEndpoint: ""
+    introspectionEndpoint: ""
+    clientId: ""
+    apiAudience: ""
+    redirectUri: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+services:
+  analytics-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  audit-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  cell-lifecycle-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  clinical-content-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  # governed labour rule required
+  hr-payroll-core:
+    enabled: false
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    governed: {}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  # Issue #71 module M20; no image on main yet
+  insurance-core:
+    enabled: false
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  integration-management-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  # governed clinical windows required
+  nutrition-core:
+    enabled: false
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    governed: {}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  offline-sync-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  operations-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  # Issue #71 module M13
+  pharmacy-core:
+    enabled: false
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  portal-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  privacy-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  referrals-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  reliability-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  scheduling-core:
+    enabled: true
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  # Issue #71 module M17; no image on main yet
+  specialty-core:
+    enabled: false
+    host: ""
+    oidcAudience: ""
+    replicas: 2
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {cpu: "1", memory: 768Mi}
+
+# Background relays. Off until images exist on main (PRs #418 and #419) and each config.json is in the external store.
+workers:
+  analytics-feed:
+    enabled: false
+    sourcesPath: ""
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 50m, memory: 256Mi}
+      limits: {cpu: "500m", memory: 512Mi}
+  audit-relay:
+    enabled: false
+    sourcesPath: ""
+    image: {repository: "", digest: ""}
+    resources:
+      requests: {cpu: 50m, memory: 256Mi}
+      limits: {cpu: "500m", memory: 512Mi}
