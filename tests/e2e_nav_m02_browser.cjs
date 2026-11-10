@@ -54,7 +54,7 @@ async function step(page, lang, screen, id, fn) {
     const status = e instanceof Blocked ? "BLOCKED" : e instanceof NotVerified ? "NOT_VERIFIED" : "BROKEN";
     record(lang, screen, id, status, String(e.message).slice(0, 300));
   }
-  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`), fullPage: true }).catch(() => {});
+  await page.screenshot({ path: path.join(OUT, `${lang}-${screen}-${id}.png`.replace(/[^A-Za-z0-9._-]/g, "_")), fullPage: true }).catch(() => {});
 }
 const awaitResponse = (page, match) => { const p = page.waitForResponse(match, { timeout: 20000 }); p.catch(() => {}); return p; };
 
