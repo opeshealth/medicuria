@@ -9,13 +9,19 @@ import {admission,safeFetch,validUuid,reject,ok} from "./clinical-cell.mjs";
 import {csrfMatches} from "./clinical-csrf.mjs";
 import {authorizeEncounterDisclosure} from "./encounter-disclosure-authorization.mjs";
 
-const MAX_BODY=4096;
+const MAX_BODY=16384;
 const canonical=v=>validUuid(v)&&v===v.toLowerCase();
-const printable=v=>typeof v==="string"&&v.trim().length>0&&v.length<=1000&&!/[\u0000-\u001f\u007f]/.test(v);
+const printable=(v,max=1000)=>typeof v==="string"&&v.trim().length>0&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)&&(max>1000||!/[\n\r\t]/.test(v));
 const OPERATIONS=new Map([
  ["encounter.request_admission",{keys:["reason"],valid:i=>printable(i.reason),capabilities:[]}],
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
- ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}]
+ ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],
+ ["encounter.request_transfer",{keys:["destinationId"],valid:i=>canonical(i.destinationId),capabilities:[]}],
+ ["encounter.accept_transfer",{keys:[],valid:()=>true,capabilities:["encounter.transfer.accept"]}],
+ ["encounter.cancel_transfer",{keys:[],valid:()=>true,capabilities:[]}],
+ ["encounter.record_accepted_transfer",{keys:[],valid:()=>true,capabilities:[]}],
+ ["encounter.submit_discharge_plan",{keys:["plan"],valid:i=>printable(i.plan,4096),capabilities:[]}],
+ ["encounter.authorize_discharge",{keys:["authority"],valid:i=>printable(i.authority,256),capabilities:["encounter.discharge.authorize"]}]
 ]);
 const PRIVILEGES=new Set(["ADMIT","TRANSFER","DISCHARGE"]);
 const INSTANT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;

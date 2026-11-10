@@ -1,6 +1,7 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
@@ -18,7 +19,7 @@ const dict={
  en:{language:"Language",warning:"Gated build: not clinically certified and disabled until the independent review. Controlled-medicine rules, limits, reason codes and checks are governed configuration; with none configured the module refuses to act.",
   names:{"M13-S01":"Dispensing queue","M13-S02":"Dispensing workbench","M13-S03":"Clinical release review","M13-S04":"Dispensing handover","M13-S05":"Dispensing exceptions","M13-S06":"Medication stock and expiry","M13-S07":"Medication receipt return and adjustment"},
   states:{RESERVED:"Stock reserved",RELEASE_REQUESTED:"Release review pending",PREPARED:"Release review pending",CONSUME_PENDING:"Outcome unknown",AUTHORIZED:"Authorized for handover",DENIED:"Release denied",HANDED_OVER:"Handed over",RECONCILED:"Reconciled",RESERVATION_RELEASED:"Reservation released"} as Record<string,string>,
-  patient:"Patient",prescription:"Authorized prescription",priority:"Priority",reservation:"Reservation and release status",open:"Open dispensing workbench",select:"Select",load:"Load",empty:"Nothing to show.",
+  patient:"Patient",prescription:"Authorized prescription",priority:"Priority",reservation:"Reservation and release status",backToQueue:"Back to the dispensing queue",open:"Open dispensing workbench",select:"Select",load:"Load",empty:"Nothing to show.",
   order:"Order UUID",quantity:"Quantity",unit:"Unit",location:"Location code",product:"Product code",batch:"Batch",expiry:"Expiry",substitution:"Substitution approval UUID (optional)",reserve:"Reserve selected stock",fefo:"The server selects the earliest-expiring eligible batch. Reservation is not permission to dispense.",
   subProduct:"Substitute product code",subReason:"Substitution reason",subPropose:"Propose substitution",subId:"Substitution UUID",subApprove:"Approve substitution (different person)",
   checks:"Preparation checks (codes, space separated)",prepare:"Record preparation checks",requestRelease:"Request clinical release",releaseReservation:"Release reservation",
@@ -31,7 +32,7 @@ const dict={
  fr:{language:"Langue",warning:"Version sous réserve : non certifiée cliniquement et désactivée jusqu'à la revue indépendante. Les règles des médicaments contrôlés, les limites, les codes de motif et les contrôles sont une configuration gouvernée ; sans configuration, le module refuse d'agir.",
   names:{"M13-S01":"File de dispensation","M13-S02":"Poste de dispensation","M13-S03":"Revue clinique de libération","M13-S04":"Remise de la dispensation","M13-S05":"Exceptions de dispensation","M13-S06":"Stock de médicaments et péremption","M13-S07":"Réception, retour et ajustement de médicaments"},
   states:{RESERVED:"Stock réservé",RELEASE_REQUESTED:"Revue de libération en attente",PREPARED:"Revue de libération en attente",CONSUME_PENDING:"Résultat inconnu",AUTHORIZED:"Autorisé pour la remise",DENIED:"Libération refusée",HANDED_OVER:"Remis",RECONCILED:"Rapproché",RESERVATION_RELEASED:"Réservation libérée"} as Record<string,string>,
-  patient:"Patient",prescription:"Prescription autorisée",priority:"Priorité",reservation:"État de la réservation et de la libération",open:"Ouvrir le poste de dispensation",select:"Sélectionner",load:"Charger",empty:"Rien à afficher.",
+  patient:"Patient",prescription:"Prescription autorisée",priority:"Priorité",reservation:"État de la réservation et de la libération",backToQueue:"Retour à la file de dispensation",open:"Ouvrir le poste de dispensation",select:"Sélectionner",load:"Charger",empty:"Rien à afficher.",
   order:"UUID de la prescription",quantity:"Quantité",unit:"Unité",location:"Code d'emplacement",product:"Code du produit",batch:"Lot",expiry:"Péremption",substitution:"UUID de l'approbation de substitution (facultatif)",reserve:"Réserver le stock sélectionné",fefo:"Le serveur choisit le lot admissible qui périme en premier. La réservation n'est pas une autorisation de dispenser.",
   subProduct:"Code du produit de substitution",subReason:"Motif de la substitution",subPropose:"Proposer la substitution",subId:"UUID de la substitution",subApprove:"Approuver la substitution (autre personne)",
   checks:"Contrôles de préparation (codes séparés par des espaces)",prepare:"Enregistrer les contrôles de préparation",requestRelease:"Demander la libération clinique",releaseReservation:"Libérer la réservation",
@@ -46,6 +47,12 @@ type T=(typeof dict)["en"];
 type Props={t:T;get:<X,>(route:string)=>Promise<X|null>;post:(route:string,body:Record<string,unknown>)=>Promise<boolean>;busy:boolean;setNotice:(s:string)=>void};
 const s=(v:unknown)=>v==null?"":String(v);
 const qty=/^[0-9]{1,14}([.][0-9]{1,4})?$/;
+// Worklist > record hand-off: the selected order is held in memory for one read across the client-side navigation to S02.
+// It never goes in the URL or in browser storage (no patient-linked identifiers in URLs, logs or storage); a reload starts empty.
+type Handoff={order:string;product:string;quantity:string;unit:string};
+let handoff:Handoff|null=null;
+function stashOrder(r:Row){handoff={order:s(r.orderRef),product:s(r.productCode),quantity:s(r.quantity),unit:s(r.unit)};}
+function takeOrder():Handoff|null{const h=handoff;handoff=null;return h&&uuid.test(h.order)?h:null;}
 const label=(t:T,v:unknown)=>t.states[s(v)]??s(v).replaceAll("_"," ");
 function Field({id,label:text,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field} htmlFor={id}>{text}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
@@ -102,13 +109,16 @@ function Queue({t,get}:Props){
  const [rows,setRows]=useState<Row[]>([]);
  const load=useCallback(async()=>{const r=await get<Row[]>("queue");if(r)setRows(r);},[get]);
  useEffect(()=>{void load();},[load]);
- return <Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<a key="o" href="/workforce/clinical/M13-S02">{t.open}</a>])}/>;
+ return <Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href="/workforce/clinical/M13-S02" onClick={()=>stashOrder(r)}>{t.open}</Link>])}/>;
 }
 function Workbench({t,get,post,busy,setNotice}:Props){
  const [f,setF]=useState({order:"",product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [rows,setRows]=useState<Row[]>([]);
  const load=useCallback(async()=>{if(!uuid.test(f.order))return;const r=await get<Row[]>("orders/"+f.order.toLowerCase()+"/dispenses");if(r)setRows(r);},[get,f.order]);
+ const [handed,setHanded]=useState(false);
+ useEffect(()=>{const h=takeOrder();if(h){setF(x=>({...x,...h}));setHanded(true);}},[]);
+ useEffect(()=>{if(handed){setHanded(false);void load();}},[handed,load]);
  const reserve=()=>{
   if(!uuid.test(f.order)||!f.product.trim()||!qty.test(f.quantity)||!f.unit.trim()||!f.location.trim()||(f.substitution&&!uuid.test(f.substitution))){setNotice(t.invalid);return;}
   void post("dispenses",{orderRef:f.order.toLowerCase(),productCode:f.product.trim(),quantity:f.quantity,unit:f.unit.trim(),locationCode:f.location.trim(),substitutionId:f.substitution?f.substitution.toLowerCase():null}).then(ok=>{if(ok)void load();});
@@ -120,7 +130,7 @@ function Workbench({t,get,post,busy,setNotice}:Props){
    <Field id="pw-qty" label={t.quantity} value={f.quantity} onChange={set("quantity")}/><Field id="pw-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
    <Field id="pw-loc" label={t.location} value={f.location} onChange={set("location")}/><Field id="pw-sub" label={t.substitution} value={f.substitution} onChange={set("substitution")}/></div>
    <p>{t.fefo}</p>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={reserve}>{t.reserve}</button><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
+   <div className={styles.actions}><Link href="/workforce/clinical/M13-S01">{t.backToQueue}</Link><button type="button" disabled={busy} onClick={reserve}>{t.reserve}</button><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}>
    <Field id="pw-subp" label={t.subProduct} value={f.subProduct} onChange={set("subProduct")}/><Field id="pw-subr" label={t.subReason} value={f.subReason} onChange={set("subReason")}/><Field id="pw-subi" label={t.subId} value={f.subId} onChange={set("subId")}/></div>
    <div className={styles.actions}>

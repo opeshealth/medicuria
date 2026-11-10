@@ -39,3 +39,14 @@ test("M35 client consumes live APIs and cannot synthesize operational records",(
  assert.ok(client.includes('credentials:"same-origin"'));
  assert.ok(!ui.includes("mockData"));assert.ok(!ui.includes("fakePatient"));
 });
+
+test("M35: the loading label is localized, one language at a time",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/integrations/IntegrationWorkbench.tsx",import.meta.url),"utf8");
+ for(const glued of ["Loading / Chargement"])assert.ok(!src.includes(glued),"no hard-coded bilingual label: "+glued);
+ assert.match(src,/<p role="status">\{t\.loading\}<\/p>/,"the loading state uses the dictionary");
+ for(const key of ["loading"]){
+  assert.match(src,new RegExp(' en:\\{language:"Language",refresh:"Refresh",[^\\n]*\\b'+key+':"'),"English defines "+key);
+  assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);
+ }
+});

@@ -76,3 +76,14 @@ test("M16 reject carries a mandatory reason and the workbench captures the UI/UX
  assert.ok(policy("POST","action/"+U+"/reopen"));
  assert.equal(upstreamRoute("action/"+U+"/reopen"),"/api/v1/referrals/"+U+"/reopen");
 });
+
+test("M16: the loading and filter labels are localized, one language at a time",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const src=readFileSync(new URL("../apps/web/components/referrals/ReferralWorkbench.tsx",import.meta.url),"utf8");
+ for(const glued of ["Loading / Chargement","All / Tous"])assert.ok(!src.includes(glued),"no hard-coded bilingual label: "+glued);
+ assert.match(src,/<p role="status">\{t\.loading\}<\/p>/,"the loading state uses the dictionary");
+ for(const key of ["loading","all"]){
+  assert.match(src,new RegExp(' en:\\{language:"Language",refresh:"Refresh",[^\\n]*\\b'+key+':"'),"English defines "+key);
+  assert.match(src,new RegExp(' fr:\\{language:"Langue",refresh:"Actualiser",[^\\n]*\\b'+key+':"'),"French defines "+key);
+ }
+});

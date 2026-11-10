@@ -7,6 +7,10 @@ import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
 import {dict,detectLang,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
+import Link from "next/link";
+import {useRouter} from "next/navigation";
+import type {MouseEvent} from "react";
+import {handOff,takeContext,M08_ROUTE} from "../../lib/m08/task-context";
 
 /**
  * M08-S01..S07 [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]. Talks only to /api/medication/proxy (503 module_not_authorized / cell_not_integrated until enabled and integrated).
@@ -27,7 +31,9 @@ type Editor=Record<"patient"|"encounter"|"entry"|"entryVersion"|"priority"|"dose
 const blankLine=():Line=>({sourceType:"REPORTED",sourceRef:"",formularyEntryId:"",formularyVersion:"",reportedText:"",doseText:"",lastDoseAt:"",discrepancy:false,discrepancyNote:"",disposition:"UNRESOLVED"});
 const blankEditor=():Editor=>({patient:"",encounter:"",entry:"",entryVersion:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",duration:"",durationSystem:"",durationUnit:"",dispense:"",dispenseSystem:"",dispenseUnit:"",indication:"",diagnosis:"",weight:"",weightSystem:"",weightUnit:"",asNeeded:false});
 const SCREENS:{id:MedicationScreen;key:Key}[]=[{id:"M08-S01",key:"s01"},{id:"M08-S02",key:"s02"},{id:"M08-S03",key:"s03"},{id:"M08-S04",key:"s04"},{id:"M08-S05",key:"s05"},{id:"M08-S06",key:"s06"},{id:"M08-S07",key:"s07"}];
-const here=(s:MedicationScreen,q:Record<string,string>={})=>"/workforce/clinical/"+s+(Object.keys(q).length?"?"+new URLSearchParams(q):"");
+/** Canonical M08 route. Identifiers never go in the URL: they travel through the one-use hand-off in lib/m08/task-context. */
+const here=(s:MedicationScreen)=>M08_ROUTE(s);
+const LEAVE={en:"You have unsaved changes. Leave this screen and discard them?",fr:"Des modifications ne sont pas enregistrées. Quitter cet écran et les abandonner ?"} as const;
 const wrap={overflowWrap:"anywhere" as const,whiteSpace:"normal" as const};
 
 /** Optional quantity: all three parts or none. undefined means the fields are inconsistent. */
@@ -70,10 +76,19 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [override,setOverride]=useState("");const [action,setAction]=useState("HOLD");const [reasonCode,setReasonCode]=useState("");const [effectiveAt,setEffectiveAt]=useState("");const [rejectReason,setRejectReason]=useState("");
  // A command id survives a lost response, so a retry replays instead of acting twice (architecture T02).
  const pending=useRef<Record<string,string>>({});
+ const router=useRouter();
+ const [autoOrder,setAutoOrder]=useState("");
+ const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
  useEffect(()=>{
   let stored:string|null=null;try{stored=localStorage.getItem("synq_lang");}catch{}
   setLang(detectLang(stored,navigator.language));
-  const q=new URLSearchParams(location.search);setPatient(q.get("patient")??"");setOrder(q.get("order")??"");
+  // Older links carried ?patient= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
+  const q=new URLSearchParams(location.search),legacy={patient:q.get("patient")??undefined,order:q.get("order")??undefined};
+  if(q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);
+  const v=takeContext()??((legacy.patient||legacy.order)?legacy:null);
+  if(v?.patient)setPatient(v.patient);
+  if(v?.order){setOrder(v.order);if(screen==="M08-S04"||screen==="M08-S05"||screen==="M08-S06")setAutoOrder(v.order);}
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setError(errorText(lang,code));setStatus("");};
  const send=useCallback(async <T,>(key:string,route:string,body:Record<string,unknown>):Promise<T|null>=>{
@@ -88,10 +103,24 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const loadDetail=async(id=order)=>{if(!uuid.test(id.trim()))return fail("not_found");const r=await medicationCall<Detail>("GET","detail/"+id.trim());if(r.ok)setDetail(r.data);else fail(r.error);};
  const loadRecons=async()=>{if(!uuid.test(patient.trim()))return setError(t("invalid"));const r=await medicationCall<{items:Recon[]}>("GET","reconciliations/"+patient.trim());if(r.ok)setRecons(r.data.items);else fail(r.error);};
  useEffect(()=>{if(screen==="M08-S01"||screen==="M08-S07")void loadRows();/* eslint-disable-next-line react-hooks/exhaustive-deps */},[screen]);
+ useEffect(()=>{if(autoOrder){const id=autoOrder;setAutoOrder("");void run(()=>loadDetail(id));}/* eslint-disable-next-line react-hooks/exhaustive-deps */},[autoOrder]);
+ // Unsaved prescription or reconciliation input: the browser asks before refresh/close, and the M08 links ask before leaving.
+ const dirty=(screen==="M08-S03"&&JSON.stringify(editor)!==savedEditor)||(screen==="M08-S02"&&JSON.stringify(lines)!==JSON.stringify([blankLine()]));
+ useEffect(()=>{
+  if(!dirty)return;
+  const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=LEAVE[lang];return LEAVE[lang];};
+  window.addEventListener("beforeunload",guard);
+  return()=>window.removeEventListener("beforeunload",guard);
+ },[dirty,lang]);
+ /** In-app navigation to another M08 task, carrying only an opaque id through the hand-off. */
+ const go=(ctx:{order?:string;patient?:string}={})=>(e:MouseEvent)=>{
+  if(dirty&&!window.confirm(LEAVE[lang])){e.preventDefault();return;}
+  handOff(ctx);
+ };
  const latest=detail?.assessments[0]??null;
  const set=(k:keyof Editor)=>(v:string)=>setEditor(e=>({...e,[k]:v}));
  const setLine=(i:number,patch:Partial<Line>)=>setLines(ls=>ls.map((l,n)=>n===i?{...l,...patch}:l));
- const orderLink=(id:string)=><a href={here("M08-S05",{order:id})} style={wrap}>{t("open")}</a>;
+ const orderLink=(id:string)=><Link href={here("M08-S05")} onClick={go({order:id})} data-m08-order-link="M08-S05" style={wrap}>{t("open")}</Link>;
  const doseText=(q?:FhirQty)=>q?q.value+" "+q.code:"";
 
  const orderSummary=detail&&<dl className={styles.grid}>
@@ -116,7 +145,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  return <main className={styles.root} lang={lang}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M08 · {screen}</p><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
-  <nav aria-label="M08" className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}><a href={here(s.id)} aria-current={s.id===screen?"page":undefined}>{t(s.key)}</a></li>)}</ul></nav>
+  <nav aria-label="M08" className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}>{s.id===screen?<strong data-m08-current={s.id}>{t(s.key)}</strong>:<Link href={here(s.id)} onClick={go()}>{t(s.key)}</Link>}</li>)}</ul></nav>
   <div aria-live="polite" aria-atomic="true">{status&&<p className={styles.notice} role="status">{status}</p>}</div>
   {error&&<p role="alert" className={styles.warning}>{error}</p>}
 
@@ -165,8 +194,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    <Field id="e-i" label={t("indication")} value={editor.indication} onChange={set("indication")}/><Field id="e-dx" label={t("diagnosis")} value={editor.diagnosis} onChange={set("diagnosis")}/>
    <Field id="e-w" label={t("weight")} value={editor.weight} onChange={set("weight")}/><Field id="e-ws" label={t("unitSystem")} value={editor.weightSystem} onChange={set("weightSystem")}/><Field id="e-wu" label={t("weightUnit")} value={editor.weightUnit} onChange={set("weightUnit")}/>
   </div><div className={styles.actions}>
-   <button type="button" disabled={busy} onClick={()=>void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setStatus(t("saved"));}})}>{t("saveDraft")}</button>
-   <button type="button" disabled={busy||!created} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));location.href=here("M08-S04",{order:created!.orderId});}})}>{t("requestAssessment")}</button></div></section>}
+   <button type="button" disabled={busy} onClick={()=>void run(async()=>{const b=orderBody(editor);if(!b)return setError(t("invalid"));const z=created?await send<{orderId:string;version:number}>("revise","revise/"+created.orderId,{...b,ifVersion:created.version}):await send<{orderId:string;version:number}>("draft","draft",b);if(z){setCreated({orderId:z.orderId,version:z.version});setSavedEditor(JSON.stringify(editor));setStatus(t("saved"));}})}>{t("saveDraft")}</button>
+   <button type="button" disabled={busy||!created} onClick={()=>void run(async()=>{const z=await send<{outcome:string}>("assess","assess/"+created!.orderId,{ifVersion:created!.version});if(z){setStatus(t("outcome")+": "+label(lang,"oc",z.outcome));handOff({order:created!.orderId});router.push(here("M08-S04"));}})}>{t("requestAssessment")}</button></div></section>}
 
   {screen==="M08-S04"&&<>{orderPicker}{detail&&<section className={styles.panel} aria-labelledby="md-rv"><h2 id="md-rv">{t("s04")}</h2>{orderSummary}
    {!latest?<p role="status">{t("noAssessment")}</p>:<>
@@ -181,7 +210,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
     {detail.highAlert&&<button type="button" disabled={busy} onClick={()=>void run(async()=>{if(await send("check-"+detail.orderId+detail.version,"check/"+detail.orderId,{ifVersion:detail.version})){setStatus(t("saved"));await loadDetail(detail.orderId);}})}>{t("independentCheck")}</button>}
    </div></section>}</>}
 
-  {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><a href={here("M08-S06",{order:detail.orderId})}><button type="button">{t("requestChange")}</button></a></div></section>
+  {screen==="M08-S05"&&<>{orderPicker}{detail&&<><section className={styles.panel} aria-labelledby="md-det"><h2 id="md-det">{t("signed")}</h2>{orderSummary}<div className={styles.actions}><Link href={here("M08-S06")} onClick={go({order:detail.orderId})} data-m08-target="M08-S06">{t("requestChange")}</Link></div></section>
    <section className={styles.panel}><h2>{t("fulfilment")}</h2>{detail.fulfilment.length===0?<p>{t("none")}</p>:fulfilTable(detail.fulfilment)}</section>
    <section className={styles.panel}><h2>{t("administrations")}</h2><p role="status">{t("administrationsNA")}</p></section>
    <section className={styles.panel}><h2>{t("changes")}</h2><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("version")}</th><th>{t("status")}</th><th>{t("reasonCol")}</th><th>{t("effective")}</th><th>{t("recordedAt")}</th></tr></thead><tbody>{detail.versions.map(v=><tr key={v.version}><td>{v.version}</td><td>{label(lang,"st",v.status)}</td><td>{v.reasonCode??"-"}</td><td>{v.effectiveAt??"-"}</td><td>{v.recordedAt}</td></tr>)}</tbody></table></div></section></>}</>}

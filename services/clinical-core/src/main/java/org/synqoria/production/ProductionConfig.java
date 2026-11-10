@@ -25,6 +25,7 @@ public final class ProductionConfig {
  private final Map<String,String> jwksPins;
  private final Duration maxLoginAge;
  private final Database clinicalDb,rosterDb;
+ private final Database outboxDb;
  private final Database lookupIndexerDb;private final String patientAttributeKeyId,patientLookupKeyId;private final int patientSearchesPerMinute;
  private final String longitudinalKeyId,triageKeyId,fingerprintKeyId,quarantineKeyId;
  private final Set<String> retiredKeyIds;
@@ -68,6 +69,7 @@ public final class ProductionConfig {
 
   clinicalDb=db(e,"SYNQORIA_CLINICAL_DB","clinical_database",production);
   rosterDb=db(e,"SYNQORIA_ROSTER_DB","roster_database",production);
+  outboxDb=opt(e,"SYNQORIA_OUTBOX_DB_URL")==null?null:db(e,"SYNQORIA_OUTBOX_DB","outbox_database",production);
   lookupIndexerDb=opt(e,"SYNQORIA_LOOKUP_INDEXER_DB_URL")==null?null:db(e,"SYNQORIA_LOOKUP_INDEXER_DB","lookup_indexer_database",production);
 
   issuer=need(e,"SYNQORIA_OIDC_ISSUER","oidc_issuer_missing");
@@ -148,6 +150,7 @@ public final class ProductionConfig {
  public int port(){return port;}
  public Database clinicalDb(){return clinicalDb;}
  public Database rosterDb(){return rosterDb;}
+ public Database outboxDb(){return outboxDb;}
  public Database lookupIndexerDb(){return lookupIndexerDb;}
  public String patientAttributeKeyId(){return patientAttributeKeyId;}
  public String patientLookupKeyId(){return patientLookupKeyId;}

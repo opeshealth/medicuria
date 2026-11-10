@@ -23,7 +23,7 @@
     {
       "id": "M18-LIFECYCLE",
       "type": "invariant",
-      "description": "invited → verified → active → suspended/closed; independent proxy authorization",
+      "description": "invited â†’ verified â†’ active â†’ suspended/closed; independent proxy authorization",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -197,7 +197,7 @@
     {
       "id": "M18-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -244,12 +244,12 @@
     {
       "id": "M18-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "invited → verified → active → suspended/closed; independent proxy authorization",
+      "description": "invited â†’ verified â†’ active â†’ suspended/closed; independent proxy authorization",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 335,
-      "sourceVerbatim": "| M18 | Patient portal, mobile access and proxy accounts | Patient engagement / service | A | invited → verified → active → suspended/closed; independent proxy authorization |",
+      "sourceVerbatim": "| M18 | Patient portal, mobile access and proxy accounts | Patient engagement / service | A | invited â†’ verified â†’ active â†’ suspended/closed; independent proxy authorization |",
       "specificationId": "M18-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -514,12 +514,12 @@
     {
       "id": "M18-FLOW-W09",
       "type": "cross_module_journey",
-      "description": "Patient/proxy portal | normal: G-S01/S02 → M18-S01 → M18-S02/S03/S05/S08 | exceptions: Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup",
+      "description": "Patient/proxy portal | normal: G-S01/S02 â†’ M18-S01 â†’ M18-S02/S03/S05/S08 | exceptions: Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1113,
-      "sourceVerbatim": "| W09 Patient/proxy portal | G-S01/S02 → M18-S01 → M18-S02/S03/S05/S08 | Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup |",
+      "sourceVerbatim": "| W09 Patient/proxy portal | G-S01/S02 â†’ M18-S01 â†’ M18-S02/S03/S05/S08 | Proxy selection visibly changes subject; expired/revoked scope removes access; unreleased results remain inaccessible; payment outcome uses durable lookup |",
       "specificationId": "M18-FLOW-W09",
       "sourceDerived": true
     },
@@ -661,7 +661,8 @@
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 Mobile wiring (engineering evidence only; statuses remain unverified): the patient Expo app calls /me routes for S01 to S06, S08 and S09 with the subject on every request, and S07 is a subject switch because grants are staff-managed. On the synthetic stack the portal answered module_not_authorized (Issue #71 gate), which the app reports with no data shown; patient_identity_unverified (no P03 resolver) sits behind that gate and is covered only by a unit test. No clinical data flow was exercised. Android export only; never run on a device or emulator.",
     "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed.",
-    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): patient screens render on canonical routes behind the same patient-session gate as /portal/patient. No patient authentication is built; without a verified patient session the screen refuses."
+    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): patient screens render on canonical routes behind the same patient-session gate as /portal/patient. No patient authentication is built; without a verified patient session the screen refuses.",
+    "2026-11-10 (engineering evidence only, no requirement claimed verified): the M18 portal document renderers' French text (apps/web/lib/m18/documents.ts) was written without diacritics; 5 strings corrected (MODÃˆLE - NON DÃ‰LIVRÃ‰ NI VALIDÃ‰, Statut de dÃ©livrance : bloquÃ©, approuvÃ© par l'Ã©tablissement, ...). A guard during the edit refused any change other than accents. Regression test in tests/m18_portal_page_docs.test.mjs (fails without the fix, passes with it). Not browser-verified; not reviewed by a native French speaker."
   ],
   "navigationContractReview": {
     "status": "PENDING_EXACT_HEAD_RUNTIME_EVIDENCE",

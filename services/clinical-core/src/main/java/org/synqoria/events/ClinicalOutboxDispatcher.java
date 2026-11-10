@@ -38,15 +38,17 @@ public final class ClinicalOutboxDispatcher {
  static Timestamp ts(Instant t){return Timestamp.from(t);}
 
  /** Claims up to {@code limit} due events for {@code leaseSeconds} (1..300). An expired lease makes a stuck event claimable again with a higher fence. */
- public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){
+ public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds){return claim(worker,now,limit,leaseSeconds,null);}
+ /** As above, limited to the given aggregate types when {@code aggregateTypes} is not null. */
+ public List<Claim> claim(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes){
   if(worker==null||now==null||limit<1||limit>100||leaseSeconds<1||leaseSeconds>300)throw new IllegalArgumentException("claim policy");
   Instant until=now.plusSeconds(leaseSeconds);
   return tx(c->{
    List<Claim> out=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload::text,delivery_attempts,fence "+
-     "FROM clinical_outbox WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+
+     "FROM clinical_outbox WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+(aggregateTypes==null?"":"AND aggregate_type=ANY(?) ")+
      "ORDER BY created_at,event_id LIMIT ? FOR UPDATE SKIP LOCKED")){
-    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));s.setInt(3,limit);
+    s.setQueryTimeout(10);s.setTimestamp(1,ts(now));s.setTimestamp(2,ts(now));int p=3;if(aggregateTypes!=null)s.setArray(p++,c.createArrayOf("text",aggregateTypes.toArray()));s.setInt(p,limit);
     try(ResultSet r=s.executeQuery()){
      while(r.next()){
       int attempt=r.getInt(11)+1;long fence=r.getLong(12)+1;
@@ -94,9 +96,11 @@ public final class ClinicalOutboxDispatcher {
  }
 
  /** One dispatch round: claim, publish each event, acknowledge or fail it. */
- public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Sink sink){
+ public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Sink sink){return runOnce(worker,now,limit,leaseSeconds,null,sink);}
+ /** One round over only the given aggregate types when {@code aggregateTypes} is not null. */
+ public RunResult runOnce(UUID worker,Instant now,int limit,int leaseSeconds,Set<String> aggregateTypes,Sink sink){
   int ok=0,failed=0,dead=0;
-  for(Claim claim:claim(worker,now,limit,leaseSeconds)){
+  for(Claim claim:claim(worker,now,limit,leaseSeconds,aggregateTypes)){
    try{
     sink.publish(claim.event());
     if(markDelivered(claim,Instant.now().isBefore(now)?now:Instant.now()))ok++;else failed++;

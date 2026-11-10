@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {toBffCapabilities} from "../apps/web/lib/staff-session-resolver.mjs";
+import {writeAdtEncounterCommand} from "../apps/web/lib/adt-commands.mjs";
+import {readFacilityTriageQueue} from "../apps/web/lib/clinical-cell.mjs";
+
+const T="11111111-1111-4111-8111-111111111111",F="22222222-2222-4222-8222-222222222222",A="33333333-3333-4333-8333-333333333333",P="44444444-4444-4444-8444-444444444444",E="55555555-5555-4555-8555-555555555555",D="66666666-6666-4666-8666-666666666666",C="77777777-7777-4777-8777-777777777777";
+const WEB="https://web.synqoria.example";
+const env={SYNQORIA_WEB_PUBLIC_ORIGIN:WEB,SYNQORIA_TRUSTED_CELL_ORIGIN:"https://cell.hospital.internal"};
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
+const staff=caps=>async()=>({actorId:A,tenantId:T,facilityId:F,bearer:"b".repeat(32),sessionExpiresAt:Date.now()+60000,capabilities:caps});
+function cell(answer){
+ const calls=[];
+ return {calls,fetcher:async(url,init)=>{
+  const path=new URL(url).pathname+new URL(url).search;calls.push({path,init});
+  if(path==="/api/v1/facility/context")return json({facilityId:F,revision:1});
+  return answer(path,init);
+ }};
+}
+const adt=(operation,inputs)=>new Request(WEB+"/api/x",{method:"POST",headers:{origin:WEB,"content-type":"application/json",cookie:"__Host-synq_ops_csrf="+"t".repeat(40),"x-synq-ops-csrf":"t".repeat(40)},body:JSON.stringify({commandId:C,expectedRevision:3,operation,inputs})});
+const send=(req,caps,c)=>writeAdtEncounterCommand(req,P,E,{env,fetcher:c.fetcher,sessionResolver:staff(caps)});
+const accepted=()=>cell(()=>json({auditDigest:"d",replay:false,revision:4}));
+
+test("the service's patient:read is the BFF's patient:view, and nothing else is renamed or added",()=>{
+ assert.deepEqual(toBffCapabilities(["patient:read","encounter.provision"]),["patient:view","encounter.provision"]);
+ assert.deepEqual(toBffCapabilities(["patient:read","patient:view"]),["patient:view"],"both names stay one right, so the count ceiling still holds");
+ assert.deepEqual(toBffCapabilities(["encounter.provision"]),["encounter.provision"],"no read right is granted to a session without one");
+});
+
+test("discharge plan and authorization reach the service with exact inputs",async()=>{
+ const c=accepted();
+ assert.equal((await send(adt("encounter.submit_discharge_plan",{plan:"Line one\nLine two"}),["patient:view","encounter.write"],c)).status,200);
+ const last=c.calls.at(-1);
+ assert.equal(last.path,"/api/v1/clinical/patients/"+P+"/encounters/"+E+"/commands");
+ assert.deepEqual(JSON.parse(last.init.body).inputs,{plan:"Line one\nLine two"});
+ assert.equal((await send(adt("encounter.authorize_discharge",{authority:"Attending record 42"}),["patient:view","encounter.write","encounter.discharge.authorize"],accepted())).status,200);
+});
+
+test("authorizing discharge and accepting a transfer need their own right",async()=>{
+ const none=accepted();
+ assert.equal((await send(adt("encounter.authorize_discharge",{authority:"Attending record 42"}),["patient:view","encounter.write"],none)).status,404);
+ assert.equal((await send(adt("encounter.accept_transfer",{}),["patient:view","encounter.write"],none)).status,404);
+ assert.equal(none.calls.length,0,"refused before any upstream call");
+ assert.equal((await send(adt("encounter.accept_transfer",{}),["patient:view","encounter.write","encounter.transfer.accept"],accepted())).status,200);
+});
+
+test("transfer and discharge inputs stay closed and bounded",async()=>{
+ const c=accepted(),w=["patient:view","encounter.write"];
+ assert.equal((await send(adt("encounter.request_transfer",{destinationId:D}),w,accepted())).status,200);
+ for(const [op,inputs] of [["encounter.request_transfer",{destinationId:"not-a-uuid"}],["encounter.request_transfer",{}],["encounter.submit_discharge_plan",{plan:"   "}],["encounter.submit_discharge_plan",{plan:"x".repeat(4097)}],["encounter.authorize_discharge",{authority:"x".repeat(257)}],["encounter.authorize_discharge",{authority:"a\nb"}],["encounter.cancel_transfer",{extra:"x"}],["encounter.discharge_now",{}]])
+  assert.equal((await send(adt(op,inputs),[...w,"encounter.discharge.authorize"],c)).status,400,op);
+ assert.equal(c.calls.length,0);
+});
+
+const row={patientId:P,caseId:E,stage:"WAITING",revision:2,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false};
+const queueReq=q=>new Request(WEB+"/api/clinical/triage/facility-queue"+q);
+const QUEUE=["patient:view","triage:queue"];
+test("facility queue passes the row's patient through and keeps truncation honest",async()=>{
+ const c=cell(()=>json({items:[row],truncated:true}));
+ const r=await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(QUEUE)});
+ assert.equal(r.status,200);
+ const b=await r.json();
+ assert.equal(b.items[0].patientId,P);assert.equal(b.truncated,true);
+ assert.equal(c.calls.at(-1).path,"/api/v1/triage/facility-queue?view=FACILITY_QUEUE");
+});
+test("facility queue refuses bad queries, missing rights and malformed source rows",async()=>{
+ const c=cell(()=>json({items:[],truncated:false}));
+ for(const q of ["","?view=CASE_HISTORY","?view=STATION_QUEUE","?view=FACILITY_QUEUE&patientId="+P,"?view=FACILITY_QUEUE&view=SAFETY_HOLDS"])
+  assert.equal((await readFacilityTriageQueue(queueReq(q),{env,fetcher:c.fetcher,sessionResolver:staff(QUEUE)})).status,400,q);
+ assert.equal(c.calls.length,0);
+ assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:c.fetcher,sessionResolver:staff(["patient:view"])})).status,404);
+ const bad=cell(()=>json({items:[{...row,extra:"x"}],truncated:false}));
+ assert.equal((await readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:bad.fetcher,sessionResolver:staff(QUEUE)})).status,503);
+});

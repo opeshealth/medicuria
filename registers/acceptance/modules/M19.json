@@ -21,7 +21,7 @@
     {
       "id": "M19-LIFECYCLE",
       "type": "invariant",
-      "description": "calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger",
+      "description": "calculated â†’ posted â†’ invoiced â†’ settled; refund/reversal/dispute branches; balanced ledger",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -188,7 +188,7 @@
     {
       "id": "M19-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -235,12 +235,12 @@
     {
       "id": "M19-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger",
+      "description": "calculated â†’ posted â†’ invoiced â†’ settled; refund/reversal/dispute branches; balanced ledger",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 336,
-      "sourceVerbatim": "| M19 | Charges, invoices, cashier and payment reconciliation | Revenue / service | A | calculated → posted → invoiced → settled; refund/reversal/dispute branches; balanced ledger |",
+      "sourceVerbatim": "| M19 | Charges, invoices, cashier and payment reconciliation | Revenue / service | A | calculated â†’ posted â†’ invoiced â†’ settled; refund/reversal/dispute branches; balanced ledger |",
       "specificationId": "M19-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -453,12 +453,12 @@
     {
       "id": "M19-FLOW-W07",
       "type": "cross_module_journey",
-      "description": "Patient payment | normal: M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06",
+      "description": "Patient payment | normal: M19-S01/S02 â†’ M19-S03 â†’ M19-S04 â†’ M19-S05 â†’ M19-S07 | exceptions: Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01â€“S06",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1111,
-      "sourceVerbatim": "| W07 Patient payment | M19-S01/S02 → M19-S03 → M19-S04 → M19-S05 → M19-S07 | Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01–S06 |",
+      "sourceVerbatim": "| W07 Patient payment | M19-S01/S02 â†’ M19-S03 â†’ M19-S04 â†’ M19-S05 â†’ M19-S07 | Gateway timeout is unknown pending status lookup; no second charge; refund M19-S06; insurance flow M20-S01â€“S06 |",
       "specificationId": "M19-FLOW-W07",
       "sourceDerived": true
     },
@@ -631,9 +631,11 @@
   },
   "implementationProgress": [
     "2026-11-09 consolidation (engineering evidence only, no requirement claimed verified): PR #290, #309, #328 integrated. Dark by default: /api/v1/operations/M19, /api/m19/proxy and the outbox relay worker answer 503 module_not_authorized unless SYNQORIA_M19_ENABLED=true and SYNQORIA_M19_AUTHORIZATION_REF are set. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified.",
+    "2026-11-09: BFF now exchanges the staff session for an operations service token instead of forwarding the web-audience session token. Module stays dark under Issue #71. No requirement verified, statuses unverified.",
     "2026-11-09 engineering evidence only, no requirement claimed verified: a gateway NOT_FOUND no longer fails a payment unless the adapter declares notFoundFinalAfter and that window has elapsed; otherwise the payment stays UNKNOWN_PENDING_LOOKUP with the amount reserved. No manual resolution path exists for a provider with no declared window. Statuses remain unverified.",
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): BillingAdmission keeps only m19 grants of a multi-module token and refuses malformed grants. M19 screens render on the canonical route; the BFF exchanges the session token for the operations audience. M20 reaches the ledger as a service principal with m19:read and m19:payer. Remains dark behind the Issue #71 gate."
+    "2026-11-09 wiring (engineering evidence only, statuses remain unverified): BillingAdmission keeps only m19 grants of a multi-module token and refuses malformed grants. M19 screens render on the canonical route; the BFF exchanges the session token for the operations audience. M20 reaches the ledger as a service principal with m19:read and m19:payer. Remains dark behind the Issue #71 gate.",
+    "2026-11-10 (engineering evidence only, no requirement claimed verified): every M19 French string (apps/web/lib/m19/i18n.ts) was written without diacritics; 158 accented characters restored. A guard refused any change other than accents; three values were corrected by key from their English meaning (Charged -> FacturÃ©, Requested -> DemandÃ©, Balance due -> Solde dÃ») and ambiguous words by phrase ('a' as verb stays, 'a' meaning 'to' becomes 'Ã ', 'L'annulation comptabilise' and the noun 'Taxe' stay). Regression test in tests/m19_billing_frontend.test.mjs (fails without the fix, passes with it). Not browser-verified; not reviewed by a native French speaker."
   ],
   "navigationContractReview": {
     "status": "PENDING_RUNTIME_VERIFICATION",
