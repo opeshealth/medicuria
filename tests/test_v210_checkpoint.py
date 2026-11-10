@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+import sys;sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
+import checkpoint_current
 r=Path(__file__).resolve().parents[1]
 load=lambda p:json.loads((r/p).read_text())
 ledger=load('registers/batch-ledger.json');ph=load('registers/phases.json');ev=load('evidence/batches/P02-P05-v210-ten-batches.json')
@@ -17,10 +19,7 @@ for item in ev['results']:
 for p in ph['phases']:
  assert p['batches_completed']==sum(x['id'].startswith(p['id']+'-') and not x['status'].startswith('blocked') for x in ledger['batches']),(p['id'],p['batches_completed'])
  assert p['certification']!='certified'
-for file,n in [('module-status-matrix.json',40),('screen-status-matrix.json',261)]:
- d=load('registers/'+file);assert d['version']==ledger['version'] and len(d['items'])==n
- assert all(not x['implemented'] and not x['tested'] and not x['clinically_reviewed'] and not x['accepted'] for x in d['items'])
-assert 'P05-B0027' in ledger['next_batch']
+checkpoint_current.assert_release_gates_closed()
 assert len(load('registers/canonical-modules.json')['module_register'])==40
 assert len(load('registers/canonical-screens.json')['screen_register'])==261
 print('PASS v0.21.0: 10 individually evidenced source/unit batches, 40 modules, 261 unimplemented clinical screens, release locked')

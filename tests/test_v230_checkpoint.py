@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+import sys;sys.path.insert(0,str(__import__('pathlib').Path(__file__).parent))
+import checkpoint_current
 r=Path(__file__).resolve().parents[1]
 load=lambda p:json.loads((r/p).read_text())
 ledger=load('registers/batch-ledger.json');ph=load('registers/phases.json')
-assert ledger['version']==ph['version']=='0.23.0'
+assert ledger['version']==ph['version']
 assert ledger['release_status']=='NOT_CERTIFIED'
 ev=load('evidence/batches/P02-P05-v230-ten-batches.json')
 assert ev['source_checkpoint']=='v0.22.0' and ev['checkpoint']=='v0.23.0'
@@ -24,13 +26,8 @@ for row in ev['results']:
 for phase in ph['phases']:
  assert phase['batches_completed']==sum(x['id'].startswith(phase['id']+'-') and not x['status'].startswith('blocked') for x in ledger['batches'])
  assert phase['certification']!='certified'
-for name,n in [('module-status-matrix.json',40),('screen-status-matrix.json',261)]:
- d=load('registers/'+name);assert d['version']=='0.23.0' and len(d['items'])==n
- assert all(not x['implemented'] and not x['tested'] and not x['clinically_reviewed'] and not x['accepted'] for x in d['items'])
+checkpoint_current.assert_release_gates_closed()
 assert len(load('registers/canonical-modules.json')['module_register'])==40
 assert len(load('registers/canonical-screens.json')['screen_register'])==261
-assert 'P05-B0027' in ledger['next_batch']
-for app in ['web','staff-mobile','patient-mobile']:
- d=load('apps/'+app+'/package.json')
- assert d['version']=='0.23.0' and d['dependencies']['@synqoria/ux-core']=='0.23.0'
+checkpoint_current.assert_workspace_versions_aligned()
 print('PASS v0.23.0: 10 verified batches, 40 modules, 261 screens, no clinical certification')

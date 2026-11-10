@@ -6,11 +6,17 @@ on:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/demo_login_browser.cjs'
+      - 'tests/e2e_wire_platform_browser.cjs'
+      - 'demo data/**'
       - '.github/workflows/synthetic-browser-e2e.yml'
   pull_request:
     paths:
       - 'deploy/synthetic/**'
       - 'tests/e2e_synthetic_browser.cjs'
+      - 'tests/demo_login_browser.cjs'
+      - 'tests/e2e_wire_platform_browser.cjs'
+      - 'demo data/**'
       - '.github/workflows/synthetic-browser-e2e.yml'
 permissions:
   contents: read
@@ -24,7 +30,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
-      - name: Build and boot synthetic stack with the e2e overlay (HR and nutrition stay off; no governed value is set in CI)
+      - name: Build and boot synthetic stack with the e2e overlay (gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED; HR and nutrition on SYNTHETIC-DEMO values, not real policy; SYNTHETIC-DEMO seed)
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
@@ -34,6 +40,20 @@ jobs:
           PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
           E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results
         run: node tests/e2e_synthetic_browser.cjs --lang both
+      - name: Run demo login role cards
+        if: always()
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/demo-login
+        run: node tests/demo_login_browser.cjs
+      - name: Run M28, M32 and M38 wired platform journeys
+        if: always()
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ github.workspace }}/node_modules/playwright-core
+          E2E_OUT: ${{ github.workspace }}/e2e-synthetic-results/wire-platform
+        run: node tests/e2e_wire_platform_browser.cjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -41,7 +61,7 @@ jobs:
           path: e2e-synthetic-results
       - name: Tear down
         if: always()
-        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config down -v --remove-orphans
+        run: docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans
       - name: Explicit denial
         if: always()
         run: echo "Synthetic data and throw-away secrets only. No production, clinical or security acceptance is implied."

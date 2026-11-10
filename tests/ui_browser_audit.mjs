@@ -8,9 +8,12 @@ const out=process.env.SYNQORIA_UI_AUDIT_DIR||"/tmp/synqoria-ui-browser-audit";
 mkdirSync(out,{recursive:true});
 const registry=JSON.parse(readFileSync(new URL("../registers/canonical-screens.json",import.meta.url),"utf8"));
 const screens=registry.screen_register;
+// Each specialised preview renders the tabs its source-traced contract names (four for F-layout forms, three elsewhere), so the expected count is exact per screen.
+const specific=JSON.parse(readFileSync(new URL("../registers/ui-specific-252-prototype-contracts.json",import.meta.url),"utf8"));
+const specTabs=new Map([...(specific.identitySpecialized||[]),...(specific.remainingSpecialized||[])].filter(x=>x&&x.id&&Array.isArray(x.tabs)).map(x=>[x.id,x.tabs.length]));
 const representatives={F:"M05-S02",L:"G-S05",D:"G-S08",X:"G-S09",B:"M02-S01",T:"M06-S04",H:"G-S04"};
 const widths=[320,768,1440];
-const summary={schemaVersion:1,phase:"browser specimen QA only",routesChecked:0,routeFailures:[],viewportChecks:[],checklist:{noBodyOverflow:true,noButtonGlow:true,noButtonOverlap:true,threeTabsEach:true},explicitExclusions:["No live clinical data","No approved domain forms","No cross-tenant API verification","No screen reader or WCAG certification","No approved medication/clinical rules","No 261-screen human usability signoff"]};
+const summary={schemaVersion:1,phase:"browser specimen QA only",routesChecked:0,routeFailures:[],viewportChecks:[],checklist:{noBodyOverflow:true,noButtonGlow:true,noButtonOverlap:true,specTabsEach:true},explicitExclusions:["No live clinical data","No approved domain forms","No cross-tenant API verification","No screen reader or WCAG certification","No approved medication/clinical rules","No 261-screen human usability signoff"]};
 for(const s of screens){
  const url=base+"/ui/catalog/"+encodeURIComponent(s.id);
  try{
@@ -41,23 +44,26 @@ try{
     return {overflowing,scrollWidth:doc.scrollWidth,glowCount:glow.length,overlapCount:overlap.length,overlapSamples:overlap.slice(0,3)};
    });
    const tabCount=await page.getByRole("tab").count();
-   summary.viewportChecks.push({layout,id,width,...findings,tabCount});
+   const expectedTabs=specTabs.get(id);
+   assert.ok(Number.isInteger(expectedTabs)&&expectedTabs>=3,id+" has no specialised tab contract");
+   summary.viewportChecks.push({layout,id,width,...findings,tabCount,expectedTabs});
    if(findings.overflowing)summary.checklist.noBodyOverflow=false;
    if(findings.glowCount)summary.checklist.noButtonGlow=false;
    if(findings.overlapCount)summary.checklist.noButtonOverlap=false;
-   if(tabCount!==3)summary.checklist.threeTabsEach=false;
+   if(tabCount!==expectedTabs)summary.checklist.specTabsEach=false;
    await page.screenshot({path:resolve(out,id+"-"+width+".png"),fullPage:true});
    if(layout==="F"&&width===1440){
-    await page.locator(".syn-spec-form input").first().fill("SYNTHETIC UI TEST ONLY");
-    await page.getByRole("button",{name:"Review demonstration entries"}).click();
-    assert.match(await page.locator(".syn-review-grid").innerText(),/Demonstration entry provided/);
+    await page.locator(".syn-specific-form input:not([disabled])").first().fill("SYNTHETIC UI TEST ONLY");
+    await page.getByRole("button",{name:"Review synthetic draft"}).click();
+    assert.match(await page.locator(".syn-specific-attrs").innerText(),/Synthetic entry supplied/);
    }
    if(layout==="L"&&width===1440){
     await page.getByRole("button",{name:"Show filters"}).first().click();
-    assert.equal(await page.locator("#syn-filter-panel").isVisible(),true);
+    assert.equal(await page.locator("#syn-specific-filter-panel").isVisible(),true);
     await page.getByRole("button",{name:"Apply filters"}).click();
-    assert.match(await page.locator(".syn-filter-applied").innerText(),/Filters applied/);
-    await page.getByRole("button",{name:"Clear all"}).click();
+    assert.match(await page.locator(".syn-specific-notice[role=status]",{hasText:"Local filter choices updated"}).innerText(),/Local filter choices updated\. No hospital query was sent\./);
+    await page.getByRole("button",{name:"Clear filters"}).click();
+    assert.equal(await page.locator(".syn-specific-notice[role=status]",{hasText:"Local filter choices updated"}).count(),0);
    }
    await page.close();
   }

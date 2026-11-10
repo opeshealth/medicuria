@@ -554,6 +554,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "2026-11-09 Login page and gated demo sign-in (engineering evidence only, no requirement verified, status unverified): /login with EN/FR and a demo panel limited to SYNQORIA_DEMO_LOGIN=true with the synthetic issuer; role cards use the real OIDC code + PKCE flow with login_hint to seeded least-privilege synthetic personas.",
     "2026-11-09 CI repair (tests and gates only, engineering evidence, no requirement claimed verified): break-glass audit ordering uses COLLATE C; clinical-core migration gates declare reserved version gaps and lock all current migrations.",
     "2026-11-08 source integration of M33 PRs #281/#300: preserves existing corrected grant-admin BFF route on main, adds access-admin screens S01/S02/S04/S06/S07, break-glass audit reader, SQL grants sync and regression tests. Source integration only; exact-head CI, human identity/security review and complete acceptance evidence remain required. No module acceptance states promoted.",
     {

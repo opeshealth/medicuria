@@ -2,7 +2,7 @@
 """Bounded regression checks with actual exit codes; blocked gates remain blocked."""
 from pathlib import Path
 import datetime,json,subprocess,sys
-r=Path(__file__).resolve().parents[1]
+r=Path(__file__).resolve().parents[3]
 checks=[('java-security-scheduling',['bash','tools/check_java_security.sh'],0),('ux-tsc',['tsc','-p','packages/ux-core/tsconfig.json'],0),('ux-node',['node','--test',*map(str,sorted(Path('packages/ux-core/tests').glob('*.test.cjs')))],0),('native-tsx-source',['npm','run','check:source'],0),('baseline',['python','tests/test_baseline.py'],0),('navigation',['python','tests/test_navigation_contract.py'],0),('historical-v240',['python','tests/test_v240_checkpoint.py'],0),('v270-engineering',['python','tests/test_v270_engineering.py','-q'],0),('v270-shell',['python','tests/test_v270_shell_sources.py','-q'],0),('batch-ledger',['python','tests/test_batch_ledger.py'],0),('status-matrix',['python','tools/verify_status_matrix.py'],0),('scheduling-ddl',['python','tests/test_v0271_scheduling_ddl.py'],0),('sql-audit',['python','tools/audit_postgres_migrations.py'],0),('clinical-release-denied',['python','tools/verify_release_gate.py','--request-release'],3),('dependencies-blocked',['python','tools/dependency_release_gate.py'],4),('postgres-blocked',['python','tools/probe_postgres_readiness.py'],4),('app-build-blocked',['python','tools/run_app_builds.py'],4)]
 rows=[]
 for name,cmd,expected in checks:

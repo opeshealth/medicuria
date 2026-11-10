@@ -1,0 +1,137 @@
+name: Previously unwired tests
+# Runs top-level tests that no other workflow named, and fails if a new one appears without being wired or listed.
+# Source and static checks only; passing is not clinical or release acceptance.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  static:
+    name: unwired static and contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '26'
+      - name: Every top-level test is wired or listed
+        run: python3 tests/test_every_test_wired.py
+      - name: Recovery DDL checks
+        run: python3 docs/recovery/v0271/test_v0271_scheduling_ddl.py
+      - name: Node contract tests
+        run: |
+          node --test             tests/adt_commands_bff.test.mjs \
+            tests/app_shell_web.test.mjs \
+            tests/clinical_bff_csrf.test.mjs \
+            tests/clinical_cell_session.test.mjs \
+            tests/demo_login.test.mjs \
+            tests/m05_note_rendering_security.test.mjs \
+            tests/m12_imaging_web.test.mjs \
+            tests/m14_proxy_mount.test.mjs \
+            tests/m14_ui_logic.test.mjs \
+            tests/m15_blood_web.test.mjs \
+            tests/m18_portal_page_docs.test.mjs \
+            tests/m19_billing_frontend.test.mjs \
+            tests/m23_no_duplicate_transitions.test.mjs \
+            tests/m29_hierarchy_screens.test.mjs \
+            tests/m31_template_designer.test.mjs \
+            tests/m32_privacy_governance_web.test.mjs \
+            tests/m34_audit_governance_web.test.mjs \
+            tests/m34_proxy_policy_wiring.test.mjs \
+            tests/m36_proxy_policy.test.mjs \
+            tests/m38_native_adapters_wiring.test.mjs \
+            tests/m38_queue_enrollment_web.test.mjs \
+            tests/ops_gated_wiring.test.mjs \
+            tests/ops_lang_parity.test.mjs \
+            tests/ops_proxy_route_execution.test.mjs \
+            tests/demo_login.test.mjs \
+            tests/synthetic_ci_gates_default_dark.test.mjs
+      - name: Python contract tests
+        run: |
+          set -e
+          for f in             appointment_migration_gate_test.py \
+            migration_inventory_gate_test.py \
+            test_locked_mobile_shells.py \
+            test_loopback_http_contract.py \
+            test_m01_attributes_contract.py \
+            test_m12_imaging_contract.py \
+            test_m12_printable_id_map.py \
+            test_merge_ledger.py \
+            test_shell_sources.py \
+            test_sql_new_migrations.py \
+            test_triage_correlated_migration_gate.py \
+            test_triage_encrypted_migration_gate.py \
+            test_triage_jdbc_evidence_contract.py \
+            test_triage_migration_gate.py \
+            test_triage_secure_migration_v520.py \
+            test_triage_v570_read_contract.py \
+            test_v065_inbox_schema.py \
+            test_v090_batches.py \
+            test_v090_jdbc_schema.py \
+            test_v100_audit_schema.py \
+            test_v100_batches.py \
+            test_v110_batches.py \
+            test_v110_mobile_source.py \
+            test_v120_batches.py \
+            test_v120_registration_source.py \
+            test_v130_batches.py \
+            test_v130_registration_contract.py \
+            test_v130_registration_source.py \
+            test_v140_source_contract.py \
+            test_v150_review_events.py \
+            test_v170_checkpoint.py \
+            test_v170_native_integration.py \
+            test_v180_checkpoint.py \
+            test_v180_native_source.py \
+            test_v190_checkpoint.py \
+            test_v200_checkpoint.py \
+            test_v200_native_sources.py \
+            test_v210_checkpoint.py \
+            test_v210_native_integration.py \
+            test_v220_checkpoint.py \
+            test_v220_native_source.py \
+            test_v220_sql_contract.py \
+            test_v230_checkpoint.py \
+            test_v230_native_source.py \
+            test_v250_checkpoint.py \
+            test_v300_appointment_contract.py \
+            test_v300_appointment_quarantine.py \
+            test_v410_archive_integrity.py \
+            test_v410_idempotency_sql.py \
+            test_v410_schema_alignment.py \
+            test_v560_triage_contract.py \
+            test_v630_outbox.py ; do
+            echo "::group::$f"; python3 "tests/$f"; echo "::endgroup::"
+          done
+  browser:
+    name: unwired static-specimen browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install Playwright Chromium at the path the tests use
+        run: |
+          python3 -m pip install --quiet playwright==1.56.0
+          python3 -m playwright install --with-deps chromium
+          sudo ln -sf "$(ls -d "$HOME"/.cache/ms-playwright/chromium-*/chrome-linux/chrome | head -1)" /usr/bin/chromium
+      - name: Browser tests
+        run: |
+          set -e
+          python3 tests/test_i18n_preview_browser.py
+          python3 tests/test_preview_browser.py
+          python3 tests/test_v120_registration_browser.py
+          python3 tests/test_v240_browser.py P02-B0078
+          python3 tests/test_v240_browser.py P02-B0079
+          python3 tests/test_v240_browser.py P02-B0080
+          python3 tests/test_v240_browser.py P02-B0081
+          python3 tests/test_v240_browser.py P02-B0082
+          python3 tests/test_v250_web_shell.py P02-B0084
+          python3 tests/test_v250_web_shell.py P02-B0085
+          python3 tests/test_v270_browser.py P02-B0090
+          python3 tests/test_v270_browser.py P02-B0092
+          python3 tests/test_v280_more_focus.py
+          python3 tests/test_v280_short_viewport.py
