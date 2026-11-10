@@ -160,6 +160,7 @@ async function main() {
           } finally { await c.setOffline(false); }
         });
       }
+      if (!mobile && signed && MODULE !== "M01") record({ module: MODULE, screen: mod.screens[0].id, case: "linked-journey", lang: "en", viewport, status: "NOT_VERIFIED", detail: `no automated save-readback journey into ${actor.next.screen} yet for ${MODULE}` });
       if (!mobile && signed && MODULE === "M01") await run({ screen: "M01-S02", case: "register-readback-journey", lang: "en", viewport, path: "/workforce/clinical/M01-S02" }, page, () => journeyM01(page));
       await c.close();
     }
