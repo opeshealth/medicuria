@@ -1,5 +1,5 @@
 server:
-  port: ${SYNQORIA_PHARMACY_PORT:8096}
+  port: ${SYNQORIA_PHARMACY_PORT:8104}
   error:
     include-message: never
     include-stacktrace: never

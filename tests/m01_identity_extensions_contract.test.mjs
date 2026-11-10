@@ -35,5 +35,10 @@ test("request bodies are closed and never carry tenant, facility, actor or role 
 
 test("no handler implements these routes", () => {
  const h=readFileSync("services/clinical-core/src/main/java/org/synqoria/registration/PatientRegistryHttpHandler.java","utf8");
- for (const frag of ["unmerge","guardian-relationships","health-id-link","cross-facility"]) assert.ok(!h.includes(frag),frag);
+ for (const frag of ["guardian-relationships","health-id-link","cross-facility"]) assert.ok(!h.includes(frag),frag);
+ // Unmerge routes may be matched, but only to refuse: pending UNMERGE_POLICY_APPROVAL the handler must never reach the unmerge store.
+ for (const call of ["requestUnmerge","decideUnmerge"]) assert.ok(!h.includes(call),call);
+ const refusal='send(x,501,"{\\"status\\":501,\\"code\\":\\"not_implemented_fail_closed\\",\\"gate\\":\\"UNMERGE_POLICY_APPROVAL\\"}",rid);return;';
+ const block=h.slice(h.indexOf("if(unmerge){"));
+ assert.ok(h.includes("if(unmerge){")&&block.slice(0,block.indexOf("\n    }")).includes(refusal),"unmerge refuses with UNMERGE_POLICY_APPROVAL");
 });

@@ -28,6 +28,7 @@ services:
     volumes:
       - secrets:/secrets
       - ./init:/init:ro
+      - ../../services:/services:ro
 
   postgres:
     image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
@@ -54,8 +55,12 @@ services:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: db } }
       - ./init:/init:ro
       - ../../services:/services:ro
+      - authority:/authority:ro
     depends_on:
       postgres: { condition: service_healthy }
+      audit-relay-authority: { condition: service_completed_successfully, required: false }
+      analytics-feed-authority: { condition: service_completed_successfully, required: false }
+      m13-feed-authority: { condition: service_completed_successfully, required: false }
 
   seed:
     image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
@@ -257,36 +262,14 @@ services:
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: pharmacy-core } }
 
-  # M17 and M20 are gated modules (Issue #71): started only with these profiles; each route answers 503 module_not_authorized unless the flag and written reference are set.
-  specialty-core:
-    <<: *spring
-    profiles: [m17-specialty]
-    build: { context: ../../services/specialty-core }
-    image: synqoria-synthetic/specialty-core
-    environment:
-      SYNQORIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
-      SYNQORIA_SPECIALTY_DB_USERNAME: synqoria_specialty_runtime
-      SYNQORIA_SPECIALTY_OIDC_ISSUER: *issuer
-      SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
-      SYNQORIA_M17_ENABLED: ${SYNQORIA_M17_ENABLED:-}
-      SYNQORIA_M17_AUTHORIZATION_REF: ${SYNQORIA_M17_AUTHORIZATION_REF:-}
-    volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: specialty-core } }
-
-  insurance-core:
-    <<: *spring
-    profiles: [m20-insurance]
-    build: { context: ../../services/insurance-core }
-    image: synqoria-synthetic/insurance-core
-    environment:
-      SYNQORIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
-      SYNQORIA_INSURANCE_DB_USERNAME: synqoria_insurance_runtime
-      SYNQORIA_INSURANCE_OIDC_ISSUER: *issuer
-      SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
-      SYNQORIA_M20_ENABLED: ${SYNQORIA_M20_ENABLED:-}
-      SYNQORIA_M20_AUTHORIZATION_REF: ${SYNQORIA_M20_AUTHORIZATION_REF:-}
-    volumes:
-      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: insurance-core } }
+  # M13: prints the read-only M08 grants the relay needs. Runs only with the module's profile.
+  m13-feed-authority:
+    profiles: [m13-pharmacy]
+    image: synqoria-synthetic/pharmacy-core
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["sh", "/init/gen-authority.sh", "m13-feed"]
+    volumes: ["authority:/authority", "./init:/init:ro"]
 
   portal-core:
     <<: *spring
@@ -348,6 +331,104 @@ services:
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: scheduling-core } }
 
+  # Gated (Issue #71): every route answers 503 module_not_authorized unless the flag and written reference are set, so these stay dark by default.
+  insurance-core:
+    <<: *spring
+    build: { context: ../../services/insurance-core }
+    image: synqoria-synthetic/insurance-core
+    environment:
+      SYNQORIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
+      SYNQORIA_INSURANCE_DB_USERNAME: synqoria_insurance_runtime
+      SYNQORIA_INSURANCE_OIDC_ISSUER: *issuer
+      SYNQORIA_INSURANCE_OIDC_AUDIENCE: synqoria-synthetic-insurance
+      SYNQORIA_M20_ENABLED: ${SYNQORIA_M20_ENABLED:-}
+      SYNQORIA_M20_AUTHORIZATION_REF: ${SYNQORIA_M20_AUTHORIZATION_REF:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: insurance-core } }
+
+  specialty-core:
+    <<: *spring
+    build: { context: ../../services/specialty-core }
+    image: synqoria-synthetic/specialty-core
+    environment:
+      SYNQORIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
+      SYNQORIA_SPECIALTY_DB_USERNAME: synqoria_specialty_runtime
+      SYNQORIA_SPECIALTY_OIDC_ISSUER: *issuer
+      SYNQORIA_SPECIALTY_OIDC_AUDIENCE: synqoria-synthetic-specialty
+      SYNQORIA_M17_ENABLED: ${SYNQORIA_M17_ENABLED:-}
+      SYNQORIA_M17_AUTHORIZATION_REF: ${SYNQORIA_M17_AUTHORIZATION_REF:-}
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: specialty-core } }
+
+  # Workers behind the "workers" profile. The authority services only print their read-only source grants, applied by db-init after migrations.
+  audit-relay-authority:
+    profiles: [workers]
+    image: synqoria-synthetic/audit-relay
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["sh", "/init/gen-authority.sh", "audit-relay"]
+    volumes: ["authority:/authority", "./init:/init:ro"]
+
+  analytics-feed-authority:
+    profiles: [workers]
+    image: synqoria-synthetic/analytics-feed
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["sh", "/init/gen-authority.sh", "analytics-feed"]
+    volumes: ["authority:/authority", "./init:/init:ro"]
+
+  # Moves durable audit evidence to M34. Deliveries sit at AWAITING_ATTESTATION until an independent attestation exists; none is invented here.
+  audit-relay:
+    <<: *spring
+    profiles: [workers]
+    build: { context: ../../services/audit-relay }
+    image: synqoria-synthetic/audit-relay
+    environment:
+      SYNQORIA_AUDIT_RELAY_CONFIG: /run/synqoria/relay.json
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: audit-relay } }
+
+  # Counts operational outbox events for M28. Sources stay unverified until M28 maker-checker registers and approves them; no contract or source is invented here.
+  analytics-feed:
+    <<: *spring
+    profiles: [workers]
+    build: { context: ../../services/analytics-feed }
+    image: synqoria-synthetic/analytics-feed
+    environment:
+      SYNQORIA_ANALYTICS_FEED_CONFIG: /run/synqoria/feed.json
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: analytics-feed } }
+      - { type: volume, source: feed-token, target: /feed-token, read_only: true }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      oidc-issuer: { condition: service_healthy }
+      feed-token: { condition: service_healthy }
+
+  feed-token:
+    profiles: [workers]
+    image: synqoria-synthetic/web
+    user: "0:0"
+    networks: [backend]
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/synqoria/ca.pem
+    entrypoint: ["node", "/e2e/mint-feed-token.mjs"]
+    # Healthy once the first token exists, so analytics-feed never starts without one.
+    healthcheck:
+      test: ["CMD", "sh", "-c", "test -n \"$$(ls /feed-token)\""]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    volumes:
+      - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: feed-token } }
+      - feed-token:/feed-token
+      - ./e2e:/e2e:ro
+    depends_on:
+      oidc-issuer: { condition: service_healthy }
+
   web:
     build: { context: ../.., dockerfile: apps/web/Dockerfile }
     image: synqoria-synthetic/web
@@ -360,11 +441,13 @@ services:
     environment:
       # Identity bootstrap stays off: staff login therefore fails closed (503) in this stack.
       SYNQORIA_CLINICAL_API_ORIGIN: http://clinical-core:8480
+      SYNQORIA_INSURANCE_API_ORIGIN: http://insurance-core:8120
+      SYNQORIA_SPECIALTY_API_ORIGIN: http://specialty-core:8117
       SYNQORIA_ANALYTICS_API_ORIGIN: http://analytics-core:8098
       SYNQORIA_AUDIT_API_ORIGIN: http://audit-core:8097
       SYNQORIA_FLEET_API_ORIGIN: http://cell-lifecycle-core:8100
       SYNQORIA_CONTENT_API_ORIGIN: http://clinical-content-core:8096
-      SYNQORIA_HR_API_ORIGIN: http://hr-payroll-core:8097
+      SYNQORIA_HR_API_ORIGIN: http://hr-payroll-core:8103
       SYNQORIA_INTEGRATION_MANAGEMENT_API_ORIGIN: http://integration-management-core:8135
       SYNQORIA_NUTRITION_API_ORIGIN: http://nutrition-core:8095
       SYNQORIA_OFFLINE_API_ORIGIN: http://offline-sync-core:8099
@@ -377,6 +460,7 @@ services:
       SYNQORIA_IDENTITY_ADMIN_DATABASE_URL: ${SYNQORIA_IDENTITY_ADMIN_DATABASE_URL:-}
       SYNQORIA_IDENTITY_ADMIN_DATABASE_CA: ${SYNQORIA_IDENTITY_ADMIN_DATABASE_CA:-}
       SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8096
+      SYNQORIA_PHARMACY_API_ORIGIN: http://pharmacy-core:8104
       SYNQORIA_PHARMACY_OIDC_AUDIENCE: synqoria-synthetic-pharmacy
       SYNQORIA_PORTAL_API_ORIGIN: http://portal-core:8118
       SYNQORIA_PRIVACY_API_ORIGIN: http://privacy-core:8132
@@ -393,3 +477,5 @@ networks:
 
 volumes:
   secrets: {}
+  authority: {}
+  feed-token: {}

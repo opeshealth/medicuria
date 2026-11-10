@@ -19,7 +19,7 @@
     {
       "id": "M32-LIFECYCLE",
       "type": "invariant",
-      "description": "proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope",
+      "description": "proposed â†’ verified â†’ active â†’ expired/revoked/superseded; purpose, subject and recipient scope",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -135,7 +135,7 @@
     {
       "id": "M32-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -171,12 +171,12 @@
     {
       "id": "M32-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope",
+      "description": "proposed â†’ verified â†’ active â†’ expired/revoked/superseded; purpose, subject and recipient scope",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 349,
-      "sourceVerbatim": "| M32 | Consent, privacy and disclosure governance | Privacy / core policy module | A | proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope |",
+      "sourceVerbatim": "| M32 | Consent, privacy and disclosure governance | Privacy / core policy module | A | proposed â†’ verified â†’ active â†’ expired/revoked/superseded; purpose, subject and recipient scope |",
       "specificationId": "M32-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -337,12 +337,12 @@
     {
       "id": "M32-FLOW-W13",
       "type": "cross_module_journey",
-      "description": "Privacy disclosure | normal: M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
+      "description": "Privacy disclosure | normal: M32-S01/S02/S03 â†’ M32-S04 â†’ M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1117,
-      "sourceVerbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |",
+      "sourceVerbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 â†’ M32-S04 â†’ M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |",
       "specificationId": "M32-FLOW-W13",
       "sourceDerived": true
     },
@@ -523,8 +523,8 @@
       "note": "2026-11-09 consolidation: PR #373 enforcement is inert unless SYNQORIA_M32_ENFORCEMENT_ENABLED=true (PrivacyGate.forDeployment), pending a clinical and legal decision on care reads; existing behaviour is unchanged while off, and it fails closed once on. Merged by owner override of Issue #71; independent review remains required before enablement. Statuses remain unverified."
     },
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-    "2026-11-09 wiring: V004 adds EXPIRED and SUPERSEDED directive states, S02 evidence, interpreter and withdrawal references, and re-evaluation: revocation or expiry moves AUTHORIZED disclosures to REVIEW_REQUIRED in the same transaction. POST directives/expire-due uses the existing m32:directive_revoke permission. A superseded directive leaves its disclosures in place because the same consent continues. Real PostgreSQL 18.6, restricted role. Statuses remain unverified.",
-      "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-      "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed."
+    "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed.",
+    "2026-11-10 (engineering evidence only, no requirement claimed verified): both M32 sign-in prompts (PrivacyWorkbench and GovernancePanels) linked to /api/operations/auth/login, a route that does not exist (404); one was labelled with the logout text. They now link to /api/operations/auth/start, the route the app shell uses, labelled with the localized sign-in text. Source-contract test in tests/m32_privacy_frontend.test.mjs (fails without the fix, passes with it). Not browser-verified: the sign-in round trip back to the M32 screen has not been exercised in a browser; the shared sign-in route takes no return path.",
+    "2026-11-09 wiring: V004 adds EXPIRED and SUPERSEDED directive states, S02 evidence, interpreter and withdrawal references, and re-evaluation: revocation or expiry moves AUTHORIZED disclosures to REVIEW_REQUIRED in the same transaction. POST directives/expire-due uses the existing m32:directive_revoke permission. A superseded directive leaves its disclosures in place because the same consent continues. Real PostgreSQL 18.6, restricted role. Statuses remain unverified."
   ]
 }

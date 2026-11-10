@@ -13,6 +13,11 @@ $PSQL -v approver="$APPROVER" -v actor="$ACTOR" -v perms="m27:read,m27:review" -
 $PSQL -v decedent="$DECEDENT" -v issuer="$ISSUER_ACTOR" -v death=DEATH-SYN-1 -v intake=INCOMING-SYN-1 \
   -v authorization=INTAKE-AUTH-SYN-1 -v seal=SEAL-SYN-1 -f "$S/m27_synthetic_incoming_proofs.sql"
 $PSQL -v approver="$APPROVER" -v actor="$STORES" -v perms="m21:read,m21:create,m21:submit" -f "$S/m27_synthetic_roster.sql"
+# Workforce grants for every operations-audience persona in init/personas.catalog, one row per actor.
+while read -r actor perms; do
+  [ -n "$actor" ] || continue
+  $PSQL -v approver="$APPROVER" -v actor="$actor" -v perms="$perms" -f "$S/m27_synthetic_roster.sql"
+done < /run/synqoria/ops_roster.txt
 # Login-page demo personas that act on operations-core: the same perms as their issuer entitlements, nothing more.
 for row in "$BILLING:m19:read,m19:invoice,m19:capture" "$STOREKEEPER:m22:read,m22:receive,m22:issue,m22:transfer,m22:count" "$FACILITIES:m23:read,m23:maintenance" \
   "$DRIVER:m25:read,m25:track,m25:respond,m25:arrive,m25:complete" "$MORTUARY:m27:read,m27:identify,m27:store,m27:transfer"; do

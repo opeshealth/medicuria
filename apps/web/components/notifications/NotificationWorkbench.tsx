@@ -22,7 +22,7 @@ const FAILURE_STATES=["FAILED","RETRYING","ESCALATED","DEAD_LETTERED"] as const;
 const SCHEDULE_MAX_DAYS=30;
 const CHANNELS=["internal","email","sms","push"] as const;
 const dict={
- en:{language:"Language",refresh:"Refresh",state:"State",all:"All states",channel:"Channel",template:"Template",attempts:"Attempts",created:"Created",select:"Select",
+ en:{language:"Language",refresh:"Refresh",loading:"Loading",state:"State",all:"All states",channel:"Channel",template:"Template",attempts:"Attempts",created:"Created",select:"Select",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these records.",unavailable:"Notification service unavailable.",empty:"No notifications in this view.",
   more:"Load more",ok:"The server accepted the action.",refused:"Action refused: ",noSelection:"Select a notification first.",invalid:"Check the entered values.",
   warning:"SENT means a provider accepted the message; DELIVERED needs a verified provider receipt; ACKNOWLEDGED needs a person. None of these is clinical review.",
@@ -33,7 +33,7 @@ const dict={
   sweepEsc:"Escalate overdue acknowledgements",sweepUnc:"Retry unconfirmed sends",dispatch:"Dispatch due notifications",escalated:"Escalated",retried:"Retried",dead:"Dead-lettered: needs a person",
   redrive:"Re-queue this dead-lettered notification",reason:"Reason for re-queue (8-200 characters, no patient data)",settingsTitle:"Hospital delivery channels and timing",chInternal:"Internal channel enabled",chEmail:"E-mail channel enabled",chSms:"SMS channel enabled",chPush:"Push channel enabled",ackWin:"Acknowledgement window (minutes)",rcptWin:"Receipt wait (minutes)",saveSettings:"Save settings",revision:"Settings revision",settingsNote:"External channels stay off until a hospital enables them here AND a provider is configured.",
   retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and dead-lettered",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time, within 30 days)",schedule:"Schedule this queued notification",scheduleInvalid:"Choose a time in the future and within 30 days.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Re-queue this dead-lettered notification? It will be checked again for consent, channel and template before any send.",confirmDispatch:"Dispatch all due notifications now?",confirmSweep:"Run this sweep now?",notCertified:"Not clinically certified; no live provider is connected unless configured."},
- fr:{language:"Langue",refresh:"Actualiser",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
+ fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de notifications indisponible.",empty:"Aucune notification dans cette vue.",
   more:"Charger la suite",ok:"Action acceptée par le serveur.",refused:"Action refusée : ",noSelection:"Sélectionnez d'abord une notification.",invalid:"Vérifiez les valeurs saisies.",
   warning:"ENVOYÉ signifie qu'un fournisseur a accepté le message ; LIVRÉ exige un accusé vérifié du fournisseur ; ACQUITTÉ exige une personne. Aucun n'équivaut à une revue clinique.",
@@ -153,7 +153,7 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label="Notification workstations">{screens.map(s=><Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {state==="loading"&&<p role="status">Loading / Chargement</p>}
+  {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<div role="alert"><RefusalState code={notice}/></div>}

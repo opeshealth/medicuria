@@ -1,0 +1,165 @@
+"use client";
+import {useCallback,useEffect,useState} from "react";
+import {bff} from "../../lib/clinical-bff";
+
+/** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
+ * refusal is shown as what it is: search that is not configured or not permitted is reported, never hidden behind an empty list. The server stays authoritative. */
+export type PickerLocale="en"|"fr";
+type PatientRow={patientId:string;identityStatus:string;revision?:number};
+type Page={items:PatientRow[];nextCursor?:string};
+type Detail={legalName:string|null;dateOfBirth:string|null};
+type Search={items:PatientRow[]};
+export type EncounterRow={patientId:string;encounterId:string;stage:string;revision:number;startedAt:string|null;updatedAt:string};
+export type WardRow={wardId:string;ward:string;name:string;free?:number};
+export type TriageRow={patientId:string;caseId:string;stage:string;revision:number;station:string|null;assignee:string|null;arrivedAt:string;paused:boolean;safetyHold:boolean;manualEscalation:boolean};
+const text={
+ en:{patient:"Patient",encounter:"Encounter",ward:"Ward",triageCase:"Triage case",none:"Select",name:"Legal name",dob:"Date of birth (optional)",search:"Search by name",list:"Facility patients (identifiers, no names)",
+  noSearch:"Name search is not configured for this facility. Choose from the facility list.",cannotSearch:"Your role cannot search patients by name. Choose from the facility list.",noResults:"No patient matched. Absence of a match is not proof that the patient is absent.",
+  searchFail:"Name search is unavailable.",listSignin:"Hospital sign-in required.",listDenied:"Your role cannot list patients.",listFail:"Patient list unavailable.",listEmpty:"No patients in your facility list.",selected:"Selected",
+  encPick:"Select a patient first.",encEmpty:"No encounter is visible for this patient in your care scope.",encDenied:"Your role cannot list encounters, or the patient is outside your care scope.",encFail:"Encounter list unavailable.",started:"started",notStarted:"not started",
+  wardDenied:"Your role cannot list wards.",wardFail:"Ward list unavailable.",wardEmpty:"No wards in your facility.",free:"free",
+  caseEmpty:"No triage cases are visible in your care scope.",caseDenied:"Your role cannot view the triage queue.",caseFail:"Triage queue unavailable.",caseTrunc:"The list was truncated by the service; not every case is shown.",arrived:"arrived"},
+ fr:{patient:"Patient",encounter:"Consultation",ward:"Service",triageCase:"Dossier de triage",none:"Choisir",name:"Nom légal",dob:"Date de naissance (facultatif)",search:"Rechercher par nom",list:"Patients de l'établissement (identifiants, sans noms)",
+  noSearch:"La recherche par nom n'est pas configurée pour cet établissement. Choisissez dans la liste.",cannotSearch:"Votre rôle ne permet pas de rechercher un patient par nom. Choisissez dans la liste.",noResults:"Aucun patient trouvé. L'absence de résultat ne prouve pas que le patient est absent.",
+  searchFail:"Recherche par nom indisponible.",listSignin:"Connexion hospitalière requise.",listDenied:"Votre rôle ne permet pas de lister les patients.",listFail:"Liste des patients indisponible.",listEmpty:"Aucun patient dans la liste de votre établissement.",selected:"Sélection",
+  encPick:"Choisissez d'abord un patient.",encEmpty:"Aucune consultation visible pour ce patient dans votre périmètre de soins.",encDenied:"Votre rôle ne permet pas de lister les consultations, ou le patient est hors de votre périmètre.",encFail:"Liste des consultations indisponible.",started:"début",notStarted:"non démarrée",
+  wardDenied:"Votre rôle ne permet pas de lister les services.",wardFail:"Liste des services indisponible.",wardEmpty:"Aucun service dans votre établissement.",free:"libres",
+  caseEmpty:"Aucun dossier de triage visible dans votre périmètre de soins.",caseDenied:"Votre rôle ne permet pas de voir la file de triage.",caseFail:"File de triage indisponible.",caseTrunc:"La liste a été tronquée par le service ; tous les dossiers ne sont pas affichés.",arrived:"arrivée"}
+} as const;
+const box={display:"grid",gap:"0.3rem"} as const;
+const when=(v:string|null|undefined,lang:PickerLocale)=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString(lang==="fr"?"fr-FR":"en-GB"):"—";};
+
+/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
+export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
+ const t=text[lang];
+ const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
+ const [listNote,setListNote]=useState("");
+ const [name,setName]=useState(""),[dob,setDob]=useState(""),[busy,setBusy]=useState(false);
+ const [detail,setDetail]=useState<Detail|null>(null);
+ useEffect(()=>{let live=true;void (async()=>{
+  const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
+  if(!live)return;
+  if(r.ok){setRows(r.data.items);setListNote(r.data.items.length?"":t.listEmpty);}
+  else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
+ })();return()=>{live=false;};},[t]);
+ useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail(r.data);})();return()=>{live=false;};},[value]);
+ const search=async()=>{
+  if(!name.trim()||busy)return;
+  setBusy(true);setNote("");
+  try{
+   const r=await bff<Search>("registry","POST","search",{body:{legalName:name.trim(),...(dob?{dateOfBirth:dob}:{})}});
+   if(r.ok){setRows(r.data.items);setNote(r.data.items.length?"":t.noResults);}
+   else setNote(r.error==="search_not_configured"?t.noSearch:r.status===403||r.status===404?t.cannotSearch:r.status===401?t.listSignin:t.searchFail);
+  }finally{setBusy(false);}
+ };
+ const options=rows.filter(r=>includeMerged||r.identityStatus!=="MERGED");
+ const known=!value||options.some(r=>r.patientId===value);
+ return <div style={box} data-patient-picker={id}>
+  <span>{label??t.patient}</span>
+  <div style={{display:"flex",gap:"0.4rem",flexWrap:"wrap",alignItems:"end"}}>
+   <label htmlFor={id+"-name"} style={box}>{t.name}<input id={id+"-name"} value={name} maxLength={200} autoComplete="off" onChange={e=>setName(e.target.value)}/></label>
+   <label htmlFor={id+"-dob"} style={box}>{t.dob}<input id={id+"-dob"} type="date" value={dob} onChange={e=>setDob(e.target.value)}/></label>
+   <button type="button" disabled={busy||!name.trim()} onClick={()=>void search()}>{t.search}</button>
+  </div>
+  {note&&<p role="status" aria-live="polite">{note}</p>}
+  <label htmlFor={id} style={box}>{t.list}
+   <select id={id} value={value} aria-describedby={describedBy} onChange={e=>onChange(e.target.value)}>
+    <option value="">{t.none}</option>
+    {!known&&<option value={value}>{value.slice(0,8)}</option>}
+    {options.map(r=><option key={r.patientId} value={r.patientId}>{r.patientId.slice(0,8)} · {r.identityStatus}</option>)}
+   </select></label>
+  {listNote&&<p role="status">{listNote}</p>}
+  {value&&detail&&<p>{t.selected}: <strong>{detail.legalName??"—"}</strong>{detail.dateOfBirth?" · "+detail.dateOfBirth:""}</p>}
+ </div>;
+}
+
+/** Picks one encounter of the chosen patient from the worklist index. */
+export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[])=>void}){
+ const t=text[lang];
+ const [rows,setRows]=useState<EncounterRow[]>([]),[note,setNote]=useState("");
+ const load=useCallback(async()=>{
+  if(!patient){setRows([]);setNote(t.encPick);return;}
+  const r=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
+  if(r.ok){setRows(r.data.items);setNote(r.data.items.length?"":t.encEmpty);onLoaded?.(r.data.items);}
+  else{setRows([]);setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail);}
+ },[patient,t,onLoaded]);
+ useEffect(()=>{void load();},[load]);
+ const known=!value||rows.some(r=>r.encounterId===value);
+ return <div style={box} data-encounter-picker={id}>
+  <label htmlFor={id} style={box}>{label??t.encounter}
+   <select id={id} value={value} disabled={!patient} onChange={e=>onChange(e.target.value)}>
+    <option value="">{t.none}</option>
+    {!known&&<option value={value}>{value.slice(0,8)}</option>}
+    {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{r.stage} · {r.startedAt?t.started+" "+when(r.startedAt,lang):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
+   </select></label>
+  {note&&<p role="status">{note}</p>}
+ </div>;
+}
+
+/** Picks one ward from the facility occupancy list. */
+export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(wardId:string)=>void;lang?:PickerLocale;label?:string}){
+ const t=text[lang];
+ const [rows,setRows]=useState<WardRow[]>([]),[note,setNote]=useState("");
+ useEffect(()=>{let live=true;void (async()=>{
+  const r=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
+  if(!live)return;
+  if(r.ok){setRows(r.data.wards);setNote(r.data.wards.length?"":t.wardEmpty);}
+  else setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.wardDenied:t.wardFail);
+ })();return()=>{live=false;};},[t]);
+ return <div style={box}><label htmlFor={id} style={box}>{label??t.ward}
+  <select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">{t.none}</option>
+   {rows.map(w=><option key={w.wardId} value={w.wardId}>{w.ward}{w.name&&w.name!==w.ward?" · "+w.name:""}{typeof w.free==="number"?" · "+w.free+" "+t.free:""}</option>)}</select></label>
+  {note&&<p role="status">{note}</p>}</div>;
+}
+
+/** Picks one triage case from the facility queue. Delivers the row so the patient and case travel together. */
+export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;value:string;onChange:(row:TriageRow|null)=>void;lang?:PickerLocale;label?:string}){
+ const t=text[lang];
+ const [rows,setRows]=useState<TriageRow[]>([]),[note,setNote]=useState(""),[truncated,setTruncated]=useState(false);
+ useEffect(()=>{let live=true;void (async()=>{
+  try{
+   const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+   if(!live)return;
+   if(r.status!==200){setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.caseDenied:t.caseFail);return;}
+   const v=await r.json() as {items?:TriageRow[];truncated?:boolean};
+   if(!live)return;
+   if(!Array.isArray(v.items)){setNote(t.caseFail);return;}
+   setRows(v.items);setTruncated(v.truncated===true);setNote(v.items.length?"":t.caseEmpty);
+  }catch{if(live)setNote(t.caseFail);}
+ })();return()=>{live=false;};},[t]);
+ return <div style={box} data-triage-case-picker={id}><label htmlFor={id} style={box}>{label??t.triageCase}
+  <select id={id} value={value} onChange={e=>onChange(rows.find(r=>r.caseId===e.target.value)??null)}><option value="">{t.none}</option>
+   {rows.map(r=><option key={r.caseId} value={r.caseId}>{r.stage} · {t.arrived} {when(r.arrivedAt,lang)} · {r.patientId.slice(0,8)} · {r.caseId.slice(0,8)}</option>)}</select></label>
+  {truncated&&<p role="note">{t.caseTrunc}</p>}
+  {note&&<p role="status">{note}</p>}</div>;
+}
+
+type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null};
+/** Free, in-service beds of the chosen ward (bed board route). */
+export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:string;value:string;onChange:(bedId:string)=>void;lang?:PickerLocale}){
+ const [rows,setRows]=useState<BedRow[]>([]),[note,setNote]=useState("");
+ const copy=lang==="fr"?{label:"Lit",none:"Choisir",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",pick:"Select a ward first.",empty:"No free bed in this ward.",fail:"Bed list unavailable."};
+ useEffect(()=>{let live=true;
+  if(!ward){setRows([]);setNote(copy.pick);return;}
+  void (async()=>{const r=await bff<{beds:BedRow[]}>("beds","GET","board/"+ward);if(!live)return;
+   if(r.ok){const free=r.data.beds.filter(b=>!b.assignmentId&&b.status!=="OUT_OF_SERVICE");setRows(free);setNote(free.length?"":copy.empty);}else setNote(copy.fail);})();
+  return()=>{live=false;};
+ },[ward,copy.pick,copy.empty,copy.fail]);
+ return <div style={box}><label htmlFor={id} style={box}>{copy.label}<select id={id} value={value} disabled={!ward} onChange={e=>onChange(e.target.value)}><option value="">{copy.none}</option>{rows.map(b=><option key={b.bedId} value={b.bedId}>{b.bed}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+}
+
+type NoteRow={id:string;status:string;title:string;confidential:boolean};
+/** Notes of the chosen encounter from the note index route. */
+export function NotePicker({id,patient,encounter,value,onChange,lang="en",label}:{id:string;patient:string;encounter:string;value:string;onChange:(noteId:string)=>void;lang?:PickerLocale;label?:string}){
+ const [rows,setRows]=useState<NoteRow[]>([]),[note,setNote]=useState("");
+ const copy=lang==="fr"?{label:"Note",none:"Choisir",pick:"Choisissez d'abord la consultation.",empty:"Aucune note pour cette consultation.",fail:"Index des notes indisponible, ou accès refusé."}:{label:"Note",none:"Select",pick:"Select an encounter first.",empty:"No notes for this encounter.",fail:"Note index unavailable, or access refused."};
+ useEffect(()=>{let live=true;
+  if(!patient||!encounter){setRows([]);setNote(copy.pick);return;}
+  void (async()=>{try{const r=await fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});if(!live)return;
+   if(r.status!==200){setRows([]);setNote(copy.fail);return;}
+   const j=await r.json() as {data?:{notes?:NoteRow[]}};if(!live)return;
+   const n=Array.isArray(j.data?.notes)?j.data!.notes!:[];setRows(n);setNote(n.length?"":copy.empty);}catch{if(live)setNote(copy.fail);}})();
+  return()=>{live=false;};
+ },[patient,encounter,copy.pick,copy.empty,copy.fail]);
+ return <div style={box}><label htmlFor={id} style={box}>{label??copy.label}<select id={id} value={value} disabled={!encounter} onChange={e=>onChange(e.target.value)}><option value="">{copy.none}</option>{value&&!rows.some(r=>r.id===value)&&<option value={value}>{value.slice(0,8)}</option>}{rows.map(r=><option key={r.id} value={r.id}>{r.title} · {r.status}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+}
