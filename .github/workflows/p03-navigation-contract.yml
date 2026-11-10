@@ -1,0 +1,43 @@
+name: P03 Unified 261-Screen Navigation
+on:
+  pull_request:
+    paths:
+      - 'apps/web/components/app-shell/**'
+      - 'apps/web/components/m18/PatientPortal*'
+      - 'apps/web/components/m19/BillingWorkbench.tsx'
+      - 'apps/web/app/portal/patient/page.tsx'
+      - 'apps/web/lib/app-shell/**'
+      - 'tools/generate_app_shell_catalog.py'
+      - 'tests/navigation_contract_p03.test.mjs'
+      - 'tests/app_shell_web.test.mjs'
+      - '.github/workflows/p03-navigation-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Navigation and existing shell security tests
+        run: node --test tests/navigation_contract_p03.test.mjs tests/app_shell_web.test.mjs
+      - name: Check generated catalog is deterministic
+        run: |
+          cp apps/web/lib/app-shell/catalog.json /tmp/navigation-catalog-before.json
+          python3 tools/generate_app_shell_catalog.py
+          cmp /tmp/navigation-catalog-before.json apps/web/lib/app-shell/catalog.json
+      - name: Install pinned Node workspace
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build shared UX library
+        run: npm run build --workspace packages/ux-core
+      - name: Strict TS check
+        run: npm exec --workspace apps/web -- tsc --noEmit
+      - name: Build Next application
+        run: npm run build --workspace apps/web
+      - name: Evidence limitation
+        if: always()
+        run: echo 'Passing source/build gates does not prove authenticated full-browser navigation or clinical certification'

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
 import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -32,6 +32,7 @@ export function AppShell({shell,state,children}:{shell:"workforce"|"platform";st
  const [lang,setLang]=useState<Lang>("en");
  const [open,setOpen]=useState(false);
  const [currentHref,setCurrentHref]=useState(pathname);
+ const [headerHeight,setHeaderHeight]=useState(61);
  const [signOutError,setSignOutError]=useState(false);
 const router=useRouter();
  const refreshed=useRef(false);
@@ -42,6 +43,17 @@ const router=useRouter();
   refreshed.current=true;
   router.refresh();
  },[state.signedIn,router]);
+ const headerRef=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  const header=headerRef.current;
+  if(!header)return;
+  const update=()=>setHeaderHeight(Math.ceil(header.getBoundingClientRect().height));
+  update();
+  const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
+  observer?.observe(header);
+  window.addEventListener("resize",update);
+  return()=>{observer?.disconnect();window.removeEventListener("resize",update);};
+ },[]);
  const menuButton=useRef<HTMLButtonElement>(null);
  const firstLink=useRef<HTMLAnchorElement>(null);
  const t=T[lang];
@@ -93,9 +105,9 @@ const router=useRouter();
   }catch{/* reported below */}
   setSignOutError(true);
  };
- return <div className={styles.shell} lang={lang}>
+ return <div className={styles.shell} lang={lang} style={{"--nav-top":headerHeight+"px"} as CSSProperties}>
   <a className={styles.skip} href="#app-content">{t.skip}</a>
-  <header className={styles.top}>
+  <header ref={headerRef} className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
    <Link className={styles.brand} href={home}>SYNQORIA</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>

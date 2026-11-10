@@ -12,7 +12,7 @@ const modules=catalog.groups.flatMap(g=>g.modules);
 const screens=[...catalog.shared.screens,...modules.flatMap(m=>m.screens)];
 
 function routeExists(route){
- const path=route.split("#")[0].replace(/^\//,"");
+ const path=route.split(/[?#]/)[0].replace(/^\//,"");
  const parts=path.split("/");
  const direct="apps/web/app/"+path+"/page.tsx";
  if(existsSync(direct))return true;
