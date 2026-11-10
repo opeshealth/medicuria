@@ -109,6 +109,27 @@ async function deepLinkHistory(page, lang) {
   await page.goForward(); await assertActive(page, "M05-S04", lang);
   return "deep link + refresh on 5/5; Back/Forward S02<->S04";
 }
+async function csrfPost(page, url, body) {
+  return page.evaluate(async ([u, b]) => {
+    const csrf = (document.cookie.split("; ").find(c => c.startsWith("__Host-synq_ops_csrf=")) || "").split("=")[1] || "";
+    const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json", "x-synq-ops-csrf": csrf, "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify(b) });
+    return { status: r.status, text: await r.text() };
+  }, [url, body]);
+}
+// The synthetic patient's disclosure directive, through the real M32 create/verify/activate API with three separate synthetic actors (as tests/e2e_synthetic_browser.cjs
+// does). Only the authority evidence row is seeded by the stack; without an active directive every encounter read is refused, which is the correct consent behaviour.
+async function directive(page) {
+  if (sql("privacy_synthetic_test", "SELECT count(*) FROM synqoria_privacy.directives WHERE status='ACTIVE'") !== "0") return "already active";
+  const [subjectRef, evidenceId] = sql("privacy_synthetic_test", "SELECT subject_ref||'|'||proof_id FROM synqoria_privacy.authority_evidence LIMIT 1").split("|");
+  const answer = (name, r, want) => { if (r.status !== want) throw new Blocked(`directive ${name} answered ${r.status}`); return JSON.parse(r.text); };
+  await signIn(page, "directivemaker");
+  const d = answer("create", await csrfPost(page, "/api/privacy/proxy/directives", { subjectRef, purpose: "SYNTHETIC_E2E_CARE", recipient: "SYNTHETIC_CARE_TEAM", operation: "READ", effectiveAt: new Date(Date.now() - 60000).toISOString(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() }), 201);
+  await signIn(page, "directivechecker");
+  const v = answer("verify", await csrfPost(page, `/api/privacy/proxy/directives/${d.id}/verify`, { expectedVersion: d.version, evidenceId }), 200);
+  await signIn(page, "directiveactivator");
+  answer("activate", await csrfPost(page, `/api/privacy/proxy/directives/${d.id}/activate`, { expectedVersion: v.version }), 200);
+  return "activated";
+}
 // Encounter from the M04 screens (worklist provisioning, check-in, activation): the linked journey into M05.
 async function encounterFromM04(page, lang) {
   const patient = sql("privacy_synthetic_test", "SELECT subject_ref FROM synqoria_privacy.authority_evidence LIMIT 1");
@@ -238,7 +259,7 @@ async function keyboardMobile(browser, lang) {
       if (over > 1) throw new Error(`${s.id} scrolls horizontally by ${over}px at 375px`);
     }
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator("#app-sidebar").waitFor();
+    await page.locator("#app-sidebar").waitFor({ state: "attached" });
     await page.keyboard.press("Tab");
     if (!(await page.evaluate(() => document.activeElement?.getAttribute("href") === "#app-content"))) throw new Error("first Tab is not the skip link");
     const menu = page.locator('button[aria-controls="app-sidebar"]');
@@ -258,6 +279,8 @@ async function keyboardMobile(browser, lang) {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ headless: true, executablePath: CHROME,
     args: [`--host-resolver-rules=MAP web-synthetic.test 127.0.0.1:${WEB_PORT}, MAP oidc-synthetic.test 127.0.0.1:${OIDC_PORT}`, "--no-sandbox"] });
+  { const c = await browser.newContext({ ignoreHTTPSErrors: true }); const p = await c.newPage();
+    await step("seed", "M32-directive", p, () => directive(p)); await c.close(); }
   for (const lang of LANGS) {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === "fr" ? "fr-CA" : "en-CA" });
     await ctx.tracing.start({ screenshots: true, snapshots: true });
