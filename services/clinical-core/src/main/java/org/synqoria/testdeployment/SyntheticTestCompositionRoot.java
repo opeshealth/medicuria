@@ -123,11 +123,12 @@ public final class SyntheticTestCompositionRoot {
   // M03 queue, intake, assessment and handover: the production triage handlers, dispatched as ProductionRouter dispatches them.
   var acuity=new org.synqoria.triage.TriageAcuityPolicyJdbc(a->()->scoped.forActor(a).open());
   var reader=new org.synqoria.triage.TriageAuthenticatedReadGateway(triagePort);
-  var triageCommands=new org.synqoria.triage.TriageCommandHttpHandler(bearer,evidence,new org.synqoria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
-  var triageIntake=new org.synqoria.triage.TriageIntakeHttpHandler(bearer,evidence,coordinator,clock);
-  var triageRead=new org.synqoria.triage.TriageReadHttpHandler(bearer,evidence,reader,clock);
-  var triageWorklist=new org.synqoria.triage.TriageWorklistHttpHandler(bearer,evidence,reader,clock);
-  var triageAnnotations=new org.synqoria.triage.TriageQueueAnnotationHttpHandler(bearer,evidence,reader,acuity::active,clock);
+  org.synqoria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence::resolve;
+  var triageCommands=new org.synqoria.triage.TriageCommandHttpHandler(bearer,triageEvidence,new org.synqoria.triage.TriageAuthenticatedCommandGateway(coordinator,acuity),clock);
+  var triageIntake=new org.synqoria.triage.TriageIntakeHttpHandler(bearer,triageEvidence,coordinator,clock);
+  var triageRead=new org.synqoria.triage.TriageReadHttpHandler(bearer,triageEvidence,reader,clock);
+  var triageWorklist=new org.synqoria.triage.TriageWorklistHttpHandler(bearer,triageEvidence,reader,clock);
+  var triageAnnotations=new org.synqoria.triage.TriageQueueAnnotationHttpHandler(bearer,triageEvidence,reader,acuity::active,clock);
   var acuityHandler=new org.synqoria.triage.TriageAcuityPolicyHttpHandler(bearer,acuity,clock);
   routes.put("/api/v1/triage",marked(x->{java.net.URI u=x.getRequestURI();String p=u.getRawPath();
    if(org.synqoria.triage.EmergencyIntakeHttpHandler.PATH.equals(p))emergency.handle(x);
