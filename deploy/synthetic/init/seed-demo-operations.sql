@@ -24,7 +24,8 @@ SELECT md5('SYNTHETIC-DEMO:M22:'||(r->>'id'))::uuid,'M22','STOCK_ITEM','QUARANTI
          'stockClass',CASE r->>'record_type' WHEN 'Linen issue' THEN 'LINEN' WHEN 'Cleaning checklist' THEN 'HOUSEKEEPING' ELSE 'GENERAL_SUPPLIES' END,
          'medication','false')
 FROM demo,jsonb_array_elements(d->'scenario_records') r
-WHERE r->>'record_type' IN ('Goods receipt','Stock adjustment','Linen issue','Cleaning checklist');
+-- Goods receipt and stock adjustment records in the demo belong to a medication supply scenario, so they stay out of non-medication stores.
+WHERE r->>'record_type' IN ('Linen issue','Cleaning checklist') AND upper(r->>'display') !~ '(MED|PHARM|DRUG)';
 -- M23: the demo's beds become registered assets awaiting commissioning.
 INSERT INTO demo_items
 SELECT md5('SYNTHETIC-DEMO:M23:'||(b->>'id'))::uuid,'M23','ASSET','REGISTERED',:'assetofficer'::uuid,
