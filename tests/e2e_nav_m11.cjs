@@ -73,6 +73,10 @@ async function assertActive(page, screen, lang) {
   if (text !== screen[lang]) throw new Error(`breadcrumb current item is "${text}", expected "${screen[lang]}"`);
 }
 
+// Playwright's request context ignores Chrome's --host-resolver-rules, so API probes run as same-origin fetch in the page.
+async function apiGet(page, url) {
+  return page.evaluate(async u => { const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "same-origin" }); let body = null; try { body = await r.json(); } catch { body = null; } return { status: r.status, body }; }, url);
+}
 async function screenCases(ctx, screen, lang) {
   const page = await ctx.newPage();
   const errors = [];
@@ -134,8 +138,7 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "worklist>record>save>return", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
       await assertRealScreen(page, screen);
-      const probe = await page.request.get(WEB + "/api/lab/proxy/worklist").catch(() => null);
-      const code = probe ? probe.status() : 0;
+      const code = (await apiGet(page, WEB + "/api/lab/proxy/worklist")).status;
       if (code === 200) throw new NotVerified("laboratory BFF answered 200; the worklist>record>save path is not scripted in this runner yet");
       if (code === 401) throw new Error("laboratory BFF answered 401 for a signed-in laboratory technician");
       throw new Blocked(`M11 is a GATED BUILD (Issue #71): the laboratory BFF answered ${code} until enabled and authorized, so no record can be saved`);
@@ -147,8 +150,8 @@ async function screenCases(ctx, screen, lang) {
       await page.waitForTimeout(800);
       const signed = await page.locator('header a[href="/api/operations/auth/start"]').count();
       if (!signed) throw new Error("after the session cookie is gone the shell still shows a signed-in state");
-      const statusRes = await page.request.get(WEB + "/api/operations/auth/session").catch(() => null);
-      if (statusRes && statusRes.status() === 200 && /"signedIn"\s*:\s*true/.test(await statusRes.text())) throw new Error("session endpoint still reports signed in");
+      const statusRes = await apiGet(page, WEB + "/api/operations/auth/session");
+      if (statusRes.status === 200 && statusRes.body && statusRes.body.signedIn === true) throw new Error("session endpoint still reports signed in");
     });
     if (screen.id === "M11-S05") await check(screen.id, lang, "worklist>entry handoff without identifiers in URL", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
@@ -175,8 +178,8 @@ async function unsignedCase(browser, screen) {
     await page.waitForTimeout(800);
     if (!(await page.locator('header a[href="/api/operations/auth/start"]').count())) throw new Error("unsigned visitor is not offered sign-in");
     if (await page.locator('main[data-real-screen-id] table tbody tr').count()) throw new Error("unsigned visitor sees laboratory rows");
-    const api = await page.request.get(WEB + "/api/lab/proxy/worklist").catch(() => null);
-    if (api && api.status() === 200) throw new Error("laboratory proxy answered 200 to an unsigned request");
+    const api = await apiGet(page, WEB + "/api/lab/proxy/worklist");
+    if (api.status === 200) throw new Error("laboratory proxy answered 200 to an unsigned request");
   });
   await ctx.close();
 }
