@@ -105,4 +105,15 @@ final class SyntheticGatedModulesPgIntegrationTest {
    assertEquals(401,get(s,"/api/v1/clinical/wards/occupancy").statusCode());
   }finally{s.stop(0);}
  }
+ /** M05 diagnoses and the M03 triage reads are mounted on the synthetic root (no longer 404) and still refuse an unsigned caller. */
+ @Test void diagnosisAndTriageRoutesAreMountedAndRequireAuthentication()throws Exception{
+  ready();HttpServer s=start(Map.of());
+  try{
+   String d="/api/v1/clinical/encounters/"+UUID.randomUUID()+"/diagnoses";
+   var r=get(s,d);assertEquals(401,r.statusCode(),d+" "+r.body());
+   String t="/api/v1/triage/patients/"+UUID.randomUUID()+"/cases/"+UUID.randomUUID();
+   var q=get(s,t);assertNotEquals(404,q.statusCode(),t+" "+q.body());assertTrue(q.statusCode()<500,t+" "+q.body());assertNotEquals(200,q.statusCode(),t);
+   assertEquals(404,get(s,"/api/v1/triage/unknown").statusCode());
+  }finally{s.stop(0);}
+ }
 }
