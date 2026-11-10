@@ -101,7 +101,7 @@ public final class Issuer {
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint. */
   private static String session(Persona p, String client) throws Exception {
     long now = Instant.now().getEpochSecond();
-    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"jti\":" + q(jti())
+    return sign("{\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(client) + ",\"sub\":" + q(p.sub) + ",\"name\":" + q(p.label) + ",\"jti\":" + q(jti())
         + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + (now + 900) + ",\"auth_time\":" + now + ",\"synthetic\":true}");
   }
   private static String jti() { return UUID.randomUUID().toString().replace("-", ""); }
@@ -134,6 +134,14 @@ public final class Issuer {
       var q = form(x.getRequestURI().getRawQuery());
       if (!knownRedirect(q.get("client_id"), q.get("redirect_uri")) || !"code".equals(q.get("response_type"))
           || !"S256".equals(q.get("code_challenge_method")) || q.get("code_challenge") == null) { send(x, 400, "text/plain", "invalid synthetic authorization request"); return; }
+      // login_hint names one persona of this stack, chosen on the web demo panel. It selects who signs in, never what they may do: claims still come from the persona file.
+      String hint = q.get("login_hint");
+      if (hint != null) {
+        Persona hinted = personas.get(hint);
+        if (hinted == null || q.get("state") == null) { send(x, 400, "text/plain", "invalid synthetic login_hint"); return; }
+        issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"));
+        return;
+      }
       StringBuilder h = new StringBuilder("<!doctype html><html lang=en><meta charset=utf-8><title>Synthetic sign-in</title><h1>SYNTHETIC TEST SIGN-IN</h1><p>Throw-away stack. No real identities. Choose a synthetic staff member:</p>");
       for (Persona p : personas.values()) {
         h.append("<form method=post action=\"").append(issuer).append("/authorize\"><input type=hidden name=persona value=\"").append(esc(p.key)).append("\">");
@@ -147,11 +155,16 @@ public final class Issuer {
     var f = form(new String(x.getRequestBody().readNBytes(16384), StandardCharsets.UTF_8));
     Persona p = personas.get(f.get("persona"));
     if (p == null || !knownRedirect(f.get("client_id"), f.get("redirect_uri"))) { send(x, 400, "text/plain", "invalid"); return; }
+    issueCode(x, p, f.get("code_challenge"), f.get("redirect_uri"), f.get("state"), f.get("client_id"));
+  }
+
+  /** The single-use, PKCE-bound authorization code, returned to the registered redirect URI. */
+  private static void issueCode(HttpExchange x, Persona p, String challenge, String redirect, String state, String client) throws IOException {
     byte[] raw = new byte[32];
     new java.security.SecureRandom().nextBytes(raw);
     String code = B64.encodeToString(raw);
-    CODES.put(code, new Grant(p, f.get("code_challenge"), f.get("redirect_uri"), f.get("client_id")));
-    x.getResponseHeaders().set("Location", f.get("redirect_uri") + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&state=" + URLEncoder.encode(f.get("state"), StandardCharsets.UTF_8));
+    CODES.put(code, new Grant(p, challenge, redirect, client));
+    x.getResponseHeaders().set("Location", redirect + "?code=" + URLEncoder.encode(code, StandardCharsets.UTF_8) + "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8));
     x.sendResponseHeaders(303, -1);
     x.close();
   }
