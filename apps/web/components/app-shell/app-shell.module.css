@@ -73,3 +73,5 @@
 }
 @media(max-width:480px){.spaces{order:4;flex-basis:100%}.controls{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.skip{transition:none}}
+
+.unavailable{display:block;padding:10px 8px;min-height:44px;color:#C8D7E1;opacity:.8;font-size:14px;overflow-wrap:anywhere}
