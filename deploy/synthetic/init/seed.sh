@@ -39,4 +39,12 @@ PROOF=$(cat /proc/sys/kernel/random/uuid)
 $PV -c "INSERT INTO synqoria_privacy.authority_evidence(proof_id,cell_id,facility_id,subject_ref,purpose,recipient,operation,source_ref,issuer,approved_by,valid_from,valid_until,digest_sha256) VALUES('$PROOF','$CELL','$FACILITY','$PATIENT','SYNTHETIC_E2E_CARE','SYNTHETIC_CARE_TEAM','READ','SYNTHETIC-SEED','SYNTHETIC-E2E','$APPROVER',now()-interval '1 minute',now()+interval '7 days',repeat('a',64))"
 # The synthetic patient's portal account: the demo patient persona signs in as this account.
 psql -d portal_synthetic_test -v ON_ERROR_STOP=1 -q -c "INSERT INTO synqoria_portal.accounts(id,cell_id,facility_id,subject_ref,inviter_id) VALUES('$PORTALACCT','$CELL','$FACILITY','$PATIENT','$APPROVER')"
+# SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432), present only when the e2e lane extracted it to /demo.
+if [ -f /demo/synqoria-demo.json ]; then
+  $CL -v tenant="$TENANT" -v facility="$FACILITY" -v approver="$APPROVER" -v labverifier="$LABVERIFIER" -f /init/seed-demo-clinical.sql
+  $PSQL -v storekeeper="$STORESCLERK" -v assetofficer="$ASSETOFFICER" -f /init/seed-demo-operations.sql
+  echo "seeded SYNTHETIC-DEMO: wards=$($CL -Atc "SELECT count(*) FROM ward_units WHERE ward_name LIKE 'SYNTHETIC-DEMO %'") demo_items=$(psql -d $DB -Atc "SELECT count(*) FROM synqoria_operations.items WHERE fields->>'title' LIKE 'SYNTHETIC-DEMO %'")"
+else
+  echo "demo dataset not mounted: SYNTHETIC-DEMO records skipped"
+fi
 echo "seeded: workforce_grants=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.workforce_grants') authority_evidence=$(psql -d $DB -Atc 'SELECT count(*) FROM synqoria_operations.mortuary_authority_evidence')"

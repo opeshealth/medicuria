@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Boots the synthetic stack with the e2e overlay (TLS edge + web sign-in). Synthetic data and throw-away secrets only.
-# HR and nutrition have governed required values with no default: they start only when the operator exports them for this shell
-# (SYNQORIA_HR_MIN_REST_HOURS, SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS, SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES). Those values must be SYNTHETIC, set only in
-# the local test environment, never committed as defaults. Nothing is approved by running this.
+# HR and nutrition start with the SYNTHETIC-DEMO values in compose.e2e.yaml (not real policy); compose.yaml has no default for them. Nothing is approved by running this.
 #   up-e2e.sh           build, boot, seed; leave running
 #   up-e2e.sh --nobuild reuse already built images
 set -uo pipefail
@@ -13,17 +11,14 @@ CORE=(oidc-issuer clinical-core operations-core scheduling-core privacy-core web
 PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.
 if [ "${SYNQORIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
-  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core portal-core)
+  CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core)
 fi
-if [ -n "${SYNQORIA_HR_MIN_REST_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS:-}" ] && [ -n "${SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES:-}" ]; then
-  CORE+=(hr-payroll-core nutrition-core); PROFILES=(--profile needs-governed-config)
-fi
-# M13 is opt-in, gated and dark by default.
-if [ "${SYNQORIA_M13_ENABLED:-}" = true ]; then CORE+=(pharmacy-core); PROFILES+=(--profile m13-pharmacy); fi
-if [ "${SYNQORIA_M17_ENABLED:-}" = true ]; then CORE+=(specialty-core); PROFILES+=(--profile m17-specialty); fi
-if [ "${SYNQORIA_M20_ENABLED:-}" = true ]; then CORE+=(insurance-core); PROFILES+=(--profile m20-insurance); fi
+# compose.e2e.yaml switches the Issue #71 gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED and carries SYNTHETIC-DEMO HR and nutrition values (not real
+# policy), so the browser lanes always start these services. The default stack (compose.yaml, up.sh) still keeps every one of them dark.
+CORE+=(hr-payroll-core nutrition-core pharmacy-core specialty-core insurance-core portal-core)
+PROFILES=(--profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance)
 TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-420}
-"${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy down -v --remove-orphans >/dev/null 2>&1
+"${DC[@]}" --profile tools --profile needs-governed-config --profile m13-pharmacy --profile m17-specialty --profile m20-insurance down -v --remove-orphans >/dev/null 2>&1
 if [ "${1:-}" != "--nobuild" ]; then
   for s in "${CORE[@]}"; do
     [ "$s" = tls-edge ] && continue
@@ -41,6 +36,14 @@ for s in "${CORE[@]}"; do
   done
   printf '%-22s %s\n' "$s" "$st"
 done
+# SYNTHETIC-DEMO records from the owner's fictional demo baseline (PR #432): extracted on the host, mapped by the seed, encounters through the API.
+DEMO_ZIP="../../demo data/SYNQORIA_Demo_Dataset_v3.zip"
+if [ -f "$DEMO_ZIP" ]; then
+  export SYNQORIA_DEMO_DATA_DIR; SYNQORIA_DEMO_DATA_DIR=$(mktemp -d)
+  python3 -I init/demo_dataset.py "$DEMO_ZIP" "$SYNQORIA_DEMO_DATA_DIR" || ok=0
+  chmod -R a+rX "$SYNQORIA_DEMO_DATA_DIR"
+fi
 "${DC[@]}" --profile tools run --rm --no-deps seed || ok=0
+[ -n "${SYNQORIA_DEMO_DATA_DIR:-}" ] && { "${DC[@]}" --profile tools run --rm --no-deps clinical-seed || ok=0; }
 [ "$ok" = 1 ] && { echo "STACK READY"; exit 0; }
 echo "STACK NOT READY"; exit 1
