@@ -26,7 +26,9 @@ test("all navigation labels are bilingual and all destinations are local paths",
   assert.ok(item.fr.trim(),`missing French label for ${item.id??"shared"}`);
  }
  for(const screen of screens){
-  assert.match(screen.route,/^\/(?!\/)[^?#]*$/,`invalid local route for ${screen.id}`);
+  assert.match(screen.route,/^\/(?!\/)[^#]*$/,`invalid local route for ${screen.id}`);
+  const url=new URL(screen.route,"https://synqoria.invalid");
+  if(url.searchParams.has("screen")) assert.equal(url.searchParams.get("screen"),screen.id,`route screen selector mismatch for ${screen.id}`);
  }
 });
 test("M01 has the six distinct canonical registration and identity routes",()=>{
