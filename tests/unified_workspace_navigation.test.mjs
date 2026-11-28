@@ -95,6 +95,11 @@ test("large task sets remain complete in a labelled right-side selector",()=>{
  const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(tasks);assert.match(tasks,/<details><summary>/);
  for(const screen of module.screens)assert.ok(tasks.includes('href="'+screen.route+'"'),screen.id);
 });
+
+test("the former clinical directory opens the working app without removing registered screen routes",()=>{
+ const index=readFileSync(path.join(root,"apps/web/app/workforce/clinical/page.tsx"),"utf8");assert.match(index,/redirect\("\/workforce"\)/);assert.doesNotMatch(index,/<CanonicalRouteDirectory/);
+ assert.equal(catalog.shared.screens.length+catalog.groups.flatMap(group=>group.modules).flatMap(module=>module.screens).length,261);
+});
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
  assert.match(css,/\.shell\{font-size:20px/);assert.match(css,/\.sidebar a\{[^}]*font-size:20px/);assert.match(css,/\.workArea summary\{[^}]*font-size:20px/);assert.match(css,/\.taskNav a\{[^}]*font-size:20px/);
  assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
