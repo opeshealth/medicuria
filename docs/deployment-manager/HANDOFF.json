@@ -58,5 +58,15 @@
     "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46190014234",
     "message": "The job was not started because an Actions budget is preventing further use.",
     "jobStepsStarted": 0
+  },
+  "finalLinuxRegression": {
+    "codeCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
+    "command": "docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=512m -e SEDM_TEST_ROOT=/workspace -v REPOSITORY:/workspace:ro --entrypoint /workspace/tools/deployment-manager/bin/sedm-linux.test python:3.12.12-slim-bookworm -test.v=true",
+    "testBinarySHA256": "0fd4eba98ab23bdf9b2aba1b559851fa6e8dca26b69bdde9ad3f3802e114e108",
+    "pass": 48,
+    "skip": 2,
+    "fail": 0,
+    "exitCode": 0,
+    "scope": "isolated Linux regression; default suite skips optional site service and opt-in TLS PostgreSQL test, which was executed separately; not hospital acceptance"
   }
 }
