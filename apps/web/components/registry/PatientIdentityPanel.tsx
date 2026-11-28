@@ -1,11 +1,11 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff} from "../../lib/clinical-bff";
 import {filterRows,STATUSES,canRequestCorrection,duplicatePanelMode,duplicateFlag,DUPLICATE_CANDIDATE_ROUTE_CONNECTED,type DuplicateFlag,type Row,type StatusFilter} from "../../lib/registry/patient-filter";
-import {PatientAttributesPanel,PatientSearchForm} from "./PatientAttributes";
+import {PatientAttributesPanel,PatientSearchForm,type AttributeLeaveGuard} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 type Detail=Row&{mergedInto:string|null;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;birthInformation:string;language:string;history:{supersededRevision:number;changeKind:string;reasonCode:string;supersededAt:string}[]};
 type Page={items:Row[];nextCursor?:string};
@@ -26,21 +26,29 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
  const [rows,setRows]=useState<Row[]>([]),[next,setNext]=useState<string|undefined>();
  const [q,setQ]=useState(""),[st,setSt]=useState<StatusFilter>("ALL");
  const [sel,setSel]=useState<Detail|null>(null),[picked,setPicked]=useState("");
+ const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed()),openGeneration=useRef(0);
+ const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
+ useEffect(()=>()=>{openGeneration.current++;},[]);
  const [dupFlag,setDupFlag]=useState<DuplicateFlag>({state:"unknown"});
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const load=useCallback(async(after?:string)=>{
   const r=await bff<Page>("registry","GET","page",{query:after?{limit:25,after}:{limit:25}});
   if(r.ok){setRows(p=>after?[...p,...r.data.items]:r.data.items);setNext(r.data.nextCursor);setState("ready");}
-  else{setRows([]);setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
+  else{setRows([]);if([401,403,404].includes(r.status)){openGeneration.current++;setSel(null);setPicked("");}setState(r.status===401?"signin":r.status===403?"forbidden":"error");}
  },[]);
  useEffect(()=>{void load();},[load]);
  const shown=filterRows(rows,q,st);
- const open=async()=>{
-  if(!picked)return;
-  const r=await bff<Detail>("registry","GET","read/"+picked);
-  setSel(r.ok?r.data:null);setDupFlag({state:"unknown"});
+ const open=async(id=picked)=>{
+  if(!id)return;
+  const epoch=++openGeneration.current;setSel(null);setDupFlag({state:"unknown"});
+  const r=await bff<Detail>("registry","GET","read/"+id);
+  if(epoch!==openGeneration.current)return;
+  if(!r.ok){if([401,403,404].includes(r.status)){setPicked("");setState(r.status===401?"signin":r.status===403?"forbidden":"error");}return;}
+  if(r.data?.patientId!==id){setState("error");return;}
+  setSel(r.data);
   if(r.ok&&screen==="M01-S03"&&DUPLICATE_CANDIDATE_ROUTE_CONNECTED&&r.data.identityStatus!=="MERGED"){
-   const c=await bff<{items:unknown}>("registry","GET","candidates/"+picked);
+   const c=await bff<{items:unknown}>("registry","GET","candidates/"+id);
+   if(epoch!==openGeneration.current)return;
    setDupFlag(c.ok?duplicateFlag(c.data.items):{state:"unavailable"});
   }
  };
@@ -61,13 +69,13 @@ export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
    <thead><tr><th>ID</th><th>{t.status}</th><th>#</th></tr></thead>
    <tbody>{shown.map(p=><tr key={p.patientId}><td><button type="button" aria-pressed={picked===p.patientId} onClick={()=>setPicked(p.patientId)}>{p.patientId.slice(0,8)}</button></td><td>{p.identityStatus}</td><td>{p.revision}</td></tr>)}</tbody></table></div>)}
   {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
-  <div className={styles.actions}><button type="button" disabled={!picked} onClick={()=>void open()}>{t.open}</button></div>
+  <div className={styles.actions}><button type="button" disabled={!picked} onClick={()=>attributeGuard.current(()=>void open())}>{t.open}</button></div>
   {screen==="M01-S03"&&sel&&<div className={styles.details} aria-live="polite"><h3>{t.profile}</h3>
    <dl><div><dt>ID</dt><dd><code>{sel.patientId}</code></dd></div><div><dt>{t.status}</dt><dd>{sel.identityStatus}</dd></div>
     <div><dt>#</dt><dd>{sel.revision}</dd></div>{sel.mergedInto&&<div><dt>{t.merged}</dt><dd><code>{sel.mergedInto}</code></dd></div>}</dl>
    <h4>{t.lineage}</h4>{!sel.history.length?<p className={styles.muted}>{t.none}</p>:<ul>{sel.history.map(h=><li key={h.supersededRevision}>r{h.supersededRevision} · {h.changeKind} · {h.reasonCode}</li>)}</ul>}
    {canRequestCorrection(sel.identityStatus,sel.mergedInto)&&<Link href="/workforce/clinical/M01-S04">{t.fix}</Link>}
-   <PatientAttributesPanel patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/></div>}
+   <PatientAttributesPanel key={sel.patientId} onGuardReady={registerAttributeGuard} patientId={sel.patientId} lang={lang} editable={canRequestCorrection(sel.identityStatus,sel.mergedInto)}/></div>}
   {screen==="M01-S01"&&sel&&<p role="status"><Link href="/workforce/clinical/M01-S03">{sel.patientId.slice(0,8)} · {sel.identityStatus}</Link></p>}
   {screen==="M01-S03"&&<div className={styles.panel}><h3>{t.dup}</h3>{duplicatePanelMode(DUPLICATE_CANDIDATE_ROUTE_CONNECTED)==="not_connected"?<p className={styles.muted} role="note">{t.dupOff}</p>:
    <div aria-live="polite">{dupFlag.state==="unknown"?<p className={styles.muted}>{t.dupUnknown}</p>:dupFlag.state==="unavailable"?<p role="alert">{t.dupUnavailable}</p>:dupFlag.state==="none"?<p className={styles.muted}>{t.dupNone}</p>:

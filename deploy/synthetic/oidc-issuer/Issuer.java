@@ -128,6 +128,43 @@ public final class Issuer {
     return input + "." + B64.encodeToString(s.sign());
   }
 
+
+  /** Presentation only: exact existing persona keys; authentication and grants still come from the unchanged persona file. */
+  private static String accountPicker(Map<String, String> query) {
+    String[][] featured = {
+      {"clinician", "Doctor", "Médecin", "Clinical workspace", "Espace clinique"},
+      {"nurseplanner", "Nurse", "Personnel infirmier", "Nursing care and planning", "Soins infirmiers et planification"},
+      {"pharmacist", "Pharmacist", "Pharmacien", "Pharmacy work", "Travail de pharmacie"},
+      {"labtech", "Laboratory technician", "Technicien de laboratoire", "Specimens and laboratory work", "Échantillons et travail de laboratoire"},
+      {"billing", "Accountant · billing officer", "Comptable · facturation", "Existing billing and payment-capture access", "Accès existant à la facturation et à l’encaissement"},
+      {"itadmin", "Platform administrator", "Administration de la plateforme", "Read-only service health, backups and recovery", "Consultation de l’état des services, sauvegardes et reprise"}
+    };
+    StringBuilder html = new StringBuilder("""
+      <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>SYNQORIA · Demo sign-in / Connexion de démonstration</title>
+      <style>*{box-sizing:border-box}body{margin:0;background:#f7f5f0;color:#172b4d;font:20px/1.5 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:48px 24px}h1{font-size:34px;line-height:1.2;margin:12px 0 16px;font-weight:650}h2{font-size:24px;margin:0 0 20px}p{margin:8px 0}.brand{font-weight:700;letter-spacing:.06em;color:#073656}.notice{padding:20px 24px;border:1px solid #a8b3bb;border-radius:8px;background:#fff;margin:28px 0}.accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}form{margin:0;min-width:0}.account{font:inherit;color:#172b4d;background:#fff;border:1px solid #9daab3;border-radius:8px;padding:24px;text-align:left;width:100%;min-height:160px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere}.account strong{font-size:22px;color:#073656;font-weight:650}.account .fr{color:#475569}.account .scope{font-size:20px;margin-top:8px}.account:hover{border-color:#073656}.account:focus-visible,summary:focus-visible{outline:3px solid #1664d4;outline-offset:4px}details{margin-top:32px;border-top:1px solid #cbd2d5;padding-top:24px}summary{font-size:20px;cursor:pointer;min-height:48px;padding:8px 0}details .accounts{margin-top:20px}.other{min-height:96px}footer{margin-top:32px;color:#475569}footer p{font-size:20px}@media(max-width:600px){main{padding:28px 16px}h1{font-size:30px}.account{padding:20px;min-height:140px}.notice{padding:20px}}</style></head><body><main>
+      <p class="brand">SYNQORIA</p><h1>Choose your demo workspace<br><span lang="fr">Choisissez votre espace de démonstration</span></h1>
+      <div class="notice" role="note"><strong>SYNTHETIC TEST SIGN-IN · DEMONSTRATION ONLY</strong><p>No real identities or patient data. Choose an existing synthetic account; its permissions remain unchanged.</p><p lang="fr">Aucune identité ni donnée patient réelle. Choisissez un compte fictif existant ; ses autorisations restent inchangées.</p></div>
+      <section aria-labelledby="featured-heading"><h2 id="featured-heading">Work accounts / <span lang="fr">Comptes de travail</span></h2><div class="accounts">
+      """);
+    List<String> displayed = new ArrayList<>();
+    for (String[] card : featured) {
+      Persona persona = personas.get(card[0]);
+      if (persona == null) continue;
+      displayed.add(persona.key);
+      appendAccountForm(html, query, persona, "<strong>" + esc(card[1]) + "</strong><span class=\"fr\" lang=\"fr\">" + esc(card[2]) + "</span><span class=\"scope\">" + esc(card[3]) + "<br><span lang=\"fr\">" + esc(card[4]) + "</span></span>", false);
+    }
+    html.append("</div></section><details><summary>More existing accounts / <span lang=\"fr\">Autres comptes existants</span></summary><div class=\"accounts\">");
+    for (Persona persona : personas.values()) if (!displayed.contains(persona.key)) appendAccountForm(html, query, persona, esc(persona.label), true);
+    return html.append("</div></details><footer><p>All actions remain subject to the selected account’s existing access and hospital configuration.</p><p lang=\"fr\">Chaque action reste soumise aux accès existants du compte choisi et à la configuration de l’établissement.</p></footer></main></body></html>").toString();
+  }
+
+  private static void appendAccountForm(StringBuilder html, Map<String, String> query, Persona persona, String label, boolean other) {
+    html.append("<form method=\"post\" action=\"").append(esc(issuer)).append("/authorize\"><input type=\"hidden\" name=\"persona\" value=\"").append(esc(persona.key)).append("\">");
+    for (var entry : query.entrySet()) html.append("<input type=\"hidden\" name=\"").append(esc(entry.getKey())).append("\" value=\"").append(esc(entry.getValue())).append("\">");
+    html.append("<button type=\"submit\" class=\"account").append(other ? " other" : "").append("\" data-persona=\"").append(esc(persona.key)).append("\">").append(label).append("</button></form>");
+  }
+
   private static void authorize(HttpExchange x) throws IOException {
     String m = x.getRequestMethod();
     if (m.equals("GET")) {
@@ -142,13 +179,7 @@ public final class Issuer {
         issueCode(x, hinted, q.get("code_challenge"), q.get("redirect_uri"), q.get("state"), q.get("client_id"));
         return;
       }
-      StringBuilder h = new StringBuilder("<!doctype html><html lang=en><meta charset=utf-8><title>Synthetic sign-in</title><h1>SYNTHETIC TEST SIGN-IN</h1><p>Throw-away stack. No real identities. Choose a synthetic staff member:</p>");
-      for (Persona p : personas.values()) {
-        h.append("<form method=post action=\"").append(issuer).append("/authorize\"><input type=hidden name=persona value=\"").append(esc(p.key)).append("\">");
-        for (var e : q.entrySet()) h.append("<input type=hidden name=\"").append(esc(e.getKey())).append("\" value=\"").append(esc(e.getValue())).append("\">");
-        h.append("<button type=submit data-persona=\"").append(esc(p.key)).append("\">").append(esc(p.label)).append("</button></form>");
-      }
-      send(x, 200, "text/html; charset=utf-8", h.toString());
+      send(x, 200, "text/html; charset=utf-8", accountPicker(q));
       return;
     }
     if (!m.equals("POST")) { send(x, 405, "text/plain", "method"); return; }

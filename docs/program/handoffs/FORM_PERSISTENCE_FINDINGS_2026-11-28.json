@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-28",
+  "baseMainSHA": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "scope": "Read-only audit of existing forms. Findings are not clinical acceptance or proof of an executed patient-data incident.",
+  "clinicalTestsExecuted": false,
+  "clinicalWritesExecuted": false,
+  "findings": [
+    {
+      "id": "M06-CONTEXT-BINDING",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        47,
+        64,
+        82,
+        116,
+        117,
+        124,
+        138
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Patient/encounter pickers retain revision, observation inputs and rendered observation list; submit checks only current identifier validity and non-null old revision.",
+      "existingEndpoint": "POST /api/clinical/longitudinal/{patient}/{encounter}/observation-commands",
+      "implication": "An old encounter draft/revision can be submitted under the new selected context; backend may refuse revision mismatch, but the client does not bind draft or loaded revision to its original context.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M06-PENDING-EDIT-LOSS",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        79,
+        95,
+        116,
+        117,
+        125,
+        127
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Inputs and pickers remain enabled during submission; completed submission clears value unconditionally.",
+      "existingEndpoint": "POST /api/clinical/longitudinal/{patient}/{encounter}/observation-commands",
+      "implication": "Typing during an awaited write can lose the newly typed value when the older request completes.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M06-DENIAL-SCRUB",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        56,
+        57,
+        83,
+        84,
+        124,
+        138
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Authentication/authorization denial sets phase but does not clear revision, entry buffers or existing list; rendering uses revision!==null.",
+      "existingEndpoint": "GET summary; POST observation-commands; GET observations",
+      "implication": "Previously loaded sensitive values can remain visible after an authority denial.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M06-UNCERTAIN-RETRY",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        69,
+        82,
+        85,
+        95
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Each submit allocates a new observationId and each step a new commandId.",
+      "existingEndpoint": "POST /api/clinical/longitudinal/{patient}/{encounter}/observation-commands",
+      "implication": "An uncertain acknowledgement or partially completed multi-command workflow cannot reuse the exact original command identity; actual duplicate persistence was not executed or asserted.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M12-REPORT-CONTEXT",
+      "priority": "P1",
+      "module": "M12",
+      "path": "apps/web/components/imaging/ImagingWorkbench.tsx",
+      "lines": [
+        87,
+        91,
+        135,
+        137,
+        139,
+        206,
+        217,
+        224
+      ],
+      "currentFileSHA256": "59674a81ea3cd36acf56dcda9632ef5fede01097d9dd9a41af238df7c7517200",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Opening another request changes detail/request ID but retains findings, impression, comparison and amendment inputs; draft reads those same retained fields.",
+      "existingEndpoint": "POST /api/imaging/proxy/requests/{requestId}/reports",
+      "implication": "Unsaved report text can be carried to a different accession and submitted against its new request ID without a discard guard.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M12-STALE-READ",
+      "priority": "P1",
+      "module": "M12",
+      "path": "apps/web/components/imaging/ImagingWorkbench.tsx",
+      "lines": [
+        87,
+        89,
+        91
+      ],
+      "currentFileSHA256": "59674a81ea3cd36acf56dcda9632ef5fede01097d9dd9a41af238df7c7517200",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Request detail reads have no epoch/scope check; any successful delayed response installs detail.",
+      "existingEndpoint": "GET /api/imaging/proxy/requests/{requestId}",
+      "implication": "Out-of-order detail reads can restore the prior request context. This is a source control-flow finding, not a reproduced clinical event.",
+      "status": "unresolved_owner_handoff"
+    }
+  ],
+  "remainingM05Gaps": [
+    {
+      "id": "M05-DISCARD-CHOICE",
+      "status": "unresolved",
+      "detail": "Existing native confirmation offers discard/cancel; save/discard/cancel triad remains unavailable. Field-specific server-save buttons are available."
+    },
+    {
+      "id": "M05-HISTORY-NAVIGATION",
+      "status": "unverified_gap",
+      "detail": "Note editor outside-shell anchor navigation is guarded; browser Back/Forward navigation is not intercepted."
+    },
+    {
+      "id": "M05-DIAGNOSIS-SHELL-NAVIGATION",
+      "status": "unresolved",
+      "detail": "Diagnosis editor has dirty guards for context, selection, Load, beforeunload and task links, but no global shell-anchor guard."
+    },
+    {
+      "id": "M05-REOPENED-AMENDMENT",
+      "status": "external_contract_review",
+      "detail": "Reopened amendment draft editing depends on missing parent/reference DTO contract; session-only amendId does not restore on reload. No fabricated browser PHI storage was introduced."
+    },
+    {
+      "id": "M05-LINEAGE-SCOPE-ENVELOPE",
+      "status": "backend_dependency",
+      "detail": "Diagnosis lineage DTO contains diagnoses only. The client binds actions to selected authorized picker context, but cannot independently validate patient/encounter association from that response."
+    },
+    {
+      "id": "M05-LIVE-INTEGRATION",
+      "status": "unverified",
+      "detail": "Real React/Chrome fixture tests use controlled synthetic APIs. They do not establish live PostgreSQL/hospital integration or production acceptance."
+    }
+  ]
+}

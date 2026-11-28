@@ -171,12 +171,12 @@
     {
       "id": "M34-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "captured â†’ sealed â†’ archived â†’ verified; retention/disposal authorized and evidenced",
+      "description": "captured → sealed → archived → verified; retention/disposal authorized and evidenced",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 351,
-      "sourceVerbatim": "| M34 | Audit, provenance and evidence retention | Security audit / independent archival | A | captured â†’ sealed â†’ archived â†’ verified; retention/disposal authorized and evidenced |",
+      "sourceVerbatim": "| M34 | Audit, provenance and evidence retention | Security audit / independent archival | A | captured → sealed → archived → verified; retention/disposal authorized and evidenced |",
       "specificationId": "M34-SPEC-LIFECYCLE",
       "sourceDerived": true
     },

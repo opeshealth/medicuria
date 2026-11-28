@@ -1,0 +1,94 @@
+name: Platform navigation and form save regression
+on:
+  pull_request:
+    paths:
+      - 'apps/web/components/app-shell/**'
+      - 'apps/web/components/notes/**'
+      - 'apps/web/components/registry/**'
+      - 'apps/web/components/diagnoses/**'
+      - 'apps/web/components/encounters/**'
+      - 'apps/web/components/nursing/**'
+      - 'apps/web/components/lab/**'
+      - 'apps/web/components/pharmacy/**'
+      - 'apps/web/components/hr/Employment.tsx'
+      - 'apps/web/components/m31/TemplateDesigner.tsx'
+      - 'apps/web/lib/app-shell/lang-sync.ts'
+      - 'apps/web/lib/m05/note-editor-state.ts'
+      - 'apps/web/lib/m31/template-editor-state.ts'
+      - 'apps/web/app/workforce/clinical/SharedOps001Workspace.tsx'
+      - 'apps/web/app/workforce/clinical/ops001-workspace.css'
+      - 'apps/web/app/workforce/privacy/privacy.module.css'
+      - 'tests/*persistence*'
+      - 'tests/platform_shell_layout*'
+      - 'tests/unified_workspace*'
+      - 'tests/m04_encounter_workspace*'
+      - 'tests/m10_nurse_workspace*'
+      - 'tests/m11_lab_workspace*'
+      - 'tests/m13_pharmacy_workspace*'
+      - 'tools/audit_form_persistence.mjs'
+      - '.github/workflows/platform-ui-persistence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26'
+      - name: Install locked web dependencies
+        run: npm ci --workspace=apps/web --workspace=packages/ux-core --include-workspace-root --ignore-scripts --no-audit
+      - name: Existing command and navigation contracts plus save regressions
+        run: >-
+          node --test tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs
+          tests/canonical_261_route_registry.test.mjs tests/ops001_ui_source.test.cjs
+          tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs
+          tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs
+          tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs
+          tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs
+          tests/m31_template_editor_persistence.test.mjs
+          tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs
+          tests/m04_encounter_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs
+          tests/m13_pharmacy_workspace.test.mjs
+      - name: Build actual web application
+        run: |
+          npm run build --workspace=packages/ux-core
+          npm exec --workspace=apps/web -- next build --webpack
+      - name: Install isolated browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ui-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.48.2
+      - name: Browser layout and form save behavior
+        env:
+          SYNQORIA_HR_BROWSER_TESTS: '1'
+          SYNQORIA_M10_BROWSER_TESTS: '1'
+          PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
+          CHROME_PATH: /usr/bin/google-chrome
+          SYNQORIA_PLAYWRIGHT_CORE: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
+          SYNQORIA_CHROME_EXECUTABLE: /usr/bin/google-chrome
+          SYNQORIA_UI_ARTIFACT_DIR: ${{ runner.temp }}/platform-ui-results
+        run: |
+          node tests/platform_shell_layout.browser.mjs
+          node tests/m05_note_editor_persistence.browser.mjs
+          node tests/m31_template_editor_persistence.browser.mjs
+          node tests/m01_attribute_editor_persistence.browser.mjs
+          node tests/m05_diagnosis_editor_persistence.browser.mjs
+          node --test tests/hr_employment_persistence.test.mjs
+          node --test tests/m10_nurse_workspace_navigation.test.mjs
+          node tests/m04_encounter_workspace_navigation.browser.mjs
+          node tests/m11_lab_workspace_navigation.browser.mjs
+          node tests/m13_pharmacy_workspace.browser.mjs
+      - name: Inventory editable source without claiming runtime verification
+        run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: platform-ui-engineering-evidence
+          path: |
+            ${{ runner.temp }}/platform-ui-results
+            ${{ runner.temp }}/form-source-inventory.json
+      - name: Evidence boundary
+        run: echo 'Controlled API fixtures and unauthenticated layout only. Real PostgreSQL/workflow integration and independent acceptance remain separate requirements.'

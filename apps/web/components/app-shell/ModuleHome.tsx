@@ -1,59 +1,71 @@
 "use client";
 import Link from "next/link";
 import {useState} from "react";
+import {ArrowRight,ClipboardList,CalendarDays,Stethoscope,Users,Wallet,Activity,ShieldCheck,Inbox,Settings2,FileText,Truck} from "lucide-react";
 import catalog from "../../lib/app-shell/catalog.json";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import type {ModuleStatus} from "../../lib/app-shell/module-status.mjs";
-import {STATUS_HINT,STATUS_LABEL} from "./status-text";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
-import styles from "./app-shell.module.css";
+import {WorkspaceOverview} from "./WorkspaceOverview";
+import styles from "./workspace-home.module.css";
 
 type Lang="en"|"fr";
 const T={
- en:{workforce:"Workforce home",platform:"Platform home",intro:"Every hospital module, with what your session can do right now. Status comes from this deployment’s settings and your session; the server still decides each request.",signInNeeded:"You are not signed in",signInBody:"Sign in with your hospital account to use the modules.",signIn:"Sign in",setupNeeded:"Sign-in is not set up on this deployment",setupBody:"An administrator must configure the hospital identity provider before anyone can sign in.",quick:"Quick links",modules:"modules",screens:"screens",open:"Open",legend:"Module status summary",directory:"All screens"},
- fr:{workforce:"Accueil du personnel",platform:"Accueil de la plateforme",intro:"Tous les modules hospitaliers, avec ce que votre session permet maintenant. Le statut provient des paramètres de ce déploiement et de votre session ; le serveur décide toujours de chaque demande.",signInNeeded:"Vous n’êtes pas connecté",signInBody:"Connectez-vous avec votre compte hospitalier pour utiliser les modules.",signIn:"Se connecter",setupNeeded:"La connexion n’est pas configurée sur ce déploiement",setupBody:"Un administrateur doit configurer le fournisseur d’identité hospitalier avant toute connexion.",quick:"Accès rapides",modules:"modules",screens:"écrans",open:"Ouvrir",legend:"Résumé des statuts des modules",directory:"Tous les écrans"},
+ en:{title:"Your workspace",intro:"Choose a starting task. Your account determines what you can do.",greeting:"Welcome",start:"Start a task",continue:"Choose where to begin",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",guidance:"Work with the right context",guidanceBody:"Open a task, select the patient or record, and confirm the context before making a change.",support:"Need a hand?",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
+ fr:{title:"Votre espace de travail",intro:"Choisissez une tâche pour commencer. Votre compte détermine les actions autorisées.",greeting:"Bienvenue",start:"Commencer une tâche",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Besoin d’aide ?",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
 } as const;
-const QUICK=["M01-S01","M01-S02","M03-S01","M04-S04","M02-S01","G-S05","G-S06","G-S11"];
+const TASKS=[
+ {id:"M05-S01",group:"care",icon:Stethoscope,en:"Open clinical care",fr:"Ouvrir l’espace de soins cliniques",detailEn:"Continue clinical notes and diagnoses for an encounter.",detailFr:"Poursuivez les notes cliniques et les diagnostics d’une consultation."},
+ {id:"M04-S01",group:"care",icon:Stethoscope,en:"Open the patient worklist",fr:"Ouvrir la liste des patients",detailEn:"Find an encounter and continue care.",detailFr:"Retrouvez une consultation et poursuivez les soins."},
+ {id:"M03-S01",group:"care",icon:Activity,en:"Review the triage queue",fr:"Consulter la file de triage",detailEn:"Open the emergency care workspace.",detailFr:"Ouvrez l’espace de soins d’urgence."},
+ {id:"M10-S01",group:"care",icon:ClipboardList,en:"Open nursing tasks",fr:"Ouvrir les tâches infirmières",detailEn:"Review ward care and handovers.",detailFr:"Consultez les soins du service et les transmissions."},
+ {id:"M09-S01",group:"care",icon:ClipboardList,en:"Open medication rounds",fr:"Ouvrir la tournée des médicaments",detailEn:"Review authorised medication administration tasks.",detailFr:"Consultez les tâches autorisées d’administration des médicaments."},
+ {id:"M01-S01",group:"care",icon:Users,en:"Find a patient record",fr:"Rechercher un dossier patient",detailEn:"Start with the correct patient identity.",detailFr:"Commencez avec la bonne identité patient."},
+ {id:"M11-S01",group:"care",icon:ClipboardList,en:"Open laboratory work",fr:"Ouvrir le travail du laboratoire",detailEn:"Continue the laboratory workflow.",detailFr:"Poursuivez le parcours du laboratoire."},
+ {id:"M13-S01",group:"care",icon:ClipboardList,en:"Open pharmacy work",fr:"Ouvrir le travail de pharmacie",detailEn:"Continue medication supply tasks.",detailFr:"Poursuivez les tâches de dispensation."},
+ {id:"M02-S01",group:"coordination",icon:CalendarDays,en:"Plan appointments",fr:"Planifier les rendez-vous",detailEn:"Open scheduling and availability.",detailFr:"Consultez la planification et les disponibilités."},
+ {id:"M16-S01",group:"coordination",icon:ArrowRight,en:"Review referrals",fr:"Consulter les orientations",detailEn:"Continue referrals and transfers.",detailFr:"Poursuivez les orientations et les transferts."},
+ {id:"M37-S01",group:"coordination",icon:Inbox,en:"Open your messages",fr:"Ouvrir vos messages",detailEn:"Read notifications and required acknowledgements.",detailFr:"Consultez les notifications et les accusés requis."},
+ {id:"M25-S01",group:"coordination",icon:Truck,en:"Coordinate transport",fr:"Coordonner les transports",detailEn:"Open transport dispatch.",detailFr:"Ouvrez la régulation des transports."},
+ {id:"M19-S04",group:"operations",icon:Wallet,en:"Open cashier work",fr:"Ouvrir le travail de caisse",detailEn:"Continue authorised billing tasks.",detailFr:"Poursuivez les opérations de facturation autorisées."},
+ {id:"M24-S03",group:"operations",icon:CalendarDays,en:"Review staff rosters",fr:"Consulter les plannings du personnel",detailEn:"Open staffing and reviewed schedules.",detailFr:"Consultez les effectifs et les plannings validés."},
+ {id:"M28-S01",group:"operations",icon:Activity,en:"Review hospital analytics",fr:"Consulter les analyses de l’hôpital",detailEn:"Open authorised reports and indicators.",detailFr:"Consultez les rapports et les indicateurs autorisés."},
+ {id:"M31-S01",group:"operations",icon:FileText,en:"Open hospital documents",fr:"Ouvrir les documents hospitaliers",detailEn:"Find approved document tools.",detailFr:"Retrouvez les outils documentaires approuvés."},
+ {id:"M39-S01",group:"platform",icon:Settings2,en:"Manage hospital cells",fr:"Gérer les cellules hospitalières",detailEn:"Open deployment and lifecycle operations.",detailFr:"Ouvrez les opérations de déploiement et de cycle de vie."},
+ {id:"M40-S01",group:"platform",icon:Activity,en:"Review service reliability",fr:"Consulter la fiabilité des services",detailEn:"Open monitoring and recovery tools.",detailFr:"Ouvrez les outils de supervision et de reprise."},
+ {id:"M34-S01",group:"platform",icon:ShieldCheck,en:"Review the audit trail",fr:"Consulter la piste d’audit",detailEn:"Open authorised audit investigations.",detailFr:"Ouvrez les recherches d’audit autorisées."},
+ {id:"M35-S01",group:"platform",icon:Settings2,en:"Review integrations",fr:"Consulter les intégrations",detailEn:"Open connected-system operations.",detailFr:"Ouvrez les opérations des systèmes connectés."}
+] as const;
 
+/** Curated task starts, never a module directory or a source of invented workload data.
+ * ShellState is a server-derived visibility hint; each destination re-authorizes its request. */
 export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:ShellState}){
- const [lang,setLang]=useState<Lang>("en");
- useShellLangSync(setLang);
- const t=T[lang];
- const groups=scope==="platform"?catalog.groups.filter(g=>g.id==="platform"):catalog.groups.filter(g=>g.id!=="platform");
- const allScreens=[...catalog.shared.screens,...catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens))];
- const counts=new Map<ModuleStatus,number>();
- for(const group of groups)for(const module of group.modules){const s=state.statuses[module.id] as ModuleStatus;counts.set(s,(counts.get(s)||0)+1);}
- return <main className={styles.home} lang={lang} data-shell-home={scope}>
-  <h1>{scope==="platform"?t.platform:t.workforce}</h1>
-  <p className={styles.lead}>{t.intro}</p>
-  {!state.identityReady
-   ?<section className={styles.notice} role="status"><h2>{t.setupNeeded}</h2><p>{t.setupBody}</p></section>
-   :!state.signedIn&&<section className={styles.notice}><h2>{t.signInNeeded}</h2><p>{t.signInBody}</p><a className={styles.cta} href="/api/operations/auth/start">{t.signIn}</a></section>}
-  <ul className={styles.summary} aria-label={t.legend}>
-   {[...counts.entries()].map(([status,n])=><li key={status}><span className={styles.badge} data-status={status}>{STATUS_LABEL[lang][status]}</span> {n}</li>)}
-  </ul>
-  {scope==="workforce"&&<section aria-labelledby="quick-links"><h2 id="quick-links">{t.quick}</h2>
-   <ul className={styles.quick}>
-    {QUICK.map(id=>{const s=allScreens.find(x=>x.id===id)!;
-     const owner=id.startsWith("G-")?null:id.split("-")[0];
-     if(owner&&!isNavigableStatus(state.statuses[owner]))return null;
-     return <li key={id}><Link href={s.route}>{s[lang]}</Link></li>;})}
-    <li><Link href="/workforce/clinical">{t.directory}</Link></li>
-   </ul></section>}
-  {groups.map(group=><section key={group.id} aria-labelledby={"group-"+group.id}>
-   <h2 id={"group-"+group.id}>{group[lang]}</h2>
-   <ul className={styles.cards}>
-    {group.modules.map(module=>{const status=state.statuses[module.id] as ModuleStatus;return <li key={module.id} className={styles.card} data-module={module.id} data-status={status}>
-     <h3>{module[lang]}</h3>
-     <p><span className={styles.badge} data-status={status}>{STATUS_LABEL[lang][status]}</span></p>
-     <p className={styles.hint}>{STATUS_HINT[lang][status]}</p>
-     <p className={styles.hint}>{module.id} · {module.screens.length} {t.screens}</p>
-     {isNavigableStatus(status)
-      ?<Link href={(scope==="workforce"?module.screens.find(s=>!s.route.startsWith("/portal/")):undefined)?.route||module.screens[0].route} aria-label={t.open+" "+module[lang]}>{t.open}</Link>
-      :<p className={styles.hint} aria-disabled="true">{STATUS_LABEL[lang][status]}</p>}
-    </li>;})}
-   </ul>
-  </section>)}
+ const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=T[lang];
+ const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens));
+ const allowed=state.identityReady&&state.signedIn;
+ const candidates=allowed?TASKS.filter(task=>(scope==="platform"?task.group==="platform":task.group!=="platform")&&isNavigableStatus(state.statuses[task.id.split("-")[0]])&&screens.some(screen=>screen.id===task.id)):[];
+ // Keep this a short starting point. Domain worklists remain the place to find records.
+ const tasks=scope==="platform"?candidates.slice(0,6):(["care","coordination","operations"] as const).flatMap(group=>candidates.filter(task=>task.group===group).slice(0,2));
+ const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
+ const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
+ return <main className={styles.workspace} lang={lang} data-shell-home={scope}>
+  <header className={styles.heading}>
+   {allowed&&state.user&&<p className={styles.welcome}>{t.greeting}, {state.user}</p>}
+   <h1>{t.title}</h1><p className={styles.intro}>{t.intro}</p>
+  </header>
+  {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
+   :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/api/operations/auth/start">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
+   :<><WorkspaceOverview context={state} lang={lang} registry={isNavigableStatus(state.statuses.M01)} analytics={isNavigableStatus(state.statuses.M28)}/><div className={styles.layout}>
+    <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><p>{t.continue}</p><h2 id="workspace-tasks">{t.start}</h2><p className={styles.description}>{t.check}</p></div>
+     {tasks.length===0?<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>:groups.map(group=>{
+      const entries=tasks.filter(task=>task.group===group);if(!entries.length)return null;
+      return <section key={group} className={styles.taskGroup} aria-labelledby={"workspace-"+group}><h3 id={"workspace-"+group}>{t[group]}</h3><ul className={styles.taskList}>{entries.map(task=>{
+       const target=screens.find(screen=>screen.id===task.id)!;const Icon=task.icon;
+       return <li key={task.id}><Link href={target.route} className={styles.task}><Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong><span className={styles.description}>{lang==="fr"?task.detailFr:task.detailEn}</span></span><ArrowRight className={styles.arrow} aria-hidden="true"/></Link></li>;
+      })}</ul></section>;
+     })}
+    </section>
+    <aside className={styles.aside} aria-label={t.guidance}><section><ClipboardList aria-hidden="true" strokeWidth={1.6}/><h2>{t.guidance}</h2><p>{t.guidanceBody}</p></section><section className={styles.support}><h2>{t.support}</h2>{shared("G-S11")&&<Link href={shared("G-S11")!}>{t.help}<ArrowRight aria-hidden="true"/></Link>}{shared("G-S06")&&<Link href={shared("G-S06")!}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}</section><section className={styles.privacy}><ShieldCheck aria-hidden="true" strokeWidth={1.6}/><h2>{t.privacy}</h2><p>{t.privacyBody}</p></section></aside>
+   </div></>}
  </main>;
 }

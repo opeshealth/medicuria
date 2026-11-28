@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
@@ -40,7 +40,7 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
-  try{window.localStorage.setItem("synq_lang",next);}catch{/* ignore */}
+  setShellLang(next);
  };
  return <HrContext.Provider value={{lang,t,online}}>
   <div className={styles.root}>

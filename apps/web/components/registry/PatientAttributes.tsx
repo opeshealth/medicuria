@@ -1,7 +1,7 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useCallback,useEffect,useState} from "react";
-import {bff,reason} from "../../lib/clinical-bff";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {bff,reason,uuid} from "../../lib/clinical-bff";
 import {ATTRIBUTE_KINDS,EMPTY_FORM,activeCodes,attributeBody,describe,searchBody,type AttributeForm,type AttributeItem,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 type Lang="en"|"fr";
@@ -15,60 +15,101 @@ const dict={
   searchTitle:"Rechercher un patient par nom et date de naissance",name:"Nom légal complet",dob:"Date de naissance (AAAA-MM-JJ)",search:"Rechercher",searchNote:"Correspondance exacte sur l'index à clé après normalisation des espaces, de la casse et des accents. Chaque recherche est auditée. L'absence de résultat ne prouve pas que le patient est nouveau.",noResult:"Aucune correspondance indexée.",searchUnavailable:"Recherche indisponible : rôle, garde des clés ou limite de recherche non configurés.",limited:"Limite de recherche atteinte ; réessayez bientôt.",select:"Sélectionner",
   govTitle:"Systèmes d'identifiants et usages de contact gouvernés",kindCode:"Type de code",system:"Système d'identifiant",use:"Usage de contact",label:"Libellé (anglais)",labelFr:"Libellé (français)",issuerReq:"Émetteur requis",propose:"Proposer",approve:"Approuver",reject:"Rejeter",retireCode:"Retirer le code",status:"État",govNote:"Vide tant que l'hôpital n'ajoute pas ses propres codes. L'approbation et le retrait exigent une autre personne.",govEmpty:"Aucun code configuré."}
 } as const;
-function Text({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
- return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
+function Text({id,label,value,onChange,disabled=false}:{id:string;label:string;value:string;onChange:(v:string)=>void;disabled?:boolean}){
+ return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} disabled={disabled} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
-export function PatientAttributesPanel({patientId,lang,editable}:{patientId:string;lang:Lang;editable:boolean}){
+export type AttributeLeaveGuard=(proceed:()=>void)=>void;
+export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{patientId:string;lang:Lang;editable:boolean;onGuardReady?:(guard:AttributeLeaveGuard)=>void}){
  const t=dict[lang];
+ const copy=lang==="fr"?{dirty:"Attributs non enregistrés",help:"Enregistrez avec Ajouter, poursuivez la saisie ou abandonnez les modifications avant de changer de patient.",keep:"Continuer la saisie",discard:"Abandonner les modifications",save:"Enregistrer et continuer",retry:"Réessayer le chargement",unknown:"Enregistrement non confirmé. Conservez les valeurs et réessayez."}:{dirty:"Unsaved patient attributes",help:"Save with Add, keep editing, or discard the changes before switching patient.",keep:"Keep editing",discard:"Discard changes",save:"Save attribute and continue",retry:"Retry loading attributes",unknown:"Save not confirmed. Keep these values and retry."};
  const [items,setItems]=useState<AttributeItem[]|null>(null),[codes,setCodes]=useState<GovernedCode[]>([]);
- const [failed,setFailed]=useState(false),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ const [failed,setFailed]=useState(false),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loadedFor,setLoadedFor]=useState<string|null>(null);
  const [f,setF]=useState<AttributeForm>(EMPTY_FORM),[why,setWhy]=useState("");
+ const generation=useRef(0),activePatient=useRef(patientId),pendingCommand=useRef(false),denied=useRef(false);
+ const command=useRef<{key:string;id:string}|null>(null),leaveAction=useRef<(()=>void)|null>(null),dialog=useRef<HTMLDialogElement>(null);
+ const dirty=JSON.stringify(f)!==JSON.stringify({...EMPTY_FORM,kind:f.kind})||!!why;
+ const dirtyRef=useRef(dirty);dirtyRef.current=dirty;activePatient.current=patientId;
+ const ready=loadedFor===patientId&&!failed&&!denied.current;
+ const validItems=(value:unknown):value is {items:AttributeItem[]}=>!!value&&typeof value==="object"&&Array.isArray((value as {items:unknown}).items)&&(value as {items:AttributeItem[]}).items.every(item=>item&&uuid.test(item.attributeId)&&ATTRIBUTE_KINDS.includes(item.kind)&&!!item.fields&&typeof item.fields==="object"&&Object.values(item.fields).every(field=>typeof field==="string"));
+ const scrub=()=>{generation.current++;denied.current=true;setLoadedFor(null);setItems(null);setCodes([]);setF(EMPTY_FORM);setWhy("");setNotice("");setFailed(true);command.current=null;leaveAction.current=null;dialog.current?.close();};
+ const rejected=(status:number)=>{if([401,403,404].includes(status)){scrub();return true;}return false;};
  const load=useCallback(async()=>{
-  const r=await bff<{items:AttributeItem[]}>("registry","GET","attributes/"+patientId);
-  if(r.ok){setItems(r.data.items);setFailed(false);}else{setItems(null);setFailed(true);}
+  const id=patientId,epoch=++generation.current;setLoadedFor(null);setItems(null);
+  const r=await bff<{items:AttributeItem[]}>("registry","GET","attributes/"+id);
+  if(epoch!==generation.current||activePatient.current!==id)return null;
+  if(!r.ok){if(!rejected(r.status))setFailed(true);return null;}
+  if(!validItems(r.data)){setFailed(true);return null;}
   const c=await bff<{items:GovernedCode[]}>("registry","GET","attribute-codes");
-  setCodes(c.ok?c.data.items:[]);
+  if(epoch!==generation.current||activePatient.current!==id)return null;
+  if(!c.ok){if(!rejected(c.status))setFailed(true);return null;}
+  if(!c.data||!Array.isArray(c.data.items)){setFailed(true);return null;}
+  setItems(r.data.items);setCodes(c.data.items);setLoadedFor(id);setFailed(false);denied.current=false;return r.data.items;
  },[patientId]);
- useEffect(()=>{void load();},[load]);
- const set=(k:keyof AttributeForm)=>(v:string)=>setF(s=>({...s,[k]:v}));
- const available=activeCodes(codes,f.kind);
- const needsCode=f.kind==="IDENTIFIER"||f.kind==="CONTACT";
- const add=async()=>{
-  const body=attributeBody(f,codes,crypto.randomUUID());
-  if(!body){setNotice(t.invalid);return;}
-  setBusy(true);setNotice("");
-  try{const r=await bff("registry","POST","attributes/"+patientId,{body});
-   if(!r.ok){setNotice(t.refused+r.error.replaceAll("_"," "));return;}
-   setNotice(t.saved);setF({...EMPTY_FORM,kind:f.kind});await load();
-  }finally{setBusy(false);}
+ useEffect(()=>{denied.current=false;setF(EMPTY_FORM);setWhy("");setNotice("");command.current=null;void load();return()=>{generation.current++;};},[load]);
+ const requestLeave=useCallback((proceed:()=>void)=>{if(pendingCommand.current)return;if(!dirtyRef.current){proceed();return;}leaveAction.current=proceed;dialog.current?.showModal();},[]);
+ useEffect(()=>{onGuardReady?.(requestLeave);return()=>onGuardReady?.(proceed=>proceed());},[onGuardReady,requestLeave]);
+ useEffect(()=>{const guard=(event:BeforeUnloadEvent)=>{if(dirtyRef.current||pendingCommand.current){event.preventDefault();event.returnValue="";}};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[]);
+ useEffect(()=>{const guard=(event:MouseEvent)=>{if((!dirtyRef.current&&!pendingCommand.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;const target=new URL(anchor.href,location.href),current=new URL(location.href);if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;event.preventDefault();event.stopPropagation();requestLeave(()=>window.location.assign(target.href));};document.addEventListener("click",guard,true);return()=>document.removeEventListener("click",guard,true);},[requestLeave]);
+ const set=(k:keyof AttributeForm)=>(v:string)=>{if(!ready||pendingCommand.current)return;setNotice("");setF(s=>({...s,[k]:v}));};
+ const available=activeCodes(codes,f.kind),needsCode=f.kind==="IDENTIFIER"||f.kind==="CONTACT";
+ const commandId=(route:string,body:object)=>{const key=JSON.stringify({route,body});if(command.current?.key!==key)command.current={key,id:crypto.randomUUID()};return command.current.id;};
+ const add=async():Promise<boolean>=>{
+  if(!editable||!ready||pendingCommand.current)return false;
+  const payload=attributeBody(f,codes,"");if(!payload){setNotice(t.invalid);return false;}
+  delete payload.commandId;const id=patientId,epoch=generation.current,route="attributes/"+id;
+  const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
+  try{const r=await bff<{attributeId:string;replay:boolean}>("registry","POST",route,{body});
+   if(epoch!==generation.current||activePatient.current!==id)return false;
+   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+r.error.replaceAll("_"," "));return false;}
+   if(!r.data||!uuid.test(r.data.attributeId)||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return false;}
+   const readback=await load();if(activePatient.current!==id||denied.current)return false;
+   const saved=readback?.find(item=>item.attributeId===r.data.attributeId&&item.kind===f.kind&&(item.code??"")===(payload.code??"")&&Object.entries(payload).filter(([key])=>!["kind","code"].includes(key)).every(([key,value])=>item.fields[key]===value));
+   if(!saved){setNotice(copy.unknown);return false;}
+   setNotice(t.saved);setF({...EMPTY_FORM,kind:f.kind});command.current=null;return true;
+  }finally{pendingCommand.current=false;setBusy(false);}
  };
  const retire=async(id:string)=>{
+  if(!editable||!ready||pendingCommand.current||!items?.some(item=>item.attributeId===id))return;
   if(!reason.test(why)){setNotice(t.invalid);return;}
-  setBusy(true);setNotice("");
-  try{const r=await bff("registry","POST","attribute-retire/"+id,{body:{commandId:crypto.randomUUID(),reasonCode:why}});
-   setNotice(r.ok?t.saved:t.refused+r.error.replaceAll("_"," "));if(r.ok)await load();
-  }finally{setBusy(false);}
+  const patient=patientId,epoch=generation.current,route="attribute-retire/"+id,payload={reasonCode:why};
+  const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
+  try{const r=await bff<{status:string;replay:boolean}>("registry","POST",route,{body});
+   if(epoch!==generation.current||activePatient.current!==patient)return;
+   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+r.error.replaceAll("_"," "));return;}
+   if(r.data?.status!=="RETIRED"||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return;}
+   const readback=await load();if(activePatient.current!==patient||denied.current)return;
+   if(!readback||readback.some(item=>item.attributeId===id)){setNotice(copy.unknown);return;}
+   setNotice(t.saved);setWhy("");command.current=null;
+  }finally{pendingCommand.current=false;setBusy(false);}
  };
- return <div className={styles.panel} data-m01-attributes="">
+ const leave=async(saveFirst:boolean)=>{if(pendingCommand.current)return;if(saveFirst&&(!await add()||why))return;const action=leaveAction.current;leaveAction.current=null;setF(EMPTY_FORM);setWhy("");dialog.current?.close();action?.();};
+ return <div className={styles.panel} data-m01-attributes="" aria-busy={busy||!ready&&!failed}>
   <h3>{t.title}</h3>
+  <dialog ref={dialog} aria-labelledby="at-unsaved-title" onCancel={event=>{event.preventDefault();if(!busy){leaveAction.current=null;dialog.current?.close();}}}>
+   <h3 id="at-unsaved-title">{copy.dirty}</h3><p>{copy.help}</p>
+   <button type="button" disabled={busy||!ready||!!why} onClick={()=>void leave(true)}>{copy.save}</button>{" "}
+   <button type="button" disabled={busy} onClick={()=>void leave(false)}>{copy.discard}</button>{" "}
+   <button type="button" disabled={busy} onClick={()=>{leaveAction.current=null;dialog.current?.close();}}>{copy.keep}</button>
+  </dialog>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
-  {failed?<div role="alert"><RefusalState kind="unreachable"/></div>:items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
+  {dirty&&ready&&<p role="status">{copy.dirty}</p>}
+  {failed?<div role="alert"><RefusalState kind="unreachable"/>{!denied.current&&<button type="button" disabled={busy} onClick={()=>void load()}>{copy.retry}</button>}</div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
    <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}>{t.retire}</button></>}</li>)}</ul>)}
-  {editable&&!failed&&<>
-   <Text id="at-why" label={t.reason} value={why} onChange={setWhy}/>
+  {editable&&!failed&&<fieldset disabled={busy||!ready}>
+   <Text id="at-why" label={t.reason} value={ready?why:""} onChange={value=>{setWhy(value);setNotice("");}}/>
    <div className={styles.grid}>
-    <label className={styles.field} htmlFor="at-kind">{t.kind}<select id="at-kind" value={f.kind} onChange={e=>setF({...EMPTY_FORM,kind:e.target.value as AttributeKind})}>{ATTRIBUTE_KINDS.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></label>
-    {needsCode&&<label className={styles.field} htmlFor="at-code">{t.code}<select id="at-code" value={f.code} onChange={e=>set("code")(e.target.value)}><option value="">-</option>{available.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></label>}
-    {f.kind==="IDENTIFIER"&&<Text id="at-issuer" label={t.issuer} value={f.issuer} onChange={set("issuer")}/>}
-    {f.kind!=="ADDRESS"&&<Text id="at-value" label={t.value} value={f.value} onChange={set("value")}/>}
+    <label className={styles.field} htmlFor="at-kind">{t.kind}<select id="at-kind" value={f.kind} onChange={e=>{const kind=e.target.value as AttributeKind;requestLeave(()=>{setF({...EMPTY_FORM,kind});setWhy("");setNotice("");});}}>{ATTRIBUTE_KINDS.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></label>
+    {needsCode&&<label className={styles.field} htmlFor="at-code">{t.code}<select id="at-code" value={ready?f.code:""} onChange={e=>set("code")(e.target.value)}><option value="">-</option>{available.map(c=><option key={c.codeId} value={c.code}>{lang==="fr"?c.labelFr:c.labelEn}</option>)}</select></label>}
+    {f.kind==="IDENTIFIER"&&<Text id="at-issuer" label={t.issuer} value={ready?f.issuer:""} onChange={set("issuer")}/>}
+    {f.kind!=="ADDRESS"&&<Text id="at-value" label={t.value} value={ready?f.value:""} onChange={set("value")}/>}
     {f.kind==="ADDRESS"&&<>
-     <Text id="at-l1" label={t.line1} value={f.line1} onChange={set("line1")}/><Text id="at-l2" label={t.line2} value={f.line2} onChange={set("line2")}/>
-     <Text id="at-loc" label={t.locality} value={f.locality} onChange={set("locality")}/><Text id="at-reg" label={t.region} value={f.region} onChange={set("region")}/>
-     <Text id="at-pc" label={t.postal} value={f.postalCode} onChange={set("postalCode")}/><Text id="at-cty" label={t.country} value={f.country} onChange={set("country")}/></>}
+     <Text id="at-l1" label={t.line1} value={ready?f.line1:""} onChange={set("line1")}/><Text id="at-l2" label={t.line2} value={ready?f.line2:""} onChange={set("line2")}/>
+     <Text id="at-loc" label={t.locality} value={ready?f.locality:""} onChange={set("locality")}/><Text id="at-reg" label={t.region} value={ready?f.region:""} onChange={set("region")}/>
+     <Text id="at-pc" label={t.postal} value={ready?f.postalCode:""} onChange={set("postalCode")}/><Text id="at-cty" label={t.country} value={ready?f.country:""} onChange={set("country")}/></>}
    </div>
    {needsCode&&!available.length&&<p className={styles.muted} role="note">{t.noCodes}</p>}
-   <div className={styles.actions}><button type="button" disabled={busy||(needsCode&&!available.length)} onClick={()=>void add()}>{t.add}</button></div>
-  </>}
+   <div className={styles.actions}><button type="button" disabled={busy||!ready||(needsCode&&!available.length)} onClick={()=>void add()}>{t.add}</button></div>
+  </fieldset>}
  </div>;
 }
 export type SearchHit={patientId:string;identityStatus:string;revision:number;basis:string};

@@ -868,5 +868,9 @@
     }
   ],
   "requirementsCoverage": "extracted_unverified_human_full_spec_review_pending",
-  "platformSignoff": "not_accepted"
+  "platformSignoff": "not_accepted",
+  "implementationProgress": [
+    "2026-11-28 shared shell layout and form-save verification work: no changes to server authority or hospital release gates. See docs/program/handoffs/PLATFORM_UI_PERSISTENCE_2026-11-28.json; UI fixtures do not establish real database persistence or complete all-form verification. Existing acceptance statuses unchanged.",
+    "2026-11-28 additive unified UI checkpoint: compact server-status-filtered work areas replace the full screen directory; current-module task routes, modified-click behavior, auth/refusal gates and EN/FR are preserved. Existing workspace home and M04/M10/M11/M13 workflow starts/returns are extended; latest requested text size is 20px. Historical shell build/72 browser checks precede later 20px and role-entry changes and are not current-HEAD evidence. Current integrated build/live-role browser/exact-head CI remain pending. See docs/program/handoffs/UNIFIED_WORKFLOW_UI_2026-11-28.json. All requirement statuses/evidence and release/independent authorization gates remain unchanged; no invented workload data or clinical acceptance. Coordinator subsequently reported final host build passed (1324 pages) and 48 shared tests passed, including M09 medication-rounds and M28 primary entries under existing server-derived status checks; no new permissions. Latest 20px browser rerun/deployment image and independent review remain pending."
+  ]
 }

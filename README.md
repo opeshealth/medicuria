@@ -1,3 +1,21 @@
+## Repository guide
+
+This index points to existing source and deployment procedures. Historical checkpoint notes below are preserved; they do not establish current deployment or clinical acceptance.
+
+| Path | Purpose |
+| --- | --- |
+| [apps/](apps/) | Web, staff mobile and patient mobile applications |
+| [services/](services/) | Existing service implementations and database migrations |
+| [packages/](packages/) | Shared UI and device/runtime packages |
+| [contracts/](contracts/) | API and integration contracts |
+| [registers/](registers/) | Canonical module/screen inventory and acceptance records |
+| [docs/authority/](docs/authority/) | Architecture and UI/UX authority |
+| [docs/program/](docs/program/) | Coordination, status and handoffs |
+| [deploy/](deploy/README.md) | Separate production and synthetic deployment procedures |
+| [tests/](tests/) and [tools/](tools/) | Verification suites and existing engineering tools |
+| [evidence/](evidence/) | Recorded engineering evidence; preserve historical artifacts |
+| [preview/](preview/), [demo data/](demo%20data/) and [wiring guide/](wiring%20guide/) | Referenced browser specimens, synthetic datasets and wiring checks |
+
 # SYNQORIA v0.62.0 — restricted P07 persistence implementation checkpoint
 
 This source adds **23 individually tested feature-level slices** P07-B0071–B0093 covering encrypted snapshots, quarantined scoped JDBC persistence, authoritative provisioning, note index and observation correction lineage. It is **not** a production PostgreSQL/OIDC deployment or a clinically certified system. See `SYNQORIA_STATUS_v0.62.0.md`, `docs/engineering/P07_LONGITUDINAL_SECURE_PERSISTENCE_v0.62.0.md`, `evidence/v620/` and the GitHub stacked PR. Do not overwrite the authoritative `SYNQORIA_CURRENT.zip` until the parallel development branches have been reconciled.

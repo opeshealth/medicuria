@@ -16,7 +16,11 @@ export function setShellLang(next:"en"|"fr"){
 /** Applies the shell language to a screen's own state on mount and on every switch. Does nothing while no language was chosen. */
 export function useShellLangSync(set:(next:"en"|"fr")=>void){
  useEffect(()=>{
-  const apply=()=>{const next=readShellLang();if(next)set(next);};
+  const apply=(event?:Event)=>{
+   const detail=(event as CustomEvent<unknown>|undefined)?.detail;
+   const next=detail==="en"||detail==="fr"?detail:readShellLang();
+   if(next)set(next);
+  };
   apply();
   window.addEventListener(SHELL_LANG_EVENT,apply);
   return()=>window.removeEventListener(SHELL_LANG_EVENT,apply);

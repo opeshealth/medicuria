@@ -2,10 +2,14 @@
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {bff,uuid,reason} from "../../lib/clinical-bff";
-import styles from "../../app/workforce/referrals/referrals.module.css";
+import baseStyles from "../../app/workforce/referrals/referrals.module.css";
+import workspace from "./lab-workspace.module.css";
+import {handoffLabTask,takeLabTask,clearLabTask,type LabContext} from "./lab-workflow";
+import {ArrowLeft,ArrowRight,FlaskConical} from "lucide-react";
+const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root};
 /**
  * M11 laboratory screens S01-S09 (GATED BUILD, Issue #71: DO NOT ENABLE until the independent sign-off). Every action goes through the /api/lab/proxy BFF, which
  * answers 503 module_not_authorized until the module is enabled and authorised and 503 cell_not_integrated until a trusted clinical cell exists; this component
@@ -45,7 +49,10 @@ const PRIORITIES=["ROUTINE","URGENT","ASAP","STAT"] as const;
 const s=(v:unknown)=>v==null?"":String(v);
 // The bench worklist hands the specimen and order to result entry in memory, over a client-side navigation, read once, so no
 // identifier is put in the URL, browser history or browser storage. A reload or a new tab starts result entry empty.
-let entryHandoff:{specimen:string;order:string}|null=null;
+function TaskLink({screen,context,children}:{screen:Screen;context?:LabContext;children:ReactNode}){
+ return <Link href={"/workforce/clinical/"+screen} onClick={event=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(context)handoffLabTask(screen,context);else clearLabTask();}}>{children}<ArrowRight size={22} aria-hidden="true"/></Link>;
+}
+function TaskReturn({order,t}:{order?:string;t:T}){return <div className={workspace.links}><TaskLink screen="M11-S01" context={order?{order}:undefined}><ArrowLeft size={22} aria-hidden="true"/>{t.names["M11-S01"]}</TaskLink></div>;}
 function Field({id,label,value,onChange}:{id:string;label:string;value:string;onChange:(v:string)=>void}){
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
@@ -56,46 +63,55 @@ function Table({head,rows,pick,selected,idKey,empty}:{head:string[];rows:ReactNo
 }
 export function LabWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const activeScreen=useRef(screen);activeScreen.current=screen;
+ const commandPending=useRef(false);
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
  const explain=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("dark");return;}
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
-  if(status===401){setBlocked("signin");return;}
-  if(status===403&&error==="permission_denied"){setBlocked("forbidden");return;}
+  if(status===401){clearLabTask();setBlocked("signin");return;}
+  if(status===403&&error==="permission_denied"){clearLabTask();setBlocked("forbidden");return;}
   setNotice(t.denied+error.replaceAll("_"," "));
  },[t.denied]);
  const get=useCallback(async<T,>(route:string):Promise<T|null>=>{
+  const requestedScreen=activeScreen.current;
   const r=await bff<T>("lab","GET",route);
-  if(r.ok){setBlocked("");return r.data;}
+  if(activeScreen.current!==requestedScreen)return null;
+  if(r.ok)return r.data;
   explain(r.status,r.error);return null;
  },[explain]);
  const post=async(route:string,body:Record<string,unknown>):Promise<boolean>=>{
-  if(busy)return false;setBusy(true);setNotice("");
+  if(commandPending.current||blocked)return false;commandPending.current=true;setBusy(true);setNotice("");
   try{
    const r=await bff<Record<string,unknown>>("lab","POST",route,{body:{commandId:crypto.randomUUID(),...body}});
    if(!r.ok){explain(r.status,r.error);return false;}
    setNotice(t.ok);return true;
-  }finally{setBusy(false);}
+  }finally{commandPending.current=false;setBusy(false);}
  };
+ useEffect(()=>{const block=(event:MouseEvent)=>{if(commandPending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};const unload=(event:BeforeUnloadEvent)=>{if(commandPending.current){event.preventDefault();event.returnValue="";}};document.addEventListener("click",block,true);window.addEventListener("beforeunload",unload);return()=>{document.removeEventListener("click",block,true);window.removeEventListener("beforeunload",unload);};},[]);
  const num=screen.slice(4);
  return <main className={styles.root} lang={lang} data-testid={"lab-"+screen} data-real-screen-id={screen}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M11 · {screen}</p><h1>{t.names[screen]}</h1></div>
+  <div className={styles.head}><div><p className={workspace.context}><FlaskConical size={28} aria-hidden="true"/>{lang==="fr"?"Laboratoire":"Laboratory"}</p><h1>{t.names[screen]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
+  <p className={workspace.intro}>{lang==="fr"?"Suivez la demande et son échantillon jusqu’au résultat vérifié. Vérifiez le contexte avant chaque action.":"Follow the request and its specimen through to a verified result. Confirm the context before each action."}</p>
   <p className={styles.warning} role="note">{t.warning}</p>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {blocked==="dark"&&<div role="alert"><RefusalState kind="off"/></div>}
   {blocked==="nocell"&&<div role="alert"><RefusalState kind="setup"/></div>}
   {blocked==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {blocked==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {num==="S01"&&<Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S02"&&<Request t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S03"&&<Collection t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S04"&&<Receipt t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S05"&&<Worklist t={t} get={get}/>}
-  {num==="S06"&&<Entry t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S07"&&<Verification t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S08"&&<Critical t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
-  {num==="S09"&&<ReportScreen t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  <fieldset disabled={busy} aria-busy={busy}>
+  {!blocked&&num==="S01"&&<Orders t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S02"&&<Request t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S03"&&<Collection t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S04"&&<Receipt t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S05"&&<Worklist t={t} get={get}/>}
+  {!blocked&&num==="S06"&&<Entry t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S07"&&<Verification t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S08"&&<Critical t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  {!blocked&&num==="S09"&&<ReportScreen t={t} get={get} post={post} busy={busy} setNotice={setNotice}/>}
+  </fieldset>
+  {blocked&&<button type="button" onClick={()=>{setBlocked("");setNotice("");}}>{lang==="fr"?"Réessayer la connexion":"Retry connection"}</button>}
  </main>;
 }
 type T=(typeof dict)["en"]|(typeof dict)["fr"];
@@ -104,20 +120,34 @@ const codes=(v:string)=>v.split(/\s+/).map(x=>x.trim()).filter(Boolean);
 
 function Orders({t,get,post,busy,setNotice}:Props){
  const [status,setStatus]=useState("");const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const [detail,setDetail]=useState<Row|null>(null);const [cancel,setCancel]=useState("");
- const load=useCallback(async()=>{const r=await get<{orders:Row[]}>(status?"orders/status/"+status:"orders");if(r){setRows(r.orders);setSel(-1);setDetail(null);}},[get,status]);
- useEffect(()=>{void load();},[load]);
- const open=async(i:number)=>{setSel(i);const d=await get<Row>("orders/"+s(rows[i].orderId));if(d)setDetail(d);};
- const id=sel>=0?s(rows[sel]?.orderId):"";
+ const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
+ const load=useCallback(async(initial?:string)=>{
+  const request=++sequence.current;setRows([]);setSel(-1);setDetail(null);
+  const r=await get<{orders:Row[]}>(status?"orders/status/"+status:"orders");
+  if(request!==sequence.current||!r||!Array.isArray(r.orders))return;
+  setRows(r.orders);
+  if(initial){const i=r.orders.findIndex(row=>s(row.orderId)===initial);if(i>=0){setSel(i);const d=await get<Row>("orders/"+initial);if(request===sequence.current&&d&&s(d.orderId)===initial){setDetail(d);handedContext.current=null;}}}
+ },[get,status]);
+ useEffect(()=>{handedContext.current=takeLabTask("M11-S01")??handedContext.current;void load(handedContext.current?.order);return()=>{sequence.current++;};},[load]);
+ const open=async(i:number)=>{const id=s(rows[i]?.orderId);if(!uuid.test(id)||busy)return;const request=++sequence.current;setSel(i);setDetail(null);setCancel("");const d=await get<Row>("orders/"+id);if(request===sequence.current&&d&&s(d.orderId)===id)setDetail(d);};
+ const id=detail?s(detail.orderId):"";
  return <>
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="lo-status">{t.status}<select id="lo-status" value={status} onChange={e=>setStatus(e.target.value)}><option value="">—</option>{["REQUESTED","ACCEPTED","COLLECTED","RECEIVED","PROCESSED","VERIFIED","RECOLLECT_REQUIRED","CANCELLED"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label></div>
-   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button><a href="/workforce/clinical/M11-S02">{t.openRequest}</a></div></div>
+   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button><TaskLink screen="M11-S02">{t.openRequest}</TaskLink></div></div>
   <Table head={[t.patient,t.priority,t.status]} idKey={t.select} selected={sel} pick={i=>void open(i)} empty={t.empty} rows={rows.map(r=>[s(r.patientId).slice(0,8),s(r.priority),s(r.status).replaceAll("_"," ")])}/>
-  {detail&&<div className={styles.panel}><h2>{id}</h2><p>{t.tests}: {(detail.tests as string[]).join(", ")}</p>
-   <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={(detail.specimens as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
-   <div className={styles.actions}><button type="button" disabled={busy||detail.status!=="REQUESTED"} onClick={()=>void post("orders/"+id+"/accept",{}).then(ok=>{if(ok)void load();})}>{t.accept}</button></div>
+  {detail&&<div className={styles.panel}><h2>{t.names["M11-S02"]}</h2><p>{t.order}: <bdi>{id}</bdi></p><p>{t.tests}: {((detail.tests??[]) as string[]).join(", ")}</p>
+   <Table head={[t.accession,t.type,t.status]} empty={t.empty} rows={((detail.specimens??[]) as Row[]).map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
+   <div className={workspace.links}>
+    {["ACCEPTED","RECOLLECT_REQUIRED"].includes(s(detail.status))&&<TaskLink screen="M11-S03" context={{order:id}}>{t.names["M11-S03"]}</TaskLink>}
+    {detail.status==="COLLECTED"&&<TaskLink screen="M11-S04" context={{order:id}}>{t.names["M11-S04"]}</TaskLink>}
+    {["RECEIVED","PROCESSED"].includes(s(detail.status))&&<TaskLink screen="M11-S05" context={{order:id}}>{t.names["M11-S05"]}</TaskLink>}
+    {["PROCESSED","VERIFIED"].includes(s(detail.status))&&<TaskLink screen="M11-S07" context={{order:id}}>{t.names["M11-S07"]}</TaskLink>}
+    {detail.status==="VERIFIED"&&<TaskLink screen="M11-S09" context={{order:id}}>{t.names["M11-S09"]}</TaskLink>}
+   </div>
+   <div className={styles.actions}><button type="button" disabled={busy||detail.status!=="REQUESTED"} onClick={()=>void post("orders/"+id+"/accept",{}).then(ok=>{if(ok)void load(id);})}>{t.accept}</button></div>
    <div className={styles.grid}><Field id="lo-cr" label={t.cancelReason} value={cancel} onChange={setCancel}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||!reason.test(cancel)} onClick={()=>void post("orders/"+id+"/cancel",{reasonCode:cancel}).then(ok=>{if(ok)void load();})}>{t.cancel}</button></div></div>}
+   <div className={styles.actions}><button type="button" disabled={busy||!reason.test(cancel)} onClick={()=>void post("orders/"+id+"/cancel",{reasonCode:cancel}).then(ok=>{if(ok)void load(id);})}>{t.cancel}</button></div></div>}
  </>;
 }
 function Request({t,get,post,busy,setNotice}:Props){
@@ -142,13 +172,15 @@ function Request({t,get,post,busy,setNotice}:Props){
    <div className={styles.actions}><button type="button" disabled={busy} onClick={submit}>{t.submit}</button></div></div>
  </>;
 }
-function useOrder(get:Props["get"]){
- const [orderId,setOrderId]=useState("");const [order,setOrder]=useState<Row|null>(null);
- const load=useCallback(async(id?:string)=>{const o=id??orderId;if(!uuid.test(o))return false;const d=await get<Row>("orders/"+o.toLowerCase());setOrder(d);return !!d;},[get,orderId]);
- return {orderId,setOrderId,order,load};
+function useOrder(get:Props["get"],screen:Screen){
+ const [orderId,assignOrderId]=useState("");const [order,setOrder]=useState<Row|null>(null);const [context,setContext]=useState<LabContext|null>(null);const request=useRef(0),handedContext=useRef<LabContext|null>(null);
+ const load=useCallback(async(id?:string)=>{const value=(id??orderId).toLowerCase();if(!uuid.test(value))return false;const ticket=++request.current;setOrder(null);const d=await get<Row>("orders/"+value);if(ticket!==request.current)return false;if(!d||s(d.orderId)!==value)return false;setOrder(d);handedContext.current=null;return true;},[get,orderId]);
+ const setOrderId=(value:string)=>{handedContext.current=null;request.current++;setOrder(null);assignOrderId(value);};
+ useEffect(()=>{handedContext.current=takeLabTask(screen)??handedContext.current;const handed=handedContext.current;if(handed){setContext(handed);assignOrderId(handed.order);void load(handed.order);}return()=>{request.current++;};},[get,screen]);
+ return {orderId,setOrderId,order,load,context};
 }
 function Collection({t,get,post,busy,setNotice}:Props){
- const {orderId,setOrderId,order,load}=useOrder(get);
+ const {orderId,setOrderId,order,load}=useOrder(get,"M11-S03");
  const [spec,setSpec]=useState("");const [ids,setIds]=useState("");const [rb,setRb]=useState("");const [cont,setCont]=useState("");const [at,setAt]=useState(()=>new Date().toISOString());
  const specimens=((order?.specimens??[]) as Row[]).filter(x=>x.status==="AWAITING_COLLECTION");
  const chosen=specimens.find(x=>s(x.specimenId)===spec);
@@ -157,22 +189,23 @@ function Collection({t,get,post,busy,setNotice}:Props){
   if(!chosen||list.length<2||new Set(list).size!==list.length||!/^LAB[A-HJ-NP-Z2-9]{10}$/.test(rb)||!cont.trim()||Number.isNaN(Date.parse(at))){setNotice(t.invalid);return;}
   void post("specimens/"+spec+"/collect",{identifiersVerified:list,labelReadback:rb,containerCode:cont.trim(),collectedAt:new Date(at).toISOString()}).then(ok=>{if(ok)void load();});
  };
- return <div className={styles.panel}><div className={styles.grid}>
-   <Field id="lc-ord" label={t.order} value={orderId} onChange={setOrderId}/></div>
+ return <><TaskReturn t={t} order={orderId}/><div className={styles.panel}><div className={styles.grid}>
+   <Field id="lc-ord" label={t.order} value={orderId} onChange={value=>{setOrderId(value);setSpec("");setIds("");setRb("");setCont("");}}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
   <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
   <div className={styles.grid}><Field id="lc-ids" label={t.identifiers} value={ids} onChange={setIds}/><Field id="lc-rb" label={t.readback} value={rb} onChange={setRb}/>
    <Field id="lc-cont" label={t.container} value={cont} onChange={setCont}/><Field id="lc-at" label={t.collectedAt} value={at} onChange={setAt}/></div>
   <p>{t.labelNote}</p>
-  <div className={styles.actions}><button type="button" disabled={busy||!chosen} onClick={submit}>{t.collect}</button></div></div>;
+  <div className={styles.actions}><button type="button" disabled={busy||!chosen} onClick={submit}>{t.collect}</button></div></div>{order&&<div className={workspace.links}><TaskLink screen="M11-S04" context={{order:orderId}}>{t.names["M11-S04"]}</TaskLink></div>}</>;
 }
 function Receipt({t,get,post,busy,setNotice}:Props){
- const {orderId,setOrderId,order,load}=useOrder(get);
+ const {orderId,setOrderId,order,load}=useOrder(get,"M11-S04");
  const [spec,setSpec]=useState("");const [rb,setRb]=useState("");const [ok,setOk]=useState(false);const [why,setWhy]=useState("");const [note,setNote]=useState("");
  const [reasons,setReasons]=useState<Row[]>([]);
  useEffect(()=>{void get<{versions:Row[]}>("config/REJECTION_REASON").then(r=>setReasons(r?r.versions.filter(v=>v.status==="ACTIVE"):[]));},[get]);
  const specimens=((order?.specimens??[]) as Row[]).filter(x=>x.status==="COLLECTED");
- return <div className={styles.panel}><div className={styles.grid}><Field id="lp-ord" label={t.order} value={orderId} onChange={setOrderId}/></div>
+ const chosen=specimens.some(row=>s(row.specimenId)===spec);
+ return <><TaskReturn t={t} order={orderId}/><div className={styles.panel}><div className={styles.grid}><Field id="lp-ord" label={t.order} value={orderId} onChange={value=>{setOrderId(value);setSpec("");setRb("");setOk(false);setWhy("");setNote("");}}/></div>
   <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div>
   <Table head={[t.accession,t.type,t.status]} idKey={t.select} selected={specimens.findIndex(x=>s(x.specimenId)===spec)} pick={i=>setSpec(s(specimens[i].specimenId))} empty={t.empty} rows={specimens.map(x=>[s(x.accessionNo),s(x.specimenTypeCode),s(x.status).replaceAll("_"," ")])}/>
   <div className={styles.grid}><Field id="lp-rb" label={t.readback} value={rb} onChange={setRb}/>
@@ -181,37 +214,41 @@ function Receipt({t,get,post,busy,setNotice}:Props){
    <Field id="lp-note" label={t.note} value={note} onChange={setNote}/></div>
   {!reasons.length&&<p role="status">{t.noReasons}</p>}
   <div className={styles.actions}>
-   <button type="button" disabled={busy||!spec||!ok} onClick={()=>void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d)void load();})}>{t.receive}</button>
-   <button type="button" disabled={busy||!spec||!why} onClick={()=>{if(!reason.test(why)){setNotice(t.invalid);return;}void post("specimens/"+spec+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(d=>{if(d)void load();});}}>{t.reject}</button></div></div>;
+   <button type="button" disabled={busy||!chosen||!ok} onClick={()=>void post("specimens/"+spec+"/receive",{labelReadback:rb,conditionAcceptable:true}).then(d=>{if(d)void load();})}>{t.receive}</button>
+   <button type="button" disabled={busy||!chosen||!why} onClick={()=>{if(!reason.test(why)){setNotice(t.invalid);return;}void post("specimens/"+spec+"/reject",{reasonCode:why,...(note.trim()?{note:note.trim()}:{})}).then(d=>{if(d)void load();});}}>{t.reject}</button></div></div>{order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S03" context={{order:orderId}}>{t.names["M11-S03"]}</TaskLink></div>}</>;
 }
 function Worklist({t,get}:{t:T;get:Props["get"]}){
- const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
- const load=useCallback(async()=>{const r=await get<{specimens:Row[]}>("worklist");if(r)setRows(r.specimens);},[get]);
- useEffect(()=>{void load();},[load]);
- return <div className={styles.panel}><h2>{t.worklist}</h2>
+ const [rows,setRows]=useState<Row[]>([]);const [sel,setSel]=useState(-1);const context=useRef<LabContext|null>(null);const sequence=useRef(0);
+ const load=useCallback(async()=>{const request=++sequence.current;setRows([]);setSel(-1);const r=await get<{specimens:Row[]}>("worklist");if(request===sequence.current&&r&&Array.isArray(r.specimens)){setRows(r.specimens);if(context.current)setSel(r.specimens.findIndex(row=>s(row.orderId)===context.current?.order));}},[get]);
+ useEffect(()=>{context.current=takeLabTask("M11-S05")??context.current;void load();return()=>{sequence.current++;};},[load]);
+ return <><TaskReturn t={t} order={context.current?.order}/><div className={styles.panel}><h2>{t.worklist}</h2>
   <Table head={[t.accession,t.type,t.priority,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows.map(r=>[s(r.accessionNo),s(r.specimenTypeCode),s(r.priority),s(r.orderStatus).replaceAll("_"," ")])}/>
   <div className={styles.actions}><button type="button" onClick={()=>void load()}>{t.load}</button>
-   {sel>=0?<Link href="/workforce/clinical/M11-S06" onClick={()=>{entryHandoff={specimen:s(rows[sel].specimenId),order:s(rows[sel].orderId)};}}>{t.openEntry}</Link>:<span>{t.openEntry}</span>}</div></div>;
+   {sel>=0?<TaskLink screen="M11-S06" context={{specimen:s(rows[sel].specimenId),order:s(rows[sel].orderId)}}>{t.openEntry}</TaskLink>:<span>{t.openEntry}</span>}</div></div></>;
 }
 function Entry({t,get,post,busy,setNotice}:Props){
- const [orderId,setOrderId]=useState("");const [spec,setSpec]=useState("");
+ const [orderId,setOrderId]=useState("");const [spec,setSpec]=useState("");const handedContext=useRef<LabContext|null>(null);
  useEffect(()=>{
-  const h=entryHandoff;entryHandoff=null;if(!h)return;
+  handedContext.current=takeLabTask("M11-S06")??handedContext.current;const h=handedContext.current;if(!h)return;
   if(uuid.test(h.order))setOrderId(h.order.toLowerCase());
-  if(uuid.test(h.specimen))setSpec(h.specimen.toLowerCase());
+  if(h.specimen&&uuid.test(h.specimen))setSpec(h.specimen.toLowerCase());
+  void load(h.order);
  },[]);
+ const sequence=useRef(0);
+ useEffect(()=>()=>{sequence.current++;},[]);
  const [order,setOrder]=useState<Row|null>(null);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
  const [f,setF]=useState({test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",method:"",at:new Date().toISOString()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
- const load=useCallback(async()=>{
-  if(!uuid.test(orderId))return;
-  const d=await get<Row>("orders/"+orderId.toLowerCase());setOrder(d);
-  const r=await get<{results:Row[]}>("orders/"+orderId.toLowerCase()+"/results");if(r){setResults(r.results);setSel(-1);}
+ const load=useCallback(async(initial?:string)=>{
+  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setOrder(null);setResults([]);setSel(-1);
+  const d=await get<Row>("orders/"+id);if(request!==sequence.current||!d||s(d.orderId)!==id)return;
+  const r=await get<{results:Row[]}>("orders/"+id+"/results");if(request!==sequence.current||!r||!Array.isArray(r.results))return;
+  setOrder(d);setResults(r.results);handedContext.current=null;
  },[get,orderId]);
  const body=()=>({testCode:f.test.trim(),analyteCode:f.analyte.trim(),valueKind:f.kind,value:f.value.trim(),observedAt:new Date(f.at).toISOString(),...(f.kind==="QUANTITY"?{unit:f.unit.trim()}:{}),...(f.method.trim()?{methodCode:f.method.trim()}:{})});
- const valid=()=>uuid.test(spec)&&f.test.trim()&&f.analyte.trim()&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind==="TEXT"||f.unit.trim());
- return <>
-  <div className={styles.panel}><div className={styles.grid}><Field id="le-ord" label={t.order} value={orderId} onChange={setOrderId}/><Field id="le-spec" label={t.specimen+" UUID"} value={spec} onChange={setSpec}/></div>
+ const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&f.analyte.trim()&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind==="TEXT"||f.unit.trim());
+ return <><TaskReturn t={t} order={orderId}/>
+  <div className={styles.panel}><div className={styles.grid}><Field id="le-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setSpec("");}}/><Field id="le-spec" label={t.specimen+" UUID"} value={spec} onChange={setSpec}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="le-test">{t.test}<select id="le-test" value={f.test} onChange={e=>set("test")(e.target.value)}><option value="">—</option>{((order?.tests??[]) as string[]).map(x=><option key={x}>{x}</option>)}</select></label>
@@ -225,26 +262,29 @@ function Entry({t,get,post,busy,setNotice}:Props){
     <button type="button" disabled={busy} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("specimens/"+spec+"/results",body()).then(ok=>{if(ok)void load();});}}>{t.enter}</button>
     <button type="button" disabled={busy||sel<0||results[sel]?.status!=="ENTERED"} onClick={()=>{if(!valid()){setNotice(t.invalid);return;}void post("results/"+s(results[sel].resultId)+"/supersede",body()).then(ok=>{if(ok)void load();});}}>{t.correct}</button></div></div>
   <ResultsTable t={t} results={results} sel={sel} setSel={setSel}/>
+  {order&&<div className={workspace.links}><TaskLink screen="M11-S05" context={{order:orderId}}>{t.names["M11-S05"]}</TaskLink><TaskLink screen="M11-S07" context={{order:orderId}}>{t.names["M11-S07"]}</TaskLink></div>}
  </>;
 }
 function ResultsTable({t,results,sel,setSel}:{t:T;results:Row[];sel:number;setSel:(i:number)=>void}){
  return <div className={styles.panel}><h2>{t.results}</h2>
   <Table head={[t.test,t.analyte,t.value,t.unit,t.interp,t.source,t.status]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-   rows={results.map(r=>[s(r.testCode),s(r.analyteCode),s(r.valueNumeric||r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),s(r.sourceSystem||r.source).replaceAll("_"," "),s(r.status)])}/>
+   rows={results.map(r=>[s(r.testCode),s(r.analyteCode),s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," "),s(r.sourceSystem||r.source).replaceAll("_"," "),s(r.status)])}/>
   <p>{t.delta}: {t.notConfigured} · {t.qc}: {t.notConfigured}</p></div>;
 }
 function Verification({t,get,post,busy,setNotice}:Props){
  const [orderId,setOrderId]=useState("");const [order,setOrder]=useState<Row|null>(null);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
+ const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
+ useEffect(()=>{handedContext.current=takeLabTask("M11-S07")??handedContext.current;const context=handedContext.current;if(context){setOrderId(context.order);void load(context.order);}return()=>{sequence.current++;};},[]);
  const [note,setNote]=useState("");const [m31,setM31]=useState({id:"",version:"",digest:""});
- const load=useCallback(async()=>{
-  if(!uuid.test(orderId))return;
-  setOrder(await get<Row>("orders/"+orderId.toLowerCase()));
-  const r=await get<{results:Row[]}>("orders/"+orderId.toLowerCase()+"/results");if(r){setResults(r.results);setSel(-1);}
+ const load=useCallback(async(initial?:string)=>{
+  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setOrder(null);setResults([]);setSel(-1);
+  const d=await get<Row>("orders/"+id);if(request!==sequence.current||!d||s(d.orderId)!==id)return;
+  const r=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&r&&Array.isArray(r.results)){setOrder(d);setResults(r.results);handedContext.current=null;}
  },[get,orderId]);
  const rid=sel>=0?s(results[sel]?.resultId):"";const isEntered=sel>=0&&results[sel]?.status==="ENTERED";
  const link=()=>m31.id.trim()?{m31DocumentId:m31.id.trim().toLowerCase(),m31DocumentVersion:Number(m31.version),m31ContentDigest:m31.digest.trim()}:{};
- return <>
-  <div className={styles.panel}><div className={styles.grid}><Field id="lv-ord" label={t.order} value={orderId} onChange={setOrderId}/></div>
+ return <><TaskReturn t={t} order={orderId}/>
+  <div className={styles.panel}><div className={styles.grid}><Field id="lv-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setNote("");setM31({id:"",version:"",digest:""});}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <ResultsTable t={t} results={results} sel={sel} setSel={setSel}/>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-note" label={t.returnNote} value={note} onChange={setNote}/></div>
@@ -253,6 +293,7 @@ function Verification({t,get,post,busy,setNotice}:Props){
     <button type="button" disabled={busy||!isEntered} onClick={()=>{if(!note.trim()){setNotice(t.invalid);return;}void post("results/"+rid+"/verifications",{decision:"RETURNED",note:note.trim()}).then(ok=>{if(ok)void load();});}}>{t.returnIt}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-m31" label={t.m31} value={m31.id} onChange={v=>setM31(x=>({...x,id:v}))}/><Field id="lv-m31v" label={t.m31v} value={m31.version} onChange={v=>setM31(x=>({...x,version:v}))}/><Field id="lv-m31d" label={t.m31d} value={m31.digest} onChange={v=>setM31(x=>({...x,digest:v}))}/></div>
    <div className={styles.actions}><button type="button" disabled={busy||order?.status!=="VERIFIED"} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
+  {order&&<div className={workspace.links}><TaskLink screen="M11-S06" context={{order:orderId}}>{t.names["M11-S06"]}</TaskLink><TaskLink screen="M11-S09" context={{order:orderId}}>{t.names["M11-S09"]}</TaskLink></div>}
  </>;
 }
 function Critical({t,get,post,busy,setNotice}:Props){
@@ -277,23 +318,25 @@ function Critical({t,get,post,busy,setNotice}:Props){
 }
 function ReportScreen({t,get,post,busy,setNotice}:Props){
  const [orderId,setOrderId]=useState("");const [reports,setReports]=useState<Row[]>([]);const [results,setResults]=useState<Row[]>([]);const [sel,setSel]=useState(-1);
+ const sequence=useRef(0),handedContext=useRef<LabContext|null>(null);
+ useEffect(()=>{handedContext.current=takeLabTask("M11-S09")??handedContext.current;const context=handedContext.current;if(context){setOrderId(context.order);void load(context.order);}return()=>{sequence.current++;};},[]);
  const [f,setF]=useState({reason:"",note:"",test:"",analyte:"",kind:"QUANTITY",value:"",unit:"",at:new Date().toISOString()});
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
- const load=useCallback(async()=>{
-  if(!uuid.test(orderId))return;
-  const r=await get<{reports:Row[]}>("orders/"+orderId.toLowerCase()+"/reports");if(r)setReports(r.reports);
-  const x=await get<{results:Row[]}>("orders/"+orderId.toLowerCase()+"/results");if(x){setResults(x.results.filter(y=>y.status==="VERIFIED"));setSel(-1);}
+ const load=useCallback(async(initial?:string)=>{
+  const id=(initial??orderId).toLowerCase();if(!uuid.test(id))return;const request=++sequence.current;setReports([]);setResults([]);setSel(-1);
+  const r=await get<{reports:Row[]}>("orders/"+id+"/reports");if(request!==sequence.current||!r||!Array.isArray(r.reports))return;
+  const x=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&x&&Array.isArray(x.results)){setReports(r.reports);setResults(x.results.filter(y=>y.status==="VERIFIED"));handedContext.current=null;}
  },[get,orderId]);
  const latest=reports.length?reports[reports.length-1]:null;
- return <>
-  <div className={styles.panel}><div className={styles.grid}><Field id="lm-ord" label={t.order} value={orderId} onChange={setOrderId}/></div>
+ return <><TaskReturn t={t} order={orderId}/>
+  <div className={styles.panel}><div className={styles.grid}><Field id="lm-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setReports([]);setResults([]);setSel(-1);}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><h2>{t.reports}</h2>
    <Table head={["v",t.status,t.reasonCode,"M31"]} empty={t.empty} rows={reports.map(r=>[s(r.reportVersion),s(r.releasedAt),s(r.amendmentReasonCode)||"—",s(r.m31DocumentId)?s(r.m31DocumentId).slice(0,8)+" v"+s(r.m31DocumentVersion):"—"])}/>
    <p>{t.original}</p></div>
   <div className={styles.panel}><h2>{t.results}</h2>
    <Table head={[t.test,t.analyte,t.value,t.unit,t.interp]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty}
-    rows={results.map(r=>[s(r.testCode),s(r.analyteCode),s(r.valueNumeric||r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," ")])}/>
+    rows={results.map(r=>[s(r.testCode),s(r.analyteCode),s(r.valueNumeric??r.valueText),s(r.unit),s(r.interpretation)==="NOT_EVALUATED"?t.notEvaluated:s(r.interpretation).replaceAll("_"," ")])}/>
    <div className={styles.grid}><Field id="lm-val" label={t.value} value={f.value} onChange={set("value")}/><Field id="lm-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
     <Field id="lm-rs" label={t.reasonCode} value={f.reason} onChange={set("reason")}/><Field id="lm-note" label={t.note} value={f.note} onChange={set("note")}/></div>
    <div className={styles.actions}>

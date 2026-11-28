@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import path from "node:path";
+import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
+const require=createRequire(import.meta.url),appRequire=createRequire(new URL("../apps/web/package.json",import.meta.url));
+const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=require("typescript");
+const repository=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const cache=new Map();
+function load(relative){
+ const file=path.join(repository,relative);if(cache.has(file))return cache.get(file).exports;
+ const module={exports:{}};cache.set(file,module);
+ const compiled=ts.transpileModule(readFileSync(file,"utf8"),{fileName:file,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const from=createRequire(file);
+ const localRequire=name=>{
+  if(name==="react"||name.startsWith("react/"))return appRequire(name);
+  if(name==="next/link")return {__esModule:true,default:({children,...props})=>React.createElement("a",props,children)};
+  if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
+  if(name.startsWith(".")&&!path.extname(name)){const target=path.resolve(path.dirname(file),name);return load(path.relative(repository,target+(existsSync(target+".ts")?".ts":".tsx")));}
+  return from(name);
+ };
+ new Function("require","module","exports",compiled)(localRequire,module,module.exports);return module.exports;
+}
+const {ModuleHome}=load("apps/web/components/app-shell/ModuleHome.tsx");
+const catalog=JSON.parse(readFileSync(path.join(repository,"apps/web/lib/app-shell/catalog.json"),"utf8"));
+const css=readFileSync(path.join(repository,"apps/web/components/app-shell/workspace-home.module.css"),"utf8");
+const source=readFileSync(path.join(repository,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
+const base={signedIn:true,identityReady:true,user:"Synthetic staff",facility:null,statuses:{}};
+const render=(statuses={},extra={},scope="workforce")=>renderToStaticMarkup(React.createElement(ModuleHome,{scope,state:{...base,statuses,...extra}}));
+test("task workspace replaces the module directory",()=>{
+ const html=render(Object.fromEntries(catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"])));
+ assert.match(html,/<h1>Your workspace<\/h1>/);assert.match(html,/Start a task/);assert.match(html,/Patient care/);assert.match(html,/Care coordination/);assert.match(html,/Hospital operations/);
+ assert.doesNotMatch(html,/All screens|Module status summary|data-module=|M\d{2}-S\d{2}<|[0-9]+ screens/);assert.ok((html.match(/class="task"/g)||[]).length<=6);
+});
+test("only server-visible module task starts appear",()=>{
+ const html=render({M10:"available",M24:"role",M28:"off",M19:"setup",M04:"unreachable"});assert.match(html,/Open nursing tasks/);assert.doesNotMatch(html,/Review staff rosters|Review hospital analytics|Open cashier work|Open the patient worklist/);
+});
+test("check status stays honest and uses the existing canonical destination",()=>{
+ const html=render({M24:"check"});assert.match(html,/Access is decided when you open a task/);
+ const route=catalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens).find(s=>s.id==="M24-S03").route;assert.ok(html.includes('href="'+route+'"'));assert.doesNotMatch(html,/Clock in|Checked in|attendance complete/i);
+});
+test("identity setup and signed-out refusals hide task links",()=>{
+ const setup=render({M10:"available"},{identityReady:false});assert.match(setup,/Hospital sign-in needs to be configured/);assert.doesNotMatch(setup,/Open nursing tasks|Synthetic staff/);
+ const out=render({M10:"available"},{signedIn:false});assert.match(out,/Sign in to your workspace/);assert.ok(out.includes('href="/api/operations/auth/start"'));assert.doesNotMatch(out,/Open nursing tasks/);
+});
+test("missing access and outages have an honest empty state",()=>{
+ for(const statuses of [{},{M24:"unreachable"},{M24:"role"},{M24:"setup"}]){const html=render(statuses);assert.match(html,/No suggested starting tasks/);assert.doesNotMatch(html,/class="task"/);assert.match(html,/work areas in the main navigation/);}
+});
+test("platform and workforce starts remain scoped",()=>{
+ const statuses={M04:"available",M39:"available",M40:"available"};const a=render(statuses);assert.match(a,/Open the patient worklist/);assert.doesNotMatch(a,/Manage hospital cells/);const b=render(statuses,{},"platform");assert.match(b,/Manage hospital cells/);assert.doesNotMatch(b,/Open the patient worklist/);
+});
+test("no invented workload or identity-metadata clinical API",()=>{
+ assert.doesNotMatch(source,/verified-session|fetch\(|localStorage|sessionStorage|Math\.random|patients waiting|appointments today/);assert.match(render({M28:"available"}),/Review hospital analytics/);
+});
+test("flat responsive20px reading surfaces retain outline icons",()=>{
+ assert.match(css,/font-size:20px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/@media\(max-width:1050px\)/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);assert.match(css,/fill:none/);assert.match(source,/Votre espace de travail/);assert.match(source,/useShellLangSync/);
+});
+
+const {OverviewContent,readWorkspaceOverview,validDashboard,validRegistryPage,visibleOverviewData}=load("apps/web/components/app-shell/WorkspaceOverview.tsx");
+const tile={metricKey:"synthetic.metric",nameEn:"Synthetic indicator",nameFr:"Indicateur synthétique",unit:"COUNT",state:"OK",value:"12",numerator:"12",stale:false,periodStart:"2026-11-01",periodEnd:"2026-11-28",computedAt:"2026-11-28T12:00:00Z"};
+const patient={patientId:"11111111-1111-4111-8111-111111111111",identityStatus:"VERIFIED"};
+const overview=(data,lang="en")=>renderToStaticMarkup(React.createElement(OverviewContent,{lang,registry:true,analytics:true,data}));
+test("overview validates actual DTOs and rejects malformed success data",()=>{
+ assert.equal(validDashboard({tiles:[tile]}),true);assert.equal(validRegistryPage({items:[patient]}),true);
+ for(const value of [null,{}, {tiles:[{...tile,state:"invented"}]},{tiles:[{...tile,value:"secret text"}]},{tiles:[{...tile,computedAt:"not a date"}]}])assert.equal(validDashboard(value),false);
+ assert.equal(validRegistryPage({items:[{...patient,patientId:"wrong"}]}),false);assert.equal(validRegistryPage({items:Array(26).fill(patient)}),false);
+});
+test("overview renders real page scope and preserves suppression/no-data/stale in both languages",()=>{
+ const data={registry:{phase:"ready",count:2,verified:1,provisional:1},analytics:{phase:"ready",tiles:[{...tile,state:"SUPPRESSED",value:"987654321",numerator:"987654321",stale:true},{...tile,metricKey:"none",state:"NO_DATA",value:null,numerator:null}]}};
+ const en=overview(data);assert.match(en,/Current authorised page/);assert.match(en,/up to 25 records/);assert.match(en,/Hidden: group too small/);assert.match(en,/No data/);assert.match(en,/Out of date/);assert.doesNotMatch(en,/987654321|11111111/);
+ const fr=overview(data,"fr");assert.match(fr,/Page autorisée actuelle/);assert.match(fr,/Indicateur synthétique/);assert.match(fr,/Données anciennes/);
+});
+test("overview denied/unavailable/loading states never render default zero or stale values",()=>{
+ for(const phase of ["denied","login","unavailable","loading"]){const html=overview({registry:{phase},analytics:{phase}});assert.doesNotMatch(html,/<dd>0|Synthetic indicator|class="figure"/);assert.match(html,/role="status"/);}
+});
+test("existing API reads use authorised cookies and redact denied or suppressed results",async()=>{
+ const original=globalThis.fetch;const requests=[];const onlineDescriptor=Object.getOwnPropertyDescriptor(globalThis.navigator,"onLine");Object.defineProperty(globalThis.navigator,"onLine",{value:true,configurable:true});
+ try{
+ globalThis.fetch=async(url,opts)=>{requests.push({url,opts});return new Response(JSON.stringify(String(url).includes("registry")?{items:[patient,{...patient,patientId:"22222222-2222-4222-8222-222222222222",identityStatus:"PROVISIONAL"}]}:{tiles:[{...tile,state:"SUPPRESSED",value:"987654321",numerator:"987654321"}]}),{status:200});};
+ let result=await readWorkspaceOverview(true,true,new AbortController().signal);assert.equal(result.registry.count,2);assert.equal(result.registry.verified,1);assert.equal(result.registry.provisional,1);assert.equal(result.analytics.tiles[0].value,null);assert.equal(result.analytics.tiles[0].numerator,null);assert.doesNotMatch(JSON.stringify(result),/11111111|987654321/);
+ assert.equal(requests.length,2);for(const request of requests){assert.equal(request.opts.method,"GET");assert.equal(request.opts.credentials,"same-origin");assert.equal(request.opts.cache,"no-store");}
+ globalThis.fetch=async url=>new Response(JSON.stringify(String(url).includes("registry")?{error:"denied"}:{tiles:[tile]}),{status:String(url).includes("registry")?401:200});
+ result=await readWorkspaceOverview(true,true,new AbortController().signal);assert.equal(result.registry.phase,"login");assert.equal(result.analytics.phase,"login");assert.doesNotMatch(JSON.stringify(result),/Synthetic indicator/);
+ globalThis.fetch=async()=>new Response("not-json",{status:200});result=await readWorkspaceOverview(true,true,new AbortController().signal);assert.equal(result.registry.phase,"unavailable");assert.equal(result.analytics.phase,"unavailable");
+ globalThis.fetch=async()=>new Response(JSON.stringify({error:"denied"}),{status:403});result=await readWorkspaceOverview(true,true,new AbortController().signal);assert.equal(result.registry.phase,"denied");assert.equal(result.analytics.phase,"denied");
+ }finally{globalThis.fetch=original;if(onlineDescriptor)Object.defineProperty(globalThis.navigator,"onLine",onlineDescriptor);else delete globalThis.navigator.onLine;}
+});
+
+test("a new server context hides previous figures even when module flags and labels are unchanged",()=>{
+ const previous={...base,statuses:{M01:"available",M28:"available"}},next={...previous,statuses:{...previous.statuses}};
+ const value={registry:{phase:"ready",count:17,verified:17,provisional:0},analytics:{phase:"ready",tiles:[tile]}};
+ const snapshot={context:previous,value};assert.equal(visibleOverviewData(snapshot,previous),value);
+ const hidden=visibleOverviewData(snapshot,next);assert.equal(hidden.registry.phase,"loading");assert.equal(hidden.analytics.phase,"loading");const html=overview(hidden);assert.doesNotMatch(html,/Synthetic indicator|<dd>17/);
+ const overviewSource=readFileSync(path.join(repository,"apps/web/components/app-shell/WorkspaceOverview.tsx"),"utf8");
+ assert.ok(overviewSource.includes("[context,registry,analytics,refresh]"));assert.ok(overviewSource.includes("epoch.current===current&&!controller.signal.aborted"));assert.ok(overviewSource.includes("epoch.current++;controller.abort()"));assert.ok(source.includes("context={state}"));
+});
+
+test("an allowed uncurated role receives navigation guidance without a false no-access claim",()=>{
+ const html=render({M17:"available"});assert.match(html,/No suggested starting tasks/);assert.match(html,/work areas in the main navigation/);assert.doesNotMatch(html,/No work tools|Your role has no access|account may need access/);
+ assert.match(html,/Your account determines what you can do/);assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,1);
+});
+test("cashier start opens the canonical cashier screen rather than invoice review",()=>{
+ const html=render({M19:"available"});const screens=catalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens),cashier=screens.find(s=>s.id==="M19-S04"),invoice=screens.find(s=>s.id==="M19-S03");
+ assert.ok(html.includes('href="'+cashier.route+'"'));assert.ok(!html.includes('href="'+invoice.route+'"'));assert.match(html,/Open cashier work/);
+});
+test("an authorised medication administration nurse has a canonical starting task",()=>{
+ const html=render({M09:"available"});assert.match(html,/Open medication rounds/);assert.match(html,/href="\/workforce\/clinical\/M09-S01"/);assert.doesNotMatch(html,/No suggested starting tasks/);
+});
