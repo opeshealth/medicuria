@@ -210,7 +210,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <nav className={styles.nav} aria-label="Insurance workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+   <Link key={s.id} href={"/workforce/insurance/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading} / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

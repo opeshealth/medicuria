@@ -1,12 +1,15 @@
 "use client";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
+import shellCatalog from "../../lib/app-shell/catalog.json";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./content.module.css";
 import {detectLang,dictionaries,errorKey,safetyLabel,translate} from "../../lib/content/i18n";
 import type {Key,Lang} from "../../lib/content/i18n";
 import type {Failure,Result} from "../../lib/content/client";
+
+const CANONICAL_NAV_HREF=new Map(shellCatalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens.map(screen=>[screen.id,screen.route] as const))));
 
 type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boolean};
 const ContentContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
@@ -58,7 +61,7 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} aria-current={n.href.endsWith(active)?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={CANONICAL_NAV_HREF.get(n.id)??n.href} aria-current={n.href.endsWith(active)?"page":undefined}>
        <span className={styles.mono}>{n.id}</span> {t(n.key)}</Link></li>)}
      </ul>
     </nav>

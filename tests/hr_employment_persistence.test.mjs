@@ -69,8 +69,8 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
  const send=(response,status,data)=>{response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});response.end(JSON.stringify(data));};
  const server=createServer(async(request,response)=>{
   const url=new URL(request.url,"http://fixture.invalid");
-  if(url.pathname==="/"){response.writeHead(200,{"Content-Type":"text/html"});response.end('<!doctype html><html lang="en"><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
-  if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
+  if(url.pathname==="/"){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
+  if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
   const endpoint=url.pathname.replace("/api/hr/proxy/","");
   if(request.method==="GET"){
    if(endpoint==="organisation"){send(response,200,{departments:[{id:DEPARTMENT,code:"FIXTURE"}],positions:[{id:POSITION_A,title:"Same title",departmentId:DEPARTMENT},{id:POSITION_B,title:"Same title",departmentId:DEPARTMENT}]});return;}
@@ -105,7 +105,8 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
  let browser;
  try{
   browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
-  const context=await browser.newContext();
+  const context=await browser.newContext({locale:"en-US"});
+  await context.addInitScript(()=>localStorage.setItem("synq_lang","en"));
   const page=await context.newPage();
   const errors=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto(origin+"/?staffId="+STAFF_A);
@@ -117,7 +118,10 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   await page.locator("#ac-t").fill("vault/synthetic-token-A");
   await target.click();
   await page.locator("dialog:modal").waitFor();
-  await page.locator("dialog:modal").getByRole("button",{name:"Keep editing",exact:true}).click();
+  await page.locator("dialog:modal").getByRole("button",{name:"Keep editing",exact:true}).click().catch(async error=>{
+   const diagnostic=await page.evaluate(()=>({lang:document.documentElement.lang,navigatorLanguage:navigator.language,storedLanguage:localStorage.getItem("synq_lang"),dialogs:[...document.querySelectorAll("dialog")].map(node=>({open:node.open,html:node.innerHTML,buttons:[...node.querySelectorAll("button")].map(button=>({text:button.textContent,display:getComputedStyle(button).display,visibility:getComputedStyle(button).visibility,disabled:button.disabled,rect:button.getBoundingClientRect().toJSON()}))}))}));
+   const artifact=path.join(tmpdir(),"synqoria-hr-keepediting-failure.json");await writeFile(artifact,JSON.stringify({scope:"synthetic_HR_fixture_only",diagnostic,errors},null,2));await page.screenshot({path:path.join(tmpdir(),"synqoria-hr-keepediting-failure.png")});console.log("HR_MODAL_FAILURE_ARTIFACT",artifact,JSON.stringify(diagnostic));throw error;
+  });
   assert.equal(await page.locator("#ct-a").inputValue(),"10000");
   assert.equal(await page.locator("#ac-t").inputValue(),"vault/synthetic-token-A");
   await page.evaluate(()=>{const link=document.createElement("a");link.href="/away";link.id="global-away";link.textContent="Global navigation fixture";document.body.append(link);});

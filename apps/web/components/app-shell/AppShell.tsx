@@ -16,7 +16,8 @@ const T={
  fr:{skip:"Aller au contenu",menu:"Menu",closeMenu:"Fermer le menu",nav:"Espaces de travail",tasks:"Tâches de cet espace",noAreas:"Vos espaces de travail apparaissent ici une fois votre accès vérifié.",workforce:"Personnel",platform:"Plateforme",user:"Connecté en tant que",facility:"Établissement",noFacility:"Établissement absent de la session",notSigned:"Non connecté",signIn:"Se connecter",signOut:"Se déconnecter",signOutFailed:"Échec de la déconnexion. Réessayez.",crumb:"Fil d’Ariane",home:"Accueil",lang:"Affichage : EN ou FR",toEn:"EN, afficher cette page en anglais",toFr:"FR, afficher cette page en français"},
 } as const;
 
-const DOMAIN_TASK_NAV_MODULES=new Set(["M10","M19","M24","M28"]);
+// These workstations already render a complete task navigator. Preserve it once in the workspace.
+const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M34","M35","M36","M37","M38","M39","M40"]);
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
 // Exact navigation icons from UI/UX Master v1.1 module registers.
 const MODULE_ICONS:Record<string,typeof Home>={M01:Users,M02:CalendarDays,M03:Activity,M04:BedDouble,M05:FileText,M06:HeartPulse,M07:ShieldAlert,M08:Pill,M09:ClipboardCheck,M10:ClipboardList,M11:FlaskConical,M12:ScanLine,M13:Package,M14:Scissors,M15:Droplet,M16:ArrowRightLeft,M17:Stethoscope,M18:UserRound,M19:Receipt,M20:BadgeCheck,M21:ShoppingCart,M22:Boxes,M23:Wrench,M24:BriefcaseBusiness,M25:Ambulance,M26:Utensils,M27:Archive,M28:ChartNoAxesCombined,M29:Building2,M30:BookOpen,M31:Files,M32:ShieldCheck,M33:KeyRound,M34:History,M35:Plug,M36:Monitor,M37:Bell,M38:RefreshCw,M39:Network,M40:Database};
@@ -82,7 +83,14 @@ const router=useRouter();
   setCurrentHref(href);setOpen(false);
   window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));
  };
- const activeScreenId=useMemo(()=>resolveScreenId(catalog,currentHref),[currentHref]);
+ const activeScreenId=useMemo(()=>{
+  const selected=resolveScreenId(catalog,currentHref);if(selected)return selected;
+  const url=new URL(currentHref,"https://synqoria.invalid");
+  if(url.searchParams.has("screen")||url.hash)return null;
+  // Existing module landing hubs use the unique parent of their registered task routes.
+  const hubs=catalog.groups.flatMap(group=>group.modules).filter(module=>module.screens.length>0&&module.screens.every(screen=>new URL(screen.route,"https://synqoria.invalid").pathname.replace(/\/[^/]+$/,"")===url.pathname));
+  return hubs.length===1?hubs[0].screens[0].id:null;
+ },[currentHref]);
  useEffect(()=>{
   if(!open)return;
   firstLink.current?.focus();
@@ -101,7 +109,9 @@ const router=useRouter();
  },[open]);
  const change=useCallback((next:Lang)=>{setLang(next);setShellLang(next);},[]);
  const trail=useMemo(()=>crumbs(activeScreenId,lang),[activeScreenId,lang]);
- const groups=shell==="platform"?catalog.groups.filter(g=>g.id==="platform"):[...catalog.groups.filter(g=>g.id!=="platform"),...catalog.groups.filter(g=>g.id==="platform").map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")}))];
+ const platformGroups=catalog.groups.filter(group=>group.id==="platform");
+ const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&module.screens.some(screen=>screen.id===activeScreenId))})).filter(group=>group.modules.length>0);
+ const groups=shell==="platform"?platformGroups:[...catalog.groups.filter(g=>g.id!=="platform"),...platformGroups.map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")})),...contextualPlatform];
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.screens.some(screen=>screen.id===activeScreenId));
  const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id));
@@ -160,8 +170,8 @@ const router=useRouter();
      <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{currentArea.modules.map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;return <li key={module.id}><Link href={module.screens[0].route} onClick={event=>navigateIntent(event,module.screens[0].route)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
     </nav>}
     {currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&<nav className={styles.taskNav} aria-label={t.tasks}>
-     <p>{currentModule[lang]}</p>
-     <ul>{currentModule.screens.map(s=><li key={s.id}><Link href={s.route} onClick={event=>navigateIntent(event,s.route)} aria-current={activeScreenId===s.id?"page":undefined}>{s[lang]}</Link></li>)}</ul>
+     <details open={currentModule.screens.length<=7||undefined}><summary>{t.tasks}: {currentModule.screens.find(screen=>screen.id===activeScreenId)?.[lang]??currentModule[lang]}<ChevronDown size={20} aria-hidden="true"/></summary>
+     <ul>{currentModule.screens.map(s=><li key={s.id}><Link href={s.route} onClick={event=>navigateIntent(event,s.route)} aria-current={activeScreenId===s.id?"page":undefined}>{s[lang]}</Link></li>)}</ul></details>
     </nav>}
     <div id="app-content" tabIndex={-1}>{children}</div>
    </div>

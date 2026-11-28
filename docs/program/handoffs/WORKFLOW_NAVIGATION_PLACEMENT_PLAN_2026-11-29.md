@@ -398,3 +398,52 @@ The after column is the working catalog snapshot, not proof of final UI placemen
 ## Approved M06 P1 context-binding batch (before implementation)
 
 Limit changes to ObservationCapture.tsx and ObservationLifecycle.tsx plus focused tests. Bind loaded revision to exact selected patient/encounter; invalidate revision, values and displayed rows on context changes or authority denial. Reject late summary/list/lineage responses by request epoch and scope. Lock pending controls and synchronously block double commands. Preserve every existing command, transition, endpoint, label and action; no clinical thresholds or approval changes. Verify controlled real React negative cases for changed patient, pending edits, delayed reads and401/403. This is engineering verification only; no live clinical writes or production acceptance.
+
+## Final native task-navigation audit (read-only source findings)
+
+All40 modules were classified against their actual canonical renderer and authored navigation arrays. This is source equivalence evidence, not proof that all role-specific live tasks were clicked. Only suppress the generic menu where the retained native menu provides complete coverage. Preserve every native extra link and every clinical/action control.
+
+| Module | Native coverage | Decision / evidence |
+|---|---|---|
+| M01 | Registry S02/S04/S05/S06 only | Keep generic; S01/S03 not in native menu. |
+| M02 | S01–S05 full | SchedulingWorkbench.tsx:371 full screens.map. |
+| M03 | No complete module menu | Keep generic. |
+| M04 | BedBoard menu appears only on S04/S05 | Keep generic across all seven renderers. |
+| M05 | Loaded-context next/back links only | Keep generic. |
+| M06 | Back links, separate capture/lifecycle panes | Keep generic. |
+| M07 | S01–S05 full | AllergyWorkbench.tsx:184 SCREENS. |
+| M08 | S01–S07 full | MedicationWorkbench.tsx:148 SCREENS. |
+| M09 | S01–S05 full | DoseAdministrationWorkbench.tsx:80 SCREENS; duplicate confirmed by coordinator browser. |
+| M10 | S01–S05 full | NursingWorkbench workflow bar; existing suppression retained. |
+| M11 | Conditional order/specimen/result next/back links | Keep generic nine-task coverage. |
+| M12 | No complete module menu | Keep generic. |
+| M13 | Conditional queue/review/handover/stock links | Keep generic seven-task coverage. |
+| M14 | No complete module menu | Keep generic. |
+| M15 | S01–S06 full | BloodBankWorkbench.tsx:166 screens. |
+| M16 | S01–S05 full | ReferralWorkbench.tsx:204 screens. |
+| M17 | Main S01–S04 only, excludes24 package screens | Keep generic28-task coverage. |
+| M18 | Eight patient tabs conditionally mounted; staff S07 separate | Keep generic; not complete equivalent workforce navigation. |
+| M19 | S01–S07 plus existing setup | BillingWorkbench.tsx:70; existing suppression retained. |
+| M20 | S01–S06 full | InsuranceWorkbench.tsx:212; root corrected existing links to primary /workforce/insurance/<id>, preserving all six and removing debug IDs from labels. |
+| M21 | Operations back link only | Keep generic. |
+| M22 | Operations back link only | Keep generic. |
+| M23 | Operations back link only | Keep generic. |
+| M24 | S01–S06 full | hr/ui.tsx:64; links already canonical and retained unchanged. |
+| M25 | Operations back link only | Keep generic. |
+| M26 | S01–S04 full | nutrition/ui.tsx:66; links already canonical and retained unchanged. |
+| M27 | Back to mortuary directory/operations only | Keep generic. |
+| M28 | S01–S05 full | analytics/ui.tsx:59; existing suppression retained. |
+| M29 | Frame/operations back links only | Keep generic. |
+| M30 | S01–S05 full | content/ui.tsx:61; rendered href now catalog-resolved by NAV.id; legacy href retained only for active slug/fallback. |
+| M31 | Template/operations back links only | Keep generic. |
+| M32 | S01–S05 full | PrivacyWorkbench.tsx:192 screens. |
+| M33 | Five screens use full7 menu, but GrantAdmin S03/S05 use only2 | Keep generic module-wide; otherwise five destinations disappear on those two views. |
+| M34 | S01–S05 full | AuditWorkbench.tsx:249 screens. |
+| M35 | S01–S06 full | IntegrationWorkbench.tsx:153 screens. |
+| M36 | S01–S05 full | M36Workbench.tsx:357 plus lib/m36/screens.ts. |
+| M37 | S01–S04 full | NotificationWorkbench.tsx:154 screens. |
+| M38 | S01–S05 full | offline/ui.tsx:59 NAV. |
+| M39 | Five canonical tasks plus existing S06 | fleet/ui.tsx:60 NAV; preserve extra existing configuration link. |
+| M40 | Six canonical tasks plus existing S07 | reliability/ui.tsx:61 NAV; preserve extra existing posture link. |
+
+Final link-repair command: `node --test tests/m24_hr_frontend.test.mjs tests/m26_nutrition_frontend.test.mjs tests/m30_content_frontend.test.mjs tests/m20_insurance_web.test.mjs` —35 passed,0 failed,0 skipped. Existing NAV arrays, active-state logic and fallback destinations are preserved; only M30 rendered hrefs now bind to the existing catalog; M24/M26 already-canonical links remain unchanged. No Next build or live API write was performed by this repair worker. Final publisher and clicked role journeys remain coordinator-owned.

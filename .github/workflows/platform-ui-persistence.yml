@@ -10,6 +10,8 @@ on:
       - 'apps/web/components/nursing/**'
       - 'apps/web/components/lab/**'
       - 'apps/web/components/pharmacy/**'
+      - 'apps/web/components/insurance/InsuranceWorkbench.tsx'
+      - 'apps/web/components/content/ui.tsx'
       - 'apps/web/components/observations/**'
       - 'apps/web/app/login/**'
       - 'apps/web/components/hr/Employment.tsx'

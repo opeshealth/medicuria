@@ -42,6 +42,9 @@
 .navHint{margin:16px 12px;font-size:20px;line-height:1.6;color:#fff}
 .taskNav{margin:16px clamp(16px,3vw,32px);padding:16px 0;border-block:1px solid var(--border)}
 .taskNav p{margin:0 0 12px;font-size:20px;font-weight:700;color:var(--navy)}
+.taskNav summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;min-height:48px;font-weight:600;color:var(--navy);cursor:pointer;list-style:none}
+.taskNav summary::-webkit-details-marker{display:none}
+.taskNav summary svg{fill:none;flex:none}
 .taskNav ul{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
 .taskNav li{min-width:0;max-width:100%}
 .taskNav a{display:flex;align-items:center;min-height:48px;padding:10px 16px;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:20px;line-height:1.5;color:var(--navy);background:var(--surface);text-decoration:none;overflow-wrap:anywhere}
@@ -59,6 +62,8 @@
 .areaNav a svg{fill:none;flex:none}
 .areaNav a[aria-current="page"]{background:var(--subtle);font-weight:650;border-inline-start-color:var(--navy)}
 .areaNav a span{min-width:0;overflow-wrap:anywhere}
+/* These local peer links are fully retained by the visible complete task navigator above. */
+.content:has(>.taskNav) :global(nav[aria-label="Identity workstations"]),.content:has(>.taskNav) :global(nav[aria-label="Bed workstations"]){display:none}
 /* The workforce reading size is explicit so legacy module styles cannot shrink forms or navigation. */
 .shell :where(p,label,input,select,textarea,button,td,th,dt,dd,legend,small,code,summary,a){font-size:20px!important}
 .shell .content :where(main,section,form,fieldset,div,span,ul,ol,li,dl){font-size:20px!important}

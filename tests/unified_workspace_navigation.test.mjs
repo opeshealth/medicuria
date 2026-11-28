@@ -82,6 +82,19 @@ test("related workspaces are on the right and preserve every allowed module dest
  for(const module of modules)assert.ok(right.includes('href="'+module.screens[0].route+'"'),module.id);
  assert.match(right,/Change workspace/);assert.doesNotMatch(sidebar(html),/class="areaNav"|Change workspace/);
 });
+
+test("an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs",()=>{
+ const html=render({route:"/workforce/reliability",statuses:{M40:"available",M05:"role"}});
+ const rail=sidebar(html);assert.match(rail,/Platform/);assert.match(rail,/<a(?=[^>]*href="\/workforce\/reliability\/health")(?=[^>]*aria-current="page")/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);
+ const ambiguous=render({route:"/workforce/clinical",statuses:{M04:"available",M05:"available"}});assert.doesNotMatch(ambiguous,/class="taskNav"/);
+});
+
+test("large task sets remain complete in a labelled right-side selector",()=>{
+ const module=catalog.groups.flatMap(group=>group.modules).find(module=>module.id==="M17");
+ const html=render({route:module.screens[0].route,statuses:{M17:"available"}});
+ const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(tasks);assert.match(tasks,/<details><summary>/);
+ for(const screen of module.screens)assert.ok(tasks.includes('href="'+screen.route+'"'),screen.id);
+});
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
  assert.match(css,/\.shell\{font-size:20px/);assert.match(css,/\.sidebar a\{[^}]*font-size:20px/);assert.match(css,/\.workArea summary\{[^}]*font-size:20px/);assert.match(css,/\.taskNav a\{[^}]*font-size:20px/);
  assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
