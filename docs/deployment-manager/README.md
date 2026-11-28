@@ -1,0 +1,73 @@
+# SYNQORIA Enterprise Deployment Manager
+
+SEDM extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. It administers one standalone hospital installation. Baseline source is `215ba422aeb5a4d447d33738c3e06004d33f5bfd`. The 40 canonical modules and 261 clinical screens retain their existing authorities.
+
+This increment provides a working local management service, React interface, persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. Full hospital installation, HA, provider integration and commissioning remain subject to the implementation status register and independent evidence.
+
+## Build and run
+
+The portable CLI uses Go 1.27.4, with timezone data embedded for offline Windows/Linux operation. Its dependencies are pinned in `tools/deployment-manager/go.mod` and `go.sum`. The interface reuses the repository's React, TypeScript, Lucide and Next build tooling.
+
+```sh
+cd tools/deployment-manager
+go test ./...
+go build -trimpath -o bin/synqoriactl ./cmd/synqoriactl
+cd ../../apps/deployment-manager
+npm run build
+cd ../..
+tools/deployment-manager/bin/synqoriactl serve --root . --state-dir /secure/sedm-state
+```
+
+The listener defaults to `127.0.0.1:8765`. SEDM writes a one-use bootstrap credential into a private file named on stderr. The credential expires after ten minutes. It establishes a fifteen-minute HttpOnly, SameSite=Strict session, with CSRF verification for mutations. Retrieve the credential locally as the owning OS administrator. Never place it in URLs, Git, screenshots or support bundles. The bootstrap service is intended for restricted local setup. Production administrator federation/MFA and post-commissioning administration require the approved identity integration.
+
+The management interface has twenty installation stages and twenty-two operational sections. Each section displays reported data and explicit missing evidence. The configuration editor saves drafts through the management service, survives service/browser restarts, and rejects stale overwrites with HTTP 409. Credentials have separate secret-store references. Draft persistence requires syntactically valid JSON and accepts incomplete deployment fields.
+
+## CLI examples
+
+```sh
+synqoriactl version --json
+synqoriactl doctor --json
+synqoriactl inventory --root . --json
+synqoriactl preflight --root . --config hospital.json --json
+synqoriactl plan --root . --config hospital.json --state-dir /secure/sedm-state
+synqoriactl status --state-dir /secure/sedm-state --json
+synqoriactl install --operation OPERATION_ID --root . --state-dir /secure/sedm-state --authorize-host-changes
+synqoriactl diagnostics --json
+synqoriactl support bundle --output sanitized-support.json
+synqoriactl acceptance status --json
+```
+
+`--dry-run` on installation creates a saved plan. Executing a plan additionally requires explicit host-change authorization, an independent operation-bound signed approval, a separately trusted signed release manifest, exact values/manifest checksums and the existing chart's required production inputs. The local web server requires `--authorize-host-changes` at startup before it permits execution requests. Confirmation text in the browser cannot establish approval authority.
+
+The initial implementation executes only the fixed Helm/kubectl installation steps. Command families that need unimplemented recovery, node-management or provider adapters return an explicit error. They never substitute a successful no-op. The status register identifies these gaps.
+
+## Approval and trust
+
+The private state directory holds `release-trust.pub`, an independently supplied Ed25519 PKIX PEM public key, and `approval-authority.json`, containing the separate approving actor and PKIX PEM public key. Approval files are named `<operation-id>.approval`. They bind the operation ID, immutable plan digest, configuration fingerprint, independent approver and expiry of at most one hour.
+
+```sh
+synqoriactl approval sign --state-dir /secure/sedm-state --operation OPERATION_ID \
+  --approver APPROVED_ACTOR --key /custodied/approval-signing-key.pem \
+  --output /secure/sedm-state/OPERATION_ID.approval
+```
+
+Use approved local key custody and a separately controlled approving identity. Private signing keys are supplied explicitly and never generated as implicit trust roots. Runtime state is owner-only, uses an OS process lock, atomic file replacement, file synchronization, configuration/plan digests and chained checkpoint records. Unknown outcomes during a mutating step require an independently reviewed recovery plan. SEDM does not automatically roll application images back after potentially irreversible migration hooks.
+
+## Offline packages
+
+```sh
+synqoriactl offline bundle build --input approved-release-directory \
+  --bundle synqoria-offline-bundle.tar.zst --key /custodied/release-signing-key.pem --release RELEASE
+synqoriactl offline bundle import --bundle synqoria-offline-bundle.tar.zst \
+  --output /staging/new-release --key /trusted/release-public-key.pem
+synqoriactl offline bundle verify --root /staging/new-release \
+  --manifest /staging/new-release/synqoria-deployment-manifest.json --key /trusted/release-public-key.pem
+```
+
+Packages support deterministic Zstandard/tar and gzip/tar, with an Ed25519-signed SHA-256 manifest. The complete approved OS/Kubernetes/image/provider payload remains pending. Import authenticates the manifest before extracting payload, bounds decompression and declared sizes, checks the compression footer and every artifact hash, then publishes a new private staging directory. Traversal, symlinks, duplicates, device paths and unsigned extras are refused. Package signatures establish artifact authenticity and integrity. Hospital production authorization follows its separate acceptance process.
+
+## Evidence and operating guides
+
+Inventory, architecture, provisioning, hardware, security, recovery and monitoring guides are in the adjacent subdirectories. `IMPLEMENTATION_STATUS.json` records implemented behavior, incomplete requirements, executed evidence and remaining infrastructure dependencies. The existing `deploy/production/REQUIRED_INPUTS.md`, `KMS_PROVIDER_INTERFACE.md` and `BACKUP_RESTORE_RUNBOOK.md` remain deployment contracts.
+
+The repository's quarantined migrations require independent review. SEDM currently blocks automated installation when such files are present. Production KMS custody, local OIDC/MFA, real-cluster installation, failure-domain tests, offline rehearsals and institutional approvals remain explicit acceptance gates.

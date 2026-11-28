@@ -1,0 +1,88 @@
+{
+  "apiVersion": "synqoria.sedm.packaging-evidence.v1",
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "productionAuthorized": false,
+  "sourceDirtyAtCandidateBuild": true,
+  "tests": [
+    {
+      "command": "python -m unittest discover -s tools/deployment-manager/packaging -p test_assemble.py -v",
+      "exitCode": 0,
+      "passed": 9,
+      "scope": "Six candidate fixture contracts plus three explicit stub-sidecar Zstandard/tamper/private-key regressions; ELF fixtures are never executed."
+    },
+    {
+      "command": "Python PyYAML safe_load .github/workflows/sedm-ci.yml",
+      "exitCode": 0,
+      "scope": "YAML parsed, three jobs; GitHub workflow itself has not run yet"
+    },
+    {
+      "command": "npm view react@19.3.1 version and npm view next@16.4.5 version --registry=https://registry.npmjs.org",
+      "exitCode": 0,
+      "observed": [
+        "19.3.1",
+        "16.4.5"
+      ]
+    },
+    {
+      "command": "npm install --package-lock-only --ignore-scripts --workspaces=false --registry=https://registry.npmjs.org",
+      "exitCode": 0,
+      "scope": "standalone lock resolution, metadata audit reported zero vulnerabilities; this is not artifact qualification"
+    },
+    {
+      "command": "python tools/deployment-manager/packaging/assemble.py --root . --binary tools/deployment-manager/bin/synqoria-deployment-manager-linux-amd64 --ui-dist apps/deployment-manager/dist --output <new-temporary-candidate> --release engineering-215ba422 --go <verified-Go1.27.4>/bin/go.exe",
+      "exitCode": 0,
+      "scope": "actual built Linux amd64 ELF plus actual built UI, current source inventory and SQL"
+    }
+  ],
+  "candidate": {
+    "manifestSha256": "bcfaa9246cdb63e4f302298206fbda72f9afb1580479b2ef322f8f06ccbbdce8",
+    "payloadFiles": 280,
+    "migrationSourceFiles": 248,
+    "sbomComponents": 30,
+    "uiDependencyVersionMismatches": [],
+    "signed": false,
+    "offlineInstallationDemonstrated": false,
+    "binary": {
+      "path": "synqoria-deployment-manager-linux-amd64",
+      "sha256": "4d5179d7bb775354496a6f86564c3509028bf6052975014ebe395f79730a152f",
+      "size": 8794236,
+      "executable": true
+    }
+  },
+  "notExecuted": [
+    "GitHub exact-head CI",
+    "optional authority signing adapter with a production signing key",
+    "complete signed offline hospital installation",
+    "offline upgrade and HA qualification"
+  ],
+  "sourceSha256": {
+    ".github/workflows/sedm-ci.yml": "241b78795e0660f28ed54bfafe38487c34ee0bb6f1f281f42db9ffa7475a150c",
+    "tools/deployment-manager/packaging/assemble.py": "b5e5ea3ee44176424bbc21d3976bf3a074a6c84d362baed76149b8f2f72fa1a1",
+    "tools/deployment-manager/packaging/test_assemble.py": "8021d07893aabe20132c3e8a0ed5f3dc4b87ad2e3f751a318f73f1c23e5495d7",
+    "apps/deployment-manager/package-lock.json": "43fcda3d4b3280e3052e9b678342ff9742dc8ee48eff281bbc06b4245bbef2e2",
+    "docs/deployment-manager/releases/README.md": "e187818708425fe9e249dc01d3ca78ab4043fae9a47db155319065611361c45e",
+    "tools/deployment-manager/packaging/signed_candidate_smoke.py": "2622cf71b22292837a3238c19472ae6821badc74b93a16a0fbc3012520159da5",
+    "docs/deployment-manager/releases/ZSTD.md": "fc2bbc35734ed4cbdd03b61139c1e7ec0184694560d227aeebda256b40b8695b"
+  },
+  "syntheticSignedCandidateSmoke": {
+    "command": "python tools/deployment-manager/packaging/signed_candidate_smoke.py --execute-synthetic-signing --root . --go <verified-Go1.27.4>/bin/go.exe --cli tools/deployment-manager/bin/synqoriactl.exe --binary tools/deployment-manager/bin/synqoria-deployment-manager-linux-amd64 --ui-dist apps/deployment-manager/dist",
+    "exitCode": 0,
+    "environment": "Windows, Go1.27.4, real rebuilt Windows signer/importer and Linux amd64 binary, actual built UI; source tree dirty at baseline commit",
+    "result": {
+      "status": "PASSED",
+      "codec": "zstd",
+      "signingAuthority": "isolated_synthetic_test_key",
+      "signedPayloadFiles": 280,
+      "signedArchiveSha256": "743e797157826bffbd676d91a6cc5d4a7794dac4b700a8bf83c06ecc3f354817",
+      "publicSidecarsVerified": true,
+      "restoredArtifactHashesVerified": true,
+      "postSigningChecksumsVerified": true,
+      "privateKeyExcluded": true,
+      "productionAuthorized": false
+    },
+    "windowsCliSha256": "31c1b443fc09c4187d56df07886a39501f5e7410af8878c70a1d108ce8ff073f",
+    "linuxBinarySha256": "5d4c50535cb7984afa2b2210dd54015adbd8f496c2478a4a6ef5121326f93b0a",
+    "uiAppSha256": "958ec165a99967480756d2962c69aec7a1a7440164c408f6a65134e553cbadfd",
+    "temporaryPrivateKeyAndRestoredDirectoryCleaned": true
+  }
+}

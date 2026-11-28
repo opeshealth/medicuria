@@ -1,0 +1,196 @@
+{
+  "apiVersion": "synqoria.sedm.review.v1",
+  "reviewType": "independent_agent_source_review",
+  "reviewedAt": "2026-11-28",
+  "executionEvidence": "Independent Windows Go 1.27.4 regression subset passed 20 tests. Initial sandboxed run failed host ACL operations; authorized retry with disposable host directories passed. These are local engineering tests, not live infrastructure or hospital acceptance.",
+  "findings": [
+    {
+      "id": "SEDM-REVIEW-001",
+      "priority": "P1",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/state.go",
+      "symbol": "verifyInstallation / executeStep",
+      "problem": "Release verification checks mutable manifest and artifact files, then verifyInstallation reads the manifest again and Helm later reopens the chart and values. Those separately read bytes are not guaranteed to be the bytes already verified.",
+      "requiredBehavior": "Bind installation to a privately owned verified snapshot, return the parsed verified manifest, and execute only from protected verified bytes. Recheck integrity immediately at the execution boundary.",
+      "regressionRequired": "Attempt manifest, chart and selected-value replacement between verification and subprocess invocation, and assert rejection or use of the original verified snapshot.",
+      "remediationObserved": "Execution uses a private read-only snapshot, re-verifies its signature, and pins manifest SHA-256 in the approved configuration. Copy size hardening remains a distinct new finding SEDM-REVIEW-008.",
+      "passingRegressionNames": [
+        "TestPrivateReleaseSnapshotRetainsVerifiedBytes",
+        "TestChangedValuesAndQuarantinedMigrationsDenyExecution"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-002",
+      "priority": "P1",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/release.go",
+      "symbol": "BuildBundle / ImportBundle",
+      "problem": "Bundle entries and imported files are all created with mode 0600. An offline installer or other required executable loses its executable permission after import.",
+      "requiredBehavior": "Bind a minimal permitted executable flag to signed artifact metadata and preserve that permission after authenticity validation, or provide a deliberate documented executable-publication step. Never restore arbitrary privileged mode bits from the archive.",
+      "regressionRequired": "Round-trip a signed synthetic executable on Linux and verify its approved mode and successful execution after import. Reject setuid, setgid and writable-by-others executable modes.",
+      "remediationObserved": "Signed executable metadata is restored after import; ELF/shebang discovery is tested on Windows. Actual Linux executable invocation remains outside this Windows review.",
+      "passingRegressionNames": [
+        "TestSignedOfflineRoundTripAndTamperRejection",
+        "TestExecutableMetadataSurvivesWindowsPackaging"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-003",
+      "priority": "P1",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/server.go",
+      "symbol": "Server.handle /api/execute",
+      "problem": "The parsed approval field is ignored. Once startup AllowHostChanges is enabled, a session can execute any stored plan without an operation-bound approval record or independent approver.",
+      "requiredBehavior": "Require an explicit approval bound to the immutable operation identifier, plan digest and configuration fingerprint. Critical operations need independent maker-checker authority. Record the approval and reject changed plans or missing approval.",
+      "regressionRequired": "Show that startup authorization alone and an empty/wrong approval cannot execute, then verify an approved unchanged plan can proceed and audit records include the approval.",
+      "remediationObserved": "Store.Execute now verifies independently signed operation-bound approval before actions and before mutation. The HTTP approval string remains unused but cannot bypass this persisted authority requirement.",
+      "passingRegressionNames": [
+        "TestApprovalBindsExactOperationAndIndependentActor",
+        "TestApprovalRejectsMissingExpiredAndExcessLifetime",
+        "TestApprovalRejectsTamperedSignatureAndAuthority",
+        "TestExecutionRequiresAuthorizationAndCompletedReplayDoesNotRepeat"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-004",
+      "priority": "P1",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/lock_windows.go",
+      "symbol": "privateDirectory",
+      "problem": "icacls /inheritance:r /grant:r removes inherited ACEs and replaces the caller's grant but retains existing explicit grants for other principals. A pre-existing state directory with an explicit Everyone ACE can remain exposed.",
+      "requiredBehavior": "Reject broad existing ACLs or install and validate a protected DACL permitting only the intended local administrator authority. Verify bootstrap token, operation records and release trust key are protected.",
+      "regressionRequired": "Create a disposable state directory with an explicit broad ACE, run NewStore, and prove refusal or removal of that ACE without modifying an unrelated directory.",
+      "remediationObserved": "Windows DACL setup resets existing ACEs before removing inheritance. Nonempty unmarked directories are rejected. A dedicated explicit-Everyone-ACE regression was not executed in this review.",
+      "passingRegressionNames": [
+        "TestUnrecognizedStateDirectoryIsNeverRepermissioned"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-005",
+      "priority": "P1",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/release.go",
+      "symbol": "safeArchivePath",
+      "problem": "Archive paths permit Windows reserved device names, trailing-dot/space aliases and control characters. Import opens entries before signature verification, so platform-specific device path semantics must be rejected before any open.",
+      "requiredBehavior": "Reject CON, NUL, AUX, PRN, COM1 through COM9, LPT1 through LPT9 and their extension variants, trailing dots/spaces, and control characters in every archive path component on every platform.",
+      "regressionRequired": "Verify path refusal for all reserved-name variants, nested paths, mixed case and aliasing suffixes while preserving ordinary relative artifact paths.",
+      "remediationObserved": "Source rejects ordinary Windows device names, trailing dots/spaces and ASCII control characters. Corresponding path tests pass.",
+      "passingRegressionNames": [
+        "TestArchiveRejectsWindowsDeviceAndAliasedPaths",
+        "TestArchiveTraversalCannotEscapeStaging"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-006",
+      "priority": "P2",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/state.go",
+      "symbol": "Store.Plan / Store.Execute",
+      "problem": "Return expressions of the form return op, s.save(&op, ...) copy the operation before save mutates its updated timestamp and audit chain. The returned operation can omit the checkpoint actually persisted.",
+      "requiredBehavior": "Save first, check the error, and return the post-save operation so API and CLI state match the durable record.",
+      "regressionRequired": "Compare every successful Plan/Execute return value with Store.Load and verify audit entries and timestamps agree.",
+      "remediationObserved": "Plan and Execute save before returning their updated operation. Existing persistence/replay regressions pass; an explicit deep equality audit-response test was not added.",
+      "passingRegressionNames": [
+        "TestPlanPersistsConfigurationFingerprintAndRejectsTampering",
+        "TestExecutionRequiresAuthorizationAndCompletedReplayDoesNotRepeat"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-007",
+      "priority": "P2",
+      "status": "source_remediated_local_regression_reviewed",
+      "source": "tools/deployment-manager/internal/sedm/release.go",
+      "symbol": "ImportBundle",
+      "problem": "Extracted files and directory metadata are closed and renamed without fsync. Atomic naming does not establish power-loss durability of the imported release.",
+      "requiredBehavior": "Synchronize artifact files and the staged directory before publication, then synchronize the destination parent where supported. Document any platform durability limitation.",
+      "regressionRequired": "Use filesystem-operation fault injection to verify failed synchronization cannot report a successfully durable import.",
+      "remediationObserved": "Source synchronizes extracted files, staged root and publication parent where supported. Windows syncDirectory is explicitly a no-op; Linux power-loss/fault-injection evidence remains pending.",
+      "passingRegressionNames": [
+        "TestSignedOfflineRoundTripAndTamperRejection"
+      ]
+    },
+    {
+      "id": "SEDM-REVIEW-008",
+      "priority": "P1",
+      "status": "source_remediated_final_regression_pending",
+      "source": "tools/deployment-manager/internal/sedm/snapshot.go",
+      "symbol": "snapshotRelease",
+      "problem": "The source tree is mutable until copied. An artifact replaced or grown after VerifyRelease is copied with unbounded io.Copy and can exhaust installation/state storage before final verification rejects it. Manifest and signature copies also need bounded reads.",
+      "requiredBehavior": "Copy each artifact with a limit bound to its signed Artifact.Size plus one byte, reject changed file identity/type/size, hash while copying, and bound manifest/signature reads before staging.",
+      "regressionRequired": "Grow/replace an input between source verification and copy and verify bounded rejection without filling destination storage.",
+      "remediationObserved": "snapshotRelease now checks opened file identity/type/signed size, copies through io.LimitReader(size+1), hashes during copy and rejects mismatches before publication. Manifest and signature reads are explicitly bounded. Final regression suite remains with integration owner."
+    },
+    {
+      "id": "SEDM-REVIEW-009",
+      "priority": "P1",
+      "status": "source_remediated_final_regression_pending",
+      "source": "tools/deployment-manager/internal/sedm/release.go",
+      "symbol": "BuildBundle",
+      "problem": "The externally supplied signing key is excluded by resolved path, but a hardlink to that key under an innocuous input name can still be packaged and disclose its private bytes.",
+      "requiredBehavior": "Reject source files that are os.SameFile as the supplied signing key and consider refusing private-key PEM markers in source artifacts.",
+      "regressionRequired": "Create an external synthetic signing key, hardlink it inside release input under an innocuous name, and verify bundle creation refuses without leaving an output.",
+      "remediationObserved": "BuildBundle now compares each artifact with the externally supplied signing key using os.SameFile and rejects an alias. Signing-key read is bounded. TestSigningKeyHardlinkIsRefused was added by the owner but was not run in this review pass.",
+      "regressionNamesPending": [
+        "TestSigningKeyHardlinkIsRefused"
+      ]
+    }
+  ],
+  "reviewedSourceCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "uncommittedSourceReviewed": true,
+  "reviewedSourceSHA256": {
+    "state.go": "620e040c13204ca3d33f0b143e5846f6411fd17752b87aae468122df010111c3",
+    "release.go": "6b9e52752401345465a2a14da9f709ce3fcf9357b80e2b8572eeba0935db88a9",
+    "snapshot.go": "4e234a1710f223538012b0dbf8dee81c26c2c371353c3e49de6b867df93b8546",
+    "approval.go": "7bd7164e35d4544425328edbf9415a50f5330e03c573752d76799acfa00662f9",
+    "lock_windows.go": "9f5bbdab5582ba57d8af2e68ecab76a2e912b22d60de935b1c337454bb158511",
+    "server.go": "158ecaed43d8bc3039f2e053a8e49dfdb4319f74a02c957f09bcefc9ca17a354",
+    "draft.go": "7e233c850691d49362cab622aa6144d6ba1b460c1b900f09b4cc3b18f5b47f96"
+  },
+  "testRuns": [
+    {
+      "command": "go test ./internal/sedm -count=1 -v -run Test(Approval|Configuration|Plan|OperationLock|Execution|Interrupted|Changed|Signed|Signing|Archive|Management|Draft|Unrecognized|Private|Missing|Executable)",
+      "environment": "Windows host, Go1.27.4, authorized disposable test directories",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "reviewedSourceSHA256AtRun": {
+        "state.go": "620e040c13204ca3d33f0b143e5846f6411fd17752b87aae468122df010111c3",
+        "release.go": "6b9e52752401345465a2a14da9f709ce3fcf9357b80e2b8572eeba0935db88a9",
+        "snapshot.go": "4e234a1710f223538012b0dbf8dee81c26c2c371353c3e49de6b867df93b8546",
+        "approval.go": "7bd7164e35d4544425328edbf9415a50f5330e03c573752d76799acfa00662f9",
+        "lock_windows.go": "9f5bbdab5582ba57d8af2e68ecab76a2e912b22d60de935b1c337454bb158511",
+        "server.go": "158ecaed43d8bc3039f2e053a8e49dfdb4319f74a02c957f09bcefc9ca17a354",
+        "draft.go": "7e233c850691d49362cab622aa6144d6ba1b460c1b900f09b4cc3b18f5b47f96"
+      }
+    },
+    {
+      "command": "python -m unittest discover -s tools/deployment-manager/tests -p test_inventory.py -v",
+      "environment": "Windows Python3.12, real temporary Git repositories",
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    {
+      "command": "python -m unittest discover -s tools/deployment-manager/tests -p test_inventory.py -v",
+      "environment": "Windows Python3.12, scanner1.1.0, real temporary Git repositories",
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "durationSeconds": 15.325,
+      "scannerSHA256": "f2255843849ca801197e716607e2e594302b53c89c13db7a86bcabfa2059eb95"
+    }
+  ],
+  "reviewSummary": {
+    "sourceRemediationsObserved": 9,
+    "finalOwnerRegressionPending": true,
+    "productionAcceptanceGranted": false,
+    "limits": [
+      "Windows local engineering subset only",
+      "Linux executable invocation and power-loss durability remain independently unverified in this review",
+      "P03 identity, actual cluster, physical hardware, offline installation and hospital commissioning require their independent acceptance evidence"
+    ]
+  }
+}

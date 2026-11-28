@@ -1,0 +1,426 @@
+import React, {useEffect, useRef, useState} from "react";
+import {createRoot} from "react-dom/client";
+import {Activity, ArrowLeft, ArrowRight, Bell, Check, ClipboardCheck, Database, Download, FileText, HardDrive, KeyRound, Layers, LockKeyhole, Menu, Network, RefreshCw, Search, Server, Settings, ShieldCheck, TriangleAlert, Wrench, X} from "lucide-react";
+import {api, ApiError} from "./api";
+import {WizardFields} from "./WizardFields";
+import {configuredNodes} from "./configuration";
+import {operationState, translate} from "./i18n";
+import type {TranslationKey} from "./i18n";
+import {containsInlineSecret, exampleDeployment, navigation, parseConfiguration, sectionPayload, visiblePayload, wizardSteps} from "./model";
+import type {DeploymentDraft, JsonRecord, Language, ManagerStatus, Operation, Section} from "./model";
+
+const icons = {overview: Activity, installation: Wrench, infrastructure: Layers, nodes: Server, services: Layers, database: Database, replication: RefreshCw, ha: ShieldCheck, storage: HardDrive, backups: Download, recovery: RefreshCw, network: Network, security: ShieldCheck, certificates: FileText, identity: LockKeyhole, keys: KeyRound, updates: Download, audit: FileText, alerts: Bell, acceptance: ClipboardCheck, diagnostics: Wrench, settings: Settings};
+const terminalStates = new Set(["COMPLETED", "CANCELLED"]);
+
+function App() {
+  const [language, setLanguage] = useState<Language>("en");
+  const [section, setSection] = useState<Section>("overview");
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [status, setStatus] = useState<ManagerStatus | null>(null);
+  const [inventory, setInventory] = useState<JsonRecord | null>(null);
+  const [inventoryBusy, setInventoryBusy] = useState(false);
+  const [discovery, setDiscovery] = useState<JsonRecord | null>(null);
+  const [checks, setChecks] = useState<unknown>(null);
+  const [cluster, setCluster] = useState<JsonRecord | null>(null);
+  const [clusterOperationId, setClusterOperationId] = useState("");
+  const [clusterBusy, setClusterBusy] = useState(false);
+  const [clusterError, setClusterError] = useState("");
+  const [databaseObservation, setDatabaseObservation] = useState<JsonRecord | null>(null);
+  const [databaseBusy, setDatabaseBusy] = useState(false);
+  const [databaseError, setDatabaseError] = useState("");
+  const [operations, setOperations] = useState<Operation[]>([]);
+  const [selectedOperation, setSelectedOperation] = useState<Operation | null>(null);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState<TranslationKey | null>(null);
+  const [token, setToken] = useState("");
+  const [sourceTime, setSourceTime] = useState("");
+  const [configuration, setConfiguration] = useState(JSON.stringify(exampleDeployment, null, 2));
+  const [plannedConfiguration, setPlannedConfiguration] = useState("");
+  const [savedDraftConfiguration, setSavedDraftConfiguration] = useState(JSON.stringify(exampleDeployment, null, 2));
+  const [draftVersion, setDraftVersion] = useState(0);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [step, setStep] = useState(0);
+  const [filter, setFilter] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [approval, setApproval] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const inventoryRequest = useRef(0);
+  const inventoryActive = useRef(false);
+  const csrf = status?.csrfToken || "";
+  const t = (key: TranslationKey) => translate(language, key);
+  const dirty = configuration !== plannedConfiguration;
+  const unsavedDraft = configuration !== savedDraftConfiguration;
+
+  useEffect(() => {document.documentElement.lang = language;}, [language]);
+  useEffect(() => {
+    function guard(event: BeforeUnloadEvent) {
+      if (unsavedDraft && authenticated) {event.preventDefault(); event.returnValue = "";}
+    }
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [unsavedDraft, authenticated]);
+  useEffect(() => {void refresh();}, []);
+
+  function clearSensitiveState() {
+    setAuthenticated(false);
+    setStatus(null);
+    setInventory(null);
+    inventoryRequest.current++;
+    inventoryActive.current=false;
+    setInventoryBusy(false);
+    setDiscovery(null);
+    setChecks(null);
+    setCluster(null);setClusterOperationId("");setClusterError("");
+    setDatabaseObservation(null);setDatabaseError("");
+    setOperations([]);
+    setSelectedOperation(null);
+    setConfirmation("");
+    setApproval("");
+    setDraftLoaded(false);
+    dialog.current?.close();
+  }
+
+  function handleError(cause: unknown, mutation = false) {
+    if (cause instanceof ApiError && cause.status === 401) {
+      clearSensitiveState();
+      setError(t("sessionExpired"));
+    } else if (cause instanceof ApiError) {
+      setError(cause.message);
+    } else {
+      setError(t(mutation ? "outcomeUnknown" : "offline"));
+    }
+  }
+
+  async function refresh() {
+    setBusy(true); setError("");
+    try {
+      const current = await api<ManagerStatus>("/api/status", "");
+      setStatus(current); setAuthenticated(true);
+      if (!inventoryActive.current) {
+        inventoryActive.current=true;
+        setInventoryBusy(true);
+        const generation=++inventoryRequest.current;
+        void api<JsonRecord>("/api/inventory", current.csrfToken || "", undefined, AbortSignal.timeout(120000)).then(value => {
+          if (generation===inventoryRequest.current) setInventory(value);
+        }).catch(cause => {
+          if (generation!==inventoryRequest.current) return;
+          setInventory(null);
+          if (cause instanceof ApiError && cause.status===401) handleError(cause);
+          else setError(t("inventoryUnavailable"));
+        }).finally(() => {
+          if (generation===inventoryRequest.current) {inventoryActive.current=false;setInventoryBusy(false);}
+        });
+      }
+      const results = await Promise.allSettled([
+        api<Operation[] | {operations: Operation[]}>("/api/operations", current.csrfToken || ""),
+        api<DeploymentDraft>("/api/draft", current.csrfToken || "")
+      ]);
+      if (results[0].status === "fulfilled") {
+        const value = results[0].value;
+        const nextOperations = Array.isArray(value) ? value : value?.operations || [];
+        setOperations(nextOperations);
+        setSelectedOperation(previous => previous ? nextOperations.find(item => item.id === previous.id) || previous : null);
+      } else if (results[0].reason instanceof ApiError && results[0].reason.status === 401) throw results[0].reason;
+      else setOperations(current.operations || []);
+      if (results[1].status === "fulfilled") {
+        const saved = results[1].value;
+        if (!draftLoaded || !unsavedDraft) {
+          const source = saved.configuration || JSON.stringify(exampleDeployment, null, 2);
+          setConfiguration(source); setSavedDraftConfiguration(source); setDraftVersion(saved.version); setDraftLoaded(true);
+        } else if (saved.version !== draftVersion) setNotice("draftConflict");
+      } else if (results[1].reason instanceof ApiError && results[1].reason.status === 401) throw results[1].reason;
+      else setNotice("draftUnavailable");
+      setSourceTime(new Date().toISOString());
+    } catch (cause) {handleError(cause);} finally {setBusy(false);}
+  }
+
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await api("/api/session", "", {token});
+      setToken("");
+      await refresh();
+    } catch (cause) {handleError(cause);} finally {setBusy(false);}
+  }
+
+  function readConfig() {
+    let config: JsonRecord;
+    try {config = parseConfiguration(configuration);} catch {throw new Error(t("invalidConfig"));}
+    if (containsInlineSecret(config)) throw new Error(t("inlineSecret"));
+    return config;
+  }
+
+  async function validate() {
+    let config: JsonRecord;
+    try {config = readConfig();} catch (cause) {setError((cause as Error).message); return;}
+    setBusy(true); setError(""); setNotice(null);
+    try {setChecks(await api("/api/preflight", csrf, config));} catch (cause) {handleError(cause);} finally {setBusy(false);}
+  }
+
+  async function discover() {
+    setBusy(true); setError("");
+    try {setDiscovery(await api<JsonRecord>("/api/discovery", csrf));} catch (cause) {handleError(cause);} finally {setBusy(false);}
+  }
+
+  async function inspectCluster() {
+    const operationId=clusterOperationId || selectedOperation?.id;
+    if(!operationId) return;
+    setClusterBusy(true);setClusterError("");setCluster(null);
+    try {
+      setCluster(await api<JsonRecord>(`/api/cluster?operationId=${encodeURIComponent(operationId)}`,csrf,undefined,AbortSignal.timeout(45000)));
+    } catch(cause) {
+      if(cause instanceof ApiError && cause.status===401) handleError(cause);
+      else setClusterError(cause instanceof ApiError ? cause.message : t("clusterUnavailable"));
+    } finally {setClusterBusy(false);}
+  }
+
+  async function inspectDatabase(view: "status" | "verify" | "replication") {
+    setDatabaseBusy(true);setDatabaseError("");setDatabaseObservation(null);
+    try {
+      setDatabaseObservation(await api<JsonRecord>(`/api/database?view=${view}`,csrf,undefined,AbortSignal.timeout(45000)));
+    } catch(cause) {
+      if(cause instanceof ApiError&&cause.status===401) handleError(cause);
+      else setDatabaseError(cause instanceof ApiError?cause.message:t("databaseObservationUnavailable"));
+    } finally {setDatabaseBusy(false);}
+  }
+
+  async function savePlan() {
+    let config: JsonRecord;
+    try {config = readConfig();} catch (cause) {setError((cause as Error).message); return;}
+    const form=document.getElementById("wizard-fields") as HTMLFormElement | null;
+    if(form&&!form.reportValidity()) return;
+    setBusy(true); setError(""); setNotice(null);
+    try {
+      const operation = await api<Operation>("/api/plan", csrf, config);
+      setSelectedOperation(operation);
+      setOperations(previous => [operation, ...previous.filter(item => item.id !== operation.id)]);
+      setPlannedConfiguration(configuration);
+      setNotice("configurationSaved");
+    } catch (cause) {handleError(cause, true);} finally {setBusy(false);}
+  }
+
+  async function saveDraft() {
+    try {readConfig();} catch (cause) {setError((cause as Error).message); return;}
+    setBusy(true); setError(""); setNotice(null);
+    try {
+      const saved = await api<DeploymentDraft>("/api/draft", csrf, {version:draftVersion, configuration}, undefined, "PUT");
+      setDraftVersion(saved.version); setSavedDraftConfiguration(saved.configuration); setDraftLoaded(true); setNotice("draftSaved");
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) setNotice("draftConflict");
+      else handleError(cause, true);
+    } finally {setBusy(false);}
+  }
+
+  async function reloadDraft() {
+    if (unsavedDraft && !window.confirm(t("discardDraft"))) return;
+    setBusy(true); setError(""); setNotice(null);
+    try {
+      const saved = await api<DeploymentDraft>("/api/draft", csrf);
+      const source = saved.configuration || JSON.stringify(exampleDeployment, null, 2);
+      setDraftVersion(saved.version); setConfiguration(source); setSavedDraftConfiguration(source); setDraftLoaded(true);
+    } catch (cause) {handleError(cause);} finally {setBusy(false);}
+  }
+
+  async function changeOperation(action: "execute" | "cancel") {
+    if (!selectedOperation) return;
+    setBusy(true); setError(""); setNotice(null);
+    try {
+      const response = await api<Operation | {status: string; operationId: string}>(`/api/${action}`, csrf, {operationId: selectedOperation.id, ...(action === "execute" && approval ? {approval} : {})});
+      if ("id" in response && typeof response.id === "string") {
+        const operation = response as Operation;
+        setSelectedOperation(operation);
+        setOperations(previous => [operation, ...previous.filter(item => item.id !== operation.id)]);
+        setNotice("confirmed");
+      } else {
+        setNotice("cancellationRequested");
+        await refresh();
+      }
+      dialog.current?.close(); setConfirmation(""); setApproval("");
+    } catch (cause) {dialog.current?.close(); handleError(cause, true);} finally {setBusy(false);}
+  }
+
+  function navigate(next: Section) {
+    setSection(next); setNavigationOpen(false); setFilter("");
+    if(next!==section){setDatabaseObservation(null);setDatabaseError("");}
+    window.setTimeout(() => heading.current?.focus(), 0);
+  }
+
+  function downloadHandover() {
+    const handover = visiblePayload({generatedAt: new Date().toISOString(), reportedAt: sourceTime, status, inventory, discovery, checks, operations, cluster, databaseObservation});
+    const url = URL.createObjectURL(new Blob([JSON.stringify(handover, null, 2)], {type: "application/json"}));
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "synqoria-deployment-handover.json"; anchor.click(); URL.revokeObjectURL(url);
+  }
+
+  function displayedError(message: string) {
+    if (message === "host_changes_not_authorized" || message === "host changes require explicit administrator startup authorization") return t("hostChangesDenied");
+    return message;
+  }
+
+  function nextWizardStep() {
+    const form=document.getElementById("wizard-fields") as HTMLFormElement | null;
+    if (form && !form.reportValidity()) return;
+    if (wizardSteps[step] === "nodes") {
+      try {
+        const nodes=configuredNodes(parseConfiguration(configuration));
+        if (!nodes.length || nodes.some(node => !Array.isArray(node.roles) || !node.roles.length)) {
+          setError(t("nodeRolesRequired"));
+          return;
+        }
+      } catch {setError(t("invalidConfig")); return;}
+    }
+    setError("");
+    setStep(previous => previous + 1);
+  }
+
+  const sectionData = sectionPayload(section, {...status,...cluster}, inventory, discovery);
+  const filteredData = filter && sectionData ? filterPayload(sectionData, filter) : sectionData;
+  const executionPermitted = Boolean(selectedOperation && !terminalStates.has(selectedOperation.state) && !dirty && !status?.commissioned);
+  const showOperation = (operation: Operation) => {
+    setSelectedOperation(operation); setSection("installation"); setStep(15);
+    const saved = operation.config;
+    if (saved && typeof saved === "object") {
+      const source = JSON.stringify(saved, null, 2);
+      setConfiguration(source); setPlannedConfiguration(source);
+    } else {
+      setPlannedConfiguration(configuration);
+    }
+  };
+
+  function operationDetails() {
+    if (!selectedOperation) return <p className="empty-inline">{t("noPlan")}</p>;
+    return <section className="panel" aria-labelledby="operation-details">
+      <h3 id="operation-details">{t("details")}</h3>
+      <dl className="summary-list"><dt>{t("operation")}</dt><dd><code>{selectedOperation.id}</code></dd><dt>{t("state")}</dt><dd><span className="status">{operationState(language, selectedOperation.state)}</span></dd></dl>
+      {selectedOperation.error && <div className="alert error"><TriangleAlert aria-hidden="true"/><p>{selectedOperation.error}</p></div>}
+      {selectedOperation.steps?.length ? <ol className="checkpoints">{selectedOperation.steps.map(checkpoint => <li key={checkpoint.id}><code>{checkpoint.id}</code><span>{checkpoint.action}</span><span className="status">{checkpoint.state ? operationState(language, checkpoint.state) : t("unknown")}</span>{checkpoint.error && <span>{checkpoint.error}</span>}</li>)}</ol> : null}
+      <DataView value={visiblePayload(selectedOperation)} label={t("operationPayload")}/>
+      <div className="toolbar form-actions">
+        <button className="primary" disabled={busy || !executionPermitted} onClick={() => {setConfirmation(""); setApproval(""); dialog.current?.showModal();}}><Check size={20} aria-hidden="true"/>{t(selectedOperation.state === "FAILED" || selectedOperation.state === "PAUSED" ? "resume" : "execute")}</button>
+        <button disabled={busy || terminalStates.has(selectedOperation.state)} onClick={() => void changeOperation("cancel")}><X size={20} aria-hidden="true"/>{t("cancel")}</button>
+      </div>
+      {dirty && <p className="muted">{t("draftChanged")}</p>}
+      <p className="muted">{t("executionHelp")}</p>
+    </section>;
+  }
+
+  function wizardContent() {
+    const current = wizardSteps[step];
+    const editable = step >= 3 && step <= 13;
+    return <>
+      <div className="toolbar">
+        <button disabled={busy} onClick={() => void saveDraft()}>{t("saveDraft")}</button>
+        <button disabled={busy} onClick={() => void reloadDraft()}>{t("reloadDraft")}</button>
+      </div>
+      <p className="muted">{t("draftVersion")} {draftLoaded ? draftVersion : t("unknown")}{unsavedDraft ? ` · ${t("draftUnsaved")}` : ""}</p>
+      <div className="step-heading"><h2>{t(current)}</h2><span className="status">{step + 1} / {wizardSteps.length}</span></div>
+      <p className="muted">{t(editable ? "structuredConfigurationHelp" : current === "welcome" ? "welcomeHelp" : current === "discovery" ? "discoveryHelp" : current === "review" ? "reviewHelp" : current === "execute" ? "executionHelp" : current === "synthetic" ? "syntheticHelp" : current === "summary" ? "handoverHelp" : "productionHelp")}</p>
+      {current === "discovery" && <><button disabled={busy} onClick={() => void discover()}><Search aria-hidden="true" size={20}/>{t("discover")}</button>{discovery && <div className="panel"><DataView value={discovery} label={t("discovery")}/></div>}</>}
+      {current === "preflight" && <><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><div className="panel">{checks ? <DataView value={checks} label={t("checks")}/> : <p>{t("noChecks")}</p>}</div></>}
+      {(editable || current === "review") && (() => {
+        let config: JsonRecord | null=null;
+        try {config=parseConfiguration(configuration);} catch {}
+        return <>
+          {config ? <WizardFields stage={current} config={config} language={language} disabled={busy} inventory={inventory} onChange={next => {setConfiguration(JSON.stringify(next,null,2));setNotice(null);}}/> : <p className="field-error">{t("invalidConfig")}</p>}
+          <details className="advanced-configuration" open={config ? undefined : true}>
+            <summary>{t("advancedConfiguration")}</summary>
+            <div className="field form-actions">
+              <label htmlFor="deployment-json">{t("json")}</label>
+              <textarea id="deployment-json" disabled={busy} spellCheck={false} maxLength={1048576} value={configuration} onChange={event => {setConfiguration(event.target.value);setNotice(null);}} aria-describedby="config-help"/>
+              <small id="config-help">{t("configHelp")}</small>
+            </div>
+          </details>
+        </>;
+      })()}
+      {current === "review" && <div className="toolbar form-actions"><button disabled={busy} onClick={() => void validate()}>{t("validate")}</button><button className="primary" disabled={busy} onClick={() => void savePlan()}>{t("plan")}</button></div>}
+      {current === "execute" && operationDetails()}
+      {current === "health" && <><button disabled={busy} onClick={() => void refresh()}>{t("refresh")}</button><div className="panel"><DataView value={status?.health || status?.checks || null} label={t("health")} empty={t("noData")}/></div></>}
+      {current === "synthetic" && <div className="panel"><DataView value={status?.syntheticVerification || status?.workflowEvidence || null} label={t("synthetic")} empty={t("noData")}/></div>}
+      {current === "acceptance" && acceptancePanel()}
+      {current === "summary" && <><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button>{operationDetails()}</>}
+      <div className="toolbar form-actions"><button disabled={step === 0 || busy} onClick={() => setStep(previous => previous - 1)}><ArrowLeft size={20} aria-hidden="true"/>{t("previous")}</button><button disabled={step === wizardSteps.length - 1 || busy} onClick={nextWizardStep}>{t("next")}<ArrowRight size={20} aria-hidden="true"/></button></div>
+    </>;
+  }
+
+  function acceptancePanel() {
+    return <section className="panel"><h2>{t("production")}</h2><p><span className="status"><ShieldCheck size={18} aria-hidden="true"/>{status?.acceptance?.productionAuthorized === true ? t("authorized") : t("restricted")}</span></p><p className="muted">{t("productionHelp")}</p>{status?.acceptance?.blockers?.length ? <><h3>{t("blockers")}</h3><ul>{status.acceptance.blockers.map((blocker, index) => <li key={index}>{blocker}</li>)}</ul></> : null}<DataView value={visiblePayload(status?.acceptance || null)} label={t("acceptance")} empty={t("noData")}/></section>;
+  }
+
+  function clusterPanel() {
+    return <section className="panel" aria-labelledby="cluster-observation-title">
+      <h2 id="cluster-observation-title">{t("clusterObservation")}</h2>
+      <p className="muted">{t("clusterHelp")}</p>
+      <div className="field"><label htmlFor="cluster-operation">{t("clusterOperation")}</label><select id="cluster-operation" disabled={clusterBusy} value={clusterOperationId || selectedOperation?.id || ""} onChange={event=>{setClusterOperationId(event.target.value);setCluster(null);setClusterError("");}}><option value="">{t("chooseOperation")}</option>{operations.map(operation=><option key={operation.id} value={operation.id}>{operation.id} · {operationState(language,operation.state)}</option>)}</select></div>
+      <div className="toolbar form-actions"><button disabled={busy || clusterBusy || !(clusterOperationId || selectedOperation?.id)} onClick={()=>void inspectCluster()}><RefreshCw size={20} aria-hidden="true"/>{t("inspectCluster")}</button></div>
+      {!operations.length && <p>{t("noPlan")}</p>}
+      {clusterBusy && <p role="status">{t("loading")}</p>}
+      {clusterError && <div className="alert" role="alert"><TriangleAlert aria-hidden="true"/><p>{t("clusterUnavailable")} {clusterError}</p></div>}
+      {cluster && <div className="panel"><DataView value={cluster} label={t("clusterObservation")}/></div>}
+    </section>;
+  }
+
+  function databasePanel() {
+    return <section className="panel">
+      <h2>{t(section==="replication"?"replication":"database")}</h2>
+      <p className="muted">{t("databaseObservationHelp")}</p>
+      <div className="toolbar">
+        {section==="database"?<>
+          <button disabled={busy||databaseBusy} onClick={()=>void inspectDatabase("status")}>{t("readDatabaseStatus")}</button>
+          <button disabled={busy||databaseBusy} onClick={()=>void inspectDatabase("verify")}>{t("verifyDatabase")}</button>
+        </>:<button disabled={busy||databaseBusy} onClick={()=>void inspectDatabase("replication")}>{t("readReplication")}</button>}
+      </div>
+      {databaseBusy&&<p role="status">{t("loading")}</p>}
+      {databaseError&&<div className="alert" role="alert"><TriangleAlert aria-hidden="true"/><p>{t("databaseObservationUnavailable")} {databaseError}</p></div>}
+      {databaseObservation&&<div className="panel"><DataView value={databaseObservation} label={t("database")}/></div>}
+    </section>;
+  }
+
+  return <>
+    <a className="skip" href="#main">{t("skip")}</a>
+    <header className="topbar"><div className="brand">SYNQORIA<small>{t("title")}</small></div><div className="toolbar"><span className="muted">{t("noPatientData")}</span><div className="language-group" role="group" aria-label={t("language")}><button lang="en" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button><button lang="fr" aria-pressed={language === "fr"} onClick={() => setLanguage("fr")}>FR</button></div>{authenticated && <button className="nav-toggle" aria-expanded={navigationOpen} aria-controls="management-navigation" onClick={() => setNavigationOpen(previous => !previous)}><Menu aria-hidden="true" size={20}/>{t("menu")}</button>}</div></header>
+    {!authenticated ? <main id="main" className="auth" tabIndex={-1}><h1 ref={heading} tabIndex={-1}>{t("session")}</h1><p>{t("accessHelp")}</p>{error && <div role="alert" className="alert error"><TriangleAlert aria-hidden="true"/><p>{error}</p></div>}<form className="panel stack" onSubmit={event => void signIn(event)}><div className="field"><label htmlFor="bootstrap-token">{t("token")}</label><input id="bootstrap-token" disabled={busy} name="bootstrap-token" type="password" value={token} onChange={event => setToken(event.target.value)} autoComplete="current-password" required maxLength={512} aria-describedby="token-help"/><small id="token-help">{t("tokenHelp")}</small></div><button className="primary" disabled={busy || !token.trim()} type="submit"><LockKeyhole aria-hidden="true" size={20}/>{t("signIn")}</button></form>{busy && <p role="status">{t("loading")}</p>}</main> : <div className="layout">
+      <aside id="management-navigation" className={`sidebar${navigationOpen ? " open" : ""}`}><nav aria-label={t("menu")}>{navigation.map(item => {const Icon = icons[item]; return <button key={item} aria-current={section === item ? "page" : undefined} onClick={() => navigate(item)}><Icon size={22} aria-hidden="true"/>{t(item)}</button>;})}</nav></aside>
+      <main id="main" aria-busy={busy} tabIndex={-1}><div className="page-heading"><div><h1 tabIndex={-1} ref={heading}>{t(section)}</h1><p className="muted">{t("tagline")}</p></div><button disabled={busy} onClick={() => void refresh()}><RefreshCw aria-hidden="true" size={20}/>{t("refresh")}</button></div>
+        {error && <div role="alert" className="alert error"><TriangleAlert aria-hidden="true"/><p><strong>{t("error")}</strong><br/>{displayedError(error)}</p></div>}
+        {notice && <p role="status" className="empty-inline">{t(notice)}</p>}
+        {busy && <p role="status">{t("loading")}</p>}
+        {inventoryBusy && <p role="status">{t("inventoryLoading")}</p>}
+        {(section==="overview" || section==="nodes" || section==="services") && clusterPanel()}
+        {(section==="database" || section==="replication") && databasePanel()}
+        {section === "overview" && <>
+          {acceptancePanel()}
+          <section className="panel"><h2>{t("operations")}</h2>{!operations.length ? <p>{t("noOperations")}</p> : <div className="operation-list">{operations.map(operation => <article key={operation.id} className="operation-row"><h3>{operation.kind || t("operation")}</h3><p><code>{operation.id}</code></p><p><span className="status">{operation.state}</span></p><button onClick={() => showOperation(operation)}>{t("view")}</button></article>)}</div>}</section>
+          <section className="panel"><dl className="summary-list"><dt>{t("version")}</dt><dd>{status?.version || t("unknown")}</dd><dt>{t("commissioned")}</dt><dd>{status?.commissioned === true ? t("locked") : status?.commissioned === false ? t("unlocked") : t("unknown")}</dd></dl></section>
+        </>}
+        {section === "installation" && (status?.commissioned ? <div className="alert"><LockKeyhole aria-hidden="true"/><p>{t("commissioningHelp")}</p></div> : <section className="panel"><p>{t("wizardHelp")}</p><label htmlFor="wizard-progress" className="screen-reader">{t("steps")}</label><progress id="wizard-progress" className="progress" value={step + 1} max={wizardSteps.length}/><div className="wizard-layout"><ol className="steps" aria-label={t("steps")}>{wizardSteps.map((item, index) => <li key={`${item}-${index}`} className={step === index ? "current-step" : undefined}><button aria-current={step === index ? "step" : undefined} onClick={() => setStep(index)}>{index + 1}. {t(item)}</button></li>)}</ol><div className="wizard-content">{wizardContent()}</div></div></section>)}
+        {section !== "overview" && section !== "installation" && <section className="panel">
+          {section === "services" || section === "infrastructure" || section === "nodes" ? <div className="field filter"><label htmlFor="entry-filter">{t("filter")}</label><input id="entry-filter" type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder={t("search")}/></div> : null}
+          {filteredData ? <DataView value={filteredData} label={t(section)}/> : <div className="no-data"><h2>{filter ? t("noMatches") : t("noData")}</h2><p>{t("noDataHelp")}</p></div>}
+          {section === "diagnostics" && <div className="toolbar form-actions"><button onClick={() => void discover()} disabled={busy}>{t("discover")}</button><button onClick={downloadHandover}><Download size={20} aria-hidden="true"/>{t("download")}</button></div>}
+        </section>}
+        <footer>{sourceTime ? <>{t("source")} <time dateTime={sourceTime}>{new Date(sourceTime).toLocaleString(language === "fr" ? "fr-FR" : "en-GB")}</time></> : t("unknown")}</footer>
+      </main>
+    </div>}
+    <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => {setConfirmation(""); setApproval("");}}><h2 id="confirm-title">{t("confirmTitle")}</h2><p>{t("confirmHelp")}</p><p><code>{selectedOperation?.id}</code></p><div className="stack"><div className="field"><label htmlFor="confirmation-id">{t("confirmInput")}</label><input id="confirmation-id" value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off"/></div><div className="field"><label htmlFor="approval-reference">{t("approval")}</label><input id="approval-reference" value={approval} onChange={event => setApproval(event.target.value)} maxLength={256}/></div></div><div className="toolbar form-actions"><button className="primary" disabled={busy || confirmation !== selectedOperation?.id} onClick={() => void changeOperation("execute")}>{t("confirmAction")}</button><button disabled={busy} onClick={() => {dialog.current?.close(); setConfirmation(""); setApproval("");}}>{t("close")}</button></div></dialog>
+  </>;
+}
+
+function DataView({value, label, empty}: {value: unknown; label: string; empty?: string}) {
+  if (value === null || value === undefined) return <p>{empty || "—"}</p>;
+  return <div className="data-view" role="region" aria-label={label} tabIndex={0}><pre>{JSON.stringify(visiblePayload(value), null, 2)}</pre></div>;
+}
+
+function filterPayload(value: unknown, query: string): unknown {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return value;
+  if (Array.isArray(value)) {const matches = value.filter(item => JSON.stringify(item).toLocaleLowerCase().includes(needle)); return matches.length ? matches : null;}
+  if (value && typeof value === "object") {
+    const matches = Object.entries(value).map(([key, item]) => [key, filterPayload(item, query)]).filter(([, item]) => item !== null);
+    return matches.length ? Object.fromEntries(matches) : null;
+  }
+  return JSON.stringify(value).toLocaleLowerCase().includes(needle) ? value : null;
+}
+
+createRoot(document.getElementById("root")!).render(<App/>);

@@ -1,0 +1,1129 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SYNQORIA Enterprise Deployment Manager local administrative API",
+    "version": "0.1.0",
+    "description": "Loopback-only infrastructure management. Bootstrap authentication and a session do not grant clinical access or production authorization. Host-changing execution requires explicit administrator server startup authorization and verified release artifacts."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "AdministrativeSession": []
+    }
+  ],
+  "paths": {
+    "/api/session": {
+      "post": {
+        "operationId": "createBootstrapSession",
+        "summary": "Exchange a locally issued, one-use bootstrap credential for a 15-minute administrative session",
+        "description": "Bootstrap expires after 10 minutes, is rate-limited, and is locked after commissioning. The cookie is HttpOnly and SameSite=Strict and Secure when the server uses TLS.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session established",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "sedm_session, restricted to /api/"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "csrfToken",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "csrfToken": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "operationId": "getManagerStatus",
+        "summary": "Read manager state and independent acceptance blockers",
+        "responses": {
+          "200": {
+            "description": "Current manager state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "version",
+                    "commissioned",
+                    "csrfToken",
+                    "operations",
+                    "acceptance",
+                    "allowHostChanges"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "commissioned": {
+                      "type": "boolean"
+                    },
+                    "csrfToken": {
+                      "type": "string"
+                    },
+                    "operations": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "$ref": "#/components/schemas/Operation"
+                      }
+                    },
+                    "acceptance": {
+                      "$ref": "#/components/schemas/Acceptance"
+                    },
+                    "allowHostChanges": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/operations": {
+      "get": {
+        "operationId": "listOperations",
+        "summary": "Read persisted operations after state-integrity checks",
+        "responses": {
+          "200": {
+            "description": "Stored operation list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "$ref": "#/components/schemas/Operation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/inventory": {
+      "get": {
+        "operationId": "getRepositoryInventory",
+        "summary": "Run the read-only tracked-source inventory scanner",
+        "responses": {
+          "200": {
+            "description": "Repository-derived inventory without runtime secret values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "baseline": {
+                      "type": "object"
+                    },
+                    "deployableServices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "sharedLibraries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "productionReleaseGates": {
+                      "type": "object"
+                    },
+                    "securityRequirements": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/discovery": {
+      "get": {
+        "operationId": "discoverLocalHost",
+        "summary": "Read actual local CPU, OS, memory, interface and tool observations",
+        "responses": {
+          "200": {
+            "description": "Read-only host observations with unobserved capabilities identified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "os",
+                    "architecture",
+                    "logicalCPUs",
+                    "capacityQualified",
+                    "observedAt",
+                    "interfaces",
+                    "tools",
+                    "unobserved"
+                  ],
+                  "properties": {
+                    "os": {
+                      "type": "string"
+                    },
+                    "architecture": {
+                      "type": "string"
+                    },
+                    "logicalCPUs": {
+                      "type": "integer"
+                    },
+                    "capacityQualified": {
+                      "const": false
+                    },
+                    "observedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "interfaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "tools": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    },
+                    "unobserved": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/preflight": {
+      "post": {
+        "operationId": "validateDeploymentPrerequisites",
+        "summary": "Validate the complete versioned configuration and report actual prerequisite gaps",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Deployment"
+        },
+        "responses": {
+          "200": {
+            "description": "Validation and independent acceptance results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "checks",
+                    "acceptance"
+                  ],
+                  "properties": {
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "status",
+                          "message"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "PASS",
+                              "FAIL",
+                              "WARNING",
+                              "BLOCKED",
+                              "UNVERIFIED"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "remediation": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "acceptance": {
+                      "$ref": "#/components/schemas/Acceptance"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/plan": {
+      "post": {
+        "operationId": "planInstallation",
+        "summary": "Persist an installation plan without granting host-change authority",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Deployment"
+        },
+        "responses": {
+          "201": {
+            "description": "Durable installation plan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/execute": {
+      "post": {
+        "operationId": "executeReviewedOperation",
+        "summary": "Request execution of an exact persisted operation",
+        "description": "An approval body field is recorded input only and cannot enable host changes. The local server must have been started with explicit host-change authorization. Execution continues asynchronously and its authoritative result is read through operations/status.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/OperationCommand"
+        },
+        "responses": {
+          "202": {
+            "description": "Execution accepted; returned operation is the pre-execution snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/cancel": {
+      "post": {
+        "operationId": "requestOperationCancellation",
+        "summary": "Request cancellation of an active local execution",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/OperationCommand"
+        },
+        "responses": {
+          "202": {
+            "description": "Cancellation requested; refresh the operation to learn its durable outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "operationId"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "cancellation requested"
+                    },
+                    "operationId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/draft": {
+      "get": {
+        "operationId": "getConfigurationDraft",
+        "summary": "Read the durable local administrator configuration draft",
+        "responses": {
+          "200": {
+            "description": "Current draft revision or version zero when no draft exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentDraft"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveConfigurationDraft",
+        "summary": "Save an incomplete configuration draft with optimistic revision checks",
+        "description": "Draft configuration must be a JSON object without inline credentials. Final deployment-schema completeness is checked separately at preflight/plan. A stale version returns 409 and preserves both the saved draft and client edits.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRF"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version",
+                  "configuration"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "configuration": {
+                    "type": "string",
+                    "maxLength": 1048576
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Persisted draft with incremented revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/cluster": {
+      "get": {
+        "operationId": "observeApprovedCluster",
+        "summary": "Read sanitized cluster nodes and installation deployments within an exact saved-operation scope",
+        "description": "Explicit user-triggered read using fixed kubectl queries and approved local RBAC. It never runs arbitrary kubectl or shell commands. Missing kubectl, unavailable authority or malformed cluster data returns503. It does not grant production authorization or establish tested workload capacity.",
+        "parameters": [
+          {
+            "name": "operationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Actual scoped cluster observations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "observedAt",
+                    "context",
+                    "namespace",
+                    "installation",
+                    "nodes",
+                    "unreportedConfiguredNodes",
+                    "deployments",
+                    "observationState",
+                    "capacityQualified",
+                    "productionAuthorized"
+                  ],
+                  "properties": {
+                    "observedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "context": {
+                      "type": "string"
+                    },
+                    "namespace": {
+                      "type": "string"
+                    },
+                    "installation": {
+                      "type": "string"
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "unreportedConfiguredNodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "deployments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "observationState": {
+                      "type": "string",
+                      "enum": [
+                        "OBSERVED",
+                        "INCOMPLETE",
+                        "NO_DATA"
+                      ]
+                    },
+                    "capacityQualified": {
+                      "const": false
+                    },
+                    "productionAuthorized": {
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/database": {
+      "get": {
+        "operationId": "observeApprovedDatabase",
+        "summary": "Read restricted PostgreSQL metadata through an administrator-provisioned local service alias",
+        "description": "The server chooses the approved local libpq service at startup. The HTTP request cannot supply a DSN, service name, credentials, or SQL. Queries are fixed, read-only and scoped to current-database metadata. Unavailable or unqualified authority remains explicit.",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "status",
+                "verify",
+                "replication"
+              ],
+              "default": "status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Actual database metadata and explicit qualification issues",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "observedAt",
+                    "serviceReference",
+                    "observationState",
+                    "serverVersionNum",
+                    "tlsActive",
+                    "transactionReadOnly",
+                    "inRecovery",
+                    "connectionRoleRestricted",
+                    "issues",
+                    "productionAuthorized",
+                    "clinicalReleaseAuthorized",
+                    "scope"
+                  ],
+                  "properties": {
+                    "observedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "serviceReference": {
+                      "type": "string"
+                    },
+                    "observationState": {
+                      "type": "string",
+                      "enum": [
+                        "OBSERVED",
+                        "BLOCKED",
+                        "NO_DATA",
+                        "UNVERIFIED"
+                      ]
+                    },
+                    "serverVersionNum": {
+                      "type": "integer"
+                    },
+                    "tlsActive": {
+                      "type": "boolean"
+                    },
+                    "transactionReadOnly": {
+                      "type": "boolean"
+                    },
+                    "inRecovery": {
+                      "type": "boolean"
+                    },
+                    "connectionRoleRestricted": {
+                      "type": "boolean"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "productionAuthorized": {
+                      "const": false
+                    },
+                    "clinicalReleaseAuthorized": {
+                      "const": false
+                    },
+                    "scope": {
+                      "type": "string"
+                    },
+                    "rowIsolationNegativeTestsExecuted": {
+                      "const": false
+                    },
+                    "failoverAuthorized": {
+                      "const": false
+                    },
+                    "replicationLagState": {
+                      "type": "string",
+                      "enum": [
+                        "UNKNOWN",
+                        "OBSERVED"
+                      ]
+                    },
+                    "replicationDetailsVisible": {
+                      "type": "boolean"
+                    },
+                    "replicationPeerCount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "streamingPeerCount": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "writeLagSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "flushLagSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "replayLagSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AdministrativeSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sedm_session"
+      }
+    },
+    "parameters": {
+      "CSRF": {
+        "name": "X-CSRF-Token",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Exact CSRF token returned for the current administrative session"
+      }
+    },
+    "requestBodies": {
+      "Deployment": {
+        "required": true,
+        "description": "At most 1 MiB. Server uses the versioned local JSON Schema and semantic validation without remote schema downloads.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "../../../tools/deployment-manager/schemas/synqoria-deployment-schema.json"
+            }
+          }
+        }
+      },
+      "OperationCommand": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "operationId"
+              ],
+              "properties": {
+                "operationId": {
+                  "type": "string"
+                },
+                "approval": {
+                  "type": "string",
+                  "description": "Cannot grant host-change permission"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Denied or unsuccessful request; the reported operation state remains authoritative",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Acceptance": {
+        "type": "object",
+        "required": [
+          "productionAuthorized",
+          "clinicalRelease",
+          "blockers"
+        ],
+        "properties": {
+          "productionAuthorized": {
+            "const": false
+          },
+          "clinicalRelease": {
+            "const": "DENIED"
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Operation": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "actor",
+          "fingerprint",
+          "planDigest",
+          "config",
+          "state",
+          "createdAt",
+          "updatedAt",
+          "steps",
+          "audit"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "planDigest": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "../../../tools/deployment-manager/schemas/synqoria-deployment-schema.json"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "VALIDATING",
+              "AWAITING_APPROVAL",
+              "RUNNING",
+              "PAUSED",
+              "FAILED",
+              "RETRYING",
+              "RECOVERING",
+              "ROLLING_BACK",
+              "COMPLETED",
+              "CANCELLED",
+              "REQUIRES_INTERVENTION"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "action",
+                "dependsOn",
+                "state",
+                "mutating"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "state": {
+                  "type": "string"
+                },
+                "mutating": {
+                  "type": "boolean"
+                },
+                "startedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "completedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "audit": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "required": [
+                "at",
+                "actor",
+                "event",
+                "previousHash",
+                "stateHash",
+                "hash"
+              ],
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "previousHash": {
+                  "type": "string"
+                },
+                "stateHash": {
+                  "type": "string"
+                },
+                "hash": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "DeploymentDraft": {
+        "type": "object",
+        "required": [
+          "version",
+          "configuration"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "configuration": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}

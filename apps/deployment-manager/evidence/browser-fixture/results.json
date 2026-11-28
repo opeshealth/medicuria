@@ -1,0 +1,71 @@
+{
+  "scope": "SEDM local management UI with controlled synthetic HTTP API fixture",
+  "date": "2026-11-28",
+  "build": {
+    "command": "node apps/deployment-manager/build.cjs",
+    "exitCode": 0,
+    "typeScript": "5.8.3",
+    "nextWebpack": "5.98.0",
+    "nextPackage": "16.4.5",
+    "installedReact": "19.3.1",
+    "declaredReact": "19.3.1",
+    "dependencyQualification": "Built against the application's exact standalone npm lock after npm ci --ignore-scripts --workspaces=false. npm reported 29 audited packages and zero known vulnerabilities at execution."
+  },
+  "unitAndClientContract": {
+    "command": "node --test apps/deployment-manager/tests/*.test.mjs",
+    "exitCode": 0,
+    "passed": 20,
+    "failed": 0,
+    "skipped": 0
+  },
+  "browser": {
+    "command": "node apps/deployment-manager/tests/ui.browser.mjs",
+    "environment": {
+      "SEDM_PLAYWRIGHT_CORE": "C:/synqoria/node_modules/playwright-core",
+      "SEDM_BROWSER_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe"
+    },
+    "exitCode": 0,
+    "passedScenarioAssertions": 23,
+    "failed": 0,
+    "consolePageErrors": 0,
+    "localesExercised": [
+      "en",
+      "fr"
+    ],
+    "reflowWidths": [
+      320,
+      768,
+      1440
+    ],
+    "checks": [
+      "bootstrap sign-in and credential non-disclosure",
+      "22 navigation destinations",
+      "keyboard skip-to-main navigation",
+      "inline credential refusal before API submission",
+      "saved configuration draft restored after browser reload",
+      "optimistic draft conflict preserves local edits and explicit reload restores server version",
+      "persisted plan response and exact operation confirmation",
+      "host-change denial preserves queued operation and administrator session",
+      "cluster reads are user-triggered and unavailable authority remains an error",
+      "French reflow without document overflow at all listed widths",
+      "saved operation inspection permits explicit resume review",
+      "commissioning lock removes initial installation controls",
+      "session expiry removes protected operation details",
+      "graphical hospital, language, network, server role, database, identity, storage and release-reference controls share one durable draft",
+      "node add/remove preserves surviving server values",
+      "required security controls cannot be disabled through the graphical wizard",
+      "40 canonical module controls remain read-only",
+      "saved draft reload clears obsolete native validation errors",
+      "database status, verification and replication are explicit read-only requests with safe unavailable states",
+      "known host-change refusal is localized in French"
+    ]
+  },
+  "screenshots": [],
+  "limitations": [
+    "The browser fixture tests UI behavior against synthetic API responses.",
+    "Live Go management API integration has separate evidence in ../go-server/results.json.",
+    "No live Kubernetes, PostgreSQL, identity, KMS, backup, failover or offline hospital installation is verified by this evidence.",
+    "Keyboard, browser zoom, screen-reader and automated accessibility assessment remain incomplete.",
+    "Infrastructure sections initially expose sanitized structured JSON rather than rich telemetry charts."
+  ]
+}

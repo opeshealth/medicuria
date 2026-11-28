@@ -1,0 +1,271 @@
+{
+  "apiVersion": "synqoria.sedm.implementation-status.v1",
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "branch": "work/codex-sedm-2026-11-28",
+  "specification": "docs/deployment-manager/USER_SPECIFICATION.md",
+  "productionReady": false,
+  "clinicalReleaseAuthorized": false,
+  "requirements": [
+    {
+      "id": "SEDM-01",
+      "requirement": "Project mandate",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
+    },
+    {
+      "id": "SEDM-02",
+      "requirement": "Non-negotiable implementation rules",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
+    },
+    {
+      "id": "SEDM-03",
+      "requirement": "Initial repository audit",
+      "status": "implemented_source_inventory",
+      "source": "tools/deployment-manager/inventory/scan.py",
+      "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
+    },
+    {
+      "id": "SEDM-04",
+      "requirement": "Technology architecture",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
+    },
+    {
+      "id": "SEDM-05",
+      "requirement": "Deployment profiles",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Five candidate topology contracts validated. No five-profile live qualification."
+    },
+    {
+      "id": "SEDM-06",
+      "requirement": "Hardware discovery and prerequisite validation",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Local CPU, memory, OS, interfaces and tool observations plus read-only Redfish. RAID, disk, capacity and vendor qualification incomplete."
+    },
+    {
+      "id": "SEDM-07",
+      "requirement": "Graphical installation wizard",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Twenty-stage UI, session guards and persistent server drafts. Full infrastructure execution and commissioning integration incomplete."
+    },
+    {
+      "id": "SEDM-08",
+      "requirement": "Command-line interface",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Implemented version/doctor/inventory/preflight/init/plan/install/status/serve/upgrade-plan/upgrade-execute/approval-sign/offline-package/diagnostics/support/acceptance. Remaining operational command adapters explicitly fail."
+    },
+    {
+      "id": "SEDM-09",
+      "requirement": "Declarative configuration",
+      "status": "partially_implemented",
+      "source": "tools/deployment-manager/internal/sedm/config.go",
+      "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
+    },
+    {
+      "id": "SEDM-10",
+      "requirement": "Automated operating system provisioning",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Offline exact-version package verifier and authorized idempotent Ansible baseline. Syntax tested, target VM execution pending."
+    },
+    {
+      "id": "SEDM-11",
+      "requirement": "Kubernetes and application orchestration",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Existing Helm chart reused, six real rendering/security tests. No Kubernetes cluster installation performed."
+    },
+    {
+      "id": "SEDM-12",
+      "requirement": "PostgreSQL deployment manager",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Existing provision/migrate scripts tested in real isolated PG18.6 with six migrations and14 FORCE-RLS tables. Restricted/quarantined migration admission remains blocked."
+    },
+    {
+      "id": "SEDM-13",
+      "requirement": "High availability and failover manager",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Topology and fencing contracts documented. No live Patroni, quorum, failover, partition or measured RPO/RTO qualification."
+    },
+    {
+      "id": "SEDM-14",
+      "requirement": "Backup and disaster recovery manager",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Existing physical basebackup and WAL PITR harness passed. Comprehensive object/key/identity backup orchestration pending."
+    },
+    {
+      "id": "SEDM-15",
+      "requirement": "Offline installation and upgrades",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Deterministic signed tar.zst and tar.gz build/verify/import passed, including actual 280-file signed candidate recovery. Complete approved OS/Kubernetes/OCI/provider payload and offline hospital installation remain pending."
+    },
+    {
+      "id": "SEDM-16",
+      "requirement": "Hospital onboarding and configuration",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Hospital deployment metadata supported. M29 configuration handoff and workforce/clinical governance onboarding integration pending."
+    },
+    {
+      "id": "SEDM-17",
+      "requirement": "Enterprise deployment dashboard",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "React EN/FR local dashboard and persistent wizard operate against real manager APIs. Some operational telemetry adapters absent."
+    },
+    {
+      "id": "SEDM-18",
+      "requirement": "Security and access control",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Loopback bootstrap, session/CSRF, OS lock, private state, signed approvals and release verification tested. Production federation/MFA/RBAC integration pending."
+    },
+    {
+      "id": "SEDM-19",
+      "requirement": "Production key management",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Managed-transit Java SPI adapter passed real isolated OpenBao2.7.3 mTLS, managed AES-256 resolution, revocation and audit tests. Persistent site custody, HA, backup-key integration and the existing domain cache/revocation design remain unaccepted."
+    },
+    {
+      "id": "SEDM-20",
+      "requirement": "Updates and release management",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Saved upgrade execution shares bounded engine. Full maintenance, backup prerequisites, compatibility matrix and rollback orchestration pending."
+    },
+    {
+      "id": "SEDM-21",
+      "requirement": "Observability and infrastructure monitoring",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Read-only discovery/cluster observer being integrated. Metrics/alerting/exporter provider deployment pending."
+    },
+    {
+      "id": "SEDM-22",
+      "requirement": "Medical device and hospital peripheral readiness",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Approved medical-device integration inventory and diagnostics not implemented."
+    },
+    {
+      "id": "SEDM-23",
+      "requirement": "Support and diagnostics",
+      "status": "partially_implemented",
+      "source": "tools/deployment-manager/cmd/synqoriactl/main.go",
+      "evidenceNote": "Source and engineering evidence only. See detailed inventory and operating/security guides; independent acceptance remains required."
+    },
+    {
+      "id": "SEDM-24",
+      "requirement": "Installation state and execution engine",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Durable atomic checkpoints, OS lock, resume and uncertain-mutation protection implemented. Full PAUSED/RECOVERING/ROLLING_BACK workflows pending."
+    },
+    {
+      "id": "SEDM-25",
+      "requirement": "Packaging and deliverables",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Portable Go builds produced locally. Candidate release assembler/CI under integration. Production signatures require externally held approved release keys."
+    },
+    {
+      "id": "SEDM-26",
+      "requirement": "Automated testing requirements",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Actual evidence recorded in operations/evidence.json and UI evidence. Full clean-server installation, offline/HA/load qualification pending."
+    },
+    {
+      "id": "SEDM-27",
+      "requirement": "Production acceptance and commissioning",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Existing clinical restrictions preserved, configuration cannot authorize release. Independent commissioning integration pending."
+    },
+    {
+      "id": "SEDM-28",
+      "requirement": "Documentation",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Architecture/threat/provisioning/security/HA/recovery/monitoring/CLI guides present. Full operator qualification and deployment screenshots pending."
+    },
+    {
+      "id": "SEDM-29",
+      "requirement": "Parallel implementation strategy",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Parallel agents coordinated under four-concurrent-agent runtime limit. Requested ten total dispatched in waves."
+    },
+    {
+      "id": "SEDM-30",
+      "requirement": "Implementation phases",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Phases0-3 and portions of4-9 implemented and tested. End-to-end infrastructure qualification pending."
+    },
+    {
+      "id": "SEDM-31",
+      "requirement": "Definition of done",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Definition of done not achieved. No hospital deployment or production-ready claim."
+    },
+    {
+      "id": "SEDM-32",
+      "requirement": "Final execution instruction",
+      "status": "partially_implemented",
+      "source": "docs/deployment-manager/README.md",
+      "evidenceNote": "Source, tests, status and PR delivery in progress."
+    }
+  ],
+  "testEvidence": [
+    "docs/deployment-manager/operations/evidence.json",
+    "apps/deployment-manager/evidence/go-server/results.json",
+    "apps/deployment-manager/evidence/browser-fixture/results.json",
+    "docs/deployment-manager/security/acceptance.json",
+    "docs/deployment-manager/security/local-kms/",
+    "docs/deployment-manager/releases/EVIDENCE.json",
+    "docs/deployment-manager/releases/ZSTD.md"
+  ],
+  "externalDependencies": [
+    "approved nonproduction Kubernetes/Linux target topology",
+    "hospital-owned local OIDC/MFA and independent workforce authority",
+    "managed local KMS/HSM with approved extractable-DEK/cache/revocation contract",
+    "independent migration/quarantine review and release signing authority",
+    "independent backup, HA/fencing, offline and institution acceptance"
+  ],
+  "platformUiFollowup": "docs/deployment-manager/platform-ui/FINDINGS.json",
+  "implementedFunctionality": [
+    "source-derived inventory including Go, React and Java SPI extensions",
+    "versioned YAML/JSON deployment validation with clinical activation refusal",
+    "persistent graphical EN/FR wizard drafts with optimistic conflict protection",
+    "durable scoped operations, process locking, signed independent approvals and private verified release snapshots",
+    "read-only scoped Kubernetes and verified-TLS PostgreSQL metadata observers",
+    "signed tar.zst/tar.gz packages with early signature verification, bounded decompression, file hashes and public sidecars",
+    "offline-pinned Ansible baseline and secure projected KMS credential mounts",
+    "managed-transit Java SPI adapter tested against isolated OpenBao over mTLS"
+  ],
+  "remainingInternalImplementation": [
+    "full clean-server OS-to-Kubernetes/application bootstrap integration",
+    "full node maintenance, fenced HA/failover/failback operation adapters",
+    "complete backup/object/key/identity recovery orchestration and schedulers",
+    "complete approved OS/Kubernetes/OCI/provider/observability offline payload",
+    "production administrator federation/MFA/RBAC integration and post-commissioning administration",
+    "hospital M29 onboarding API integration and richer telemetry/alert adapters",
+    "all operational command families beyond the implemented allow-list",
+    "full five-profile installation/upgrade/failure and performance qualification"
+  ]
+}
