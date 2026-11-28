@@ -3,7 +3,7 @@
   "date": "2026-11-28",
   "branch": "work/codex-platform-ui-2026-11-28",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
-  "sourceState": "Uncommitted working-tree engineering checkpoint; hashes are not an immutable acceptance commit",
+  "sourceState": "Behavior source pushed at 789a6087c1071ac642b584d98c2a454924866469; latest execution is engineering preview evidence, not independent acceptance.",
   "productionAuthorized": false,
   "clinicalAcceptance": false,
   "allFormsVerified": false,
@@ -263,32 +263,6 @@
       "scopeNote": "Includes the new M09 medication-rounds task start and M28 primary workarea entry using existing server-derived navigability statuses. No permissions were added or broadened."
     }
   ],
-  "latestIntegratedBuild": {
-    "reportedBy": "Coordinator",
-    "command": "npm.cmd run build --workspace apps/web -- --webpack",
-    "attempts": [
-      {
-        "attempt": 1,
-        "result": "failed_typecheck",
-        "reason": "Object-spread styles objects lost CSS index signature in EncounterCommands, EncounterWorklist and LabWorkbench; coordinator added Record<string,string> annotations only"
-      },
-      {
-        "attempt": 2,
-        "result": "passed",
-        "exitCode": 0,
-        "compileSeconds": 14.2,
-        "typeScriptSeconds": 8.9,
-        "generatedStaticPages": 1324,
-        "staticGenerationSeconds": 23.6
-      },
-      {
-        "attempt": 3,
-        "result": "pending",
-        "reason": "M05-S01 Open clinical care added as first permitted clinical start after build2; coordinator running final production build."
-      }
-    ],
-    "qualification": "Coordinator reported successful final host build; deployment-image staging and latest actual browser20px rerun remain pending."
-  },
   "syntheticAccountPickerUi": {
     "reportedBy": "Synthetic issuer worker",
     "source": "deploy/synthetic/oidc-issuer/Issuer.java",
@@ -366,18 +340,6 @@
   },
   "sourceHashCaptureNote": "Captured after coordinator type-only CSS map annotations; historical lane testedSourceHash values remain separately recorded and must not be relabeled as later-source test evidence.",
   "updatedOn": "2026-11-29",
-  "latest20pxBrowserRerun": {
-    "reportedBy": "Coordinator; results.json read directly by acceptance reviewer",
-    "command": "node tests/platform_shell_layout.browser.mjs",
-    "result": "passed",
-    "routeWidthLanguageChecks": 56,
-    "homeWidthLanguageChecks": 16,
-    "artifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-platform-shell-37uqPX",
-    "artifactSHA256": "7b6e58314f63ad7fa76c8f199c1dcafaaa2eca55b81dae788a2fd96059a37c7a",
-    "qualification": "real_next_and_chrome_unauthenticated_layout_only",
-    "clinicalAcceptance": false,
-    "subsequentSourceChange": "Coordinator subsequently added M05-S01 Open clinical care as the first permitted clinical task; production build attempt3 is running. This browser result does not establish acceptance of later source changes."
-  },
   "liveCoordinatorBrowserObservations": {
     "environment": "Existing authorized local synthetic preview; normal existing identity/session flow, no injected tokens",
     "observations": [
@@ -665,5 +627,62 @@
     "engineeringAccepted": false,
     "productionAuthorized": false,
     "coverageComplete": false
+  },
+  "earlierIntegratedBuildSnapshot": {
+    "reportedBy": "Coordinator",
+    "command": "npm.cmd run build --workspace apps/web -- --webpack",
+    "attempts": [
+      {
+        "attempt": 1,
+        "result": "failed_typecheck",
+        "reason": "Object-spread styles objects lost CSS index signature in EncounterCommands, EncounterWorklist and LabWorkbench; coordinator added Record<string,string> annotations only"
+      },
+      {
+        "attempt": 2,
+        "result": "passed",
+        "exitCode": 0,
+        "compileSeconds": 14.2,
+        "typeScriptSeconds": 8.9,
+        "generatedStaticPages": 1324,
+        "staticGenerationSeconds": 23.6
+      },
+      {
+        "attempt": 3,
+        "result": "pending",
+        "reason": "M05-S01 Open clinical care added as first permitted clinical start after build2; coordinator running final production build."
+      }
+    ],
+    "qualification": "Coordinator reported successful final host build; deployment-image staging and latest actual browser20px rerun remain pending."
+  },
+  "earlier20pxBrowserSnapshot": {
+    "reportedBy": "Coordinator; results.json read directly by acceptance reviewer",
+    "command": "node tests/platform_shell_layout.browser.mjs",
+    "result": "passed",
+    "routeWidthLanguageChecks": 56,
+    "homeWidthLanguageChecks": 16,
+    "artifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-platform-shell-37uqPX",
+    "artifactSHA256": "7b6e58314f63ad7fa76c8f199c1dcafaaa2eca55b81dae788a2fd96059a37c7a",
+    "qualification": "real_next_and_chrome_unauthenticated_layout_only",
+    "clinicalAcceptance": false,
+    "subsequentSourceChange": "Coordinator subsequently added M05-S01 Open clinical care as the first permitted clinical task; production build attempt3 is running. This browser result does not establish acceptance of later source changes."
+  },
+  "finalExecution": {
+    "sourceCommit": "789a6087c1071ac642b584d98c2a454924866469",
+    "executionSummary": "docs/program/handoffs/evidence/ui-2026-11-29/execution-summary.json",
+    "testResult": "163 passed, zero failures, zero skips",
+    "buildResult": "1324 pages; successful web-only publication and normal HTTPS verification",
+    "responsiveResult": "56 route +16 home checks passed",
+    "liveRoleSignIns": "Six normal code+PKCE role landings verified; actual service authorization and clinical acceptance remain separate",
+    "legacyDirectoryEntry": "307 to /workforce; 261 screen IDs/routes retained",
+    "watcher": "PID18436 confirmed running and idle; logs under C:/synqoria/local-run",
+    "ci": "Exact source-head workflow46203927155: zero steps, Actions budget prevented use",
+    "limits": {
+      "clinicalPermissionHints": "Existing clinical tokens do not carry granular navigation permissions; check entries reauthorize at the destination. Integration-lead P03 contract required; no frontend privilege inference or grant broadening.",
+      "clinicalEndToEnd": "Full authorized clinical command/readback journeys against an approved independently verified issuer remain unqualified.",
+      "crossModuleContinuity": "M05 to M06 automatic context and shared M06 read/action selection remain further work; M06 cross-patient revision and pending safety guards are tested.",
+      "allFormsAndScreens": "Route preservation, source inventory and controlled fixtures do not prove all 261 positive journeys or every form database save.",
+      "acceptance": "Issue71, independent whole-spec review, clinical/operational approvals and reviewed exact-head CI remain required.",
+      "performance": "No measured 90 percent time-reduction claim."
+    }
   }
 }
