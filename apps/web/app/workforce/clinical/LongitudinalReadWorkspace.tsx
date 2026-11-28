@@ -7,6 +7,7 @@ import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCh
 import VitalsTrendChart from "../../../components/observations/VitalsTrendChart";
 import {filterByTimeRange} from "../../../lib/observations/vitals-trend";
 import "./longitudinal-read.css";
+import {takeContext as takeClinicalTaskContext,type M05Context} from "../../../lib/m05/task-context";
 
 export type LongitudinalScreenId="M04-S02"|"M05-S01"|"M05-S04"|"M05-S05"|"M06-S02"|"M06-S03"|"M06-S04"|"M06-S05";
 type Resource="summary"|"audit"|"note-index"|"observations"|"note"|"lineage";
@@ -37,14 +38,21 @@ const copy={
 function Field({name,value}:{name:string;value:string|number|boolean}){
  return <div className="syn-long-field"><dt>{name}</dt><dd>{typeof value==="boolean"?(value?"Yes":"No"):String(value)}</dd></div>;
 }
-export default function LongitudinalReadWorkspace({screenId}:{screenId:LongitudinalScreenId}){
+type EncounterSelection={patient:string;encounter:string};
+type ContextProps={initialContext?:EncounterSelection|null;contextLocked?:boolean;refreshContext?:number;onContextCleared?:()=>void;onAuthorizedContext?:(context:EncounterSelection)=>void;onReadBusy?:(busy:boolean)=>void};
+export default function LongitudinalReadWorkspace({screenId,initialContext,contextLocked=false,refreshContext=0,onContextCleared,onAuthorizedContext,onReadBusy}:{screenId:LongitudinalScreenId}&ContextProps){
  const setting=config[screenId];
  const [locale,setLocale]=useState<"en"|"fr">("en"),t=copy[locale];useShellLangSync(setLocale);
  const [patientId,setPatientId]=useState(""),[encounterId,setEncounterId]=useState(""),[memberId,setMemberId]=useState(""),[codeValue,setCodeValue]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[result,setResult]=useState<ResponseData|null>(null);
  const [search,setSearch]=useState(""),[rangeFrom,setRangeFrom]=useState(""),[rangeTo,setRangeTo]=useState("");
  const controller=useRef<AbortController|null>(null);
- const clear=useCallback(()=>{controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);},[]);
+ const [seedLoad,setSeedLoad]=useState(false);
+ const clinicalHandoff=useRef<M05Context|null>(null);
+ useEffect(()=>{if(screenId!=="M05-S01"||initialContext!==undefined)return;clinicalHandoff.current=takeClinicalTaskContext()??clinicalHandoff.current;const value=clinicalHandoff.current;if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);}},[screenId,initialContext]);
+ useEffect(()=>{if(initialContext){setPatientId(initialContext.patient);setEncounterId(initialContext.encounter);setSeedLoad(true);}},[initialContext]);
+ useEffect(()=>{onReadBusy?.(phase==="loading");return()=>onReadBusy?.(false);},[phase,onReadBusy]);
+ const clear=useCallback(()=>{controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
  useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")clear();};document.addEventListener("visibilitychange",onHide);return()=>{controller.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[clear]);
  const requireMember=["note","lineage"].includes(setting.resource),requireCode=setting.resource==="observations";
  const load=useCallback(async(after?:string)=>{
@@ -56,15 +64,15 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
   try{
    const response=await fetch(endpoint,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:abort.signal});
    if(abort.signal.aborted)return;
-   if(response.status===401){setPhase("login");return;}
-   if(response.status===403||response.status===404){setPhase("denied");return;}
-   if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){setPhase("unavailable");return;}
+   if(response.status===401){onContextCleared?.();setPhase("login");return;}
+   if(response.status===403||response.status===404){onContextCleared?.();setPhase("denied");return;}
+   if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){onContextCleared?.();setPhase("unavailable");return;}
    const value:unknown=await response.json();
    if(abort.signal.aborted)return;
-   if(!value||typeof value!=="object"||Array.isArray(value)){setPhase("unavailable");return;}
+   if(!value||typeof value!=="object"||Array.isArray(value)){onContextCleared?.();setPhase("unavailable");return;}
    const obj=value as Record<string,unknown>;
    if(obj.patientId!==patientId||obj.encounterId!==encounterId||obj.resource!==setting.resource||
-    typeof obj.facilityId!=="string"||!uuid.test(obj.facilityId)||!obj.data||typeof obj.data!=="object"){setPhase("unavailable");return;}
+    typeof obj.facilityId!=="string"||!uuid.test(obj.facilityId)||!obj.data||typeof obj.data!=="object"){onContextCleared?.();setPhase("unavailable");return;}
    if(after&&setting.resource==="observations"){
     // append the next cursor page; the first page stays visible if this page fails validation
     setResult(prev=>{
@@ -75,13 +83,19 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
      return {...next,data:{observations:[...a,...b.filter(x=>!known.has(x.id))],nextCursor:(next.data as {nextCursor?:string|null}).nextCursor??null}};
     });
    }else setResult(value as ResponseData);
+   if(setting.resource==="summary"&&onAuthorizedContext){const summary=obj.data as Partial<Summary>;if(summary.encounterId!==encounterId||!Number.isSafeInteger(summary.revision)||typeof summary.stage!=="string"){onContextCleared?.();setResult(null);setPhase("unavailable");return;}onAuthorizedContext({patient:patientId,encounter:encounterId});}
+   if(screenId==="M05-S01")clinicalHandoff.current=null;
    setPhase("ready");
-  }catch{if(!abort.signal.aborted)setPhase("unavailable");}
- },[patientId,encounterId,memberId,codeValue,requireMember,requireCode,setting.resource]);
+  }catch{if(!abort.signal.aborted){onContextCleared?.();setPhase("unavailable");}}
+ },[patientId,encounterId,memberId,codeValue,requireMember,requireCode,setting.resource,onContextCleared,onAuthorizedContext,screenId]);
  function visibleRows(rows:Observation[]):Observation[]{
   const term=search.trim().toLowerCase();
   return rows.filter(x=>!term||[x.code,x.status,x.value,x.unit,x.measuredAt,x.sourceType??"",x.device??""].join(" ").toLowerCase().includes(term));
  }
+ useEffect(()=>{if(seedLoad&&uuid.test(patientId)&&uuid.test(encounterId)){setSeedLoad(false);void load();}},[seedLoad,patientId,encounterId,load]);
+ const lastRefresh=useRef(refreshContext);
+ useEffect(()=>{if(lastRefresh.current!==refreshContext){lastRefresh.current=refreshContext;if(uuid.test(patientId)&&uuid.test(encounterId))void load();}},[refreshContext,patientId,encounterId,load]);
+ const changeSelection=(update:()=>void)=>{if(contextLocked)return;controller.current?.abort();controller.current=null;setResult(null);setPhase("idle");onContextCleared?.();update();};
  const data=result?.data;
  const summary=setting.resource==="summary"&&phase==="ready"?data as Summary:null;
  const note=setting.resource==="note"&&phase==="ready"?data as Note:null;
@@ -101,12 +115,12 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
   <div className="syn-long-warning" role="note"><ShieldAlert size={22} aria-hidden="true"/><p>{t.sensitive} {t.caution}</p></div>
   <section className="syn-long-panel"><h2>{t.protected}</h2>
    <form noValidate onSubmit={e=>{e.preventDefault();void load();}} className="syn-long-form">
-    <PatientPicker id="lr-patient" lang={locale} value={patientId} onChange={id=>{setPatientId(id);setEncounterId("");}}/>
-    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={setEncounterId}/>
+    <fieldset disabled={contextLocked||phase==="loading"} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><PatientPicker id="lr-patient" lang={locale} value={patientId} onChange={id=>changeSelection(()=>{setPatientId(id);setEncounterId("");})}/>
+    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={id=>changeSelection(()=>setEncounterId(id))}/></fieldset>
     {requireMember&&setting.resource==="note"&&<NotePicker id="lr-note" lang={locale} label={t.member} patient={patientId} encounter={encounterId} value={memberId} onChange={setMemberId}/>}
     {requireMember&&setting.resource!=="note"&&<label>{t.member}<input type="text" value={memberId} onChange={e=>setMemberId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.member}/></label>}
     {requireCode&&<label>{t.code}<input type="text" value={codeValue} onChange={e=>setCodeValue(e.target.value.trim())} maxLength={128} placeholder={t.codeHint} autoComplete="off" spellCheck={false} aria-label={t.code}/></label>}
-    <div className="syn-long-actions"><button type="submit" disabled={phase==="loading"}><RefreshCcw size={16}/>{t.load}</button><button type="button" onClick={clear}>{t.clear}</button></div>
+    <div className="syn-long-actions"><button type="submit" disabled={contextLocked||phase==="loading"}><RefreshCcw size={16}/>{t.load}</button><button type="button" disabled={contextLocked} onClick={clear}>{t.clear}</button></div>
    </form>
    <div className="syn-long-status" data-clinical-status={phase} role="status" aria-live="polite">{t[phase]}</div>
    {phase==="ready"&&result&&<>

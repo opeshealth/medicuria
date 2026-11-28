@@ -10,6 +10,8 @@ on:
       - 'apps/web/components/nursing/**'
       - 'apps/web/components/lab/**'
       - 'apps/web/components/pharmacy/**'
+      - 'apps/web/components/observations/**'
+      - 'apps/web/app/login/**'
       - 'apps/web/components/hr/Employment.tsx'
       - 'apps/web/components/m31/TemplateDesigner.tsx'
       - 'apps/web/lib/app-shell/lang-sync.ts'
@@ -22,9 +24,12 @@ on:
       - 'tests/platform_shell_layout*'
       - 'tests/unified_workspace*'
       - 'tests/m04_encounter_workspace*'
+      - 'tests/m05_handoff_navigation*'
+      - 'tests/m06_context_isolation*'
       - 'tests/m10_nurse_workspace*'
       - 'tests/m11_lab_workspace*'
       - 'tests/m13_pharmacy_workspace*'
+      - 'tests/login_workspace_ui*'
       - 'tools/audit_form_persistence.mjs'
       - '.github/workflows/platform-ui-persistence.yml'
   workflow_dispatch:
@@ -55,6 +60,7 @@ jobs:
           tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs
           tests/m04_encounter_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs
           tests/m13_pharmacy_workspace.test.mjs
+          tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -65,6 +71,7 @@ jobs:
         env:
           SYNQORIA_HR_BROWSER_TESTS: '1'
           SYNQORIA_M10_BROWSER_TESTS: '1'
+          SYNQORIA_LOGIN_UI_BROWSER: '1'
           PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
           CHROME_PATH: /usr/bin/google-chrome
           SYNQORIA_PLAYWRIGHT_CORE: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
@@ -73,12 +80,16 @@ jobs:
         run: |
           node tests/platform_shell_layout.browser.mjs
           node tests/m05_note_editor_persistence.browser.mjs
+          node tests/m05_handoff_navigation.browser.mjs
+          node tests/m06_context_isolation.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
           node tests/m01_attribute_editor_persistence.browser.mjs
           node tests/m05_diagnosis_editor_persistence.browser.mjs
           node --test tests/hr_employment_persistence.test.mjs
           node --test tests/m10_nurse_workspace_navigation.test.mjs
+          node --test tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs
           node tests/m04_encounter_workspace_navigation.browser.mjs
+          node tests/m04_encounter_overview_context.browser.mjs
           node tests/m11_lab_workspace_navigation.browser.mjs
           node tests/m13_pharmacy_workspace.browser.mjs
       - name: Inventory editable source without claiming runtime verification

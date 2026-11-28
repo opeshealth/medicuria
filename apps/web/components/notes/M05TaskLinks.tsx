@@ -20,6 +20,7 @@ export function M05TaskLinks({from,targets,ctx,lang,dirty=false}:{from:M05Screen
   <h2>{heading[lang]}</h2>
   <ul className="syn-note-actions">{targets.filter(s=>s!==from).map(s=><li key={s}>
    <Link href={M05_ROUTE(s)} data-m05-target={s} onClick={e=>{
+    if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     if(dirty&&!window.confirm(leave[lang])){e.preventDefault();return;}
     handOff(ctx);
    }}>{label[s][lang]}</Link></li>)}</ul>

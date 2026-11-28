@@ -1,7 +1,7 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -45,55 +45,59 @@ function phaseFor(status:number):Phase{return status===401?"login":status===403|
 type Step={operation:string;inputs:Record<string,string>};
 
 function useEncounter(){
- const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[revision,setRevision]=useState<number|null>(null);
- const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
- const ids=uuid.test(patient)&&uuid.test(encounter);
+ const [patient,setPatientValue]=useState(""),[encounter,setEncounterValue]=useState(""),[revision,setRevision]=useState<number|null>(null);
+ const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState(""),[loadedFor,setLoadedFor]=useState(""),[generation,setGeneration]=useState(0);
+ const epoch=useRef(0),pending=useRef(false),activeScope=useRef("");const scope=patient+"/"+encounter;activeScope.current=scope;
+ const clear=useCallback(()=>{epoch.current++;setRevision(null);setLoadedFor("");setGeneration(n=>n+1);setMessage("");},[]);
+ const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current)return;clear();activeScope.current=nextPatient+"/"+nextEncounter;setPatientValue(nextPatient);setEncounterValue(nextEncounter);setPhase("idle");},[clear]);
+ const setPatient=(value:string)=>changeContext(value,"");const setEncounter=(value:string)=>changeContext(patient,value);
+ const deny=useCallback((status:number)=>{clear();activeScope.current="/";setPatientValue("");setEncounterValue("");setPhase(status===401?"login":"denied");},[clear]);
+ useEffect(()=>()=>{epoch.current++;},[]);
+ const ids=uuid.test(patient)&&uuid.test(encounter),loaded=loadedFor===scope&&revision!==null;
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
  const load=useCallback(async()=>{
-  if(!ids){setPhase("invalid");return;}
-  setPhase("loading");setMessage("");
+  if(pending.current)return;if(!ids){setPhase("invalid");return;}
+  const ticket=++epoch.current,requested=scope;setRevision(null);setLoadedFor("");setPhase("loading");setMessage("");
   try{
    const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
-   if(r.status!==200){setPhase(phaseFor(r.status));return;}
-   const j=await r.json();
-   if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)){setPhase("unavailable");return;}
-   setRevision(j.data.revision);setPhase("ready");
-  }catch{setPhase("unavailable");}
- },[base,ids,patient,encounter]);
- /** Runs the steps in order against the lifecycle BFF, threading the returned revision. A failure after the first step is reported as partial. */
+   if(ticket!==epoch.current||activeScope.current!==requested)return;
+   if(r.status!==200){if([401,403,404].includes(r.status))deny(r.status);else setPhase(phaseFor(r.status));return;}
+   const j=await r.json();if(ticket!==epoch.current||activeScope.current!==requested)return;
+   if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)||j.data.revision<0){setPhase("unavailable");return;}
+   setRevision(j.data.revision);setLoadedFor(requested);setPhase("ready");
+  }catch{if(ticket===epoch.current&&activeScope.current===requested)setPhase("unavailable");}
+ },[base,ids,patient,encounter,scope,deny]);
+ /** Existing lifecycle steps remain server-authorised and use only the loaded encounter revision. */
  const run=useCallback(async(steps:Step[],partial:string):Promise<boolean>=>{
-  if(revision===null){setPhase("invalid");return false;}
-  setPhase("saving");setMessage("");
-  let rev=revision;
-  for(let i=0;i<steps.length;i++){
-   try{
-    const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-     body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
-    if(r.status!==200){
-     if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation);setRevision(rev);return false;}
-     setPhase(phaseFor(r.status));return false;
-    }
-    const j=await r.json();
-    if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return false;}
-    rev=j.revision;
-   }catch{setPhase("unavailable");if(i>0)setMessage(partial+" "+steps[i].operation);return false;}
-  }
-  setRevision(rev);setPhase("done");setMessage(String(rev));return true;
- },[base,revision]);
+  if(pending.current)return false;
+  if(!loaded||revision===null||activeScope.current!==scope){setPhase("invalid");return false;}
+  pending.current=true;setPhase("saving");setMessage("");const requested=scope;let rev=revision;
+  try{
+   for(let i=0;i<steps.length;i++){
+    try{
+     const r=await fetch(base+"/observation-lifecycle",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
+     if(activeScope.current!==requested)return false;
+     if(r.status!==200){if([401,403,404].includes(r.status)){deny(r.status);return false;}if(i>0){setPhase("unavailable");setMessage(partial+" "+steps[i].operation);setRevision(rev);return false;}setPhase(phaseFor(r.status));return false;}
+     const j=await r.json();if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return false;}rev=j.revision;
+    }catch{setPhase("unavailable");if(i>0)setMessage(partial+" "+steps[i].operation);return false;}
+   }
+   setRevision(rev);setPhase("done");setMessage(String(rev));return true;
+  }finally{pending.current=false;}
+ },[base,revision,loaded,scope,deny]);
  const inspect=useCallback(async(id:string):Promise<Row[]|null>=>{
-  if(!ids||!uuid.test(id)){setPhase("invalid");return null;}
-  setPhase("loading");setMessage("");
+  if(pending.current)return null;if(!ids||!loaded||!uuid.test(id)){setPhase("invalid");return null;}
+  const ticket=++epoch.current,requested=scope;setPhase("loading");setMessage("");
   try{
    const r=await fetch(base+"/observations/"+id+"/lineage",{credentials:"same-origin",cache:"no-store",redirect:"error"});
-   if(r.status!==200){setPhase(phaseFor(r.status));return null;}
-   const j=await r.json();
-   const rows=j.data?.lineage;
-   if(!Array.isArray(rows)||!rows.some((x:Row)=>x.id===id)){setPhase("unavailable");return null;}
+   if(ticket!==epoch.current||activeScope.current!==requested)return null;
+   if(r.status!==200){if([401,403,404].includes(r.status))deny(r.status);else setPhase(phaseFor(r.status));return null;}
+   const j=await r.json();if(ticket!==epoch.current||activeScope.current!==requested)return null;
+   const rows=j.data?.lineage;if(!Array.isArray(rows)||!rows.some((x:Row)=>x.id===id)){setPhase("unavailable");return null;}
    setPhase("ready");return rows as Row[];
-  }catch{setPhase("unavailable");return null;}
- },[base,ids]);
- return {patient,setPatient,encounter,setEncounter,revision,setRevision,phase,setPhase,message,setMessage,ids,load,run,inspect};
+  }catch{if(ticket===epoch.current&&activeScope.current===requested)setPhase("unavailable");return null;}
+ },[base,ids,loaded,scope,deny]);
+ const cancelInspect=()=>{epoch.current++;};
+ return {patient,setPatient,encounter,setEncounter,revision,setRevision,phase,setPhase,message,setMessage,ids,load,run,inspect,loaded,generation,cancelInspect,changeContext};
 }
 
 function Context({e,x,screen,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;screen:string;lang:"en"|"fr"}){
@@ -101,11 +105,11 @@ function Context({e,x,screen,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t
  return <>
   <nav><Link href="/workforce/clinical">←</Link> <strong>{screen}</strong></nav>
   <form noValidate onSubmit={ev=>{ev.preventDefault();void e.load();}}>
-   <PatientPicker id="obsl-patient" lang={lang} value={e.patient} onChange={id=>{e.setPatient(id);e.setEncounter("");}}/>
+   <PatientPicker id="obsl-patient" lang={lang} value={e.patient} onChange={e.setPatient}/>
    <EncounterPicker id="obsl-encounter" lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/>
    <div className="syn-m06-actions">
     <button type="submit" disabled={busy}>{x.load}</button>
-    <button type="button" onClick={()=>{e.setPatient("");e.setEncounter("");e.setRevision(null);e.setPhase("idle");e.setMessage("");}}>{x.clear}</button>
+    <button type="button" onClick={()=>e.changeContext("","")}>{x.clear}</button>
    </div>
   </form>
   <div role="status" aria-live="polite" data-m06-lifecycle-status={e.phase}>{e.phase==="done"?x.done+" "+e.message:e.phase==="ready"?x.ready:x[e.phase]}{e.phase!=="done"&&e.message&&<span> {e.message}</span>}</div>
@@ -122,7 +126,8 @@ export function ObservationVerification(){
  const e=useEncounter();
  const [obs,setObs]=useState(""),[reason,setReason]=useState(""),[rows,setRows]=useState<Row[]>([]);
  const busy=e.phase==="loading"||e.phase==="saving";
- const ready=e.revision!==null&&uuid.test(obs);
+ const ready=e.loaded&&uuid.test(obs);
+ useEffect(()=>{setObs("");setReason("");setRows([]);},[e.generation]);
  const act=useCallback(async(operation:string,needsReason:boolean)=>{
   const why=reason.trim();
   if(!ready||(needsReason&&!why)){e.setPhase("invalid");return;}
@@ -132,10 +137,11 @@ export function ObservationVerification(){
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-v-h" data-real-screen-id="M06-S03">
   <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.vNote}</p>
+  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x} screen="M06-S03"/>
-  {e.revision!==null&&<>
+  {e.loaded&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(obs).then(r=>{if(r)setRows(r);});}}>
-    <label>{x.obs}<input value={obs} onChange={ev=>setObs(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+    <label>{x.obs}<input value={obs} onChange={ev=>{e.cancelInspect();setRows([]);setObs(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
     <button type="submit" disabled={busy||!uuid.test(obs)}>{x.inspect}</button>
    </form>
    {rows.length>0&&<Lineage rows={rows} x={x}/>}
@@ -145,6 +151,7 @@ export function ObservationVerification(){
     <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.reject",true);}}>{x.reject}</button>
     <button type="button" disabled={busy||!ready} onClick={()=>{void act("observation.request_recheck",true);}}>{x.recheck}</button>
    </div></>}
+ </fieldset>
  </section>;
 }
 
@@ -155,8 +162,9 @@ export function ObservationCorrection(){
  const [value,setValue]=useState(""),[at,setAt]=useState(""),[why,setWhy]=useState("");
  const [corr,setCorr]=useState(""),[invId,setInvId]=useState(""),[invWhy,setInvWhy]=useState("");
  const busy=e.phase==="loading"||e.phase==="saving";
+ useEffect(()=>{setPrior("");setRows([]);setValue("");setAt("");setWhy("");setCorr("");setInvId("");setInvWhy("");},[e.generation]);
  const original=rows.find(r=>r.id===prior)??null;
- const complete=e.revision!==null&&original!==null&&value.trim()&&at&&why.trim();
+ const complete=e.loaded&&original!==null&&value.trim()&&at&&why.trim();
  const submit=useCallback(async()=>{
   if(!complete||!original){e.setPhase("invalid");return;}
   const measured=new Date(at);
@@ -173,10 +181,11 @@ export function ObservationCorrection(){
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-c-h" data-real-screen-id="M06-S05">
   <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.cNote}</p>
+  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x} screen="M06-S05"/>
-  {e.revision!==null&&<>
+  {e.loaded&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(prior).then(r=>{if(r)setRows(r);});}}>
-    <label>{x.original}<input value={prior} onChange={ev=>setPrior(ev.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false}/></label>
+    <label>{x.original}<input value={prior} onChange={ev=>{e.cancelInspect();setRows([]);setPrior(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
     <button type="submit" disabled={busy||!uuid.test(prior)}>{x.inspect}</button>
    </form>
    {rows.length>0&&<Lineage rows={rows} x={x}/>}
@@ -197,5 +206,6 @@ export function ObservationCorrection(){
     <label>{x.invReason}<input value={invWhy} maxLength={512} onChange={ev=>setInvWhy(ev.target.value)} autoComplete="off"/></label>
     <button type="submit" disabled={busy||!uuid.test(invId)||!invWhy.trim()}>{x.invalidate}</button>
    </form></>}
+ </fieldset>
  </section>;
 }

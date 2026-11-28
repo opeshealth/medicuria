@@ -116,14 +116,14 @@ test("real React HR forms preserve drafts, staff scope, retry keys and denial pr
   await page.locator("#ct-a").fill("10000");
   await page.locator("#ac-t").fill("vault/synthetic-token-A");
   await target.click();
-  await page.getByRole("dialog").waitFor();
-  await page.getByRole("button",{name:"Keep editing",exact:true}).click();
+  await page.locator("dialog:modal").waitFor();
+  await page.locator("dialog:modal").getByRole("button",{name:"Keep editing",exact:true}).click();
   assert.equal(await page.locator("#ct-a").inputValue(),"10000");
   assert.equal(await page.locator("#ac-t").inputValue(),"vault/synthetic-token-A");
   await page.evaluate(()=>{const link=document.createElement("a");link.href="/away";link.id="global-away";link.textContent="Global navigation fixture";document.body.append(link);});
   await page.locator("#global-away").click();
   await page.getByRole("heading",{name:"Leave this page?",exact:true}).waitFor();
-  await page.getByRole("button",{name:"Keep editing",exact:true}).click();
+  await page.locator("dialog:modal").getByRole("button",{name:"Keep editing",exact:true}).click();
   assert.equal(await page.locator("#ct-a").inputValue(),"10000","global navigation cancel preserves drafts");
   fixture.holdStaff=true;
   await target.click();

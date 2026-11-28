@@ -86,7 +86,7 @@ test("navigation styles preserve spacing, selected marker, outline icons and wra
  assert.match(workspaceCss,/grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,240px\),1fr\)\)/);
  assert.doesNotMatch(workspaceCss,/grid-template-columns:(260|214)px/);
  for(const styles of [css,workspaceCss]){
-  assert.doesNotMatch(styles,/box-shadow\s*:|text-shadow\s*:|linear-gradient\(|radial-gradient\(|transform\s*:\s*scale\(|text-overflow\s*:\s*ellipsis|overflow-x\s*:\s*hidden/);
+  assert.doesNotMatch(styles,/(?:box|text)-shadow:(?!none\b)|linear-gradient\(|radial-gradient\(|transform\s*:\s*scale\(|text-overflow\s*:\s*ellipsis|overflow-x\s*:\s*hidden/);
  }
 });
 

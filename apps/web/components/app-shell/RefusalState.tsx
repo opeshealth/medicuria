@@ -26,6 +26,6 @@ export function RefusalState({kind,status,code,children}:{kind?:RefusalKind;stat
  const [title,body]=TEXT[resolved][lang];
  return <div className={styles.refusal} data-refusal={resolved} lang={lang}>
   <h2>{title}</h2><p>{body}</p>{children}
-  {resolved==="signin"&&<a href="/api/operations/auth/start">{lang==="fr"?"Se connecter":"Sign in"}</a>}
+  {resolved==="signin"&&<a href="/login">{lang==="fr"?"Se connecter":"Sign in"}</a>}
  </div>;
 }

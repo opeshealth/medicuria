@@ -161,10 +161,11 @@
     "qualificationBrowser": "Unauthenticated actual Next/Chrome setup/refusal/layout states; no fabricated session"
   },
   "pendingVerification": [
-    "Production build attempt3 after final M05 clinical task entry, and deployment-image staging/replacement",
-    "Live role navigation after the authoritative P03 module permission-hint contract is supplied",
-    "Exact-head GitHub CI and independent review",
-    "Actual API/PostgreSQL restricted-role workflow acceptance and institutionally authorized clinical signoff"
+    "Final integrated production build after all placement, login, M04/M05 and M06 source freezes",
+    "Actual normal PKCE sign-in for six existing featured accounts and deployed role/workflow readbacks",
+    "Existing P03 authoritative permission-hint integration for genuinely role-personalized clinical navigation",
+    "Exact-head CI and independent review",
+    "Actual PostgreSQL restricted-role/RLS workflow evidence and independent hospital/clinical acceptance"
   ],
   "evidenceBoundaries": [
     "Controlled synthetic HTTP/HTTPS fixtures exercise actual React/Chrome UI behavior; they do not establish live database persistence, RLS, clinical permission correctness or hospital acceptance.",
@@ -434,5 +435,235 @@
     "sourceGrantsChanged": false,
     "credentialsOrTokensAddedToRepository": false,
     "liveIssuerImageVerification": "Coordinator-owned; presentation review alone is not identity acceptance."
+  },
+  "latestCommittedCheckpoint": {
+    "commitSha": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
+    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+    "pullRequestState": "draft",
+    "pushObservation": "Coordinator reported pushed; subsequent changes below are uncommitted and not claimed to be covered by this commit."
+  },
+  "latestNavigationPlacement": {
+    "writtenPlan": "docs/program/handoffs/WORKFLOW_NAVIGATION_PLACEMENT_PLAN_2026-11-29.md",
+    "planSHA256": "6c242c26df995b63913a2e613a153a28ee9f9c55dc816835ce63cba61d6a03f8",
+    "sourceState": "Existing navigation placement implementation in working tree; final integrated build/browser journeys pending",
+    "placement": "Primary work areas on the left; existing related module choices in the right workspace area; existing module task tabs/controls retained in context. Domain navigation is not removed merely because it is crowded.",
+    "sourcePreservationChecks": {
+      "baselineCommit": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
+      "canonicalRouteBindings": 261,
+      "canonicalRouteBindingsUnchanged": true,
+      "sourceSpecifiedModuleIconCount": 40,
+      "moduleIconsMatchFullAuthority": true,
+      "moduleIcons": {
+        "M01": "Users",
+        "M02": "CalendarDays",
+        "M03": "Activity",
+        "M04": "BedDouble",
+        "M05": "FileText",
+        "M06": "HeartPulse",
+        "M07": "ShieldAlert",
+        "M08": "Pill",
+        "M09": "ClipboardCheck",
+        "M10": "ClipboardList",
+        "M11": "FlaskConical",
+        "M12": "ScanLine",
+        "M13": "Package",
+        "M14": "Scissors",
+        "M15": "Droplet",
+        "M16": "ArrowRightLeft",
+        "M17": "Stethoscope",
+        "M18": "UserRound",
+        "M19": "Receipt",
+        "M20": "BadgeCheck",
+        "M21": "ShoppingCart",
+        "M22": "Boxes",
+        "M23": "Wrench",
+        "M24": "BriefcaseBusiness",
+        "M25": "Ambulance",
+        "M26": "Utensils",
+        "M27": "Archive",
+        "M28": "ChartNoAxesCombined",
+        "M29": "Building2",
+        "M30": "BookOpen",
+        "M31": "Files",
+        "M32": "ShieldCheck",
+        "M33": "KeyRound",
+        "M34": "History",
+        "M35": "Plug",
+        "M36": "Monitor",
+        "M37": "Bell",
+        "M38": "RefreshCw",
+        "M39": "Network",
+        "M40": "Database"
+      },
+      "qualification": "These are source inventory/count/equality checks only. They do not establish that every rendered tab/button remains discoverable or executes correctly. No blanket runtime action-parity claim is made."
+    },
+    "controlCountQualification": "Written-plan AST counts measure syntax occurrences at its stated snapshot, not rendered role-specific controls or functional parity. M04 embedded lower duplicate selectors are intentionally represented by the existing upper selector pair; standalone panels retain their selectors. Final authorized before/after workflow clicks remain required."
+  },
+  "latestM04SingleContext": {
+    "plan": "docs/program/handoffs/M04_SINGLE_CONTEXT_UI_PLAN_2026-11-29.json",
+    "verification": {
+      "nodeCommand": "node --test tests/m04_encounter_screens_web.test.mjs tests/m04_encounter_workspace_navigation.test.mjs",
+      "nodeResults": {
+        "tests": 12,
+        "passed": 12,
+        "failed": 0,
+        "skipped": 0
+      },
+      "browserCommand": "node tests/m04_encounter_overview_context.browser.mjs",
+      "browserResults": {
+        "assertionGroups": 9,
+        "scope": "real React development StrictMode with controlled synthetic HTTP fixture",
+        "liveHospitalIntegration": false
+      },
+      "typescript": "Targeted TypeScript program with project compiler options, noEmit and incremental false: 0 diagnostics including imported dependencies",
+      "diffCheck": "PASS"
+    },
+    "sourceSha256": {
+      "EncounterOverview.tsx": "c30a5b812331d4942a74127db14cd45af8cc66da8da90225ff22226cee551d6c",
+      "EncounterCommands.tsx": "d30d428e967bd1d4ee9304b541a10983b95ae97059a43d8d0c3d0479374ade1f",
+      "LongitudinalReadWorkspace.tsx": "4b6b53c0de6126953929637f78afc3ced03f1c3d5051fed8e3ea146df5a7a343"
+    },
+    "qualification": "Worker-reported real React development StrictMode with controlled synthetic HTTP; no live database/role acceptance. Each retained pane independently reauthorizes its matched summary; no shared-client context grants authority.",
+    "preservedControls": "Patient and encounter selection move to their existing upper position; lower duplicate selectors are hidden only in embedded overview. Existing standalone panels retain their own selectors and behavior.",
+    "finalBuildAndLiveRoleJourney": "pending coordinator verification"
+  },
+  "latestM05NavigationFix": {
+    "changedFiles": [
+      "apps/web/components/notes/M05TaskLinks.tsx",
+      "apps/web/components/notes/NoteWorkbench.tsx"
+    ],
+    "scope": "Only normal unmodified primary clicks prompt/discard and hand off context. Screen-keyed mount reference retains an already consumed handoff during StrictMode effect replay; no command/draft/denial/authentication behavior changed.",
+    "nodeCommand": "node --test tests/nav_m05_task_navigation.test.mjs tests/m05_note_editor_persistence.test.mjs tests/m05_note_commands_web.test.mjs",
+    "nodeTestsPassed": 28,
+    "focusedBrowserCommand": "node tests/m05_handoff_navigation.browser.mjs",
+    "focusedBrowserAssertionGroups": 6,
+    "modifiedClickCases": 7,
+    "regressionBrowserCommand": "node tests/m05_note_editor_persistence.browser.mjs",
+    "regressionBrowserAssertions": 30,
+    "sourceNoteSHA256": "67de6da38234d06990da371a6cf53ff6df57ed34d9d04e189fdcb050a3e11ddc",
+    "qualification": "Direct worker executions with actual React/Chrome and real handOff/takeContext functions against controlled synthetic HTTP. No clinical POST or authority was fabricated for the focused handoff test. Final deployed verification pending."
+  },
+  "latestM06ContextIsolation": {
+    "state": "source_frozen_controlled_fixture_passed",
+    "changedFiles": [
+      "apps/web/components/observations/ObservationCapture.tsx",
+      "apps/web/components/observations/ObservationLifecycle.tsx"
+    ],
+    "approvedPlan": "docs/program/handoffs/WORKFLOW_NAVIGATION_PLACEMENT_PLAN_2026-11-29.md#approved-m06-p1-context-binding-batch-before-implementation",
+    "existingNodeCommand": "node --test tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs",
+    "existingNodeTestsPassed": 14,
+    "existingNodeFailed": 0,
+    "existingNodeSkipped": 0,
+    "browserResult": {
+      "assertionGroups": 9,
+      "syntheticCommands": 3,
+      "reactErrors": 0,
+      "liveClinicalIntegration": false
+    },
+    "qualification": "Real React19.3.1/Node26.13.0/installed Chrome with intercepted synthetic HTTPS APIs; no HTTP server, actual database or live clinical writes. Cross-patient/stale-list/401/403/pending cases exercised; final integrated build and live-role flows pending.",
+    "browserCommand": "node tests/m06_context_isolation.browser.mjs",
+    "sourceSHA256": {
+      "apps/web/components/observations/ObservationCapture.tsx": "b76756f4b3635d64d8d27504d26d6e96b074ef28ea9919131281744a062d034b",
+      "apps/web/components/observations/ObservationLifecycle.tsx": "fb0951d522c13a1d08e8759d4ee54ae50cdedb0e53159970d934bede1d5f17ba"
+    },
+    "reportedBy": "M06 worker, actual completed execution",
+    "artifacts": "stdout JSON only; temporary bundle cleaned; no persistent screenshot directory"
+  },
+  "existingLoginPageRestyling": {
+    "changedSource": [
+      "apps/web/app/login/page.tsx",
+      "apps/web/app/login/login.module.css"
+    ],
+    "route": "/login",
+    "implementation": "Restyled the existing page; no duplicate login screen. All18 existing DEMO_ROLES forms keep their POST action, hidden role ID, localized label and existing role.home redirect semantics. Six existing work accounts are featured; other12 remain in More accounts.",
+    "featuredExistingRoleIds": [
+      "doctor",
+      "nurse",
+      "pharmacist",
+      "lab-technician",
+      "accountant",
+      "it-admin"
+    ],
+    "unchangedContracts": [
+      "apps/web/lib/demo-login.mjs",
+      "/api/operations/auth/demo-start",
+      "/api/operations/auth/start",
+      "Normal existing authorization-code/PKCE callback role.home behavior"
+    ],
+    "testCommand": "SYNQORIA_LOGIN_UI_BROWSER=1 node --test tests/login_workspace_ui.test.mjs tests/demo_login.test.mjs",
+    "testsPassed": 11,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "browserHtmlLayouts": 6,
+    "browserLocales": [
+      "en",
+      "fr"
+    ],
+    "browserWidths": [
+      320,
+      768,
+      1440
+    ],
+    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-login-ui-CmXOVw",
+    "qualification": "Actual async page React SSR and static real Chrome HTML/CSS; no sign-in requests/session injection. Normal six-role PKCE flows remain pending.",
+    "localRuntimeGate": {
+      "reportedBy": "Coordinator, Docker verification",
+      "SYNQORIA_DEMO_LOGIN": true,
+      "approvedSyntheticIssuer": true,
+      "productionIdentityIssuerConfigured": false,
+      "scope": "Existing authorized local synthetic preview only; no production demo enablement."
+    },
+    "nursePersonaDistinction": "Existing canonical nurse role remains marnurse/M09; the issuer fallback featured nurseplanner account is distinct. No personas or grants were merged or broadened."
+  },
+  "latestAdditiveAcceptanceValidation": {
+    "commands": [
+      {
+        "command": "python tools/refresh_acceptance_status.py --write",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_module_acceptance.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_module_acceptance.py --self-test",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_acceptance_crosswalk.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_spec_extraction.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/refresh_acceptance_status.py --check",
+        "result": "passed",
+        "exitCode": 0
+      }
+    ],
+    "moduleCount": 40,
+    "trackedAcceptanceEntries": 1903,
+    "acceptedModules": 0,
+    "independentAcceptance": "PENDING",
+    "newSourceNotCoveredByEarlierPushedCommit": true
+  },
+  "latestAcceptanceDecisionIntegrity": {
+    "comparedWithCommit": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
+    "modules": [
+      "M04",
+      "M05",
+      "M06"
+    ],
+    "requirementIdsStatusesEvidenceUnchanged": true,
+    "engineeringAccepted": false,
+    "productionAuthorized": false,
+    "coverageComplete": false
   }
 }

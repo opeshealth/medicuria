@@ -54,7 +54,7 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
    <h1>{t.title}</h1><p className={styles.intro}>{t.intro}</p>
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
-   :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/api/operations/auth/start">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
+   :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
    :<><WorkspaceOverview context={state} lang={lang} registry={isNavigableStatus(state.statuses.M01)} analytics={isNavigableStatus(state.statuses.M28)}/><div className={styles.layout}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><p>{t.continue}</p><h2 id="workspace-tasks">{t.start}</h2><p className={styles.description}>{t.check}</p></div>
      {tasks.length===0?<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>:groups.map(group=>{

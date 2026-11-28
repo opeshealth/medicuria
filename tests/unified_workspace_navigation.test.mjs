@@ -30,19 +30,23 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
  return renderToStaticMarkup(React.createElement(module.exports.AppShell,{shell,state:{signedIn:true,identityReady:true,user:"Synthetic reviewer",facility:"Synthetic facility",statuses}},React.createElement("h1",null,"Existing workspace")));
 }
 function sidebar(html){return html.match(/<aside[^>]*>([\s\S]*?)<\/aside>/)?.[1]||"";}
-test("workspace navigation contains permitted module entry points instead of the screen directory",()=>{
+test("the sidebar contains primary work areas while existing module choices remain in the right workspace",()=>{
  const statuses=Object.fromEntries(catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]));
  const rail=sidebar(render({statuses}));
  const modules=catalog.groups.flatMap(g=>g.modules.filter(m=>g.id!=="platform"||m.id==="M28")).filter(m=>m.screens.some(s=>!s.route.startsWith("/portal/")));
- assert.equal((rail.match(/<a /g)||[]).length,modules.length+1);
- for(const module of modules){const screens=module.screens.filter(s=>!s.route.startsWith("/portal/"));assert.ok(rail.includes(`href="${screens[0].route.replaceAll("&","&amp;")}"`));for(const screen of screens.slice(1))assert.ok(!rail.includes(`href="${screen.route.replaceAll("&","&amp;")}"`));}
+ assert.ok((rail.match(/<a /g)||[]).length<=8,"home plus at most seven primary areas");
+ assert.doesNotMatch(rail,/<details|<summary|<button|Clinical notes and diagnoses|Nursing care|Observations and vitals/);
+ for(const module of modules){
+  const html=render({route:module.screens[0].route,statuses});
+  assert.ok(html.includes(`href="${module.screens[0].route.replaceAll("&","&amp;")}"`),module.id+" remains reachable");
+ }
  assert.doesNotMatch(rail,/data-status=|aria-disabled=|M\d{2}-S\d{2}<|Needs setup|Needs access/);
- assert.ok((rail.match(/<details /g)||[]).length<=7);
+ assert.match(rail,/Clinical/);
 });
 test("denied, missing, disabled and unavailable statuses never create module links",()=>{
  for(const status of [undefined,"setup","role","off","unreachable","signin"]){const rail=sidebar(render({statuses:{M05:status}}));assert.doesNotMatch(rail,/href="\/workforce\/clinical\/M05-/);assert.doesNotMatch(rail,/Clinical notes and diagnoses/);}
- assert.match(sidebar(render({statuses:{M05:"check"}})),/Clinical notes and diagnoses/,"existing check status remains a server-gated navigation entry");
- const rail=sidebar(render({statuses:{M05:"available",M06:"role"}}));assert.match(rail,/Clinical notes and diagnoses/);assert.doesNotMatch(rail,/Observations and vitals/);
+ assert.match(sidebar(render({statuses:{M05:"check"}})),/Clinical/,"existing check status remains a server-gated navigation entry");
+ const html=render({route:"/workforce/clinical/M05-S01",statuses:{M05:"available",M06:"role"}});assert.match(sidebar(html),/Clinical/);assert.doesNotMatch(html,/Observations and vitals/);
 });
 test("only the current permitted module exposes all existing contextual task routes",()=>{
  const module=catalog.groups.flatMap(g=>g.modules).find(m=>m.id==="M05");
@@ -55,14 +59,34 @@ test("only the current permitted module exposes all existing contextual task rou
 });
 test("French labels, platform scoping, route intent and security controls survive the presentation change",()=>{
  assert.match(render({language:"fr",statuses:{M05:"available"}}),/Espaces de travail/);
- const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available"}}));assert.match(platform,/Operations and analytics/);assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
+ const platform=sidebar(render({shell:"platform",statuses:{M28:"available",M05:"available"}}));assert.match(platform,/Platform/);assert.doesNotMatch(platform,/Clinical notes and diagnoses/);
  for(const contract of ["resolveScreenId(catalog,currentHref)","synqoria:navigation-intent","popstate","hashchange","csrfHeader()",'credentials:"same-origin"',"menuButton.current?.focus()","firstLink.current?.focus()"] )assert.ok(source.includes(contract),contract);
  assert.doesNotMatch(source,/STATUS_LABEL|data-status=|styles\.unavailable/);
+});
+
+test("all forty module icons match the authoritative UIUX register and exist in the pinned Lucide package",()=>{
+ const specification=readFileSync(path.join(root,"docs/authority/SYNQORIA_UIUX_Master_v1.1.md"),"utf8");
+ const icons=appRequire("lucide-react");let count=0;
+ for(const section of specification.split(/^### /m)){
+  const id=section.match(/^(M\d{2})\b/)?.[1],icon=section.match(/Navigation icon: \*\*(\w+)\*\*/)?.[1];
+  if(!id||!icon)continue;count++;assert.ok(source.includes(id+":"+icon),id+" uses "+icon);assert.ok(icons[icon],icon+" is exported");
+ }
+ assert.equal(count,40);
+});
+
+test("related workspaces are on the right and preserve every allowed module destination",()=>{
+ const modules=catalog.groups.find(group=>group.id==="clinical").modules;
+ const statuses=Object.fromEntries(modules.map(module=>[module.id,"available"]));
+ const html=render({route:"/workforce/clinical/M05-S01",statuses});
+ const right=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(right);
+ for(const module of modules)assert.ok(right.includes('href="'+module.screens[0].route+'"'),module.id);
+ assert.match(right,/Change workspace/);assert.doesNotMatch(sidebar(html),/class="areaNav"|Change workspace/);
 });
 test("main workarea and contextual navigation remain readable and responsive without decorative fills",()=>{
  assert.match(css,/\.shell\{font-size:20px/);assert.match(css,/\.sidebar a\{[^}]*font-size:20px/);assert.match(css,/\.workArea summary\{[^}]*font-size:20px/);assert.match(css,/\.taskNav a\{[^}]*font-size:20px/);
  assert.match(css,/@media\(max-width:1199px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
- assert.doesNotMatch(css,/box-shadow|text-shadow|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
+ assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
+ assert.match(css,/box-shadow:none;transform:none;filter:none;transition:none/);
 });
 
 test("modified or already prevented link clicks never mutate the current workspace or emit task intent",()=>{
@@ -81,7 +105,7 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
  for(const id of ["M19","M24","M28"]){
   const module=catalog.groups.flatMap(group=>group.modules).find(module=>module.id===id);
   const html=render({shell:id==="M28"?"platform":"workforce",route:module.screens[0].route,statuses:{[id]:"available"}});
-  assert.doesNotMatch(html,/class="taskNav"/);assert.ok(sidebar(html).includes(module.en));
+  assert.doesNotMatch(html,/class="taskNav"/);assert.ok(html.includes(module.en));assert.ok((sidebar(html).match(/<a /g)||[]).length<=2);
  }
  for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/analytics/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
  assert.match(css,/\.crumbs\{[^}]*font-size:20px/);

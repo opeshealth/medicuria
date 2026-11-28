@@ -29,7 +29,8 @@
     "2026-11-09 engineering evidence only, no requirement claimed verified: P08 route added but refuses: no authoritative discharge-summary read exists, and the print catalog assigns P08 to M04 rather than M06. Statuses remain unverified.",
     "2026-11-09 engineering evidence only, no requirement claimed verified: P08 route added but refuses: no authoritative discharge-summary read exists, and the print catalog assigns P08 to M04 rather than M06. Statuses remain unverified.",
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-    "2026-11-10 navigation work order ORIGINAL_CLAUDE worker w6 (engineering evidence only, no requirement claimed verified, every status stays unverified): tests/e2e_nav_m06.cjs and .github/workflows/nav-m06-browser.yml add a non-gating synthetic browser lane for M06-S01..S05 as the clinician persona: click group>module>screen, deep link, refresh, Back/Forward, single active sidebar item and breadcrumb, real-screen marker (rejects the unintegrated placeholder), EN/FR shell labels, skip-link focus, 375px mobile menu and no horizontal scroll, unsigned deep link and expired session. Each case reports PASS, NOT_VERIFIED, BROKEN or BLOCKED; worklist>record>save, role denial, offline, dirty, conflict, unknown outcome and next-module journey are reported NOT_VERIFIED. No source, route, shell or migration change."
+    "2026-11-10 navigation work order ORIGINAL_CLAUDE worker w6 (engineering evidence only, no requirement claimed verified, every status stays unverified): tests/e2e_nav_m06.cjs and .github/workflows/nav-m06-browser.yml add a non-gating synthetic browser lane for M06-S01..S05 as the clinician persona: click group>module>screen, deep link, refresh, Back/Forward, single active sidebar item and breadcrumb, real-screen marker (rejects the unintegrated placeholder), EN/FR shell labels, skip-link focus, 375px mobile menu and no horizontal scroll, unsigned deep link and expired session. Each case reports PASS, NOT_VERIFIED, BROKEN or BLOCKED; worklist>record>save, role denial, offline, dirty, conflict, unknown outcome and next-module journey are reported NOT_VERIFIED. No source, route, shell or migration change.",
+    "2026-11-29 additive UI context-isolation update: approved bounded revision/context binding, stale-response rejection, pending locks and denied-data clearing in existing ObservationCapture/ObservationLifecycle are source-frozen. Existing lifecycle/governance Node suites14 passed; actual real React19.3.1/Chrome intercepted-synthetic-HTTPS fixture passed9 assertion groups with3 synthetic commands and0 React errors, including cross-patient/stale-list/401/403/pending cases. No HTTP server, actual database or live clinical writes were used. Commands/source hashes and boundaries in UNIFIED_WORKFLOW_UI_2026-11-28.json; final integrated build and live-role flows pending. Clinical thresholds, API/authorization rules, every requirement status/evidence and all coverage/engineering/production acceptance flags remain unchanged."
   ],
   "coverageComplete": false,
   "coverageReview": null,
@@ -40,7 +41,7 @@
     {
       "id": "M06-LIFECYCLE",
       "type": "invariant",
-      "description": "captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained",
+      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -156,7 +157,7 @@
     {
       "id": "M06-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -192,12 +193,12 @@
     {
       "id": "M06-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained",
+      "description": "captured → verified → corrected; invalidated branch; units/time/source retained",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 323,
-      "sourceVerbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured \u2192 verified \u2192 corrected; invalidated branch; units/time/source retained |",
+      "sourceVerbatim": "| M06 | Observations, vitals and longitudinal clinical measurements | Clinical observations / core | A | captured → verified → corrected; invalidated branch; units/time/source retained |",
       "specificationId": "M06-SPEC-LIFECYCLE",
       "sourceDerived": true
     },

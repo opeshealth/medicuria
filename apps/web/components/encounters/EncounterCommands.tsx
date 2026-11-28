@@ -8,7 +8,7 @@ import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../shared-pick
 import baseStyles from "../../app/workforce/referrals/referrals.module.css";
 import workspace from "./encounter-workspace.module.css";
 const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root,panel:baseStyles.panel+" "+workspace.root};
-import {takeEncounterContext,setEncounterContext,isEncounterNavigation} from "./encounter-context";
+import {takeEncounterContext,setEncounterContext,isEncounterNavigation,type EncounterContext} from "./encounter-context";
 
 /** M04-S02 check-in and activation, M04-S03 admission request, approval and bed proposal. Only the existing BFF routes; the server stays authoritative for
  * permissions, maker-checker and every state transition. A disabled action names its missing prerequisite. */
@@ -40,7 +40,8 @@ const dict={
 } as const;
 type Dict=(typeof dict)[Locale];
 
-function useEncounter(){
+type EmbeddedEncounter={initialContext?:EncounterContext|null;externalBusy?:boolean;onBusyChange?:(busy:boolean)=>void;onCommandComplete?:()=>void;onAccessDenied?:()=>void};
+function useEncounter(options:EmbeddedEncounter={}){
  const [patient,assignPatient]=useState(""),[encounter,assignEncounter]=useState("");
  const [revision,setRevision]=useState<number|null>(null),[stage,setStage]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[detail,setDetail]=useState("");
@@ -49,14 +50,15 @@ function useEncounter(){
  const retry=useRef<{key:string;commandId:string}|null>(null),minimumRevision=useRef(0),guard=useRef<()=>boolean>(()=>true);
  const handed=useRef<ReturnType<typeof takeEncounterContext>>(null);
  const ids=uuid.test(patient)&&uuid.test(encounter),scopeKey=patient+"/"+encounter;
+ const suppliedCurrent=options.initialContext===undefined||!!options.initialContext&&options.initialContext.patient===patient&&options.initialContext.encounter===encounter;
  const base="/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter.toLowerCase();
  const failure=(status:number):Phase=>status===401?"signin":status===403||status===404?"denied":status===409?"conflict":status===400?"invalid":"unavailable";
  const clear=()=>{epoch.current++;setRevision(null);setStage("");setLoadedFor("");setDetail("");setPhase("idle");retry.current=null;minimumRevision.current=0;};
  const change=(next:{patient:string;encounter:string})=>{if(pending.current||!guard.current())return;clear();scope.current=next;assignPatient(next.patient);assignEncounter(next.encounter);};
  const setPatient=(id:string)=>change({patient:id,encounter:""});
  const setEncounter=(id:string)=>change({patient,encounter:id});
- const scrub=(status:number)=>{clear();scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");setPhase(failure(status));};
- useEffect(()=>{handed.current=takeEncounterContext()??handed.current;if(handed.current){const value=handed.current;scope.current=value;assignPatient(value.patient);assignEncounter(value.encounter);setAutoLoad(true);}return()=>{epoch.current++;};},[]);
+ const scrub=(status:number)=>{clear();scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");setPhase(failure(status));options.onAccessDenied?.();};
+ useEffect(()=>{handed.current=options.initialContext===undefined?(takeEncounterContext()??handed.current):options.initialContext;clear();if(!handed.current){scope.current={patient:"",encounter:""};assignPatient("");assignEncounter("");}if(handed.current){const value=handed.current;scope.current=value;assignPatient(value.patient);assignEncounter(value.encounter);setAutoLoad(true);}return()=>{epoch.current++;};},[options.initialContext]);
  const read=useCallback(async():Promise<boolean>=>{
   const request=++epoch.current,original={patient,encounter};setRevision(null);setStage("");setLoadedFor("");
   const current=()=>request===epoch.current&&scope.current.patient===original.patient&&scope.current.encounter===original.encounter;
@@ -73,7 +75,7 @@ function useEncounter(){
  },[ids,read]);
  useEffect(()=>{if(autoLoad&&ids){setAutoLoad(false);void load();}},[autoLoad,ids,load]);
  const command=useCallback(async(route:"encounter-commands"|"adt-commands",operation:string,inputs:Record<string,string>)=>{
-  if(pending.current||revision===null||loadedFor!==scopeKey||scope.current.patient!==patient||scope.current.encounter!==encounter)return;
+  if(!suppliedCurrent||options.externalBusy||pending.current||revision===null||loadedFor!==scopeKey||scope.current.patient!==patient||scope.current.encounter!==encounter)return;
   const request=++epoch.current,original={patient,encounter};const current=()=>request===epoch.current&&scope.current.patient===original.patient&&scope.current.encounter===original.encounter;
   const key=JSON.stringify({patient,encounter,route,operation,inputs,revision});if(retry.current?.key!==key)retry.current={key,commandId:crypto.randomUUID()};
   pending.current=true;setPhase("saving");setDetail("");
@@ -84,23 +86,24 @@ function useEncounter(){
    const j=await r.json();if(!current())return;
    if(!Number.isSafeInteger(j.revision)||j.revision!==revision+1){setPhase("unavailable");return;}
    minimumRevision.current=j.revision;setRevision(null);setLoadedFor("");
-   if(await read()){retry.current=null;setDetail(String(j.revision));setPhase("done");}
+   if(await read()){retry.current=null;setDetail(String(j.revision));setPhase("done");options.onCommandComplete?.();}
   }catch{if(scope.current.patient===patient&&scope.current.encounter===encounter)setPhase("unavailable");}
   finally{pending.current=false;}
- },[base,read,revision,loadedFor,scopeKey,patient,encounter]);
+ },[base,read,revision,loadedFor,scopeKey,patient,encounter,options.externalBusy,options.onCommandComplete,suppliedCurrent]);
  useEffect(()=>{const block=(event:MouseEvent)=>{if(pending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};document.addEventListener("click",block,true);return()=>document.removeEventListener("click",block,true);},[]);
- return {patient,setPatient,encounter,setEncounter,revision:loadedFor===scopeKey?revision:null,stage,phase,detail,load,command,guard,scopeKey,busy:phase==="loading"||phase==="saving"};
+ useEffect(()=>{options.onBusyChange?.(phase==="loading"||phase==="saving");return()=>options.onBusyChange?.(false);},[phase,options.onBusyChange]);
+ return {patient,setPatient,encounter,setEncounter,revision:loadedFor===scopeKey&&suppliedCurrent?revision:null,stage,phase,detail,load,command,guard,scopeKey,busy:!!options.externalBusy||phase==="loading"||phase==="saving"};
 }
 
 type Encounter=ReturnType<typeof useEncounter>;
 
-function Context({e,t,prefix,lang}:{e:Encounter;t:Dict;prefix:string;lang:Locale}){
+function Context({e,t,prefix,lang,embedded=false}:{e:Encounter;t:Dict;prefix:string;lang:Locale;embedded?:boolean}){
  const message=e.phase==="done"?t.done+" "+e.detail:t[e.phase];
  return <>
-  <fieldset disabled={e.busy}><div className={styles.grid}>
+  {!embedded&&<fieldset disabled={e.busy}><div className={styles.grid}>
    <PatientPicker id={prefix+"-patient"} lang={lang} value={e.patient} onChange={e.setPatient}/>
    <EncounterPicker id={prefix+"-encounter"} lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/>
-  </div></fieldset>
+  </div></fieldset>}
   <div className={styles.actions}><button type="button" disabled={e.busy} onClick={()=>void e.load()}>{t.load}</button></div>
   <div role="status" aria-live="polite" data-encounter-status={e.phase}>{message}</div>
   {e.revision!==null&&<p>{t.stage}: <strong data-encounter-stage={e.stage}>{e.stage}</strong> · {t.revision}: {e.revision}</p>}
@@ -127,11 +130,11 @@ function useHostLanguage():Locale{
  return lang;
 }
 
-export function EncounterStatePanel(){
- const lang=useHostLanguage(),t=dict[lang],e=useEncounter();
+export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounter&{embedded?:boolean}={}){
+ const lang=useHostLanguage(),t=dict[lang],e=useEncounter(options);
  const planned=e.revision===null?t.needLoad:e.stage!=="PLANNED"?t.needPlanned:"";
  return <section className={styles.panel} lang={lang} aria-label={t.stateTitle}><h2>{t.stateTitle}</h2>
-  <Context lang={lang} e={e} t={t} prefix="es"/>
+  <Context lang={lang} e={e} t={t} prefix="es" embedded={embedded}/>
   <div className={styles.actions}>
    <Action id="es-checkin" label={t.checkin} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.checkin",{})}/>
    <Action id="es-activate" label={t.activate} reason={planned} busy={e.busy} onClick={()=>void e.command("encounter-commands","encounter.activate",{})}/>

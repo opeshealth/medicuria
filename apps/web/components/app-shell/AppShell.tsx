@@ -6,7 +6,7 @@ import catalog from "../../lib/app-shell/catalog.json";
 import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Home,ChevronDown,LayoutGrid,HeartPulse,FlaskConical,Truck,Wallet,Users,Settings} from "lucide-react";
+import {Activity,Ambulance,Archive,ArrowRightLeft,BadgeCheck,BarChart3,BedDouble,Bell,BookOpen,Boxes,BriefcaseBusiness,Building2,CalendarDays,ChartNoAxesCombined,ChevronDown,ClipboardCheck,ClipboardList,Database,Droplet,FileText,Files,FlaskConical,HeartPulse,History,Home,KeyRound,LayoutGrid,Monitor,Network,Package,Pill,Plug,Receipt,RefreshCw,ScanLine,Scissors,Settings,ShieldAlert,ShieldCheck,ShoppingCart,Stethoscope,Truck,UserRound,Users,Utensils,Wallet,Wrench} from "lucide-react";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 
@@ -17,7 +17,9 @@ const T={
 } as const;
 
 const DOMAIN_TASK_NAV_MODULES=new Set(["M10","M19","M24","M28"]);
-const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:HeartPulse,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings};
+const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
+// Exact navigation icons from UI/UX Master v1.1 module registers.
+const MODULE_ICONS:Record<string,typeof Home>={M01:Users,M02:CalendarDays,M03:Activity,M04:BedDouble,M05:FileText,M06:HeartPulse,M07:ShieldAlert,M08:Pill,M09:ClipboardCheck,M10:ClipboardList,M11:FlaskConical,M12:ScanLine,M13:Package,M14:Scissors,M15:Droplet,M16:ArrowRightLeft,M17:Stethoscope,M18:UserRound,M19:Receipt,M20:BadgeCheck,M21:ShoppingCart,M22:Boxes,M23:Wrench,M24:BriefcaseBusiness,M25:Ambulance,M26:Utensils,M27:Archive,M28:ChartNoAxesCombined,M29:Building2,M30:BookOpen,M31:Files,M32:ShieldCheck,M33:KeyRound,M34:History,M35:Plug,M36:Monitor,M37:Bell,M38:RefreshCw,M39:Network,M40:Database};
 
 type Crumb={label:string;href:string|null};
 function crumbs(id:string|null,lang:Lang):Crumb[]{
@@ -102,6 +104,7 @@ const router=useRouter();
  const groups=shell==="platform"?catalog.groups.filter(g=>g.id==="platform"):[...catalog.groups.filter(g=>g.id!=="platform"),...catalog.groups.filter(g=>g.id==="platform").map(g=>({...g,id:"analytics",en:"Analytics and reports",fr:"Analyses et rapports",modules:g.modules.filter(m=>m.id==="M28")}))];
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.screens.some(screen=>screen.id===activeScreenId));
+ const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id));
  const home=shell==="platform"?"/platform":"/workforce";
  const signOut=async()=>{
   setSignOutError(false);
@@ -130,7 +133,7 @@ const router=useRouter();
     </div>
     {state.signedIn
      ?<button type="button" className={styles.signout} onClick={()=>void signOut()}>{t.signOut}</button>
-     :<a className={styles.signin} href="/api/operations/auth/start">{t.signIn}</a>}
+     :<a className={styles.signin} href="/login">{t.signIn}</a>}
    </div>
    {signOutError&&<p role="alert" className={styles.signoutError}>{t.signOutFailed}</p>}
   </header>
@@ -141,11 +144,10 @@ const router=useRouter();
      <Link ref={firstLink} className={styles.homeLink} href={home} aria-current={pathname===home?"page":undefined}><Home size={24} aria-hidden="true"/><span>{t.home}</span></Link>
      {workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
-      const active=group.modules.some(module=>module.screens.some(screen=>screen.id===activeScreenId));
-      return <details key={group.id} className={styles.workArea} open={active||undefined}>
-       <summary><Icon size={24} aria-hidden="true"/><span>{group[lang]}</span><ChevronDown size={20} className={styles.chevron} aria-hidden="true"/></summary>
-       <ul>{group.modules.map(module=><li key={module.id}><Link href={module.screens[0].route} onClick={event=>navigateIntent(event,module.screens[0].route)} aria-current={currentModule?.id===module.id?"true":undefined}>{module[lang]}</Link></li>)}</ul>
-      </details>;
+      const active=currentArea?.id===group.id;
+      const entry=active?currentModule!:group.modules.find(module=>group.id==="clinical"&&module.id==="M05")??group.modules[0];
+      const destination=entry.screens[0].route;
+      return <Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={active?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{group[lang]}</span></Link>;
      })}
      {workAreas.length===0&&<p className={styles.navHint}>{t.noAreas}</p>}
     </nav>
@@ -153,6 +155,9 @@ const router=useRouter();
    <div className={styles.content}>
     {trail.length>0&&<nav className={styles.crumbs} aria-label={t.crumb}>
      <ol><li><Link href={home}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
+    </nav>}
+    {currentArea&&currentArea.modules.length>1&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Espaces dans "+currentArea.fr:"Workspaces in "+currentArea.en}>
+     <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{currentArea.modules.map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;return <li key={module.id}><Link href={module.screens[0].route} onClick={event=>navigateIntent(event,module.screens[0].route)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
     </nav>}
     {currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&<nav className={styles.taskNav} aria-label={t.tasks}>
      <p>{currentModule[lang]}</p>

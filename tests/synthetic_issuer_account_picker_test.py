@@ -72,6 +72,7 @@ public final class PickerProbe {
         for label in ["Doctor","Médecin","Nurse","Personnel infirmier","Pharmacist","Pharmacien","Laboratory technician","Technicien de laboratoire","Accountant","Comptable","Platform administrator","Administration de la plateforme","Read-only service health, backups and recovery","SYNTHETIC TEST SIGN-IN"]:
             self.assertIn(label,self.html)
         self.assertIn("font:20px/1.5",self.html)
+        self.assertIn(".account strong{font-size:20px",self.html)
         self.assertIn('name="viewport"',self.html)
         self.assertNotIn("Hospital administrator",self.html)
         self.assertNotIn("<script",self.html)
@@ -85,7 +86,7 @@ public final class PickerProbe {
         self.assertEqual(current[current.index(post):current.index(end)],baseline[baseline.index(post):baseline.index(end)])
         prefix='      StringBuilder h = new StringBuilder("<!doctype html>'
         current_prefix=current[:current.index('  /** Presentation only:')]
-        original_prefix=baseline[:baseline.index('  private static void authorize(')]
+        original_prefix=baseline[:baseline.index('  /** Presentation only:')] if '  /** Presentation only:' in baseline else baseline[:baseline.index('  private static void authorize(')]
         self.assertEqual(current_prefix.rstrip(),original_prefix.rstrip())
 
 if __name__=="__main__": unittest.main()

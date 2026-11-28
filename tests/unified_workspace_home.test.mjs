@@ -42,7 +42,7 @@ test("check status stays honest and uses the existing canonical destination",()=
 });
 test("identity setup and signed-out refusals hide task links",()=>{
  const setup=render({M10:"available"},{identityReady:false});assert.match(setup,/Hospital sign-in needs to be configured/);assert.doesNotMatch(setup,/Open nursing tasks|Synthetic staff/);
- const out=render({M10:"available"},{signedIn:false});assert.match(out,/Sign in to your workspace/);assert.ok(out.includes('href="/api/operations/auth/start"'));assert.doesNotMatch(out,/Open nursing tasks/);
+ const out=render({M10:"available"},{signedIn:false});assert.match(out,/Sign in to your workspace/);assert.ok(out.includes('href="/login"'));assert.doesNotMatch(out,/Open nursing tasks/);
 });
 test("missing access and outages have an honest empty state",()=>{
  for(const statuses of [{},{M24:"unreachable"},{M24:"role"},{M24:"setup"}]){const html=render(statuses);assert.match(html,/No suggested starting tasks/);assert.doesNotMatch(html,/class="task"/);assert.match(html,/work areas in the main navigation/);}

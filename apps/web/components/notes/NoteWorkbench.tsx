@@ -49,6 +49,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
  const dxRequest=useRef(0),workbenchRoot=useRef<HTMLElement|null>(null);
+ const consumedHandoff=useRef<{screen:NoteScreen;value:ReturnType<typeof takeContext>}|null>(null);
  const [autoLoad,setAutoLoad]=useState(false),[loadedFor,setLoadedFor]=useState<{patient:string;encounter:string;note:string;screen:NoteScreen}|null>(null);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[reviewer,setReviewer]=useState(""),[reason,setReason]=useState("");
  const [amendId,setAmendId]=useState(""),[amendBody,setAmendBody]=useState("");
@@ -82,7 +83,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  },[invalidateRecord,screen]);
  useEffect(()=>{
   // One-use M05 task hand-off. Clinical text is never put in browser storage.
-  const v=takeContext();
+  if(!consumedHandoff.current||consumedHandoff.current.screen!==screen)consumedHandoff.current={screen,value:takeContext()};
+  const v=consumedHandoff.current.value;
   try{sessionStorage.removeItem(START_NOTE_KEY);}catch{/* storage blocked */}
   invalidateRecord();
   const next={patient:v?.patient??"",encounter:v?.encounter??"",note:v?.note??""};

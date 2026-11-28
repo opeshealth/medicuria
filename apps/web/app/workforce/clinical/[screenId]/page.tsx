@@ -40,6 +40,7 @@ import type {Screen as DeviceScreen} from "../../../../lib/m36/screens";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
+import {EncounterOverview} from "../../../../components/encounters/EncounterOverview";
 import {EncounterWorklist} from "../../../../components/encounters/EncounterWorklist";
 import {AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,EncounterStatePanel} from "../../../../components/encounters/EncounterCommands";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
@@ -215,7 +216,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><QuarantineQueue/></>;
   if(screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationVerification/><PolicyReview/></>;
   if(screenId==="M06-S05")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationCorrection/></>;
-  if(screenId==="M04-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><EncounterStatePanel/></>;
+  if(screenId==="M04-S02")return <EncounterOverview/>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;
