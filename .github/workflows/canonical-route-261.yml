@@ -24,6 +24,8 @@ jobs:
         run: node --test tests/canonical_261_route_registry.test.mjs
       - name: Reverify existing real clinical read privacy and session boundaries
         run: node --test tests/real_clinical_screen_runtime.test.mjs
+      - name: Verify clinical BFF wiring for M01-M06 screens
+        run: node --test tests/clinical_wiring_bff.test.mjs
       - name: Validate bounded identity and triage read integration, source evidence and privacy
         run: node --test tests/triage_audit_integration.test.mjs
       - name: Test P07 contract-aligned M04–M06 encounter, note, observation, lineage and scoped access reads
