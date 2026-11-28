@@ -70,6 +70,17 @@ async function openToggled(page, screen, lang, toggle) {
   if (lang === "fr") await page.getByRole("button", { name: toggle, exact: true }).click();
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
+// Selects a patient in a shared PatientPicker once its option is listed, and re-selects until the hydrated component holds the value.
+async function pickPatient(scope, selector, patient) {
+  const sel = scope.locator(selector);
+  await sel.locator(`option[value="${patient}"]`).waitFor({ state: "attached", timeout: 20000 });
+  for (let i = 0; i < 5; i++) {
+    await sel.selectOption(patient);
+    await new Promise(r => setTimeout(r, 400));
+    if (await sel.inputValue() === patient) return;
+  }
+  throw new Error(`patient picker ${selector} did not keep the selected patient`);
+}
 async function open(page, screen, lang) {
   await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
@@ -126,7 +137,7 @@ async function M02(page, lang) {
   const proof = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
   sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
   await open(page, "M02-S02", lang);
-  await page.getByLabel(t.subject).first().fill(state[lang].patient);
+  await pickPatient(page, "#bk-patient", state[lang].patient);
   await page.getByLabel(t.proof).first().fill(proof);
   await page.getByLabel(t.slot).first().fill(slotId);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
@@ -224,7 +235,7 @@ async function provision(page, lang, persona) {
   const t = T[lang], patient = seededPatient();
   await signIn(page, persona);
   await open(page, "M04-S01", lang);
-  await page.locator("#wl-patient").selectOption(patient);
+  await pickPatient(page, "#wl-patient", patient);
   const r = await clickAwaiting(page, t.provisionBtn, "/provision");
   if (r.status() !== 200) throw new Error(`provision answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
   const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
@@ -242,7 +253,8 @@ async function M04start(page, lang, { encounter }) {
   if (lang === "fr") await page.getByRole("button", { name: t.langButton, exact: true }).click();
   await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
   const panel = page.locator("section:has(#es-patient)");
-  await panel.locator("#es-patient").selectOption(state[lang].encounter.patient);
+  await pickPatient(panel, "#es-patient", state[lang].encounter.patient);
+  await panel.locator(`#es-encounter option[value="${encounter}"]`).waitFor({ state: "attached", timeout: 20000 });
   await panel.locator("#es-encounter").selectOption(encounter);
   await panel.getByRole("button", { name: t.loadEnc, exact: true }).click();
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
@@ -257,7 +269,8 @@ async function admissionStep(page, lang, persona, { patient, encounter }, label,
   const t = T[lang];
   await signIn(page, persona);
   await open(page, "M04-S03", lang);
-  await page.locator("#ad-patient").selectOption(patient);
+  await pickPatient(page, "#ad-patient", patient);
+  await page.locator(`#ad-encounter option[value="${encounter}"]`).waitFor({ state: "attached", timeout: 20000 });
   await page.locator("#ad-encounter").selectOption(encounter);
   await page.getByRole("button", { name: t.loadEnc, exact: true }).click();
   await page.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
