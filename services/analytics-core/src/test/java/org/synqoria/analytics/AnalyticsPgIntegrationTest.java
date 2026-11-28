@@ -564,6 +564,8 @@ class AnalyticsPgIntegrationTest {
   assertEquals("invalid_period",code(()->reports.requestRun(f1.maker,k(),id(draft),new RunRequest(DAY,DAY.plusDays(60)))));
   Reply queued=ok(reports.requestRun(f1.maker,k(),id(draft),new RunRequest(DAY,DAY)));
   assertEquals(202,queued.status());assertEquals("QUEUED",body(queued).get("status"));
+  assertEquals(0,body(ok(reports.processQueued(noOps,k(),10))).get("succeeded"));
+  assertEquals("QUEUED",reports.getRun(f1.reader,id(body(queued))).get("status"));
   assertEquals(0L,count("SELECT count(*) FROM synqoria_analytics.report_runs WHERE status='SUCCEEDED'"));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE synqoria_analytics.report_runs SET input_snapshot=NULL WHERE id=?",id(body(queued))));

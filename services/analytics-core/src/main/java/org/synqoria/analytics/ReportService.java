@@ -150,7 +150,14 @@ public class ReportService {
   return db.command(a,cmd,"RUN_PROCESS",m("limit",limit),()->{
    if(limit<1||limit>50)throw new Violation("invalid_batch");
    int ok=0,failed=0;
-   for(Map<String,Object> q:db.rows("SELECT r.id,r.input_snapshot,r.version FROM synqoria_analytics.report_runs r WHERE r.status='QUEUED' ORDER BY r.created_at,r.id LIMIT ? FOR UPDATE SKIP LOCKED",limit)){
+   String[] grants=a.grants().toArray(String[]::new);
+   for(Map<String,Object> q:db.rows("""
+    SELECT r.id,r.input_snapshot,r.version FROM synqoria_analytics.report_runs r
+    JOIN synqoria_analytics.report_definitions d
+     ON d.id=r.report_id AND d.cell_id=r.cell_id AND d.facility_id=r.facility_id
+    WHERE r.status='QUEUED' AND d.required_permission=ANY(?)
+    ORDER BY r.created_at,r.id LIMIT ? FOR UPDATE OF r SKIP LOCKED
+    """,grants,limit)){
     UUID id=(UUID)q.get("id");
     db.jdbc.update("UPDATE synqoria_analytics.report_runs SET status='RUNNING',started_at=clock_timestamp(),version=version+1 WHERE id=?",id);
     try{
