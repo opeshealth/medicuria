@@ -49,6 +49,9 @@ kms:
   providerSettings: []
   # Env names of adapter credentials, each read from <pathPrefix>/clinical-core/kms/<lowercased name>.
   providerSecretKeys: []
+  # File-only provider credentials. Values come from the existing external store.
+  # name is SYNQORIA_KMS_*_FILE; fileName is a unique filename; binary enables Base64 decoding.
+  providerFiles: []
   cidrs: []
   port: null
 

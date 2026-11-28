@@ -1,0 +1,74 @@
+{
+  "apiVersion": "synqoria.sedm.kms-transit-evidence.v1",
+  "providerFactory": "transit-managed",
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "source": "tools/deployment-manager/kms-adapter",
+  "domainSourceModified": false,
+  "productionAccepted": false,
+  "implemented": [
+    "Existing Java25 KMS SPI ServiceLoader adapter in isolated derived-image JAR",
+    "Verified HTTPS with explicit CA, mTLS workload identity and token file references",
+    "Purpose-bound immutable encrypted-DEK receipts with metadata and AES256 validation",
+    "Per-resolution provider calls with no adapter DEK cache",
+    "Bounded strict JSON responses, duplicate-field refusal and sanitized denials",
+    "Owner-restricted credential files and no embedded credentials or data keys"
+  ],
+  "executed": [
+    {
+      "command": "python -m unittest discover -s tools/deployment-manager/kms-adapter/tests -v",
+      "environment": "Windows, Java25.0.5, generated synthetic mTLS/key fixtures",
+      "result": "3 test functions passed, exit0",
+      "scope": "Actual Java TLS protocol behavior, production JAR content and two-build SHA256 reproducibility on pinned Java25.0.5. Generated synthetic mTLS/key fixtures."
+    },
+    {
+      "command": "python tools/deployment-manager/kms-adapter/tests/projected_secret_docker.py --execute-disposable",
+      "environment": "Linux no-network read-only disposable Java25 container, generated credential references",
+      "result": "projectedCredentialPolicy and atomicTokenRotation passed, exit0",
+      "image": "eclipse-temurin@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce",
+      "scope": "Actual Linux uid/permission/atomic-symlink policy behavior. No Kubernetes cluster or hospital custody qualification."
+    },
+    {
+      "command": "python tools/deployment-manager/kms-adapter/tests/live_openbao.py --execute-disposable --image ghcr.io/openbao/openbao@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9",
+      "result": "Managed transit resolution, revoked workload credential denial and HMAC audit record verification passed, exit0",
+      "environment": "OpenBao2.7.3, Java25.0.5, mTLS, dedicated internal Docker network with no host ports and no external egress",
+      "providerImage": "ghcr.io/openbao/openbao@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9",
+      "javaImage": "eclipse-temurin@sha256:a98128a57de944a72bd31fbc79b898edd5a5864d3652071d5bbd2160ab7d7dce",
+      "pythonImage": "python@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c",
+      "scope": "Real managed provider using generated synthetic credentials and an ephemeral in-memory backend. Provider+clients isolated; all dedicated resources cleaned. No hospital custody, HA, recovery or clinical cache qualification."
+    }
+  ],
+  "pending": [
+    "Hospital selection and security qualification of supported local KMS/HSM",
+    "Approved domain cache lifetime, revocation and outage semantics",
+    "Approved extractable-DEK application-memory custody policy",
+    "Explicit production credential-volume mount integration",
+    "Provider audit retention, key lifecycle and recovery rehearsal",
+    "Exact-head CI and independent security review"
+  ],
+  "sourceSha256": {
+    "tools/deployment-manager/kms-adapter/.gitignore": "0cf256cc9234b415f912f5b0e9f8c9364688466041611047cd3f599c35f4efa6",
+    "tools/deployment-manager/kms-adapter/build.py": "458c7739a6e54b09f31a925bcdffff696a36b6f5c4a7960e8181ec537a02308c",
+    "tools/deployment-manager/kms-adapter/src/main/java/org/synqoria/sedm/kms/TransitJson.java": "694515965f340b79a0e22f650c28258b331f622c0670484b9f807a83ec6fcc82",
+    "tools/deployment-manager/kms-adapter/src/main/java/org/synqoria/sedm/kms/TransitKmsProvider.java": "ea306894030f81df17872e4a819fb563b681cdb65e79786d2298d137a87aef44",
+    "tools/deployment-manager/kms-adapter/src/main/resources/META-INF/services/org.synqoria.production.ClinicalKmsProvider$Factory": "58934e870f16624c409ad323969d6ab59d0dee0d52c2bdab21e33c8d009a74eb",
+    "tools/deployment-manager/kms-adapter/tests/container_https_client.py": "54b859941914ac5232fca39283aa726c772859556dd23b5f8179b27444cff576",
+    "tools/deployment-manager/kms-adapter/tests/container_private_files.py": "fc7a60e965f0771d11ad52aecd83a8257b7ae1144128ab791bb97505043716b1",
+    "tools/deployment-manager/kms-adapter/tests/KeyMaterialExport.java": "70c5074fc9de8163abb20d1fc2de493dd9d7a176d3dcdd52a6d62678f1fdee45",
+    "tools/deployment-manager/kms-adapter/tests/live_openbao.py": "9521992ce2f91995debf65873269402ed2000cbe867af0279b56c17ca1f67273",
+    "tools/deployment-manager/kms-adapter/tests/ManagedResolveProbe.java": "007b2136284460628a796a442e8e078f4889202e97ad2a7c9c89e812c6507ff2",
+    "tools/deployment-manager/kms-adapter/tests/projected_secret_docker.py": "255887864cec11d287b2ccb4408e708c3243d3b78ff16d91d8f4a7d1f6644e3d",
+    "tools/deployment-manager/kms-adapter/tests/ProjectedCustodyTest.java": "6453bdf3fe12ee02c5037c3c8e09281540848422674288fe87f7eeaa5cdc3f1e",
+    "tools/deployment-manager/kms-adapter/tests/test_transit_adapter.py": "1666dea45dd2df5f92a3d1f366f97173f2ff700dd4a65be9acefafb2d230861f",
+    "tools/deployment-manager/kms-adapter/tests/TransitHttpsTest.java": "f94a3809669f6e372e68c7651ed0261ea9b3bb1e4d393dc24009de4d5baba2fd"
+  },
+  "currentArtifact": {
+    "path": "tools/deployment-manager/kms-adapter/build/synqoria-transit-kms-adapter.jar",
+    "sha256": "2d30974cf8a070d396a0ec0b3b233b44473f3029f9ce3717eaa5a808c4a70269",
+    "signed": false,
+    "timestampPolicy": "all JAR entries 2020-01-01T00:00:00Z"
+  },
+  "harnessCorrections": [
+    "Docker29 does not publish host ports for the chosen internal-only network. Provider and clients now share a dedicated internal network and publish no host ports.",
+    "OpenBao2.7.3 refuses API audit-device creation by default. Harness uses supported declarative audit HCL with log_raw=false and preserves the restriction."
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "apiVersion": "synqoria.platform-ui.findings.v1",
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "reviewType": "source_inspection_only",
+  "changesToApplicationSource": false,
+  "productionAcceptance": "UNVERIFIED",
+  "scope": "Follow-up platform UI cleanup and persistent form save audit, after SEDM implementation",
+  "findings": [
+    {
+      "id": "UI-SAVE-001",
+      "priority": "P1",
+      "status": "source_defect_identified_runtime_reproduction_pending",
+      "title": "Saving one note field reloads and replaces other unsaved note fields",
+      "sources": [
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 86, "evidence": "load() resets title and body from the server response"},
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 104, "evidence": "send() calls load() after every successful command"},
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 160, "evidence": "Save title and Save text issue separate commands"}
+      ],
+      "consequence": "If a user edits title and body, saving only the title can overwrite the unsaved body with the previous server body. Saving a section also reloads title and body.",
+      "requiredChange": "Extend the existing note commands and client state handling so a successful partial save acknowledges only its saved fields. Preserve unrelated pending edits or provide an atomic Save all supported by the owned backend contract.",
+      "requiredVerification": "Load a synthetic draft, edit title/body/two sections, save each independently, verify all other unsaved values survive and all intended saved values reload from PostgreSQL. Exercise revision conflict and failed save."
+    },
+    {
+      "id": "UI-SAVE-002",
+      "priority": "P1",
+      "status": "source_defect_identified_runtime_reproduction_pending",
+      "title": "Same-page note actions bypass the existing unsaved-edit guard",
+      "sources": [
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 128, "evidence": "Dirty state and beforeunload guard exist"},
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 145, "evidence": "Load submit clears edits before loading, without confirmation"},
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 146, "evidence": "Patient/encounter/note picker changes do not invoke the dirty guard"},
+        {"path": "apps/web/components/notes/NoteWorkbench.tsx", "line": 150, "evidence": "Clear action resets note fields and edits without confirmation"},
+        {"path": "apps/web/components/notes/M05TaskLinks.tsx", "line": 24, "evidence": "Task-link navigation already confirms dirty discard"}
+      ],
+      "consequence": "An unfinished note can lose pending input during Load, Clear or a context change while the browser remains on the same page. Existing beforeunload handling does not cover these actions.",
+      "requiredChange": "Reuse a single save/discard/cancel transition guard for same-page context replacement, new-draft creation, clear and load actions. Preserve the existing server-scoped note workflow.",
+      "requiredVerification": "With dirty synthetic note content, test all picker changes, Load, Clear, Start draft, task links, browser refresh and session expiry. Cancel must retain content and context."
+    },
+    {
+      "id": "UI-NAV-001",
+      "priority": "P2",
+      "status": "source_layout_conflict_identified_browser_reflow_pending",
+      "title": "Shared clinical workstations render a second full navigation rail inside the persistent shell",
+      "sources": [
+        {"path": "apps/web/app/workforce/layout.tsx", "line": 6, "evidence": "Every workforce page is wrapped by AppShell"},
+        {"path": "apps/web/components/app-shell/app-shell.module.css", "line": 20, "evidence": "Outer shell reserves a 280px navigation column"},
+        {"path": "apps/web/app/workforce/clinical/SharedOps001Workspace.tsx", "line": 297, "evidence": "Shared workstation renders ops001-page plus its own aside"},
+        {"path": "apps/web/app/workforce/clinical/ops001-workspace.css", "line": 5, "evidence": "Inner workstation reserves a second 260px navigation column"}
+      ],
+      "consequence": "Desktop work content can lose 540px to two sidebars. The duplicated navigation and nested layout contradict the single coherent workforce shell and increase cramping risk.",
+      "requiredChange": "Retain the shared authoritative AppShell navigation and convert inner shared-screen navigation into a scoped task toolbar or remove only the duplicate frame after verifying all peer links remain reachable.",
+      "requiredVerification": "Render all affected shared-screen routes in EN/FR at 320, 768, 1024, 1440px and 200% text. Verify one global sidebar, complete working labels, keyboard navigation and no document overflow."
+    },
+    {
+      "id": "UI-SAVE-003",
+      "priority": "P2",
+      "status": "unfinished_draft_persistence_missing_in_reviewed_components_final_record_saving_present",
+      "title": "Personnel and registration inputs have final record saving but no interrupted-draft recovery",
+      "sources": [
+        {"path": "apps/web/components/hr/Directory.tsx", "line": 15, "evidence": "Staff/departments/positions form values initialize in component state"},
+        {"path": "apps/web/components/hr/Directory.tsx", "line": 83, "evidence": "Final onboarding action calls POST staff"},
+        {"path": "apps/web/components/hr/Directory.tsx", "line": 95, "evidence": "Department and position final saves call owned APIs"},
+        {"path": "apps/web/components/registry/RegistryWorkbench.tsx", "line": 58, "evidence": "Registration and demographics form values initialize in component state"},
+        {"path": "apps/web/components/registry/RegistryWorkbench.tsx", "line": 89, "evidence": "Final registration calls the authorized registry BFF"}
+      ],
+      "consequence": "Completed submissions already persist through their domain APIs. Unsubmitted inputs have no draft-save/load integration in these reviewed files and can be lost after reload or navigation.",
+      "requiredChange": "If the requested persistent-save behavior includes unfinished drafts, define and implement an authorized domain-owned draft lifecycle with revision checks, expiry, scoped recovery, explicit unsaved status and navigation protection. Never add a generic clinical/employee-data browser store.",
+      "requiredVerification": "Save a partially completed synthetic form to the approved backend, reload/restart, restore the same scoped draft, reject another facility/user, and verify final commit links or retires its draft."
+    },
+    {
+      "id": "UI-VISUAL-001",
+      "priority": "P2",
+      "status": "source_token_and_selection_drift_identified",
+      "title": "Selected navigation marker and several active palettes drift from design authority",
+      "sources": [
+        {"path": "apps/web/components/app-shell/app-shell.module.css", "line": 26, "evidence": "Selected sidebar style sets background and weight but no 3px white leading marker"},
+        {"path": "apps/web/app/workforce/clinical/ops001-workspace.css", "line": 22, "evidence": "Selected/hover background #234C68 differs from approved nav tokens"},
+        {"path": "apps/web/app/workforce/privacy/privacy.module.css", "line": 32, "evidence": "Action background #204f63 differs from approved action token"},
+        {"path": "apps/web/app/workforce/audit/audit.module.css", "line": 24, "evidence": "Action background #245069 differs from approved action token"}
+      ],
+      "requiredChange": "Apply existing Warm Clinical navigation/action tokens and a non-color-only selected marker in the shared shell. Review legacy CSS reachability before deleting or changing it. Preserve semantic status colors and outline icons.",
+      "requiredVerification": "Browser contrast, hover/focus/selected/disabled states, EN/FR wrapping, forced colors, icon fill and responsive layout checks on affected reachable routes."
+    }
+  ],
+  "verifiedExistingBehaviorsToPreserve": [
+    "NoteWorkbench has real note.create_draft, note.title_draft, note.write_draft, section save commands and a beforeunload guard.",
+    "HR Directory saves staff, department and position records through the existing HR API.",
+    "RegistryWorkbench saves registration and demographics through the clinical BFF.",
+    "TemplateDesigner saves definitions through the M31 API.",
+    "StoresControlPanel preventDefault-only wrapper contains decision buttons that call the backend, so it is not a dead form.",
+    "TransportBoardPanel TimelineView is a read/query form and requires no domain-record save.",
+    "StaffPreferences intentionally persists presentation-only settings in browser storage with explicit privacy copy."
+  ],
+  "securityConstraints": [
+    "Clinical draft persistence requires patient/facility/user/purpose scope and independent service authorization.",
+    "Infrastructure administrators never inherit clinical record permissions.",
+    "Do not turn query/filter, auth, print confirmation or intentional release-refusal forms into fake record writes.",
+    "Retain canonical screen IDs, routes and existing working APIs.",
+    "Source handler presence is insufficient to claim runtime persistence or production acceptance."
+  ]
+}
