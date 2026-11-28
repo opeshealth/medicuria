@@ -2,7 +2,7 @@
   "apiVersion": "synqoria.sedm.handoff.v1",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
   "branch": "work/codex-sedm-2026-11-28",
-  "codeCommit": "recorded after commit in this handoff and the pull request",
+  "codeCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
   "canonicalModules": 40,
   "canonicalClinicalScreens": 261,
   "domainSourceModified": false,
@@ -40,7 +40,7 @@
   "sourceHashes": {
     "tools/deployment-manager/internal/sedm/config.go": "9eafda2073b4902ad6514f3cf2ad5b21801c3daa7d926d59a02855fbd2527dad",
     "tools/deployment-manager/internal/sedm/state.go": "1bdf98446072fffa587df2350d41ae1251667b12bd35db2e5f624624d436eae0",
-    "tools/deployment-manager/internal/sedm/release.go": "5067b4b1dfffdd8fd542a036469d4fa6aa2603482ee71396781f51797aa569c3",
+    "tools/deployment-manager/internal/sedm/release.go": "d5c5eda2325d271d32f41f851da5a83663df7a8849367a2103f88830af854574",
     "tools/deployment-manager/internal/sedm/snapshot.go": "688806550842560656858753f3a029d1dbdaa8fd7a78a425b6c15ed4dfe02c9b",
     "tools/deployment-manager/internal/sedm/server.go": "3a86e5bf36e0372725ee25d9178acc6f01ae89bc77b3fcdbda2be021759da094",
     "tools/deployment-manager/internal/sedm/database.go": "7b8fe3404546338da0b826fe8ca46bfcd935fc7ba9ba8dd76a15a757b2f88532",
@@ -51,5 +51,12 @@
   },
   "remainingWorkRegister": "docs/deployment-manager/IMPLEMENTATION_STATUS.json",
   "libraryCheckpoint": "not available in this session, no hash claimed",
-  "nextWorkstream": "platform UI/navigation and form preservation, after this source delivery"
+  "nextWorkstream": "platform UI/navigation and form preservation, after this source delivery",
+  "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/472",
+  "ci": {
+    "status": "not_started_external_budget_block",
+    "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46190014234",
+    "message": "The job was not started because an Actions budget is preventing further use.",
+    "jobStepsStarted": 0
+  }
 }

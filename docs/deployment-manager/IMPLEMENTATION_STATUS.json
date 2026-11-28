@@ -267,5 +267,12 @@
     "hospital M29 onboarding API integration and richer telemetry/alert adapters",
     "all operational command families beyond the implemented allow-list",
     "full five-profile installation/upgrade/failure and performance qualification"
-  ]
+  ],
+  "integration": {
+    "sourceCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
+    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/472",
+    "merged": false,
+    "ciStatus": "not_started_external_actions_budget",
+    "ciRun": "https://github.com/exerateanalytical/synqoria/actions/runs/46190014234"
+  }
 }
