@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -47,6 +48,25 @@ class CandidatePackagingTest(unittest.TestCase):
     def package(self, output):
         return assemble.assemble(self.root, self.binary, self.ui, output, "synthetic-test", "0" * 40, True,
                                  self.go_info, self.ui_info)
+
+    def test_signing_smoke_rejects_linked_package_manifest_before_running_tools(self):
+        target = self.base / "manifest.json"
+        target.write_text("{}", encoding="utf-8")
+        link = self.base / "alias.json"
+        try:
+            link.symlink_to(target)
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("Windows account lacks symbolic link privilege")
+            raise
+        result = subprocess.run([
+            sys.executable, str(Path(__file__).with_name("signed_candidate_smoke.py")),
+            "--execute-synthetic-signing", "--go", str(self.binary), "--cli", str(self.binary),
+            "--binary", str(self.binary), "--ui-dist", str(self.ui),
+            "--os-packages", str(self.base), "--os-package-manifest", str(link),
+        ], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("package_manifest_path_invalid", result.stderr)
 
     def test_checksums_and_manifest_bind_actual_copied_files(self):
         output = self.base / "candidate"

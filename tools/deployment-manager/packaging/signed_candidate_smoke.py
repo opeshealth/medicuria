@@ -134,8 +134,10 @@ def main() -> int:
     if arguments.os_packages is not None or arguments.os_package_manifest is not None:
         if arguments.os_packages is None or arguments.os_package_manifest is None:
             parser.error("supply both OS package inputs")
-        package_inputs = ["--os-packages", str(arguments.os_packages.resolve(strict=True)),
-                          "--os-package-manifest", str(arguments.os_package_manifest.resolve(strict=True))]
+        if arguments.os_package_manifest.is_symlink():
+            parser.error("package_manifest_path_invalid")
+        package_inputs = ["--os-packages", str(arguments.os_packages.absolute()),
+                          "--os-package-manifest", str(arguments.os_package_manifest.absolute())]
     try:
         result = smoke(arguments.root.resolve(strict=True), arguments.go.resolve(strict=True), arguments.cli.resolve(strict=True),
                        arguments.binary.resolve(strict=True), arguments.ui_dist.resolve(strict=True), package_inputs)
