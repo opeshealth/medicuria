@@ -1,8 +1,8 @@
 # SYNQORIA Enterprise Deployment Manager
 
-SEDM extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. It administers one standalone hospital installation. Baseline source is `215ba422aeb5a4d447d33738c3e06004d33f5bfd`. The 40 canonical modules and 261 clinical screens retain their existing authorities.
+The SYNQORIA Enterprise Deployment Manager (SEDM) is a local administration service designed for one standalone hospital installation. It extends the existing production Helm chart, scoped migration tooling and M40 recovery tools. Run it separately from the workforce Docker demo. [Platform deployment status](../program/STATUS.md)
 
-This increment provides a working local management service, React interface, persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. Full hospital installation, HA, provider integration and commissioning remain subject to the implementation status register and independent evidence.
+The local service and React interface support persistent wizard drafts, signed offline packaging, operation planning and a bounded Helm execution engine. A lab operator can build the tools and evaluate these operations today. Clean-server installation, the complete offline payload, production administrator federation, failover and facility commissioning remain open. [Implementation status and evidence](IMPLEMENTATION_STATUS.json)
 
 ## Build and run
 
@@ -40,6 +40,8 @@ synqoriactl acceptance status --json
 `--dry-run` on installation creates a saved plan. Executing a plan additionally requires explicit host-change authorization, an independent operation-bound signed approval, a separately trusted signed release manifest, exact values/manifest checksums and the existing chart's required production inputs. The local web server requires `--authorize-host-changes` at startup before it permits execution requests. Confirmation text in the browser cannot establish approval authority.
 
 The initial implementation executes only the fixed Helm/kubectl installation steps. Command families that need unimplemented recovery, node-management or provider adapters return an explicit error. They never substitute a successful no-op. The status register identifies these gaps.
+
+Check expected audit sources against active worker configuration and scoped runtime status before commissioning a relay. [Audit relay source coverage](operations/AUDIT_RELAY_COVERAGE.md)
 
 ## Approval and trust
 

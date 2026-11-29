@@ -1,38 +1,100 @@
 #!/bin/sh
-# Applies one service's pending migrations as that service's migrator role, under an advisory lock, then asserts the runtime role is still restricted.
-# A checksum ledger makes re-runs no-ops and refuses an edited, already-applied file.
+# Apply one service's migration files and their receipts under a single database-session lock.
 set -eu
 : "${PGHOST:?}" "${PGUSER:?}" "${PGDATABASE:?}" "${SYNQORIA_SERVICE_DIR:?}" "${SYNQORIA_RUNTIME_ROLE:?}" "${SYNQORIA_MIGRATOR_PASSWORD_FILE:?}"
 PGPASSWORD=$(cat "$SYNQORIA_MIGRATOR_PASSWORD_FILE"); export PGPASSWORD
 ROOT=/opt/synqoria/services/$SYNQORIA_SERVICE_DIR/db
-PSQL="psql -X -q -v ON_ERROR_STOP=1"
+[ -d "$ROOT/migration" ] || { echo "REFUSED: migration directory missing" >&2; exit 1; }
 PLAN=$(mktemp)
-$PSQL <<'SQL'
+trap 'rm -f "$PLAN"' EXIT
+trap 'exit 1' HUP INT TERM
+
+check_role() {
+  cat <<'SQL'
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=:'runtime_role' AND rolcanlogin
+                AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR rolreplication))
+   AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner
+                   WHERE r.rolname=:'runtime_role') AS role_safe \gset
+\if :role_safe
+\else
+  DO $$ BEGIN RAISE EXCEPTION 'REFUSED: runtime role is missing or not restricted'; END $$;
+\endif
+SQL
+}
+
+# Repository migrations are either plain transactional SQL or a single BEGIN;/COMMIT; pair.
+# Only the matched outer delimiter lines are removed. PostgreSQL parses the body and disallows transaction control.
+prepare_body() {
+  LC_ALL=C awk '
+    NR == 1 { sub(/^\357\273\277/, "") }
+    {
+      lines[NR]=$0
+      stmt=$0
+      sub(/--.*/, "", stmt)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", stmt)
+      if (!length(stmt)) next
+      if (!first) { first=NR; first_stmt=toupper(stmt) }
+      last=NR
+      last_stmt=toupper(stmt)
+    }
+    END {
+      if (!first) { print "REFUSED: empty migration " FILENAME > "/dev/stderr"; exit 1 }
+      wrapped=(first_stmt == "BEGIN;" && last_stmt == "COMMIT;")
+      for (i=1;i<=NR;i++) if (!wrapped || (i!=first && i!=last)) print lines[i]
+    }
+  ' "$1"
+}
+
+{
+  cat <<'SQL'
+SELECT pg_advisory_lock(hashtext('synqoria_migrator'));
+-- Execute with the migrator's privileges. PostgreSQL forbids transaction control inside
+-- a function. An accidental intermediate COMMIT or client command therefore cannot split the receipt from the DDL.
+CREATE FUNCTION pg_temp.apply_migration(body text) RETURNS void LANGUAGE plpgsql AS $runner$
+BEGIN
+  EXECUTE body;
+END
+$runner$;
 CREATE SCHEMA IF NOT EXISTS synqoria_migrator;
 REVOKE ALL ON SCHEMA synqoria_migrator FROM PUBLIC;
-CREATE TABLE IF NOT EXISTS synqoria_migrator.applied (file text PRIMARY KEY, sha256 char(64) NOT NULL, applied_at timestamptz NOT NULL DEFAULT clock_timestamp());
+CREATE TABLE IF NOT EXISTS synqoria_migrator.applied (
+  file text PRIMARY KEY, sha256 char(64) NOT NULL, applied_at timestamptz NOT NULL DEFAULT clock_timestamp());
 SQL
-{
-  echo "SELECT pg_advisory_lock(hashtext('synqoria_migrator'));"
+  check_role
+  count=0
   for f in "$ROOT"/migration/V[0-9]*.sql "$ROOT"/runtime-authority/R[0-9]*.sql; do
     [ -f "$f" ] || continue
     rel=${f#"$ROOT"/}
+    case "$rel" in *[!a-zA-Z0-9_./-]*) echo "REFUSED: unsupported migration filename" >&2; exit 1 ;; esac
     sum=$(sha256sum "$f" | cut -d' ' -f1)
-    known=$($PSQL -Atc "SELECT sha256 FROM synqoria_migrator.applied WHERE file='$rel'")
-    if [ -n "$known" ]; then
-      [ "$known" = "$sum" ] || { echo "REFUSED $rel: checksum differs from the applied version" >&2; exit 1; }
-      continue
-    fi
-    printf '%s\n' "\\echo applying $rel"
-    printf '%s\n' "\\i $f"
-    echo "INSERT INTO synqoria_migrator.applied(file,sha256) VALUES ('$rel','$sum');"
-  done
-} > "$PLAN"
-$PSQL -f "$PLAN"
-bad=$($PSQL -At -v role="$SYNQORIA_RUNTIME_ROLE" <<'SQL'
-SELECT (SELECT count(*) FROM pg_roles WHERE rolname=:'role' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit))
-     + (SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname=:'role');
+    count=$((count+1))
+    delimiter="\$synqoria_${sum}\$"
+    if grep -Fq "$delimiter" "$f"; then echo "REFUSED: migration delimiter collision" >&2; exit 1; fi
+    printf "\\\\set migration '%s'\n\\\\set checksum '%s'\n" "$rel" "$sum"
+    cat <<'SQL'
+SELECT NOT EXISTS (SELECT 1 FROM synqoria_migrator.applied WHERE file=:'migration') AS pending,
+       EXISTS (SELECT 1 FROM synqoria_migrator.applied WHERE file=:'migration' AND sha256<>:'checksum') AS changed \gset
+\if :changed
+  \warn REFUSED :migration
+  DO $$ BEGIN RAISE EXCEPTION 'checksum differs from the applied version'; END $$;
+\endif
+\if :pending
+  \echo applying :migration
+  BEGIN;
 SQL
-)
-[ "$bad" = 0 ] || { echo "REFUSED: runtime role $SYNQORIA_RUNTIME_ROLE is not restricted" >&2; exit 1; }
+    printf 'SELECT pg_temp.apply_migration(%s\n' "$delimiter"
+    prepare_body "$f"
+    printf '%s);\n' "$delimiter"
+    check_role
+    cat <<'SQL'
+  INSERT INTO synqoria_migrator.applied(file,sha256) VALUES (:'migration',:'checksum');
+  COMMIT;
+\endif
+SQL
+  done
+  [ "$count" -gt 0 ] || { echo "REFUSED: no migrations found" >&2; exit 1; }
+  check_role
+} > "$PLAN"
+
+psql -X -q -v ON_ERROR_STOP=1 -v runtime_role="$SYNQORIA_RUNTIME_ROLE" -f "$PLAN"
 echo "migrated $SYNQORIA_SERVICE_DIR"

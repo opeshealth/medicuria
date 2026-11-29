@@ -32,6 +32,8 @@ jobs:
           ! grep -nE '^FROM [^ ]+' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile | grep -v '@sha256:'
           ! grep -nE 'image: postgres' deploy/synthetic/compose.yaml | grep -v '@sha256:'
           ! grep -nE '^USER (root|0)' services/*/Dockerfile apps/web/Dockerfile deploy/synthetic/oidc-issuer/Dockerfile
+      - name: Verify the database for every published worker source
+        run: python3 deploy/synthetic/tests/worker_source_databases.py
       - name: Build, boot, seed and health-check
         run: bash deploy/synthetic/up.sh
       - name: Container state on failure

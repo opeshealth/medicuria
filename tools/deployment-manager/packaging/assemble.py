@@ -16,8 +16,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from deploy.provisioning.validate_local_packages import ManifestError, read_manifest, validate as validate_packages
 
 BINARY_NAME = "synqoria-deployment-manager-linux-amd64"
 MANIFEST_NAME = "synqoria-deployment-manifest.json"
@@ -106,9 +110,32 @@ def inventory_manifest(root: Path) -> list[str]:
     return paths
 
 
+def include_os_packages(payload: Path, directory: Path, manifest_path: Path) -> tuple[list[dict], dict]:
+    """Stage the explicit provisioning set and recheck its bytes before publication."""
+    try:
+        raw_manifest, manifest = read_manifest(manifest_path)
+        validate_packages(directory, manifest)
+        target = payload / "offline" / "os-packages"
+        target.mkdir(parents=True)
+        for item in manifest["packages"]:
+            copy_file(directory / item["file"], target / item["file"])
+        validate_packages(target, manifest)
+    except ManifestError as error:
+        raise Rejected(f"offline OS package set refused: {error}") from error
+    (target / "manifest.json").write_bytes(raw_manifest)
+    components = [
+        {"type": "library", "group": "deb", "name": item["name"], "version": item["version"],
+         "scope": "required", "hashes": [{"alg": "SHA-256", "content": item["sha256"]}]}
+        for item in manifest["packages"]
+    ]
+    return components, {"packageCount": len(components), "manifest": "offline/os-packages/manifest.json",
+                        "manifestSha256": hashlib.sha256(raw_manifest).hexdigest()}
+
+
 def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release: str,
              source_commit: str, source_dirty: bool, go_info: dict, ui_info: dict,
-             source_inventory: dict | None = None) -> dict:
+             source_inventory: dict | None = None, *, os_packages: Path | None = None,
+             os_package_manifest: Path | None = None) -> dict:
     root = root.resolve(strict=True)
     binary = binary.resolve(strict=True)
     ui_dist = ui_dist.resolve(strict=True)
@@ -127,6 +154,10 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
     forbidden_outputs = [ui_dist, root / "deploy", root / "tools/deployment-manager/schemas"]
     if any(destination == directory or directory in destination.parents for directory in forbidden_outputs):
         raise Rejected("candidate output must be outside its release input directories")
+    if (os_packages is None) != (os_package_manifest is None):
+        raise Rejected("supply both the offline OS package directory and manifest")
+    if os_packages is not None and destination.is_relative_to(os_packages.resolve(strict=True)):
+        raise Rejected("candidate output must be outside the OS package directory")
     destination.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".sedm-candidate-", dir=destination.parent))
     try:
@@ -167,7 +198,12 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
         else:
             (payload / "synqoria-deployment-inventory.json").write_bytes(canonical(source_inventory))
         copy_file(root / "docs/deployment-manager/README.md", payload / "README.md")
-        components = sorted(go_info["components"] + ui_info["components"], key=lambda item: (item["name"], item["version"]))
+        components = go_info["components"] + ui_info["components"]
+        os_package_status = None
+        if os_packages is not None:
+            packages, os_package_status = include_os_packages(payload, os_packages, os_package_manifest)
+            components.extend(packages)
+        components.sort(key=lambda item: (item["name"], item["version"], item.get("group", "")))
         sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
                 "metadata": {"component": {"type": "application", "name": "SYNQORIA Enterprise Deployment Manager", "version": release},
                              "properties": [{"name": "synqoria:qualification", "value": "unsigned-engineering-candidate"}]},
@@ -183,6 +219,8 @@ def assemble(root: Path, binary: Path, ui_dist: Path, destination: Path, release
                                "complete pinned OS, Kubernetes, OCI images, identity, KMS and monitoring payload",
                                "migration/source-to-image provenance and quarantined migration review",
                                "real offline installation, upgrade, HA and commissioning rehearsals"]}
+        if os_package_status is not None:
+            status["offlineOsPackageSet"] = os_package_status
         (payload / "RELEASE_STATUS.json").write_bytes(canonical(status))
         artifacts = []
         for path in sorted(payload.rglob("*")):
@@ -268,6 +306,8 @@ def main() -> int:
     parser.add_argument("--sign-with-cli", type=Path)
     parser.add_argument("--signing-key", type=Path)
     parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--os-packages", type=Path, help="Directory with approved local Debian packages")
+    parser.add_argument("--os-package-manifest", type=Path, help="Existing exact-version provisioning manifest")
     args = parser.parse_args()
     root = args.root.resolve(strict=True)
     try:
@@ -276,13 +316,13 @@ def main() -> int:
             raise Rejected("signing requires --sign-with-cli, --signing-key and --bundle together")
         source = invoke(["git", "rev-parse", "HEAD"], root).strip()
         dirty = bool(invoke(["git", "status", "--porcelain"], root).strip())
-        import sys
         current_inventory = json.loads(invoke([sys.executable, str(root / "tools/deployment-manager/inventory/scan.py"), "--root", str(root)], root))
         actual_go_info = go_metadata(args.go, args.binary.resolve(strict=True), root)
         if actual_go_info["buildSettings"].get("vcs.revision") != source:
             raise Rejected("compiled CLI source revision differs from the current repository commit")
         status = assemble(root, args.binary, args.ui_dist, args.output, args.release, source, dirty,
-                          actual_go_info, ui_metadata(args.node, root), current_inventory)
+                          actual_go_info, ui_metadata(args.node, root), current_inventory,
+                          os_packages=args.os_packages, os_package_manifest=args.os_package_manifest)
         if any(signing):
             sign_candidate(args.sign_with_cli.resolve(strict=True), args.output.resolve(strict=True),
                            args.signing_key.resolve(strict=True), args.bundle.resolve(), args.release)

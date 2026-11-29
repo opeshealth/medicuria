@@ -1,9 +1,11 @@
 """Packaging contract tests use clearly synthetic ELF-header fixtures, never execute them."""
 import importlib.util
 import base64
+import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -47,6 +49,25 @@ class CandidatePackagingTest(unittest.TestCase):
         return assemble.assemble(self.root, self.binary, self.ui, output, "synthetic-test", "0" * 40, True,
                                  self.go_info, self.ui_info)
 
+    def test_signing_smoke_rejects_linked_package_manifest_before_running_tools(self):
+        target = self.base / "manifest.json"
+        target.write_text("{}", encoding="utf-8")
+        link = self.base / "alias.json"
+        try:
+            link.symlink_to(target)
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("Windows account lacks symbolic link privilege")
+            raise
+        result = subprocess.run([
+            sys.executable, str(Path(__file__).with_name("signed_candidate_smoke.py")),
+            "--execute-synthetic-signing", "--go", str(self.binary), "--cli", str(self.binary),
+            "--binary", str(self.binary), "--ui-dist", str(self.ui),
+            "--os-packages", str(self.base), "--os-package-manifest", str(link),
+        ], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("package_manifest_path_invalid", result.stderr)
+
     def test_checksums_and_manifest_bind_actual_copied_files(self):
         output = self.base / "candidate"
         status = self.package(output)
@@ -77,6 +98,70 @@ class CandidatePackagingTest(unittest.TestCase):
         self.assertEqual(1, status["migrationSourceIncluded"])
         self.assertFalse(status["offlineInstallationDemonstrated"])
         self.assertEqual("19.1.2", status["uiDependencyVersionMismatches"][0]["actual"])
+
+    def offline_inputs(self):
+        directory = self.base / "site-packages"
+        directory.mkdir()
+        manifest = {"apiVersion": "deployment.synqoria.io/packages/v1", "packages": []}
+        for name in ("fixture-base", "fixture-agent"):
+            filename = name + "_1.0_all.deb"
+            data = name.encode("ascii")
+            (directory / filename).write_bytes(data)
+            manifest["packages"].append({"name": name, "version": "1.0", "file": filename,
+                                         "sha256": hashlib.sha256(data).hexdigest()})
+        path = self.base / "approved-packages.json"
+        path.write_text(json.dumps(manifest, indent=4), encoding="utf-8")
+        return directory, path
+
+    def package_with_os_inputs(self, directory, manifest):
+        output = self.base / "candidate"
+        status = assemble.assemble(self.root, self.binary, self.ui, output, "synthetic", "0" * 40,
+                                   False, self.go_info, self.ui_info,
+                                   os_packages=directory, os_package_manifest=manifest)
+        return output / "payload", status
+
+    def test_only_declared_packages_are_included_with_original_manifest_and_hashes(self):
+        directory, manifest = self.offline_inputs()
+        (directory / "unlisted_1.0_all.deb").write_bytes(b"excluded fixture")
+        payload, status = self.package_with_os_inputs(directory, manifest)
+        staged = payload / "offline/os-packages"
+        self.assertEqual(manifest.read_bytes(), (staged / "manifest.json").read_bytes())
+        expected = json.loads(manifest.read_bytes())["packages"]
+        self.assertEqual({"manifest.json", *(item["file"] for item in expected)}, {p.name for p in staged.iterdir()})
+        sbom = json.loads((payload / assemble.SBOM_NAME).read_bytes())
+        components = {c["name"]: c for c in sbom["components"] if c.get("group") == "deb"}
+        for item in expected:
+            self.assertEqual(item["sha256"], assemble.sha256(staged / item["file"]))
+            self.assertEqual([{"alg": "SHA-256", "content": item["sha256"]}], components[item["name"]]["hashes"])
+        self.assertEqual(assemble.sha256(manifest), status["offlineOsPackageSet"]["manifestSha256"])
+        self.assertEqual(2, status["offlineOsPackageSet"]["packageCount"])
+        self.assertFalse(status["productionAuthorized"])
+        self.assertFalse(status["offlineInstallationDemonstrated"])
+
+    def test_package_change_during_staging_aborts_the_whole_candidate(self):
+        directory, manifest = self.offline_inputs()
+        copy = assemble.copy_file
+
+        def copy_changed(source, destination, **options):
+            copy(source, destination, **options)
+            if destination.suffix == ".deb":
+                destination.write_bytes(b"changed fixture")
+
+        with patch.object(assemble, "copy_file", side_effect=copy_changed):
+            with self.assertRaisesRegex(assemble.Rejected, "package_integrity_failed"):
+                self.package_with_os_inputs(directory, manifest)
+        self.assertFalse((self.base / "candidate").exists())
+
+    def test_incomplete_inputs_and_ambiguous_manifest_refuse_publication(self):
+        directory, manifest = self.offline_inputs()
+        for source, path in ((None, manifest), (directory, None)):
+            with self.assertRaisesRegex(assemble.Rejected, "supply both"):
+                self.package_with_os_inputs(source, path)
+        text = manifest.read_text(encoding="utf-8").replace('"version": "1.0"', '"version":"2.0","version":"1.0"')
+        manifest.write_text(text, encoding="utf-8")
+        with self.assertRaisesRegex(assemble.Rejected, "duplicate_manifest_field"):
+            self.package_with_os_inputs(directory, manifest)
+        self.assertFalse((self.base / "candidate").exists())
 
     def test_output_is_never_overwritten(self):
         output = self.base / "candidate"

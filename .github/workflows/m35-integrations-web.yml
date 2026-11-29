@@ -9,6 +9,9 @@ on:
       - 'apps/web/app/workforce/integrations/**'
       - 'apps/web/app/api/integrations/**'
       - 'tests/m35_integrations_web.test.mjs'
+      - 'tests/test_m35_integrations_openapi.py'
+      - 'contracts/openapi/synqoria-m35-integrations-v1.yaml'
+      - 'services/integration-management-core/src/main/java/**'
       - '.github/workflows/m35-integrations-web.yml'
 permissions:
   contents: read
@@ -23,8 +26,12 @@ jobs:
           node-version: '26'
       - name: Install from the committed, tested workspace lockfile
         run: npm ci --no-audit --no-fund
-      - name: Contract-test real M35 routes and authenticated API proxy
-        run: node --test tests/m35_integrations_web.test.mjs tests/m35_integrations_openapi.test.mjs
+      - name: Check the M35 OpenAPI contract against its Java service
+        run: |
+          python -m pip install PyYAML==6.0.3
+          python tests/test_m35_integrations_openapi.py -v
+      - name: Check the M35 workstations and authenticated API proxy
+        run: node --test tests/m35_integrations_web.test.mjs
       - name: Build UX and 6 canonical workstations
         run: |
           npm run build --workspace @synqoria/ux-core

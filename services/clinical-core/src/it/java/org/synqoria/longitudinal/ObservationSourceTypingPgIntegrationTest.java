@@ -9,6 +9,8 @@ import javax.crypto.spec.SecretKeySpec;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.synqoria.observation.ObservationAdmissionGuard;
+import org.synqoria.observation.ObservationPorts.DeviceStatus;
 import org.synqoria.security.TrustedAccessContext;
 import org.synqoria.security.TrustedClinicalAccessEvidence;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +37,9 @@ final class ObservationSourceTypingPgIntegrationTest {
  private static final Set<String> ALL=Set.of("encounter.write","encounter.assign","encounter.discharge.authorize","observation.write","observation.verify","observation.invalidate","observation.read");
  private final Actor nurse=new Actor(NURSE,ALL),checker=new Actor(CHECKER,ALL);
  private final ClinicalCaseCore core=new ClinicalCaseCore(new LongitudinalJdbcPersistence(source(),KEYS));
+ private final ObservationAdmissionGuard guard=new ObservationAdmissionGuard(null,null,(tenant,facility,ref)->
+   scope.tenant().equals(tenant)&&scope.facility().equals(facility)&&ref.equals("pulse-oximeter-7")
+     ?DeviceStatus.REGISTERED_ACTIVE:DeviceStatus.UNKNOWN);
  private int tick=0;
  private static final String MEASURED="2026-10-31T08:59:00Z";
  private void activate()throws SQLException{
@@ -50,7 +55,7 @@ final class ObservationSourceTypingPgIntegrationTest {
  }
  private Command cmd()throws SQLException{return new Command(UUID.randomUUID(),revision(),Instant.parse("2026-10-31T09:00:00Z").plusSeconds(++tick));}
  private void enc(String op,Map<String,String> arg)throws SQLException{EncounterActions.run(core,scope,nurse,cmd(),op,arg);}
- private void obs(Actor who,String op,Map<String,String> arg)throws SQLException{ObservationActions.run(core,scope,who,cmd(),op,arg);}
+ private void obs(Actor who,String op,Map<String,String> arg)throws SQLException{ObservationActions.run(core,scope,who,cmd(),op,arg,guard,in->{});}
  private State load(){State[] out=new State[1];new LongitudinalJdbcPersistence(source(),KEYS).transaction(scope,tx->{out[0]=tx.loadLocked();return null;});return out[0];}
  private void capture(UUID id)throws SQLException{
   obs(nurse,"observation.capture_numeric",Map.of("observationId",id.toString(),"code","local:pulse","value","82","unit","/min","measuredAt",MEASURED));
@@ -65,6 +70,9 @@ final class ObservationSourceTypingPgIntegrationTest {
   obs(nurse,"observation.attach_device",dev(id));
   obs(nurse,"observation.attach_source",src(id,"DEVICE_VERIFIED:oximeter"));
   assertEquals("DEVICE_VERIFIED",ObservationActions.sourceType(load().observations.get(id)));
+  assertThrows(IllegalStateException.class,()->obs(nurse,"observation.attach_device",
+    Map.of("observationId",id.toString(),"device","another-device")));
+  assertEquals("pulse-oximeter-7",load().observations.get(id).device);
   obs(nurse,"observation.request_verification",only(id));obs(checker,"observation.verify",only(id));
   assertEquals(Observation.Status.VERIFIED,load().observations.get(id).status);
  }
@@ -79,6 +87,17 @@ final class ObservationSourceTypingPgIntegrationTest {
   assertEquals("PATIENT_REPORTED",ObservationActions.sourceType(load().observations.get(reported)));
   obs(nurse,"observation.request_verification",only(reported));obs(checker,"observation.verify",only(reported));
   assertEquals("PATIENT_REPORTED",ObservationActions.sourceType(load().observations.get(reported)),"verification does not change provenance");
+ }
+
+ @Test void existingDeviceReferenceCannotBeRelabeledAsAManualOrPatientReportedSource()throws Exception{
+  ready();activate();UUID id=UUID.randomUUID();capture(id);
+  obs(nurse,"observation.attach_device",dev(id));
+  long before=revision();
+  for(String source:List.of("MANUAL_ENTRY","PATIENT_REPORTED:fixture")){
+   assertThrows(IllegalStateException.class,()->obs(nurse,"observation.attach_source",src(id,source)));
+  }
+  assertEquals(before,revision());
+  assertEquals("UNTYPED",ObservationActions.sourceType(load().observations.get(id)));
  }
 
  @Test void provenanceIsSetOnceAndLegacyUntypedSourcesStillWork()throws Exception{

@@ -109,7 +109,7 @@
       "requirement": "Offline installation and upgrades",
       "status": "partially_implemented",
       "source": "docs/deployment-manager/README.md",
-      "evidenceNote": "Deterministic signed tar.zst and tar.gz build/verify/import passed, including actual 280-file signed candidate recovery. Complete approved OS/Kubernetes/OCI/provider payload and offline hospital installation remain pending."
+      "evidenceNote": "Deterministic signed tar.zst and tar.gz build/verify/import passed, including actual 280-file signed candidate recovery. Candidate assembly supports a site-supplied versioned OS package manifest, includes only declared Debian packages and records per-package hashes. Complete site package selection, Kubernetes/OCI/provider payloads and offline hospital installation remain pending."
     },
     {
       "id": "SEDM-16",
