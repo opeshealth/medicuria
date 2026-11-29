@@ -1,7 +1,7 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -54,50 +54,72 @@ function Field({id,label,value,onChange,area}:{id:string;label:string;value:stri
 }
 const title=(t:typeof dict["en"]|typeof dict["fr"],s:Screen)=>({"M12-S01":t.s01,"M12-S02":t.s02,"M12-S03":t.s03,"M12-S04":t.s04,"M12-S05":t.s05,"M12-S06":t.s06,"M12-S07":t.s07})[s];
 const label=(v:string)=>v.replaceAll("_"," ");
+const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"CLEARED",answers:"{}",
+  appointment:"",reasonCode:"",study:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
+const EMPTY_REPORT=JSON.stringify(["","","",false,"","",""]);
 export function ImagingWorkbench({screen}:{screen:Screen}){
  const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
- const [f,setF]=useState({request:"",patient:"",encounter:"",procSystem:"LOCAL",procCode:"",procDisplay:"",modality:"",priority:"ROUTINE",indication:"",contrast:false,screenOutcome:"CLEARED",answers:"{}",
-  appointment:"",reasonCode:"",study:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
+ const [f,setF]=useState(initialForm);
  const [rows,setRows]=useState<Row[]>([]),[queue,setQueue]=useState<VerifyRow[]>([]),[review,setReview]=useState<Row[]>([]),[protocols,setProtocols]=useState<ConfigRow[]|null>(null);
- const [detail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<{pacs:{available:boolean;reason:string};study:Record<string,unknown>}|null>(null);
+ const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<{pacs:{available:boolean;reason:string};study:Record<string,unknown>}|null>(null);
  const [state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"dark"|"cell"|"error">("idle");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>setF(s=>({...s,[k]:v}));
+ const pending=useRef(false),live=useRef(true),scopeEpoch=useRef(0),detailEpoch=useRef(0),reads=useRef<Record<string,number>>({}),selected=useRef("");
+ const reportState=JSON.stringify([f.findings,f.impression,f.comparison,f.critical,f.criticalDef,f.amends,f.amendReason]);
+ const dirty=useRef(false);dirty.current=reportState!==EMPTY_REPORT;
+ const locale=useRef(lang);locale.current=lang;
+ const detail=loadedDetail?.requestId===f.request.trim().toLowerCase()?loadedDetail:null;
+ const confirmDiscard=useCallback(()=>!pending.current&&(!dirty.current||window.confirm(locale.current==="fr"?"Abandonner le compte rendu non enregistré pour changer de demande ? Annulez pour continuer la saisie.":"Discard the unsaved report to change request? Cancel to keep editing.")),[]);
+ const resetReport=useCallback(()=>{dirty.current=false;setF(previous=>({...previous,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""}));},[]);
+ const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;reads.current={};selected.current="";dirty.current=false;setF(initialForm());setDetail(null);setViewer(null);setRows([]);setQueue([]);setReview([]);setProtocols(null);},[]);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
+ const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;clearPrivate();setState("idle");setNotice("");}},[screen,clearPrivate]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty.current||pending.current){event.preventDefault();event.returnValue="";}};const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmDiscard()){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmDiscard]);
+ const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(pending.current)return;if(k==="request")detailEpoch.current++;setF(previous=>({...previous,[k]:v}));};
  const fail=useCallback((error:string,status:number)=>{
+  if([401,403,404].includes(status)||error==="module_not_authorized"||error==="cell_not_integrated")clearPrivate();
   setState(error==="module_not_authorized"?"dark":error==="cell_not_integrated"?"cell":status===401?"signin":status===403?"forbidden":"error");setNotice(error.replaceAll("_"," "));
- },[]);
+ },[clearPrivate]);
+ const readCurrent=useCallback(async<T,>(route:string)=>{const generation=scopeEpoch.current,ticket=(reads.current[route]??0)+1;reads.current[route]=ticket;const result=await imaging<T>("GET",route);return live.current&&generation===scopeEpoch.current&&reads.current[route]===ticket?result:null;},[]);
  const worklist=useCallback(async(name:string)=>{
-  const r=await imaging<{items:Row[]}>("GET","worklists/"+name);
+  const r=await readCurrent<{items:Row[]}>("worklists/"+name);if(!r)return null;
   if(!r.ok){fail(r.error,r.status);return null;}
   setState("ready");setNotice("");return r.data.items;
- },[fail]);
+ },[fail,readCurrent]);
  const loadList=useCallback(async()=>{
   const name=screen==="M12-S03"?"schedule":screen==="M12-S04"?"acquisition":"requests";
   const items=await worklist(name);if(items)setRows(items);
  },[screen,worklist]);
  const loadReview=useCallback(async()=>{const items=await worklist("screening");if(items)setReview(items);},[worklist]);
  const loadQueue=useCallback(async()=>{
-  const r=await imaging<{items:VerifyRow[]}>("GET","worklists/verification");
+  const r=await readCurrent<{items:VerifyRow[]}>("worklists/verification");if(!r)return;
   if(!r.ok){fail(r.error,r.status);return;}setQueue(r.data.items);setState("ready");
- },[fail]);
+ },[fail,readCurrent]);
  const loadProtocols=useCallback(async()=>{
-  const r=await imaging<{items:ConfigRow[]}>("GET","config/screening-protocols");
+  const r=await readCurrent<{items:ConfigRow[]}>("config/screening-protocols");if(!r)return;
   if(!r.ok){fail(r.error,r.status);return;}setProtocols(r.data.items.filter(x=>x.status==="ACTIVE"));setState("ready");
- },[fail]);
- const open=useCallback(async(id:string)=>{
-  if(!uuid.test(id)){setNotice(t.invalid);return;}
-  const r=await imaging<Detail>("GET","requests/"+id.toLowerCase());
-  if(!r.ok){setDetail(null);fail(r.error,r.status);return;}
-  setDetail(r.data);setF(s=>({...s,request:r.data.requestId}));setState("ready");setNotice("");
- },[fail,t.invalid]);
+ },[fail,readCurrent]);
+ const open=useCallback(async(id:string,refresh=false)=>{
+  if(pending.current&&!refresh)return;
+  if(!uuid.test(id)){setNotice(t.invalid);return;}const requested=id.toLowerCase(),change=selected.current!==requested;
+  if(change&&!refresh&&!confirmDiscard()){setF(previous=>({...previous,request:selected.current}));return;}
+  if(change){resetReport();scopeEpoch.current++;}selected.current=requested;
+  const generation=scopeEpoch.current,ticket=++detailEpoch.current;setF(previous=>({...previous,request:requested}));setDetail(null);setViewer(null);
+  const r=await imaging<Detail>("GET","requests/"+requested);
+  if(!live.current||ticket!==detailEpoch.current||generation!==scopeEpoch.current||selected.current!==requested)return;
+  if(!r.ok){fail(r.error,r.status);return;}
+  if(!r.data||r.data.requestId!==requested||!uuid.test(r.data.patientId)||!Array.isArray(r.data.reports)||!Array.isArray(r.data.bookings)||!Array.isArray(r.data.events)){clearPrivate();setState("error");setNotice(t.invalid);return;}
+  setDetail(r.data);setState("ready");setNotice("");
+ },[fail,t.invalid,confirmDiscard,resetReport,clearPrivate]);
  const run=async(route:string,body:Record<string,unknown>,after?:()=>Promise<void>)=>{
-  if(busy)return;setBusy(true);setNotice("");
+  if(pending.current)return;pending.current=true;const generation=scopeEpoch.current;setBusy(true);setNotice("");
   try{
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId:crypto.randomUUID(),...body});
-   if(!r.ok){if(r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!live.current||generation!==scopeEpoch.current)return;
+   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
    setNotice(t.ok);if(after)await after();
-   if(detail)await open(detail.requestId);
-  }finally{setBusy(false);}
+   if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
+  }finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const needDetail=(fn:(d:Detail)=>void)=>{if(!detail){setNotice(t.invalid);return;}fn(detail);};
  const answersObject=():Record<string,unknown>|null=>{try{const v=JSON.parse(f.answers);return v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:null;}catch{return null;}};
@@ -125,12 +147,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   void run("requests/"+r.requestId+"/acquire",{studyInstanceUid:f.study,outcome:f.outcome,modalityCode:f.modality,numberOfSeries:series,numberOfInstances:instances,performedAt:at.toISOString(),identityConfirmed:true,expectedVersion:r.version},loadList);
  };
  const launch=async()=>{
-  if(!detail||busy)return;setBusy(true);setNotice("");
+  if(!detail||pending.current)return;pending.current=true;const generation=scopeEpoch.current,requested=detail.requestId;setBusy(true);setNotice("");
   try{
    const r=await imaging<{pacs:{available:boolean;reason:string};study:Record<string,unknown>}>("POST","requests/"+detail.requestId+"/viewer-launch",{commandId:crypto.randomUUID()});
-   if(!r.ok){if(r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
+   if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
+   if(!r.ok){if([401,403,404].includes(r.status)||r.error==="module_not_authorized"||r.error==="cell_not_integrated")fail(r.error,r.status);else setNotice(t.denied+r.error.replaceAll("_"," "));return;}
    setViewer(r.data);
-  }finally{setBusy(false);}
+  }finally{pending.current=false;if(live.current)setBusy(false);}
  };
  const reportBody=()=>({findings:f.findings,impression:f.impression,comparison:f.comparison,criticalFinding:f.critical,...(f.criticalDef.trim()?{criticalDefinitionId:f.criticalDef.trim().toLowerCase()}:{})});
  const reportValid=()=>{const d=f.criticalDef.trim();return d===""||(f.critical&&uuid.test(d));};
@@ -161,6 +184,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {refuse&&<div role="alert"><RefusalState kind={state==="dark"?"off":state==="cell"?"setup":state==="signin"?"signin":"role"}/></div>}
 
+  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
   {(screen==="M12-S01"||screen==="M12-S03"||screen==="M12-S04")&&<div className={styles.panel}>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void loadList()}>{t.refresh}</button></div>
    {screen==="M12-S01"&&requestTable(r=><button type="button" onClick={()=>void open(r.requestId)}>{t.s01a}</button>)}
@@ -228,5 +252,5 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    {!queue.length?<p role="status">{t.empty}</p>:<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.accession}</th><th>#</th><th>{t.author}</th><th>{t.state}</th><th>{t.select}</th></tr></thead>
     <tbody>{queue.map(v=><tr key={v.versionId}><td>{v.accessionNumber}</td><td>{v.versionNo} {v.kind==="AMENDMENT"?"(+)":""}</td><td>{v.authorId.slice(0,8)}</td><td>{v.criticalFinding?"! ":""}{v.submittedAt}</td>
      <td><button type="button" disabled={busy} onClick={()=>verify(v)}>{t.s07a}</button>{" "}<button type="button" disabled={busy} onClick={()=>returnIt(v)}>{t.returnReport}</button></td></tr>)}</tbody></table></div>}</div>}
- </main>;
+ </fieldset></main>;
 }

@@ -33,6 +33,7 @@ on:
       - 'apps/web/components/encounters/**'
       - 'apps/web/components/nursing/**'
       - 'apps/web/components/lab/**'
+      - 'apps/web/components/imaging/**'
       - 'apps/web/components/pharmacy/**'
       - 'apps/web/components/insurance/InsuranceWorkbench.tsx'
       - 'apps/web/components/content/ui.tsx'
@@ -54,6 +55,8 @@ on:
       - 'tests/m06_context_isolation*'
       - 'tests/m10_nurse_workspace*'
       - 'tests/m11_lab_workspace*'
+      - 'tests/m12_report_context*'
+      - 'tests/m12_imaging_web.test.mjs'
       - 'tests/m13_pharmacy_workspace*'
       - 'tests/login_workspace_ui*'
       - 'tools/audit_form_persistence.mjs'
@@ -90,6 +93,7 @@ jobs:
           tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs
           tests/m18_portal_navigation.test.mjs
           tests/m18_portal_page_docs.test.mjs tests/m18_patient_screens_frontend.test.mjs
+          tests/m12_imaging_web.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -129,6 +133,7 @@ jobs:
           node tests/m04_encounter_workspace_navigation.browser.mjs
           node tests/m04_encounter_overview_context.browser.mjs
           node tests/m11_lab_workspace_navigation.browser.mjs
+          node tests/m12_report_context.browser.mjs
           node tests/m13_pharmacy_workspace.browser.mjs
       - name: Inventory editable source without claiming runtime verification
         run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"
