@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:29:36+00:00",
-  "mainShaInspected": "56b82904ff5ecd88cf807ee21a4105117202242d",
+  "generatedAtUtc": "2026-11-29T17:31:12+00:00",
+  "mainShaInspected": "fa86097fa139e828ce8babbae9e9c7f7eb77f4d2",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 18
+    "openPrs": 11
   },
   "activeWork": {
     "claude": {
@@ -251,26 +251,10 @@
       "draft": false
     },
     {
-      "number": 482,
-      "title": "M06 require current device enrollment for observation provenance",
-      "head": "f674656b9b2d7052295c33d7f51778f7042b3e95",
-      "branch": "codex/m06-device-provenance-qualification",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 483,
       "title": "M13: recover prescribing stop confirmations after outages",
       "head": "dd01ce2a4a40b01c2eb8c2d5ec024f0758f182be",
       "branch": "codex/m13-stop-confirmation-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 484,
-      "title": "Complete M34 provenance and legal hold contracts",
-      "head": "f6965cbcd4c4d9fd2ad64016fbf1a7ffbcfc036a",
-      "branch": "codex/m34-evidence-contract-2026-11-29",
       "base": "main",
       "draft": false
     },
@@ -291,58 +275,10 @@
       "draft": false
     },
     {
-      "number": 487,
-      "title": "Keep production database upgrades and their checksum receipts atomic",
-      "head": "e512864f020e6a1f4fb4cd24b7231cf099cac2ef",
-      "branch": "codex/serialize-production-migrations-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
       "head": "1d704b6ab379b49fae0ef3fbffe2842839d0ca21",
       "branch": "codex/production-worker-startup-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 489,
-      "title": "Commission scoped M10 roster credentials in the clinical deployment chart",
-      "head": "52d6252e65657922ef04cdd5eed106bea6569005",
-      "branch": "codex/m10-roster-chart-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 490,
-      "title": "Include verified local OS packages in the deployment manager bundle",
-      "head": "38ee96195186e6424eb22544e641bff7d34330c2",
-      "branch": "codex/package-offline-os-inputs-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 491,
-      "title": "Bound encrypted recovery drills and verify scoped cleanup",
-      "head": "3081bff6fe6820c9f49dca2df4909f402b7e8b46",
-      "branch": "codex/m40-bounded-recovery-drill-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 492,
-      "title": "Preflight restricted identity database commissioning before clinical sign-in",
-      "head": "b42ae670b03dabcf0c507eb0079e8ae82d854368",
-      "branch": "codex/identity-database-commissioning-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 493,
-      "title": "Verify commissioned audit relay streams in the deployment manager",
-      "head": "55a1e311192605f83fa1752763ec3f415a75c647",
-      "branch": "codex/commission-audit-stream-coverage",
       "base": "main",
       "draft": false
     },
@@ -367,6 +303,14 @@
       "title": "Verify the bilingual operations permissions notice rendered by staff workstations",
       "head": "1174fe6226668af08e5dad79ba8948fab2af1b38",
       "branch": "codex/verify-rendered-operations-gates",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 498,
+      "title": "Run all Playwright 1.56.1 browser checks on supported Ubuntu runners",
+      "head": "bd157125109d3469d7f918d6f17a60c3e582e13d",
+      "branch": "codex/hosted-playwright-browser-runners-2026-11-29",
       "base": "main",
       "draft": false
     }
