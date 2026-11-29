@@ -32,7 +32,15 @@ def certificate(label, signer=None, usage=None):
                .public_key(key.public_key()).serial_number(x509.random_serial_number())
                .not_valid_before(now - dt.timedelta(minutes=1))
                .not_valid_after(now + dt.timedelta(days=1))
-               .add_extension(x509.BasicConstraints(ca=not signer, path_length=None), critical=True))
+               .add_extension(x509.BasicConstraints(ca=not signer, path_length=None), critical=True)
+               .add_extension(x509.KeyUsage(
+                   digital_signature=signer is not None, content_commitment=False,
+                   key_encipherment=False, data_encipherment=False, key_agreement=False,
+                   key_cert_sign=signer is None, crl_sign=signer is None,
+                   encipher_only=None, decipher_only=None), critical=True)
+               .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+               .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+                   signer[0].public_key() if signer else key.public_key()), critical=False))
     if usage:
         builder = builder.add_extension(x509.ExtendedKeyUsage([usage]), critical=False)
     if usage == ExtendedKeyUsageOID.SERVER_AUTH:
@@ -81,6 +89,7 @@ class GateWitnessTest(unittest.TestCase):
         cls.contexts = {}
         for label, identity in [("staff", None), ("attendant", station), ("unregistered", unrelated)]:
             ctx = ssl.create_default_context(cadata=ca[1].public_bytes(ser.Encoding.PEM).decode())
+            ctx.verify_flags |= ssl.VERIFY_X509_STRICT
             if identity:
                 (work/"client.crt").write_bytes(identity[1].public_bytes(ser.Encoding.PEM))
                 (work/"client.key").write_bytes(identity[0].private_bytes(ser.Encoding.PEM, ser.PrivateFormat.PKCS8, enc))
