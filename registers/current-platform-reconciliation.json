@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:40:44+00:00",
-  "mainShaInspected": "3368e91b9a6c1ddd28e40e7952d65ae0e402234d",
+  "generatedAtUtc": "2026-11-29T17:41:52+00:00",
+  "mainShaInspected": "4e75b4823050dd3a20f62276769df2ade26cec4a",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 9
+    "openPrs": 8
   },
   "activeWork": {
     "claude": {
@@ -226,14 +226,6 @@
     }
   },
   "openPullRequests": [
-    {
-      "number": 477,
-      "title": "Document the desktop demo, deployment manager and hospital release status",
-      "head": "7b62172dc4028892c604a203497069db442b6af3",
-      "branch": "codex/docs-deployment-readiness-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
     {
       "number": 478,
       "title": "M24 workforce attendance using gate posters and staff ID badges",
