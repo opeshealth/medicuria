@@ -111,7 +111,8 @@ public final class LabCriticalService {
   k.guard(a, "lab:read");
   return k.tx(c -> query(c, "SELECT n.notification_id,n.result_id,n.order_id,n.patient_id,n.recipient_id,n.interpretation,n.status,n.version,n.created_at,n.due_at,n.escalate_to_role_code,n.escalated_at,n.acknowledged_by,n.acknowledged_at,n.read_back_confirmed,"
     + "(SELECT count(*) FROM lab_critical_attempts t WHERE t.notification_id = n.notification_id) FROM lab_critical_notifications n "
-    + (openOnly ? "WHERE n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
-    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts")));
+    + "WHERE (? OR n.patient_id = ANY(?)) " + (openOnly ? "AND n.status = 'OPEN' " : "") + "ORDER BY n.created_at, n.notification_id LIMIT 200",
+    LabRows.map("notificationId", "resultId", "orderId", "patientId", "recipientId", "interpretation", "status", "version", "createdAt", "dueAt", "escalateToRoleCode", "escalatedAt", "acknowledgedBy", "acknowledgedAt", "readBackConfirmed", "attempts"),
+    a.permittedPatientIds().isEmpty(), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
  }
 }

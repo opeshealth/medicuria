@@ -257,7 +257,8 @@ final class LabPgIntegrationTest {
   assertEquals(1L, count("SELECT count(*) FROM clinical_outbox WHERE tenant_id=? AND event_type='lab.critical.escalated' AND payload->>'escalateToRoleCode'='SYNTHETIC_ROLE'", fx.tenant));
   critical(tech).acknowledge(sweeper, UUID.randomUUID(), UUID.fromString(n2), true, null, Instant.now().plusSeconds(130));
   assertEquals("ACKNOWLEDGED", scalar("SELECT status FROM lab_critical_notifications WHERE result_id=?", crit2));
-  UUID crit3 = enter(tech, fx.receivedSpecimen(clinician, tech, "SYN-T1"), "SYN-A1", "0.5", "SYN-U");
+  var r3 = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID crit3 = enter(tech, r3, "SYN-A1", "0.5", "SYN-U");
   verify(verifier, crit3);
   String n3 = scalar("SELECT notification_id::text FROM lab_critical_notifications WHERE result_id=?", crit3);
   critical(tech).sweep(sweeper, UUID.randomUUID(), Instant.now().plusSeconds(200));
@@ -266,6 +267,14 @@ final class LabPgIntegrationTest {
   assertNull(scalar("SELECT acknowledged_at::text FROM lab_critical_notifications WHERE result_id=?", crit3), "still unacknowledged");
   assertEquals(3, ((List<?>) critical(tech).list(sweeper, false)).size());
   assertEquals(1, critical(tech).list(sweeper, true).size(), "the time-escalated notification is still in the open set");
+  var scoped = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of("lab:read"), Set.of(r1.patient(),r3.patient()));
+  var scopedService = new LabCriticalService(fx.kernel(scoped));
+  assertEquals(Set.of(n1,n3), scopedService.list(scoped,false).stream().map(row -> row.get("notificationId")).collect(java.util.stream.Collectors.toSet()));
+  assertEquals(List.of(n3), scopedService.list(scoped,true).stream().map(row -> row.get("notificationId")).toList());
+  var unrelated = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of("lab:read"), Set.of(UUID.randomUUID()));
+  var unrelatedService = new LabCriticalService(fx.kernel(unrelated));
+  assertTrue(unrelatedService.list(unrelated,true).isEmpty());
+  assertTrue(unrelatedService.list(unrelated,false).isEmpty());
  }
 
  @Test void aVerifiedCriticalResultCannotCommitWithoutItsNotificationEvenThroughDirectSql() throws Exception {
