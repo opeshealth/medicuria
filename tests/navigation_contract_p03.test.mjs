@@ -74,9 +74,12 @@ test("portal language navigation preserves the current non-sensitive task",()=>{
  const l=read("apps/web/components/m18/PatientPortalLocaleLink.tsx");
  const p=read("apps/web/components/m18/PatientPortal.tsx");
  const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
+ const entry=read("apps/web/components/m18/PatientPortalEntry.tsx");
  assert.ok(l.includes('"/portal/patient?screen=M18-"+screen+"&lang="+next'));
  assert.ok(l.includes("synqoria:navigation-change"));
- assert.ok(gate.includes("PatientPortalLocaleLink"));
- assert.ok(gate.includes("initialLocale={locale}"));
+ assert.ok(gate.includes("(await cookies()).has(name)"));
+ assert.ok(gate.includes("<PatientPortalEntry locale={locale} initial={initial} present={present} configured={name!==null}"));
+ assert.ok(entry.includes("<PatientPortalLocaleLink locale={locale} initial={initial}"));
+ assert.ok(entry.includes("present?<PatientPortal initial={initial} initialLocale={locale}"));
  assert.ok(p.includes("changeLocale"));
 });
