@@ -10154,6 +10154,30 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "wb.pendingRequests",
+   "en": "Unconfirmed requests",
+   "fr": "Demandes en attente de confirmation",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.reviewRequest",
+   "en": "Review request {n}",
+   "fr": "Vérifier la demande {n}",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }

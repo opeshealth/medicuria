@@ -72,13 +72,17 @@ async function api(route) {
         { id: "M29", steps: [] }
       ]);
     }
-    if (relative === "M22/items") return answer(route, 200, state.items);
+    if (relative === "M22/items") return answer(route, 200, state.hideA?state.items.filter(item=>item.id!==A):state.items);
     if (relative === "M29/items") return answer(route, 200, []);
     const id = relative.split("/")[2];
     const item = state.items.find(value => value.id === id);
     if (relative.endsWith("/details")) return answer(route, 200, { module: "M22", itemId: id, aggregateVersion: item?.version, rows: [] });
     if (relative.endsWith("/balances")) return answer(route, 200, state.balances.get(id) || []);
     if (/^M22\/items\/[^/]+$/.test(relative)) {
+      if(state.itemHold){const gate=state.itemHold;gate.started.resolve();await gate.release.promise;}
+      if(state.mode==="read-denied"||state.mode==="read-notfound")return answer(route,state.mode==="read-notfound"?404:403,{error:"capability_denied"});
+      if(state.mode==="read-unauthorized")return answer(route,401,{error:"session_expired"});
+      if(state.mode==="read-wrong-facility")return answer(route,200,{...item,facility:CELL});
       if (state.mode === "readback-wrong-id") return answer(route, 200, { ...item, id: B });
       if (state.mode === "readback-outage") return answer(route, 503, { error: "synthetic_readback_unavailable" });
       return answer(route, 200, item);
@@ -173,16 +177,20 @@ try {
   page.on("pageerror", error => errors.push(error.name));
   await page.route("https://record-write.fixture/**", async route => {
     if (new URL(route.request().url()).pathname.startsWith("/api/")) return api(route);
-    await route.fulfill({ contentType: "text/html", body: '<!doctype html><html><meta charset="utf-8"><div id="root"></div></html>' });
+    await route.fulfill({ contentType: "text/html", body: '<!doctype html><html><meta charset="utf-8"><div class="shell" style="display:block"><div id="root" class="content"></div></div></html>' });
   });
   await page.goto("https://record-write.fixture/");
+  const globalStyles=await readFile(path.join(root,"apps/web/app/globals.css"),"utf8");
+  const operationsStyles=await readFile(path.join(root,"apps/web/app/workforce/operations/operations.module.css"),"utf8");
+  const shellStyles=(await readFile(path.join(root,"apps/web/components/app-shell/app-shell.module.css"),"utf8")).split("\n").filter(line=>line.startsWith(".shell :where")||line.startsWith(".shell .content :where")).join("\n");
+  await page.addStyleTag({content:globalStyles+"\n"+operationsStyles+"\n"+shellStyles});
   await page.addScriptTag({ path: path.join(temporary, "bundle.js") });
   const record = title => page.locator(".opsRecords button").filter({ hasText: title }).first();
   const notice = () => page.locator('main > p[role="alert"]').innerText();
   const positive = async () => /Transactional state updated|État transactionnel mis à jour|Stock movement recorded atomically|Mouvement de stock enregistré de façon atomique/.test(await notice());
-  async function setup(language = "en") {
+  async function setup(language = process.env.OPERATIONS_RECOVERY_LANGUAGE || "en") {
     resetStore();
-    await page.evaluate(() => window.resetFixture());
+    await page.evaluate(() => {document.getElementById("navigation-probe")?.remove();window.resetFixture();});
     await record("SYNTHETIC A").waitFor();
     await page.locator('.ops-lang button[lang="' + language + '"]').click();
     await record("SYNTHETIC A").click();
@@ -204,7 +212,160 @@ try {
     return section;
   }
   const release = language => page.getByRole("button", { name: language === "fr" ? "Libérer" : "RELEASE", exact: true }).first();
-  if (process.env.OPERATIONS_BASELINE === "1") {
+  async function recoveryCases(language,expectFixed){
+    const retryLabel=language==="fr"?"Réessayer la requête soumise":"Retry submitted request";
+    const closeLabel=language==="fr"?"Fermer le détail":"Close detail";
+    const refreshLabel=language==="fr"?"Actualiser":"Refresh";
+    const createLabel=language==="fr"?"Créer l'enregistrement":"Create record";
+    const reviewLabel=language==="fr"?/^Vérifier la demande 1$/:/^Review request 1$/;
+    const observations=[];
+    let panelMetrics=null;
+    for(const kind of ["transition","stock"]){
+      for(const path of ["stay","switch","close"]){
+        await setup(language);let section;
+        if(kind==="transition")await page.locator("#change-M22-sku").fill("RECOVERY_A");
+        else section=await stockFields();
+        state.mode="lost";
+        if(kind==="transition")await release(language).click();else await section.locator('button[type="submit"]').click();
+        await uncertain();const original=clone(state.posts[0]);state.mode="ok";
+        if(path!=="stay"){
+          page.once("dialog",dialog=>dialog.accept());
+          if(path==="switch")await record("SYNTHETIC B").click();else await page.getByRole("button",{name:closeLabel,exact:true}).click();
+          await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
+          await record("SYNTHETIC A").click();
+        }
+        const retry=page.getByRole("button",{name:retryLabel,exact:true});const visible=await retry.count()>0;
+        if(visible){await retry.click();await page.waitForFunction(()=>/Transactional|transactionnel|recorded atomically|enregistré de façon atomique/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));}
+        observations.push({language,kind,path,originalVersion:51,committedVersion:state.items[0].version,retryVisible:visible,postedCommands:state.posts.length,sameCommand:state.posts.length===2?state.posts[1].body.commandId===original.body.commandId:null,commits:state.commits});
+      }
+    }
+    await setup(language);state.mode="lost";await release(language).click();await uncertain();
+    const beforeHeading=await page.locator("#record-detail-heading").innerText();
+    await page.locator("#create-M22-title").fill("SEPARATE_CREATE");await page.locator("#create-M22-stockClass").selectOption("GENERAL_SUPPLIES");
+    state.mode="ok";await page.getByRole("button",{name:createLabel,exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector("#create-M22-title")?.value==="");
+    const emptyFieldCreate={beforeHeading,afterHeading:await page.locator("#record-detail-heading").innerText(),retryVisible:await page.getByRole("button",{name:retryLabel,exact:true}).count()>0,createCommits:state.createCommits};
+    if(expectFixed){
+      assert.equal(observations.length,6);
+      assert.ok(observations.every(row=>row.retryVisible&&row.sameCommand&&row.commits===1));
+      assert.equal(emptyFieldCreate.afterHeading,"SYNTHETIC A");assert.equal(emptyFieldCreate.retryVisible,true);
+      for(const mode of ["read-denied","read-unauthorized","read-wrong-facility"]){
+        await setup(language);state.mode="lost";await release(language).click();await uncertain();
+        page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+        state.hideA=true;state.mode="ok";
+        await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
+        state.mode=mode;
+        await page.getByRole("button",{name:reviewLabel}).click();
+        await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]'));
+        assert.equal(state.posts.length,1);assert.equal(await page.locator("#record-detail-heading").count(),0);
+        if(mode==="read-unauthorized")assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);
+      }
+      await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      const original=clone(state.posts[0]);page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      state.hideA=true;state.mode="ok";
+      await page.getByRole("button",{name:refreshLabel,exact:true}).first().click();
+      await page.getByRole("button",{name:reviewLabel}).click();
+      await page.locator("#record-detail-heading").waitFor();
+      await page.locator(".opsStock form").dispatchEvent("submit");assert.equal(state.posts.length,1);
+      await page.getByRole("button",{name:retryLabel,exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.match(/Transactional|transactionnel/));
+      assert.deepEqual(state.posts[1],original);assert.equal(state.commits,1);
+
+      // Distinct numbered reviews reveal only live authorized titles; neither directly resubmits.
+      await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+      state.mode="lost";await release(language).click();await uncertain();
+      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      const secondReview=language==="fr"?"Vérifier la demande 2":"Review request 2";
+      state.mode="ok";await page.getByRole("button",{name:secondReview,exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC B");
+      assert.equal(state.posts.length,2);
+      await page.getByRole("button",{name:retryLabel,exact:true}).click();
+      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));
+      await page.getByRole("button",{name:reviewLabel}).click();
+      await page.waitForFunction(()=>document.querySelector("#record-detail-heading")?.textContent==="SYNTHETIC A");
+      await page.getByRole("button",{name:retryLabel,exact:true}).click();
+      await page.waitForFunction(()=>/Transactional|transactionnel/.test(document.querySelector('main > p[role="alert"]')?.textContent||""));
+      assert.equal(state.posts.length,4);assert.equal(state.commits,2);
+
+      // Cancelling review of A preserves the unrelated unsent B draft exactly.
+      await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+      await page.locator("#change-M22-sku").fill("UNRELATED_B_DRAFT");
+      page.once("dialog",dialog=>dialog.dismiss());await page.getByRole("button",{name:reviewLabel}).click();
+      assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
+      assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNRELATED_B_DRAFT");assert.equal(state.posts.length,1);
+
+      // Measure the conditional authenticated recovery state itself, in both languages at320px.
+      await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      await page.setViewportSize({width:320,height:900});
+      const panel=page.getByRole("region",{name:language==="fr"?"Demandes en attente de confirmation":"Unconfirmed requests",exact:true});
+      const button=panel.getByRole("button",{name:reviewLabel});
+      panelMetrics=await panel.evaluate(panel=>{
+        const button=panel.querySelector("button"),rect=button.getBoundingClientRect();
+        return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth,font:getComputedStyle(button).fontSize,height:rect.height,buttonWidth:rect.width,heading:getComputedStyle(panel.querySelector("h2")).fontSize};
+      });
+      assert.equal(panelMetrics.width,320);assert.equal(panelMetrics.overflow,false);
+      assert.equal(panelMetrics.font,"20px");assert.equal(panelMetrics.heading,"20px");assert.ok(panelMetrics.height>=44&&panelMetrics.buttonWidth>=44);
+      await button.focus();await page.keyboard.press("Tab");await page.keyboard.press("Shift+Tab");
+      assert.equal(await button.evaluate(button=>document.activeElement===button),true);
+      await button.press("Enter");
+      await page.waitForFunction(()=>document.activeElement?.id==="record-detail-heading");
+      assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC A");assert.equal(state.posts.length,1);
+      await page.setViewportSize({width:1280,height:900});
+
+      // A late old-session denial cannot clear a newly authorized B draft after module re-entry.
+      await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      const lateGate={started:deferred(),release:deferred()};state.itemHold=lateGate;state.mode="read-denied";
+      await page.getByRole("button",{name:reviewLabel}).click();await lateGate.started.promise;
+      await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-late-denial-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));window.scope("M29-S02");},language);
+      await page.locator('main[data-module-id="M29"]').waitFor();await page.evaluate(()=>window.resetFixture());
+      await record("SYNTHETIC B").click();await page.locator("#change-M22-sku").fill("NEW_SESSION_B_ONLY");
+      const lateResponse=page.waitForResponse(response=>response.status()===403&&/M22\/items\/[^/]+$/.test(new URL(response.url()).pathname));
+      lateGate.release.resolve();await lateResponse;
+      assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
+      assert.equal(await page.locator("#change-M22-sku").inputValue(),"NEW_SESSION_B_ONLY");assert.equal(state.posts.length,1);
+
+      // A refused A review preserves the independently selected B draft and removes cached A.
+      for(const refusal of ["read-denied","read-notfound"]){
+        await setup(language);state.mode="lost";await release(language).click();await uncertain();
+        page.once("dialog",dialog=>dialog.accept());await record("SYNTHETIC B").click();
+        await page.locator("#change-M22-sku").fill("B_MUST_SURVIVE_REFUSAL");state.mode=refusal;
+        page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:reviewLabel}).click();
+        await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]'));
+        assert.equal(await page.locator("#record-detail-heading").innerText(),"SYNTHETIC B");
+        assert.equal(await page.locator("#change-M22-sku").inputValue(),"B_MUST_SURVIVE_REFUSAL");
+        assert.equal(await record("SYNTHETIC A").count(),0);assert.equal(state.posts.length,1);
+      }
+
+      // A superseded original stock replay remains an explicit refusal, never a confirmed movement.
+      await setup(language);const oldStock=await stockFields();state.mode="lost";
+      await oldStock.locator('button[type="submit"]').click();await uncertain();const oldCommand=clone(state.posts[0]);
+      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      state.items[0].version++;state.mode="ok";
+      await page.getByRole("button",{name:reviewLabel}).click();await page.locator("#record-detail-heading").waitFor();
+      await page.getByRole("button",{name:retryLabel,exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('main > p[role="alert"]')?.textContent.includes("idempotency result superseded"));
+      assert.deepEqual(state.posts[1],oldCommand);assert.equal(await positive(),false);assert.equal(state.commits,1);
+
+      // A session change while the review read is held cannot reveal a cached title or send a POST.
+      await setup(language);state.mode="lost";await release(language).click();await uncertain();
+      page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:closeLabel,exact:true}).click();
+      state.mode="ok";const reviewGate={started:deferred(),release:deferred()};state.itemHold=reviewGate;
+      await page.getByRole("button",{name:reviewLabel}).click();await reviewGate.started.promise;
+      await page.evaluate(language=>{document.cookie="__Host-synq_ops_csrf=synthetic-review-"+language+";Secure;Path=/";window.dispatchEvent(new Event("focus"));},language);
+      const reviewResponse=page.waitForResponse(response=>/M22\/items\/[^/]+$/.test(new URL(response.url()).pathname));
+      reviewGate.release.resolve();await reviewResponse;
+      await page.waitForFunction(()=>!document.querySelector("#record-detail-heading"));
+      assert.equal(state.posts.length,1);assert.equal(await page.getByRole("button",{name:reviewLabel}).count(),0);
+    }
+    return {recovery:observations,emptyFieldCreate,panelMetrics,additionalAuthorizationCases:expectFixed?12:0,fixturesOnly:true,liveHospitalIntegration:false};
+
+  }
+  if(process.env.OPERATIONS_RECOVERY_BASELINE==="1"){
+    console.log(JSON.stringify(await recoveryCases(process.env.OPERATIONS_RECOVERY_LANGUAGE||"en",process.env.OPERATIONS_RECOVERY_EXPECT_FIXED==="1")));
+  }else if (process.env.OPERATIONS_BASELINE === "1") {
     await setup();
     await page.locator("#change-M22-sku").fill("PATCH");
     state.mode = "wrong-id";
@@ -549,8 +710,10 @@ try {
     await page.waitForFunction(()=>document.querySelector(".opsGate")&&!document.querySelector(".opsRecords"));
     assert.equal(await record("SYNTHETIC A").count(),0);groups++;
 
+    const retainedRecovery=[];
+    for(const language of ["en","fr"])retainedRecovery.push(await recoveryCases(language,true));
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ assertionGroups: groups, actualReactStrictMode: true, contract: "versioned Item transition versus identifier-free StockBalanceView", ledgerAndAggregateVersionsCompared: false, liveHospitalIntegration: false, fixturesOnly: true }));
+    console.log(JSON.stringify({ assertionGroups: groups, retainedRecovery, actualReactStrictMode: true, contract: "versioned Item transition versus identifier-free StockBalanceView", ledgerAndAggregateVersionsCompared: false, liveHospitalIntegration: false, fixturesOnly: true }));
   }
 } finally {
   state?.hold?.release.resolve();
