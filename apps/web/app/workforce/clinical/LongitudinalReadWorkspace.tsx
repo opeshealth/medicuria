@@ -1,7 +1,7 @@
 "use client";
 import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
 import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
 import VitalsTrendChart from "../../../components/observations/VitalsTrendChart";
@@ -52,7 +52,10 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
  const clinicalHandoff=useRef<M05Context|null>(null);
  useEffect(()=>{if(screenId!=="M05-S01"||initialContext!==undefined)return;clinicalHandoff.current=takeClinicalTaskContext()??clinicalHandoff.current;const value=clinicalHandoff.current;if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);}},[screenId,initialContext]);
  useEffect(()=>{if(initialContext){setPatientId(initialContext.patient);setEncounterId(initialContext.encounter);setSeedLoad(true);}},[initialContext]);
- useEffect(()=>{onReadBusy?.(phase==="loading");return()=>onReadBusy?.(false);},[phase,onReadBusy]);
+ useLayoutEffect(()=>{
+  onReadBusy?.(phase==="loading");
+  return ()=>onReadBusy?.(false);
+ },[phase,onReadBusy]);
  useEffect(()=>{onSelectedContextChange?.(uuid.test(patientId)&&uuid.test(encounterId)?{patient:patientId,encounter:encounterId}:null);},[patientId,encounterId,onSelectedContextChange]);
  const clear=useCallback(()=>{controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
  useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")clear();};document.addEventListener("visibilitychange",onHide);return()=>{controller.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[clear]);

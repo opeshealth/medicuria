@@ -1,6 +1,6 @@
 "use client";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,Stethoscope} from "lucide-react";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -91,7 +91,10 @@ function useEncounter(options:EmbeddedEncounter={}){
   finally{pending.current=false;}
  },[base,read,revision,loadedFor,scopeKey,patient,encounter,options.externalBusy,options.onCommandComplete,suppliedCurrent]);
  useEffect(()=>{const block=(event:MouseEvent)=>{if(pending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};document.addEventListener("click",block,true);return()=>document.removeEventListener("click",block,true);},[]);
- useEffect(()=>{options.onBusyChange?.(phase==="loading"||phase==="saving");return()=>options.onBusyChange?.(false);},[phase,options.onBusyChange]);
+ useLayoutEffect(()=>{
+  options.onBusyChange?.(phase==="loading"||phase==="saving");
+  return ()=>options.onBusyChange?.(false);
+ },[phase,options.onBusyChange]);
  return {patient,setPatient,encounter,setEncounter,revision:loadedFor===scopeKey&&suppliedCurrent?revision:null,stage,phase,detail,load,command,guard,scopeKey,busy:!!options.externalBusy||phase==="loading"||phase==="saving"};
 }
 

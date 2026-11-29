@@ -59,7 +59,28 @@ try{
  const ready=async()=>{await page.locator('[data-clinical-status="ready"]').waitFor();await page.locator('[data-encounter-status="ready"]').waitFor();},button=name=>page.getByRole('button',{name,exact:true});
  await page.goto(origin);await page.getByRole('link',{name:'Open encounter',exact:true}).first().click();await ready();assert.equal(await page.locator('#lr-patient').inputValue(),P);assert.equal(await page.locator('#lr-encounter').inputValue(),E);assert.equal(await page.locator('#es-patient').count(),0);assert.equal(await page.locator('#es-encounter').count(),0);assert.equal(fixture.reads.filter(x=>x.patient===P&&x.encounter===E).length>=2,true);pass();
  await page.locator('#lr-encounter').selectOption(E2);assert.equal(await button('Check in').isDisabled(),true);assert.equal(await page.locator('[data-encounter-stage]').count(),0);await button('Load authorized record').click();await ready();assert.equal(fixture.reads.filter(x=>x.encounter===E2).length>=2,true);pass();
- fixture.hold=defer();await button('Check in').click();await page.locator('[data-encounter-status="saving"]').waitFor();assert.equal(await page.locator('#lr-patient').isDisabled(),true);assert.equal(await page.locator('#lr-encounter').isDisabled(),true);assert.equal(await button('Clear patient context').isDisabled(),true);fixture.hold.resolve();fixture.hold=null;await page.locator('[data-encounter-status="done"]').waitFor();await page.locator('[data-clinical-status="ready"]').waitFor();assert.equal(fixture.commands.at(-1).encounter,E2);assert.equal(fixture.commands.at(-1).expectedRevision,1);pass();
+ fixture.hold=defer();
+ await page.evaluate(()=>{
+  window.__firstSavingSelection=new Promise(resolve=>{
+   const observer=new MutationObserver(()=>{
+    if(!document.querySelector('[data-encounter-status="saving"]'))return;
+    observer.disconnect();
+    resolve(['#lr-patient','#lr-encounter'].map(selector=>document.querySelector(selector)?.matches(':disabled')));
+   });
+   observer.observe(document.body,{attributes:true,childList:true,subtree:true});
+  });
+ });
+ await button('Check in').click();
+ await page.locator('[data-encounter-status="saving"]').waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.__firstSavingSelection),[true,true],"the first visible saving state must already lock both record selectors");
+ assert.equal(await page.locator('#lr-patient').isDisabled(),true);
+ assert.equal(await page.locator('#lr-encounter').isDisabled(),true);
+ assert.equal(await button('Clear patient context').isDisabled(),true);
+ fixture.hold.resolve();fixture.hold=null;
+ await page.locator('[data-encounter-status="done"]').waitFor();
+ await page.locator('[data-clinical-status="ready"]').waitFor();
+ assert.equal(fixture.commands.at(-1).encounter,E2);
+ assert.equal(fixture.commands.at(-1).expectedRevision,1);pass();
  await page.locator('#lr-patient').selectOption(P2);assert.equal(await button('Check in').isDisabled(),true);assert.equal(await page.locator('[data-encounter-stage]').count(),0);assert.equal(await page.locator('#lr-encounter').inputValue(),'');pass();
  await page.locator('#lr-patient').selectOption(P);await page.locator('#lr-encounter').selectOption(E);fixture.wrongScope=true;await button('Load authorized record').click();await page.locator('[data-clinical-status="unavailable"]').waitFor();assert.equal(await button('Check in').isDisabled(),true);pass();
  await button('Load authorized record').click();await ready();fixture.status=503;await button('Check in').click();await page.locator('[data-encounter-status="unavailable"]').waitFor();const key=fixture.commands.at(-1).commandId;await button('Check in').click();await page.locator('[data-encounter-status="done"]').waitFor();assert.equal(fixture.commands.at(-1).commandId,key);pass();

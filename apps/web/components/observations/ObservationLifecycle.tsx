@@ -1,7 +1,7 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -74,7 +74,10 @@ function useEncounter(props:ObservationPaneProps={}){
  },[base,ids,patient,encounter,scope,deny,clear,contextMatches,props.externalBusy]);
  useEffect(()=>{if(incoming===undefined)return;clear();activeScope.current=incoming?incoming.patient+"/"+incoming.encounter:"/";setPatientValue(incoming?.patient??"");setEncounterValue(incoming?.encounter??"");setPhase("idle");},[incoming?.patient,incoming?.encounter,clear]);
  useEffect(()=>{if(incoming&&contextMatches&&ids&&loadedFor!==scope&&phase==="idle")void load();},[incoming,contextMatches,ids,loadedFor,scope,phase,load]);
- useEffect(()=>{props.onBusyChange?.(phase==="loading"||phase==="saving");return()=>props.onBusyChange?.(false);},[phase,props.onBusyChange]);
+ useLayoutEffect(()=>{
+  props.onBusyChange?.(phase==="loading"||phase==="saving");
+  return ()=>props.onBusyChange?.(false);
+ },[phase,props.onBusyChange]);
  /** Existing lifecycle steps remain server-authorised and use only the loaded encounter revision. */
  const run=useCallback(async(steps:Step[],partial:string):Promise<boolean>=>{
   if(pending.current)return false;
