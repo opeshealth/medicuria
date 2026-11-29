@@ -5,7 +5,7 @@ export type Row={id:string;patient_ref:string;package_code:string;status:string;
  responsible_clinician:string;episode_start:string;created_at:string;next_followup_due:string|null;followups_due:number};
 export type Assessment={id:string;kind_code:string;content:string;content_sha256:string;supersedes_id:string|null;recorded_by:string;recorded_at:string};
 export type Followup={id:string;due_on:string;purpose_code:string;status:string;resolved_at:string|null};
-export type OrderLink={id:string;link_kind:string;owner_module:string;external_ref:string;linked_at:string};
+export type OrderLink={id:string;link_kind:string;owner_module:string;external_ref:string;linked_at:string;owner_verified:boolean};
 export type Detail={id:string;patient_ref:string;package_code:string;pathway_id:string;status:string;version:number;
  episode_start:string;closure_reason_code:string|null;outcome:string|null;transfer_facility:string|null;
  assessments:Assessment[];followups:Followup[];orderLinks:OrderLink[]};

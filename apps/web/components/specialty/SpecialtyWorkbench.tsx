@@ -33,6 +33,7 @@ const dictionary={
   approve:"Approve",suspend:"Suspend",retire:"Retire",proposePath:"Propose pathway",pathCode:"Pathway code",pathVersion:"Pathway version",
   labelEn:"Label (English)",labelFr:"Label (French)",addReason:"Add closure reason",reasonCode:"Reason code",
   notice:"No clinical protocol, score or threshold is built in. Packages, pathways and closure reasons are configured data approved by a second person. Orders and results stay with their owning modules.",
+  legacyLink:"Historical link · owner confirmation unavailable",ownerUnavailable:"The owning service has not confirmed this record for this patient and episode.",
   unverified:"Patient identity could not be verified by the identity service.",
   footer:"Not clinically accepted. Specialty protocols require independent clinical sign-off."},
  fr:{language:"Langue",refresh:"Actualiser",work:"Épisodes de spécialité",select:"Ouvrir",status:"État",pkg:"Programme",
@@ -53,6 +54,7 @@ const dictionary={
   approve:"Approuver",suspend:"Suspendre",retire:"Retirer",proposePath:"Proposer un parcours",pathCode:"Code du parcours",pathVersion:"Version du parcours",
   labelEn:"Libellé (anglais)",labelFr:"Libellé (français)",addReason:"Ajouter un motif de clôture",reasonCode:"Code du motif",
   notice:"Aucun protocole, score ou seuil clinique n'est intégré. Programmes, parcours et motifs sont des données configurées approuvées par une seconde personne. Les demandes et résultats restent chez leurs modules propriétaires.",
+  legacyLink:"Lien historique · confirmation du service indisponible",ownerUnavailable:"Le service responsable n’a pas confirmé ce dossier pour ce patient et cet épisode.",
   unverified:"L'identité du patient n'a pas pu être vérifiée par le service d'identité.",
   footer:"Non accepté cliniquement. Les protocoles de spécialité exigent une validation clinique indépendante."}
 } as const;
@@ -101,7 +103,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
   setBusy(true);setNotice("");
   try{
    const r=await api<{id?:string;status?:string}>("POST",route,{body});
-   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:t.denied+r.error.replaceAll("_"," "));return;}
+   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:t.denied+r.error.replaceAll("_"," "));return;}
    await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();
   }finally{setBusy(false);}
  };
@@ -241,7 +243,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){
      <div className={styles.grid}><Field label={t.due} type="date" value={f.due} onChange={set("due")}/><Field label={t.purpose} value={f.purpose} onChange={set("purpose")}/></div>
      <button type="submit" disabled={busy}>{t.schedule}</button></form>}
     <h2>{t.links}</h2>
-    <ul>{detail.orderLinks.map(o=><li key={o.id}>{o.link_kind} · {o.owner_module} · <code>{o.external_ref}</code></li>)}</ul>
+    <ul>{detail.orderLinks.map(o=><li key={o.id}>{o.link_kind} · {o.owner_module} · <code>{o.external_ref}</code>{!o.owner_verified && <> · {t.legacyLink}</>}</li>)}</ul>
     {!["CLOSED","CANCELLED"].includes(detail.status)&&<form onSubmit={e=>{e.preventDefault();link();}}>
      <div className={styles.grid}>
       <label className={styles.field}>{t.linkKind}<select value={f.linkKind} onChange={e=>set("linkKind")(e.target.value)}>

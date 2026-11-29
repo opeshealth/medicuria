@@ -76,7 +76,14 @@ public class SpecialtyStore{
    if(!digest.equals(prior.get("request_hash")))throw new Problem("idempotency_collision");
    if(prior.get("http_status")!=null)
     return new Reply(((Number)prior.get("http_status")).intValue(),decode((String)prior.get("response")));
-   Reply response=work.get();
+   Reply response;
+   try {
+    response=work.get();
+   } catch(org.springframework.dao.DataAccessException failure) {
+    if(failure.getMostSpecificCause() instanceof java.sql.SQLException sql && "P1701".equals(sql.getSQLState()))
+     throw new Problem("record_owner_unverified");
+    throw failure;
+   }
    jdbc.update("UPDATE synqoria_specialty.commands SET response=?::jsonb,http_status=? "+
     "WHERE cell_id=? AND facility_id=? AND actor_id=? AND command_id=?",
     encode(response.body()),response.status(),actor.cell(),actor.facility(),actor.id(),key);
@@ -389,14 +396,14 @@ public class SpecialtyStore{
  public Map<String,Object> detail(Actor a,UUID id){
   a.require("m17:read");
   return scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT id,patient_ref,package_code,pathway_id,referral_ref,responsible_clinician,team_note,episode_start,status,version,"+
+   var rows=jdbc.queryForList("SELECT id,patient_ref,package_code,pathway_id,referral_ref,(referral_proof IS NOT NULL) AS referral_owner_verified,responsible_clinician,team_note,episode_start,status,version,"+
     "enrolled_by,assessed_at,treatment_started_at,closed_by,closed_at,closure_reason_code,transfer_facility,outcome::text AS outcome,created_at,updated_at "+
     "FROM synqoria_specialty.episodes WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
    if(rows.isEmpty())throw new Problem("not_found");
    Map<String,Object> out=new LinkedHashMap<>(rows.get(0));
    out.put("assessments",jdbc.queryForList("SELECT id,kind_code,content::text AS content,content_sha256,supersedes_id,recorded_by,recorded_at FROM synqoria_specialty.assessments WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY recorded_at,id",a.cell(),a.facility(),id));
    out.put("followups",jdbc.queryForList("SELECT id,due_on,purpose_code,status,resolved_at FROM synqoria_specialty.followups WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY due_on,id",a.cell(),a.facility(),id));
-   out.put("orderLinks",jdbc.queryForList("SELECT id,link_kind,owner_module,external_ref,linked_at FROM synqoria_specialty.order_links WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY linked_at,id",a.cell(),a.facility(),id));
+   out.put("orderLinks",jdbc.queryForList("SELECT id,link_kind,owner_module,external_ref,linked_at,(owner_proof IS NOT NULL) AS owner_verified FROM synqoria_specialty.order_links WHERE cell_id=? AND facility_id=? AND episode_id=? ORDER BY linked_at,id",a.cell(),a.facility(),id));
    return out;
   });
  }
