@@ -7,6 +7,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const crypto = require("node:crypto");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 
 const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
@@ -17,7 +18,8 @@ const token = crypto.randomBytes(4).toString("hex");
 
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
-  await page.locator(`button[data-persona="${persona}"]`).click({ timeout: 15000 });
+  const button = await revealAccount(page, page.locator(`button[data-persona="${persona}"]`));
+  await button.click();
   await page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname === "/", { timeout: 30000 });
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
 }

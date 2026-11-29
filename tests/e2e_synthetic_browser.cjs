@@ -9,6 +9,7 @@ const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
+const { revealAccount } = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
 const WEB = `https://web-synthetic.test:${WEB_PORT}`;
@@ -49,9 +50,8 @@ async function step(lang, id, fn) {
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${persona}"]`);
-  await button.waitFor({ timeout: 10000 });
-  await page.evaluate(() => document.title);
-  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
+  await revealAccount(page, button);
+  await Promise.all([page.waitForURL(u => u.origin === WEB && u.pathname.startsWith("/workforce"), { timeout: 30000 }), button.click()]);
   await page.waitForLoadState("domcontentloaded");
   if (!page.url().includes("/workforce")) throw new Error("sign-in did not reach the workforce area: " + page.url());
 }
