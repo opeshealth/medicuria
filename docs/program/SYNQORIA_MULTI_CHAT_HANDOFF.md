@@ -8,6 +8,8 @@ PR #473 targets `main` from `work/codex-platform-ui-2026-11-28`, based on `215ba
 
 English and French full-route checks, four role-specific menu journeys at both widths, and measured accessibility findings are recorded in the remediation plan. The clinical image lacks the patient filter used by the current encounter picker. The published clinician also lacks the source handler's worklist permission. The original domain owner and P03 integration lead own that contract. [Audit and remediation plan](handoffs/PLATFORM_AUDIT_REMEDIATION_PLAN_2026-11-28.md) · [Clinical integration handoff](handoffs/evidence/ui-2026-11-29/m05-isolated-note-followup.json)
 
+The desktop publisher serves application commit `7dc982fd57f8a774a94577454b2e7135ee15e73e` in build `3XiJknke2hORFDrkFnNys`. The signed-in accountant can refresh billing during the approved eight-hour shift. Real doctor and nurse sign-ins verified the observation panels’ language controls. The phone triage tests exercised both populated selectors, and all 223 integrated tests and 23 standalone browser programs passed locally. GitHub’s Actions budget prevented the hosted application job from starting. [Desktop verification](handoffs/evidence/ui-2026-11-29/desktop-verification.json) · [Hosted run](https://github.com/exerateanalytical/synqoria/actions/runs/46218877238)
+
 ## Last reconciled checkpoint (checked 2026-10-31)
 
 - **Repository:** `https://github.com/exerateanalytical/synqoria`, branch `main`. This is the shared Git-tracked source authority after successfully verified GitHub publication.

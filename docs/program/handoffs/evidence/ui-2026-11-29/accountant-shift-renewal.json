@@ -43,5 +43,32 @@
     "blockedMutationCount": 0,
     "rawJsonDocument": false,
     "headingRendered": true
+  },
+  "finalPublishedUIReadback": {
+    "applicationCommit": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+    "build": "3XiJknke2hORFDrkFnNys",
+    "startedAt": "2026-11-29T03:13:23.690Z",
+    "finishedAt": "2026-11-29T03:13:28.969Z",
+    "normalAccountantCard": true,
+    "strictTrustedHTTPS": true,
+    "path": "/workforce/revenue/billing",
+    "visibleRefresh": true,
+    "readResponses": [
+      {
+        "path": "/api/m19/proxy/config/currencies",
+        "status": 200
+      },
+      {
+        "path": "/api/m19/proxy/config/currencies",
+        "status": 200
+      },
+      {
+        "path": "/api/m19/proxy/accounts",
+        "status": 200
+      }
+    ],
+    "nonAuthenticationMutationAttempts": 0,
+    "clientErrors": 0,
+    "additionalRosterWrites": 0
   }
 }

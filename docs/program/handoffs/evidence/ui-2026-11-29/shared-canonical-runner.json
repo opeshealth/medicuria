@@ -1,0 +1,214 @@
+{
+  "scope": "Shared unsigned canonical routing and presentation regression; not installed signed workflow or clinical acceptance",
+  "status": "PASS",
+  "baseline": {
+    "sourceBlobSHA256": "ec5259a3e1862f738fd6618a5a15d382feb429182f78bdc13598af6f67258113",
+    "exitCode": 1,
+    "driver": "Playwright1.56.1 with systemChrome158.0.8127.88",
+    "selectorTimeoutMs": 1200,
+    "processTimeoutSeconds": 70,
+    "failure": {
+      "assertion": "old[data-route-directory=261]count",
+      "expected": 1,
+      "actual": 0,
+      "line": 73
+    },
+    "historicalAssumptionsRemoved": {
+      "lockedPlaceholders": 240,
+      "integratedSlices": 21
+    },
+    "outputSHA256": "f2026d3a97ef0a474eb7278683189d9c4ae37cacc5b504c8ba33717315c20135"
+  },
+  "firstCorrectedAttempt": {
+    "base": "isolated unsignedlocalhost server",
+    "compiledBuildOriginallyReported": "KhqnC25OnXV1Brwu2q1Vq",
+    "buildStabilityVerified": false,
+    "reason": "Worktree.next rebuild began during this test window; no immutable-build attestation",
+    "exitCode": 1,
+    "httpRoutes": 261,
+    "browserRoutes": 261,
+    "actualFallbackRoutes": 23,
+    "layoutViewportCases": 21,
+    "homeViewportCases": 3,
+    "routingPresentationErrors": 0,
+    "blockedWriteAttempts": 1,
+    "finalAssertion": "initial overstrict zero-blocked-request assertion",
+    "requestPathNotCapturedInFirstAttempt": true,
+    "sourceExplainsExpectedSecurityAttempt": "G-S07 SessionLock automaticallyPOSTs/api/auth/logout; final runner records exactsource/path and keeps it blocked"
+  },
+  "repair": {
+    "canonicalParity": "canonical-screen register, screen-route register and current app-shell catalog IDs",
+    "deepLinks": "261 HTTP and browser routes; same-origin catalog or canonical-router-declared redirect only; unknown404; reject500/rawJSON/missing/empty/technical pages",
+    "responsive": "320/768/1440 for derived layout and actually observed fallback representatives plus signed-out workspace home",
+    "fallbackSafety": "Actualfallback markers only: disabledactions, noglow, tabs and unsigned auth refusal remain checked",
+    "readOnly": "Block all nonread requests; only exact observedG-S07/api/auth/logout classified expectedblockedsecurityattempt, never revocationproof"
+  },
+  "clinicalAccepted": 0,
+  "applicationEdits": false,
+  "updatedAt": "2026-11-29T02:58:29.171320+00:00",
+  "privateSetupCorrection": {
+    "initialAttempt": "Incorrect external Next15 dependency link failed readiness before canonical run",
+    "resolved": "Repository Next16.4.5 and webReact19.3.1 dependency links; no installs or app changes"
+  },
+  "definitive": {
+    "applicationSourceCommit": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+    "compiledBuildID": "3XiJknke2hORFDrkFnNys",
+    "buildMode": "Private TEMPcopy of finalpublished.next; cache/secret/sessionfiles excluded; repo dependencylinks with web-localoverrides",
+    "beforeManifestHashes": {
+      "BUILD_ID": "679ca3ab24700d64c1f104fa8119407588492d09a03ed2401cfb4a5a14497488",
+      "build-manifest.json": "406808fb1ead9bb9458d68ee528f7ce061d9512d54642234de05d52d54976a4d",
+      "routes-manifest.json": "e3610af27b42378a46998770803af64508c9bf2b23b23ad7ca50c322552cdee7",
+      "app-path-routes-manifest.json": "b5eb71632ce50a29240c3b8f1cd75482134bac55ede2435d39b55af1a56f0bc0"
+    },
+    "afterManifestHashes": {
+      "BUILD_ID": "679ca3ab24700d64c1f104fa8119407588492d09a03ed2401cfb4a5a14497488",
+      "build-manifest.json": "406808fb1ead9bb9458d68ee528f7ce061d9512d54642234de05d52d54976a4d",
+      "routes-manifest.json": "e3610af27b42378a46998770803af64508c9bf2b23b23ad7ca50c322552cdee7",
+      "app-path-routes-manifest.json": "b5eb71632ce50a29240c3b8f1cd75482134bac55ede2435d39b55af1a56f0bc0"
+    },
+    "compiledIdentityUnchanged": true,
+    "runnerSHA256Before": "3e18fbf152e557d0fef7a7c579f43d628fe785e09bf11c34b3fadd4ff749bf9d",
+    "runnerSHA256After": "3e18fbf152e557d0fef7a7c579f43d628fe785e09bf11c34b3fadd4ff749bf9d",
+    "command": "node --loader [pinneddriver] tests/canonical_261_route_browser.mjs",
+    "environment": {
+      "node": "26.13.0",
+      "next": "16.4.5",
+      "react": "19.3.1",
+      "playwright": "1.56.1",
+      "chrome": "158.0.8127.88",
+      "identity": "freshunsignedcontext; service/identity envstripped"
+    },
+    "exitCode": 0,
+    "elapsedSeconds": 193.344,
+    "outputSHA256": "aba44d085ad4b57d2ab8d366228bc41d9ed949bebcffc5249410fd34310083c6",
+    "figures": {
+      "canonicalRoutes": 261,
+      "visited": 261,
+      "renderedRoutes": 261,
+      "actualFallbackRoutes": 23,
+      "layouts": 7,
+      "viewportCases": 42,
+      "expectedViewportCases": 42,
+      "responsiveRepresentatives": 14,
+      "homeViewportCases": 3,
+      "unknownRouteActualStatus": 404,
+      "samples": 14,
+      "expectedSamples": 14,
+      "clinicalAccepted": 0
+    },
+    "blockedRequests": [
+      {
+        "method": "POST",
+        "path": "/api/auth/logout",
+        "sourceScreen": "G-S07"
+      }
+    ],
+    "unexpectedMutations": [],
+    "errors": [],
+    "fallbackAuthResponsiveCases": 7,
+    "representativeScreenshots": [
+      {
+        "id": "G-S01",
+        "width": 320,
+        "file": "G-S01-320.png",
+        "sha256": "da0d5177e97a4e8335969cd7e7ef794bdba195bb36742a1f5fd8370dc83d21e6"
+      },
+      {
+        "id": "G-S04",
+        "width": 320,
+        "file": "G-S04-320.png",
+        "sha256": "8b4bca663dea1aa9ad88c59a1fcb6be4864ed9f90ca24c0a4eddaead08819a13"
+      },
+      {
+        "id": "G-S05",
+        "width": 320,
+        "file": "G-S05-320.png",
+        "sha256": "300b34e76f371168e409d140f052cab0f4064b37ad406c2fde613b7b6760457a"
+      },
+      {
+        "id": "G-S08",
+        "width": 320,
+        "file": "G-S08-320.png",
+        "sha256": "738393f30b26fe526405990a96ac61d4b158907116feb6b863373b75672eb57f"
+      },
+      {
+        "id": "G-S09",
+        "width": 320,
+        "file": "G-S09-320.png",
+        "sha256": "acad64ff42360ed9ad4418d461131a447446f67e97f5f61a6dfa32784b581ea9"
+      },
+      {
+        "id": "M02-S01",
+        "width": 320,
+        "file": "M02-S01-320.png",
+        "sha256": "fe8dc3ddbdcf7e083dc8e7ec26f3b33a3ea706fe6b8dd30411a09ccea3a87303"
+      },
+      {
+        "id": "M06-S04",
+        "width": 320,
+        "file": "M06-S04-320.png",
+        "sha256": "8415d9104a51bd381d672162fcfa0b15f966cf76bcac9573d6b253c0faac1712"
+      },
+      {
+        "id": "G-S01",
+        "width": 1440,
+        "file": "G-S01-1440.png",
+        "sha256": "bc2e1b0d652e080a0dffce90adb4183d20dd5aa826f25a394f289737b2f34c47"
+      },
+      {
+        "id": "G-S04",
+        "width": 1440,
+        "file": "G-S04-1440.png",
+        "sha256": "b6e1f96bf495395349fe9514495e240b8964fad59d00f0a81254b9651aa0d1e1"
+      },
+      {
+        "id": "G-S05",
+        "width": 1440,
+        "file": "G-S05-1440.png",
+        "sha256": "564e1941459dab9c3b68e3e71f7f64c7fd3c1cde14fb6029681460bc64ca3e23"
+      },
+      {
+        "id": "G-S08",
+        "width": 1440,
+        "file": "G-S08-1440.png",
+        "sha256": "4c829f5e93827efaaf44c637d30b88bd0cf154d347074e62a9060a49cb48f341"
+      },
+      {
+        "id": "G-S09",
+        "width": 1440,
+        "file": "G-S09-1440.png",
+        "sha256": "e71330273b9304464d10549870fddfbc028ca8446a79bc98dbb5f61677398a8a"
+      },
+      {
+        "id": "M02-S01",
+        "width": 1440,
+        "file": "M02-S01-1440.png",
+        "sha256": "f8b2746c4a13cca5adfbdea9bfe4890f140a2f7c1655271ed9d9ada10d40ca75"
+      },
+      {
+        "id": "M06-S04",
+        "width": 1440,
+        "file": "M06-S04-1440.png",
+        "sha256": "cc691ec3eb35ff175642f0aa982025e7fddcaf414a82d7922baf2c3e9dcd4da2"
+      }
+    ]
+  },
+  "finalChecks": {
+    "canonicalRegistryContracts": {
+      "command": "node --test tests/canonical_261_route_registry.test.mjs",
+      "tests": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "syntaxCheckPassed": true,
+    "diffCheckPassed": true,
+    "ownPrivateServerStopped": true,
+    "screenshotsCommitted": false,
+    "screenshotIntegrityVerified": true,
+    "sourceEdits": [
+      "tests/canonical_261_route_browser.mjs"
+    ],
+    "applicationEdits": false
+  }
+}

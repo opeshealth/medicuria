@@ -237,6 +237,12 @@
       "command": "node tests/scoped_note_bed_pickers.browser.mjs",
       "controlledChromeGroups": 16,
       "evidence": "evidence/ui-2026-11-29/final-regression-rollup.json"
+    },
+    "bedServiceState": {
+      "source": "7d76f63533987d36410df93943b74d609d634941",
+      "before": "A controlled Chrome test on 2e47ec5f showed an unknown service status offered as a free bed.",
+      "verified": "The updated picker checks the two service states from the existing schema and requires a null assignment for availability. The full focused 20-group Chrome suite passed. This test made zero clinical writes.",
+      "command": "node tests/scoped_note_bed_pickers.browser.mjs"
     }
   }
 }

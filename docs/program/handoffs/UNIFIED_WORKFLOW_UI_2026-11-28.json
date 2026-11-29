@@ -694,7 +694,7 @@
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
-    "uiSource": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+    "uiSource": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
     "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
     "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
@@ -704,12 +704,15 @@
     "installedBuildQualification": "The recorded 261-page sweep and its build precede later fixes to encounter locking, patient language, observation retries and imaging drafts. Follow-up checks identify their own build.",
     "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
     "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
-    "sourceSuite": "223 integrated tests passed with zero skips. All 23 standalone Chromium programs passed. The source files matched 2e47ec5f before and after. See final-regression-rollup.json.",
-    "mostRecentPublishedBuild": "KhqnC25OnXV1Brwu2q1Vq",
+    "sourceSuite": "223 integrated tests passed with zero failures and zero skips. All 23 standalone Chromium programs passed in the same run. All 1,420 tracked inputs matched at start and finish on 7dc982fd with published build 3XiJknke2hORFDrkFnNys. See final-publication-regressions.json.",
+    "mostRecentPublishedBuild": "3XiJknke2hORFDrkFnNys",
     "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster.",
     "englishFrozenSweep": "261 English pages and 522 width measurements on bcae1968. See english-desktop-screen-audit.json.",
     "menuJourneys": "Four primary roles, two languages and two widths. All 296 checks across 16 normal navigation journeys passed. Eight further language continuity cases passed 104 checks.",
     "accessibility": "28 axe scans across 20 page variants, with zero confirmed violation instances. Three initial contrast questions were checked against the rendered text at 7.56:1.",
-    "currentClinicalBlocker": "The existing clinical image rejects patient-filtered encounter lookup. A fresh disposable workflow reached a saved and audited synthetic consent directive and one planned encounter. Doctor note save and reload remain open."
+    "currentClinicalBlocker": "The existing clinical image rejects patient-filtered encounter lookup. A fresh disposable workflow reached a saved and audited synthetic consent directive and one planned encounter. Doctor note save and reload remain open.",
+    "bilingualBuildSweep": "Two full 261-page sweeps on the same 2e47ec5f build collected 1,044 width measurements. See final-bilingual-screen-audit.json for the five French first-load observations and their bounded follow-ups.",
+    "observationLanguageRepair": "The later published build tWviAy613bzEZ9VYMm8bG synchronized the observation reader, verification, policy and correction panels. Eight normal doctor/nurse desktop cases exercised 20 controls and kept all eight selected patients. See observation-locale-desktop.json.",
+    "finalTriageSelector": "The native control is width-constrained in both read and command panes. The canonical desktop and shared clinical regressions retain their separate authentication and test environments."
   }
 }
