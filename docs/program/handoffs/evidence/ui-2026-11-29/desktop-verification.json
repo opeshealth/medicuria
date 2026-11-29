@@ -244,7 +244,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+  "latestUISource": "7eeb95652946cb9b017bea5c709d5def6da9abea",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -636,5 +636,81 @@
     },
     "independentReviewer": null,
     "hospitalReleaseAuthorized": false
+  },
+  "currentPublishedApplication": {
+    "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+    "localVerificationHead": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+    "build": "MRO-wKpn6i0v4WTa-xBaY",
+    "desktop": "https://web-synthetic.test:13443/login",
+    "firstResponseAndHydratedLanguage": {
+      "pageVisits": 24,
+      "canonicalHTMLResponses": 522,
+      "languages": [
+        "en",
+        "fr"
+      ],
+      "patientEntryCases": 2,
+      "headingFailures": 0,
+      "routeFailures": 0,
+      "javascriptErrors": 0,
+      "recordWrites": 0,
+      "evidence": "workspace-first-language.json"
+    },
+    "nurseAttendance": {
+      "normalAccountsObserved": 3,
+      "medicationRoundNurseWardTasksHTTP": 403,
+      "plannerWardTasksHTTP": 200,
+      "checkerWardTasksHTTP": 200,
+      "hrRosterAndAttendanceHTTP": 403,
+      "hospitalOnlySelfCheckIn": "Unverified; HR staff-selected capture requires a separate grant. The recognized nursing accounts have no verified self-attendance or hospital presence contract.",
+      "evidence": "nurse-shift-attendance-observations.json"
+    },
+    "positiveFormSaves": [
+      {
+        "module": "M21",
+        "type": "Synthetic procurement draft",
+        "evidence": "procurement-save-and-reload.json"
+      },
+      {
+        "module": "M22",
+        "type": "Quarantined synthetic stationery stock item",
+        "status": 201,
+        "version": 1,
+        "creates": 1,
+        "workflowChecks": 5,
+        "databaseGroups": 4,
+        "hospitalCellAndFacilityNegativeGroups": 2,
+        "fullReload": true,
+        "idempotencyReplayTested": false,
+        "evidence": "additional-form-persistence.json"
+      }
+    ],
+    "hostedApplicationCheck": {
+      "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224304564",
+      "job": 141225782083,
+      "executedSteps": 0,
+      "reason": "GitHub Actions budget"
+    },
+    "hostedVerificationCheck": {
+      "source": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224684923",
+      "job": 141226968956,
+      "executedSteps": 0,
+      "reason": "GitHub Actions budget"
+    },
+    "productionAuthorized": false,
+    "localRegression": {
+      "testRevision": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+      "applicationRevision": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "commands": 30,
+      "failedCommands": 0,
+      "duplicateAdjustedNodePasses": 260,
+      "standaloneBrowserPrograms": 25,
+      "sourceFilesCompared": 3166,
+      "typescriptExitCode": 0,
+      "evidence": "sealed-ui-regressions.json",
+      "priorEvidencedFailures": "frozen-ui-regressions.json"
+    }
   }
 }

@@ -694,7 +694,7 @@
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
-    "uiSource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+    "uiSource": "7eeb95652946cb9b017bea5c709d5def6da9abea",
     "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
     "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
@@ -705,7 +705,7 @@
     "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
     "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
     "sourceSuite": "223 integrated tests passed with zero failures and zero skips. All 23 standalone Chromium programs passed in the same run. All 1,420 tracked inputs matched at start and finish on 7dc982fd with published build 3XiJknke2hORFDrkFnNys. See final-publication-regressions.json.",
-    "mostRecentPublishedBuild": "-MZN8abCWHHhINyF94d8t",
+    "mostRecentPublishedBuild": "MRO-wKpn6i0v4WTa-xBaY",
     "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster.",
     "englishFrozenSweep": "261 English pages and 522 width measurements on bcae1968. See english-desktop-screen-audit.json.",
     "menuJourneys": "Four primary roles, two languages and two widths. All 296 checks across 16 normal navigation journeys passed. Eight further language continuity cases passed 104 checks.",
@@ -715,10 +715,12 @@
     "observationLanguageRepair": "The later published build tWviAy613bzEZ9VYMm8bG synchronized the observation reader, verification, policy and correction panels. Eight normal doctor/nurse desktop cases exercised 20 controls and kept all eight selected patients. See observation-locale-desktop.json.",
     "finalTriageSelector": "The native control is width-constrained in both read and command panes. The canonical desktop and shared clinical regressions retain their separate authentication and test environments.",
     "currentVerification": {
-      "publishedRevision": "8897fed43c1110bccedd638e5f71bb1220711bbe",
-      "build": "-MZN8abCWHHhINyF94d8t",
-      "evidence": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json#postPublicationWorkspaceUX",
-      "testBoundary": "The initial-language inventory covers the server documents for all 261 routes. Named role interactions, authorized form saves and controlled browser tests have separate counts and environment descriptions."
+      "publishedRevision": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "build": "MRO-wKpn6i0v4WTa-xBaY",
+      "testRevision": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+      "evidence": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
+      "reportSection": "currentPublishedApplication",
+      "scope": "Full bilingual document inventory, 24 initial and loaded page visits, focused role navigation, and separate isolated M21 and M22 form saves. Each aggregate uses its recorded build and environment."
     }
   }
 }

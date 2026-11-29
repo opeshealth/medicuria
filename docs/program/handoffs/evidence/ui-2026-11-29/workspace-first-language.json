@@ -1340,5 +1340,87 @@
     "prerenderedProtectedRoutes": 0,
     "unknownWorkstationHTTP": 404,
     "loginHTTP": 200
+  },
+  "patientPortalFollowup": {
+    "priorUISource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+    "priorBuild": "-MZN8abCWHHhINyF94d8t",
+    "priorPatientEntry": {
+      "query": "lang=fr&lang=en",
+      "expected": "en",
+      "http": 200,
+      "server": "en",
+      "loaded": "fr",
+      "main": "fr",
+      "heading": "Connexion requise"
+    },
+    "uiSource": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+    "testSource": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+    "build": "MRO-wKpn6i0v4WTa-xBaY",
+    "browser": "158.0.8127.88",
+    "rawSHA256": "67a8eb977b9b9356c121f80be40a98169865fbde59411842b8852d5660c749c1",
+    "coldVisitsAndHeadingsMatchingPreviousRun": 24,
+    "canonicalResponseTuplesMatchingPreviousRun": 522,
+    "preferences": {
+      "explicit": [
+        {
+          "path": "/login?lang=fr",
+          "expected": "fr",
+          "document": "fr",
+          "content": "fr",
+          "status": 200
+        },
+        {
+          "path": "/portal?lang=fr",
+          "expected": "fr",
+          "document": "fr",
+          "content": "fr",
+          "status": 200
+        },
+        {
+          "path": "/login?lang=unknown",
+          "expected": "en",
+          "document": "en",
+          "content": "en",
+          "status": 200
+        },
+        {
+          "path": "/login?lang=fr&lang=en",
+          "expected": "en",
+          "document": "en",
+          "content": "en",
+          "status": 200
+        }
+      ],
+      "unchangedAfterPrefetch": true,
+      "migrated": true,
+      "patientEntries": [
+        {
+          "query": "lang=fr&lang=en",
+          "expected": "en",
+          "status": 200,
+          "server": "en",
+          "loaded": "en",
+          "content": "en"
+        },
+        {
+          "query": "lang=fr",
+          "expected": "fr",
+          "status": 200,
+          "server": "fr",
+          "loaded": "fr",
+          "content": "fr"
+        }
+      ]
+    },
+    "headingFailures": 0,
+    "canonicalFailures": 0,
+    "clientErrors": 0,
+    "writeRequests": 0,
+    "nativeProcessExit": 0,
+    "earlierExecution": {
+      "testRevision": "37b17d3640b78d1ff77a5cd5ee5344f631e8c2cb",
+      "exit": 1,
+      "condition": "The returning-profile setup wrote an old preference on a live login page, then navigation to the shared workstation aborted. The replacement starts with a real browser profile containing only the old display choice and visits the workstation directly."
+    }
   }
 }

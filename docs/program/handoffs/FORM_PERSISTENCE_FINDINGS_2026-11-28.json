@@ -249,6 +249,14 @@
       "publishedBuild": "-MZN8abCWHHhINyF94d8t",
       "evidence": "evidence/ui-2026-11-29/clinician-entry-workflows.json",
       "result": "The normal encounter-to-workspace action requires a loaded verified patient and encounter. Its receiving workspace checks both again. Twenty-one controlled browser groups passed. The installed doctor's filtered encounter lookup returned HTTP 400 before a note could be saved."
+    },
+    "stockFormSave": {
+      "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "build": "MRO-wKpn6i0v4WTa-xBaY",
+      "screen": "M22-S01",
+      "status": "One synthetic quarantined stationery item saved over the normal UI and survived navigation and full reload. Restricted PostgreSQL reads returned one item and one audit, outbox and completed command receipt. Each count was zero under the other hospital cell and the other facility.",
+      "idempotencyReplayTested": false,
+      "evidence": "evidence/ui-2026-11-29/additional-form-persistence.json"
     }
   }
 }
