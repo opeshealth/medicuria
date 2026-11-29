@@ -6,7 +6,8 @@ import catalog from "../../lib/app-shell/catalog.json";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {Activity,Ambulance,Archive,ArrowRightLeft,BadgeCheck,BarChart3,BedDouble,Bell,BookOpen,Boxes,BriefcaseBusiness,Building2,CalendarDays,ChartNoAxesCombined,ChevronDown,ClipboardCheck,ClipboardList,Database,Droplet,FileText,Files,FlaskConical,HeartPulse,History,Home,KeyRound,LayoutGrid,Monitor,Network,Package,Pill,Plug,Receipt,RefreshCw,ScanLine,Scissors,Settings,ShieldAlert,ShieldCheck,ShoppingCart,Stethoscope,Truck,UserRound,Users,Utensils,Wallet,Wrench} from "lucide-react";
+import {BarChart3,ChevronDown,FlaskConical,Home,LayoutGrid,Settings,Stethoscope,Truck,Users,Wallet} from "lucide-react";
+import {MODULE_ICONS} from "./module-icons.mjs";
 import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import styles from "./app-shell.module.css";
 
@@ -19,8 +20,6 @@ const T={
 // These workstations already render a complete task navigator. Preserve it once in the workspace.
 const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M34","M35","M36","M37","M38","M39","M40"]);
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
-// Exact navigation icons from UI/UX Master v1.1 module registers.
-const MODULE_ICONS:Record<string,typeof Home>={M01:Users,M02:CalendarDays,M03:Activity,M04:BedDouble,M05:FileText,M06:HeartPulse,M07:ShieldAlert,M08:Pill,M09:ClipboardCheck,M10:ClipboardList,M11:FlaskConical,M12:ScanLine,M13:Package,M14:Scissors,M15:Droplet,M16:ArrowRightLeft,M17:Stethoscope,M18:UserRound,M19:Receipt,M20:BadgeCheck,M21:ShoppingCart,M22:Boxes,M23:Wrench,M24:BriefcaseBusiness,M25:Ambulance,M26:Utensils,M27:Archive,M28:ChartNoAxesCombined,M29:Building2,M30:BookOpen,M31:Files,M32:ShieldCheck,M33:KeyRound,M34:History,M35:Plug,M36:Monitor,M37:Bell,M38:RefreshCw,M39:Network,M40:Database};
 
 // One transient, non-sensitive path survives workforce/platform layout remounts.
 // Only registered task paths and the two workspace homes can receive post-route focus.
@@ -67,6 +66,26 @@ const router=useRouter();
  },[]);
  const menuButton=useRef<HTMLButtonElement>(null);
  const firstLink=useRef<HTMLAnchorElement>(null);
+ useEffect(()=>{
+  const mobile=window.matchMedia("(max-width:1199px)");
+  let focused=document.activeElement;
+  const track=(event:FocusEvent)=>{if(event.target instanceof Element)focused=event.target;};
+  const update=()=>{
+   const active=document.activeElement;
+   // Browsers can blur a newly hidden control before delivering the media-query event.
+   const previous=active===document.body?focused:active;
+   if(!mobile.matches){
+    setOpen(false);
+    if(previous===menuButton.current)firstLink.current?.focus();
+    return;
+   }
+   if(previous?.closest("#app-sidebar"))menuButton.current?.focus();
+  };
+  document.addEventListener("focusin",track);
+  update();
+  mobile.addEventListener("change",update);
+  return()=>{document.removeEventListener("focusin",track);mobile.removeEventListener("change",update);};
+ },[]);
  const t=T[lang];
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{setOpen(false);},[pathname]);

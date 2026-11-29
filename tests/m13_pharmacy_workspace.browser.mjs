@@ -30,7 +30,7 @@ try{
   if(denial){await answer(route,denial,{error:denial===401?"authentication_required":"permission_denied"});return;}
   if(request.method()==="POST"){commands.push({route:rel,body:request.postDataJSON()});if(postHold)await postHold.promise;await answer(route,200,{dispenseId:D,status:"RESERVED"});return;}
   if(rel==="queue"){await answer(route,200,[{orderRef:O,patientLabel:"SYNTHETIC PATIENT",productCode:"SYNTHETIC_PRODUCT",quantity:"2",unit:"UNIT",priority:"ROUTINE",latestDispenseStatus:"RESERVED"}]);return;}
-  if(rel===`orders/${O}/dispenses`){await answer(route,200,[{dispenseId:D,productCode:"SYNTHETIC_PRODUCT",batchId:D2,quantity:"2",unit:"UNIT",status:"AUTHORIZED"}]);return;}
+  if(rel===`orders/${O}/dispenses`){await answer(route,200,[{orderRef:O,dispenseId:D,productCode:"SYNTHETIC_PRODUCT",batchId:D2,quantity:"2",unit:"UNIT",status:"AUTHORIZED"}]);return;}
   if(rel===`dispenses/${D}`||rel===`dispenses/${D2}`){const id=rel.split("/")[1],snapshot={dispenseId:id,status,orderVersion:1,tickets:[],decision:[{outcome:"AUTHORIZED"}],stopRequested:false};if(id===D&&oldRead&&readHold)await readHold.promise;await answer(route,200,snapshot);return;}
   if(rel==="stock"||rel==="movements"||rel==="exceptions"){await answer(route,200,[]);return;}
   await answer(route,404,{error:"fixture_missing"});

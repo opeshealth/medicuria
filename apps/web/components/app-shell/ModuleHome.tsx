@@ -2,6 +2,8 @@
 import Link from "next/link";
 import type {MouseEvent as ReactMouseEvent} from "react";
 import {ArrowRight,ClipboardList,CalendarDays,Stethoscope,Users,Wallet,Activity,ShieldCheck,Inbox,Settings2,FileText,Truck,FlaskConical,Pill,ArrowRightLeft} from "lucide-react";
+import type {LucideIcon} from "lucide-react";
+import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
@@ -15,11 +17,13 @@ function startingTaskIntent(event:ReactMouseEvent<HTMLAnchorElement>,href:string
 }
 
 type Lang="en"|"fr";
+type TaskGroup="care"|"coordination"|"operations"|"platform";
+type StartingTask={id:string;group:TaskGroup;en:string;fr:string;icon:LucideIcon;detailEn?:string;detailFr?:string;confirmedOnly?:boolean};
 const T={
  en:{title:"Your workspace",intro:"Choose a starting task. Your account determines what you can do.",greeting:"Welcome",start:"Start a task",moreStarts:"More starting tasks",continue:"Choose where to begin",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",guidance:"Work with the right context",guidanceBody:"Open a task, select the patient or record, and confirm the context before making a change.",support:"Need a hand?",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
  fr:{title:"Votre espace de travail",intro:"Choisissez une tâche pour commencer. Votre compte détermine les actions autorisées.",greeting:"Bienvenue",start:"Commencer une tâche",moreStarts:"Autres tâches de départ",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Besoin d’aide ?",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
 } as const;
-const TASKS=[
+const TASKS:readonly StartingTask[]=[
  {id:"M05-S01",group:"care",icon:Stethoscope,en:"Open clinical care",fr:"Ouvrir l’espace de soins cliniques",detailEn:"Continue clinical notes and diagnoses for an encounter.",detailFr:"Poursuivez les notes cliniques et les diagnostics d’une consultation."},
  {id:"M04-S01",group:"care",icon:Stethoscope,en:"Open the patient worklist",fr:"Ouvrir la liste des patients",detailEn:"Find an encounter and continue care.",detailFr:"Retrouvez une consultation et poursuivez les soins."},
  {id:"M03-S01",group:"care",icon:Activity,en:"Review the triage queue",fr:"Consulter la file de triage",detailEn:"Open the emergency care workspace.",detailFr:"Ouvrez l’espace de soins d’urgence."},
@@ -40,15 +44,40 @@ const TASKS=[
  {id:"M40-S01",group:"platform",icon:Activity,en:"Review service reliability",fr:"Consulter la fiabilité des services",detailEn:"Open monitoring and recovery tools.",detailFr:"Ouvrez les outils de supervision et de reprise."},
  {id:"M34-S01",group:"platform",icon:ShieldCheck,en:"Review the audit trail",fr:"Consulter la piste d’audit",detailEn:"Open authorised audit investigations.",detailFr:"Ouvrez les recherches d’audit autorisées."},
  {id:"M35-S01",group:"platform",icon:Settings2,en:"Review integrations",fr:"Consulter les intégrations",detailEn:"Open connected-system operations.",detailFr:"Ouvrez les opérations des systèmes connectés."}
-] as const;
+];
+
+const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens));
+const screenById=new Map(screens.map(screen=>[screen.id,screen]));
+const curatedModules=new Set(TASKS.map(task=>task.id.split("-")[0]));
+const groupStarts:Record<string,TaskGroup>={"patient-access":"care",clinical:"care",diagnostics:"care",support:"operations",revenue:"operations",workforce:"operations",platform:"platform"};
+const registeredStarts:StartingTask[]=catalog.groups.flatMap(area=>area.modules.flatMap(module=>{
+ const first=module.screens[0];
+ if(curatedModules.has(module.id)||!first?.route.startsWith("/workforce/"))return [];
+ return [{id:first.id,group:module.id==="M36"?"operations":groupStarts[area.id],icon:MODULE_ICONS[module.id],
+  en:first.en,fr:first.fr,confirmedOnly:true}];
+}));
+const startingTasks=[...TASKS,...registeredStarts];
+
+function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
+ const target=screenById.get(task.id);
+ if(!target)return null;
+ const Icon=task.icon,detail=lang==="fr"?task.detailFr:task.detailEn;
+ return <li><Link href={target.route} className={styles.task} onClick={event=>startingTaskIntent(event,target.route)}>
+  <Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong>{detail&&<span className={styles.description}>{detail}</span>}</span>
+  <ArrowRight className={styles.arrow} aria-hidden="true"/>
+ </Link></li>;
+}
 
 /** Curated task starts, never a module directory or a source of invented workload data.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request. */
 export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:ShellState}){
  const [lang]=useShellLanguage();const t=T[lang];
- const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens));
  const allowed=state.identityReady&&state.signedIn;
- const candidates=allowed?TASKS.filter(task=>(scope==="platform"?task.group==="platform":task.group!=="platform")&&isNavigableStatus(state.statuses[task.id.split("-")[0]])&&screens.some(screen=>screen.id===task.id)):[];
+ const candidates=allowed?startingTasks.filter(task=>{
+  const status=state.statuses[task.id.split("-")[0]];
+  return (scope==="platform")===(task.group==="platform")&&screenById.has(task.id)&&
+   (task.confirmedOnly?status==="available":isNavigableStatus(status));
+ }):[];
  // Prefer confirmed starts; unconfirmed destinations remain in the workspace chooser.
  const hasConfirmed=screens.some(screen=>state.statuses[screen.id.split("-")[0]]==="available");
  const showPlatform=scope==="workforce"&&allowed&&catalog.groups.filter(group=>group.id==="platform").some(group=>group.modules.some(module=>!["M28","M31"].includes(module.id)&&state.statuses[module.id]==="available"));
@@ -67,26 +96,20 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
-   :<><WorkspaceOverview context={state} lang={lang} registry={overviewVisible("M01")} analytics={overviewVisible("M28")}/><div className={styles.layout}>
+   :<><div className={styles.layout}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
      {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):groups.map(group=>{
       const entries=tasks.filter(task=>task.group===group);if(!entries.length)return null;
-      return <section key={group} className={styles.taskGroup} aria-labelledby={"workspace-"+group}><h3 id={"workspace-"+group}>{t[group]}</h3><ul className={styles.taskList}>{entries.map(task=>{
-       const target=screens.find(screen=>screen.id===task.id)!;const Icon=task.icon;
-       return <li key={task.id}><Link href={target.route} className={styles.task} onClick={event=>startingTaskIntent(event,target.route)}><Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong><span className={styles.description}>{lang==="fr"?task.detailFr:task.detailEn}</span></span><ArrowRight className={styles.arrow} aria-hidden="true"/></Link></li>;
-      })}</ul></section>;
+      return <section key={group} className={styles.taskGroup} aria-labelledby={"workspace-"+group}><h3 id={"workspace-"+group}>{t[group]}</h3><ul className={styles.taskList}>{entries.map(task=><TaskLink key={task.id} task={task} lang={lang}/>)}</ul></section>;
      })}
      {moreTasks.length>0&&<details className={styles.moreStarts}>
       <summary>{t.moreStarts}</summary>
       {moreTasks.some(task=>state.statuses[task.id.split("-")[0]]==="check")&&<p className={styles.check}>{t.check}</p>}
-      <ul className={styles.taskList}>{moreTasks.map(task=>{
-       const target=screens.find(screen=>screen.id===task.id)!;const Icon=task.icon;
-       return <li key={task.id}><Link href={target.route} className={styles.task} onClick={event=>startingTaskIntent(event,target.route)}><Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong><span className={styles.description}>{lang==="fr"?task.detailFr:task.detailEn}</span></span><ArrowRight className={styles.arrow} aria-hidden="true"/></Link></li>;
-      })}</ul>
+      <ul className={styles.taskList}>{moreTasks.map(task=><TaskLink key={task.id} task={task} lang={lang}/>)}</ul>
      </details>}
     </section>
     <aside className={styles.aside} aria-label={t.support}><section className={styles.support}><h2>{t.support}</h2>{shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}{shared("G-S06")&&<Link href={shared("G-S06")!} onClick={event=>startingTaskIntent(event,shared("G-S06")!)}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}</section><section className={styles.privacy}><ShieldCheck aria-hidden="true" strokeWidth={1.6}/><h2>{t.privacy}</h2><p>{t.privacyBody}</p></section></aside>
-   </div></>}
+   </div>{scope==="workforce"&&<WorkspaceOverview context={state} lang={lang} registry={overviewVisible("M01")} analytics={overviewVisible("M28")}/>}</>}
  </main>;
 }

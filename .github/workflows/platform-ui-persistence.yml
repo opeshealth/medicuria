@@ -10,6 +10,8 @@ on:
       - 'apps/web/lib/m05/clinical-workspace-entry.ts'
       - 'tests/m04_clinical_entry*'
       - 'tests/shared_navigation_usability*'
+      - 'tests/shared_shell_tablet_accessibility.browser.mjs'
+      - 'tests/m13_queue_context.browser.mjs'
       - 'tests/workspace_initial_language*'
       - 'deploy/synthetic/e2e/auth-navigation.mjs'
       - 'deploy/synthetic/e2e/tls-edge.mjs'
@@ -141,6 +143,7 @@ jobs:
           node tests/portal_triage_locale.browser.mjs
           node tests/workspace_recommendations.browser.mjs
           node tests/shared_navigation_usability.browser.mjs
+          node tests/shared_shell_tablet_accessibility.browser.mjs
           node tests/m04_clinical_entry.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
           node tests/structured_staff_detail.browser.mjs
@@ -155,6 +158,7 @@ jobs:
           node tests/m11_lab_workspace_navigation.browser.mjs
           node tests/m12_report_context.browser.mjs
           node tests/m13_pharmacy_workspace.browser.mjs
+          node tests/m13_queue_context.browser.mjs
           node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3218 > "$RUNNER_TEMP/workspace-language-next.log" 2>&1 &
           workspace_pid=$!
           trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT

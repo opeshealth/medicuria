@@ -97,9 +97,26 @@ test("a new server context hides previous figures even when module flags and lab
  assert.ok(overviewSource.includes("[context,registry,analytics,refresh]"));assert.ok(overviewSource.includes("epoch.current===current&&!controller.signal.aborted"));assert.ok(overviewSource.includes("epoch.current++;controller.abort()"));assert.ok(source.includes("context={state}"));
 });
 
-test("an allowed uncurated role receives navigation guidance without a false no-access claim",()=>{
- const html=render({M17:"available"});assert.match(html,/No suggested starting tasks/);assert.match(html,/work areas in the main navigation/);assert.doesNotMatch(html,/No work tools|Your role has no access|account may need access/);
- assert.match(html,/Your account determines what you can do/);assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,0);
+test("each confirmed workforce or platform module has a registered, scoped starting task",()=>{
+ for(const area of catalog.groups)for(const module of area.modules){
+  const scope=area.id==="platform"&&!["M28","M31"].includes(module.id)?"platform":"workforce";
+  const markup=primaryMarkup(render({[module.id]:"available"},{},scope));
+  if(module.id==="M18"){assert.doesNotMatch(markup,/href="\/portal\//);continue;}
+  assert.ok(module.screens.some(screen=>markup.includes('href="'+screen.route.replaceAll("&","&amp;")+'"')),module.id+" has a task");
+  assert.doesNotMatch(markup,/No suggested starting tasks/);
+ }
+ const html=render({M17:"available"});
+ assert.match(html,/Specialty service worklist/);
+ assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,0);
+ for(const state of ["check","role","off","setup","unreachable","signin"])
+  assert.doesNotMatch(render({M17:state}),/Specialty service worklist/);
+ assert.doesNotMatch(render({M17:"available"},{signedIn:false}),/Specialty service worklist/);
+});
+test("workforce actions precede secondary data and the platform home never opens patient statistics",()=>{
+ const staff=render({M05:"check",M01:"check",M28:"check"});
+ assert.ok(staff.indexOf('id="workspace-tasks"')<staff.indexOf('id="workspace-overview"'));
+ const platform=render({M39:"available",M01:"available",M28:"available"},{},"platform");
+ assert.match(platform,/Manage hospital cells/);assert.doesNotMatch(platform,/id="workspace-overview"|Patient records/);
 });
 test("cashier start opens the canonical cashier screen rather than invoice review",()=>{
  const html=render({M19:"available"});const screens=catalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens),cashier=screens.find(s=>s.id==="M19-S04"),invoice=screens.find(s=>s.id==="M19-S03");

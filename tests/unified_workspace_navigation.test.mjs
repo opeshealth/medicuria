@@ -66,10 +66,11 @@ test("French labels, platform scoping, route intent and security controls surviv
 
 test("all forty module icons match the authoritative UIUX register and exist in the pinned Lucide package",()=>{
  const specification=readFileSync(path.join(root,"docs/authority/SYNQORIA_UIUX_Master_v1.1.md"),"utf8");
+ const {MODULE_ICONS}=appRequire(path.join(root,"apps/web/components/app-shell/module-icons.mjs"));
  const icons=appRequire("lucide-react");let count=0;
  for(const section of specification.split(/^### /m)){
   const id=section.match(/^(M\d{2})\b/)?.[1],icon=section.match(/Navigation icon: \*\*(\w+)\*\*/)?.[1];
-  if(!id||!icon)continue;count++;assert.ok(source.includes(id+":"+icon),id+" uses "+icon);assert.ok(icons[icon],icon+" is exported");
+  if(!id||!icon)continue;count++;assert.ok(icons[icon],icon+" is exported");assert.equal(MODULE_ICONS[id],icons[icon],id+" uses "+icon);
  }
  assert.equal(count,40);
 });

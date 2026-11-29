@@ -121,13 +121,29 @@ function Queue({t,get,busy}:Props){
  useEffect(()=>{void load();},[load]);
  return <><p className={styles.intro}>{t.queueIntro}</p><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button><Link href="/workforce/clinical/M13-S06">{t.stockLink}</Link><Link href="/workforce/clinical/M13-S07">{t.movementsLink}</Link></div><Table head={[t.patient,t.prescription,t.quantity,t.priority,t.reservation,""]} empty={t.empty} rows={rows.map(r=>[s(r.patientLabel),s(r.productCode),s(r.quantity)+" "+s(r.unit),s(r.priority),r.latestDispenseStatus?label(t,r.latestDispenseStatus):t.none,<Link key="o" href="/workforce/clinical/M13-S02" onClick={()=>stashOrder(r)}>{t.open}</Link>])}/></>;
 }
+const emptyOrderDraft=(order="")=>({order,product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
 function Workbench({t,get,post,busy,setNotice}:Props){
- const [f,setF]=useState({order:"",product:"",quantity:"",unit:"",location:"",substitution:"",subProduct:"",subReason:"",subId:"",dispense:"",checks:""});
- const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
+ const [f,setF]=useState(()=>emptyOrderDraft());
  const [rows,setRows]=useState<Row[]>([]);
- const load=useCallback(async()=>{if(!uuid.test(f.order))return;const r=await get<Row[]>("orders/"+f.order.toLowerCase()+"/dispenses");if(r)setRows(r);},[get,f.order]);
+ const orderRead=useRef(0),activeOrder=useRef("");
+ // Changing prescription removes the previous record's actionable review links.
+ const set=(k:keyof typeof f)=>(v:string)=>{
+  if(k==="order"){const normalized=v.toLowerCase();if(activeOrder.current===normalized){setF(x=>({...x,order:v}));return;}orderRead.current++;activeOrder.current=normalized;setRows([]);setF(emptyOrderDraft(v));}
+  else setF(x=>({...x,[k]:v}));
+ };
+ const load=useCallback(async()=>{
+  const requested=f.order.toLowerCase();
+  if(!uuid.test(requested)||activeOrder.current!==requested)return;
+  const ticket=++orderRead.current;setRows([]);
+  const r=await get<Row[]>("orders/"+requested+"/dispenses");
+  if(ticket!==orderRead.current||activeOrder.current!==requested||!r)return;
+  // dispensesOf returns orderRef: a mismatched list cannot offer review links.
+  if(!Array.isArray(r)||!r.every(row=>row&&s(row.orderRef).toLowerCase()===requested&&uuid.test(s(row.dispenseId)))){setNotice(t.invalid);return;}
+  setRows(r);
+ },[get,f.order,setNotice,t.invalid]);
+ useEffect(()=>()=>{orderRead.current++;},[]);
  const [handed,setHanded]=useState(false);
- useEffect(()=>{const h=takeOrder();if(h){setF(x=>({...x,...h}));setHanded(true);}},[]);
+ useEffect(()=>{const h=takeOrder();if(h){activeOrder.current=h.order.toLowerCase();setF(x=>({...x,...h}));setHanded(true);}},[]);
  useEffect(()=>{if(handed){setHanded(false);void load();}},[handed,load]);
  const reserve=()=>{
   if(!uuid.test(f.order)||!f.product.trim()||!qty.test(f.quantity)||!f.unit.trim()||!f.location.trim()||(f.substitution&&!uuid.test(f.substitution))){setNotice(t.invalid);return;}
@@ -156,9 +172,9 @@ function Workbench({t,get,post,busy,setNotice}:Props){
 }
 function useDispense(get:Props["get"]){
  const [id,setRawId]=useState(""),[d,setD]=useState<Row|null>(null);const epoch=useRef(0),active=useRef("");
- const setId=useCallback((value:string)=>{epoch.current++;active.current=value.toLowerCase();setD(null);setRawId(value);},[]);
+ const setId=useCallback((value:string)=>{const normalized=value.toLowerCase();if(active.current===normalized)return;epoch.current++;active.current=normalized;setD(null);setRawId(normalized);},[]);
  useEffect(()=>{const reference=takeDispense();if(reference)setId(reference);},[setId]);
- const load=useCallback(async()=>{if(!uuid.test(id))return;const ticket=++epoch.current,requested=id.toLowerCase();active.current=requested;setD(null);const r=await get<Row>("dispenses/"+requested);if(ticket===epoch.current&&active.current===requested&&r&&s(r.dispenseId).toLowerCase()===requested)setD(r);},[get,id]);
+ const load=useCallback(async()=>{const requested=id.toLowerCase();if(!uuid.test(requested)||active.current!==requested)return;const ticket=++epoch.current;setD(null);const r=await get<Row>("dispenses/"+requested);if(ticket===epoch.current&&active.current===requested&&r&&s(r.dispenseId).toLowerCase()===requested)setD(r);},[get,id]);
  useEffect(()=>{void load();return()=>{epoch.current++;};},[load]);
  return {id:id.toLowerCase(),setId,d,load};
 }
@@ -209,11 +225,13 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
  const load=useCallback(async()=>{const r=await get<Row[]>("exceptions");if(r){setRows(r);setSel(-1);}},[get]);
  useEffect(()=>{void load();},[load]);
  const id=sel>=0?s(rows[sel]?.exceptionId):"";
+ const changeDispense=(value:string)=>{if(disp.toLowerCase()!==value.toLowerCase()){setEvidence("");setOutcome("HANDED_OVER");setSel(-1);}setDisp(value);};
+ const pickException=(index:number)=>{if(index!==sel){setEvidence("");setOutcome("HANDED_OVER");}setSel(index);};
  return <>
-  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={setSel} empty={t.empty} rows={rows.map(r=>[s(r.kind).replaceAll("_"," "),s(r.status),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",s(r.proposedOutcome).replaceAll("_"," ")||"—"])}/>
+  <Table head={[t.kind,t.status,t.dispense,t.opened,t.escalated,t.outcome]} idKey={t.select} selected={sel} pick={pickException} empty={t.empty} rows={rows.map(r=>[s(r.kind).replaceAll("_"," "),s(r.status),s(r.dispenseId).slice(0,8),s(r.openedAt),s(r.escalatedAt)||"—",s(r.proposedOutcome).replaceAll("_"," ")||"—"])}/>
   <div className={styles.panel}><div className={styles.grid}>
    <label className={styles.field} htmlFor="pe-o">{t.outcome}<select id="pe-o" value={outcome} onChange={e=>setOutcome(e.target.value)}>{["HANDED_OVER","NOT_HANDED_OVER","NO_STOCK_EFFECT"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
-   <Field id="pe-e" label={t.evidence} value={evidence} onChange={setEvidence}/><Field id="pe-d" label={t.dispense} value={disp} onChange={setDisp}/></div>
+   <Field id="pe-e" label={t.evidence} value={evidence} onChange={setEvidence}/><Field id="pe-d" label={t.dispense} value={disp} onChange={changeDispense}/></div>
    <div className={styles.actions}>
     <button type="button" disabled={busy||sel<0} onClick={()=>{if(evidence.trim().length<3){setNotice(t.invalid);return;}void post("exceptions/"+id+"/proposal",{outcome,evidence:evidence.trim()}).then(ok=>{if(ok)void load();});}}>{t.propose}</button>
     <button type="button" disabled={busy||sel<0} onClick={()=>void post("exceptions/"+id+"/resolution",{}).then(ok=>{if(ok)void load();})}>{t.resolve}</button>
