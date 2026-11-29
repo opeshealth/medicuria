@@ -11,6 +11,8 @@ on:
       - 'apps/web/app/workforce/privacy/**'
       - 'apps/web/app/api/privacy/**'
       - 'tests/m32_privacy_frontend.test.mjs'
+      - 'tests/m32_privacy_governance_web.test.mjs'
+      - 'tests/m32_privacy_session_recovery.browser.mjs'
       - '.github/workflows/m32-privacy-web.yml'
 permissions:
   contents: read
@@ -26,7 +28,14 @@ jobs:
       - name: Install from the committed, tested workspace lockfile
         run: npm ci --no-audit --no-fund
       - name: Validate M32 privacy routes, proxy and screen contracts
-        run: node --test tests/m32_privacy_frontend.test.mjs
+        run: node --test tests/m32_privacy_frontend.test.mjs tests/m32_privacy_governance_web.test.mjs
+      - name: Install the controlled browser test driver
+        run: npm install --prefix "$RUNNER_TEMP/m32-browser" --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Exercise privacy session expiry and permission changes in English and French
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/m32-browser/node_modules/playwright-core
+        run: node tests/m32_privacy_session_recovery.browser.mjs
       - name: Build UX core and production-framework five M32 workstations
         run: |
           npm run build --workspace @synqoria/ux-core

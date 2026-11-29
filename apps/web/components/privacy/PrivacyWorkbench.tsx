@@ -2,9 +2,10 @@
 
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {call,code,uuid,type RecordRow} from "../../lib/privacy/client";
+import {code,uuid,type RecordRow} from "../../lib/privacy/client";
+import {PrivacySessionExpired,usePrivacyRequest} from "./session-access";
 import {gov} from "../../lib/privacy/strings";
 import {GovernanceTabs,GovernancePanel,RetentionPolicies,LegalHolds,ErasureRequests,
  DisclosureAccounting,useConfirm,type GovView} from "./GovernancePanels";
@@ -95,6 +96,20 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
    spellCheck={false} autoComplete="off"/></label>;
 }
 export function PrivacyWorkbench({screen}:{screen:Screen}){
+ const [expired,setExpired]=useState(false);
+ const [lang]=useShellLanguage();
+ const expire=useCallback(()=>setExpired(true),[]);
+ if(expired){
+  const label=screens.find(item=>item.id===screen)!;
+  return <section className={styles.workbench} lang={lang} aria-labelledby="privacy-expired-title">
+   <h1 id="privacy-expired-title" data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1>
+   <p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{dict[lang].signIn}</a></p>
+  </section>;
+ }
+ return <PrivacySessionExpired.Provider value={expire}><PrivacyContent screen={screen}/></PrivacySessionExpired.Provider>;
+}
+function PrivacyContent({screen}:{screen:Screen}){
+ const call=usePrivacyRequest();
  const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
@@ -108,8 +123,12 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
  const {ask,dialog}=useConfirm(lang);
  const collection=screen==="M32-S04"?"disclosures":screen==="M32-S05"?"cases":"directives";
  const change=(key:keyof Form)=>(value:string)=>setForm(f=>({...f,[key]:value}));
+ const latest=useRef(0);
  const refresh=useCallback(async()=>{
+  const request=++latest.current;
+  setStatus("loading");
   const result=await call<RecordRow[]>("GET",collection,{query:{limit:50}});
+  if(request!==latest.current)return;
   if(result.ok){
    setRows(result.data);setSelected(previous=>result.data.find(r=>r.id===previous?.id)||null);
    setStatus("ready");setMessage("");
@@ -118,15 +137,18 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
    setStatus(result.status===401?"signin":result.status===403?"forbidden":"error");
    setMessage(result.code);
   }
- },[collection]);
- useEffect(()=>{void refresh();},[refresh]);
+ },[call,collection]);
+ useEffect(()=>{void refresh();return ()=>{latest.current++;};},[refresh]);
  const setError=(error:string)=>setMessage(t.failure+error.replaceAll("_"," "));
  const run=async(route:string,body:object)=>{
   if(busy)return;
   setBusy(true);setMessage("");
   try{
    const result=await call<{id:string;status:string;version:number}>("POST",route,{body});
-   if(!result.ok){setError(result.code);return;}
+   if(!result.ok){
+    if(result.status===403)await refresh();
+    setError(result.code);return;
+   }
    await refresh();
    setMessage(t.success+" ["+result.data.status+"]");
   }finally{setBusy(false);}
@@ -213,7 +235,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
   <div className={styles.bar}><h2>{t.data}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {status==="loading"&&<p role="status">{t.loading}</p>}
-  {status==="signin"&&<p role="alert"><a href="/login?workspace=operations">{t.signIn}</a></p>}
+  {status==="signin"&&<p role="alert"><a href={"/login?workspace=operations&lang="+lang}>{t.signIn}</a></p>}
   {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {status==="error"&&<p role="alert">{t.notConfigured} ({message})</p>}
   {status==="ready"&&<>
