@@ -1,0 +1,48 @@
+---
+- name: Read local package metadata before invoking a package maintainer script
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/dpkg-deb
+      - --field
+      - '{{ sedm_package_directory }}/{{ sedm_package.file }}'
+      - Package
+      - Version
+  register: sedm_package_metadata
+  changed_when: false
+  check_mode: false
+- name: Reject a local package whose identity differs from the approved manifest
+  ansible.builtin.assert:
+    that:
+      - "('Package: ' + sedm_package.name) in sedm_package_metadata.stdout_lines"
+      - "('Version: ' + sedm_package.version) in sedm_package_metadata.stdout_lines"
+- name: Read the installed version of the approved package
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/dpkg-query
+      - --show
+      - '--showformat=${Status}|${Version}'
+      - '{{ sedm_package.name }}'
+  register: sedm_installed_package
+  changed_when: false
+  failed_when: sedm_installed_package.rc not in [0, 1]
+  check_mode: false
+- name: Install the exact local package without network fallback
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/dpkg
+      - --install
+      - '{{ sedm_package_directory }}/{{ sedm_package.file }}'
+  when: sedm_installed_package.rc != 0 or sedm_installed_package.stdout != ('install ok installed|' + sedm_package.version)
+  register: sedm_package_install
+  changed_when: sedm_package_install.rc == 0
+- name: Verify the requested package version after installation
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/dpkg-query
+      - --show
+      - '--showformat=${Status}|${Version}'
+      - '{{ sedm_package.name }}'
+  register: sedm_verified_package
+  changed_when: false
+  failed_when: sedm_verified_package.rc != 0 or sedm_verified_package.stdout != ('install ok installed|' + sedm_package.version)
+  when: not ansible_check_mode

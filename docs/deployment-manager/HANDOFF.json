@@ -1,0 +1,72 @@
+{
+  "apiVersion": "synqoria.sedm.handoff.v1",
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "branch": "work/codex-sedm-2026-11-28",
+  "codeCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
+  "canonicalModules": 40,
+  "canonicalClinicalScreens": 261,
+  "domainSourceModified": false,
+  "sharedIdentitySourceModified": false,
+  "migrationFilesModified": false,
+  "productionChartVersion": "0.2.0",
+  "productionAuthorized": false,
+  "agentWorkstreams": [
+    "inventory and source review",
+    "graphical UI and persistent drafts",
+    "provisioning and real infrastructure tests",
+    "security and signed approvals",
+    "platform UI and form audit",
+    "CI, packaging and Zstandard",
+    "read-only cluster observer",
+    "managed local KMS adapter",
+    "read-only database observer",
+    "platform UI cleanup preparation"
+  ],
+  "localGoSuite": {
+    "pass": 48,
+    "skip": 2,
+    "fail": 0
+  },
+  "localGoSkipped": [
+    "optional site database service",
+    "opt-in Docker TLS test in default suite; explicitly executed separately"
+  ],
+  "executedEvidence": [
+    "docs/deployment-manager/operations/evidence.json",
+    "docs/deployment-manager/security/local-kms/acceptance.json",
+    "docs/deployment-manager/releases/EVIDENCE.json",
+    "apps/deployment-manager/evidence/go-server/results.json"
+  ],
+  "sourceHashes": {
+    "tools/deployment-manager/internal/sedm/config.go": "9eafda2073b4902ad6514f3cf2ad5b21801c3daa7d926d59a02855fbd2527dad",
+    "tools/deployment-manager/internal/sedm/state.go": "1bdf98446072fffa587df2350d41ae1251667b12bd35db2e5f624624d436eae0",
+    "tools/deployment-manager/internal/sedm/release.go": "d5c5eda2325d271d32f41f851da5a83663df7a8849367a2103f88830af854574",
+    "tools/deployment-manager/internal/sedm/snapshot.go": "688806550842560656858753f3a029d1dbdaa8fd7a78a425b6c15ed4dfe02c9b",
+    "tools/deployment-manager/internal/sedm/server.go": "3a86e5bf36e0372725ee25d9178acc6f01ae89bc77b3fcdbda2be021759da094",
+    "tools/deployment-manager/internal/sedm/database.go": "7b8fe3404546338da0b826fe8ca46bfcd935fc7ba9ba8dd76a15a757b2f88532",
+    "tools/deployment-manager/internal/sedm/cluster.go": "6c579c32b44167e28a56b3e64716fbf6c85c492b7eb00dfc2a4616e831fe634c",
+    "tools/deployment-manager/internal/sedm/bundlecodec.go": "ffb6981baccc3d73c170cafbd7dd9364aef68b2b5f32437f22c7b00b8667769f",
+    "apps/deployment-manager/src/main.tsx": "5fbd5d07cb51db528a804bdc94c7449f230962183248dd64c44c1bfd8f7769e1",
+    "apps/deployment-manager/src/WizardFields.tsx": "72268c8f61ca4644c4261d39c05101822b70a55197bd7723fb100b8e2aed608f"
+  },
+  "remainingWorkRegister": "docs/deployment-manager/IMPLEMENTATION_STATUS.json",
+  "libraryCheckpoint": "not available in this session, no hash claimed",
+  "nextWorkstream": "platform UI/navigation and form preservation, after this source delivery",
+  "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/472",
+  "ci": {
+    "status": "not_started_external_budget_block",
+    "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46190014234",
+    "message": "The job was not started because an Actions budget is preventing further use.",
+    "jobStepsStarted": 0
+  },
+  "finalLinuxRegression": {
+    "codeCommit": "a1deffcbdc6f8d269e3acbdd047503391717ff94",
+    "command": "docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=512m -e SEDM_TEST_ROOT=/workspace -v REPOSITORY:/workspace:ro --entrypoint /workspace/tools/deployment-manager/bin/sedm-linux.test python:3.12.12-slim-bookworm -test.v=true",
+    "testBinarySHA256": "0fd4eba98ab23bdf9b2aba1b559851fa6e8dca26b69bdde9ad3f3802e114e108",
+    "pass": 48,
+    "skip": 2,
+    "fail": 0,
+    "exitCode": 0,
+    "scope": "isolated Linux regression; default suite skips optional site service and opt-in TLS PostgreSQL test, which was executed separately; not hospital acceptance"
+  }
+}

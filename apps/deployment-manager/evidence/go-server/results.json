@@ -1,0 +1,62 @@
+{
+  "scope": "Real Go SEDM loopback HTTP server, real Chrome and temporary durable local state with synthetic hospital configuration",
+  "date": "2026-11-28",
+  "baseCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "sourceState": "SEDM implementation on work/codex-sedm-2026-11-28 before integration commit; final immutable source head is recorded by the integration handoff",
+  "testedGoExecutableSHA256": "f2647f219e4b28db71b93850f758d9aecb28526eda7db83a8f29efc3c02a0323",
+  "command": "node apps/deployment-manager/tests/go-server.browser.mjs",
+  "environment": {
+    "node": "26.13.0",
+    "os": "Windows",
+    "chrome": "158.0.8127.88",
+    "react": "19.3.1",
+    "reactDOM": "19.3.1",
+    "next": "16.4.5",
+    "typescript": "5.8.3",
+    "SEDM_PLAYWRIGHT_CORE": "C:/synqoria/node_modules/playwright-core",
+    "SEDM_BROWSER_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe"
+  },
+  "exitCode": 0,
+  "passedScenarioAssertions": 17,
+  "consolePageErrors": 0,
+  "inventoryStatus": 200,
+  "durableDraftReloadVerified": true,
+  "operationRecoveryAfterProcessRestart": true,
+  "hostChangesAuthorized": false,
+  "clusterUnavailableVerified": false,
+  "productionInfrastructureVerified": false,
+  "verified": [
+    "Real Go bootstrap session exchange and credential non-display",
+    "Read-only hardware discovery reports actual logical CPU count and explicitly unqualified capacity",
+    "Full configuration preflight returns actual checks and independent production denial",
+    "Configuration draft save reaches the real server and durable draft.json file",
+    "Browser reload restores the exact persisted configuration draft string",
+    "Concurrent server revision causes HTTP409 and preserves local edits",
+    "Explicit confirmed reload retrieves the newer saved draft",
+    "Installation plan returns HTTP201 and persists its configuration fingerprint",
+    "Execution without startup host-change authorization returns HTTP403 and leaves the plan unchanged",
+    "Read-only repository inventory returns HTTP200 and connects to the services view",
+    "EN/FR views reflow without document overflow at320,768,1440 CSS pixels",
+    "Restarting the actual Go server and signing in again recovers the saved operation and configuration",
+    "Graphical hospital, country, IANA timezone, default language, network, server address, provider reference and backup-reference edits reach durable server state and reopen after browser reload",
+    "The server without an administrator-provisioned database service returns HTTP503 to an explicit database status request"
+  ],
+  "screenshots": [
+    {
+      "file": "installation-en-1440.png",
+      "sha256": "361a94c06bedecc0e729196305c24e9fa84e9c09fc882ee819bfa75f9afb1912",
+      "stage": "graphical hospital information form"
+    },
+    {
+      "file": "installation-fr-320.png",
+      "sha256": "5711921d3fc3fcec38a80478c0ec8a4f24838b7eb419627fc8e86093a6908814",
+      "stage": "graphical server registration and role form"
+    }
+  ],
+  "limitations": [
+    "kubectl was present on the test host, so the harness deliberately avoided contacting any cluster. Actual cluster observations and failover remain unverified.",
+    "No host provisioning, application deployment, database modification, live issuer, KMS operation, backup restoration, HA or offline hospital installation was performed.",
+    "Synthetic API fixture tests for controlled failures are recorded separately and are not substituted for real Go API evidence.",
+    "Full screen-reader, browser zoom and independent accessibility acceptance remain pending."
+  ]
+}

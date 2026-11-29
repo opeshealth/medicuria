@@ -1,0 +1,59 @@
+{
+  "apiVersion": "deployment.synqoria.io/v1",
+  "status": "engineering_candidates_not_infrastructure_qualified",
+  "profiles": {
+    "standalone-standard": {
+      "minimumNodes": 1,
+      "minimumApplicationNodes": 1,
+      "minimumDatabaseNodes": 1,
+      "minimumCoordinationNodes": 0,
+      "independentBackupRequired": true,
+      "localIdentityRequired": true,
+      "localKmsRequired": true,
+      "availabilityLimitation": "The workload server is a single failure domain. Independent backups support recovery, not automatic high availability."
+    },
+    "enterprise-ha": {
+      "minimumNodes": 3,
+      "minimumApplicationNodes": 2,
+      "minimumDatabaseNodes": 2,
+      "minimumCoordinationNodes": 3,
+      "independentCoordinatorRequired": true,
+      "independentBackupRequired": true,
+      "localIdentityRequired": true,
+      "localKmsRequired": true,
+      "availabilityLimitation": "Two database nodes cannot retain synchronous write availability after losing the required standby. Asynchronous promotion needs explicit data-loss policy, lag checks and positive fencing."
+    },
+    "mission-critical": {
+      "minimumNodes": 3,
+      "minimumApplicationNodes": 3,
+      "minimumDatabaseNodes": 3,
+      "minimumCoordinationNodes": 3,
+      "minimumControlPlaneNodes": 3,
+      "independentBackupRequired": true,
+      "localIdentityRequired": true,
+      "localKmsRequired": true,
+      "availabilityLimitation": "Three nodes qualify only a candidate topology. Network, power, identity, KMS, storage, backup and quorum failures require real recovery tests."
+    },
+    "private-cloud": {
+      "minimumNodes": 1,
+      "minimumApplicationNodes": 1,
+      "minimumDatabaseNodes": 1,
+      "minimumCoordinationNodes": 0,
+      "independentBackupRequired": true,
+      "privateNetworkingRequired": true,
+      "dedicatedHospitalRequired": true,
+      "availabilityLimitation": "Provider infrastructure and routing must be dedicated or explicitly isolated for one hospital. Cloud placement alone does not supply high availability."
+    },
+    "air-gapped": {
+      "minimumNodes": 1,
+      "minimumApplicationNodes": 1,
+      "minimumDatabaseNodes": 1,
+      "minimumCoordinationNodes": 0,
+      "independentBackupRequired": true,
+      "localIdentityRequired": true,
+      "localKmsRequired": true,
+      "offlineDependencies": ["registry", "packages", "dns", "time", "identity", "kms", "observability"],
+      "availabilityLimitation": "An offline package must include every selected component and its dependencies. Installation and approved workflows must be rehearsed with internet egress blocked."
+    }
+  }
+}

@@ -1,0 +1,155 @@
+"""Packaging contract tests use clearly synthetic ELF-header fixtures, never execute them."""
+import importlib.util
+import base64
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location("sedm_assemble", Path(__file__).with_name("assemble.py"))
+assemble = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(assemble)
+
+
+class CandidatePackagingTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.base = Path(self.temporary.name)
+        self.root = self.base / "repository"
+        self.root.mkdir()
+        self.ui = self.base / "ui"
+        (self.ui / "assets").mkdir(parents=True)
+        (self.ui / "index.html").write_text("<!doctype html><title>Synthetic test UI</title>")
+        (self.ui / "assets/app.js").write_text("'synthetic fixture only';")
+        self.binary = self.base / "synthetic-elf-fixture"
+        self.binary.write_bytes(b"\x7fELF\x02" + b"\0" * 13 + b"\x3e\x00" + b"synthetic fixture, not executable")
+        for directory in ["tools/deployment-manager/schemas", "deploy/production/chart/synqoria", "deploy/profiles",
+                          "deploy/provisioning", "deploy/ha", "deploy/recovery", "deploy/monitoring"]:
+            path = self.root / directory
+            path.mkdir(parents=True)
+            (path / "fixture.json").write_text("{}")
+        documents = self.root / "docs/deployment-manager/inventory"
+        documents.mkdir(parents=True)
+        (documents / "baseline.json").write_text('{"baseline":{"commit":"synthetic"}}')
+        (documents.parent / "README.md").write_text("Synthetic fixture documentation")
+        migrations = self.root / "services/example-core/db/migration"
+        migrations.mkdir(parents=True)
+        (migrations / "V001__quarantine.sql").write_text("-- source-only, review required")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        self.go_info = {"components": [{"type": "library", "name": "synthetic/go-dependency", "version": "v1.0.0"}]}
+        self.ui_info = {"components": [{"type": "library", "name": "react", "version": "19.1.2"}], "expected": {"react": "19.3.1"}}
+
+    def package(self, output):
+        return assemble.assemble(self.root, self.binary, self.ui, output, "synthetic-test", "0" * 40, True,
+                                 self.go_info, self.ui_info)
+
+    def test_checksums_and_manifest_bind_actual_copied_files(self):
+        output = self.base / "candidate"
+        status = self.package(output)
+        manifest = json.loads((output / assemble.MANIFEST_NAME).read_text())
+        for artifact in manifest["artifacts"]:
+            file = output / "payload" / artifact["path"]
+            self.assertEqual(artifact["sha256"], assemble.sha256(file))
+            self.assertEqual(artifact["size"], file.stat().st_size)
+        checksums = (output / assemble.CHECKSUM_NAME).read_text().splitlines()
+        for line in checksums:
+            digest, relative = line.split("  ", 1)
+            self.assertEqual(digest, assemble.sha256(output / relative))
+        self.assertFalse(status["productionAuthorized"])
+        self.assertFalse(status["signed"])
+        self.assertFalse((output / "synqoria-offline-bundle-signature").exists())
+
+    def test_identical_inputs_produce_identical_manifest_and_checksums(self):
+        first, second = self.base / "first", self.base / "second"
+        self.package(first)
+        self.package(second)
+        self.assertEqual((first / assemble.MANIFEST_NAME).read_bytes(), (second / assemble.MANIFEST_NAME).read_bytes())
+        self.assertEqual((first / assemble.CHECKSUM_NAME).read_bytes(), (second / assemble.CHECKSUM_NAME).read_bytes())
+
+    def test_quarantined_source_is_preserved_and_candidate_stays_unqualified(self):
+        output = self.base / "candidate"
+        status = self.package(output)
+        self.assertTrue((output / "payload/services/example-core/db/migration/V001__quarantine.sql").exists())
+        self.assertEqual(1, status["migrationSourceIncluded"])
+        self.assertFalse(status["offlineInstallationDemonstrated"])
+        self.assertEqual("19.1.2", status["uiDependencyVersionMismatches"][0]["actual"])
+
+    def test_output_is_never_overwritten(self):
+        output = self.base / "candidate"
+        output.mkdir()
+        (output / "preserve.txt").write_text("preserve")
+        with self.assertRaises(assemble.Rejected):
+            self.package(output)
+        self.assertEqual("preserve", (output / "preserve.txt").read_text())
+
+    def test_non_linux_binary_and_unexpected_ui_files_are_refused(self):
+        self.binary.write_bytes(b"not an ELF binary")
+        with self.assertRaises(assemble.Rejected):
+            self.package(self.base / "invalid-binary")
+        self.binary.write_bytes(b"\x7fELF\x02" + b"\0" * 13 + b"\x3e\x00")
+        (self.ui / "private.env").write_text("synthetic forbidden file")
+        with self.assertRaises(assemble.Rejected):
+            self.package(self.base / "invalid-ui")
+
+    def test_output_inside_release_input_is_refused(self):
+        with self.assertRaises(assemble.Rejected):
+            self.package(self.root / "deploy/provisioning/candidate")
+
+    def stub_signer(self, candidate, bundle, *, tamper=False):
+        def invoke(arguments, cwd):
+            self.assertEqual("offline", arguments[1])
+            self.assertEqual(str(bundle), arguments[arguments.index("--bundle") + 1])
+            self.assertEqual(candidate, cwd)
+            # This is deliberately a stub, not an actual encoded/signed archive.
+            bundle.write_bytes(b"\x28\xb5\x2f\xfdsynthetic-sidecar-fixture")
+            manifest = json.loads((candidate / assemble.MANIFEST_NAME).read_text())
+            if tamper:
+                manifest["artifacts"][0]["sha256"] = "0" * 64
+            Path(str(bundle) + ".manifest.json").write_bytes(assemble.canonical(manifest))
+            Path(str(bundle) + ".signature").write_bytes(base64.b64encode(bytes(64)))
+            return ""
+        return invoke
+
+    def test_zstandard_signing_uses_public_sidecars_without_python_decompression(self):
+        candidate = self.base / "candidate"
+        self.package(candidate)
+        key = self.base / "synthetic-test-key"
+        key.write_text("synthetic stub signer input, not a real private key")
+        bundle = self.base / "synqoria-offline-bundle.tar.zst"
+        with patch.object(assemble, "invoke", side_effect=self.stub_signer(candidate, bundle)):
+            assemble.sign_candidate(Path("synthetic-signer"), candidate, key, bundle, "synthetic-test")
+        self.assertEqual(Path(str(bundle) + ".manifest.json").read_bytes(), (candidate / assemble.MANIFEST_NAME).read_bytes())
+        self.assertEqual(Path(str(bundle) + ".signature").read_bytes(), (candidate / "synqoria-offline-bundle-signature").read_bytes())
+        self.assertFalse(json.loads((candidate / "SIGNING_STATUS.json").read_text())["productionAuthorized"])
+        for line in (candidate / assemble.CHECKSUM_NAME).read_text().splitlines():
+            digest, relative = line.split("  ", 1)
+            self.assertEqual(digest, assemble.sha256(candidate / relative))
+
+    def test_sidecar_tampering_is_refused(self):
+        candidate = self.base / "candidate"
+        self.package(candidate)
+        key = self.base / "synthetic-test-key"
+        key.write_text("synthetic stub key")
+        bundle = self.base / "tampered.tar.zst"
+        with patch.object(assemble, "invoke", side_effect=self.stub_signer(candidate, bundle, tamper=True)):
+            with self.assertRaises(assemble.Rejected):
+                assemble.sign_candidate(Path("synthetic-signer"), candidate, key, bundle, "synthetic-test")
+        self.assertFalse((candidate / "SIGNING_STATUS.json").exists())
+
+    def test_signing_key_inside_candidate_is_never_sent_to_signer(self):
+        candidate = self.base / "candidate"
+        self.package(candidate)
+        key = candidate / "never-package-this-private-key"
+        key.write_text("synthetic fixture only")
+        with patch.object(assemble, "invoke") as invoke:
+            with self.assertRaises(assemble.Rejected):
+                assemble.sign_candidate(Path("synthetic-signer"), candidate, key, self.base / "bundle.tar.zst", "synthetic-test")
+        invoke.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,6 @@
 # Pluggable KMS provider
 
-clinical-core holds its AES-256 data keys through `org.synqoria.production.ClinicalKmsProvider`. **No production implementation exists in this repository**, and none is provided here: it needs a KMS or HSM product, credentials and a custody decision. Without one, `SYNQORIA_DEPLOYMENT_PROFILE=production` refuses to start (`kms_provider_unavailable` or `kms_provider_not_production_grade`) and exits 78 before binding a port.
+clinical-core holds its AES-256 data keys through `org.synqoria.production.ClinicalKmsProvider`. The base production image requires a separately supplied managed provider. An optional managed-transit adapter now has source and tests in `tools/deployment-manager/kms-adapter/`; its site qualification, local KMS deployment and custody decision remain required. Without an accepted provider, `SYNQORIA_DEPLOYMENT_PROFILE=production` refuses to start (`kms_provider_unavailable` or `kms_provider_not_production_grade`) and exits 78 before binding a port.
 
 ## Contract
 
@@ -50,3 +50,23 @@ COPY --chown=10001:10001 my-kms-adapter.jar /app/kms/
 Key ids match `[A-Za-z0-9._:/-]{1,128}`. Optional `SYNQORIA_KMS_PATIENT_ATTRIBUTE_KEY_ID` and `SYNQORIA_KMS_PATIENT_LOOKUP_KEY_ID` are read by the composition root and are not yet surfaced by the chart.
 
 Backup encryption has its own KMS path (`tools/m40_kms_data_key.py`); see [BACKUP_RESTORE_RUNBOOK.md](BACKUP_RESTORE_RUNBOOK.md).
+
+## File-only managed provider credentials
+
+The chart supports optional `kms.providerFiles` entries. Each has `name` matching `SYNQORIA_KMS_*_FILE`, a unique lowercase `fileName`, and optional `binary: true` for base64-encoded store payloads such as a PKCS12 client keystore. The existing external secret store supplies each value under `<pathPrefix>/clinical-core/kms/<lowercased environment name>`.
+
+Files are projected read-only under `/run/synqoria/kms` with mode `0440`, within the existing clinical workload security context. Mounting the directory preserves Kubernetes Secret rotation. Subpath mounts are deliberately avoided. The managed-transit adapter requires explicit `SYNQORIA_KMS_TRANSIT_PROJECTED_ROOT=/run/synqoria/kms` for this root-owned, protected projection boundary. Its default file policy remains private regular files.
+
+```yaml
+kms:
+  providerFiles:
+    - name: SYNQORIA_KMS_TRANSIT_TOKEN_FILE
+      fileName: transit-token
+    - name: SYNQORIA_KMS_TRANSIT_CLIENT_KEYSTORE_FILE
+      fileName: client-keystore
+      binary: true
+```
+
+Supply the remaining provider files and settings described by the adapter guide. This example contains references only. It does not supply a live endpoint, credential or approval. Revalidate projection ownership and rotation on the intended cluster before acceptance.
+
+The current domain resolver caches resolved keys indefinitely. Provider conformance alone cannot prove revocation or fail-closed behavior for already cached domain keys. The responsible domain owner must approve key lifetime/cache policy and any interface adjustment for nonextractable HSM keys before deployment.
