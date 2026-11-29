@@ -42,7 +42,7 @@ function taskNav(page, lang) {
   return page.getByRole("navigation", {name: lang === "fr" ? "Tâches de cet espace" : "Tasks in this work area", exact: true});
 }
 async function setShellLang(page, lang) {
-  const label = lang === "fr" ? "FR, afficher cette page en franÃ§ais" : "EN, show this page in English";
+  const label = lang === "fr" ? "FR, afficher cette page en français" : "EN, show this page in English";
   const alt = lang === "fr" ? "FR, show this page in French" : "EN, afficher cette page en anglais";
   const btn = page.locator(`header button[aria-label="${label}"], header button[aria-label="${alt}"]`).first();
   await btn.click();
@@ -102,7 +102,7 @@ async function assertActive(page, screen, lang) {
   const activeTask = taskNav(page, lang).locator('a[aria-current="page"]');
   if (await activeTask.count() !== 1 || await activeTask.getAttribute("href") !== screen.route)
     throw new Error("The task navigator does not select the current pharmacy screen");
-  const crumb = page.locator('nav[aria-label="Breadcrumb"] [aria-current="page"], nav[aria-label="Fil dâ€™Ariane"] [aria-current="page"]');
+  const crumb = page.locator('nav[aria-label="Breadcrumb"] [aria-current="page"], nav[aria-label="Fil d’Ariane"] [aria-current="page"]');
   if ((await crumb.count()) !== 1) throw new Error("breadcrumb does not have exactly one current item");
   const text = (await crumb.textContent() || "").trim();
   if (text !== screen[lang]) throw new Error(`breadcrumb current item is "${text}", expected "${screen[lang]}"`);
@@ -149,7 +149,7 @@ async function screenCases(ctx, screen, lang) {
     await check(screen.id, lang, "locale", async () => {
       await page.goto(WEB + screen.route, { waitUntil: "domcontentloaded" });
       await setShellLang(page, lang);
-      const crumb = page.locator('nav[aria-label="Breadcrumb"] [aria-current="page"], nav[aria-label="Fil dâ€™Ariane"] [aria-current="page"]');
+      const crumb = page.locator('nav[aria-label="Breadcrumb"] [aria-current="page"], nav[aria-label="Fil d’Ariane"] [aria-current="page"]');
       const text = ((await crumb.first().textContent()) || "").trim();
       if (text !== screen[lang]) throw new Error(`shell label "${text}" not in ${lang}`);
       await page.waitForFunction(l => { const el = document.querySelector('main[data-testid^="pharmacy-M13-"]'); return el && el.getAttribute("lang") === l; }, lang, { timeout: 10000 })
