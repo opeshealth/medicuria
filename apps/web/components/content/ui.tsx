@@ -44,7 +44,7 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow}>{t("app.subtitle")} · {NAV.find(n=>n.href.endsWith(active))?.id??""}</p>
+      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.href.endsWith(active))?.id}>{t("app.subtitle")}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -57,8 +57,8 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={CANONICAL_NAV_HREF.get(n.id)??n.href} aria-current={n.href.endsWith(active)?"page":undefined}>
-       <span className={styles.mono}>{n.id}</span> {t(n.key)}</Link></li>)}
+      {NAV.map(n=><li key={n.href}><Link href={CANONICAL_NAV_HREF.get(n.id)??n.href} data-screen-id={n.id} aria-current={n.href.endsWith(active)?"page":undefined}>
+       {t(n.key)}</Link></li>)}
      </ul>
     </nav>
     {!online&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="status"><strong>{t("state.offline")}</strong></div>}

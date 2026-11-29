@@ -1,4 +1,7 @@
-﻿import {Hub} from "../../../components/nutrition/Hub";
-export const metadata={title:"Nutrition and dietetics (M26) · SYNQORIA"};
-export default function Page(){return <Hub/>;}
+import { redirect } from "next/navigation";
 
+export const metadata={title:"Nutrition and dietetics · SYNQORIA"};
+
+export default function Page() {
+  redirect("/workforce/clinical/M26-S01");
+}

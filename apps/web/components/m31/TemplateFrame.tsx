@@ -39,9 +39,9 @@ export function useTemplates(){
 export function useLocale(){const [locale,setLocale]=useShellLanguage();return {locale,setLocale,t:STRINGS[locale] as Strings};}
 type Props={screenId:string;name:string;nameFr:string;locale:Locale;setLocale:(l:Locale)=>void;t:Strings;state:LoadState;notice:string;onRefresh:()=>void;children:ReactNode};
 export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,notice,onRefresh,children}:Props){
- return <section className={styles.opsWorkbench} aria-labelledby="m31-heading" lang={locale}>
+ return <section className={styles.opsWorkbench} aria-labelledby="m31-heading" lang={locale} data-module-id="M31" data-screen-id={screenId}>
   <div className={styles.opsHeader}>
-   <div><p className={styles.eyebrow}>M31 · {screenId}</p><h1 id="m31-heading">{locale==="fr"?nameFr:name}</h1></div>
+   <div><h1 id="m31-heading">{locale==="fr"?nameFr:name}</h1></div>
    <div className={styles.opsToolbar}>
     <label className={styles.opsField}><span>EN / FR</span>
      <select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
@@ -54,7 +54,7 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}
-  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce/operations">{t.allModules}</Link></nav>
+  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce">{t.allModules}</Link></nav>
  </section>;
 }
 export function TemplateList({items,selected,onSelect,empty,title}:{items:Item[];selected:string|null;onSelect:(i:Item)=>void;empty:string;title:string}){

@@ -30,6 +30,13 @@ type FieldKey="evidenceRef"|"storageCode"|"receivingStaffId"|"recipientRef"|"aut
  |"sealRef"|"conditionCode"|"witnessStaffId"|"belongingsReleaseRef";
 type Field={key:FieldKey;label:string;labelFr:string;hint:string};
 type State="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
+const taskLabelsFr:Record<Screen,string>={
+ "M27-S01":"Ouvrir le dossier de garde",
+ "M27-S02":"Enregistrer l’admission",
+ "M27-S03":"Enregistrer le transfert de garde",
+ "M27-S04":"Autoriser la remise",
+ "M27-S05":"Confirmer la remise"
+};
 const apiPrefix="/api/operations/proxy/M27/";
 const emailLessCode=/^[A-Za-z0-9_.:/-]{1,160}$/;
 const uuid=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
@@ -265,12 +272,11 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <small id={screenId+"-"+key+"-hint"}>{hint}</small>
   </label>);
  const activeAction=available[0]||null;
- return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation">
+ return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation" data-module-id="M27" data-screen-id={screenId}>
   <header className={styles.intro}>
    <div>
-    <p className={styles.eyebrow}>SYNQORIA · M27 · {screenId}</p>
     <h1 id="mortuary-workstation">{say(name,nameFr)}</h1>
-    <p className={styles.subtitle}>{say(primaryAction,"Traçabilité, sécurité et double validation")}</p>
+    <p className={styles.subtitle}>{language==="fr"?taskLabelsFr[screen]:primaryAction}</p>
     <p className={styles.hint}>
      {say("No free-text patient names are collected. Every action requires a current staff shift and independently issued evidence.",
       "Aucun nom libre n'est recueilli. Chaque action nécessite une habilitation en cours et des preuves indépendantes.")}
@@ -467,9 +473,9 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      </section>}
    </div>
   </div>}
-  <nav className={styles.links} aria-label="Mortuary module navigation">
-   <Link href="/workforce/mortuary">{say("All mortuary workstations","Tous les écrans du module")}</Link>
-   <Link href="/workforce/operations">{say("Hospital operations","Opérations hospitalières")}</Link>
+  <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
+   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01">{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
+   <Link href="/workforce">{say("Back to your workspace","Retour à votre espace de travail")}</Link>
   </nav>
  </main>;
 }

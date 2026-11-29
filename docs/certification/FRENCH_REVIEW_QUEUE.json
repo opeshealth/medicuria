@@ -6642,8 +6642,8 @@
   },
   {
    "key": "wb.allModules",
-   "en": "All seven modules",
-   "fr": "Les sept modules",
+   "en": "Back to your workspace",
+   "fr": "Retour à votre espace de travail",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

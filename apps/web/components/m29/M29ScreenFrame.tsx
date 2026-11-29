@@ -8,9 +8,9 @@ export type LoadState="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
 type Props={screenId:string;name:string;nameFr:string;locale:Locale;setLocale:(l:Locale)=>void;t:Strings;state:LoadState;notice:string;onRefresh:()=>void;children:ReactNode};
 /** Header, language switch and fail-closed states shared by the two dedicated M29 screens. */
 export function M29ScreenFrame({screenId,name,nameFr,locale,setLocale,t,state,notice,onRefresh,children}:Props){
- return <section className={styles.opsWorkbench} aria-labelledby="m29-heading" lang={locale}>
+ return <section className={styles.opsWorkbench} aria-labelledby="m29-heading" lang={locale} data-module-id="M29" data-screen-id={screenId}>
   <div className={styles.opsHeader}>
-   <div><p className={styles.eyebrow}>M29 · {screenId}</p>
+   <div>
     <h1 id="m29-heading">{locale==="fr"?nameFr:name}</h1></div>
    <div className={styles.opsToolbar}>
     <label className={styles.opsField}><span>EN / FR</span>
@@ -25,6 +25,6 @@ export function M29ScreenFrame({screenId,name,nameFr,locale,setLocale,t,state,no
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}
-  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce/operations">{t.allModules}</Link></nav>
+  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce">{t.allModules}</Link></nav>
  </section>;
 }

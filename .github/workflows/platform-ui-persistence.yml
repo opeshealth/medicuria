@@ -34,9 +34,11 @@ on:
       - 'apps/web/components/ProcurementPanel.tsx'
       - 'tests/m25_m27_presentation*'
       - 'apps/web/components/OperationsWorkbench.tsx'
+      - 'apps/web/components/MortuaryWorkbench.tsx'
       - 'tests/operations_workbench_editability.browser.mjs'
       - 'apps/web/components/transport/**'
       - 'apps/web/app/workforce/mortuary/**'
+      - 'apps/web/app/workforce/*/page.tsx'
       - 'apps/web/app/workforce/clinical/*/page.tsx'
       - 'apps/web/components/app-shell/**'
       - 'apps/web/components/shared-pickers/**'
@@ -49,7 +51,18 @@ on:
       - 'apps/web/components/imaging/**'
       - 'apps/web/components/pharmacy/**'
       - 'apps/web/components/insurance/InsuranceWorkbench.tsx'
-      - 'apps/web/components/content/ui.tsx'
+      - 'apps/web/components/*/ui.tsx'
+      - 'apps/web/lib/*/i18n.ts'
+      - 'apps/web/lib/m29/hierarchy.ts'
+      - 'apps/web/lib/m31/template-designer.ts'
+      - 'apps/web/components/m29/M29ScreenFrame.tsx'
+      - 'apps/web/components/m31/TemplateFrame.tsx'
+      - 'apps/web/components/privacy/PrivacyWorkbench.tsx'
+      - 'tests/staff_entry_workflow_routes.test.mjs'
+      - 'tests/operations_directory_navigation.test.mjs'
+      - 'tests/operations_workspace_return.browser.mjs'
+      - 'tests/frame_task_bar_presentation.browser.mjs'
+      - 'tests/m29_hierarchy_screens.test.mjs'
       - 'apps/web/components/observations/**'
       - 'apps/web/app/login/**'
       - 'apps/web/components/hr/Employment.tsx'
@@ -115,6 +128,8 @@ jobs:
           tests/m07_allergies_web.test.mjs tests/m09_medication_web.test.mjs
           tests/m10_nursing_web.test.mjs
           tests/m23_no_duplicate_transitions.test.mjs tests/m24_hr_frontend.test.mjs
+          tests/staff_entry_workflow_routes.test.mjs tests/operations_directory_navigation.test.mjs
+          tests/m29_hierarchy_screens.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -150,6 +165,8 @@ jobs:
           node tests/m04_clinical_entry.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
           node tests/operations_workbench_editability.browser.mjs
+          node tests/frame_task_bar_presentation.browser.mjs
+          node tests/operations_workspace_return.browser.mjs
           node tests/structured_staff_detail.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
           node tests/m01_attribute_editor_persistence.browser.mjs

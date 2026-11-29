@@ -2,7 +2,7 @@
 export type Lang = "en" | "fr";
 
 const en = {
- "app.title": "Operations and business intelligence", "app.subtitle": "M28 · Analytics",
+ "app.title": "Operations and business intelligence", "app.subtitle": "Analytics",
  "nav.label": "Analytics workstations", "nav.dashboard": "Operations dashboard", "nav.clinical": "Clinical service analytics", "nav.financial": "Financial analytics",
  "nav.reports": "Report catalogue", "nav.exports": "Exports and history", "lang.label": "Language", "skip": "Skip to content",
  "hub.title": "Operations and business intelligence",
@@ -120,7 +120,7 @@ export type Key = keyof typeof en;
 
 
 const fr: Record<Key, string> = {
- "app.title": "Exploitation et intelligence décisionnelle", "app.subtitle": "M28 · Analytique",
+ "app.title": "Exploitation et intelligence décisionnelle", "app.subtitle": "Analytique",
  "nav.label": "Postes d’analytique", "nav.dashboard": "Tableau de bord opérationnel", "nav.clinical": "Analytique des services cliniques", "nav.financial": "Analytique financière",
  "nav.reports": "Catalogue de rapports", "nav.exports": "Exports et historique", "lang.label": "Langue", "skip": "Passer au contenu",
  "hub.title": "Exploitation et intelligence décisionnelle",
