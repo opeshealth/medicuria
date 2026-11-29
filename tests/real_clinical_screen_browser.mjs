@@ -66,8 +66,16 @@ try{
     const response=await page.goto(base+"/workforce/clinical/"+screen,{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200);
     await page.locator('main[data-real-screen-id="'+screen+'"]').waitFor();
-    // Measure the populated native select, whose long option defines intrinsic width.
-    if(screen==="M03-S04")await page.locator(`#tr-case option[value="${caseId}"]`).waitFor({state:"attached"});
+    // Both read and command panes load the queue; measure their populated native
+    // selects so a delayed long option cannot escape the narrow-layout check.
+    if(["M03-S03","M03-S04"].includes(screen)){
+     const pickers=page.locator("[data-triage-case-picker] select");
+     assert.equal(await pickers.count(),2);
+     for(const picker of await pickers.all()){
+      await picker.locator(`option[value="${caseId}"]`).waitFor({state:"attached"});
+      assert.equal(await picker.evaluate(element=>getComputedStyle(element).fontSize),"20px");
+     }
+    }
     const bounds=await page.evaluate(()=>{
      const doc=document.documentElement;
      const buttons=[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});

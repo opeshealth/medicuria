@@ -2,6 +2,7 @@ name: Platform navigation and form save regression
 on:
   pull_request:
     paths:
+      - 'apps/web/app/globals.css'
       - 'deploy/synthetic/e2e/auth-navigation.mjs'
       - 'deploy/synthetic/e2e/tls-edge.mjs'
       - 'apps/web/app/portal/**'
