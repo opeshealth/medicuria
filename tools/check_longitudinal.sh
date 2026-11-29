@@ -3,9 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 classes="$(mktemp -d -t synqoria-m040506-XXXXXX)"
 trap 'rm -rf "$classes"' EXIT
-# Java 21 required. Test implementation, not clinical qualification.
+# Java 25 matches the clinical-core production compiler. Test implementation, not clinical qualification.
 mapfile -d '' sources < <(find services/clinical-core/src/main/java services/clinical-core/src/test/java -type f -name '*.java' -print0)
-javac -d "$classes" "${sources[@]}"
+# A source list avoids the Windows command-line length limit in the same regression harness.
+source_list="$classes/sources.args"
+printf '"%s"\n' "${sources[@]}" > "$source_list"
+if command -v cygpath >/dev/null; then source_list="$(cygpath -am "$source_list")"; fi
+javac --release 25 -encoding UTF-8 -d "$classes" "@$source_list"
 # Full-project compilation is mandatory after HTTP/security adapters depend on sibling packages.
 # Re-run the historical 60 domain scenarios without overwriting their original v600 evidence.
 for i in $(seq 1 60); do
