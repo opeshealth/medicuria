@@ -247,8 +247,9 @@ public final class ProductionCompositionRoot {
   var imaging=new ImagingHttpHandler(bearer,a->()->scoped.open(a),
     connections->new ImagingJdbc(connections,imagingGate,new ImagingPorts.RefusingSchedulingReadContract(),new ImagingPorts.RefusingPacsViewerPort()),imagingGate,clock);
 
-  // M10: no M24 shift-feed fetcher exists, so shift-bound nursing commands are refused (shift_authority_unavailable) even when the gate is open.
-  var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),ShiftAuthority.UNAVAILABLE,new NursingModuleGate(env::get),clock);
+  // Read the current published M24 roster for the authenticated caller's facility.
+  var nursingShifts=M24PublishedRoster.configured(env,cfg.cell(),cfg.tenant(),clock);
+  var nursing=new NursingHttpHandler(bearer,a->()->scoped.open(a),nursingShifts,new NursingModuleGate(env::get),clock);
 
   // M08: the shipped services refuse (formulary_unavailable, rule_evaluator_unconfigured) until reviewed M30 and rule-engine adapters exist, even when the gate is open.
   var medicationGate=new ModuleGate("M08",env::get);

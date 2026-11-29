@@ -67,7 +67,10 @@ done < /run/synqoria/role_passwords
 # Worker source grants, printed by the worker images (see gen-authority.sh). Absent when the workers profile is not used.
 for f in /authority/*.sql; do
   [ -f "$f" ] || continue
-  db=$(basename "$f" | sed 's/__.*//')
+  filename=$(basename "$f")
+  db=${filename%%__*}
+  # An empty database name makes psql fall back to the current user's database.
+  dir_for "$db" >/dev/null
   if ! $PSQL -d "$db" -f "$f" >/tmp/out 2>&1; then echo "FAIL authority $(basename "$f"): $(grep -m1 ERROR /tmp/out)"; rc=1; fi
 done
 exit $rc

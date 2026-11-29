@@ -12,7 +12,7 @@ PROFILES=()
 # Opt-in: also start the services behind the seven staff BFF proxies. Off by default so the browser journey boots exactly the services it uses.
 if [ "${SYNQORIA_E2E_BFF_BACKENDS:-}" = 1 ]; then
   CORE+=(analytics-core audit-core clinical-content-core cell-lifecycle-core integration-management-core offline-sync-core reliability-core
-         referrals-core audit-relay analytics-feed feed-token)
+         referrals-core audit-relay analytics-feed)
   PROFILES=(--profile workers)
 fi
 # compose.e2e.yaml switches the Issue #71 gated modules on with SYNTHETIC-CI-NOT-AUTHORIZED and carries SYNTHETIC-DEMO HR and nutrition values (not real
@@ -33,7 +33,7 @@ for s in "${CORE[@]}"; do
   while :; do
     st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$("${DC[@]}" ps -a -q "$s")" 2>/dev/null)
     case "$st" in */healthy) break ;; exited/*|dead/*) ok=0; break ;; esac
-    case " audit-relay analytics-feed feed-token " in *" $s "*) [ "$st" = running/ ] && break ;; esac
+    case " audit-relay analytics-feed " in *" $s "*) [ "$st" = running/ ] && break ;; esac
     [ $SECONDS -lt $deadline ] || { ok=0; break; }
     sleep 3
   done
