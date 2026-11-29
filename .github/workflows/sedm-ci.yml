@@ -134,12 +134,16 @@ jobs:
         run: |
           mkdir -p bin
           go build -trimpath -ldflags='-s -w -buildid=' -o bin/synqoriactl ./cmd/synqoriactl
-      - name: Install bounded browser harness dependencies
-        working-directory: apps/deployment-manager
+      - name: Prepare the browser for the real management UI
         run: |
-          npm install --no-save --package-lock=false --ignore-scripts --workspaces=false playwright-core@1.58.0
-          npx --yes --package=playwright@1.58.0 playwright install --with-deps chromium
-          echo "SEDM_BROWSER_EXECUTABLE=$(node -e 'process.stdout.write(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
+          driver_dir="$RUNNER_TEMP/sedm-browser"
+          npm install --prefix "$driver_dir" --ignore-scripts --no-audit --no-fund playwright-core@1.58.0
+          chrome="$(command -v google-chrome)"
+          test -x "$chrome"
+          echo "SEDM_PLAYWRIGHT_CORE=$driver_dir/node_modules/playwright-core" >> "$GITHUB_ENV"
+          echo "SEDM_BROWSER_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+          "$chrome" --version | tee -a "$GITHUB_STEP_SUMMARY"
+          dpkg-query --show google-chrome-stable | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Real Go HTTP server and Chromium with synthetic hospital configuration
         run: node apps/deployment-manager/tests/go-server.browser.mjs
       - name: Assemble unsigned engineering candidate and actual dependency SBOM
