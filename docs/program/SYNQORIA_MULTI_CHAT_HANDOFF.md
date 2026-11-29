@@ -2,6 +2,10 @@
 
 **Purpose:** Synchronize every ChatGPT/automation/AI coding workstream in the EMR project. This file is a shared *handoff*, not proof that other chat sessions have read it. Before every engineering run, compare this file with the actual GitHub head, cumulative Library checkpoint, and batch/evidence registers. Never assume this file is newer than those sources.
 
+## Desktop workforce and patient workflows, 29 November 2026
+
+PR #473 targets `main` from `work/codex-platform-ui-2026-11-28`, based on `215ba422aeb5a4d447d33738c3e06004d33f5bfd`. The desktop verification record identifies the running builds, tested commits, browser and database results, and remaining identity and service dependencies. The integration lead owns review and merge. Independent release approval remains pending. [Pull request](https://github.com/exerateanalytical/synqoria/pull/473) · [Desktop verification](handoffs/evidence/ui-2026-11-29/desktop-verification.json)
+
 ## Last reconciled checkpoint (checked 2026-10-31)
 
 - **Repository:** `https://github.com/exerateanalytical/synqoria`, branch `main`. This is the shared Git-tracked source authority after successfully verified GitHub publication.

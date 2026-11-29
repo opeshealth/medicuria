@@ -162,5 +162,36 @@
       "status": "unverified",
       "detail": "Real React/Chrome fixture tests use controlled synthetic APIs. They do not establish live PostgreSQL/hospital integration or production acceptance."
     }
-  ]
+  ],
+  "verificationFollowup": {
+    "date": "2026-11-29",
+    "scope": "The original six source findings and dates are retained above. The checks below exercised the repaired interfaces with synthetic responses.",
+    "observations": {
+      "findings": [
+        "M06-CONTEXT-BINDING",
+        "M06-PENDING-EDIT-LOSS",
+        "M06-DENIAL-SCRUB",
+        "M06-UNCERTAIN-RETRY"
+      ],
+      "source": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+      "browser": "tests/m06_context_isolation.browser.mjs",
+      "groups": 12,
+      "requests": 13,
+      "result": "The selected record, pending values and original command receipts are bound to the original context. Denials clear sensitive data. Controlled retries after lost acknowledgements preserve identity, original expected revision and command order.",
+      "separateDatabaseTests": "evidence/ui-2026-11-29/observation-database-regressions.json"
+    },
+    "imaging": {
+      "findings": [
+        "M12-REPORT-CONTEXT",
+        "M12-STALE-READ"
+      ],
+      "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
+      "browser": "tests/m12_report_context.browser.mjs",
+      "groups": 14,
+      "requests": 2,
+      "result": "The imaging report editor binds its draft and detail to the chosen request. Switching with unsaved text offers keep or discard in English and French. A pending command locks editing. Late responses and access denials cannot restore an earlier draft. The original failure was reproduced in Chrome. The corrected editor passed 14 controlled browser groups and six existing contract tests at c9fabd22573422cf438ca0b7569db2aea7758236. The live imaging gate and independent Issue #71 review remain pending."
+    },
+    "noteIntegrationAttempt": "evidence/ui-2026-11-29/m05-isolated-note-attempt.json",
+    "clinicalAcceptance": false
+  }
 }

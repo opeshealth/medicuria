@@ -1,0 +1,249 @@
+{
+  "schemaVersion": "synqoria.desktop-workspace-verification.v1",
+  "date": "2026-11-29",
+  "repository": "exerateanalytical/synqoria",
+  "pullRequest": 473,
+  "baseMain": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "behaviorCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
+  "engineeringExecutor": "Codex desktop and three coordinated workers",
+  "independentReviewer": null,
+  "hospitalReleaseAuthorized": false,
+  "allFormSavesVerified": false,
+  "desktop": {
+    "login": "https://web-synthetic.test:13443/login",
+    "workforce": "https://web-synthetic.test:13443/workforce",
+    "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+    "nodeBuild": "26.13.0",
+    "nodeInExistingWebContainer": "24.22.2",
+    "next": "16.4.5",
+    "chrome": "158.0.8127.88",
+    "publisher": "tools/watch-local-ui-preview.ps1",
+    "continuousUpdates": true,
+    "buildId": "rIkfmkp9Knbg-Ju033Ef7",
+    "generatedPages": 1324,
+    "compileSeconds": 20.7,
+    "typecheckSeconds": 7.1,
+    "staticGenerationSeconds": 22.8,
+    "loginHTTP": 200,
+    "normalOperationsStartHTTP": 302,
+    "normalOperationsRedirectHost": "oidc-synthetic.test"
+  },
+  "localSuite": {
+    "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs",
+    "browserSuitesEnabled": [
+      "SYNQORIA_HR_BROWSER_TESTS",
+      "SYNQORIA_M10_BROWSER_TESTS",
+      "SYNQORIA_LOGIN_UI_BROWSER"
+    ],
+    "tests": 197,
+    "passed": 197,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 24560.3007,
+    "stdoutSHA256": "1557029674d4a1660d68a799a36abb987c0683c90e7f84ba70aa5c144fc756de",
+    "qualification": "Initial integrated run at the recorded behavior commit. The archived log contains the later 213-test run at 5d7517fb."
+  },
+  "otherChecks": {
+    "m28m33": {
+      "command": "node --test tests/m28_analytics_frontend.test.mjs tests/m33_screens_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "overlapWithLocalSuite": true
+    },
+    "acceptance": {
+      "commands": [
+        "python tools/verify_module_acceptance.py",
+        "python tools/verify_module_acceptance.py --self-test",
+        "python tools/verify_acceptance_crosswalk.py",
+        "python tools/verify_spec_extraction.py",
+        "python tools/refresh_acceptance_status.py --check",
+        "python tools/check_acceptance_pr_updates.py origin/main"
+      ],
+      "allExitCodes": 0,
+      "modules": 40,
+      "modulesAccepted": 0,
+      "registeredModuleScreens": 249,
+      "registeredSharedScreens": 12,
+      "independentAcceptance": "Pending"
+    }
+  },
+  "authNavigation": {
+    "scope": "Actual desktop HTTPS document navigation and API calls. Browser recovery converts only intended sign-in error documents into a localized recovery screen.",
+    "results": [
+      {
+        "request": "GET /api/operations/auth/callback without code",
+        "documentHTTP": 400,
+        "documentMediaType": "text/html",
+        "apiHTTP": 400,
+        "apiMediaType": "application/json"
+      },
+      {
+        "request": "GET /api/auth/oidc/start with unprovisioned staff identity",
+        "documentHTTP": 503,
+        "documentMediaType": "text/html",
+        "apiHTTP": 503,
+        "apiBody": "empty"
+      },
+      {
+        "request": "GET /api/operations/auth/start",
+        "http": 302,
+        "redirectHost": "oidc-synthetic.test"
+      },
+      {
+        "request": "GET /login",
+        "http": 200,
+        "mediaType": "text/html"
+      }
+    ]
+  },
+  "artifacts": {
+    "broadLiveObservations": "installed-route-observations.json",
+    "sixRoleJourneys": "role-desktop-journeys.json",
+    "procurementPersistence": "procurement-save-and-reload.json",
+    "notePersistence": "../../FORM_PERSISTENCE_VERIFICATION_2026-11-29_AGENT9.json",
+    "standaloneBrowserResults": "final-browser-regressions.json",
+    "allPagesFrozenBuild": "final-desktop-screen-audit.json",
+    "isolatedNoteAttempt": "m05-isolated-note-attempt.json",
+    "observationDatabase": "observation-database-regressions.json"
+  },
+  "unresolved": [
+    {
+      "area": "M16 referrals",
+      "owner": "Synthetic deployment and identity integration leads",
+      "finding": "Five pages report missing setup. The existing desktop edge has neither the canonical referral route nor a matching certificate name. The installed issuer lacks the dedicated referral personas.",
+      "required": "Provision the canonical HTTPS route and audience, renew trust through the deployment process, then validate an existing authorized referral account."
+    },
+    {
+      "area": "M28 and M33",
+      "owner": "P03, analytics and identity deployment owners",
+      "finding": "Five analytics and seven identity workstations require verified staff identity and configured services. Setup errors now have localized recovery text.",
+      "required": "Connect the approved staff issuer, introspection and grant authorities, analytics audience and scoped identity database before testing positive workflows."
+    },
+    {
+      "area": "M18 patient portal",
+      "owner": "Portal and patient identity integration owners",
+      "finding": "The installed HTTPS portal origin was corrected. Patient pages load. Protected record, appointment, bill, thread and preference reads still require a verified patient session.",
+      "required": "Supply the verified patient-session resolver and the external providers before positive patient commands can be exercised."
+    },
+    {
+      "area": "M19 billing demo",
+      "owner": "Local synthetic workforce fixture administrator",
+      "finding": "The existing demo accountant signs in. Both billing reads currently return 403 workforce_shift_inactive. Only aggregate metadata was inspected. The last seeded shift expired 10 November 2026.",
+      "required": "A new authorized demo shift is required for a positive billing read. Preserve the role, rights, revision and facility scope."
+    },
+    {
+      "area": "Hospital deployment",
+      "owner": "Integration lead, independent clinical and operations reviewers",
+      "finding": "Synthetic engineering checks cover the identified routes and named workflows. The approved real issuer, every durable form save, independent whole-spec review and clinical release are outstanding.",
+      "required": "Keep Issue #71 and all clinical release gates in place."
+    },
+    {
+      "area": "M05 consent prerequisite and M32 receipt recovery",
+      "owner": "Privacy domain and shared BFF integration owners",
+      "finding": "In a separate synthetic installation, the real consent creation call returned HTTP 503 after one directive committed. The doctor could not proceed to an encounter or unsigned note. No second command was sent.",
+      "required": "Reconcile the original write through the authorized receipt path and verify a complete doctor note save and reload through the visible application."
+    }
+  ],
+  "hostedCI": {
+    "acrossBehaviorCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
+    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46210043881",
+    "job": 141181490495,
+    "stepsExecuted": 0,
+    "reportedConclusion": "failure",
+    "annotation": "The job was not started because an Actions budget is preventing further use."
+  },
+  "formInventory": {
+    "method": "JSX/TSX source inventory at the recorded behavior commit",
+    "components": 125,
+    "forms": 169,
+    "editableControls": 861,
+    "qualification": "Contains search, filters and sign-in as well as write workflows. A count of controls cannot establish durable save behavior."
+  },
+  "controlledBrowserStatus": {
+    "initialRun": {
+      "scripts": 19,
+      "passed": 17,
+      "failed": 2
+    },
+    "portal": {
+      "initialFailure": "The prior request could satisfy the slot fixture's empty-time predicate.",
+      "followup": "The test holds each response until its loading state is visible and waits for that response to finish. Three fresh browser runs and an independent rerun each passed 24 assertion groups."
+    },
+    "encounters": {
+      "initialFailure": "The first visible check-in saving state could leave both record selectors enabled while the response was still pending.",
+      "reproducedIn": "tests/m04_encounter_overview_context.browser.mjs",
+      "firstSavingSelectorDisabledBeforeFix": [
+        false,
+        false
+      ],
+      "source": "5d7517fb63101338d8c9df29eea8f79e59657c8f",
+      "afterFix": [
+        true,
+        true
+      ],
+      "coordinatorFreshChromeRuns": 3,
+      "independentFreshChromeRuns": 1,
+      "assertionGroupsEach": 16,
+      "otherCoverage": "The 13-group shared observations fixture and the nine-group original isolation fixture also passed."
+    }
+  },
+  "postLockSuite": {
+    "source": "5d7517fb63101338d8c9df29eea8f79e59657c8f",
+    "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs",
+    "passed": 213,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 28929.6713,
+    "stdoutSHA256": "86929ac894e2be9a5dbee2483bac27fddf3394d75bffb52cd975ce4db4050c86",
+    "artifact": "integrated-ui-tests.log"
+  },
+  "observationRecovery": {
+    "source": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+    "command": "node tests/m06_context_isolation.browser.mjs",
+    "fixture": "Controlled browser HTTP receipt ledger. Tests lose the response after the existing capture or source-attachment command commits, then retry with the original ID, scope and expected revision. A definite decline on a later step preserves the recorded observation and directs the user to review it.",
+    "assertionGroups": 12,
+    "syntheticRequests": 13,
+    "browserServicePostgresIntegrated": false
+  },
+  "portalLocaleRecovery": {
+    "source": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+    "controlledBrowser": "13 focused portal and triage locale assertions, 8 responsive portal groups and 24 portal draft groups passed.",
+    "existingNodeTestsPassed": 10,
+    "frozenAuditLangExceptions": 9
+  },
+  "latestUISource": "c9fabd22573422cf438ca0b7569db2aea7758236",
+  "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
+  "imagingEditor": {
+    "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "browserCommand": "node tests/m12_report_context.browser.mjs",
+    "browserGroups": 14,
+    "controlledPosts": 2,
+    "contractCommand": "node --test tests/m12_imaging_web.test.mjs",
+    "contractsPassed": 6,
+    "baseline": "Switching between two requests could carry an unsigned draft into the second request without a prompt.",
+    "afterFix": "User can keep or discard, pending work locks the selected request, and superseded responses cannot restore the previous request. The imaging gate remains in place."
+  },
+  "databaseChecks": {
+    "scope": "Three independent disposable engineering checks with synthetic records.",
+    "observationsAndSharedLedger": {
+      "passed": 17,
+      "errors": 0,
+      "skipped": 0,
+      "source": "5d7517fb63101338d8c9df29eea8f79e59657c8f",
+      "runtime": "PostgreSQL 18.6, restricted clinical runtime without superuser or RLS bypass, four longitudinal tables enforce FORCE RLS.",
+      "qualification": "The shared command replay case uses encounter check-in. The observation suite verifies persistence and denial, and confirms local codes/free-text units and missing reference-range/critical-result behavior."
+    },
+    "notes": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "source": "5ab68126ad088980844484abc99679204aa09b12",
+      "continuousBrowserServicePostgres": false
+    },
+    "procurement": {
+      "continuousBrowserServicePostgres": true,
+      "description": "A single synthetic procurement draft saved through the visible form and reloaded from PostgreSQL with matching audit, outbox and deduplication records."
+    }
+  }
+}

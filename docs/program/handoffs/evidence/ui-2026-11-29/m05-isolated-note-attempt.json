@@ -1,0 +1,148 @@
+{
+  "result": "BLOCKED_BEFORE_NOTE_BY_AMBIGUOUS_M32_SAVE",
+  "scope": "Brand-new isolated, explicitly synthetic engineering fixture only",
+  "sourceHeadAtEvidenceCapture": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+  "project": "synqoria-note-isolated-5c79c6df88",
+  "ports": [
+    22443,
+    22444
+  ],
+  "normalOidc": true,
+  "strictHttps": true,
+  "browserCertificateBypass": false,
+  "publicCaTrust": "Fresh CA only in disposable Chrome profile certificate database; no Windows or user browser trust edits",
+  "fixtureAuthority": {
+    "kind": "Repository pre-existing SYNTHETIC-E2E stand-in, not independently issued legal or clinical consent",
+    "sources": [
+      "deploy/synthetic/init/secrets.sh:303",
+      "deploy/synthetic/init/seed.sh:39",
+      "tests/e2e_synthetic_browser.cjs:206"
+    ],
+    "workflow": "Normal existing directivemaker OIDC; intended existing checker and activator were never reached",
+    "seedUnchanged": true,
+    "newAuthorityReferenceOrGrantInvented": false,
+    "disclosureChecksDisabled": false
+  },
+  "actualFailure": {
+    "method": "POST",
+    "bffPath": "/api/privacy/proxy/directives",
+    "status": 503,
+    "error": "privacy_unavailable",
+    "source": "apps/web/app/api/privacy/proxy/[...segments]/route.ts:65",
+    "meaning": "Existing BFF upstream-fetch catch covers network/abort/response transport failure; exact low-level cause not captured. It does not establish that the service rolled back.",
+    "postFailureDatabaseCounts": {
+      "privacyDirectives": 1,
+      "noteCreateDraftEvents": 0,
+      "encounters": 0
+    },
+    "sameCommandRetried": false,
+    "directiveIdRecoveredFromDatabase": false,
+    "encounterOrNoteCommandAttempted": false
+  },
+  "readonlyChecks": {
+    "webToPrivacyTlsAnonymousDirectivesStatus": 401,
+    "directPrivacyHttpAnonymousProbeStatus": 401
+  },
+  "runtime": {
+    "postgres": "18.6",
+    "java": "openjdk version \"25.0.5\" 2026-10-20 LTS",
+    "node": "v26.13.0",
+    "chrome": "158.0.8127.88",
+    "images": {
+      "postgres": {
+        "id": "sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+        "image": "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
+      },
+      "clinical-core": {
+        "id": "sha256:98b50cb249b81659eb3cf5db09c965dbc650eff20e0ba34d94305626359e5877",
+        "image": "synqoria-synthetic/clinical-core"
+      },
+      "privacy-core": {
+        "id": "sha256:7f86ceb173e99e632567570b72e1f82b898140e9ff230afce6aef87292e566ae",
+        "image": "synqoria-synthetic/privacy-core"
+      },
+      "oidc-issuer": {
+        "id": "sha256:56219d96594ef1445c0bd0b95bc0da5c508b3097d0cd9f84459514108bbfb636",
+        "image": "synqoria-local/oidc-issuer:demo-chooser-20261128"
+      },
+      "web": {
+        "id": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+        "image": "synqoria-local/web:current"
+      },
+      "tls-edge": {
+        "id": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+        "image": "synqoria-synthetic/web"
+      }
+    },
+    "serviceStates": {
+      "privacy-core": {
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy",
+        "imageId": "sha256:7f86ceb173e99e632567570b72e1f82b898140e9ff230afce6aef87292e566ae"
+      },
+      "clinical-core": {
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy",
+        "imageId": "sha256:98b50cb249b81659eb3cf5db09c965dbc650eff20e0ba34d94305626359e5877"
+      },
+      "oidc-issuer": {
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy",
+        "imageId": "sha256:56219d96594ef1445c0bd0b95bc0da5c508b3097d0cd9f84459514108bbfb636"
+      },
+      "web": {
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy",
+        "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5"
+      },
+      "tls-edge": {
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy",
+        "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5"
+      }
+    },
+    "exceptionClassNamesOnly": {
+      "privacy-core": [],
+      "clinical-core": [],
+      "oidc-issuer": [],
+      "web": [],
+      "tls-edge": []
+    }
+  },
+  "unchangedAccessRequirements": [
+    "normal authorization-code + PKCE",
+    "existing scoped clinician/test roster only",
+    "existing maker/checker/activator separation",
+    "existing m32-http consent adapter",
+    "SYNQORIA_REQUIRE_PATIENT_DISCLOSURE=1",
+    "SYNQORIA_REQUIRE_ENCOUNTER_DISCLOSURE=1",
+    "restricted PostgreSQL role and FORCE RLS",
+    "unsigned note requires an ACTIVE encounter and note.write; neither provision nor note command attempted"
+  ],
+  "handoff": {
+    "integrationOwner": "Integration lead / root for shared web BFF transport and P03; newest Claude M32 owner for privacy service idempotency/receipt semantics. Original Claude M05 owner receives downstream workflow blocker.",
+    "reconciliation": "Retain original Idempotency-Key and exact original payload until an authorised receipt/readback resolves the outcome. Review existing same-key replay semantics; never issue a new identity after a timeout. Correlate BFF transport outcome with privacy transaction/idempotency receipt, and return a reconciled ID/version only under normal scope checks. No new API, permission or authority is proposed by this probe.",
+    "currentAttempt": "Original browser command key was not retained by the published helper; this probe does not attempt DB-based recovery or another command."
+  },
+  "limitations": [
+    "No unsigned note save/reload proof was obtained.",
+    "One committed synthetic directive is evidence of an ambiguous save, not consent or clinical acceptance.",
+    "No existing app/shared-auth/grant source or desktop deployment changed. Only a separately named disposable installation was configured and initialized from pre-existing synthetic fixture procedures; it has been removed."
+  ],
+  "productionAccepted": false,
+  "cleanup": {
+    "freshProjectContainersNetworksAndVolumesRemoved": true,
+    "desktopStackUnchanged": true,
+    "temporaryBrowserProfileTrustAndRuntimeStateRemoved": true
+  },
+  "fixtureSourceSha256": {
+    "deploy/synthetic/init/secrets.sh": "8da558b4441f20ee3c9eead2e44f724fd6d6ead9f4f489124b50d3fda795bd24",
+    "deploy/synthetic/init/seed.sh": "7ad05ca2e568705e3dfa627b6b4a32701c46df9acb02c930cb21a0fa113bd786",
+    "tests/e2e_synthetic_browser.cjs": "fa64bac95d5645e29d931adf2bc869a408ac0a7e5537cd83db68a51f667aa27d"
+  }
+}

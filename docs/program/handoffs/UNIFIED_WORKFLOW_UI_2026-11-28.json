@@ -3,7 +3,7 @@
   "date": "2026-11-28",
   "branch": "work/codex-platform-ui-2026-11-28",
   "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
-  "sourceState": "Behavior source pushed at 789a6087c1071ac642b584d98c2a454924866469; latest execution is engineering preview evidence, not independent acceptance.",
+  "sourceState": "The 29 November desktop run extends the previous 28 November navigation pass. See currentDesktopVerification for the installed build, observations and independent release dependencies.",
   "productionAuthorized": false,
   "clinicalAcceptance": false,
   "allFormsVerified": false,
@@ -692,5 +692,15 @@
       "verified-publication.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/verified-publication.log"
     },
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
+  },
+  "currentDesktopVerification": {
+    "uiSource": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
+    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+    "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
+    "scope": "Role navigation, in-page tasks, patient handoff, unsent drafts, EN/FR, 20px presentation, real navigation and isolated persistence checks.",
+    "review": "Independent whole-spec, clinical and operational review pending.",
+    "frozenFullSweepCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
+    "installedBuildQualification": "The recorded 261-page sweep and its build precede later fixes to encounter locking, patient language, observation retries and imaging drafts. Follow-up checks identify their own build."
   }
 }
