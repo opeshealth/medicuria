@@ -82,6 +82,151 @@ class HrPgIntegrationTest {
  String code(Runnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}}
  static final LocalDate HIRE=LocalDate.parse("2026-01-01");
 
+ @Test void witnessedGateCrossingsPersistOnceAndNetworkLossDoesNotCloseAVisit()throws Exception{
+  var pair=java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+  String publicKey=Base64.getEncoder().encodeToString(pair.getPublic().getEncoded());
+  Actor guard=a(k(),Perm.GATE_RECORD),replacement=a(k(),Perm.GATE_RECORD);
+  Actor employee=a(k(),Perm.SELF_WORKDAY_READ,Perm.SELF_GATE_SCAN);
+  UUID staffId=activeStaff("GATE01","1000");
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",employee.id(),staffId);
+  String poster="SYNQORIA:GATE:1:"+k();
+  String station=poster.substring(poster.lastIndexOf(':')+1);
+  UUID issue=k();
+  String badge=(String)body(ok(staff.issueBadge(officer,issue,staffId))).get("scan");
+  assertEquals(badge,body(ok(staff.issueBadge(officer,issue,staffId))).get("scan"));
+  var in=new GateRequest(poster,"IN");
+  var out=new GateRequest(badge,"OUT");
+  UUID command=k();
+  assertEquals("gate_not_configured",code(()->time.gateIntent(employee,command,in)));
+  admin.update("INSERT INTO synqoria_hr.gate_authorities VALUES (?,?,?,?)",cell,facility,"https://gate.synthetic.test",publicKey);
+  clock.now=Instant.parse("2026-11-09T22:00:00Z");
+  String binding=(String)time.gateIntent(employee,command,in).get("challenge");
+  String proof=org.synqoria.hr.gate.GateProof.sign(pair.getPrivate(),binding,station,clock.now);
+  var punch=new GatePunch(poster,"IN",proof);
+  assertEquals("gate_proof_denied",code(()->time.gatePunch(a(k(),Perm.SELF_GATE_SCAN),command,punch)));
+  assertEquals("gate_proof_denied",code(()->time.gatePunch(employee,command,new GatePunch(poster,"OUT",proof))));
+  assertEquals("permission_denied",code(()->time.gateIntent(employee,k(),out)));
+  assertEquals("permission_denied",code(()->time.gateIntent(guard,k(),in)));
+  clock.now=clock.now.plusSeconds(100);
+  assertEquals("gate_proof_denied",code(()->time.gatePunch(employee,command,punch)));
+  clock.now=clock.now.minusSeconds(100);
+  var entry=body(ok(time.gatePunch(employee,command,punch)));
+  assertEquals(station,entry.get("gate"));
+  assertEquals("GATE01",entry.get("staffNumber"));
+  assertEquals("GATE01",time.myWorkday(employee,null).get("staffNumber"));
+  UUID repeat=k();
+  String duplicate=org.synqoria.hr.gate.GateProof.sign(pair.getPrivate(),(String)time.gateIntent(employee,repeat,in).get("challenge"),station,clock.now);
+  assertEquals("invalid_transition",code(()->time.gatePunch(employee,repeat,new GatePunch(poster,"IN",duplicate))));
+  clock.now=clock.now.plusSeconds(8*3600);
+  assertEquals(200,time.gatePunch(employee,command,punch).status(),"retry after lost reply");
+  assertNull(((Map<?,?>)time.myWorkday(employee,null).get("lastGate")).get("exitedAt"));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_hr.attendance_records WHERE staff_id=?",Integer.class,staffId));
+  UUID checkout=k();
+  String exitBinding=(String)time.gateIntent(replacement,checkout,out).get("challenge");
+  String viaPoster=org.synqoria.hr.gate.GateProof.sign(pair.getPrivate(),exitBinding,station,clock.now);
+  assertEquals("gate_proof_denied",code(()->time.gatePunch(replacement,checkout,new GatePunch(badge,"OUT",viaPoster))));
+  String departure=org.synqoria.hr.gate.GateProof.sign(pair.getPrivate(),exitBinding,"T_SOUTH",clock.now);
+  var exit=new GatePunch(badge,"OUT",departure);
+  assertEquals(200,time.gatePunch(replacement,checkout,exit).status());
+  assertEquals(200,time.gatePunch(replacement,checkout,exit).status());
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_hr.attendance_records WHERE staff_id=? AND status='CAPTURED' AND work_date='2026-11-09'",Integer.class,staffId));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM synqoria_hr.audit_events WHERE aggregate_type='GATE_VISIT'",Integer.class));
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM synqoria_hr.outbox WHERE event_type LIKE 'm24.gate_visit.%'",Integer.class));
+  assertEquals(clock.now.toString(),((Map<?,?>)time.myWorkday(employee,null).get("lastGate")).get("exitedAt"));
+  assertEquals("gate_not_configured",code(()->time.gateIntent(new Actor(guard.id(),cell,k(),guard.grants()),k(),out)));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_hr.gate_visits WHERE entry_method='SELF' AND exit_method='BADGE' AND entry_witness=? AND exit_witness=?",Integer.class,employee.id(),replacement.id()));
+ }
+ @Test void badgesWorkWithoutUserAccountAndOnlyWhileCurrent()throws Exception{
+  var keys=java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+  admin.update("INSERT INTO synqoria_hr.gate_authorities VALUES (?,?,?,?)",cell,facility,"https://gate.synthetic.test",
+   Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()));
+  UUID staffId=activeStaff("NOAPP","1000");
+  admin.update("UPDATE synqoria_hr.staff SET classification='CONFIDENTIAL',user_ref=NULL WHERE id=?",staffId);
+  assertEquals("not_found",code(()->staff.issueBadge(officer,k(),staffId)));
+  Actor guard=a(k(),Perm.GATE_RECORD);
+  assertEquals("permission_denied",code(()->staff.issueBadge(guard,k(),staffId)));
+  String first=(String)body(ok(staff.issueBadge(officerConf,k(),staffId))).get("scan");
+  String current=(String)body(ok(staff.issueBadge(officerConf,k(),staffId))).get("scan");
+  assertNotEquals(first,current);
+  for(String scan:List.of(first,current)){
+   UUID key=k();
+   String binding=(String)time.gateIntent(guard,key,new GateRequest(scan,"IN")).get("challenge");
+   String proof=org.synqoria.hr.gate.GateProof.sign(keys.getPrivate(),binding,"T_MAIN",clock.now);
+   var punch=new GatePunch(scan,"IN",proof);
+   if(scan.equals(first))assertEquals("permission_denied",code(()->time.gatePunch(guard,key,punch)));
+   else assertEquals("NOAPP",body(ok(time.gatePunch(guard,key,punch))).get("staffNumber"));
+  }
+  assertEquals("permission_denied",code(()->time.gateIntent(guard,k(),new GateRequest("SYNQORIA:GATE:1:"+k(),"IN"))));
+  assertEquals("invalid_attendance",code(()->time.gateIntent(guard,k(),new GateRequest("NOAPP","IN"))));
+  ok(staff.revokeBadge(officerConf,k(),staffId));
+  UUID key=k();
+  String binding=(String)time.gateIntent(guard,key,new GateRequest(current,"OUT")).get("challenge");
+  String proof=org.synqoria.hr.gate.GateProof.sign(keys.getPrivate(),binding,"T_MAIN",clock.now);
+  assertEquals("permission_denied",code(()->time.gatePunch(guard,key,new GatePunch(current,"OUT",proof))));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_hr.staff_badges WHERE badge_hash IS NOT NULL",Integer.class));
+  assertEquals(0,admin.queryForObject("SELECT count(*) FROM synqoria_hr.audit_events WHERE details::text LIKE '%SYNQORIA:BADGE:%'",Integer.class));
+
+ }
+
+ @Test void simultaneousSelfAndAssistedEntryCommitOneVisit()throws Exception{
+  UUID employee=k(),id=activeStaff("RACE","1000");
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",employee,id);
+  var keys=java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+  admin.update("INSERT INTO synqoria_hr.gate_authorities VALUES (?,?,?,?)",cell,facility,"https://gate.synthetic.test",Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()));
+  String badge=(String)body(ok(staff.issueBadge(officer,k(),id))).get("scan");
+  String poster="SYNQORIA:GATE:1:"+k();
+  Actor own=a(employee,Perm.SELF_GATE_SCAN),desk=a(k(),Perm.GATE_RECORD);
+  var barrier=new CyclicBarrier(2);
+  try(var pool=Executors.newFixedThreadPool(2)){
+   var results=new ArrayList<Future<String>>();
+   for(boolean self:List.of(true,false)){
+    String scan=self?poster:badge;Actor actor=self?own:desk;UUID cmd=k();
+    String challenge=(String)time.gateIntent(actor,cmd,new GateRequest(scan,"IN")).get("challenge");
+    var proof=org.synqoria.hr.gate.GateProof.sign(keys.getPrivate(),challenge,self?poster.substring(poster.lastIndexOf(':')+1):"T_MAIN",clock.now);
+    results.add(pool.submit(()->{barrier.await();return code(()->time.gatePunch(actor,cmd,new GatePunch(scan,"IN",proof)));}));
+   }
+   assertEquals(Set.of("NO_ERROR","invalid_transition"),Set.of(results.get(0).get(20,TimeUnit.SECONDS),results.get(1).get(20,TimeUnit.SECONDS)));
+  }
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM synqoria_hr.gate_visits WHERE staff_id=?",Integer.class,id));
+  for(var outsider:List.of(new Actor(desk.id(),k(),facility,desk.grants()),new Actor(desk.id(),cell,k(),desk.grants()))){
+   assertTrue(db.scoped(outsider,()->db.rows("SELECT * FROM synqoria_hr.gate_employee(?)",Db.sha(badge))).isEmpty());
+   assertTrue(db.scoped(outsider,()->db.rows("SELECT id FROM synqoria_hr.gate_visits")).isEmpty());
+  }
+ }
+
+ @Test void staffWorkdayUsesOnlyTheVerifiedIdentityAndPublishedShifts(){
+  UUID nurse=k(),other=k();
+  UUID staffId=activeStaff("N301","1000"),otherStaff=activeStaff("N302","1000");
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",nurse,staffId);
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",other,otherStaff);
+  Actor self=a(nurse,Perm.SELF_WORKDAY_READ);
+  LocalDate day=LocalDate.parse("2026-11-09");
+  UUID template=id(body(ok(time.createTemplate(rosterMgr,k(),new TemplateRequest("NIGHT","22:00",480)))));
+  UUID roster=id(body(ok(time.createRoster(rosterMgr,k(),new RosterRequest(dept,day,day)))));
+  for(UUID id:List.of(staffId,otherStaff))ok(time.addShift(rosterMgr,k(),roster,new ShiftRequest(template,id,day,false)));
+  Instant in=Instant.parse("2026-11-09T21:59:00Z");
+  ok(time.capture(attendance,k(),new AttendanceRequest(staffId,day,in,null,"MANUAL",null)));
+  ok(time.capture(attendance,k(),new AttendanceRequest(otherStaff,day,in.plusSeconds(121),null,"MANUAL",null)));
+  assertEquals(List.of(),time.myWorkday(self,day).get("shifts"));
+  var submitted=body(ok(time.submit(rosterMgr,k(),roster,new TimeService.Transition(1))));
+  ok(time.review(rosterRev,k(),roster,new TimeService.Decision(ver(submitted),true,null)));
+  var result=time.myWorkday(self,day);
+  assertEquals(1,((List<?>)result.get("shifts")).size());
+  assertEquals(1,((List<?>)time.myWorkday(self,day.plusDays(1)).get("shifts")).size());
+  assertEquals(List.of(),time.myWorkday(self,day.plusDays(2)).get("shifts"));
+  var records=(List<?>)result.get("attendance");
+  assertEquals(1,records.size());
+  var entry=(Map<?,?>)records.getFirst();
+  assertEquals(Set.of("startsAt","endsAt","status"),entry.keySet());
+  assertEquals(in.toString(),entry.get("startsAt"));assertNull(entry.get("endsAt"));
+  assertEquals("permission_denied",code(()->time.myWorkday(reader,day)));
+  assertEquals("permission_denied",code(()->time.myWorkday(a(k(),Perm.SELF_WORKDAY_READ),day)));
+  assertEquals("permission_denied",code(()->time.myWorkday(new Actor(nurse,k(),facility,self.grants()),day)));
+  assertEquals("permission_denied",code(()->time.myWorkday(new Actor(nurse,cell,k(),self.grants()),day)));
+  admin.update("UPDATE synqoria_hr.staff SET user_ref=? WHERE id=?",nurse,otherStaff);
+  assertEquals("permission_denied",code(()->time.myWorkday(self,day)));
+ }
+
  // ---------------------------------------------------------------- fixtures
  UUID activeStaff(String number,String base){
   Map<String,Object> s=body(ok(staff.onboard(officer,k(),new OnboardRequest(number,"Given"+number,"Family"+number,dept,pos,HIRE,"STANDARD",null))));

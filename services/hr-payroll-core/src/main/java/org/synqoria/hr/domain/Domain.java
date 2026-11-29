@@ -25,6 +25,9 @@ public final class Domain {
 
  public static final class Perm {
   private Perm(){}
+  public static final String SELF_WORKDAY_READ="m24:self_workday_read";
+  public static final String SELF_GATE_SCAN="m24:self_gate_scan";
+  public static final String GATE_RECORD="m24:gate_record";
   public static final String STAFF_READ="m24:staff_read", STAFF_MANAGE="m24:staff_manage", STAFF_APPROVE="m24:staff_approve", CONFIDENTIAL_READ="m24:confidential_read",
    COMP_READ="m24:comp_read", CONTRACT_MANAGE="m24:contract_manage", CONTRACT_APPROVE="m24:contract_approve",
    ROSTER_READ="m24:roster_read", ROSTER_MANAGE="m24:roster_manage", ROSTER_REVIEW="m24:roster_review", OVERTIME_AUTHORIZE="m24:overtime_authorize",
@@ -33,7 +36,7 @@ public final class Domain {
    SHIFT_AUTHORITY_READ="m24:shift_authority_read", PAYMENT_INSTRUCT="m24:payment_instruct", PAYMENT_CONFIRM="m24:payment_confirm", RECONCILE="m24:reconcile", EXPORT="m24:export";
   public static final Set<String> ALL=Set.of(STAFF_READ,STAFF_MANAGE,STAFF_APPROVE,CONFIDENTIAL_READ,COMP_READ,CONTRACT_MANAGE,CONTRACT_APPROVE,ROSTER_READ,ROSTER_MANAGE,
    ROSTER_REVIEW,OVERTIME_AUTHORIZE,ATTENDANCE_CAPTURE,ATTENDANCE_REVIEW,LEAVE_REQUEST,LEAVE_DECIDE,LEAVE_READ,RULES_MANAGE,RULES_APPROVE,PAYROLL_READ,PAYROLL_PREPARE,
-   PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ);
+   PAYROLL_APPROVE,PAYMENT_INSTRUCT,PAYMENT_CONFIRM,RECONCILE,EXPORT,SHIFT_AUTHORITY_READ,SELF_WORKDAY_READ,SELF_GATE_SCAN,GATE_RECORD);
   /** Checker-side permissions: never combined with the matching maker permission in one role by policy (also enforced per record). */
   public static final Set<String> CHECKER=Set.of(STAFF_APPROVE,CONTRACT_APPROVE,ROSTER_REVIEW,LEAVE_DECIDE,RULES_APPROVE,PAYROLL_APPROVE,PAYMENT_CONFIRM,ATTENDANCE_REVIEW);
  }

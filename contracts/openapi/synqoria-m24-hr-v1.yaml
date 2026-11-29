@@ -526,6 +526,242 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AccountRequest'
+  /staff/{id}/badge:
+    post:
+      operationId: issueBadge
+      summary: Issue badge
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - staffNumber
+                - scan
+                - revision
+                properties:
+                  staffNumber:
+                    type: string
+                  scan:
+                    type: string
+                  revision:
+                    type: integer
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /staff/{id}/badge/revoke:
+    post:
+      operationId: revokeBadge
+      summary: Revoke badge
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                - revision
+                properties:
+                  status:
+                    type: string
+                  revision:
+                    type: integer
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /gate/access:
+    get:
+      operationId: gateAccess
+      summary: Gate access
+      description: Returns only this authenticated worker's self, attendant and workday grants.
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - self
+                - attendant
+                - workday
+                properties:
+                  self:
+                    type: boolean
+                  attendant:
+                    type: boolean
+                  workday:
+                    type: boolean
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /gate/intent:
+    post:
+      operationId: gateIntent
+      summary: Gate intent
+      description: A GATE QR selects the employee linked to the verified subject. A BADGE QR selects an active badge and requires a gate attendant.
+        Gate punch requires the corresponding signed on-site proof. Use the same Idempotency-Key from intent through punch and every retry.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - origin
+                - challenge
+                properties:
+                  origin:
+                    type: string
+                  challenge:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-permission-by-scan:
+        GATE: m24:self_gate_scan
+        BADGE: m24:gate_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GateRequest'
+  /gate/punch:
+    post:
+      operationId: gatePunch
+      summary: Gate punch
+      description: A GATE QR selects the employee linked to the verified subject. A BADGE QR selects an active badge and requires a gate attendant.
+        Gate punch requires the corresponding signed on-site proof. Use the same Idempotency-Key from intent through punch and every retry.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: Confirmed result
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - commandId
+                - staffNumber
+                - visitId
+                - direction
+                - at
+                - gate
+                properties:
+                  commandId:
+                    type: string
+                    format: uuid
+                  staffNumber:
+                    type: string
+                  visitId:
+                    type: string
+                    format: uuid
+                  direction:
+                    type: string
+                  at:
+                    type: string
+                    format: date-time
+                  gate:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-permission-by-scan:
+        GATE: m24:self_gate_scan
+        BADGE: m24:gate_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatePunch'
+  /me/workday:
+    get:
+      operationId: myWorkday
+      summary: My workday
+      description: Requires `m24:self_workday_read`.
+      parameters:
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      x-permission: m24:self_workday_read
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
   /shift-templates:
     get:
       operationId: templates
@@ -2187,6 +2423,40 @@ components:
           type: string
         importRef:
           type: string
+    GateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        scan:
+          type: string
+          pattern: ^SYNQORIA:(GATE|BADGE):1:[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$
+        direction:
+          type: string
+          enum:
+          - IN
+          - OUT
+      required:
+      - scan
+      - direction
+    GatePunch:
+      type: object
+      additionalProperties: false
+      properties:
+        scan:
+          type: string
+          pattern: ^SYNQORIA:(GATE|BADGE):1:[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$
+        direction:
+          type: string
+          enum:
+          - IN
+          - OUT
+        proof:
+          type: string
+          maxLength: 220
+      required:
+      - scan
+      - direction
+      - proof
     ImportRequest:
       type: object
       additionalProperties: false
@@ -2348,6 +2618,7 @@ x-permissions:
   - m24:contract_approve
   - m24:contract_manage
   - m24:export
+  - m24:gate_record
   - m24:leave_decide
   - m24:leave_read
   - m24:leave_request
@@ -2363,6 +2634,8 @@ x-permissions:
   - m24:roster_review
   - m24:rules_approve
   - m24:rules_manage
+  - m24:self_gate_scan
+  - m24:self_workday_read
   - m24:shift_authority_read
   - m24:staff_approve
   - m24:staff_manage

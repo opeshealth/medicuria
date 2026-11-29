@@ -101,6 +101,16 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
                                        "404": {"$ref": "#/components/responses/NotFound"}, "409": {"$ref": "#/components/responses/Conflict"}, "422": {"$ref": "#/components/responses/Invalid"}})
     else:
         operation["responses"].update({"200": {"$ref": "#/components/responses/Result"}, "404": {"$ref": "#/components/responses/NotFound"}, "422": {"$ref": "#/components/responses/Invalid"}})
+    if op == "gateAccess":
+        operation["description"] = "Returns only this authenticated worker's self, attendant and workday grants."
+    if op in {"gateIntent", "gatePunch"}:
+        operation.pop("x-permission")
+        operation["x-permission-by-scan"] = {"GATE": PERM_CONST["SELF_GATE_SCAN"], "BADGE": PERM_CONST["GATE_RECORD"]}
+        operation["description"] = (
+            "A GATE QR selects the employee linked to the verified subject. A BADGE QR selects an active badge and "
+            "requires a gate attendant. Gate punch requires the corresponding signed on-site proof. "
+            "Use the same Idempotency-Key from intent through punch and every retry."
+        )
     if body_ref:
         operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": {"$ref": f"#/components/schemas/{body_ref}"}}}}
     if op in op_ids:
@@ -108,6 +118,25 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
     op_ids.add(op)
     paths.setdefault("/" + path.lstrip("/"), {})[verb.lower()] = operation
 
+for name in ("GateRequest", "GatePunch"):
+    schemas[name]["required"] = list(schemas[name]["properties"])
+    schemas[name]["properties"]["scan"]["pattern"] = r"^SYNQORIA:(GATE|BADGE):1:[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$"
+    schemas[name]["properties"]["direction"]["enum"] = ["IN", "OUT"]
+schemas["GatePunch"]["properties"]["proof"]["maxLength"] = 220
+
+def gate_response(path, verb, fields):
+    properties = {key: schema_of(value) for key, value in fields.items()}
+    operation = paths[path][verb]
+    operation["responses"]["200"] = {"description": "Confirmed result", "content": {"application/json": {"schema": {
+        "type": "object", "required": list(properties), "properties": properties}}}}
+    operation["responses"].pop("201", None)
+
+gate_response("/gate/access", "get", {"self": "boolean", "attendant": "boolean", "workday": "boolean"})
+gate_response("/gate/intent", "post", {"origin": "String", "challenge": "String"})
+gate_response("/gate/punch", "post", {"commandId": "UUID", "staffNumber": "String", "visitId": "UUID",
+                                      "direction": "String", "at": "Instant", "gate": "String"})
+gate_response("/staff/{id}/badge", "post", {"staffNumber": "String", "scan": "String", "revision": "long"})
+gate_response("/staff/{id}/badge/revoke", "post", {"status": "String", "revision": "long"})
 perms = sorted(set(PERM_CONST.values()))
 doc = {
     "openapi": "3.1.0",

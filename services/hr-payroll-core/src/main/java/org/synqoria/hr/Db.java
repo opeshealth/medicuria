@@ -59,6 +59,10 @@ public class Db {
  }
 
  String encode(Object o){return json.writeValueAsString(o);}
+ /** Serializes badge lifecycle and gate crossings, including the first visit before a row exists. */
+ void lockAttendance(UUID employee){
+  jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))",employee.toString());
+ }
  Object decode(String s){return json.readValue(s,Object.class);}
  static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}

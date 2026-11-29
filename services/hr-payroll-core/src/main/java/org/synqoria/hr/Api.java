@@ -48,7 +48,30 @@ public class Api {
  @PostMapping("/payment-account-changes/{id}/decision") public ResponseEntity<Object> accountDecision(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.Decision b,@AuthenticationPrincipal Jwt j){return out(staff.decideAccountChange(actor(j),key(k),id,req(b)));}
  @PostMapping("/staff/{id}/payment-account") public ResponseEntity<Object> account(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody StaffService.AccountRequest b,@AuthenticationPrincipal Jwt j){return out(staff.setPaymentAccount(actor(j),key(k),id,req(b)));}
 
+ @PostMapping("/staff/{id}/badge")
+ public ResponseEntity<Object> issueBadge(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){
+  return out(staff.issueBadge(actor(j),key(k),id));
+ }
+ @PostMapping("/staff/{id}/badge/revoke")
+ public ResponseEntity<Object> revokeBadge(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@AuthenticationPrincipal Jwt j){
+  return out(staff.revokeBadge(actor(j),key(k),id));
+ }
+
  // ---- S03 roster
+ @GetMapping("/gate/access")
+ public ResponseEntity<Map<String,Object>> gateAccess(@AuthenticationPrincipal Jwt j){return ok(time.gateAccess(actor(j)));}
+ @PostMapping("/gate/intent")
+ public ResponseEntity<Map<String,Object>> gateIntent(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.GateRequest request,@AuthenticationPrincipal Jwt j){
+  return ok(time.gateIntent(actor(j),key(k),req(request)));
+ }
+ @PostMapping("/gate/punch")
+ public ResponseEntity<Object> gatePunch(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.GatePunch request,@AuthenticationPrincipal Jwt j){
+  return out(time.gatePunch(actor(j),key(k),req(request)));
+ }
+ @GetMapping("/me/workday")
+ public ResponseEntity<Map<String,Object>> myWorkday(@RequestParam(required=false) LocalDate date,@AuthenticationPrincipal Jwt j){
+  return ok(time.myWorkday(actor(j),date));
+ }
  @GetMapping("/shift-templates") public ResponseEntity<List<Map<String,Object>>> templates(@AuthenticationPrincipal Jwt j){return ok(time.templates(actor(j)));}
  @PostMapping("/shift-templates") public ResponseEntity<Object> template(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.TemplateRequest b,@AuthenticationPrincipal Jwt j){return out(time.createTemplate(actor(j),key(k),req(b)));}
  @PostMapping("/coverage") public ResponseEntity<Object> coverage(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.CoverageRequest b,@AuthenticationPrincipal Jwt j){return out(time.setCoverage(actor(j),key(k),req(b)));}

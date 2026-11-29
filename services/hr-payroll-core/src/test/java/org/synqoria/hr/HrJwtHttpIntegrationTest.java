@@ -203,6 +203,46 @@ class HrJwtHttpIntegrationTest {
   assertEquals(403,call("POST","/runs/"+UUID.randomUUID()+"/export",as(USER_A,"m24:payroll_read"),"{}").statusCode(),"export needs its own grant");
  }
 
+ @Test void employeeCanEnterAndAttendantCanCheckSameEmployeeOutOverHttp()throws Exception{
+  String hr=good("m24:staff_manage");
+  UUID employee=UUID.randomUUID(),attendant=UUID.randomUUID();
+  String own=as(employee,"m24:self_gate_scan","m24:self_workday_read"),desk=as(attendant,"m24:gate_record");
+  assertEquals(Map.of("self",false,"attendant",true,"workday",false),map(call("GET","/gate/access",desk,null)));
+  assertEquals(403,call("GET","/me/workday",desk,null).statusCode());
+  var department=map(call("POST","/departments",hr,JSON.writeValueAsString(Map.of("code","GATE","name","Gate"))));
+  var position=map(call("POST","/positions",hr,JSON.writeValueAsString(Map.of("code","PORTER","title","Porter","departmentId",department.get("id")))));
+  var person=map(call("POST","/staff",hr,JSON.writeValueAsString(Map.of("staffNumber","QRHTTP","givenName","Synthetic","familyName","Worker",
+   "departmentId",department.get("id"),"positionId",position.get("id"),"hireDate","2026-01-01","userRef",employee))));
+  String staffPath="/staff/"+person.get("id");
+  var change=map(call("POST",staffPath+"/changes",hr,JSON.writeValueAsString(Map.of("expectedVersion",1,"kind","ACTIVATE","effectiveDate","2026-01-01","reason","synthetic hire"))));
+  assertEquals(200,call("POST","/changes/"+change.get("id")+"/decision",as(USER_B,"m24:staff_approve"),
+   JSON.writeValueAsString(Map.of("expectedVersion",change.get("version"),"approve",true))).statusCode());
+  assertEquals(403,call("POST",staffPath+"/badge",desk,"{}").statusCode());
+  String badge=(String)map(call("POST",staffPath+"/badge",hr,"{}")).get("scan");
+  UUID gate=UUID.randomUUID();
+  var signing=KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+  admin().update("INSERT INTO synqoria_hr.gate_authorities VALUES (?,?,?,?)",CELL,FAC,"https://gate.synthetic.test",Base64.getEncoder().encodeToString(signing.getPublic().getEncoded()));
+  for(boolean entry:List.of(true,false)){
+   String key=UUID.randomUUID().toString();
+   String scan=entry?"SYNQORIA:GATE:1:"+gate:badge,token=entry?own:desk,direction=entry?"IN":"OUT";
+   String intent=JSON.writeValueAsString(Map.of("scan",scan,"direction",direction));
+   assertEquals(403,call("POST","/gate/intent",entry?desk:own,intent,key).statusCode());
+   var authority=map(call("POST","/gate/intent",token,intent,key));
+   String proof=org.synqoria.hr.gate.GateProof.sign(signing.getPrivate(),(String)authority.get("challenge"),entry?gate.toString():"T_GATE",Instant.now());
+   String payload=JSON.writeValueAsString(Map.of("scan",scan,"direction",direction,"proof",proof));
+   var recorded=call("POST","/gate/punch",token,payload,key);
+   assertEquals(200,recorded.statusCode(),recorded.body());
+   var receipt=map(recorded);
+   assertEquals(key,receipt.get("commandId"));assertEquals("QRHTTP",receipt.get("staffNumber"));
+   assertEquals(receipt,map(call("POST","/gate/punch",token,payload,key)));
+  }
+  var day=map(call("GET","/me/workday",own,null));
+  assertEquals("QRHTTP",day.get("staffNumber"));
+  assertNotNull(((Map<?,?>)day.get("lastGate")).get("exitedAt"));
+  assertEquals(1,((List<?>)day.get("attendance")).size());
+  assertEquals("REVOKED",map(call("POST",staffPath+"/badge/revoke",hr,"{}")).get("status"));
+ }
+
  @Test void shiftAuthorityFeedIsGatedCarriesNoPermissionsAndIsSnakeCase()throws Exception{
   assertEquals(403,call("GET","/shift-authority",good("m24:roster_read"),null).statusCode(),"a roster reader is not the grant-issuer feed");
   assertEquals(401,call("GET","/shift-authority",null,null).statusCode());

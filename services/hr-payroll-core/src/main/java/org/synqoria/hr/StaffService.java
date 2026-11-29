@@ -76,6 +76,32 @@ public class StaffService {
    return new Reply(201,staff(a,id));
   });
  }
+ public Reply issueBadge(Actor a,UUID cmd,UUID staffId){
+  a.require(Perm.STAFF_MANAGE);
+  return db.command(a,cmd,"BADGE_ISSUE",staffId,()->{
+   db.lockAttendance(staffId);
+   var person=db.one("SELECT staff_number,status FROM synqoria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   if(!"ACTIVE".equals(person.get("status")))throw new Violation("invalid_transition");
+   String scan="SYNQORIA:BADGE:1:"+UUID.randomUUID();
+   long revision=db.jdbc.queryForObject("""
+    INSERT INTO synqoria_hr.staff_badges(cell_id,facility_id,staff_id,badge_hash,revision) VALUES (?,?,?,?,1)
+    ON CONFLICT (cell_id,facility_id,staff_id) DO UPDATE SET badge_hash=EXCLUDED.badge_hash,
+    revision=synqoria_hr.staff_badges.revision+1 RETURNING revision
+    """,Long.class,a.cell(),a.facility(),staffId,Db.sha(scan));
+   db.audit(a,cmd,"STAFF_BADGE",staffId,"ISSUE",null,"ISSUED",revision,Map.of());
+   return new Reply(200,m("staffNumber",person.get("staffNumber"),"scan",scan,"revision",revision));
+  });
+ }
+ public Reply revokeBadge(Actor a,UUID cmd,UUID staffId){
+  a.require(Perm.STAFF_MANAGE);
+  return db.command(a,cmd,"BADGE_REVOKE",staffId,()->{
+   db.lockAttendance(staffId);
+   db.one("SELECT id FROM synqoria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   var result=db.one("UPDATE synqoria_hr.staff_badges SET badge_hash=NULL,revision=revision+1 WHERE staff_id=? AND badge_hash IS NOT NULL RETURNING revision",staffId);
+   db.audit(a,cmd,"STAFF_BADGE",staffId,"REVOKE","ISSUED","REVOKED",((Number)result.get("revision")).longValue(),Map.of());
+   return new Reply(200,m("status","REVOKED","revision",result.get("revision")));
+  });
+ }
  /** Minimised projection: never includes compensation. Confidential rows are filtered by row-level security. */
  private Map<String,Object> staff(Actor a,UUID id){
   return db.one("SELECT s.id,s.staff_number,s.given_name,s.family_name,s.status,s.classification,s.department_id,d.code AS department_code,s.position_id,p.title AS position_title,"+
@@ -104,6 +130,7 @@ public class StaffService {
   a.require(Perm.STAFF_READ);
   return db.scoped(a,()->{
    Map<String,Object> s=new LinkedHashMap<>(staff(a,id));
+   s.put("canManageBadge",a.has(Perm.STAFF_MANAGE));
    s.put("changes",db.rows("SELECT id,kind,effective_date,status,reason,requested_by,decided_by,applied_at FROM synqoria_hr.staff_changes WHERE staff_id=? ORDER BY created_at DESC LIMIT 50",id));
    s.put("history",db.rows("SELECT event_id,action,from_status,to_status,aggregate_version,actor_id,occurred_at FROM synqoria_hr.audit_events WHERE aggregate_type='STAFF' AND aggregate_id=? ORDER BY occurred_at,event_id",id));
    if(a.has(Perm.COMP_READ))
