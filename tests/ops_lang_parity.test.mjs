@@ -105,22 +105,50 @@ test("every workbench field label (SHAPES) has an English and French wbf.<module
  assert.ok(n > 90, "field labels found: " + n);
 });
 
+// The review queue also tracks six clinical strings rendered outside the shared operations table.
+function triageReviewStrings() {
+ const values = new Map();
+ const intake = "apps/web/components/triage/EmergencyIntakeWorkbench.tsx";
+ const queue = "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx";
+ const source = read(intake);
+ const dict = source.match(/const dict\s*=\s*\{([\s\S]*?)\n\} as const;/)?.[1];
+ assert.ok(dict, "Emergency intake dictionary");
+ const languages = dict.split(/\n\s*fr\s*:\s*\{/);
+ assert.equal(languages.length, 2, "English and French emergency intake dictionaries");
+ for (const key of ["firstLook", "retry", "next", "reconcile", "e503"]) {
+  const literal = new RegExp(`\\b${key}\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`);
+  const [en, fr] = languages.map(block => {
+   const match = block.match(literal);
+   assert.ok(match, `Missing emergency intake text for ${key}`);
+   return JSON.parse(match[1]);
+  });
+  values.set("m03.emergencyIntake." + key, {en, fr, source: intake});
+ }
+ const link = read(queue).match(/<Link\s+href="\/workforce\/clinical\/M03-S02">\s*\{locale\s*===\s*"fr"\s*\?\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")\}/);
+ assert.ok(link, "Bilingual emergency intake link in the triage queue");
+ values.set("m03.queue.emergencyIntake", {en: JSON.parse(link[2]), fr: JSON.parse(link[1]), source: queue});
+ return values;
+}
+
 test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switch, unreviewed, and matches the tables", () => {
  const path = "docs/certification/FRENCH_REVIEW_QUEUE.json";
  assert.ok(existsSync(resolve(root, path)), path);
  const queue = JSON.parse(read(path));
  assert.ok(Array.isArray(queue.entries));
+ const clinical = triageReviewStrings();
  const seen = new Set();
  for (const e of queue.entries) {
   assert.ok(!seen.has(e.key), "duplicate " + e.key); seen.add(e.key);
   assert.equal(typeof e.reviewed, "boolean", e.key);
   assert.equal(typeof e.needsClinicalTerminologyReview, "boolean", e.key);
-  assert.equal(e.en, i18n.en[e.key], "EN drift " + e.key);
-  assert.equal(e.fr, i18n.fr[e.key], "FR drift " + e.key + " (edit the table and the queue together)");
+  const inline = clinical.get(e.key);
+  if (inline) assert.ok(e.source.includes(inline.source), "Wrong source for " + e.key);
+  assert.equal(e.en, inline ? inline.en : i18n.en[e.key], "EN drift " + e.key);
+  assert.equal(e.fr, inline ? inline.fr : i18n.fr[e.key], "FR drift " + e.key + " (edit the table and the queue together)");
   assert.ok(Array.isArray(e.source) && e.source.length > 0, e.key);
   for (const s of e.source) assert.ok(existsSync(resolve(root, s)), `${e.key}: source ${s} missing`);
  }
- const expected = Object.keys(i18n.fr).filter(k => !PRE_EXISTING_FR.includes(k));
+ const expected = [...Object.keys(i18n.fr).filter(k => !PRE_EXISTING_FR.includes(k)), ...clinical.keys()];
  assert.deepEqual([...seen].sort(), expected.sort(), "queue must list exactly the French keys added after the switch");
  assert.ok(queue.entries.every(e => e.reviewed === false) || queue.entries.some(e => e.reviewed === true), "reviewed flags are booleans");
 });
