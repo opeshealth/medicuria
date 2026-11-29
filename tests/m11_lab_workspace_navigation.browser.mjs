@@ -69,7 +69,23 @@ try{
  fixture.resultStatus='VERIFIED';await linkTo('Laboratory report and amendment').click();await page.locator('#lm-ord').waitFor();assert.equal(await page.locator('#lm-ord').inputValue(),A);await page.getByRole('cell',{name:'0',exact:true}).waitFor();pass();
  await page.locator('select').first().selectOption('fr');await page.getByRole('heading',{name:'Rapport de laboratoire et rectification',exact:true}).waitFor();assert.equal(await linkTo('Demandes de laboratoire').count(),1);pass();
  await page.setViewportSize({width:360,height:800});assert.equal(await page.locator('main').evaluate(el=>el.getBoundingClientRect().width<=360),true);assert.equal(await page.locator('body').evaluate(el=>el.scrollWidth<=360),true);pass();
- for(const status of [503,401]){fixture.status=status;await page.goto(origin);await page.getByRole('button',{name:'Retry connection',exact:true}).waitFor();assert.equal(await select().count(),0);assert.equal(await page.getByRole('button',{name:'Accept order',exact:true}).count(),0);pass();}
+ // The preceding real language control selected French. A reload must keep that
+ // preference, including terminal refusal/recovery controls in both scenarios.
+ for(const status of [503,401]){
+  fixture.status=status;
+  const refused=page.waitForResponse(response=>new URL(response.url()).pathname.startsWith('/api/lab/proxy/')&&response.status()===status);
+  await page.goto(origin);
+  await refused;
+  await page.getByRole('button',{name:'Réessayer la connexion',exact:true}).waitFor();
+  assert.equal(await page.locator('main').getAttribute('lang'),'fr');
+  assert.equal(await page.locator('select').first().inputValue(),'fr');
+  await page.locator('[data-refusal="'+(status===503?'off':'signin')+'"][lang="fr"]').waitFor();
+  assert.equal(await page.getByRole('button',{name:'Retry connection',exact:true}).count(),0);
+  assert.equal(await select().count(),0);
+  assert.equal(await page.getByRole('button',{name:'Accept order',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Accepter la demande',exact:true}).count(),0);
+  pass();
+ }
  assert.equal(fixture.commands.length,0);const storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));assert.equal(storage.includes(A)||storage.includes(SA),false);pass();
  console.log(JSON.stringify({scope:'synthetic_api_fixture_real_react_chrome',assertions,sourceSHA256:createHash('sha256').update(await readFile(source)).digest('hex'),liveHospitalIntegration:false}));await context.close();
 }finally{await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await rm(temporary,{recursive:true,force:true});}

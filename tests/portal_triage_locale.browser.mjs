@@ -39,11 +39,16 @@ try{
 
 
  await page.route("https://fixture.invalid/**",async route=>{const u=new URL(route.request().url());if(u.pathname.startsWith("/api/")){assert.equal(route.request().method(),"GET");await answer(route,200,u.pathname.endsWith("/home")?{subject:null,sections:{}}:u.pathname.includes("/registry/")?{items:[]}:[]);return;}await route.fulfill({contentType:"text/html",body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><div id="root"></div>'});});
- async function open(query,stored){await page.goto("https://fixture.invalid/portal/patient"+query);await page.evaluate(value=>{localStorage.clear();if(value)localStorage.setItem("synq_lang",value);},stored);await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});}
- for(const [query,stored,expected] of [["","fr","fr"],["?lang=en","fr","en"],["?lang=fr","en","fr"],["",null,"en"]]){
+ async function open(query,stored){
+  await context.clearCookies({name:"synq_lang"});
+  await page.goto("https://fixture.invalid/portal/patient"+query);
+  await page.evaluate(value=>{localStorage.clear();if(value)localStorage.setItem("synq_lang",value);},stored);
+  await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
+ }
+ for(const [query,stored,expected] of [["","fr","fr"],["?lang=en","fr","en"],["?lang=fr","en","fr"],["",null,"en"],["?lang=fr&lang=en","en","en"]]){
  await open(query,stored);await page.evaluate(()=>window.mount());await page.waitForFunction(expected=>document.querySelector("main")?.lang===expected,expected);
  assert.equal(await page.getByRole("heading",{name:expected==="fr"?"Connexion requise":"Sign in required",exact:true}).count(),1);assert.equal(await page.locator('a[href="/portal?lang='+expected+'"]').count(),1);assertions++;
- await page.evaluate(()=>window.lang("fr"));await page.waitForTimeout(40);assert.equal(await page.locator("main").getAttribute("lang"),query==="?lang=en"?"en":"fr");assertions++;
+ await page.evaluate(()=>window.lang("fr"));await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,query==="?lang=en"?"en":"fr");assertions++;
  }
  await open("","fr");await page.evaluate(()=>window.mount(false,"S06"));await page.locator('a[href="/portal/patient?screen=M18-S06&lang=en"]').waitFor();assertions++;
  await open("?screen=M18-S06","fr");await page.evaluate(()=>window.mount(true,"S06"));await page.locator("textarea").fill("SYNTHETIC UNSAVED DRAFT");await page.evaluate(()=>window.lang("en"));await page.getByRole("button",{name:"Send message",exact:true}).waitFor();assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assert.equal(new URL(page.url()).searchParams.get("screen"),"M18-S06");assertions++;
@@ -62,6 +67,7 @@ try{
   await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,language);
   assertions++;
  }
+ await context.clearCookies({name:"synq_lang"});
  await page.goto("https://fixture.invalid/login?workspace=operations&error=signin");
  await page.evaluate(()=>localStorage.setItem("synq_lang","fr"));
  await page.addScriptTag({content:bundle});

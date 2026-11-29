@@ -51,7 +51,13 @@ try{
  });server.listen(0,"127.0.0.1");await once(server,"listening");
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));const navigationMessages=[];let accept=true;page.on("dialog",async d=>{dialogs++;navigationMessages.push(d.message());await(accept?d.accept():d.dismiss());});
- const open=async()=>{await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator("#dg-pat option").filter({hasText:P.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-pat").selectOption(P);await page.locator("#dg-enc option").filter({hasText:E.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-enc").selectOption(E);await page.getByRole("button",{name:"Load diagnoses",exact:true}).click();await page.getByRole("button",{name:"Record diagnosis",exact:true}).isEnabled();};
+ // Use the editor's visible selector for each scenario; never erase shared preferences.
+ const selectLanguage=async language=>{
+  const selector=page.locator("main select").first();await selector.waitFor();
+  if(await selector.inputValue()!==language)await selector.selectOption(language);
+  await page.locator(`main[lang="${language}"]`).waitFor();
+ };
+ const open=async(language="en")=>{await page.goto(`http://127.0.0.1:${server.address().port}`);await selectLanguage(language);await page.locator("#dg-pat option").filter({hasText:P.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-pat").selectOption(P);await page.locator("#dg-enc option").filter({hasText:E.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-enc").selectOption(E);await page.getByRole("button",{name:language==="fr"?"Charger les diagnostics":"Load diagnoses",exact:true}).click();await page.getByRole("button",{name:language==="fr"?"Enregistrer le diagnostic":"Record diagnosis",exact:true}).isEnabled();};
  const enter=async()=>{await page.locator("#dg-code").fill("SYN.1");await page.locator("#dg-disp").fill("Synthetic diagnosis");};
  const save=()=>page.getByRole("button",{name:"Record diagnosis",exact:true}).click();
  await open();await enter();accept=false;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.locator("#dg-pat").inputValue(),P);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
@@ -72,7 +78,7 @@ try{
   }document.body.prepend(holder);
  });
  for(const language of ["en","fr"]){
-  await open();await enter(); if(language==="fr")await page.locator("main select").first().selectOption("fr"); await installNavigationLinks();accept=false;
+  await open(language);await enter(); await installNavigationLinks();accept=false;
   for(const keyboard of [false,true]){
    const before=dialogs;if(keyboard){await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");}else await page.locator("#navigation-spa").click();
    assert.equal(dialogs-before,1);assert.match(navigationMessages.at(-1),language==="fr"?/^Des modifications/:/^You have unsaved/);assert.equal(new URL(page.url()).pathname,"/");assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
@@ -82,6 +88,9 @@ try{
   const reloadBefore=dialogs;await page.reload({timeout:3000}).catch(()=>{});assert.equal(dialogs-reloadBefore,1,"cancelled refresh uses one native unload warning");assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
   accept=true; const nativeBefore=dialogs;await page.locator("#navigation-native").click();assert.equal(new URL(page.url()).pathname,"/synthetic-native-target");assert.equal(dialogs-nativeBefore,1,"one custom prompt, no second native unload prompt");assertions++;
  }
+ // The previous French case left through a real native link; a new editor keeps that preference.
+ await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator('main[lang="fr"]').waitFor();
+ assert.equal(await page.locator("main select").first().inputValue(),"fr","French persists across native navigation back to the editor");assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");assertions++;
  await open();await enter(); await installNavigationLinks();accept=false; const language="en";hold=defer();await page.getByRole("button",{name:"Record diagnosis",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").closest("fieldset").disabled);
  const pendingDialogs=dialogs;await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(dialogs,pendingDialogs);assert.equal(await page.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),true);assertions++;
  hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor(); accept=true;

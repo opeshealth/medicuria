@@ -86,7 +86,14 @@ try{
  const page=await context.newPage();const clientErrors=[];page.on("pageerror",error=>clientErrors.push(error.name+": "+error.message));let dialogMode="accept",dialogs=0;const navigationMessages=[];
  page.on("dialog",async dialog=>{dialogs++;navigationMessages.push(dialog.message());await(dialogMode==="dismiss"?dialog.dismiss():dialog.accept());});
  const ready=()=>page.locator('[data-clinical-status="ready"]').waitFor();
- const open=async(screen="M05-S02")=>{await page.goto(origin+"/?screen="+screen);await ready();};
+ // Independent English scenarios choose the real visible control; saved locale is never reset in storage.
+ const selectLanguage=async language=>{
+  const editor=page.locator("main.syn-note");await editor.waitFor();
+  if(await editor.getAttribute("lang")!==language)await editor.getByRole("button",{name:language==="en"?"English":"Français",exact:true}).click();
+  await page.locator(`main.syn-note[lang="${language}"]`).waitFor();
+ };
+ const navigate=async(screen="M05-S02")=>{await page.goto(origin+"/?screen="+screen);await ready();};
+ const open=async(screen="M05-S02")=>{await navigate(screen);await selectLanguage("en");};
  const title=()=>page.getByLabel("Title",{exact:true}),body=()=>page.getByLabel("Note text",{exact:false});
  const section=name=>page.getByLabel(name,{exact:false});
  const save=async name=>{await page.getByRole("button",{name,exact:true}).click();await ready();};
@@ -130,8 +137,11 @@ try{
  for(const status of [401,403,404]){
   await open();await body().fill("SYNTHETIC PRIVATE BUFFER "+status);fixture.nextStatus=status;await page.getByRole("button",{name:"Save text",exact:true}).click();await page.locator(`[data-clinical-status="${status===401?"login":"denied"}"]`).waitFor();assert.equal(await body().count(),0);assert.equal((await page.locator("main").innerText()).includes("SYNTHETIC PRIVATE BUFFER"),false);assert.equal(await page.locator("#note-patient").inputValue(),"");assert.equal(await page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,"scope denial clears the unsaved navigation state");pass();
  }
- await open();await page.getByRole("button",{name:"Français",exact:true}).click();await page.getByLabel("Titre",{exact:true}).fill("Titre synthétique");await page.getByLabel("Texte de la note",{exact:false}).fill("Texte synthétique non envoyé");await save("Enregistrer le titre");assert.equal(await page.getByLabel("Texte de la note",{exact:false}).inputValue(),"Texte synthétique non envoyé");pass();
- fixture.notes.get(N).status="SIGNED";await open("M05-S05");const notesBeforeAmend=fixture.notes.size;fixture.failAfterCommit=true;await page.getByRole("button",{name:"Create linked amendment",exact:true}).click();await page.locator('[data-clinical-status="unavailable"]').waitFor();const uncertainAmend=fixture.commands.at(-1),amendRevision=fixture.revision;await page.getByRole("button",{name:"Create linked amendment",exact:true}).click();await ready();assert.equal(fixture.commands.at(-1).commandId,uncertainAmend.commandId);assert.equal(fixture.commands.at(-1).inputs.noteId,uncertainAmend.inputs.noteId);assert.equal(fixture.notes.size,notesBeforeAmend+1);assert.equal(fixture.revision,amendRevision);pass();
+ await open();await selectLanguage("fr");await page.getByLabel("Titre",{exact:true}).fill("Titre synthétique");await page.getByLabel("Texte de la note",{exact:false}).fill("Texte synthétique non envoyé");await save("Enregistrer le titre");assert.equal(await page.getByLabel("Texte de la note",{exact:false}).inputValue(),"Texte synthétique non envoyé");pass();
+ fixture.notes.get(N).status="SIGNED";await navigate("M05-S05");
+ assert.equal(await page.locator("main.syn-note").getAttribute("lang"),"fr","French persists across editor-to-amendment navigation");
+ assert.equal(await page.getByRole("button",{name:"English",exact:true}).isVisible(),true);assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),"fr");pass();
+ await selectLanguage("en");const notesBeforeAmend=fixture.notes.size;fixture.failAfterCommit=true;await page.getByRole("button",{name:"Create linked amendment",exact:true}).click();await page.locator('[data-clinical-status="unavailable"]').waitFor();const uncertainAmend=fixture.commands.at(-1),amendRevision=fixture.revision;await page.getByRole("button",{name:"Create linked amendment",exact:true}).click();await ready();assert.equal(fixture.commands.at(-1).commandId,uncertainAmend.commandId);assert.equal(fixture.commands.at(-1).inputs.noteId,uncertainAmend.inputs.noteId);assert.equal(fixture.notes.size,notesBeforeAmend+1);assert.equal(fixture.revision,amendRevision);pass();
  const amendment=page.getByLabel("Amendment text",{exact:false});await amendment.fill("Synthetic pending amendment");assert.equal(await page.getByRole("button",{name:"Sign amendment",exact:true}).isDisabled(),true);
  dialogMode="dismiss";await page.getByRole("button",{name:"Clear patient context",exact:true}).click();assert.equal(await amendment.inputValue(),"Synthetic pending amendment");dialogMode="accept";await save("Save amendment");assert.equal(await amendment.inputValue(),"Synthetic pending amendment");assert.equal(await page.getByRole("button",{name:"Sign amendment",exact:true}).isDisabled(),false);pass();
 
@@ -145,7 +155,7 @@ try{
   }document.body.prepend(holder);
  });
  for(const language of ["en","fr"]){
-  fixture.notes.get(N).status="DRAFT";await open();await title().fill("SYNTHETIC UNSAVED NAVIGATION"); if(language==="fr")await page.getByRole("button",{name:"Français",exact:true}).click(); await installNavigationLinks();dialogMode="dismiss";
+  fixture.notes.get(N).status="DRAFT";await navigate();await selectLanguage(language);await page.getByLabel(language==="fr"?"Titre":"Title",{exact:true}).fill("SYNTHETIC UNSAVED NAVIGATION"); await installNavigationLinks();dialogMode="dismiss";
   for(const keyboard of [false,true]){
    const before=dialogs;if(keyboard){await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");}else await page.locator("#navigation-spa").click();
    assert.equal(dialogs-before,1);assert.match(navigationMessages.at(-1),language==="fr"?/^Des modifications/:/^You have unsaved/);assert.equal(new URL(page.url()).pathname,"/");assert.equal(await page.getByLabel(language==="fr"?"Titre":"Title",{exact:true}).inputValue(),"SYNTHETIC UNSAVED NAVIGATION");pass();

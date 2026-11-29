@@ -39,8 +39,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
  for(const width of [320,768,1024,1440]){
   for(const language of ["en","fr"]){
-   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:"reduce"});
-   await context.addInitScript(language=>{localStorage.setItem("synq_lang",language);},language);
+   const context=await browser.newContext({viewport:{width,height:1000},reducedMotion:"reduce",locale:language==="fr"?"fr-FR":"en-US"});
    const page=await context.newPage();
    const runtimeErrors=[];
    page.on("pageerror",error=>runtimeErrors.push(error.message));
@@ -92,9 +91,12 @@ try{
     assert.equal(await page.locator("#app-sidebar a").first().evaluate(element=>getComputedStyle(element).fontSize),"20px","main navigation text is readable");
    }
    for(const home of ["/workforce","/platform"]){
-    await page.goto(origin+home,{waitUntil:"domcontentloaded"});
-    await page.waitForFunction(expected=>document.documentElement.lang===expected,language);
-    await page.locator(`main[data-shell-home][lang="${language}"]`).waitFor();
+    const response=await page.goto(origin+home,{waitUntil:"domcontentloaded"});
+    assert.equal(response?.status(),200);
+    const initialLanguage=await page.evaluate(markup=>new DOMParser().parseFromString(markup,"text/html").documentElement.lang,await response.text());
+    assert.equal(initialLanguage,nextLanguage,`saved language on first response for ${home}`);
+    await page.waitForFunction(expected=>document.documentElement.lang===expected,nextLanguage);
+    await page.locator(`main[data-shell-home][lang="${nextLanguage}"]`).waitFor();
     assert.equal(await page.locator("h1").count(),1,"home has a single clear title");
     const homeText=await page.locator("body").innerText();
     assert.doesNotMatch(homeText,/\bM\d{2}(?:-S\d{2})?\b|\bG-S\d{2}\b/,"home does not expose technical screen/module IDs");
@@ -105,8 +107,8 @@ try{
     assert.equal(await page.locator("#app-sidebar a").first().evaluate(element=>getComputedStyle(element).fontSize),"20px");
     const frameFont=await page.locator("#app-sidebar").evaluate(element=>getComputedStyle(element.parentElement.parentElement).fontSize);
     assert.equal(frameFont,"20px");
-    await page.screenshot({path:path.join(artifactDirectory,`${home.slice(1)}-home-${language}-${width}.png`),fullPage:true});
-    homeScenarios.push({home,language,width,overflow:homeOverflow,passed:true});
+    await page.screenshot({path:path.join(artifactDirectory,`${home.slice(1)}-home-${nextLanguage}-${width}.png`),fullPage:true});
+    homeScenarios.push({home,language:nextLanguage,width,overflow:homeOverflow,passed:true});
    }
    assert.deepEqual(runtimeErrors,[],"no client runtime errors");
    await context.close();
