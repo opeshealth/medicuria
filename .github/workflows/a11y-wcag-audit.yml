@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   axe-keyboard:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     # Report-only: automated checks cannot prove WCAG conformance, and legacy findings must not block unrelated PRs.
     continue-on-error: true

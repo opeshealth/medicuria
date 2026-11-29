@@ -6,6 +6,9 @@ on:
       - work/canonical-261-route-coverage-2026-11-05
       - work/clinical-identity-triage-read-integrations-2026-11-05
       - work/m04-m06-read-operations-consolidation-2026-11-05
+  pull_request:
+    paths:
+      - '.github/workflows/canonical-route-261.yml'
 permissions:
   contents: read
 concurrency:
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   canonical-routes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
