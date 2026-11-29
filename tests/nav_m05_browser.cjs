@@ -147,17 +147,20 @@ async function encounterFromM04(page, lang) {
   await signIn(page, "clinician");
   await page.goto(WEB + "/workforce/clinical/M04-S02", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
-  const panel = page.locator("section:has(#es-patient)");
-  await panel.locator("#es-patient").selectOption(patient);
-  await panel.locator("#es-encounter").selectOption(encounter);
-  await panel.getByRole("button", { name: /^(Load encounter|Charger la consultation)$/ }).click();
+  const overview = page.locator('main[data-real-screen-id="M04-S02"]');
+  await overview.locator("#lr-patient").selectOption(patient);
+  await overview.locator("#lr-encounter").selectOption(encounter);
+  await overview.getByRole("button", { name: lang === "fr" ? "Charger le dossier autorisé" : "Load authorized record", exact: true }).click();
+  await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  const panel = page.getByRole("region", { name: lang === "fr" ? "Enregistrement et activation de la consultation" : "Encounter check-in and activation", exact: true });
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   for (const label of [/^(Check in|Enregistrer l'arrivée)$/, /^(Activate encounter|Activer la consultation)$/]) {
     const r = awaitResponse(page, x => new URL(x.url()).pathname.endsWith("/encounter-commands") && x.request().method() === "POST");
     await panel.getByRole("button", { name: label }).click();
-    if ((await r).status() !== 200) throw new Blocked(`M04 encounter command answered ${(await r).status()}`);
-    await panel.locator('[data-encounter-status="done"]').waitFor({ timeout: 15000 });
+    const response = await r;
+    if (response.status() !== 200) throw new Blocked(`M04 encounter command answered ${response.status()}`);
   }
+  await panel.locator('[data-encounter-stage="ACTIVE"]').waitFor({ timeout: 15000 });
   return { patient, encounter };
 }
 // 3. Worklist -> record -> save -> next task: S02 draft + title save, hand-off to S04 (auto-load, readback), S03, S05, and back.
