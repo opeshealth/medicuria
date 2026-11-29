@@ -379,5 +379,10 @@
   },
   "temporaryHarnessSha256": "5b021d233978c92067546f976adbb6e315184f3af5c750a738fb597673d7be59",
   "temporaryHarnessRemoved": true,
-  "isolatedBrowserContextsClosed": true
+  "isolatedBrowserContextsClosed": true,
+  "accountantFollowup": {
+    "result": "The initial 403 is retained in the dated journey above. Following the user's scoped renewal, the normal Accountant card and billing Refresh succeeded. Accounts and currency configuration returned HTTP 200.",
+    "evidence": "accountant-shift-renewal.json",
+    "expiresUTC": "2026-11-29T09:52:55.459235+00:00"
+  }
 }

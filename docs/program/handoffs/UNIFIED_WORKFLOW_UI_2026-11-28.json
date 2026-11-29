@@ -694,13 +694,18 @@
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
-    "uiSource": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "uiSource": "bcae19688b984054ae526324469f53c27895e4e1",
     "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
     "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
     "scope": "Role navigation, in-page tasks, patient handoff, unsent drafts, EN/FR, 20px presentation, real navigation and isolated persistence checks.",
     "review": "Independent whole-spec, clinical and operational review pending.",
     "frozenFullSweepCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
-    "installedBuildQualification": "The recorded 261-page sweep and its build precede later fixes to encounter locking, patient language, observation retries and imaging drafts. Follow-up checks identify their own build."
+    "installedBuildQualification": "The recorded 261-page sweep and its build precede later fixes to encounter locking, patient language, observation retries and imaging drafts. Follow-up checks identify their own build.",
+    "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
+    "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
+    "sourceSuite": "223 passed on test revision 63d6341f4be9b974e356dec7438f1ec49afd4256, plus 21 standalone Chrome commands on the frozen application source.",
+    "mostRecentPublishedBuild": "dOlExxcJdREQHxaWJTUKt",
+    "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster."
   }
 }

@@ -1,0 +1,167 @@
+{
+  "sourceCommit": "bcae19688b984054ae526324469f53c27895e4e1",
+  "environment": {
+    "node": "26.13.0",
+    "chrome": "158.0.8127.88",
+    "playwrightCore": "1.48.2",
+    "embeddedChromeSwitches": [
+      "SYNQORIA_HR_BROWSER_TESTS=1",
+      "SYNQORIA_M10_BROWSER_TESTS=1",
+      "SYNQORIA_LOGIN_UI_BROWSER=1"
+    ],
+    "bothDriverEnvironmentVariants": true,
+    "freshTemporaryArtifacts": true
+  },
+  "sourceComparison": {
+    "protectedPaths": [
+      "apps",
+      "packages",
+      "tests",
+      "tools",
+      ".github/workflows/platform-ui-persistence.yml",
+      "package.json",
+      "package-lock.json"
+    ],
+    "beforeExitCode": 0,
+    "afterExitCode": 0,
+    "untrackedProtectedPaths": []
+  },
+  "scope": "Controlled synthetic frontend regression only; no local-save, database, real patient, authorization or production acceptance claim",
+  "results": [
+    {
+      "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs tests/m12_imaging_web.test.mjs tests/m18_portal_page_docs.test.mjs",
+      "exitCode": 0,
+      "elapsedSeconds": 21.86,
+      "counts": {
+        "tests": 223,
+        "suites": 0,
+        "pass": 223,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 21720.6976
+      },
+      "summaries": [
+        {
+          "loginUiChecks": 6,
+          "qualification": "actual_page_SSR_real_Chrome_no_auth_requests_or_session"
+        },
+        {}
+      ],
+      "outputSHA256": "13fffe149805ba327c1e06a0fcaec84beaf2cb6d2ce648b2443cbf49dac2fcad",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_note_editor_persistence.browser.mjs",
+      "exitCode": 0,
+      "elapsedSeconds": 17.031,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 43,
+          "dialogs": 27,
+          "reactVersion": "19.3.1",
+          "sourceSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "868cd09758c413c3336a2139f93ebd89136301f7ccb1d855b7fdbdd01f9a5a5f",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+      "exitCode": 0,
+      "elapsedSeconds": 13.656,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 22,
+          "dialogs": 11,
+          "sourceSHA256": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "7a26af5d22a3be33463878fc31bb233af1e5673af1128bebc3ef18ff847ad831",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_to_m06_handoff.browser.mjs",
+      "exitCode": 0,
+      "elapsedSeconds": 6.125,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_sender_real_react_strictmode_chrome",
+          "transport": "self_signed_loopback_fixture_no_tls_qualification",
+          "assertions": 9,
+          "sourceSHA256": "d9a2d0d4fec468c27e31b49ac55f399df9521960519e70849c41ba86a3e6f11b",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "cbe7ba74cc488db6a6cabc0a251bf3d2dc2bdc41066585cdc6ea62ef632ffbc8",
+      "failures": []
+    },
+    {
+      "command": "node tests/portal_triage_locale.browser.mjs",
+      "exitCode": 0,
+      "elapsedSeconds": 11.25,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_portal_triage_and_login_language_navigation",
+          "assertions": 16,
+          "clinicalCommands": 0,
+          "livePatientIntegration": false
+        }
+      ],
+      "outputSHA256": "a3ab3bc3d5ed62fed4c4f7cb95f427df8b86f07688cbf0f442f1f1996530a66c",
+      "failures": []
+    }
+  ],
+  "startedAt": "2026-11-29T02:04:40.132552+00:00",
+  "headAtFinish": "bcae19688b984054ae526324469f53c27895e4e1",
+  "sourceFileHashes": {
+    "apps/web/components/notes/NoteWorkbench.tsx": {
+      "commitBlobSHA256": "9718e6176df2a625d60565b312e075884be7c201180c96d8aff6467d89e12f8a",
+      "workingFileSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+      "equalAfterLineEndingNormalization": true
+    },
+    "apps/web/components/diagnoses/DiagnosisWorkbench.tsx": {
+      "commitBlobSHA256": "575d73dc3c602977ff4b7727f7c99f9a593a20e98ba1b61634d21241fb405123",
+      "workingFileSHA256": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+      "equalAfterLineEndingNormalization": true
+    },
+    "apps/web/components/notes/use-unsaved-navigation.ts": {
+      "commitBlobSHA256": "d7c12386373df08107ae3377d4547920356f055a2b4c37554cf3471e197e27c0",
+      "workingFileSHA256": "c56e74d94cd4738f7906c26a38795ef32a38e9cfb3a68483c2d5296c9123ccc1",
+      "equalAfterLineEndingNormalization": true
+    },
+    "tests/m05_note_editor_persistence.browser.mjs": {
+      "commitBlobSHA256": "1275df4dd7fa1e4b7fe2796952a802652db2ea1b1e26713c8009f7c025c75fda",
+      "workingFileSHA256": "148fb99f433f45c100b10c0d1f207fca7210c462ea21e32c46761504d96974d0",
+      "equalAfterLineEndingNormalization": true
+    },
+    "tests/m05_diagnosis_editor_persistence.browser.mjs": {
+      "commitBlobSHA256": "6ec961d6d03a00f47f248fade8759935ff6defb24e1e6f5bdab60e65312fd432",
+      "workingFileSHA256": "fe43cd6fc3687c632d9171749bbd5c7b4998f8e4d2e0a2f72a812d61c4ff76fe",
+      "equalAfterLineEndingNormalization": true
+    },
+    "tests/m05_to_m06_handoff.browser.mjs": {
+      "commitBlobSHA256": "d6b8c082de39c27654a6d745118009db5ed00fe05ff6606da88de8adbcb08cf2",
+      "workingFileSHA256": "b04ea0e255a005f5a480fc20567f11452b75c8a2224313242daaa162d272d228",
+      "equalAfterLineEndingNormalization": true
+    },
+    "tests/portal_triage_locale.browser.mjs": {
+      "commitBlobSHA256": "7122919dd9c8cabaef7ce4c2e28a80767414e43a6c79da42f529e7499b1fcd6d",
+      "workingFileSHA256": "58a1225dca9b815c333029e03a9098edc1f675a25416c375984481a97d2e23cb",
+      "equalAfterLineEndingNormalization": true
+    }
+  },
+  "callbackPathsChangedSincePreviousMilestone": [],
+  "finishedAt": "2026-11-29T02:05:51.074307+00:00",
+  "callbackContractAssessment": "Existing /api/auth/oidc/callback and /api/operations/auth/callback source paths unchanged since c9; no authentication or callback source edits in this verification",
+  "overallResult": "PASS"
+}

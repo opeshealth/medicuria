@@ -1,6 +1,12 @@
 # Platform audit and remediation plan - 28 November 2026
 
-Status: audit in progress; not a platform completion or deployment approval.
+The desktop navigation and form audit is in progress. Independent hospital release review is pending.
+
+## Verified on 29 November
+
+All 261 desktop routes returned HTML over trusted HTTPS. The 522 phone and desktop measurements found no visible text below 20px or horizontal overflow. The original sweep includes sign-in, role refusal and service outage pages. A later 20-page check verified the corrected French document language and visible text across triage and the patient portal. [Full screen sweep](evidence/ui-2026-11-29/final-desktop-screen-audit.json) · [Follow-up on changed pages](evidence/ui-2026-11-29/post-fix-desktop-verification.json)
+
+The six priority observations and imaging editor findings now have controlled browser regressions. A procurement draft also completed a visible save and reload through PostgreSQL. Verification continues on the doctor note journey and the remaining forms. The on-site nurse attendance dependency in step 4 remains open. [Form findings and updates](FORM_PERSISTENCE_FINDINGS_2026-11-28.json) · [Engineering results](evidence/ui-2026-11-29/desktop-verification.json)
 
 ## Scope and working rule
 

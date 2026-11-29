@@ -192,6 +192,21 @@
       "result": "The imaging report editor binds its draft and detail to the chosen request. Switching with unsaved text offers keep or discard in English and French. A pending command locks editing. Late responses and access denials cannot restore an earlier draft. The original failure was reproduced in Chrome. The corrected editor passed 14 controlled browser groups and six existing contract tests at c9fabd22573422cf438ca0b7569db2aea7758236. The live imaging gate and independent Issue #71 review remain pending."
     },
     "noteIntegrationAttempt": "evidence/ui-2026-11-29/m05-isolated-note-attempt.json",
-    "clinicalAcceptance": false
+    "clinicalAcceptance": false,
+    "diagnosisAndNoteNavigation": {
+      "finding": "M05-DIAGNOSIS-SHELL-NAVIGATION",
+      "source": "bcae19688b984054ae526324469f53c27895e4e1",
+      "before": "A next-task or sidebar-style client navigation could unmount the diagnosis editor with unsent inputs, including while saving.",
+      "after": "The two existing editors use the same leave guard. It keeps the current editor on cancel, blocks leaving while saving, and allows an intentional discard. Keyboard Enter, native refresh, same-document links and new-tab behavior were exercised.",
+      "commands": [
+        "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+        "node tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "browserGroups": {
+        "diagnosis": 22,
+        "note": 43
+      },
+      "boundaries": "Back/Forward within client-side navigation and reopening a linked amendment across sessions are separate open issues. Clinical data is never persisted in browser storage by this new guard."
+    }
   }
 }

@@ -105,7 +105,12 @@
     "standaloneBrowserResults": "final-browser-regressions.json",
     "allPagesFrozenBuild": "final-desktop-screen-audit.json",
     "isolatedNoteAttempt": "m05-isolated-note-attempt.json",
-    "observationDatabase": "observation-database-regressions.json"
+    "observationDatabase": "observation-database-regressions.json",
+    "postFixDesktop": "post-fix-desktop-verification.json",
+    "integratedContracts": "final-ui-contracts.json",
+    "allStandaloneBrowserPrograms": "final-browser-suite.json",
+    "accountantShiftRenewal": "accountant-shift-renewal.json",
+    "finalClinicalNavigation": "clinical-navigation-followup.json"
   },
   "unresolved": [
     {
@@ -127,12 +132,6 @@
       "required": "Supply the verified patient-session resolver and the external providers before positive patient commands can be exercised."
     },
     {
-      "area": "M19 billing demo",
-      "owner": "Local synthetic workforce fixture administrator",
-      "finding": "The existing demo accountant signs in. Both billing reads currently return 403 workforce_shift_inactive. Only aggregate metadata was inspected. The last seeded shift expired 10 November 2026.",
-      "required": "A new authorized demo shift is required for a positive billing read. Preserve the role, rights, revision and facility scope."
-    },
-    {
       "area": "Hospital deployment",
       "owner": "Integration lead, independent clinical and operations reviewers",
       "finding": "Synthetic engineering checks cover the identified routes and named workflows. The approved real issuer, every durable form save, independent whole-spec review and clinical release are outstanding.",
@@ -143,6 +142,19 @@
       "owner": "Privacy domain and shared BFF integration owners",
       "finding": "In a separate synthetic installation, the real consent creation call returned HTTP 503 after one directive committed. The doctor could not proceed to an encounter or unsigned note. No second command was sent.",
       "required": "Reconcile the original write through the authorized receipt path and verify a complete doctor note save and reload through the visible application."
+    },
+    {
+      "area": "Nurse self-attendance",
+      "owner": "Workforce identity, M24 and hospital deployment owners",
+      "finding": "M24-S03 and M24-S04 provide roster and privileged HR attendance review. The current attendance contract accepts staff identifiers and times from authorized HR users. An employee self-service contract bound to hospital presence was not identified.",
+      "required": "Provide a verified staff-to-employee mapping, assigned shift scope and the hospital's trusted on-site presence mechanism before enabling nurse self check-in and check-out.",
+      "source": "contracts/openapi/synqoria-m24-hr-v1.yaml"
+    },
+    {
+      "area": "Historical module-owned navigation runners",
+      "owner": "Module test owners and integration lead",
+      "finding": "Thirteen module-specific legacy browser test files still look for a section inside #app-sidebar. The unified shell places the primary area there and the workspace chooser and tasks in the content pane.",
+      "required": "Reconcile these historical test selectors with the current user journey while retaining each module's authorization, workflow and independent acceptance checks."
     }
   ],
   "hostedCI": {
@@ -212,7 +224,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "c9fabd22573422cf438ca0b7569db2aea7758236",
+  "latestUISource": "bcae19688b984054ae526324469f53c27895e4e1",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -244,6 +256,76 @@
     "procurement": {
       "continuousBrowserServicePostgres": true,
       "description": "A single synthetic procurement draft saved through the visible form and reloaded from PostgreSQL with matching audit, outbox and deduplication records."
+    }
+  },
+  "publishedFollowup": {
+    "appSource": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "installedBuild": "-7STEMIvGPksSWgeKwpw2",
+    "desktopScreens": 20,
+    "twoWidthMeasurements": 40,
+    "documentLanguages": {
+      "fr": 20
+    },
+    "results": {
+      "rendered": 14,
+      "signin-required": 6
+    },
+    "hydratedFrenchContentChecks": 18,
+    "triageAndPortalFrenchCopyPassed": true,
+    "contractTestRevision": "63d6341f4be9b974e356dec7438f1ec49afd4256",
+    "contractTestResults": {
+      "tests": 223,
+      "suites": 0,
+      "pass": 223,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 14284.5469
+    },
+    "standaloneBrowserTests": {
+      "executed": 21,
+      "passed": 21,
+      "failed": 0,
+      "reportedAssertionGroups": 499,
+      "commandsWithoutReportedAssertionGroupCount": 1,
+      "layoutRouteWidthLanguageChecks": 56,
+      "layoutHomeWidthLanguageChecks": 16,
+      "allCommandsPassed": true
+    },
+    "hospitalReleaseAuthorized": false
+  },
+  "hostedAppRevision": {
+    "commit": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46212335931",
+    "job": 141188598582,
+    "stepsExecuted": 0,
+    "reportedConclusion": "failure",
+    "annotation": "The job was not started because an Actions budget is preventing further use."
+  },
+  "accountantFollowup": {
+    "originalFinding": "The existing demo accountant signs in. Both billing reads currently return 403 workforce_shift_inactive. Only aggregate metadata was inspected. The last seeded shift expired 10 November 2026.",
+    "change": "User-approved eight-hour renewal of the existing desktop accountant shift only.",
+    "untilUTC": "2026-11-29T09:52:55.459235+00:00",
+    "result": "A fresh Accountant card login, visible Refresh and both real billing GET endpoints returned HTTP 200.",
+    "historicalRoleJourney": "role-desktop-journeys.json"
+  },
+  "latestNavigationChanges": {
+    "applicationRevision": "bcae19688b984054ae526324469f53c27895e4e1",
+    "doctorForms": "An external workspace link could discard a diagnosis draft. Real Chrome checks now cover 22 diagnosis and 43 note groups, including keyboard and pending save navigation.",
+    "login": "A French login could open an English workspace. The sign-in page now persists an explicit language choice through normal authentication and restores the saved preference on a return visit.",
+    "localeBrowserGroups": 16,
+    "loginContractsWithChrome": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "contractSuite": {
+      "source": "bcae19688b984054ae526324469f53c27895e4e1",
+      "passed": 223,
+      "failed": 0,
+      "skipped": 0,
+      "standaloneCommandsPassed": 4
     }
   }
 }
