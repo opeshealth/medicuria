@@ -265,7 +265,9 @@ public final class LabOrderService {
     if (!a.permittedPatientIds().isEmpty() && !a.permittedPatientIds().contains(patientId)) return List.<Map<String, Object>>of();
     return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE patient_id = ? ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW, patientId);
    }
-   return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE (?::text IS NULL OR status = ?) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW, status, status);
+   return query(c, "SELECT " + ORDER_COLS + " FROM lab_orders WHERE (?::text IS NULL OR status = ?) "
+     + "AND (? OR patient_id = ANY(?)) ORDER BY requested_at DESC, order_id LIMIT 100", ORDER_ROW,
+     status, status, a.permittedPatientIds().isEmpty(), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
   });
  }
 
@@ -286,8 +288,10 @@ public final class LabOrderService {
   return k.tx(c -> query(c, "SELECT sp.specimen_id, sp.order_id, sp.accession_no, sp.specimen_type_code, sp.received_at, o.priority, o.status, "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'ENTERED'), "
     + "(SELECT count(*) FROM lab_results r WHERE r.specimen_id = sp.specimen_id AND r.status = 'VERIFIED') "
-    + "FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id "
-    + "WHERE sp.status = 'RECEIVED' AND o.status IN ('RECEIVED','PROCESSED') ORDER BY sp.received_at, sp.specimen_id LIMIT 200",
-    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults")));
+    + "FROM lab_specimens sp JOIN lab_orders o ON o.tenant_id=sp.tenant_id AND o.facility_id=sp.facility_id AND o.order_id=sp.order_id AND o.patient_id=sp.patient_id "
+    + "WHERE sp.status = 'RECEIVED' AND o.status IN ('RECEIVED','PROCESSED') AND (? OR sp.patient_id = ANY(?)) "
+    + "ORDER BY sp.received_at, sp.specimen_id LIMIT 200",
+    LabRows.map("specimenId", "orderId", "accessionNo", "specimenTypeCode", "receivedAt", "priority", "orderStatus", "enteredResults", "verifiedResults"),
+    a.permittedPatientIds().isEmpty(), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
  }
 }

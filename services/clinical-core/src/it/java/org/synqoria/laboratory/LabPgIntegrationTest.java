@@ -541,6 +541,66 @@ final class LabPgIntegrationTest {
   try (Connection c = fx.direct(a); PreparedStatement s = c.prepareStatement(sql); ResultSet rs = s.executeQuery()) { rs.next(); return rs.getLong(1); }
  }
 
+ @Test void patientRestrictedQueuesFilterBeforeBothPageLimits() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var allowed = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID otherPatient = fx.patient();
+  // Give the other patient a full page strictly ahead of the allowed order in both sort directions.
+  // Clone the shape of the real workflow row at a time between its request and receipt.
+  try (Connection c = LabFixture.admin()) {
+   LabFixture.exec(c, """
+    WITH anchor AS (
+      SELECT o.requested_at + (sp.received_at - o.requested_at)/2 AS at
+      FROM lab_orders o JOIN lab_specimens sp USING (tenant_id,facility_id,order_id)
+      WHERE sp.specimen_id=?
+    ), queued AS (
+      INSERT INTO lab_orders (tenant_id,facility_id,order_id,command_id,patient_id,encounter_id,
+        ordering_clinician_id,priority,status,requested_at,accepted_at,accepted_by)
+      SELECT ?,?,gen_random_uuid(),gen_random_uuid(),?,gen_random_uuid(),?,'ROUTINE','RECEIVED',at,at,?
+      FROM anchor CROSS JOIN generate_series(1,200)
+      RETURNING *
+    ), specimens AS (
+      SELECT q.*, 'LAB' || lpad(translate(upper(to_hex((row_number() OVER ())::int)), '01','GH'),10,'Z') AS label
+      FROM queued q
+    )
+    INSERT INTO lab_specimens (tenant_id,facility_id,specimen_id,order_id,patient_id,accession_no,
+      specimen_type_code,status,created_by,created_at,container_code,collected_by,collected_at,
+      identifiers_verified,collect_label_readback,received_by,received_at,receive_label_readback,condition_acceptable)
+    SELECT tenant_id,facility_id,gen_random_uuid(),order_id,patient_id,label,'SYN-SPECIMEN','RECEIVED',
+      accepted_by,accepted_at,'SYN-CONTAINER',accepted_by,accepted_at,ARRAY['NAME','BIRTH_DATE'],label,
+      accepted_by,accepted_at,label,true FROM specimens
+    """, allowed.specimen(), fx.tenant, fx.fac, otherPatient, clinician, tech);
+  }
+  var facilityReader = fx.ctx(tech, "lab:read");
+  var facilityQueues = new LabOrderService(fx.kernel(facilityReader));
+  var facilityOrders = facilityQueues.listOrders(facilityReader, "RECEIVED", null);
+  var facilityBench = facilityQueues.worklist(facilityReader);
+  assertEquals(100, facilityOrders.size());
+  assertEquals(200, facilityBench.size());
+  assertFalse(facilityOrders.stream().anyMatch(row -> allowed.order().toString().equals(row.get("orderId"))));
+  assertFalse(facilityBench.stream().anyMatch(row -> allowed.specimen().toString().equals(row.get("specimenId"))));
+
+  var admitted = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of("lab:read"), Set.of(allowed.patient()));
+  var queues = new LabOrderService(fx.kernel(admitted));
+  var expectedOrder = List.of(allowed.order().toString());
+  assertEquals(expectedOrder, queues.listOrders(admitted, null, null).stream().map(row -> row.get("orderId")).toList());
+  assertEquals(expectedOrder, queues.listOrders(admitted, "RECEIVED", null).stream().map(row -> row.get("orderId")).toList());
+  assertEquals(List.of(allowed.specimen().toString()), queues.worklist(admitted).stream().map(row -> row.get("specimenId")).toList());
+  assertTrue(queues.listOrders(admitted, "CANCELLED", null).isEmpty());
+  assertTrue(queues.listOrders(admitted, null, otherPatient).isEmpty());
+  assertEquals(expectedOrder, queues.listOrders(admitted, null, allowed.patient()).stream().map(row -> row.get("orderId")).toList());
+
+  var absent = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of("lab:read"), Set.of(UUID.randomUUID()));
+  var absentQueues = new LabOrderService(fx.kernel(absent));
+  assertTrue(absentQueues.listOrders(absent, null, null).isEmpty());
+  assertTrue(absentQueues.worklist(absent).isEmpty());
+  var noRead = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of(), Set.of(allowed.patient()));
+  var denied = new LabOrderService(fx.kernel(noRead));
+  assertEquals("forbidden", refusal(() -> denied.listOrders(noRead, null, null)));
+  assertEquals("forbidden", refusal(() -> denied.worklist(noRead)));
+ }
+
  @Test void worklistAndOrderQueueReflectTheDerivedStatuses() throws Exception {
   ready();
   setUpTest("SYN-T1");
