@@ -22,7 +22,7 @@ type Row=Record<string,unknown>;
 const dict={
  en:{language:"Language",warning:"Gated build: not clinically certified and disabled until the independent review. Tests, reasons, reference intervals and critical limits are governed configuration; with none configured results stay raw and are never flagged.",
   names:{"M11-S01":"Laboratory orders","M11-S02":"Laboratory request","M11-S03":"Specimen collection","M11-S04":"Specimen receipt and rejection","M11-S05":"Laboratory bench worklist","M11-S06":"Result entry","M11-S07":"Result verification and release","M11-S08":"Critical result acknowledgement","M11-S09":"Laboratory report and amendment"} as Record<Screen,string>,
-  order:"Order UUID",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load",status:"Status",priority:"Priority",tests:"Tests",testsHint:"Test codes (space separated)",activeTests:"Active test catalogue",none:"None configured. Ordering is refused until a reviewed test catalogue exists.",
+  order:"Order UUID",patient:"Patient UUID",encounter:"Encounter UUID",load:"Load",status:"Status",priority:"Priority",tests:"Tests",panelRequired:"Required analytes",panelPending:"Awaiting verification",panelMissing:"Reviewed panel unavailable",testsHint:"Test codes (space separated)",activeTests:"Active test catalogue",none:"None configured. Ordering is refused until a reviewed test catalogue exists.",
   indication:"Indication (optional)",constraints:"Collection constraints (optional)",submit:"Submit laboratory request",openRequest:"Open laboratory request",accept:"Accept order",cancel:"Cancel order",cancelReason:"Reason code",
   specimen:"Specimen",accession:"Accession",type:"Type",identifiers:"Verified patient identifiers (at least two different, space separated)",readback:"Label accession read back",container:"Container code",collectedAt:"Collection time",
   collect:"Confirm collection",labelNote:"Label printing stays unavailable until barcode printer validation (P03). The accession above is the label content.",condition:"Specimen condition acceptable",receive:"Record receipt",reject:"Reject specimen",rejectReason:"Rejection reason (governed set)",
@@ -34,7 +34,7 @@ const dict={
   invalid:"Check the entered values.",denied:"Action refused: ",ok:"The server accepted the action.",signin:"Hospital sign-in required.",forbidden:"Your role cannot access this.",dark:"The laboratory module is not authorized in this deployment (gated build).",noCell:"No trusted clinical cell is connected.",offline:"Offline: actions are unavailable."},
  fr:{language:"Langue",warning:"Version sous réserve : non certifiée cliniquement et désactivée jusqu'à la revue indépendante. Les examens, motifs, intervalles de référence et limites critiques sont une configuration gouvernée ; sans configuration, les résultats restent bruts et ne sont jamais signalés.",
   names:{"M11-S01":"Demandes de laboratoire","M11-S02":"Demande de laboratoire","M11-S03":"Prélèvement d'échantillon","M11-S04":"Réception et rejet d'échantillon","M11-S05":"Liste de travail de paillasse","M11-S06":"Saisie des résultats","M11-S07":"Vérification et validation des résultats","M11-S08":"Accusé de réception des résultats critiques","M11-S09":"Rapport de laboratoire et rectification"} as Record<Screen,string>,
-  order:"UUID de la demande",patient:"UUID du patient",encounter:"UUID du séjour",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",testsHint:"Codes d'examen (séparés par des espaces)",activeTests:"Catalogue d'examens actif",none:"Aucun configuré. La demande est refusée tant qu'un catalogue revu n'existe pas.",
+  order:"UUID de la demande",patient:"UUID du patient",encounter:"UUID du séjour",load:"Charger",status:"État",priority:"Priorité",tests:"Examens",panelRequired:"Analytes requis",panelPending:"En attente de vérification",panelMissing:"Panel approuvé indisponible",testsHint:"Codes d'examen (séparés par des espaces)",activeTests:"Catalogue d'examens actif",none:"Aucun configuré. La demande est refusée tant qu'un catalogue revu n'existe pas.",
   indication:"Indication (facultatif)",constraints:"Contraintes de prélèvement (facultatif)",submit:"Soumettre la demande de laboratoire",openRequest:"Ouvrir une demande de laboratoire",accept:"Accepter la demande",cancel:"Annuler la demande",cancelReason:"Code du motif",
   specimen:"Échantillon",accession:"Numéro d'accession",type:"Type",identifiers:"Identifiants patient vérifiés (au moins deux différents, séparés par des espaces)",readback:"Numéro d'accession relu sur l'étiquette",container:"Code du contenant",collectedAt:"Heure du prélèvement",
   collect:"Confirmer le prélèvement",labelNote:"L'impression de l'étiquette reste indisponible jusqu'à la validation de l'imprimante de codes-barres (P03). Le numéro d'accession ci-dessus est le contenu de l'étiquette.",condition:"État de l'échantillon acceptable",receive:"Enregistrer la réception",reject:"Rejeter l'échantillon",rejectReason:"Motif de rejet (ensemble gouverné)",
@@ -153,7 +153,7 @@ function Orders({t,get,post,busy,setNotice}:Props){
 function Request({t,get,post,busy,setNotice}:Props){
  const [f,setF]=useState({patient:"",encounter:"",priority:"ROUTINE",tests:"",indication:"",constraints:""});
  const [catalog,setCatalog]=useState<Row[]|null>(null);
- useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(r?r.versions.filter(v=>v.status==="ACTIVE"):null));},[get]);
+ useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(r?r.versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):null));},[get]);
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const submit=()=>{
   const list=codes(f.tests);
@@ -161,7 +161,7 @@ function Request({t,get,post,busy,setNotice}:Props){
   void post("orders",{patientId:f.patient.toLowerCase(),encounterId:f.encounter.toLowerCase(),priority:f.priority,tests:list,...(f.indication.trim()?{indication:f.indication.trim()}:{}),...(f.constraints.trim()?{collectionConstraints:f.constraints.trim()}:{})});
  };
  return <>
-  <div className={styles.panel}><h2>{t.activeTests}</h2>{catalog&&catalog.length===0?<p role="status">{t.none}</p>:<ul>{(catalog??[]).map(c=><li key={s(c.configId)}>{s(c.testCode)} · {s(c.display)}</li>)}</ul>}</div>
+  <div className={styles.panel}><h2>{t.activeTests}</h2>{catalog&&catalog.length===0?<p role="status">{t.none}</p>:<ul>{(catalog??[]).map(c=><li key={s(c.configId)}>{s(c.testCode)} · {s(c.display)} · {t.panelRequired}: {(c.requiredAnalytes as string[]).join(", ")}</li>)}</ul>}</div>
   <div className={styles.panel}><div className={styles.grid}>
    <Field id="lr-pat" label={t.patient} value={f.patient} onChange={set("patient")}/>
    <Field id="lr-enc" label={t.encounter} value={f.encounter} onChange={set("encounter")}/>
@@ -245,14 +245,17 @@ function Entry({t,get,post,busy,setNotice}:Props){
   const r=await get<{results:Row[]}>("orders/"+id+"/results");if(request!==sequence.current||!r||!Array.isArray(r.results))return;
   setOrder(d);setResults(r.results);handedContext.current=null;
  },[get,orderId]);
+ const panel=((order?.panels??[]) as Row[]).find(row=>s(row.testCode)===f.test);
+ const analytes=Array.isArray(panel?.requiredAnalytes)?panel.requiredAnalytes.filter((code):code is string=>typeof code==="string"):[];
  const body=()=>({testCode:f.test.trim(),analyteCode:f.analyte.trim(),valueKind:f.kind,value:f.value.trim(),observedAt:new Date(f.at).toISOString(),...(f.kind==="QUANTITY"?{unit:f.unit.trim()}:{}),...(f.method.trim()?{methodCode:f.method.trim()}:{})});
- const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&f.analyte.trim()&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind==="TEXT"||f.unit.trim());
+ const valid=()=>order&&s(order.orderId)===orderId.toLowerCase()&&((order.specimens??[]) as Row[]).some(row=>s(row.specimenId)===spec)&&uuid.test(spec)&&f.test.trim()&&analytes.includes(f.analyte.trim())&&f.value.trim()&&!Number.isNaN(Date.parse(f.at))&&(f.kind==="TEXT"||f.unit.trim());
  return <><TaskReturn t={t} order={orderId}/>
   <div className={styles.panel}><div className={styles.grid}><Field id="le-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setSpec("");}}/><Field id="le-spec" label={t.specimen+" UUID"} value={spec} onChange={setSpec}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}>
-   <label className={styles.field} htmlFor="le-test">{t.test}<select id="le-test" value={f.test} onChange={e=>set("test")(e.target.value)}><option value="">—</option>{((order?.tests??[]) as string[]).map(x=><option key={x}>{x}</option>)}</select></label>
-   <Field id="le-an" label={t.analyte} value={f.analyte} onChange={set("analyte")}/>
+   <label className={styles.field} htmlFor="le-test">{t.test}<select id="le-test" value={f.test} onChange={e=>setF({...f,test:e.target.value,analyte:""})}><option value="">—</option>{((order?.tests??[]) as string[]).map(x=><option key={x}>{x}</option>)}</select></label>
+   <label className={styles.field} htmlFor="le-an">{t.analyte}<select id="le-an" value={f.analyte} disabled={!analytes.length} onChange={e=>set("analyte")(e.target.value)}>
+    <option value="">—</option>{analytes.map(code=><option key={code}>{code}</option>)}</select></label>
    <label className={styles.field} htmlFor="le-kind">{t.kind}<select id="le-kind" value={f.kind} onChange={e=>set("kind")(e.target.value)}><option>QUANTITY</option><option>TEXT</option></select></label>
    <Field id="le-val" label={t.value} value={f.value} onChange={set("value")}/>
    <Field id="le-unit" label={t.unit} value={f.unit} onChange={set("unit")}/>
@@ -281,18 +284,23 @@ function Verification({t,get,post,busy,setNotice}:Props){
   const d=await get<Row>("orders/"+id);if(request!==sequence.current||!d||s(d.orderId)!==id)return;
   const r=await get<{results:Row[]}>("orders/"+id+"/results");if(request===sequence.current&&r&&Array.isArray(r.results)){setOrder(d);setResults(r.results);handedContext.current=null;}
  },[get,orderId]);
+ const panels=(order?.panels??[]) as Row[];
+ const panelReady=panels.length>0&&panels.every(p=>Array.isArray(p.requiredAnalytes)&&p.requiredAnalytes.length>0&&Array.isArray(p.missingAnalytes)&&p.missingAnalytes.length===0);
  const rid=sel>=0?s(results[sel]?.resultId):"";const isEntered=sel>=0&&results[sel]?.status==="ENTERED";
  const link=()=>m31.id.trim()?{m31DocumentId:m31.id.trim().toLowerCase(),m31DocumentVersion:Number(m31.version),m31ContentDigest:m31.digest.trim()}:{};
  return <><TaskReturn t={t} order={orderId}/>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-ord" label={t.order} value={orderId} onChange={value=>{handedContext.current=null;sequence.current++;setOrderId(value);setOrder(null);setResults([]);setSel(-1);setNote("");setM31({id:"",version:"",digest:""});}}/></div>
    <div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void load()}>{t.load}</button></div></div>
   <ResultsTable t={t} results={results} sel={sel} setSel={setSel}/>
+  {order&&<Table head={[t.test,"v",t.panelRequired,t.panelPending]} empty={t.panelMissing}
+   rows={panels.map(p=>[s(p.testCode),s(p.version),Array.isArray(p.requiredAnalytes)?p.requiredAnalytes.join(", "):t.panelMissing,
+    Array.isArray(p.requiredAnalytes)&&Array.isArray(p.missingAnalytes)?p.missingAnalytes.join(", ")||"—":t.panelMissing])}/>}
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-note" label={t.returnNote} value={note} onChange={setNote}/></div>
    <div className={styles.actions}>
     <button type="button" disabled={busy||!isEntered} onClick={()=>void post("results/"+rid+"/verifications",{decision:"VERIFIED"}).then(ok=>{if(ok)void load();})}>{t.verify}</button>
     <button type="button" disabled={busy||!isEntered} onClick={()=>{if(!note.trim()){setNotice(t.invalid);return;}void post("results/"+rid+"/verifications",{decision:"RETURNED",note:note.trim()}).then(ok=>{if(ok)void load();});}}>{t.returnIt}</button></div></div>
   <div className={styles.panel}><div className={styles.grid}><Field id="lv-m31" label={t.m31} value={m31.id} onChange={v=>setM31(x=>({...x,id:v}))}/><Field id="lv-m31v" label={t.m31v} value={m31.version} onChange={v=>setM31(x=>({...x,version:v}))}/><Field id="lv-m31d" label={t.m31d} value={m31.digest} onChange={v=>setM31(x=>({...x,digest:v}))}/></div>
-   <div className={styles.actions}><button type="button" disabled={busy||order?.status!=="VERIFIED"} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
+   <div className={styles.actions}><button type="button" disabled={busy||order?.status!=="VERIFIED"||!panelReady||results.some(r=>r.status==="ENTERED")} onClick={()=>{if(m31.id.trim()&&(!uuid.test(m31.id.trim())||!/^\d+$/.test(m31.version)||!/^[0-9a-f]{64}$/.test(m31.digest.trim()))){setNotice(t.invalid);return;}void post("orders/"+orderId.toLowerCase()+"/report",link()).then(ok=>{if(ok)void load();});}}>{t.release}</button></div></div>
   {order&&<div className={workspace.links}><TaskLink screen="M11-S06" context={{order:orderId}}>{t.names["M11-S06"]}</TaskLink><TaskLink screen="M11-S09" context={{order:orderId}}>{t.names["M11-S09"]}</TaskLink></div>}
  </>;
 }

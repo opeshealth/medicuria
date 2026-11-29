@@ -47,3 +47,11 @@ Flows: order -> accept -> collect -> receive/reject+recollect -> raw result entr
 
 ## (g) What the independent reviewer must verify
 1. Attribution of this source under Issue #71. 2. Bound inclusivity (strictly below lower / above upper is outside or critical). 3. Verification SoD and qualification rule (`V092`) fits the hospital's authorisation model. 4. H05: deferred trigger, no-timer behaviour (never escalates, never timeout-closes), recipient rule, read-back requirement; that no path lets elapsed time acknowledge or close a critical notification (timers only emit escalation events while it is unacknowledged). 5. Audit chain and `authorization_ref` recording. 6. RLS policies/column grants in R090-R093 and absence of DELETE. 7. Payloads carry ids only. 8. One live interval per key is adequate. 9. Open clinical-content dependencies listed in the PR body.
+
+## Approved panel revisions and report release, 29 November 2026
+
+The laboratory configuration API accepts `requiredAnalytes` when proposing a TEST. A proposal must list one to fifty distinct analyte codes. The existing independent reviewer activates the proposal. Both single-analyte tests and multi-analyte panels use this process. An order item pins the exact reviewed TEST revision. A later catalogue change applies to subsequent orders.
+
+Install clinical migration V143 and scoped grant R143 before starting this service version. The migration ships empty. The laboratory must supply its own approved definitions through the existing proposal and review endpoints. Previously stored TEST revisions have unknown membership. New orders cannot select those versions, and pending orders pinned to them cannot generate a new report. A laboratory supervisor must reconcile those pending orders under local policy. Published reports and historical amendments remain available.
+
+Result entry validates membership and specimen type. M11-S06 offers the pinned analytes. M11-S07 lists each required analyte and those still awaiting verification. Report release and amendment check the pinned catalogue in the database. The laboratory release authority must qualify the site catalogue and open orders before enabling M11 under Issue #71.

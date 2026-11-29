@@ -165,6 +165,7 @@ public final class LabResultService {
    if (!"ENTERED".equals(r[0])) throw new Refused("result_state");
    if (a.actorId().equals(r[1])) throw new Refused("separation_of_duties");
    k.checkPatient(c, a, (UUID) r[3]);
+   LabOrderService.lockPanel(c, a, (UUID) r[2]);
    // the database re-checks separation of duties and the LAB_RESULT_VERIFIER qualification in this insert; a concurrent second decision hits the unique key
    exec(c, "INSERT INTO lab_result_verifications (tenant_id,facility_id,verification_id,command_id,result_id,decision,verifier_id,note,verified_at) VALUES (?,?,?,?,?,?,?,?,?)",
     a.tenantId(), a.facilityId(), UUID.randomUUID(), command, resultId, decision, a.actorId(), note, at);

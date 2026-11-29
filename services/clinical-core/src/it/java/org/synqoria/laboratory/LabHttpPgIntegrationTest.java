@@ -72,7 +72,7 @@ final class LabHttpPgIntegrationTest {
    // configuration ships empty
    assertEquals("{\"versions\":[]}", call("GET", "/config/TEST", tok("READ"), null).body());
    assertEquals(422, call("POST", "/orders", tok("CLIN"), "{" + cmd() + ",\"patientId\":\"" + fx.patient() + "\",\"encounterId\":\"" + UUID.randomUUID() + "\",\"priority\":\"ROUTINE\",\"tests\":[\"SYN-T1\"]}").statusCode(), "empty configuration refuses");
-   String cfg = field(post("/config/TEST", tok("MAKER"), "\"testCode\":\"SYN-T1\",\"display\":\"Synthetic test\",\"terminologySystem\":\"urn:synthetic:terminology\",\"terminologyCode\":\"SYN-1\",\"specimenTypeCode\":\"SYN-SPECIMEN\",\"sourceRef\":\"SYNTHETIC-SOURCE-0001\"", 201), "id");
+   String cfg = field(post("/config/TEST", tok("MAKER"), "\"testCode\":\"SYN-T1\",\"display\":\"Synthetic test\",\"requiredAnalytes\":[\"SYN-A1\"],\"terminologySystem\":\"urn:synthetic:terminology\",\"terminologyCode\":\"SYN-1\",\"specimenTypeCode\":\"SYN-SPECIMEN\",\"sourceRef\":\"SYNTHETIC-SOURCE-0001\"", 201), "id");
    post("/config/versions/" + cfg + "/review", tok("MAKER"), "\"decision\":\"ACTIVATE\"", 403);
    post("/config/versions/" + cfg + "/review", tok("CHECKER"), "\"decision\":\"ACTIVATE\"", 201);
    UUID patient = fx.patient();

@@ -66,6 +66,8 @@ public final class LabKernel {
     if (m.contains("source_message_id")) return "source_message_conflict";
     return "conflict";
    case "23514":
+    for (String code : List.of("panel_definition_required", "analyte_not_in_panel", "results_incomplete"))
+     if (m.contains(code)) return code;
     if (m.contains("separation of duties")) return "separation_of_duties";
     if (m.contains("LAB_RESULT_VERIFIER")) return "verifier_not_qualified";
     if (m.contains("(H05)")) return "critical_notification_missing";

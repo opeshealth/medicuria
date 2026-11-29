@@ -128,7 +128,7 @@ final class LabPgIntegrationTest {
  // ------------------------------------------------------------------ slice 3: never infer, two-step verification
  @Test void resultsAreRawUnlessAGovernedPolicyMatchesExactly() throws Exception {
   ready();
-  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1","SYN-A2","SYN-A3")));
   var r = fx.receivedSpecimen(clinician, tech, "SYN-T1");
   UUID raw = enter(tech, r, "SYN-A1", "5.0", "SYN-U");
   assertNull(scalar("SELECT interpretation FROM lab_results WHERE result_id=?", raw), "no configuration: raw, never normal/abnormal/critical");
@@ -302,6 +302,34 @@ final class LabPgIntegrationTest {
   assertEquals(0L, count("SELECT count(*) FROM lab_result_verifications WHERE result_id=?", res));
   verify(verifier, res);
   assertEquals(1L, count("SELECT count(*) FROM lab_critical_notifications WHERE result_id=?", res));
+ }
+
+ @Test void panelReleaseUsesEveryAnalyteOfTheOrderedRevision() throws Exception {
+  ready();
+  var makerContext = fx.ctx(maker);
+  var catalogue = new LabConfigService(fx.kernel(makerContext));
+  for (List<String> invalid : List.of(List.<String>of(), List.of("A","A"), List.of("!"))) {
+   assertEquals("panel_definition_required", refusal(() -> catalogue.propose(makerContext, UUID.randomUUID(), "TEST",
+    LabFixture.test("SYN-T1", "SYN-SPECIMEN", invalid), Instant.now())));
+  }
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN", List.of("SYN-A1","SYN-A2")));
+  var ordered = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  setUpTest("SYN-T1"); // New orders only require A1. The old order retains both members.
+  verify(verifier, enter(tech, ordered, "SYN-A1", "1", "SYN-U"));
+  assertEquals("analyte_not_in_panel", refusal(() -> enter(tech, ordered, "SYN-OTHER", "1", "SYN-U")));
+  assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", ordered.order()));
+  var command = UUID.randomUUID();
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), command, ordered.order(), null, Instant.now())));
+  assertEquals(0L, count("SELECT count(*) FROM lab_reports WHERE order_id=?", ordered.order()));
+  UUID second = enter(tech, ordered, "SYN-A2", "2", "SYN-U");
+  assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), command, ordered.order(), null, Instant.now())));
+  verify(verifier, second);
+  var released = reports(verifier).release(fx.ctx(verifier), command, ordered.order(), null, Instant.now());
+  assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", released.id()));
+  assertTrue(reports(verifier).release(fx.ctx(verifier), command, ordered.order(), null, Instant.now()).replayed());
+  var newer = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  verify(verifier, enter(tech, newer, "SYN-A1", "1", "SYN-U"));
+  assertEquals("VERIFIED", scalar("SELECT status FROM lab_orders WHERE order_id=?", newer.order()));
  }
 
  // ------------------------------------------------------------------ slice 5: amendments, report lineage
