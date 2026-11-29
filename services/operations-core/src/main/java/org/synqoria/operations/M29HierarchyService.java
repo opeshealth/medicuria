@@ -119,10 +119,39 @@ public final class M29HierarchyService {
     ((Number)r.get("item_version")).longValue(),iso(r.get("effective_at")),iso(r.get("published_at")),
     iso(r.get("superseded_at")),text(r,"publication_kind"))).toList();
  }
- private static void descend(Map<String,Node> nodes,String key,Set<String> into){
-  Node node=nodes.get(key);
-  if(node==null)return;
-  for(String child:node.children())if(into.add(child))descend(nodes,child,into);
+ /** The review uses the entire facility graph. The 500-row page is only a browsing projection.
+  * Choose the same published-first version per key as build(), resolving either a key or any version's UUID.
+  * A cycle member is a root in the browse tree: exclude its ancestors before walking its other branches.
+  * Only reachable descendant keys are returned to the application.
+  */
+ private List<String> descendantKeys(OperationWorkflow.Actor actor,String root){
+  return jdbc.queryForList("""
+   WITH RECURSIVE versions AS (
+    SELECT id,updated_at,status,fields->>'parentRef' AS parent_ref,
+      COALESCE(NULLIF(fields->>'serviceCode',''),NULLIF(fields->>'locationRef',''),id::text) AS node_key
+    FROM synqoria_operations.items
+    WHERE cell_id=? AND facility_id=? AND module_id='M29'
+   ), chosen AS (
+    SELECT DISTINCT ON (node_key) node_key,parent_ref FROM versions
+    ORDER BY node_key,(status IN ('PUBLISHED','SERVICE_PUBLISHED')) DESC,updated_at DESC,id
+   ), edges AS (
+    SELECT child.node_key AS child_key,COALESCE(by_key.node_key,by_id.node_key) AS parent_key
+    FROM chosen child
+    LEFT JOIN chosen by_key ON by_key.node_key=child.parent_ref
+    LEFT JOIN versions by_id ON by_key.node_key IS NULL AND by_id.id::text=child.parent_ref
+    WHERE child.parent_ref IS NOT NULL
+   ), ancestors(node_key) AS (
+    SELECT CAST(? AS text)
+    UNION
+    SELECT edges.parent_key FROM edges JOIN ancestors ON edges.child_key=ancestors.node_key
+    WHERE edges.parent_key IS NOT NULL
+   ), descendants(node_key) AS (
+    SELECT child_key FROM edges WHERE parent_key=? AND child_key NOT IN (SELECT node_key FROM ancestors)
+    UNION ALL
+    SELECT edges.child_key FROM edges JOIN descendants ON edges.parent_key=descendants.node_key
+   )
+   SELECT node_key FROM descendants ORDER BY node_key COLLATE "C"
+   """,String.class,actor.cell(),actor.facility(),root,root);
  }
  public Impact impact(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m29:read");
@@ -154,10 +183,7 @@ public final class M29HierarchyService {
    addDependents(actor,dependents,"location","M23","fields->>'locationRef'",key,itemId);
    addDependents(actor,dependents,"origin","M25","fields->>'originRef'",key,itemId);
    addDependents(actor,dependents,"destination","M25","fields->>'destinationRef'",key,itemId);
-   Map<String,Node> nodes=new HashMap<>();
-   hierarchyOf(items(actor)).nodes().forEach(n->nodes.put(n.key(),n));
-   Set<String> descendants=new TreeSet<>();
-   descend(nodes,key,descendants);
+   List<String> descendants=descendantKeys(actor,key);
    String action=switch(status){case "REVIEWED"->"PUBLISH";case "SERVICE_REVIEWED"->"PUBLISH_SERVICE";case "SUPERSEDED"->"ROLLBACK";default->null;};
    Approval approval=null;
    List<String> blockers=new ArrayList<>();

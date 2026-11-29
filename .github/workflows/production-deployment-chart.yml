@@ -41,6 +41,17 @@ jobs:
         run: |
           pip install --quiet pyyaml==6.0.2
           python3 deploy/production/tests/check_chart.py out.yaml
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Verify the ESO trust template with Java 25 on Linux
+        run: |
+          set -euo pipefail
+          curl -fsSL -o esoctl.tgz https://github.com/external-secrets/external-secrets/releases/download/v0.2.1-esoctl/esoctl_linux_amd64.tar.gz
+          echo "2afd8c5bb1c929d93b9cbeed5ea1a975ac0cd41ec3f032cf4eb6fecbb0e10cc3  esoctl.tgz" | sha256sum -c
+          tar xzf esoctl.tgz esoctl
+          python3 deploy/production/tests/jvm_trust_options.py --helm ./linux-amd64/helm --esoctl ./esoctl
       - name: Missing inputs and forbidden switches refuse to render
         run: |
           set -uo pipefail

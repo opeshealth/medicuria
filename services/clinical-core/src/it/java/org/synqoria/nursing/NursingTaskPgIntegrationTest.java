@@ -53,6 +53,24 @@ final class NursingTaskPgIntegrationTest {
   assertEquals(0L,f.count("SELECT count(*) FROM nursing_task_policies WHERE reviewed_by=proposed_by AND tenant_id=?",f.tenant));
  }
 
+ @Test void ambiguousPublishedShiftsLeaveNoAssignmentAndARepairedFeedAllowsRetry()throws Exception{
+  var f=fixture();var stay=f.admitted();var lead=f.who();var nurse=f.who();
+  f.activate("T-SHIFT",60,false,false,null);
+  var task=f.tasks(lead).create(lead,UUID.randomUUID(),make(f,stay,"T-SHIFT",3600),f.now);
+  UUID command=UUID.randomUUID();
+  var first=new ShiftAuthority.Shift(nurse.actorId(),UUID.randomUUID(),f.now.minusSeconds(60),f.now.plusSeconds(60));
+  var second=new ShiftAuthority.Shift(nurse.actorId(),UUID.randomUUID(),f.now,f.now.plusSeconds(120));
+  var beds=new org.synqoria.facility.BedOccupancyJdbc(f.scoped(lead));
+  var ambiguous=new NursingTaskJdbc(f.scoped(lead),f.ctx(lead),NursingFixture.publishedFeed(f.now,first,second),beds,NursingFixture.AUTH);
+  refused("shift_authority_unavailable",()->ambiguous.assign(lead,command,task.taskId(),nurse.actorId(),task.version(),f.now));
+  assertEquals("PLANNED",f.str("SELECT status FROM nursing_tasks WHERE task_id=?",task.taskId()));
+  assertEquals(0,f.count("SELECT count(*) FROM nursing_task_events WHERE command_id=?",command));
+  var corrected=new NursingTaskJdbc(f.scoped(lead),f.ctx(lead),NursingFixture.publishedFeed(f.now,second),beds,NursingFixture.AUTH);
+  assertEquals("ASSIGNED",corrected.assign(lead,command,task.taskId(),nurse.actorId(),task.version(),f.now).status());
+  assertTrue(corrected.assign(lead,command,task.taskId(),nurse.actorId(),task.version(),f.now).replayed());
+  assertEquals(second.shiftId().toString(),f.str("SELECT shift_id FROM nursing_task_events WHERE command_id=?",command));
+  assertEquals(1,f.count("SELECT count(*) FROM nursing_task_events WHERE command_id=?",command));
+ }
  @Test void taskLifecycleAssignmentShiftAndOutcomeByTheAssigneeOnly()throws Exception{
   var f=fixture();var st=f.admitted();var lead=f.who();var nurse=f.who();var other=f.who();var checker=f.who();
   f.activate("T-VERIFY",60,false,true,null);f.activate("T-PLAIN",60,false,false,null);

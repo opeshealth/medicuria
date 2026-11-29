@@ -6,6 +6,7 @@ on:
       - 'tools/m40_recovery_providers.py'
       - 'tools/m40_encrypt_backup_artifact.py'
       - 'tests/test_m40_pitr_drill.py'
+      - 'tests/test_m40_drill_runtime.py'
       - '.github/workflows/m40-pitr-drill-ci.yml'
   push:
     branches: [main]
@@ -29,7 +30,7 @@ jobs:
           python -m pip install --disable-pip-version-check 'boto3==1.40.65' 'moto[kms,s3]==5.1.16' 'cryptography==50.0.2'
           python -m pip check
       - name: Provider ports, fail-closed selection and encrypted shipping
-        run: python -m unittest tests.test_m40_pitr_drill -v
+        run: python -m unittest tests.test_m40_pitr_drill tests.test_m40_drill_runtime -v
       - name: Real timed restore drill on disposable PostgreSQL 18.6
         env:
           SYNQORIA_M40_KMS_PROVIDER: local-test
@@ -37,6 +38,13 @@ jobs:
         run: |
           set -euo pipefail
           SYNQORIA_M40_LOCAL_TEST_ROOT="$(mktemp -d)" python -m tools.m40_pitr_drill --allow-local-test-providers --evidence "$RUNNER_TEMP/m40-drill.json"
+      - name: Preserve the synthetic run receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: m40-encrypted-pitr-receipt
+          path: ${{ runner.temp }}/m40-drill.json
+          if-no-files-found: warn
       - name: Scope-of-evidence boundary
         if: always()
         run: echo 'Synthetic data, local-test KMS and object store. Not a hospital RPO/RTO measurement or live cloud key or bucket check.'

@@ -7,8 +7,11 @@ qualification, identity acceptance, high availability or clinical authorization.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+import re
+import runpy
 from pathlib import Path
 import secrets
 import subprocess
@@ -32,12 +35,35 @@ def command(arguments, *, input_text=None, allowed_failure=False):
     return result
 
 
-def probe() -> dict:
+def service_databases(all_services):
+    if not all_services:
+        return {"analytics-core": ("analytics", "synqoria_analytics_runtime")}, ""
+    chart_file = "deploy/production/chart/synqoria/templates/_helpers.tpl"
+    source = (ROOT / chart_file).read_text(encoding="utf-8")
+    inventory = runpy.run_path(str(ROOT / "tools/deployment-manager/inventory/scan.py"))
+    services = {name: (entry["db"], entry["role"])
+                for name, entry in inventory["registry"]({chart_file: source}).items()}
+    # clinical-core is configured separately from the chart's service and worker registries.
+    services["clinical-core"] = ("clinical", "synqoria_clinical_runtime")
+    helpers = re.search(r'{{- define "synqoria.helperRoles" -}}([^{}]+){{- end -}}', source)
+    if not helpers or not {"analytics-core", "analytics-feed", "audit-relay"} <= services.keys():
+        raise RuntimeError("chart database or helper role declarations are incomplete")
+    return services, helpers.group(1).strip()
+
+
+def probe(all_services=False) -> dict:
     name = "synqoria-sedm-migrator-" + secrets.token_hex(6)
-    credentials = {"postgres": secrets.token_hex(24), "synqoria_analytics_migrator": secrets.token_hex(24), "synqoria_analytics_runtime": secrets.token_hex(24)}
+    services, helpers = service_databases(all_services)
+    credentials = {"postgres": secrets.token_hex(24)}
+    manifest = []
+    for database, runtime in services.values():
+        migrator = "synqoria_" + database + "_migrator"
+        credentials[migrator] = secrets.token_hex(24)
+        credentials[runtime] = secrets.token_hex(24)
+        manifest.append("|".join(("synqoria_" + database, migrator, runtime)))
 
     def execute(arguments, environment=None, **options):
-        flags = []
+        flags = ["--interactive"] if options.get("input_text") is not None else []
         for key, value in (environment or {}).items():
             flags += ["--env", key + "=" + value]
         return command(["docker", "exec", *flags, name, *arguments], **options)
@@ -46,7 +72,11 @@ def probe() -> dict:
         return execute(["psql", "-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-U", user, "-d", database, "-c", query], {"PGPASSWORD": credentials[user]}, allowed_failure=allowed_failure)
 
     try:
-        command(["docker", "run", "--detach", "--name", name, "--network", "none", "--env", "POSTGRES_PASSWORD=" + credentials["postgres"], "--mount", f"type=bind,source={ROOT},target=/opt/synqoria,readonly", IMAGE])
+        mounts = []
+        for relative in ["deploy/production/images/migrator", *(f"services/{service}/db" for service in services)]:
+            mounts += ["--mount", f"type=bind,source={ROOT / relative},target=/opt/synqoria/{relative},readonly"]
+        command(["docker", "run", "--detach", "--name", name, "--network", "none",
+                 "--env", "POSTGRES_PASSWORD=" + credentials["postgres"], *mounts, IMAGE])
         for _ in range(90):
             if execute(["pg_isready", "-h", "127.0.0.1", "-U", "postgres"], allowed_failure=True).returncode == 0:
                 break
@@ -63,16 +93,65 @@ def probe() -> dict:
                 path.write_text(password, encoding="utf-8")
                 os.chmod(path, 0o600)
             command(["docker", "cp", directory + "/.", name + ":/tmp/sedm-secrets"])
-        execute(["sh", "/opt/synqoria/deploy/production/images/migrator/provision.sh"], {
+        provision = ["sh", "/opt/synqoria/deploy/production/images/migrator/provision.sh"]
+        provision_environment = {
             "PGHOST": "127.0.0.1", "PGUSER": "postgres", "SYNQORIA_SECRET_DIR": "/tmp/sedm-secrets",
-            "SYNQORIA_PROVISION_MANIFEST": "synqoria_analytics|synqoria_analytics_migrator|synqoria_analytics_runtime",
-        })
+            "SYNQORIA_PROVISION_MANIFEST": "\n".join(manifest), "SYNQORIA_HELPER_ROLES": helpers,
+        }
+        execute(provision, provision_environment)
+        if all_services:
+            execute(provision, provision_environment)
         migration_environment = {
             "PGHOST": "127.0.0.1", "PGUSER": "synqoria_analytics_migrator", "PGDATABASE": "synqoria_analytics",
             "SYNQORIA_SERVICE_DIR": "analytics-core", "SYNQORIA_RUNTIME_ROLE": "synqoria_analytics_runtime",
             "SYNQORIA_MIGRATOR_PASSWORD_FILE": "/tmp/sedm-secrets/synqoria_analytics_migrator",
         }
-        execute(["sh", "/opt/synqoria/deploy/production/images/migrator/migrate.sh"], migration_environment)
+        migrate = ["sh", "/opt/synqoria/deploy/production/images/migrator/migrate.sh"]
+        migrator = "synqoria_analytics_migrator"
+        sql("""CREATE SCHEMA synqoria_migrator;
+               CREATE TABLE synqoria_migrator.applied (
+                 file text PRIMARY KEY, sha256 char(64) NOT NULL,
+                 applied_at timestamptz NOT NULL DEFAULT clock_timestamp());
+               CREATE FUNCTION synqoria_migrator.refuse_receipt() RETURNS trigger
+                 LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture_receipt_refused'; END $$;
+               CREATE TRIGGER refuse_receipt BEFORE INSERT ON synqoria_migrator.applied
+                 FOR EACH ROW EXECUTE FUNCTION synqoria_migrator.refuse_receipt();""", user=migrator)
+        refused = execute(migrate, migration_environment, allowed_failure=True)
+        if refused.returncode == 0 or "fixture_receipt_refused" not in refused.stderr:
+            raise RuntimeError("fixture did not interrupt the first migration receipt")
+        if sql("SELECT to_regnamespace('synqoria_analytics') IS NULL;").stdout.strip() != "t":
+            raise RuntimeError("failed receipt left committed application DDL")
+        # Start both contenders against a completely clean service database.
+        sql("DROP SCHEMA synqoria_migrator CASCADE;", user=migrator)
+
+        # Hold the release lock until both live jobs have reached it. This makes
+        # stale pre-lock planning observable even when one job starts much faster.
+        command(["docker", "exec", "-d", "--env", "PGAPPNAME=sedm_fixture_lock",
+                          "--env", "PGPASSWORD=" + credentials["postgres"], name, "psql",
+                          "-X", "-h", "127.0.0.1", "-U", "postgres", "-d", "synqoria_analytics",
+                          "-c", "SELECT pg_advisory_lock(hashtext('synqoria_migrator')); SELECT pg_sleep(120);"])
+        lock_count = """SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid
+                          WHERE l.locktype='advisory' AND a.datname=current_database()
+                            AND l.granted={}"""
+        def await_locks(granted, count):
+            for _ in range(100):
+                if int(sql(lock_count.format(granted)).stdout.strip()) == count:
+                    return
+                time.sleep(0.1)
+            raise RuntimeError("migration contenders failed to reach the test barrier")
+
+        await_locks("true", 1)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(execute, migrate, migration_environment, allowed_failure=True)
+                    for _ in range(2)]
+            try:
+                await_locks("false", 2)
+            finally:
+                sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname=current_database() AND application_name='sedm_fixture_lock';")
+            for job in jobs:
+                if job.result().returncode:
+                    raise RuntimeError("concurrent jobs did not both complete")
         count = int(sql("SELECT count(*) FROM synqoria_migrator.applied;").stdout.strip())
         expected = len(list((ROOT / "services/analytics-core/db/migration").glob("V*.sql")))
         expected += len(list((ROOT / "services/analytics-core/db/runtime-authority").glob("R*.sql")))
@@ -81,6 +160,29 @@ def probe() -> dict:
         execute(["sh", "/opt/synqoria/deploy/production/images/migrator/migrate.sh"], migration_environment)
         if int(sql("SELECT count(*) FROM synqoria_migrator.applied;").stdout.strip()) != count:
             raise RuntimeError("migration replay changed the ledger")
+        def verify_service(service):
+            database, runtime = services[service]
+            role = "synqoria_" + database + "_migrator"
+            database = "synqoria_" + database
+            environment = {**migration_environment, "PGUSER": role, "PGDATABASE": database,
+                           "SYNQORIA_SERVICE_DIR": service, "SYNQORIA_RUNTIME_ROLE": runtime,
+                           "SYNQORIA_MIGRATOR_PASSWORD_FILE": "/tmp/sedm-secrets/" + role}
+            source = ROOT / "services" / service / "db"
+            files = len(list((source / "migration").glob("V[0-9]*.sql")))
+            files += len(list((source / "runtime-authority").glob("R[0-9]*.sql")))
+            first = execute(migrate, environment)
+            replay = execute(migrate, environment)
+            receipts = sql("SELECT count(*) FROM synqoria_migrator.applied;", database=database)
+            if not files or first.stdout.count("applying ") != files or int(receipts.stdout.strip()) != files:
+                raise RuntimeError("first installation did not apply every file for " + service)
+            if "applying " in replay.stdout:
+                raise RuntimeError("replay unexpectedly reapplied a file for " + service)
+            return service, files
+
+        verified = {"analytics-core": count}
+        if all_services:
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                verified.update(pool.map(verify_service, sorted(services.keys() - verified.keys())))
         unsafe = sql("SELECT count(*) FROM pg_roles WHERE rolname='synqoria_analytics_runtime' AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit OR rolreplication);").stdout.strip()
         owned = sql("SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE r.rolname='synqoria_analytics_runtime';").stdout.strip()
         tables = sql("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='synqoria_analytics' AND c.relkind='r';").stdout.strip()
@@ -98,11 +200,46 @@ def probe() -> dict:
         denied = sql(scoped + insert % (CELL_B, FACILITY, "synthetic.forbidden", ACTOR) + " COMMIT;", user="synqoria_analytics_runtime", allowed_failure=True)
         if denied.returncode == 0:
             raise RuntimeError("cross-cell runtime write was accepted")
-        sql("UPDATE synqoria_migrator.applied SET sha256=repeat('0',64) WHERE file=(SELECT min(file) FROM synqoria_migrator.applied);")
+        fixture_service = "sedm-fixture"
+        fixture_path = f"/opt/synqoria/services/{fixture_service}/db/migration"
+        execute(["mkdir", "-p", fixture_path])
+        fixture_env = {**migration_environment, "SYNQORIA_SERVICE_DIR": fixture_service}
+
+        def write_fixture(body):
+            execute(["sh", "-c", 'cat > "$1"', "sh", fixture_path + "/V001__atomicity_fixture.sql"],
+                    input_text=body)
+
+        def assert_refused(body, reason):
+            write_fixture(body)
+            failed = execute(migrate, fixture_env, allowed_failure=True)
+            if failed.returncode == 0 or reason not in failed.stderr:
+                raise RuntimeError("migration fixture did not produce the expected refusal: " + failed.stderr[-600:])
+            if sql("SELECT to_regclass('sedm_fixture.probe') IS NULL;").stdout.strip() != "t":
+                raise RuntimeError("rejected migration committed its table")
+            if int(sql("SELECT count(*) FROM synqoria_migrator.applied;").stdout.strip()) != count:
+                raise RuntimeError("rejected migration committed a receipt")
+
+        sql("CREATE SCHEMA sedm_fixture AUTHORIZATION synqoria_analytics_migrator; "
+            "GRANT CREATE ON SCHEMA sedm_fixture TO synqoria_analytics_runtime; "
+            "GRANT synqoria_analytics_runtime TO synqoria_analytics_migrator WITH SET TRUE, INHERIT FALSE;")
+        assert_refused("CREATE TABLE sedm_fixture.probe(id int); COMMIT;\n", "transaction")
+        assert_refused("CREATE TABLE sedm_fixture.probe(id int);\n\\connect postgres\n", "syntax error")
+        assert_refused("CREATE TABLE sedm_fixture.probe(id int); "
+                       "ALTER TABLE sedm_fixture.probe OWNER TO synqoria_analytics_runtime;\n",
+                       "runtime role is missing or not restricted")
+        sql("REVOKE synqoria_analytics_runtime FROM synqoria_analytics_migrator;")
+        write_fixture("BEGIN;\nCREATE FUNCTION sedm_fixture.literal() RETURNS text "
+                      "LANGUAGE sql AS $$ SELECT $text$\nCOMMIT;\n$text$ $$;\nCOMMIT;\n")
+        execute(migrate, fixture_env)
+        if sql("SELECT btrim(sedm_fixture.literal(), E'\\r\\n') = 'COMMIT;';").stdout.strip() != "t":
+            raise RuntimeError("migration parser changed the quoted SQL function body")
+        execute(migrate, fixture_env)
+
+        sql("UPDATE synqoria_migrator.applied SET sha256=repeat('0',64) WHERE file=(SELECT max(file) FROM synqoria_migrator.applied);")
         tampered = execute(["sh", "/opt/synqoria/deploy/production/images/migrator/migrate.sh"], migration_environment, allowed_failure=True)
         if tampered.returncode == 0 or "checksum differs" not in tampered.stderr:
             raise RuntimeError("tampered migration ledger was not refused")
-        return {"status": "PASSED", "postgresVersion": version, "migrationFiles": count, "forcedRlsTables": int(tables), "restrictedRuntimeRole": True, "runtimeOwnsRelations": False, "migrationReplayIdempotent": True, "crossCellReadDenied": True, "crossCellWriteDenied": True, "tamperedLedgerRefused": True, "network": "none", "publishedPorts": False, "productionQualification": False}
+        return {"status": "PASSED", "postgresVersion": version, "migrationFiles": count, "serviceLedgerFiles": verified, "forcedRlsTables": int(tables), "restrictedRuntimeRole": True, "runtimeOwnsRelations": False, "migrationReplayIdempotent": True, "concurrentJobsSerialized": True, "receiptFailureRolledBackDdl": True, "crossCellReadDenied": True, "crossCellWriteDenied": True, "tamperedLedgerRefused": True, "transactionControlRefused": True, "clientCommandRefused": True, "unsafeOwnershipRolledBack": True, "quotedFunctionBodyPreserved": True, "network": "none", "publishedPorts": False, "productionQualification": False}
     finally:
         command(["docker", "rm", "--force", "--volumes", name], allowed_failure=True)
 
@@ -110,9 +247,10 @@ def probe() -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--execute-disposable", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--all-services", action="store_true", help="Verify every database in the chart registry")
+    args = parser.parse_args()
     try:
-        print(json.dumps(probe(), indent=2))
+        print(json.dumps(probe(args.all_services), indent=2))
     except (RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(json.dumps({"status": "FAILED", "reason": str(error)}))
         raise SystemExit(1)

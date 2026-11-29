@@ -1,0 +1,49 @@
+{
+  "module": "M29",
+  "workstation": "M29-S04",
+  "requirements": [
+    "M29-S04-FIELDS",
+    "M29-S04-ACTION",
+    "M29-UX-WORKFLOW"
+  ],
+  "implementationCommit": "d40ffb202b975219e587bbc0471a3e00725bb3c6",
+  "comparisonCommit": "9b136449b5e5dd0f085f9282f5db0e6a4c04d5bc",
+  "environment": {
+    "data": "disposable synthetic local fixtures",
+    "java": "Temurin 25.0.5+8",
+    "postgresql": "18.6 (Debian 18.6-1.pgdg13+2)",
+    "node": "26.13.0",
+    "databaseSetup": ".github/workflows/five-operational-integrations-ci.yml",
+    "migrationsAndAuthorityOverlaysApplied": 56,
+    "runtimeRole": "synqoria_operations_runtime, non-owner, NOBYPASSRLS",
+    "operationsTablesMissingForcedRowSecurity": 0
+  },
+  "implementationRun": {
+    "cwd": "services/operations-core",
+    "command": "mvn -o -B -ntp -Dtest=M29HierarchyImpactPgTest,OperationsM29PublicationPgTest,OperationsM29SupersessionPgTest test",
+    "classes": {
+      "M29HierarchyImpactPgTest": 7,
+      "OperationsM29PublicationPgTest": 4,
+      "OperationsM29SupersessionPgTest": 6
+    },
+    "tests": 17,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0
+  },
+  "regression": {
+    "name": "impactIncludesEveryDescendantBeyondTheBrowsePageInTheCurrentFacility",
+    "comparison": "With only M29HierarchyService.java restored from comparisonCommit in the temporary test tree, the new test expected 521 keys and received an empty list. One assertion failed, with no errors or skips.",
+    "outcomes": "The reviewed node returns the branch and all 520 leaves in order. A separate cell and facility remain excluded. A historical version UUID resolves to its logical key. A newer draft does not displace a published parent. Publishing after independent synthetic evidence succeeds and the same descendants are returned afterwards.",
+    "additionalCase": "impactExcludesCyclePeersButKeepsTheirSeparateChildBranches exercises a two-node cycle and a self reference."
+  },
+  "workstationTest": {
+    "cwd": "repository root",
+    "command": "node --test --test-isolation=none tests/m29_hierarchy_screens.test.mjs",
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Client logic and source contract tests."
+  },
+  "review": "Author-run engineering evidence. Independent review, representative site load, a live authenticated workstation publishing journey and hospital authorization remain pending."
+}

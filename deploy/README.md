@@ -1,6 +1,29 @@
 # Deployment guide
 
-Keep production and synthetic environments separate. These assets do not establish deployment readiness, operational acceptance or clinical authorization.
+The desktop Docker installation is available for a synthetic walkthrough. The deployment manager and hospital-cell chart are available for engineering evaluation. Hospital production release is denied. The [dated readiness report](../docs/program/STATUS.md) identifies the installed and reviewed builds, workflow evidence and outstanding approvals.
+
+## Open the installed desktop demo
+
+On the configured demo computer, open the [workforce login](https://web-synthetic.test:13443/login) and choose a synthetic role. The hostname must resolve to the local TLS edge and the browser must trust the local demo certificate authority. The address is local to that setup. Workforce pages apply the role, facility and active-shift grants for the selected identity.
+
+To verify the running web build on that desktop, use the following read-only commands.
+
+```sh
+docker ps -a --filter name=synqoria-local --format "{{.Names}} {{.Status}}"
+docker exec synqoria-local-web-1 cat /app/apps/web/.next/BUILD_ID
+```
+
+Compare the build ID to the [readiness report](../docs/program/STATUS.md) before presenting recent changes. Health checks and a successful sign-in cover different parts of the system. Inspect the initializer status separately when checking startup.
+
+## Choose an installation path
+
+| Purpose | Entry point |
+| --- | --- |
+| Create a disposable synthetic stack | The [synthetic bootstrap](synthetic/up.sh) **deletes and recreates the synthetic Compose project's volumes** at startup. Use a disposable project with synthetic data. [Synthetic personas](synthetic/PERSONAS.md) |
+| Evaluate the deployment manager | Build the Go CLI and React console and start the local management service. Its URL, bootstrap procedure and testable operations are in the [manager guide](../docs/deployment-manager/README.md). |
+| Prepare a hospital site | Use the [required inputs](production/REQUIRED_INPUTS.md) to plan site infrastructure, identity, key custody, backup and recovery. The [production guide](production/README.md) documents image and chart validation. |
+
+## Deployment assets
 
 | Existing path | Purpose |
 | --- | --- |
