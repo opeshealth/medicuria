@@ -44,12 +44,14 @@ test("static route names and semantics match canonical M32 register",()=>{
  assert.deepEqual(present,screens);
 });
 
-test("both M32 sign-in prompts lead to the real, localized sign-in route used by the app shell",()=>{
+test("M32 access recovery uses the localized unified login page for the operations identity boundary",()=>{
  for(const file of ["components/privacy/PrivacyWorkbench.tsx","components/privacy/GovernancePanels.tsx"]){
   const ui=read(root+file);
   assert.ok(!ui.includes("/api/operations/auth/login"),file+": no link to the non-existent /api/operations/auth/login");
-  assert.match(ui,/<p role="alert"><a href="\/api\/operations\/auth\/start">\{t\.signIn\}<\/a><\/p>/,file+": a plain link (API route) labelled with the localized sign-in text");
+  assert.ok(ui.includes('"/login?workspace=operations&lang="+lang'),file+": keep the workspace and language");
  }
- assert.match(read(root+"components/app-shell/AppShell.tsx"),/href="\/api\/operations\/auth\/start"/,"same route as the app shell's own sign-in");
+ const login=read(root+"app/login/page.tsx");
+ assert.ok(login.includes('params.workspace==="operations"'));
+ assert.ok(login.includes('"/api/operations/auth/start"'));
  assert.ok(read(root+"app/api/operations/auth/start/route.ts").length>0,"the sign-in route exists");
 });
