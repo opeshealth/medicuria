@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'services/clinical-core/src/main/java/org/synqoria/nursing/**'
+      - 'services/hr-payroll-core/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/production/ProductionCompositionRoot.java'
       - 'services/clinical-core/src/it/java/org/synqoria/nursing/**'
       - 'services/clinical-core/db/**'
       - 'services/clinical-core/pom.xml'
@@ -21,6 +23,8 @@ on:
     branches: [main]
     paths:
       - 'services/clinical-core/src/main/java/org/synqoria/nursing/**'
+      - 'services/hr-payroll-core/**'
+      - 'services/clinical-core/src/main/java/org/synqoria/production/ProductionCompositionRoot.java'
       - 'services/clinical-core/src/it/java/org/synqoria/nursing/**'
       - 'services/clinical-core/db/**'
       - 'contracts/openapi/synqoria-m10-nursing-v1.json'
@@ -62,15 +66,19 @@ jobs:
             docker exec synqoria-m10-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
+          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer synqoria_hr_runtime; do
             docker exec synqoria-m10-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql services/hr-payroll-core/db/migration/V*.sql; do
             docker exec -i synqoria-m10-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
+      - name: Package the M24 roster provider used by the HTTPS nursing test
+        working-directory: services/hr-payroll-core
+        run: mvn -B -ntp -DskipTests package
       - name: M10 nursing tests against the real database (no database test may skip)
         working-directory: services/clinical-core
         env:
+          SYNQORIA_HR_TEST_DB_PASSWORD: cc-ci-only
           SYNQORIA_CC_PG_TEST: '1'
           SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime

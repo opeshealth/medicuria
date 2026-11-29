@@ -22,13 +22,14 @@ final class NursingHttpPgIntegrationTest {
  private final Map<String,UUID> actors=new HashMap<>();private final Map<String,Set<String>> caps=new HashMap<>();private final Map<String,UUID> facility=new HashMap<>();
  private static String tok(String n){return "SYNQORIA_NURSING_TEST_TOKEN_"+n+"_0123456789";}
  private void person(String name,Set<String> c,UUID fac){UUID id=UUID.randomUUID();actors.put(tok(name),id);caps.put(tok(name),c);facility.put(tok(name),fac);f.shifts.put(id);}
- private void start()throws Exception{
+ private void start()throws Exception{start(fx->actor->fx.shifts);}
+ private void start(java.util.function.Function<NursingFixture,NursingHttpHandler.ScopedShifts> shifts)throws Exception{
   f=fixture();Instant now=Instant.now();
   person("LEAD",NursingFixture.ALL,f.fac);person("NURSE",NursingFixture.ALL,f.fac);person("NURSE2",NursingFixture.ALL,f.fac);person("VIEW",Set.of("nursing_task:read","nursing_plan:read"),f.fac);person("ELSE",NursingFixture.ALL,f.fac2);
   var session=new TrustedSessionAdmission(t->{UUID a=actors.get(t);return a==null?Optional.empty():Optional.of(new TrustedSessionAdmission.VerifiedIdentity("synthetic-issuer","synqoria-tests",a,f.tenant,facility.get(t),now.minusSeconds(60),now.plusSeconds(900),true,false));},
    id->{String t=actors.entrySet().stream().filter(e->e.getValue().equals(id.actor())).map(Map.Entry::getKey).findFirst().orElseThrow();return Optional.of(new TrustedSessionAdmission.Privileges(caps.get(t),Set.of(),true,true));},"synthetic-issuer","synqoria-tests");
   server=HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(),0),0);
-  server.createContext("/",new NursingHttpHandler(new BearerAdmission(session),a->f.scoped(a),f.shifts,new NursingModuleGate(env::get),Clock.systemUTC()));server.start();
+  server.createContext("/",new NursingHttpHandler(new BearerAdmission(session),a->f.scoped(a),shifts.apply(f),new NursingModuleGate(env::get),Clock.systemUTC()));server.start();
   base=URI.create("http://127.0.0.1:"+server.getAddress().getPort());
  }
  private void enable(){env.put("SYNQORIA_M10_ENABLED","true");env.put("SYNQORIA_M10_AUTHORIZATION_REF",NursingFixture.AUTH);}
@@ -41,6 +42,75 @@ final class NursingHttpPgIntegrationTest {
  private static String field(String json,String key){var m=Pattern.compile("\""+key+"\":\"?([^\",}]*)").matcher(json);return m.find()?m.group(1):null;}
  private static String id(){return UUID.randomUUID().toString();}
 
+ private record Published(UUID roster,UUID staff,UUID shift,UUID template){}
+ /** Seed independent HR publication state under the disposable database administrator. All feed reads go through HTTPS and the HR runtime role. */
+ private Published roster(UUID cell,UUID facilityId,UUID employee)throws Exception{
+  UUID dept=UUID.randomUUID(),position=UUID.randomUUID(),staff=UUID.randomUUID(),template=UUID.randomUUID();
+  UUID roster=UUID.randomUUID(),shift=UUID.randomUUID(),author=UUID.randomUUID(),reviewer=UUID.randomUUID();
+  String code="T"+dept.toString().substring(0,8).toUpperCase(Locale.ROOT);
+  try(var c=NursingFixture.admin()){
+   c.setAutoCommit(false);
+   f.exec(c,"INSERT INTO synqoria_hr.departments VALUES(?,?,?,?,?)",dept,cell,facilityId,code,"Synthetic ward");
+   f.exec(c,"INSERT INTO synqoria_hr.positions VALUES(?,?,?,?,?,?)",position,cell,facilityId,dept,code,"Synthetic staff");
+   f.exec(c,"INSERT INTO synqoria_hr.staff(id,cell_id,facility_id,staff_number,given_name,family_name,status,classification,department_id,position_id,user_ref,hire_date,last_effective_date,version,created_by) VALUES(?,?,?,?,'Synthetic','Employee','ACTIVE','STANDARD',?,?,?,current_date,current_date,1,?)",staff,cell,facilityId,code,dept,position,employee,author);
+   f.exec(c,"INSERT INTO synqoria_hr.shift_templates VALUES(?,?,?,?,time '08:00',480)",template,cell,facilityId,code);
+   f.exec(c,"INSERT INTO synqoria_hr.rosters(id,cell_id,facility_id,department_id,period_start,period_end,revision,status,created_by,reviewed_by,reviewed_at,version) VALUES(?,?,?,?,current_date,current_date+1,1,'PUBLISHED',?,?,now(),1)",roster,cell,facilityId,dept,author,reviewer);
+   f.exec(c,"INSERT INTO synqoria_hr.roster_shifts(id,cell_id,facility_id,roster_id,template_id,staff_id,starts_at,ends_at) VALUES(?,?,?,?,?,?,now()-interval '1 hour',now()+interval '2 hours')",shift,cell,facilityId,roster,template,staff);
+   c.commit();
+  }
+  return new Published(roster,staff,shift,template);
+ }
+ @Test void realPublishedRosterIsScopedAndRecheckedOnEveryHandover(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp)throws Exception{
+  ready();
+  try(var peer=new M24RosterTestPeer(temp)){
+   peer.start();
+   start(fx->new M24PublishedRoster(peer.settings(),fx.cell,fx.tenant,Clock.systemUTC(),peer.client));
+   try{
+    enable();
+    var stay=f.admitted();
+    UUID nurse=actors.get(tok("NURSE")),receiver=actors.get(tok("NURSE2"));
+    String path=BASE+"/encounters/"+stay.encounter()+"/handovers",command=id();
+    String body=NursingJson.render(Map.of("commandId",command,"patientId",stay.patient().toString(),"receiverId",receiver.toString(),
+     "situation","s","background","b","assessment","a","recommendation","r","outstandingTaskIds",List.of()));
+    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"unprovisioned facility denies");
+    peer.issue(f.cell,f.fac);
+    roster(f.cell,f.fac2,nurse);
+    roster(UUID.randomUUID(),f.fac,nurse);
+    assertEquals(403,call("POST",path,tok("NURSE"),body).statusCode(),"other facility and other cell rows confer no shift");
+    var local=roster(f.cell,f.fac,nurse);
+    for(var invalid:List.of(Map.<String,Object>of("synqoria_cell",f.tenant.toString()),Map.<String,Object>of("synqoria_facility",f.fac2.toString()),
+     Map.<String,Object>of("aud","another"),Map.<String,Object>of("sub",nurse.toString()),Map.<String,Object>of("synqoria_permissions",List.of("m24:shift_authority_read","m24:roster_read")),
+     Map.<String,Object>of("synqoria_grant_expires",Instant.now().minusSeconds(10).getEpochSecond()))){
+     peer.token(f.fac,f.cell,f.fac,invalid,peer.signingKey.getPrivate());
+     assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode());
+    }
+    var wrongSigner=java.security.KeyPairGenerator.getInstance("RSA");wrongSigner.initialize(2048);
+    peer.token(f.fac,f.cell,f.fac,Map.of(),wrongSigner.generateKeyPair().getPrivate());
+    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"M24 validates the signature before releasing a roster");
+    peer.issue(f.cell,f.fac);
+    var overlap=roster(f.cell,f.fac,nurse);
+    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"two covering published rows refuse");
+    f.execAdmin("UPDATE synqoria_hr.rosters SET status='SUPERSEDED' WHERE id=?",overlap.roster());
+    assertEquals(0L,f.count("SELECT count(*) FROM nursing_handovers WHERE command_id=?",UUID.fromString(command)));
+    var result=call("POST",path,tok("NURSE"),body);
+    assertEquals(201,result.statusCode(),result.body());
+    String handover=field(result.body(),"handoverId");
+    assertEquals(local.shift().toString(),f.str("SELECT sender_shift_id::text FROM nursing_handovers WHERE command_id=?",UUID.fromString(command)));
+    java.nio.file.Files.delete(temp.resolve(f.fac+".jwt"));
+    assertEquals(503,call("POST",path,tok("NURSE"),body).statusCode(),"removing the mounted credential denies the next lookup");
+    peer.issue(f.cell,f.fac);
+    var incoming=roster(f.cell,f.fac,receiver);
+    f.execAdmin("UPDATE synqoria_hr.staff SET status='SUSPENDED' WHERE id=?",incoming.staff());
+    String ackPath=BASE+"/handovers/"+handover+"/acknowledge",ackBody=NursingJson.render(Map.of("commandId",id()));
+    assertEquals(403,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode(),"withheld employee cannot acknowledge");
+    f.execAdmin("UPDATE synqoria_hr.staff SET status='ACTIVE' WHERE id=?",incoming.staff());
+    f.execAdmin("UPDATE synqoria_hr.rosters SET status='SUPERSEDED' WHERE id=?",incoming.roster());
+    assertEquals(403,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode(),"withdrawn row cannot authorize the receiver");
+    roster(f.cell,f.fac,receiver);
+    assertEquals(200,call("POST",ackPath,tok("NURSE2"),ackBody).statusCode(),"same command succeeds after a current shift is published");
+   }finally{server.stop(0);}
+  }
+ }
  @Test void everyRouteRefusesWith503UntilBothTheFlagAndTheAuthorizationReferenceAreConfigured()throws Exception{
   start();try{
    String u=id();
