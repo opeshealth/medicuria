@@ -1,0 +1,247 @@
+{
+  "startedAt": "2026-11-29T08:29:03.963Z",
+  "strictTLS": true,
+  "maximumContexts": 1,
+  "blockedDomainMutations": 0,
+  "clinicalWrites": 0,
+  "cases": [
+    {
+      "lang": "en",
+      "width": 1440,
+      "reads": [
+        {
+          "path": "/api/reliability/proxy/health-board",
+          "status": 200
+        },
+        {
+          "path": "/api/reliability/proxy/incidents",
+          "status": 200
+        }
+      ],
+      "pageErrors": [],
+      "landingPath": "/workforce/reliability/health",
+      "landingMatches": true,
+      "nativeTasks": [
+        {
+          "path": "/workforce/reliability/health",
+          "label": "Service health and capacity",
+          "current": "page",
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/incidents",
+          "label": "Incident workspace",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/backups",
+          "label": "Backup catalogue and verification",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/recovery",
+          "label": "Recovery plan and execution",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/validation",
+          "label": "Recovery validation and reopening",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/telemetry",
+          "label": "Telemetry explorer",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/posture",
+          "label": "Backup policy and posture",
+          "current": null,
+          "visible": true
+        }
+      ],
+      "landingLanguage": "en",
+      "layout": {
+        "width": 1440,
+        "documentWidth": 1440
+      },
+      "homeHref": "/workforce?area=M40#app-content",
+      "homeFirstTasks": [
+        {
+          "path": "/platform",
+          "label": "Open platform workspace",
+          "visible": true,
+          "inMore": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "label": "Review hospital analyticsOpen authorised reports and indicators.",
+          "visible": true,
+          "inMore": true
+        }
+      ],
+      "platformFirstTasks": [
+        {
+          "path": "/workforce/reliability/health",
+          "label": "Review service reliabilityOpen monitoring and recovery tools.",
+          "visible": true,
+          "inMore": false
+        }
+      ],
+      "completed": true
+    },
+    {
+      "lang": "fr",
+      "width": 320,
+      "reads": [
+        {
+          "path": "/api/reliability/proxy/health-board",
+          "status": 200
+        },
+        {
+          "path": "/api/reliability/proxy/incidents",
+          "status": 200
+        }
+      ],
+      "pageErrors": [],
+      "landingPath": "/workforce/reliability/health",
+      "landingMatches": true,
+      "nativeTasks": [
+        {
+          "path": "/workforce/reliability/health",
+          "label": "Santé et capacité des services",
+          "current": "page",
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/incidents",
+          "label": "Espace incidents",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/backups",
+          "label": "Catalogue et vérification des sauvegardes",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/recovery",
+          "label": "Plan et exécution de reprise",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/validation",
+          "label": "Validation et réouverture",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/telemetry",
+          "label": "Explorateur de télémétrie",
+          "current": null,
+          "visible": true
+        },
+        {
+          "path": "/workforce/reliability/posture",
+          "label": "Politique de sauvegarde et posture",
+          "current": null,
+          "visible": true
+        }
+      ],
+      "landingLanguage": "fr",
+      "layout": {
+        "width": 320,
+        "documentWidth": 320
+      },
+      "homeHref": "/workforce?area=M40#app-content",
+      "homeFirstTasks": [
+        {
+          "path": "/platform",
+          "label": "Ouvrir l’espace plateforme",
+          "visible": true,
+          "inMore": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "label": "Consulter les analyses de l’hôpitalConsultez les rapports et les indicateurs autorisés.",
+          "visible": true,
+          "inMore": true
+        }
+      ],
+      "platformFirstTasks": [
+        {
+          "path": "/workforce/reliability/health",
+          "label": "Consulter la fiabilité des servicesOuvrez les outils de supervision et de reprise.",
+          "visible": true,
+          "inMore": false
+        }
+      ],
+      "completed": true
+    }
+  ],
+  "limits": [
+    "Only normal existing IT administrator card/OIDC and GET navigation, no domain writes, privileges or role changes.",
+    "Seeded IT persona has four M40 read capabilities; it is not blanket hospital administration.",
+    "Public task links and200HTML do not prove permission for their actions. Native M40 health/incidents actual API reads are recorded separately.",
+    "Other admin-named personas are source-catalogue findings only; not independently signed in or authorized by this pass."
+  ],
+  "buildStart": "veAhqVaJUEk0rktg7qQDa",
+  "sourceHead": "00be7214e5ab2d85d5ae45d1904bdfb822897733",
+  "sourceBoundary": {
+    "card": "it-admin",
+    "persona": "itadmin",
+    "labelEn": "IT / Platform administrator",
+    "labelFr": "Administrateur informatique / plateforme",
+    "intendedLanding": "/workforce/reliability/health",
+    "permissions": [
+      "m40:health_read",
+      "m40:telemetry_read",
+      "m40:backup_read",
+      "m40:recovery_read"
+    ],
+    "notBlanketHospitalAdmin": true,
+    "sourceReferences": [
+      "apps/web/lib/demo-login.mjs:25",
+      "deploy/synthetic/init/secrets.sh:260",
+      "apps/web/app/workforce/reliability/page.tsx"
+    ],
+    "otherAdminNamedPersonas": [
+      "portaladmin: separate M18 configuration",
+      "payeradmin: separate M20 configuration"
+    ],
+    "hrManager": "Separate M24 personnel/leave/roster scope, not all-hospital administration"
+  },
+  "browserVersion": "158.0.8127.88",
+  "buildEnd": "veAhqVaJUEk0rktg7qQDa",
+  "completedAt": "2026-11-29T08:29:17.509Z",
+  "browserClosed": true,
+  "summary": {
+    "cases": 2,
+    "completed": 2,
+    "correctLandings": 2
+  },
+  "baselineInterpretation": {
+    "build": "veAhqVaJUEk0rktg7qQDa",
+    "groups": 2,
+    "completed": 2,
+    "correctLandings": 2,
+    "domainWrites": 0,
+    "visibleNativeTasks": 7,
+    "registeredM40Tasks": 6,
+    "additionalNativeTools": 1,
+    "healthAndIncidentsRead200BothLanguages": true,
+    "roleBoundary": "Limited existing IT/platform monitor role only. A hospital-wide administrator demonstration needs an explicitly authorized persona/capability design; it cannot be inferred from this label.",
+    "workforceHomeObservation": "Only primary task link was /platform; analytics entry had inMore=true in both languages. Raw rectangle-based visible flag is not closed-disclosure interactivity proof. Default source disclosure is closed; actual open/aria will be measured in follow-up.",
+    "browserClosed": true,
+    "executedRunnerSha256": "feed5a94041d06fe6cec3de2c0174ce3cabaffc515f45b0362844d9640eeb63a",
+    "dataReadLimit": "No analytics response observed; baseline did not instrument request starts or wait for home hydration, so no stronger no-request claim.",
+    "visibilityCorrection": "Historical raw visible field means getClientRects length>0; for optional closed details this can overstate usable visibility. inMore metadata is preserved."
+  }
+}

@@ -18,14 +18,14 @@
     "next": "16.4.5",
     "chrome": "158.0.8127.88",
     "publisher": "tools/watch-local-ui-preview.ps1",
-    "continuousUpdates": true,
-    "buildId": "veAhqVaJUEk0rktg7qQDa",
+    "continuousUpdates": false,
+    "buildId": "Fz_MkDSwjDHxxboaJK9rD",
     "generatedPages": 1324,
     "loginHTTP": 200,
     "normalOperationsStartHTTP": 302,
     "normalOperationsRedirectHost": "oidc-synthetic.test",
-    "applicationSource": "d892f23596ff782577031b31a55fcf35e8457ff8",
-    "loginProbe": "The installed role chooser returned HTTP 200 in 676 ms using ordinary Windows HTTPS validation.",
+    "applicationSource": "d1d6def9306e4d2737c9ba68e13faf765aeb58cb",
+    "loginProbe": "Trusted Windows HTTPS verified on the installed build. See desktop-preview-runtime.json for the measured restoration and seven matching script responses.",
     "certificateReadback": {
       "subject": "web-synthetic.test",
       "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
@@ -1484,5 +1484,17 @@
       },
       "productionAuthorized": false
     }
-  ]
+  ],
+  "stopAndPublishHandoff": {
+    "previousDesktop": {
+      "buildId": "veAhqVaJUEk0rktg7qQDa",
+      "applicationSource": "d892f23596ff782577031b31a55fcf35e8457ff8",
+      "loginProbe": "The installed role chooser returned HTTP 200 in 676 ms using ordinary Windows HTTPS validation.",
+      "continuousUpdates": true
+    },
+    "currentInstalledEvidence": "desktop-preview-runtime.json",
+    "currentLocalTests": "operations-recovery-regressions.json",
+    "source": "d1d6def9306e4d2737c9ba68e13faf765aeb58cb",
+    "scope": "Latest application on local Docker. Earlier workstation and account observations remain dated to their respective builds. Host-only compiled layout passed. Latest full interactive language sweep and hospital release remain open."
+  }
 }

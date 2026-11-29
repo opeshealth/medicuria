@@ -77,3 +77,9 @@ One designated auditor maps all 40 canonical modules and 261 screens against the
 ## Existing verification blockers
 
 GitHub Actions jobs have been prevented from starting by the repository Actions budget. The existing full synthetic Compose lane has duplicate pharmacy-origin keys and requires owner reconciliation. No approved live hospital presence environment or verified production identity environment is claimed.
+
+## Desktop publication at the requested stop
+
+Application commit `d1d6def9306e4d2737c9ba68e13faf765aeb58cb` is installed on the synthetic desktop. The login and workforce pages returned HTTP 200 and the sign-in endpoint redirected to the configured issuer. Six installed bundle fingerprints and the content of seven previously failing scripts matched the published build. All 22 long-running containers reported healthy. The one-time database setup exited 1 with an already-existing object. The authorized demo accountant shift expired at 09:52:55 UTC. Continuous publication was stopped. [Desktop checks](evidence/ui-2026-11-29/desktop-preview-runtime.json)
+
+The latest application passed 415 Node tests and 36 standalone browser programs. The installed layout sweep visited 261 screens in two languages. Positive doctor, nurse, pharmacy, laboratory and billing sign-ins have evidence on earlier builds. The latest installed interactive language sweep timed out before desktop recovery. The UI branch remains under review. Hospital identity integration, independent clinical release, attendance presence verification and positive end-to-end saves for all forms remain open. [Regression results](evidence/ui-2026-11-29/operations-recovery-regressions.json) · [Role and persistence evidence](evidence/ui-2026-11-29/desktop-verification.json)

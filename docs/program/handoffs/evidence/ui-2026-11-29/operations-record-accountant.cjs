@@ -38,11 +38,12 @@ const save=()=>fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
    row.landingPath=new URL(page.url()).pathname;
    await page.locator('#m19-tab-S01').waitFor();
    await page.waitForFunction(()=>Object.keys(document.querySelector('#m19-tab-S01')||{}).some(key=>key.startsWith('__reactProps$')));
-   for(const id of ['S01','S02','S03','S04','S05','S06','S07']){
+   for(const id of ['S01','S02','S03','S04','S05','S06','S07','setup']){
+    const readStart=id==='S01'?0:row.reads.length;
     const tab=page.locator('#m19-tab-'+id);const label=await tab.innerText();await tab.click();
     await page.waitForFunction(id=>document.querySelector('#m19-tab-'+id)?.getAttribute('aria-selected')==='true',id);
     let settled=true;await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>settled=false);
-    row.tasks.push({id:'M19-'+id,label,selected:await tab.getAttribute('aria-selected')==='true',documentLanguage:await page.locator('html').getAttribute('lang'),settled,overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),path:new URL(page.url()).pathname});save();
+    row.tasks.push({id:id==='setup'?'setup':'M19-'+id,canonical:id!=='setup',label,reads:row.reads.slice(readStart),selected:await tab.getAttribute('aria-selected')==='true',documentLanguage:await page.locator('html').getAttribute('lang'),settled,overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),path:new URL(page.url()).pathname});save();
    }
    await Promise.allSettled([...readsPending]);
    row.worklistStatus=row.reads.filter(read=>read.path==='/api/m19/proxy/accounts').map(read=>({status:read.status,...(read.refusalCode?{refusalCode:read.refusalCode}:{})}));
