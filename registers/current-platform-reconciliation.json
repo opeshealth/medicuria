@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:33:32+00:00",
-  "mainShaInspected": "23de47f4c9df3384792a02623bcbea156d2de110",
+  "generatedAtUtc": "2026-11-29T17:54:03+00:00",
+  "mainShaInspected": "2d70716338bbdaa57a05d5f156d07467e96163cf",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 9
+    "openPrs": 8
   },
   "activeWork": {
     "claude": {
@@ -227,26 +227,10 @@
   },
   "openPullRequests": [
     {
-      "number": 477,
-      "title": "Document the desktop demo, deployment manager and hospital release status",
-      "head": "8dc421450519ef9ad24c8758470f8e3d9ec5729e",
-      "branch": "codex/docs-deployment-readiness-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 478,
       "title": "M24 workforce attendance using gate posters and staff ID badges",
-      "head": "a36b1a10e9522158ce5638e43473fd6e415de283",
+      "head": "4305ac1e71a49d82f838a9ef2015e25c8365c56f",
       "branch": "codex/m24-staff-self-service-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 479,
-      "title": "M10: Bind nursing tasks and handovers to the current M24 published roster",
-      "head": "c219641d0a5244bfe1dddb6c7f8f6ea326101487",
-      "branch": "codex/m10-ambiguous-roster-2026-11-29",
       "base": "main",
       "draft": false
     },
@@ -267,17 +251,9 @@
       "draft": false
     },
     {
-      "number": 486,
-      "title": "M32: clear protected privacy workspaces when a session expires",
-      "head": "9c024d4d95413c424207500e0534eb4519570948",
-      "branch": "codex/m32-privacy-session-recovery-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
-      "head": "1d704b6ab379b49fae0ef3fbffe2842839d0ca21",
+      "head": "14ebb2ecf071c96544ca0cf02f9010703932c291",
       "branch": "codex/production-worker-startup-2026-11-29",
       "base": "main",
       "draft": false
@@ -285,16 +261,32 @@
     {
       "number": 496,
       "title": "Route the synthetic worker grants to their owning databases",
-      "head": "509b787e7f3d1c3291587d68cad3345bd5e866ed",
+      "head": "1243543314f3d077e6f7e90578e3e92b4ae3cfd1",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
-      "number": 498,
-      "title": "Run all Playwright 1.56.1 browser checks on supported Ubuntu runners",
-      "head": "bd157125109d3469d7f918d6f17a60c3e582e13d",
-      "branch": "codex/hosted-playwright-browser-runners-2026-11-29",
+      "number": 499,
+      "title": "Exercise the clinical note journey through the unified staff shell",
+      "head": "1c7b5683f6265d059b669140af76d2ccc4d5ba23",
+      "branch": "codex/m05-clinical-navigation-evidence",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 500,
+      "title": "Open secondary accounts through the real synthetic browser picker",
+      "head": "11194ea7e982729c798fcdd1e5dc79383c49f7a4",
+      "branch": "codex/synthetic-browser-account-disclosure-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 501,
+      "title": "Keep workforce skip links visible above scrolled content",
+      "head": "5f093f1b23ee5d1e6e0b0b679c94d8d135e23c85",
+      "branch": "codex/shared-workforce-skip-focus-2026-11-29",
       "base": "main",
       "draft": false
     }

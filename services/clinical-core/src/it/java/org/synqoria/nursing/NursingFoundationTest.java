@@ -41,13 +41,65 @@ final class NursingFoundationTest {
  }
 
  private static String feed(String source,boolean carries,Instant generated,String shifts){
-  return "{\"source\":\""+source+"\",\"carriesPermissions\":"+carries+",\"generatedAt\":\""+generated+"\",\"shifts\":"+shifts+"}";
+  return "{\"source\":\""+source+"\",\"carriesPermissions\":"+carries+",\"generatedAt\":\""+generated+"\",\"validForSeconds\":300,\"withheld\":[],\"shifts\":"+shifts+"}";
+ }
+ @Test void overlappingAssignmentsAreAmbiguousInEitherFeedOrder(){
+  Instant now=Instant.parse("2030-01-01T10:00:00Z");
+  UUID nurse=UUID.randomUUID();
+  var first=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),now.minusSeconds(60),now.plusSeconds(60));
+  var overlapping=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),now,now.plusSeconds(120));
+  for(var roster:List.of(NursingFixture.publishedFeed(now,first,overlapping),NursingFixture.publishedFeed(now,overlapping,first))){
+   NursingFixture.refused("shift_authority_unavailable",()->roster.covering(nurse,now));
+  }
+  var conflictingCopy=new ShiftAuthority.Shift(nurse,first.shiftId(),now,first.endsAt());
+  NursingFixture.refused("shift_authority_unavailable",()->NursingFixture.publishedFeed(now,first,conflictingCopy).covering(nurse,now));
+ }
+ @Test void adjacentShiftsHaveOneOwnerAtTheBoundary(){
+  Instant change=Instant.parse("2030-01-01T12:00:00Z");
+  UUID nurse=UUID.randomUUID();
+  var outgoing=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),change.minusSeconds(60),change);
+  var incoming=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),change,change.plusSeconds(60));
+  var colleague=new ShiftAuthority.Shift(UUID.randomUUID(),UUID.randomUUID(),outgoing.startsAt(),incoming.endsAt());
+  var roster=NursingFixture.publishedFeed(change,incoming,colleague,outgoing,incoming);
+  assertEquals(outgoing,roster.covering(nurse,change.minusNanos(1)).orElseThrow());
+  assertEquals(incoming,roster.covering(nurse,change).orElseThrow());
+  assertEquals(colleague,roster.covering(colleague.actorId(),change).orElseThrow());
+  assertTrue(roster.covering(nurse,incoming.endsAt()).isEmpty());
+ }
+ @Test void publisherExpiryWithdrawalsAndIndependentReviewAreEnforced(){
+  Instant now=Instant.parse("2030-01-01T10:00:00Z");
+  UUID actor=UUID.randomUUID(),shift=UUID.randomUUID(),reviewer=UUID.randomUUID();
+  var row=new HashMap<String,Object>(Map.of("actor_id",actor.toString(),"shift_id",shift.toString(),"approved_by",reviewer.toString(),
+   "approved_at",now.minusSeconds(900).toString(),"starts_at",now.minusSeconds(600).toString(),"ends_at",now.plusSeconds(600).toString()));
+  var source=new HashMap<String,Object>(Map.of("source",ShiftAuthority.Feed.SOURCE,"carriesPermissions",false,"validForSeconds",30,
+   "generatedAt",now.minusSeconds(29).toString(),"shifts",List.of(row),"withheld",List.of()));
+  var port=new ShiftAuthority.Feed(()->NursingJson.render(source),Clock.fixed(now,ZoneOffset.UTC),Duration.ofMinutes(5));
+  assertEquals(shift,port.covering(actor,now).orElseThrow().shiftId());
+  source.put("generatedAt",now.minusSeconds(30).toString());
+  NursingFixture.refused("shift_authority_unavailable",()->port.covering(actor,now));
+  source.put("generatedAt",now.toString());source.put("withheld",List.of(row));
+  assertTrue(port.covering(actor,now).isEmpty());
+  assertTrue(ShiftAuthority.Feed.parse(NursingJson.render(source),now,Duration.ofMinutes(5)).isEmpty());
+  source.put("withheld",List.of());row.put("approved_by",actor.toString());
+  NursingFixture.refused("shift_authority_unavailable",()->port.covering(actor,now));
+  row.remove("approved_by");
+  NursingFixture.refused("shift_authority_unavailable",()->port.covering(actor,now));
+ }
+ @Test void rosterConfigurationCannotWeakenClinicalScope(){
+  UUID tenant=UUID.randomUUID(),cell=UUID.randomUUID(),facility=UUID.randomUUID(),actor=UUID.randomUUID();
+  var caller=new org.synqoria.security.TrustedAccessContext(tenant,facility,actor,Set.of(),Set.of());
+  for(var env:List.of(Map.<String,String>of(),Map.of("SYNQORIA_M10_ROSTER_ORIGIN","http://localhost"))){
+   var shifts=M24PublishedRoster.configured(env,cell,tenant,Clock.systemUTC()).forActor(caller);
+   NursingFixture.refused("shift_authority_unavailable",()->shifts.covering(actor,Instant.now()));
+  }
+  var valid=Map.of("SYNQORIA_M10_ROSTER_ORIGIN","https://hr.synthetic.invalid","SYNQORIA_M10_ROSTER_ISSUER","https://issuer.synthetic.invalid",
+   "SYNQORIA_M10_ROSTER_AUDIENCE","test-hr","SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID",UUID.randomUUID().toString(),
+   "SYNQORIA_M10_ROSTER_TOKEN_DIR",java.nio.file.Path.of(".").toAbsolutePath().toString());
+  assertSame(ShiftAuthority.UNAVAILABLE,M24PublishedRoster.configured(valid,cell,UUID.randomUUID(),Clock.systemUTC()).forActor(caller));
  }
  @Test void theShiftFeedIsConsumedFailClosed(){
   Instant now=Instant.parse("2030-01-01T10:00:00Z");UUID actor=UUID.randomUUID(),shift=UUID.randomUUID();
-  String row="[{\"actor_id\":\""+actor+"\",\"shift_id\":\""+shift+"\",\"starts_at\":\"2030-01-01T07:00:00Z\",\"ends_at\":\"2030-01-01T15:00:00Z\"}]";
-  var good=ShiftAuthority.Feed.parse(feed("M24_PUBLISHED_ROSTER",false,now.minusSeconds(30),row),now,Duration.ofMinutes(5));
-  assertEquals(1,good.size());
+  String row="[{\"approved_by\":\""+UUID.randomUUID()+"\",\"approved_at\":\"2029-12-31T10:00:00Z\",\"actor_id\":\""+actor+"\",\"shift_id\":\""+shift+"\",\"starts_at\":\"2030-01-01T07:00:00Z\",\"ends_at\":\"2030-01-01T15:00:00Z\"}]";
   var port=new ShiftAuthority.Feed(()->feed("M24_PUBLISHED_ROSTER",false,now.minusSeconds(30),row),Clock.fixed(now,ZoneOffset.UTC),Duration.ofMinutes(5));
   assertEquals(shift,port.covering(actor,now).orElseThrow().shiftId());
   assertTrue(port.covering(UUID.randomUUID(),now).isEmpty(),"absent from the feed means not on shift");

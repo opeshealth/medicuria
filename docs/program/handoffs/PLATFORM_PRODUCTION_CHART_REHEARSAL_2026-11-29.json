@@ -1,0 +1,322 @@
+{
+  "base": "9b136449b5e5dd0f085f9282f5db0e6a4c04d5bc",
+  "pullRequestHeads": {
+    "477": "d5c1c846d342e7c2682999b880d27ebdf9222015",
+    "478": "8950a877497d2dbe9fc88cadb5381ff8b06c8b37",
+    "479": "4e27fe0273bfdf8471ca2f9344f059df6acf8870",
+    "480": "f06a6e8968bc7ef606c12ede5f2be10bf51052ca",
+    "481": "5196583475f3179e274326263e1ba2735fd9946c",
+    "482": "3bfda78c7712c8d36cc8bb2e5dee9215870a4193",
+    "483": "ee8e9d57394bf3b4e1930a76015afc6e80689f9b",
+    "484": "38005c4bbbb43f7d4801a1a1091cc4d0758950d7",
+    "485": "ee078248612745e6b4b607fc6127356ebbb6abf4",
+    "486": "9c2d5b0248efc6d2d6b673f2890916da5cade04e",
+    "487": "0702927c73897ed51a1af3122c483de15a5449ae",
+    "488": "c678fd2d5173320e5cbebd343155d1c271d97e23",
+    "489": "379958d4d77176c4e2e142c55c86f4da0307cfb0"
+  },
+  "localMergeCommit": "23d3095467eca11db14b7f65634726aa24764c39",
+  "contentTree": "bd879bc028aad6629a42c1a3a02cf7dc37f9481b",
+  "changedFiles": 147,
+  "tools": {
+    "helm": "3.22.1",
+    "kubeconform": "0.7.0",
+    "kubernetesSchemas": "1.31.0"
+  },
+  "checks": {
+    "spec": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/verify_spec_extraction.py"
+      ]
+    },
+    "module": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/verify_module_acceptance.py"
+      ]
+    },
+    "status": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/refresh_acceptance_status.py",
+        "--check"
+      ]
+    },
+    "crosswalk": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/verify_acceptance_crosswalk.py"
+      ]
+    },
+    "module-source-check": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/check_acceptance_pr_updates.py",
+        "origin/main"
+      ]
+    },
+    "unique": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/check_duplicate_migration_versions.py"
+      ]
+    },
+    "inventory": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/migration_inventory_gate.py",
+        "services/clinical-core/db/migration"
+      ]
+    },
+    "checksum": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/migration_checksum_gate.py",
+        "services/clinical-core/db/migration",
+        "registers/migration-sha256-lock.json"
+      ]
+    },
+    "postgres-static": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tools/audit_postgres_migrations.py"
+      ]
+    },
+    "migration-checksum-tests": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "tests/migration_checksum_gate_test.py"
+      ]
+    },
+    "nursing-chart": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "deploy/production/tests/sedm_nursing_roster.py",
+        "--helm",
+        "helm"
+      ]
+    },
+    "lint-default": {
+      "exitCode": 0,
+      "command": [
+        "helm",
+        "lint",
+        "deploy/production/chart/synqoria",
+        "-f",
+        "deploy/production/chart/synqoria/ci/render-values.yaml",
+        "--set",
+        "workers.analytics-feed.enabled=false,workers.audit-relay.enabled=false"
+      ]
+    },
+    "lint-combined": {
+      "exitCode": 0,
+      "command": [
+        "helm",
+        "lint",
+        "deploy/production/chart/synqoria",
+        "-f",
+        "deploy/production/chart/synqoria/ci/render-values.yaml",
+        "-f",
+        "facilities-plus-workers-values.json"
+      ]
+    },
+    "default-render": {
+      "exitCode": 0,
+      "kindCounts": {
+        "Deployment": 14,
+        "ExternalSecret": 16,
+        "Ingress": 1,
+        "Job": 14,
+        "NetworkPolicy": 16,
+        "Service": 14,
+        "ServiceAccount": 15
+      },
+      "renderedSha256": "66ee8be9648ce0148037ed3680f3777a520ca0b1982a97c986ea4817ef9f6e4f"
+    },
+    "default-policy": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "deploy/production/tests/check_chart.py",
+        "default-rendered.yaml"
+      ]
+    },
+    "default-kubeconform": {
+      "exitCode": 0,
+      "command": [
+        "kubeconform",
+        "-strict",
+        "-summary",
+        "-ignore-missing-schemas",
+        "-kubernetes-version",
+        "1.31.0",
+        "default-rendered.yaml"
+      ],
+      "result": "Summary: 90 resources found in 1 file - Valid: 74, Invalid: 0, Errors: 0, Skipped: 16"
+    },
+    "workers-render": {
+      "exitCode": 0,
+      "kindCounts": {
+        "Deployment": 16,
+        "ExternalSecret": 18,
+        "Ingress": 1,
+        "Job": 16,
+        "NetworkPolicy": 18,
+        "Service": 14,
+        "ServiceAccount": 17
+      },
+      "renderedSha256": "ded13ae8ffb63a246b941ac1b7f4d384ab151e0c4703d33bd4c6eb250213cedf"
+    },
+    "workers-policy": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "deploy/production/tests/check_chart.py",
+        "workers-rendered.yaml"
+      ]
+    },
+    "workers-kubeconform": {
+      "exitCode": 0,
+      "command": [
+        "kubeconform",
+        "-strict",
+        "-summary",
+        "-ignore-missing-schemas",
+        "-kubernetes-version",
+        "1.31.0",
+        "workers-rendered.yaml"
+      ],
+      "result": "Summary: 100 resources found in 1 file - Valid: 82, Invalid: 0, Errors: 0, Skipped: 18"
+    },
+    "combined-render": {
+      "exitCode": 0,
+      "kindCounts": {
+        "Deployment": 17,
+        "ExternalSecret": 21,
+        "Ingress": 1,
+        "Job": 17,
+        "NetworkPolicy": 19,
+        "Service": 15,
+        "ServiceAccount": 18
+      },
+      "renderedSha256": "e81717492b20974838278a3b41155e30d7528547b17bda34e0f18b2d1ea09719"
+    },
+    "combined-policy": {
+      "exitCode": 0,
+      "command": [
+        "python",
+        "deploy/production/tests/check_chart.py",
+        "combined-rendered.yaml"
+      ]
+    },
+    "combined-kubeconform": {
+      "exitCode": 0,
+      "command": [
+        "kubeconform",
+        "-strict",
+        "-summary",
+        "-ignore-missing-schemas",
+        "-kubernetes-version",
+        "1.31.0",
+        "combined-rendered.yaml"
+      ],
+      "result": "Summary: 108 resources found in 1 file - Valid: 87, Invalid: 0, Errors: 0, Skipped: 21"
+    },
+    "refuse-required-values": {
+      "exitCode": 0
+    },
+    "refuse-analytics-feed-empty": {
+      "exitCode": 0
+    },
+    "refuse-analytics-feed-duplicate": {
+      "exitCode": 0
+    },
+    "refuse-analytics-feed-path": {
+      "exitCode": 0
+    },
+    "refuse-audit-relay-empty": {
+      "exitCode": 0
+    },
+    "refuse-audit-relay-duplicate": {
+      "exitCode": 0
+    },
+    "refuse-audit-relay-path": {
+      "exitCode": 0
+    },
+    "refuse-gate-without-authorization": {
+      "exitCode": 0
+    },
+    "refuse-plaintext-site-config": {
+      "exitCode": 0
+    }
+  },
+  "externalSecretValidation": {
+    "chartProfile": "combined",
+    "resourcesValidated": 21,
+    "invalid": 0,
+    "malformedControlsRefused": 2,
+    "upstreamCRDCommit": "8dc6e633e86118257215177c10d09a91ef264589",
+    "upstreamCRDSha256": "cd2e7a62c6236c476a593b8367d22c1c59b61d64d915f9af3e07f772e5f05b15",
+    "operatorVersionUsedForSchema": "1.0.0",
+    "liveCluster": false
+  },
+  "remoteMergePerformed": false,
+  "hospitalReleaseAuthorized": false,
+  "earlierTreeRecovery": {
+    "sourceTree": "ff744def37be9ead993b136ff8d557d74de5cd7c",
+    "physical": {
+      "command": "bash tools/m40_disposable_postgres18_pitr.sh",
+      "result": "PASSED",
+      "stdout": "M40_PITR_DISPOSABLE_PG18_PASS basebackup=true wal_archive_segments_gte_2=true replayed_post_basebackup_write=true excluded_post_target_commit=true recovered_pg_is_in_recovery=true",
+      "physicalBackupKBReported": 31405,
+      "dataset": "Synthetic three-marker test table m40_pitr_probe in a new disposable PostgreSQL 18.6 primary.",
+      "recovery": {
+        "base_marker": 1,
+        "before_target": 1,
+        "after_target": 0,
+        "pausedInRecovery": true,
+        "minimumArchivedSegments": 2
+      },
+      "secondsReported": null,
+      "rpoReported": null
+    },
+    "timedEncryptedRestoreResult": "Docker engine unavailable before verified restore",
+    "siteRto": null,
+    "siteRpo": null,
+    "temporaryContainerCleanupVerified": false
+  },
+  "earlierTreeBloodAndBilling": {
+    "sourceTree": "ff744def37be9ead993b136ff8d557d74de5cd7c",
+    "environment": "Java 25, temporary loopback-only native Windows PostgreSQL server 18.6, restricted application role, synthetic fixtures",
+    "operationsSqlFilesApplied": 56,
+    "command": "mvn -o -B -ntp '-Dtest=Billing*Test,Blood*Test' test",
+    "suites": {
+      "BillingApiPgTest": 1,
+      "BillingLedgerAdapterPgTest": 3,
+      "BillingPgTest": 15,
+      "BillingPrintPgTest": 8,
+      "BillingPrintRelayApiPgTest": 3,
+      "BillingPrintRemainingPgTest": 7,
+      "BillingRelayPgTest": 11,
+      "BloodApiPgTest": 7,
+      "BloodWorkflowTest": 4
+    },
+    "passed": 59,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "sitePaymentProviderOrBloodBankVerified": false
+  }
+}
