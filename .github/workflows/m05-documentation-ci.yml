@@ -9,6 +9,7 @@ on:
       - 'tests/test_m05_attachment_authority_contract.py'
       - 'contracts/openapi/synqoria-m05-attachments-authority-v1.json'
       - 'contracts/openapi/synqoria-m05-diagnoses-v1.json'
+      - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m05-documentation-ci.yml'
   push:
     paths:
@@ -19,6 +20,7 @@ on:
       - 'tests/test_m05_attachment_authority_contract.py'
       - 'contracts/openapi/synqoria-m05-attachments-authority-v1.json'
       - 'contracts/openapi/synqoria-m05-diagnoses-v1.json'
+      - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m05-documentation-ci.yml'
 permissions:
   contents: read
@@ -59,9 +61,12 @@ jobs:
           for migration in services/clinical-core/db/migration/V[0-9]*.sql services/clinical-core/db/runtime-authority/R[0-9]*.sql; do
             docker exec -i synqoria-lg-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
+      - name: Prepare the real M24 roster peer for clinical database tests
+        run: bash tools/prepare_clinical_m24_test_peer.sh synqoria-lg-pg
       - name: Longitudinal integration tests against the real database
         working-directory: services/clinical-core
         env:
+          SYNQORIA_HR_TEST_DB_PASSWORD: cc-ci-only
           SYNQORIA_CC_PG_TEST: '1'
           SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
           SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime

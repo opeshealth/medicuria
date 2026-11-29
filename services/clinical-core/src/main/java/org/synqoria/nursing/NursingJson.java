@@ -12,13 +12,17 @@ import java.util.*;
 public final class NursingJson {
  private NursingJson(){}
  static final int MAX_BYTES=32768,MAX_DEPTH=6,MAX_NODES=700,MAX_KEYS=24,MAX_STRING=1200;
- private static final class P{final String s;int i;int nodes;P(String s){this.s=s;}}
+ private static final class P{final String s;final int maxNodes;int i;int nodes;P(String s,int maxNodes){this.s=s;this.maxNodes=maxNodes;}}
  public static Object parse(byte[] raw){
-  if(raw==null||raw.length==0||raw.length>MAX_BYTES)throw new IllegalArgumentException("size");
+  return parse(raw,MAX_BYTES,MAX_NODES);
+ }
+ /** Roster snapshots have larger bounds than user-submitted clinical forms. */
+ static Object parse(byte[] raw,int maxBytes,int maxNodes){
+  if(raw==null||raw.length==0||raw.length>maxBytes)throw new IllegalArgumentException("size");
   String s;
   try{s=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();}
   catch(CharacterCodingException e){throw new IllegalArgumentException("utf8");}
-  P p=new P(s);ws(p);Object v=value(p,0);ws(p);
+  P p=new P(s,maxNodes);ws(p);Object v=value(p,0);ws(p);
   if(p.i!=s.length())throw new IllegalArgumentException("trailing");
   return v;
  }
@@ -28,7 +32,7 @@ public final class NursingJson {
  private static void ws(P p){while(p.i<p.s.length()){char c=p.s.charAt(p.i);if(c==' '||c=='\n'||c=='\r'||c=='\t')p.i++;else break;}}
  private static char peek(P p){if(p.i>=p.s.length())throw new IllegalArgumentException("eof");return p.s.charAt(p.i);}
  private static Object value(P p,int depth){
-  if(depth>MAX_DEPTH||++p.nodes>MAX_NODES)throw new IllegalArgumentException("limits");
+  if(depth>MAX_DEPTH||++p.nodes>p.maxNodes)throw new IllegalArgumentException("limits");
   char c=peek(p);
   if(c=='"')return str(p);
   if(c=='{'){
