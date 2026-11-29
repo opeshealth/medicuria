@@ -1,7 +1,7 @@
 "use client";
 import {RefusalState} from "./app-shell/RefusalState";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
@@ -90,6 +90,16 @@ const SCREENS:Record<string,string>={
 };
 const endpoint="/api/operations/proxy/";
 const RESP_INVALID="Response unavailable or invalid.";
+const ITEM_UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+function confirmedCreatedItem(value:unknown,moduleId:string,recordType:string,submitted:Record<string,string|number>,scope?:{cell:string;facility:string}):value is Item{
+ if(!value||typeof value!=="object"||Array.isArray(value))return false;
+ const item=value as Item;
+ if(![item.id,item.cell,item.facility,item.createdBy,item.lastActor].every(id=>typeof id==="string"&&ITEM_UUID.test(id))||item.module!==moduleId||item.recordType!==recordType||!Number.isSafeInteger(item.version)||item.version!==1||typeof item.status!=="string"||!item.status.match(/^[A-Z][A-Z0-9_]{0,63}$/))return false;
+ if(scope&&(item.cell.toLowerCase()!==scope.cell.toLowerCase()||item.facility.toLowerCase()!==scope.facility.toLowerCase()))return false;
+ if(!item.fields||typeof item.fields!=="object"||Array.isArray(item.fields)||!Object.values(item.fields).every(v=>typeof v==="string"||typeof v==="number"&&Number.isFinite(v)))return false;
+ return Object.entries(submitted).every(([key,v])=>item.fields[key]===v);
+}
+
 function csrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
@@ -158,6 +168,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
  const [movement,setMovement]=useState(allowedMovements[0]||"RECEIVE");
  const [stockValues,setStockValues]=useState<Record<string,string>>({});
  const [busy,setBusy]=useState(false);
+ const commandPending=useRef(false);
+ const createAttempt=useRef<{moduleId:string;uncertain:boolean;fingerprint:string;body:{recordType:string;fields:Record<string,string|number>;commandId:string};scope?:{cell:string;facility:string}}|null>(null);
  const [state,setState]=useState<"loading"|"authorized"|"signin"|"unavailable">("loading");
  const [notice,setNotice]=useState("");
  const [refusal,setRefusal]=useState<{status?:number;code?:string}>({});
@@ -194,15 +206,45 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   const setter=change?setChangeValues:setNewValues;
   setter(old=>({...old,[key]:value}));
  };
- const execute=async(operation:()=>Promise<unknown>,success:string)=>{
-  setBusy(true);setNotice("");
-  try{await operation();await refresh();setChangeValues({});setNewValues({});
+ const execute=async(operation:()=>Promise<unknown>,success:string,draft:"create"|"change"|"stock"|"none"="none")=>{
+  if(commandPending.current)return;commandPending.current=true;setBusy(true);setNotice("");
+  try{await operation();await refresh();
+   if(draft==="change")setChangeValues({});
+   if(draft==="create")setNewValues({});
+   if(draft==="stock")setStockValues({});
    setNotice(success);
   }catch(err){setNotice(t("wb.notCompleted",{detail:friendly(err,t,lang)}));}
-  finally{setBusy(false);}
+  finally{commandPending.current=false;setBusy(false);}
+ };
+ const createRecord=async(retryOriginal=false)=>{
+  if(commandPending.current)return;
+  let parsed:Record<string,string|number>|null=null;
+  try{parsed=readForm(newValues,fields,t);}catch(error){if(!retryOriginal){setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));return;}}
+  const fingerprint=parsed?JSON.stringify({moduleId,recordType,fields:parsed}):null;
+  if(!retryOriginal&&createAttempt.current&&createAttempt.current.fingerprint!==fingerprint){setNotice(t("wb.createRetryOriginal",{retry:t("wb.retrySubmittedCreate")}));return;}
+  if(!createAttempt.current&&parsed){const known=items.find(item=>ITEM_UUID.test(item.cell)&&ITEM_UUID.test(item.facility));createAttempt.current={moduleId,uncertain:false,fingerprint:fingerprint!,body:{recordType,fields:parsed,commandId:crypto.randomUUID()},...(known?{scope:{cell:known.cell,facility:known.facility}}:{})};}
+  const attempt=createAttempt.current;if(!attempt||attempt.moduleId!==moduleId)return;
+  const clearsCurrentDraft=attempt.fingerprint===fingerprint;
+  commandPending.current=true;setBusy(true);setNotice("");
+  try{
+   const created=await call<unknown>(moduleRoute,{method:"POST",body:attempt.body});
+   if(!confirmedCreatedItem(created,moduleId,attempt.body.recordType,attempt.body.fields,attempt.scope))throw Error(RESP_INVALID);
+   // Keep unsent record-bound drafts with their existing selected record.
+   const keepCurrent=selected&&(Object.values(changeValues).some(value=>value.trim())||Object.values(stockValues).some(value=>value.trim()));
+   if(!keepCurrent){setSelected(created);setChangeValues({});setStockValues({});}
+   if(clearsCurrentDraft)setNewValues({});createAttempt.current=null;
+   setNotice(t("wb.created"));
+   try{await refresh();}catch(error){setNotice(t("wb.createdRefreshUnavailable",{detail:friendly(error,t,lang)}));}
+  }catch(error){
+   const status=(error as {status?:number})?.status;
+   if(!attempt.uncertain&&(status===400||status===422)){createAttempt.current=null;setNotice(t("wb.notCompleted",{detail:friendly(error,t,lang)}));}
+   else{attempt.uncertain=true;setNotice(t("wb.createUnconfirmed",{detail:friendly(error,t,lang),create:t("wb.createRecord"),retry:t("wb.retrySubmittedCreate")}));}
+  }
+  finally{commandPending.current=false;setBusy(false);}
  };
  function open(item:Item){
-  setSelected(item);setBalances([]);setDetails(null);setChangeValues({});
+  if(commandPending.current||selected?.id===item.id)return;
+  setSelected(item);setBalances([]);setDetails(null);setChangeValues({});setStockValues({});
  }
  useEffect(()=>{
   if(!selected||state!=="authorized"){
@@ -226,7 +268,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   if(field.key==="stockClass"){
    return <label className={styles.opsField} htmlFor={id} key={field.key}>
     <span>{fieldLabel(field)}{prefix==="create"&&recordType==="STOCK_ITEM"?" *":""}</span>
-    <select id={id} name={field.key} value={value} required={prefix==="create"&&recordType==="STOCK_ITEM"}
+    <select id={id} name={field.key} value={value} disabled={busy} required={prefix==="create"&&recordType==="STOCK_ITEM"}
      aria-describedby={id+"-hint"} onChange={e=>handler(field.key,e.target.value)}>
      <option value="">{t("wb.selectClass")}</option>
      {STOCK_CLASSES.map(c=><option key={c.id} value={c.id}>{lang==="fr"?c.fr:c.en}</option>)}
@@ -236,7 +278,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   }
   return <label className={styles.opsField} htmlFor={id} key={field.key}>
    <span>{fieldLabel(field)}</span>
-   <input id={id} name={field.key} type={field.kind==="number"?"number":
+   <input id={id} name={field.key} disabled={busy} type={field.kind==="number"?"number":
     field.kind==="datetime"?"datetime-local":field.kind==="email"?"email":"text"}
     min={field.kind==="number"?"0":undefined}
     list={moduleId==="M21"&&field.key.endsWith("Code")?"m21-codes-"+field.key:undefined}
@@ -290,7 +332,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      <p className={styles.caption}>{t("wb.scopedRecords",{n:viewItems.length})}</p>
      {viewItems.length===0?<p>{t("wb.noRecords")}</p>:
       <ul className={styles.opsRecords}>{viewItems.map(item=><li key={item.id}>
-       <button type="button" onClick={()=>open(item)} className={styles.opsRecord}
+       <button type="button" onClick={()=>open(item)} disabled={busy} className={styles.opsRecord}
         aria-pressed={selected?.id===item.id}>
         <strong>{String(item.fields.title||item.recordType)}</strong>
         <small>{codeLabel(t,item.recordType)} · {codeLabel(t,item.status)} · v{item.version}</small>
@@ -301,16 +343,11 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
      <h3 id="create-record-heading">{t("wb.createTitle")}</h3>
      <p className={styles.caption}>{t("wb.createNote")}</p>
      <label className={styles.opsField}>{t("wb.recordType")}
-      <select value={recordType} onChange={e=>setRecordType(e.target.value)}>
+      <select value={recordType} disabled={busy} onChange={e=>setRecordType(e.target.value)}>
        {allowedTypes.map(rt=><option key={rt} value={rt}>{codeLabel(t,rt)}</option>)}
       </select>
      </label>
-     <form onSubmit={e=>{e.preventDefault();execute(async()=>{
-      const parsed=readForm(newValues,fields,t);
-      const created=await call<Item>(moduleRoute,{method:"POST",body:{
-       recordType,fields:parsed,commandId:crypto.randomUUID()}});
-      setSelected(created);
-     },t("wb.created"));}}>
+     <form onSubmit={e=>{e.preventDefault();void createRecord();}}>
       <div className={styles.opsFields}>
        {fields.filter(f=>!(moduleId==="M31"&&recordType==="DOCUMENT"&&f.key==="signatureRef")&&!(f.key==="stockClass"&&recordType!=="STOCK_ITEM"))
          .map(f=>printField(f,newValues[f.key]||"",(k,v)=>setField(k,v),"create"))}
@@ -318,6 +355,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
       <button type="submit" disabled={busy||!newValues.title?.trim()||(moduleId==="M22"&&recordType==="STOCK_ITEM"&&!newValues.stockClass)} className={styles.opsPrimary}>
        {busy?t("wb.processing"):t("wb.createRecord")}
       </button>
+      {createAttempt.current?.uncertain&&<button type="button" disabled={busy} onClick={()=>void createRecord(true)}>{t("wb.retrySubmittedCreate")}</button>}
      </form>
     </section>}
    </div>
@@ -325,7 +363,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     <div className={styles.opsHeader}>
      <div><h3 id="record-detail-heading">{String(selected.fields.title||selected.recordType)}</h3>
       <p className={styles.caption}>{selected.id} · {codeLabel(t,selected.status)} · {t("wb.version")} {selected.version}</p></div>
-     <button type="button" onClick={()=>setSelected(null)}>{t("wb.closeDetail")}</button>
+     <button type="button" disabled={busy} onClick={()=>{setSelected(null);setChangeValues({});setStockValues({});}}>{t("wb.closeDetail")}</button>
     </div>
     <dl className={styles.opsDetails}>
      {Object.entries(selected.fields).map(([key,value])=><div key={key}><dt>{(()=>{const fd=definition.fields.find(f=>f.key===key);return fd?fieldLabel(fd):key;})()}</dt><dd>{String(value)}</dd></div>)}
@@ -353,17 +391,19 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     {moduleId==="M21"&&screenId==="M21-S06"&&selected.recordType==="SUPPLIER"&&<ProcurementContractsPanel call={call} supplierId={selected.id}/>}
     {moduleId==="M23"&&<M23DetailScreens screenId={screenId} item={selected} steps={actions}
      call={call} onChanged={()=>{refresh().catch(()=>undefined);}}/>}
+    {/* M23: transitions rendered by the dedicated panel are hidden here so each is reachable exactly once */}
+    {(()=>{const hidden=moduleId==="M23"?m23PanelActions(screenId,selected.recordType):[];
+     const shown=actions.filter(a=>!hidden.includes(a.action));
+     if(hidden.length>0&&shown.length===0)return null;
+     return <>
+    {shown.length>0&&<>
     <h4>{t("wb.updateTitle")}</h4>
     <p className={styles.caption}>{t("wb.updateNote")}</p>
     <div className={styles.opsFields}>
      {fields.filter(f=>(f.key!=="title"||selected.status.endsWith("DRAFT"))&&f.key!=="stockClass")
       .map(f=>printField(f,changeValues[f.key]||"",(k,v)=>setField(k,v,true),"change"))}
     </div>
-    {/* M23: transitions rendered by the dedicated panel are hidden here so each is reachable exactly once */}
-    {(()=>{const hidden=moduleId==="M23"?m23PanelActions(screenId,selected.recordType):[];
-     const shown=actions.filter(a=>!hidden.includes(a.action));
-     if(hidden.length>0&&shown.length===0)return null;
-     return <>
+    </>}
     <h4>{t("wb.transitionsTitle")}</h4>
     {shown.length===0?<p>{t("wb.noTransition")}</p>:
      <div className={styles.opsActions}>
@@ -374,7 +414,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
          method:"POST",body:{action:step.action,expectedVersion:selected.version,
           commandId:crypto.randomUUID(),fields}});
         setSelected(updated);
-       },t("wb.actionRecorded",{action:codeLabel(t,step.action)}))}>{codeLabel(t,step.action)}</button>
+       },t("wb.actionRecorded",{action:codeLabel(t,step.action)}),"change")}>{codeLabel(t,step.action)}</button>
        <small>{codeLabel(t,step.to)}{step.makerChecker?" · "+t("wb.independentReviewer"):""}
         {step.evidence?" · "+t("wb.verified",{evidence:step.evidence}):""}</small>
       </div>)}
@@ -395,16 +435,16 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
          quantity:Number(stockValues.quantity),referenceCode:stockValues.referenceCode,
          expectedVersion:selected.version,commandId:crypto.randomUUID()}});
        setBalances(old=>[...old.filter(b=>!(b.lot===result.lot&&b.bin===result.bin)),result]);
-      },t("wb.movementRecorded"));}}>
+      },t("wb.movementRecorded"),"stock");}}>
        <div className={styles.opsFields}>
         <label className={styles.opsField}>{t("wb.movement")}
-         <select value={movement} onChange={e=>setMovement(e.target.value)}>
+         <select value={movement} disabled={busy} onChange={e=>setMovement(e.target.value)}>
           {allowedMovements.map(v=><option key={v} value={v}>{codeLabel(t,v)}</option>)}
          </select>
         </label>
         {["lot","bin","quantity","referenceCode"].map(k=><label className={styles.opsField} key={k}>
          <span>{t(("wb.stock."+k) as Key)}</span>
-         <input type={k==="quantity"?"number":"text"} min={k==="quantity"?"1":undefined}
+         <input disabled={busy} type={k==="quantity"?"number":"text"} min={k==="quantity"?"1":undefined}
           value={stockValues[k]||""} onChange={e=>setStockValues(old=>({...old,[k]:e.target.value}))}
           required maxLength={160}/></label>)}
        </div>

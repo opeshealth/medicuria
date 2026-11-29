@@ -40,7 +40,6 @@ try{
  await page.goto("https://attendance.fixture/");await page.addScriptTag({path:path.join(temporary,"bundle.js")});
  await page.locator("#m26-lang").selectOption("en");await page.locator("#at-sq").fill("fi");await page.getByRole("button",{name:/Alpha, Fixture/}).click();
  await page.locator("#ca-d").fill("2026-11-29");await page.locator("#ca-i").fill("2026-11-29T08:00");await page.locator("#ca-o").fill("2026-11-29T16:00");
- const capture=()=>page.locator('section[aria-label="Manual attendance capture"] button').last();
  // Use the existing form's action, independent of localized section wording.
  const submit=page.locator("#ca-i").locator("xpath=ancestor::section").getByRole("button").last();
  mode="network";hold={started:defer(),release:defer()};await submit.click();await hold.started.promise;

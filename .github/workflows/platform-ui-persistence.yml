@@ -34,6 +34,7 @@ on:
       - 'apps/web/components/ProcurementPanel.tsx'
       - 'tests/m25_m27_presentation*'
       - 'apps/web/components/OperationsWorkbench.tsx'
+      - 'tests/operations_workbench_editability.browser.mjs'
       - 'apps/web/components/transport/**'
       - 'apps/web/app/workforce/mortuary/**'
       - 'apps/web/app/workforce/clinical/*/page.tsx'
@@ -52,6 +53,7 @@ on:
       - 'apps/web/components/observations/**'
       - 'apps/web/app/login/**'
       - 'apps/web/components/hr/Employment.tsx'
+      - 'apps/web/components/hr/Attendance.tsx'
       - 'apps/web/components/m31/TemplateDesigner.tsx'
       - 'apps/web/lib/app-shell/lang-sync.ts'
       - 'apps/web/lib/m05/note-editor-state.ts'
@@ -112,6 +114,7 @@ jobs:
           tests/m04_clinical_entry.test.mjs tests/ops_lang_parity.test.mjs
           tests/m07_allergies_web.test.mjs tests/m09_medication_web.test.mjs
           tests/m10_nursing_web.test.mjs
+          tests/m23_no_duplicate_transitions.test.mjs tests/m24_hr_frontend.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -146,11 +149,13 @@ jobs:
           node tests/shared_shell_tablet_accessibility.browser.mjs
           node tests/m04_clinical_entry.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
+          node tests/operations_workbench_editability.browser.mjs
           node tests/structured_staff_detail.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
           node tests/m01_attribute_editor_persistence.browser.mjs
           node tests/m05_diagnosis_editor_persistence.browser.mjs
           node --test tests/hr_employment_persistence.test.mjs
+          node tests/hr_attendance_capture_persistence.browser.mjs
           node --test tests/m10_nurse_workspace_navigation.test.mjs
           node --test tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs
           node tests/m04_encounter_workspace_navigation.browser.mjs

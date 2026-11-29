@@ -36,6 +36,7 @@ async function run() {
     for (const language of ["en","fr"]) for (const [role, screen] of Object.entries(roles)) {
       const width = language === "fr" ? 320 : 1440;
       const context = await browser.newContext({locale: language === "fr" ? "fr-FR" : "en-US", viewport: {width, height: 900}});
+      let step = "sign-in";
       try {
         const page = await context.newPage();
         page.setDefaultTimeout(15000);
@@ -49,6 +50,7 @@ async function run() {
           return route.abort();
         });
         await signIn(page, role, language);
+        step = "workspace home";
         const status = (await page.goto(origin + "/workforce")).status();
         const home = page.locator('main[data-shell-home="workforce"]');
         await home.waitFor();
@@ -65,17 +67,20 @@ async function run() {
         }, target);
         let clicked = false, worklistStatus = null;
         if (observation.startAvailable) {
+          step = "open task";
           const primary = home.locator('a[href="' + target + '"]:not(details a)').first();
           const endpoint = worklistReads[role];
           const read = endpoint ? page.waitForResponse(response => response.request().method() === "GET" &&
             new URL(response.url()).pathname === endpoint).then(response => response.status()).catch(() => null) : null;
           await primary.click();
           await page.waitForURL(url => url.origin === origin && url.pathname + url.search === target);
-          await page.locator("main h1").first().waitFor();
+          await page.locator("#app-content h1").first().waitFor();
           worklistStatus = await read;
           clicked = true;
         }
         cases.push({role, screen, expectedLanguage: language, width, status, ...observation, clicked, worklistStatus});
+      } catch (error) {
+        cases.push({role, screen, expectedLanguage: language, width, failedStep: step, errorType: error.name});
       } finally { await context.close(); }
     }
     const result = {browser: browser.version(), observationOnly: observe, cases, scriptErrors, blockedWrites};
@@ -83,6 +88,7 @@ async function run() {
     console.log(JSON.stringify(result));
     assert.deepEqual(scriptErrors, []);
     assert.deepEqual(blockedWrites, []);
+    assert.deepEqual(cases.filter(row => row.failedStep), [], "incomplete role journeys");
     if (!observe) for (const row of cases) {
       assert.equal(row.status, 200);
       assert.equal(row.language, row.expectedLanguage);

@@ -6223,6 +6223,50 @@
    "reviewed": false
   },
   {
+   "key": "wb.retrySubmittedCreate",
+   "en": "Retry submitted record",
+   "fr": "Réessayer l’enregistrement soumis",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.createUnconfirmed",
+   "en": "Save not confirmed. Retry \"{create}\" with unchanged details, or use \"{retry}\" to check the submitted record. {detail}",
+   "fr": "Enregistrement non confirmé. Réessayez « {create} » avec les détails inchangés ou utilisez « {retry} » pour vérifier l’enregistrement soumis. {detail}",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.createRetryOriginal",
+   "en": "A previous save is not confirmed. Use \"{retry}\" to check it and keep your newer edits.",
+   "fr": "Un enregistrement précédent n’est pas confirmé. Utilisez « {retry} » pour le vérifier et conserver vos nouvelles modifications.",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.createdRefreshUnavailable",
+   "en": "Record saved. Use Refresh to update the list. {detail}",
+   "fr": "Enregistrement sauvegardé. Utilisez Actualiser pour mettre la liste à jour. {detail}",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
    "key": "wb.processing",
    "en": "Processing…",
    "fr": "Traitement…",
