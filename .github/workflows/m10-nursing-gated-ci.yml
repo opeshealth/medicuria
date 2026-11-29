@@ -18,6 +18,7 @@ on:
       - 'apps/web/components/nursing/**'
       - 'apps/web/app/api/nursing/**'
       - 'tools/pg_required/m10-nursing.txt'
+      - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m10-nursing-gated-ci.yml'
   push:
     branches: [main]
@@ -28,6 +29,7 @@ on:
       - 'services/clinical-core/src/it/java/org/synqoria/nursing/**'
       - 'services/clinical-core/db/**'
       - 'contracts/openapi/synqoria-m10-nursing-v1.json'
+      - 'tools/prepare_clinical_m24_test_peer.sh'
       - '.github/workflows/m10-nursing-gated-ci.yml'
 permissions:
   contents: read
@@ -66,15 +68,14 @@ jobs:
             docker exec synqoria-m10-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
-          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer synqoria_hr_runtime; do
+          for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m10-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql services/hr-payroll-core/db/migration/V*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
             docker exec -i synqoria-m10-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
-      - name: Package the M24 roster provider used by the HTTPS nursing test
-        working-directory: services/hr-payroll-core
-        run: mvn -B -ntp -DskipTests package
+      - name: Prepare the real M24 roster peer for clinical database tests
+        run: bash tools/prepare_clinical_m24_test_peer.sh synqoria-m10-pg
       - name: M10 nursing tests against the real database (no database test may skip)
         working-directory: services/clinical-core
         env:
