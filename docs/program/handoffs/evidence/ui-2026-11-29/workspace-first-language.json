@@ -1,0 +1,1344 @@
+{
+  "scope": "Presentation of the saved English or French preference on first response and after hydration. The canonical inventory uses signed-out HTML responses. It does not exercise each protected workflow under a staff identity.",
+  "command": "node tests/workspace_initial_language.browser.cjs --all-routes",
+  "environment": {
+    "desktop": "Windows desktop synthetic deployment over trusted HTTPS",
+    "origin": "https://web-synthetic.test:13443",
+    "browser": "Google Chrome 158.0.8127.88",
+    "profiles": "Fresh Playwright browser contexts. The existing login and shell controls selected the language."
+  },
+  "baseline": {
+    "branchRevision": "4cb5b5a661f1efa8bf2d3549320241f0c86564d9",
+    "uiSource": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+    "build": "3XiJknke2hORFDrkFnNys",
+    "rawSHA256": "42eddb595c41cef7b5af8ba7f87a28a816beaa8a7a4e026729159764b36b8902",
+    "cases": [
+      {
+        "path": "/login",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": null,
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Sign in",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Your workspace",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/platform",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Your workspace",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/G-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Verified staff sign-in",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M01-S05",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Duplicate identity review",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M04-S06",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Discharge plan",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M05-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Clinical workspace",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M06-S03",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en",
+          "en",
+          "en"
+        ],
+        "heading": "Observation verification",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M06-S05",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en",
+          "en"
+        ],
+        "heading": "Observation correction lineage",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M10-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Ward nursing worklist",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M11-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Laboratory orders",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M13-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Dispensing queue",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/login",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": null,
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Sign in",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Your workspace",
+        "hydrated": "en"
+      },
+      {
+        "path": "/platform",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Your workspace",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/G-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Verified staff sign-in",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M01-S05",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Duplicate identity review",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M04-S06",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Discharge plan",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M05-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Clinical workspace",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M06-S03",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en",
+          "en",
+          "en"
+        ],
+        "heading": "Observation verification",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M06-S05",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en",
+          "en"
+        ],
+        "heading": "Observation correction lineage",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M10-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Ward nursing worklist",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M11-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Laboratory orders",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M13-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Dispensing queue",
+        "hydrated": "en"
+      }
+    ],
+    "failures": [
+      {
+        "path": "/login",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce",
+        "language": "fr"
+      },
+      {
+        "path": "/platform",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/G-S01",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M01-S05",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M04-S06",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M05-S01",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M06-S03",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M06-S05",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M10-S01",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M11-S01",
+        "language": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M13-S01",
+        "language": "fr"
+      }
+    ],
+    "javascriptErrors": [],
+    "writeRequests": []
+  },
+  "verified": {
+    "uiSource": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+    "build": "VSutKNbwogs_hs3zuxEgL",
+    "rawSHA256": "e3afc4ad55609442fe511b9f0df58fb35ac1956fded2eb42b34195b0b305367e",
+    "cases": [
+      {
+        "path": "/login",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": null,
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Connexion",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Votre espace de travail",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/platform",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Votre espace de travail",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/G-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Connexion du personnel vérifiée",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M01-S05",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Examen des doublons d'identité",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M04-S06",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Plan de sortie",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M05-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Espace clinique",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M06-S03",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr",
+          "fr",
+          "fr"
+        ],
+        "heading": "Vérification des observations",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M06-S05",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr",
+          "fr"
+        ],
+        "heading": "Historique des corrections",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M10-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Liste de travail infirmière du service",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M11-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "Demandes de laboratoire",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/workforce/clinical/M13-S01",
+        "language": "fr",
+        "status": 200,
+        "document": "fr",
+        "shell": "fr",
+        "content": "fr",
+        "regions": [
+          "fr"
+        ],
+        "heading": "File de dispensation",
+        "hydrated": "fr"
+      },
+      {
+        "path": "/login",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": null,
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Sign in",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Your workspace",
+        "hydrated": "en"
+      },
+      {
+        "path": "/platform",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Your workspace",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/G-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Verified staff sign-in",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M01-S05",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Duplicate identity review",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M04-S06",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Discharge plan",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M05-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Clinical workspace",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M06-S03",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en",
+          "en",
+          "en"
+        ],
+        "heading": "Observation verification",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M06-S05",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en",
+          "en"
+        ],
+        "heading": "Observation correction lineage",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M10-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Ward nursing worklist",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M11-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Laboratory orders",
+        "hydrated": "en"
+      },
+      {
+        "path": "/workforce/clinical/M13-S01",
+        "language": "en",
+        "status": 200,
+        "document": "en",
+        "shell": "en",
+        "content": "en",
+        "regions": [
+          "en"
+        ],
+        "heading": "Dispensing queue",
+        "hydrated": "en"
+      }
+    ],
+    "catalogueResponses": 522,
+    "catalogueOutputGroups": [
+      {
+        "language": "en",
+        "status": 200,
+        "html": true,
+        "document": "en",
+        "explicitRegionLanguages": [],
+        "screens": [
+          "M04-S02",
+          "M14-S01",
+          "M14-S02",
+          "M14-S03",
+          "M14-S04",
+          "M14-S05",
+          "M14-S06",
+          "M15-S01",
+          "M15-S02",
+          "M15-S03",
+          "M15-S04",
+          "M15-S05",
+          "M15-S06",
+          "M16-S01",
+          "M16-S02",
+          "M16-S03",
+          "M16-S04",
+          "M16-S05",
+          "M17-P01-S01",
+          "M17-P01-S02",
+          "M17-P01-S03",
+          "M17-P02-S01",
+          "M17-P02-S02",
+          "M17-P02-S03",
+          "M17-P03-S01",
+          "M17-P03-S02",
+          "M17-P03-S03",
+          "M17-P04-S01",
+          "M17-P04-S02",
+          "M17-P04-S03",
+          "M17-P05-S01",
+          "M17-P05-S02",
+          "M17-P05-S03",
+          "M17-P06-S01",
+          "M17-P06-S02",
+          "M17-P06-S03",
+          "M17-P07-S01",
+          "M17-P07-S02",
+          "M17-P07-S03",
+          "M17-P08-S01",
+          "M17-P08-S02",
+          "M17-P08-S03",
+          "M17-S01",
+          "M17-S02",
+          "M17-S03",
+          "M17-S04",
+          "M19-S01",
+          "M19-S02",
+          "M19-S03",
+          "M19-S04",
+          "M19-S05",
+          "M19-S06",
+          "M19-S07",
+          "M20-S01",
+          "M20-S02",
+          "M20-S03",
+          "M20-S04",
+          "M20-S05",
+          "M20-S06",
+          "M24-S01",
+          "M24-S02",
+          "M24-S03",
+          "M24-S04",
+          "M24-S05",
+          "M24-S06",
+          "M26-S01",
+          "M26-S02",
+          "M26-S03",
+          "M26-S04",
+          "M28-S01",
+          "M28-S02",
+          "M28-S03",
+          "M28-S04",
+          "M28-S05",
+          "M30-S01",
+          "M30-S02",
+          "M30-S03",
+          "M30-S04",
+          "M30-S05",
+          "M32-S01",
+          "M32-S02",
+          "M32-S03",
+          "M32-S04",
+          "M32-S05",
+          "M33-S01",
+          "M33-S02",
+          "M33-S03",
+          "M33-S04",
+          "M33-S05",
+          "M33-S06",
+          "M33-S07",
+          "M34-S01",
+          "M34-S02",
+          "M34-S03",
+          "M34-S04",
+          "M34-S05",
+          "M35-S01",
+          "M35-S02",
+          "M35-S03",
+          "M35-S04",
+          "M35-S05",
+          "M35-S06",
+          "M36-S01",
+          "M36-S02",
+          "M36-S03",
+          "M36-S04",
+          "M36-S05",
+          "M38-S01",
+          "M38-S02",
+          "M38-S03",
+          "M38-S04",
+          "M38-S05",
+          "M39-S01",
+          "M39-S02",
+          "M39-S03",
+          "M39-S04",
+          "M39-S05",
+          "M40-S01",
+          "M40-S02",
+          "M40-S03",
+          "M40-S04",
+          "M40-S05",
+          "M40-S06"
+        ]
+      },
+      {
+        "language": "en",
+        "status": 200,
+        "html": true,
+        "document": "en",
+        "explicitRegionLanguages": [
+          "en"
+        ],
+        "screens": [
+          "G-S01",
+          "G-S02",
+          "G-S03",
+          "G-S04",
+          "G-S05",
+          "G-S06",
+          "G-S07",
+          "G-S08",
+          "G-S09",
+          "G-S10",
+          "G-S11",
+          "G-S12",
+          "M01-S01",
+          "M01-S02",
+          "M01-S03",
+          "M01-S04",
+          "M01-S05",
+          "M01-S06",
+          "M02-S01",
+          "M02-S02",
+          "M02-S03",
+          "M02-S04",
+          "M02-S05",
+          "M03-S01",
+          "M03-S02",
+          "M03-S03",
+          "M03-S04",
+          "M03-S05",
+          "M04-S01",
+          "M04-S03",
+          "M04-S04",
+          "M04-S05",
+          "M04-S06",
+          "M04-S07",
+          "M05-S01",
+          "M05-S02",
+          "M05-S03",
+          "M05-S04",
+          "M05-S05",
+          "M06-S01",
+          "M06-S02",
+          "M06-S03",
+          "M06-S04",
+          "M06-S05",
+          "M07-S01",
+          "M07-S02",
+          "M07-S03",
+          "M07-S04",
+          "M07-S05",
+          "M08-S01",
+          "M08-S02",
+          "M08-S03",
+          "M08-S04",
+          "M08-S05",
+          "M08-S06",
+          "M08-S07",
+          "M09-S01",
+          "M09-S02",
+          "M09-S03",
+          "M09-S04",
+          "M09-S05",
+          "M10-S01",
+          "M10-S02",
+          "M10-S03",
+          "M10-S04",
+          "M10-S05",
+          "M11-S01",
+          "M11-S02",
+          "M11-S03",
+          "M11-S04",
+          "M11-S05",
+          "M11-S06",
+          "M11-S07",
+          "M11-S08",
+          "M11-S09",
+          "M12-S01",
+          "M12-S02",
+          "M12-S03",
+          "M12-S04",
+          "M12-S05",
+          "M12-S06",
+          "M12-S07",
+          "M13-S01",
+          "M13-S02",
+          "M13-S03",
+          "M13-S04",
+          "M13-S05",
+          "M13-S06",
+          "M13-S07",
+          "M18-S01",
+          "M18-S02",
+          "M18-S03",
+          "M18-S04",
+          "M18-S05",
+          "M18-S06",
+          "M18-S07",
+          "M18-S08",
+          "M18-S09",
+          "M21-S01",
+          "M21-S02",
+          "M21-S03",
+          "M21-S04",
+          "M21-S05",
+          "M21-S06",
+          "M22-S01",
+          "M22-S02",
+          "M22-S03",
+          "M22-S04",
+          "M22-S05",
+          "M23-S01",
+          "M23-S02",
+          "M23-S03",
+          "M23-S04",
+          "M23-S05",
+          "M25-S01",
+          "M25-S02",
+          "M25-S03",
+          "M25-S04",
+          "M25-S05",
+          "M27-S01",
+          "M27-S02",
+          "M27-S03",
+          "M27-S04",
+          "M27-S05",
+          "M29-S01",
+          "M29-S02",
+          "M29-S03",
+          "M29-S04",
+          "M31-S01",
+          "M31-S02",
+          "M31-S03",
+          "M31-S04",
+          "M31-S05",
+          "M31-S06",
+          "M37-S01",
+          "M37-S02",
+          "M37-S03",
+          "M37-S04"
+        ]
+      },
+      {
+        "language": "fr",
+        "status": 200,
+        "html": true,
+        "document": "fr",
+        "explicitRegionLanguages": [],
+        "screens": [
+          "M04-S02",
+          "M14-S01",
+          "M14-S02",
+          "M14-S03",
+          "M14-S04",
+          "M14-S05",
+          "M14-S06",
+          "M15-S01",
+          "M15-S02",
+          "M15-S03",
+          "M15-S04",
+          "M15-S05",
+          "M15-S06",
+          "M16-S01",
+          "M16-S02",
+          "M16-S03",
+          "M16-S04",
+          "M16-S05",
+          "M17-P01-S01",
+          "M17-P01-S02",
+          "M17-P01-S03",
+          "M17-P02-S01",
+          "M17-P02-S02",
+          "M17-P02-S03",
+          "M17-P03-S01",
+          "M17-P03-S02",
+          "M17-P03-S03",
+          "M17-P04-S01",
+          "M17-P04-S02",
+          "M17-P04-S03",
+          "M17-P05-S01",
+          "M17-P05-S02",
+          "M17-P05-S03",
+          "M17-P06-S01",
+          "M17-P06-S02",
+          "M17-P06-S03",
+          "M17-P07-S01",
+          "M17-P07-S02",
+          "M17-P07-S03",
+          "M17-P08-S01",
+          "M17-P08-S02",
+          "M17-P08-S03",
+          "M17-S01",
+          "M17-S02",
+          "M17-S03",
+          "M17-S04",
+          "M19-S01",
+          "M19-S02",
+          "M19-S03",
+          "M19-S04",
+          "M19-S05",
+          "M19-S06",
+          "M19-S07",
+          "M20-S01",
+          "M20-S02",
+          "M20-S03",
+          "M20-S04",
+          "M20-S05",
+          "M20-S06",
+          "M24-S01",
+          "M24-S02",
+          "M24-S03",
+          "M24-S04",
+          "M24-S05",
+          "M24-S06",
+          "M26-S01",
+          "M26-S02",
+          "M26-S03",
+          "M26-S04",
+          "M28-S01",
+          "M28-S02",
+          "M28-S03",
+          "M28-S04",
+          "M28-S05",
+          "M30-S01",
+          "M30-S02",
+          "M30-S03",
+          "M30-S04",
+          "M30-S05",
+          "M32-S01",
+          "M32-S02",
+          "M32-S03",
+          "M32-S04",
+          "M32-S05",
+          "M33-S01",
+          "M33-S02",
+          "M33-S03",
+          "M33-S04",
+          "M33-S05",
+          "M33-S06",
+          "M33-S07",
+          "M34-S01",
+          "M34-S02",
+          "M34-S03",
+          "M34-S04",
+          "M34-S05",
+          "M35-S01",
+          "M35-S02",
+          "M35-S03",
+          "M35-S04",
+          "M35-S05",
+          "M35-S06",
+          "M36-S01",
+          "M36-S02",
+          "M36-S03",
+          "M36-S04",
+          "M36-S05",
+          "M38-S01",
+          "M38-S02",
+          "M38-S03",
+          "M38-S04",
+          "M38-S05",
+          "M39-S01",
+          "M39-S02",
+          "M39-S03",
+          "M39-S04",
+          "M39-S05",
+          "M40-S01",
+          "M40-S02",
+          "M40-S03",
+          "M40-S04",
+          "M40-S05",
+          "M40-S06"
+        ]
+      },
+      {
+        "language": "fr",
+        "status": 200,
+        "html": true,
+        "document": "fr",
+        "explicitRegionLanguages": [
+          "fr"
+        ],
+        "screens": [
+          "G-S01",
+          "G-S02",
+          "G-S03",
+          "G-S04",
+          "G-S05",
+          "G-S06",
+          "G-S07",
+          "G-S08",
+          "G-S09",
+          "G-S10",
+          "G-S11",
+          "G-S12",
+          "M01-S01",
+          "M01-S02",
+          "M01-S03",
+          "M01-S04",
+          "M01-S05",
+          "M01-S06",
+          "M02-S01",
+          "M02-S02",
+          "M02-S03",
+          "M02-S04",
+          "M02-S05",
+          "M03-S01",
+          "M03-S02",
+          "M03-S03",
+          "M03-S04",
+          "M03-S05",
+          "M04-S01",
+          "M04-S03",
+          "M04-S04",
+          "M04-S05",
+          "M04-S06",
+          "M04-S07",
+          "M05-S01",
+          "M05-S02",
+          "M05-S03",
+          "M05-S04",
+          "M05-S05",
+          "M06-S01",
+          "M06-S02",
+          "M06-S03",
+          "M06-S04",
+          "M06-S05",
+          "M07-S01",
+          "M07-S02",
+          "M07-S03",
+          "M07-S04",
+          "M07-S05",
+          "M08-S01",
+          "M08-S02",
+          "M08-S03",
+          "M08-S04",
+          "M08-S05",
+          "M08-S06",
+          "M08-S07",
+          "M09-S01",
+          "M09-S02",
+          "M09-S03",
+          "M09-S04",
+          "M09-S05",
+          "M10-S01",
+          "M10-S02",
+          "M10-S03",
+          "M10-S04",
+          "M10-S05",
+          "M11-S01",
+          "M11-S02",
+          "M11-S03",
+          "M11-S04",
+          "M11-S05",
+          "M11-S06",
+          "M11-S07",
+          "M11-S08",
+          "M11-S09",
+          "M12-S01",
+          "M12-S02",
+          "M12-S03",
+          "M12-S04",
+          "M12-S05",
+          "M12-S06",
+          "M12-S07",
+          "M13-S01",
+          "M13-S02",
+          "M13-S03",
+          "M13-S04",
+          "M13-S05",
+          "M13-S06",
+          "M13-S07",
+          "M18-S01",
+          "M18-S02",
+          "M18-S03",
+          "M18-S04",
+          "M18-S05",
+          "M18-S06",
+          "M18-S07",
+          "M18-S08",
+          "M18-S09",
+          "M21-S01",
+          "M21-S02",
+          "M21-S03",
+          "M21-S04",
+          "M21-S05",
+          "M21-S06",
+          "M22-S01",
+          "M22-S02",
+          "M22-S03",
+          "M22-S04",
+          "M22-S05",
+          "M23-S01",
+          "M23-S02",
+          "M23-S03",
+          "M23-S04",
+          "M23-S05",
+          "M25-S01",
+          "M25-S02",
+          "M25-S03",
+          "M25-S04",
+          "M25-S05",
+          "M27-S01",
+          "M27-S02",
+          "M27-S03",
+          "M27-S04",
+          "M27-S05",
+          "M29-S01",
+          "M29-S02",
+          "M29-S03",
+          "M29-S04",
+          "M31-S01",
+          "M31-S02",
+          "M31-S03",
+          "M31-S04",
+          "M31-S05",
+          "M31-S06",
+          "M37-S01",
+          "M37-S02",
+          "M37-S03",
+          "M37-S04"
+        ]
+      }
+    ],
+    "preferences": {
+      "explicit": [
+        {
+          "path": "/login?lang=fr",
+          "expected": "fr",
+          "document": "fr",
+          "content": "fr",
+          "status": 200
+        },
+        {
+          "path": "/portal?lang=fr",
+          "expected": "fr",
+          "document": "fr",
+          "content": "fr",
+          "status": 200
+        },
+        {
+          "path": "/login?lang=unknown",
+          "expected": "en",
+          "document": "en",
+          "content": "en",
+          "status": 200
+        },
+        {
+          "path": "/login?lang=fr&lang=en",
+          "expected": "en",
+          "document": "en",
+          "content": "en",
+          "status": 200
+        }
+      ],
+      "unchangedAfterPrefetch": true,
+      "migrated": true
+    },
+    "headingFailures": [],
+    "catalogueFailures": [],
+    "javascriptErrors": [],
+    "writeRequests": []
+  },
+  "independentReviewer": null,
+  "productionAcceptance": false,
+  "publishedRepeat": {
+    "uiSource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+    "build": "-MZN8abCWHHhINyF94d8t",
+    "browser": "158.0.8127.88",
+    "nativeProcessExit": 0,
+    "rawSHA256": "e3afc4ad55609442fe511b9f0df58fb35ac1956fded2eb42b34195b0b305367e",
+    "equalitiesCheckedAgainstPreviousRun": {
+      "individualCasesAndHeadings": 24,
+      "individualCanonicalResponseTuples": 522,
+      "explicitPreferenceCases": 4,
+      "samePrefetchAndMigrationResults": true
+    },
+    "headingFailures": 0,
+    "catalogueFailures": 0,
+    "javascriptErrors": 0,
+    "writeRequests": 0,
+    "publicStaticRoutesInBuild": 949,
+    "publicCatalogueIndexes": {
+      "componentsHTTP": 200,
+      "workflowsHTTP": 200,
+      "sharedCacheSeconds": 31536000
+    },
+    "prerenderedProtectedRoutes": 0,
+    "unknownWorkstationHTTP": 404,
+    "loginHTTP": 200
+  }
+}

@@ -1,0 +1,968 @@
+{
+  "schemaVersion": "synqoria.shared-navigation-usability.v1",
+  "scope": "Bounded shared workforce navigation usability; existing synthetic roles, no clinical records created or changed. Not production or clinical acceptance.",
+  "status": "MEASURED_SHARED_NAVIGATION_REPAIRS_VERIFIED",
+  "repositoryHeadAtEvidence": "4cb5b5a661f1efa8bf2d3549320241f0c86564d9",
+  "sourceSHA256AtControlledChecks": {
+    "apps/web/components/app-shell/AppShell.tsx": "0834459e684b46e13d1b6578c63daf2bbf6775ab7a86010358b371bc18ff5eaf",
+    "apps/web/components/app-shell/ModuleHome.tsx": "45c324994ba8f35b5973a44189c4581a536885fff408a925621022880b0a795b",
+    "apps/web/components/app-shell/workspace-home.module.css": "71f4d7d114fbe938a80c903f1b2ed97e9082578e8972d60b8a82dcd05c8b0fd9",
+    "tests/shared_navigation_usability.browser.mjs": "eef8ea2949e3f5ed1d4cf63ceee50e38c1181843d585ecc7b8c11719b2c6c6c6",
+    "tests/unified_workspace_navigation.test.mjs": "cf0fdabc3d2eab7411ff33087e3ee1977811c9b6819dce01549aca5984dd0807",
+    "tests/unified_workspace_home.test.mjs": "5c8cf80d346e884ecd9afe737526261442e6dae597c65e67370d80ae4bc49b4b",
+    "tests/workspace_recommendations.browser.mjs": "4f832ecfc0afcadb61cf317240a784ea4304c27d15b0e4eba2aaa826140dcda5"
+  },
+  "confirmedDefects": [
+    {
+      "problem": "Current workspace and module breadcrumb reset a non-default task to the module first task.",
+      "example": "Doctor M04-S02 encounter overview -> current workspace -> M04-S01 patient worklist. The earlier normal baseline observed a worklist API403.",
+      "repair": "Preserve the active registered task for current workspace and module breadcrumb. Fresh module choices keep their existing ordinary first entry."
+    },
+    {
+      "problem": "Completed mobile work-area navigation left focus on body; ordinary home return left it on the header link.",
+      "repair": "Queue content focus for ordinary uncancelled shell links with a different pathname, then focus the existing content container after that pathname commits. Modified, vetoed and same-path query intent clicks do not steal focus."
+    },
+    {
+      "problem": "Omitted already-curated home starts were inaccessible from the short primary list, including the medication-round entry for the observed nurse CHECK state.",
+      "repair": "Collapsed native More starting tasks exposes only remaining existing filtered candidates, with explicit destination-authorization wording. This is discoverability, not a personalized grant."
+    },
+    {
+      "problem": "The per-shell-instance focus hint was lost when Workforce and Platform layouts remounted AppShell. Normal administrator keyboard navigation focused body in both directions.",
+      "repair": "Keep only a one-use whitelisted pathname in private module memory, consume after a successful matching frame, clear on mismatch/Back/new intent. No locale coupling, query/hash, record identifiers, credentials or storage."
+    }
+  ],
+  "runtimeBefore": {
+    "buildSampling": "No per-journey build readback was recorded for the initial baseline; do not infer an exact deployed build from Git HEAD.",
+    "results": [
+      {
+        "role": "doctor",
+        "width": 320,
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/clinical/M05-S01",
+        "doctorDefaultTaskPath": "/workforce/clinical/M04-S01",
+        "doctorDefaultTaskDenials": 1,
+        "doctorAlternateTaskPath": "/workforce/clinical/M04-S02",
+        "currentWorkspaceLinkPath": "/workforce/clinical/M04-S01",
+        "afterCurrentWorkspaceClickPath": "/workforce/clinical/M04-S01",
+        "focusAfterWorkspaceClick": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "areaDestination": "/workforce/clinical/M01-S01",
+        "focusAfterAreaRoute": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce"
+      },
+      {
+        "role": "nurse",
+        "width": 320,
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 0,
+        "landingPath": "/workforce/clinical/M09-S01",
+        "areaDestination": "/workforce/clinical/M01-S01",
+        "focusAfterAreaRoute": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce"
+      },
+      {
+        "role": "pharmacist",
+        "width": 320,
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/clinical/M13-S01",
+        "areaDestination": "/workforce/specialties/M17-S01",
+        "focusAfterAreaRoute": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce"
+      },
+      {
+        "role": "lab-technician",
+        "width": 320,
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 0,
+        "landingPath": "/workforce/clinical/M11-S01",
+        "areaDestination": "/workforce/clinical/M01-S01",
+        "focusAfterAreaRoute": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce"
+      },
+      {
+        "role": "accountant",
+        "width": 320,
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/revenue/billing",
+        "areaDestination": "/workforce/specialties/M17-S01",
+        "focusAfterAreaRoute": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce"
+      },
+      {
+        "role": "it-admin",
+        "width": 320,
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/reliability",
+        "areaDestination": "/workforce/specialties/M17-S01",
+        "focusAfterAreaRoute": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce"
+      }
+    ],
+    "rawSHA256": "2cf4f6e9647e02a6d6cb09dcee3772c5a3d5b834adabd25f42b3d67bec87d5be"
+  },
+  "runtimeAfterNavigationFix": {
+    "buildID": "bLya2aEJyACTW3QbrGGgk",
+    "actualWidths": [
+      320
+    ],
+    "roles": 6,
+    "results": [
+      {
+        "role": "doctor",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 1,
+        "landingPath": "/workforce/clinical/M05-S01",
+        "doctorDefaultTaskPath": "/workforce/clinical/M04-S01",
+        "doctorDefaultTaskDenials": 0,
+        "doctorAlternateTaskPath": "/workforce/clinical/M04-S02",
+        "currentWorkspaceLinkPath": "/workforce/clinical/M04-S02",
+        "afterCurrentWorkspaceClickPath": "/workforce/clinical/M04-S02",
+        "focusAfterWorkspaceClick": {
+          "tag": "a",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": false
+        },
+        "areaDestination": "/workforce/clinical/M01-S01",
+        "focusAfterAreaRoute": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      },
+      {
+        "role": "nurse",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 0,
+        "landingPath": "/workforce/clinical/M09-S01",
+        "areaDestination": "/workforce/clinical/M01-S01",
+        "focusAfterAreaRoute": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      },
+      {
+        "role": "pharmacist",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/clinical/M13-S01",
+        "areaDestination": "/workforce/specialties/M17-S01",
+        "focusAfterAreaRoute": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      },
+      {
+        "role": "lab-technician",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 0,
+        "landingPath": "/workforce/clinical/M11-S01",
+        "areaDestination": "/workforce/clinical/M01-S01",
+        "focusAfterAreaRoute": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      },
+      {
+        "role": "accountant",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/revenue/billing",
+        "areaDestination": "/workforce/specialties/M17-S01",
+        "focusAfterAreaRoute": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      },
+      {
+        "role": "it-admin",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 2,
+        "landingPath": "/workforce/reliability",
+        "areaDestination": "/workforce/specialties/M17-S01",
+        "focusAfterAreaRoute": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "drawerClosed": true,
+        "returnHome": true,
+        "focusAfterReturn": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      }
+    ],
+    "rawSHA256": "81f05901e08e6cb7892352b4d8e6675cc0809a603a909cfbe93ba3c55626044f",
+    "scope": "Normal visible demo card -> existing area/workspace/task links -> return home. No bearer/cookie injection, TLS bypass, clinical control click or patient selection."
+  },
+  "controlledChecks": {
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=<installed playwright-core> CHROME_PATH=<installed Chrome> node tests/shared_navigation_usability.browser.mjs",
+    "roleWidthLanguageScenarios": 24,
+    "assertions": 284,
+    "widths": [
+      320,
+      1440
+    ],
+    "languages": [
+      "en",
+      "fr"
+    ],
+    "react": "19.3.1 development StrictMode",
+    "browser": "Chrome158.0.8127.88",
+    "covers": [
+      "Current task and query intent preservation",
+      "Unchanged fresh-module first entries",
+      "Dirty navigation veto preserves route/draft/focus and emits no intent",
+      "Ctrl/Cmd/Alt/Shift and non-primary clicks preserve current tab",
+      "Keyboard focus only after committed pathname",
+      "Mobile closed drawer does not retain focus",
+      "Curated More starting tasks native keyboard disclosure",
+      "Check-required wording,20px,44px minimum and reflow",
+      "Denied/off entries excluded; no disclosure when no candidates omitted",
+      "New-tab targets do not queue focus or change current context",
+      "More task and platform starts focus content after committed route",
+      "Actual workforce/platform shell remount in development StrictMode",
+      "One-use whitelisted path only; Back, mismatch, new external/unregistered intent clears pending focus"
+    ],
+    "existingRecommendationCommand": "node tests/workspace_recommendations.browser.mjs",
+    "existingRecommendationScenarios": 24,
+    "existingRecommendationAssertions": 160,
+    "nodeCommand": "node --test tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/navigation_contract_p03.test.mjs tests/app_shell_web.test.mjs tests/platform_shell_layout.test.mjs",
+    "nodeTests": 65,
+    "nodePass": 65,
+    "nodeFail": 0,
+    "nodeSkip": 0,
+    "targetedTypeDiagnostics": 0,
+    "qualification": "Actual React/Chrome with controlled fixture statuses/framework navigation adapter, separate from installed navigation observations. No real writes or grant changes.",
+    "intermediateTypeCheck": "One missing ReactMouseEvent type-only import was caught and corrected; final targeted TypeScript diagnostics zero.",
+    "intermediateRemountCheck": "Actual-remount fixture caught early one-use consumption during StrictMode replay; consumption now occurs only in the successful frame and the full284-assertion rerun passed."
+  },
+  "nurseHome": {
+    "observedStatusHints": {
+      "M04": "check",
+      "M05": "check",
+      "M09": "check",
+      "M10": "check"
+    },
+    "observedBaselinePrimaryLinks": [
+      "/workforce/clinical/M05-S01",
+      "/workforce/clinical/M04-S01",
+      "/workforce/clinical/M28-S01"
+    ],
+    "rawSHA256": "63948b90cbf219fabc08d79bdb31a71933a315df217a639a267fd84ba493b0b1",
+    "inferenceBoundary": "Clinical status CHECK cannot distinguish medication administration from other clinical permissions. No name/persona-based grant or personalized recommendation was introduced.",
+    "repair": "Expose omitted already-curated navigable candidate links in collapsed More starting tasks, preserving the short primary list, destination authorization warning and existing overview read gating.",
+    "installedDisclosureVerification": {
+      "buildID": "-MZN8abCWHHhINyF94d8t",
+      "cases": 4,
+      "checks": 48,
+      "passedChecks": 48,
+      "actualWidths": [
+        320,
+        1440
+      ],
+      "languages": [
+        "en",
+        "fr"
+      ],
+      "results": [
+        {
+          "role": "nurse",
+          "width": 320,
+          "language": "en",
+          "buildStart": "-MZN8abCWHHhINyF94d8t",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "-MZN8abCWHHhINyF94d8t"
+        },
+        {
+          "role": "nurse",
+          "width": 320,
+          "language": "fr",
+          "buildStart": "-MZN8abCWHHhINyF94d8t",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "-MZN8abCWHHhINyF94d8t"
+        },
+        {
+          "role": "nurse",
+          "width": 1440,
+          "language": "en",
+          "buildStart": "-MZN8abCWHHhINyF94d8t",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "-MZN8abCWHHhINyF94d8t"
+        },
+        {
+          "role": "nurse",
+          "width": 1440,
+          "language": "fr",
+          "buildStart": "-MZN8abCWHHhINyF94d8t",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "-MZN8abCWHHhINyF94d8t"
+        }
+      ],
+      "rawSHA256": "1e0dfa84072c451d34ea930ad739b99cdde1a8ed4d359ac76f3e188c6f388f1a"
+    },
+    "historicalInstalledDisclosureVerification": {
+      "buildID": "VSutKNbwogs_hs3zuxEgL",
+      "cases": 4,
+      "checks": 48,
+      "passedChecks": 48,
+      "results": [
+        {
+          "role": "nurse",
+          "width": 320,
+          "language": "en",
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        },
+        {
+          "role": "nurse",
+          "width": 320,
+          "language": "fr",
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        },
+        {
+          "role": "nurse",
+          "width": 1440,
+          "language": "en",
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        },
+        {
+          "role": "nurse",
+          "width": 1440,
+          "language": "fr",
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "checks": {
+            "collapsedInitially": true,
+            "localizedSummary": true,
+            "font20px": true,
+            "minimum44px": true,
+            "keyboardOpened": true,
+            "warningHonest": true,
+            "existingMedicationRoundVisible": true,
+            "noOverflow": true,
+            "roundRouteAndContentFocus": true,
+            "noClinicalMutation": true,
+            "noJavascriptErrors": true,
+            "stableExpectedBuild": true
+          },
+          "errors": 0,
+          "blockedWrites": 0,
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        }
+      ],
+      "rawSHA256": "16c11d7d21882dc4020b0dd084c75320e2ba2bbcf1c2f75b156ddda2ecde70aa"
+    }
+  },
+  "intermediateHarnessCorrections": [
+    {
+      "rawSHA256": "2daaab6452b3d15bf6dff15222528a50af1cc8c6090c739c91ac6dcee11bb268",
+      "description": "Initial temporary route probe sampled before client routing committed. Its incomplete-route observations are not used as application failures; the corrected six-role baseline waits for actual URLs."
+    },
+    {
+      "description": "Approved More starts behavior required primary-only recommendation assertions plus separate disclosure checks. Existing gate, boundary and overview read assertions remain intact. Coordinator-owned locale test migration is separate."
+    }
+  ],
+  "remainingLimits": [
+    "Six-role area/current-workspace navigation was observed at320px on bLya. Nurse curated-starts were additionally observed at320/1440 in EN/FR on the latest build. Cross-layout administrator and reload behavior were observed at320px. Other desktop-role combinations remain controlled fixture coverage.",
+    "No per-screen permission hint is available to choose another module default from an assumed role. Existing service denials and CHECK destinations remain honest.",
+    "Full workflow, form persistence, clinical approval and production qualification are outside this usability evidence.",
+    "The latest build includes coordinator-owned public catalogue caching declarations; shared UI source paths independently match the specified UI commit. Earlier build measurements remain separately identified."
+  ],
+  "productionAcceptance": false,
+  "clinicalAcceptance": false,
+  "earlierControlledAssertions": [
+    124,
+    136,
+    188,
+    192
+  ],
+  "crossLayoutBefore": {
+    "results": [
+      {
+        "role": "it-admin",
+        "width": 320,
+        "buildStart": "bLya2aEJyACTW3QbrGGgk",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 0,
+        "landingPath": "/workforce/reliability",
+        "focusAfterPlatform": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "focusAfterWorkforce": {
+          "tag": "body",
+          "inSidebar": false,
+          "inContent": false,
+          "visible": true,
+          "body": true
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "bLya2aEJyACTW3QbrGGgk"
+      }
+    ],
+    "rawSHA256": "cc5fdd29b9a392a26b028d961b32e837a50d1c7194714a484f9861f1b0bd84e0"
+  },
+  "crossLayoutAfter": {
+    "buildID": "VSutKNbwogs_hs3zuxEgL",
+    "results": [
+      {
+        "role": "it-admin",
+        "width": 320,
+        "buildStart": "VSutKNbwogs_hs3zuxEgL",
+        "blockedWrites": 0,
+        "errors": 0,
+        "apiDenials": 0,
+        "landingPath": "/workforce/reliability",
+        "focusAfterPlatform": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "focusAfterWorkforce": {
+          "tag": "div",
+          "inSidebar": false,
+          "inContent": true,
+          "visible": true,
+          "body": false
+        },
+        "finalPath": "/workforce",
+        "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+      }
+    ],
+    "rawSHA256": "f7e79cce65c0d906cf7ed115e28b92ef8ddd45e23117a3160a4edfcc802a4341"
+  },
+  "finalizedAt": "2026-11-29T04:11:09.284743+00:00",
+  "repositoryHeadAtFinalEvidence": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+  "workforceUISourceCommit": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+  "latestObservedBuild": "-MZN8abCWHHhINyF94d8t",
+  "sharedProductPathsMatchUICommit": {
+    "apps/web/components/app-shell/AppShell.tsx": true,
+    "apps/web/components/app-shell/ModuleHome.tsx": true,
+    "apps/web/components/app-shell/workspace-home.module.css": true
+  },
+  "settledReloadHydrationVerification": {
+    "buildID": "-MZN8abCWHHhINyF94d8t",
+    "startedAt": "2026-11-29T04:08:49.851Z",
+    "completedAt": "2026-11-29T04:08:55.288Z",
+    "results": [
+      {
+        "route": "/platform",
+        "buildBefore": "-MZN8abCWHHhINyF94d8t",
+        "clientTransitionContentFocus": true,
+        "documentHTTP": 200,
+        "documentContentType": "text/html; charset=utf-8",
+        "csp": {
+          "directiveNames": [],
+          "nonceCount": 0,
+          "strictDynamic": false,
+          "scriptSelf": false
+        },
+        "atDocumentReady": {
+          "expanded": "false",
+          "reactPropsAttached": false,
+          "reactFiberAttached": false
+        },
+        "hydrationObserved": true,
+        "afterHydrationWait": {
+          "expanded": "false",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "scriptNonceSummary": {
+          "scripts": 8,
+          "inlineScripts": 2,
+          "inlineWithNonce": 0,
+          "inlineNonceMatchesPolicy": 0
+        },
+        "navigationTiming": {
+          "type": "reload",
+          "domInteractiveMs": 150.09999999403954,
+          "domContentLoadedMs": 150.19999998807907,
+          "loadMs": 245.5
+        },
+        "before": {
+          "expanded": "false",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "afterKeyboard": {
+          "expanded": "true",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "afterClick": {
+          "expanded": "true",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "buildAfter": "-MZN8abCWHHhINyF94d8t",
+        "elapsedSinceReloadStartUntilHydrationObservedMs": 248
+      },
+      {
+        "route": "/workforce",
+        "buildBefore": "-MZN8abCWHHhINyF94d8t",
+        "clientTransitionContentFocus": true,
+        "documentHTTP": 200,
+        "documentContentType": "text/html; charset=utf-8",
+        "csp": {
+          "directiveNames": [],
+          "nonceCount": 0,
+          "strictDynamic": false,
+          "scriptSelf": false
+        },
+        "atDocumentReady": {
+          "expanded": "false",
+          "reactPropsAttached": false,
+          "reactFiberAttached": false
+        },
+        "hydrationObserved": true,
+        "afterHydrationWait": {
+          "expanded": "false",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "scriptNonceSummary": {
+          "scripts": 8,
+          "inlineScripts": 2,
+          "inlineWithNonce": 0,
+          "inlineNonceMatchesPolicy": 0
+        },
+        "navigationTiming": {
+          "type": "reload",
+          "domInteractiveMs": 113.59999999403954,
+          "domContentLoadedMs": 113.69999998807907,
+          "loadMs": 215.3999999910593
+        },
+        "before": {
+          "expanded": "false",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "afterKeyboard": {
+          "expanded": "true",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "afterClick": {
+          "expanded": "true",
+          "reactPropsAttached": true,
+          "reactFiberAttached": true
+        },
+        "buildAfter": "-MZN8abCWHHhINyF94d8t",
+        "elapsedSinceReloadStartUntilHydrationObservedMs": 213
+      }
+    ],
+    "scriptResponseCount": 51,
+    "scriptHTTPStatusCounts": {
+      "200": 51
+    },
+    "scriptContentTypes": [
+      "application/javascript; charset=UTF-8"
+    ],
+    "failedScriptRequests": [],
+    "pageErrors": [],
+    "consoleErrorCategories": [
+      {
+        "category": "other",
+        "reactErrorCode": null
+      }
+    ],
+    "rawSHA256": "d8266d414edcf1daf8b1d695d6b6d5bcd0dd1b86f209a569bd4f2c3f8d908f38",
+    "runnerSHA256": "83c942e3348f85cbd0b3ae1083bfb9e1c33c2f569dc9cb5bc26dfc4066da9870",
+    "interpretation": "On this settled build both pages attach React props/fiber after initial document readiness, then keyboard and click expand the actual menu. Elapsed timings include navigation and hydration observation from reload start; they are not pure hydration CPU times. CSP header absence is an observed response fact, not a security acceptance claim."
+  },
+  "priorReloadAttempts": [
+    {
+      "rawSHA256": "ed43f8b235958959842a935c29e256e8c477f9c98f5e80b2efe159e48b3e0914",
+      "results": [
+        {
+          "role": "it-admin",
+          "width": 320,
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "errors": 0,
+          "blockedWrites": 0,
+          "reloads": [
+            {
+              "route": "/platform",
+              "http": 200,
+              "mainVisible": true,
+              "rawDocument": false,
+              "signedInControlVisible": true
+            }
+          ],
+          "failure": "TimeoutError",
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        },
+        {
+          "role": "nurse",
+          "width": 320,
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "errors": 0,
+          "blockedWrites": 0,
+          "reloads": [
+            {
+              "route": "/workforce/clinical/M09-S01",
+              "http": 200,
+              "mainVisible": true,
+              "rawDocument": false,
+              "signedInControlVisible": true
+            }
+          ],
+          "doseFieldsRemainEmpty": true,
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        }
+      ]
+    },
+    {
+      "rawSHA256": "e2e96863671a879710e85560f5ec0ec839811dc1b8bd5dab2a7fc3a2d2dc1442",
+      "results": [
+        {
+          "role": "it-admin",
+          "width": 320,
+          "buildStart": "VSutKNbwogs_hs3zuxEgL",
+          "errors": 0,
+          "blockedWrites": 0,
+          "reloads": [
+            {
+              "route": "/platform",
+              "http": 200,
+              "mainVisible": true,
+              "rawDocument": false,
+              "signedInControlVisible": true
+            }
+          ],
+          "stage": "hydrated-menu:/platform",
+          "failure": "TimeoutError",
+          "currentPath": "/platform",
+          "failureFocus": {
+            "tag": "BUTTON",
+            "inContent": false
+          },
+          "navigation": {
+            "type": "reload",
+            "path": "/platform"
+          },
+          "buildEnd": "VSutKNbwogs_hs3zuxEgL"
+        }
+      ]
+    }
+  ],
+  "reloadLimit": "Earlier VSut IT reload attempts timed out; one bounded retry observed Menu noninteraction. This was not reproduced on the settled later build. Root cause of the earlier observations is unproven; they are retained, not erased. No extra shell change was made to disguise the timeout. The successful diagnostic waits for measured React attachment before interacting; it does not assert clicks before hydration always work."
+}

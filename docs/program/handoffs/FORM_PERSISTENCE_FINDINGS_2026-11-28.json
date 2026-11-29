@@ -243,6 +243,12 @@
       "before": "A controlled Chrome test on 2e47ec5f showed an unknown service status offered as a free bed.",
       "verified": "The updated picker checks the two service states from the existing schema and requires a null assignment for availability. The full focused 20-group Chrome suite passed. This test made zero clinical writes.",
       "command": "node tests/scoped_note_bed_pickers.browser.mjs"
+    },
+    "clinicalWorkspaceEntry": {
+      "source": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+      "publishedBuild": "-MZN8abCWHHhINyF94d8t",
+      "evidence": "evidence/ui-2026-11-29/clinician-entry-workflows.json",
+      "result": "The normal encounter-to-workspace action requires a loaded verified patient and encounter. Its receiving workspace checks both again. Twenty-one controlled browser groups passed. The installed doctor's filtered encounter lookup returned HTTP 400 before a note could be saved."
     }
   }
 }

@@ -244,7 +244,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+  "latestUISource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -585,5 +585,56 @@
       "clinicalCommands": 0,
       "evidence": "shared-canonical-runner.json"
     }
+  },
+  "postPublicationWorkspaceUX": {
+    "workforceUISource": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+    "applicationSource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+    "desktopBuild": "-MZN8abCWHHhINyF94d8t",
+    "desktopTrustedLoginHTTP": 200,
+    "actualUnknownWorkstationHTTP": 404,
+    "staticPublicPagesInBuild": 949,
+    "prerenderedProtectedPages": 0,
+    "initialLanguage": {
+      "coldVisits": 24,
+      "initiallyWrongLanguageBeforeFix": 12,
+      "initiallyWrongLanguageAfterFix": 0,
+      "canonicalScreens": 261,
+      "unsignedHTMLResponsesAcrossTwoLanguages": 522,
+      "result": "workspace-first-language.json"
+    },
+    "keyboardAndStartingTasks": {
+      "controlledRoleWidthLanguageCases": 24,
+      "controlledAssertions": 284,
+      "installedNurseStartingTaskAssertions": 48,
+      "adminReloadAndKeyboard": {
+        "platformHTTP": 200,
+        "workforceHTTP": 200,
+        "initialAdminContributionTimedOutOnAnEarlierBuild": true
+      },
+      "result": "shared-navigation-usability.json"
+    },
+    "encounterToClinicalWorkspace": {
+      "controlledBrowserGroups": 21,
+      "actualPatientFilteredLookupHTTP": 400,
+      "installedDoctorNoteSave": "unverified",
+      "result": "clinician-entry-workflows.json"
+    },
+    "accountant": {
+      "existingGrants": 3,
+      "rowsRenewed": 1,
+      "normalBillingAccountsHTTP": 200,
+      "normalBillingCurrenciesHTTP": 200,
+      "expiresUTC": "2026-11-29T09:52:55.459235+00:00",
+      "result": "accountant-shift-renewal.json"
+    },
+    "hostedApplicationCheck": {
+      "revision": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46223249013",
+      "job": 141222451457,
+      "executedSteps": 0,
+      "reason": "GitHub Actions budget"
+    },
+    "independentReviewer": null,
+    "hospitalReleaseAuthorized": false
   }
 }
