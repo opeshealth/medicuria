@@ -1,6 +1,7 @@
 "use client";
 
-import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {usePortalLocale} from "./use-portal-locale";
+import {setShellLang} from "../../lib/app-shell/lang-sync";
 import {createContext,useContext,useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
@@ -302,17 +303,12 @@ function S09({c}:{c:Ctx}){
 
 /* ---------- shell ---------- */
 export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Screen;initialLocale?:Locale}){
- const [lang,setLang]=useState<Locale>(initialLocale);
- useShellLangSync(setLang);
- useEffect(()=>{
-  const explicit=new URLSearchParams(window.location.search).get("lang");
-  if(explicit==="en"||explicit==="fr")setLang(explicit);
- },[initialLocale]);
+ const lang=usePortalLocale(initialLocale);
  const changeLocale=(next:Locale)=>{
-  setLang(next);setShellLang(next);
   const u=new URL(window.location.href);
   u.searchParams.set("lang",next);
   window.history.replaceState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
+  setShellLang(next);
   window.dispatchEvent(new Event("synqoria:navigation-change"));
  };
  const t=pdict[lang];

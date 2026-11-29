@@ -15,6 +15,7 @@ on:
       - 'tests/m06_shared_context*'
       - 'tests/m18_portal_navigation*'
       - 'tests/m18_portal_draft_guard*'
+      - 'tests/portal_triage_locale*'
       - 'tests/workspace_recommendations*'
       - 'tests/structured_staff_detail*'
       - 'apps/web/components/StructuredRecord.tsx'
@@ -88,6 +89,7 @@ jobs:
           tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs
           tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs
           tests/m18_portal_navigation.test.mjs
+          tests/m18_portal_page_docs.test.mjs tests/m18_patient_screens_frontend.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -114,6 +116,7 @@ jobs:
           node tests/gs06_preferences_hydration.browser.mjs
           node tests/m18_portal_navigation.browser.mjs
           node tests/m18_portal_draft_guard.browser.mjs
+          node tests/portal_triage_locale.browser.mjs
           node tests/workspace_recommendations.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
           node tests/structured_staff_detail.browser.mjs
