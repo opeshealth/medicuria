@@ -97,7 +97,7 @@ jobs:
           python -m unittest discover -s tools/deployment-manager/kms-adapter/tests -p test_transit_adapter.py -v
           python tools/deployment-manager/kms-adapter/tests/projected_secret_docker.py --execute-disposable
       - name: Disposable PostgreSQL 18.6 restricted roles, FORCE RLS and migration ledger
-        run: python deploy/production/tests/sedm_migrator_pg18.py --execute-disposable
+        run: python deploy/production/tests/sedm_migrator_pg18.py --execute-disposable --all-services
       - name: Existing isolated physical backup and WAL point-in-time recovery exercise
         run: bash tools/m40_disposable_postgres18_pitr.sh
 
