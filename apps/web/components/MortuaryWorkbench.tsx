@@ -286,7 +286,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <h2>{say("Verified hospital sign-in required","Connexion hospitalière vérifiée requise")}</h2>
    <p>{say("Access is blocked until the authorized OIDC session is established.",
     "L'accès reste bloqué sans une session institutionnelle valide.")}</p>
-   <a className={styles.primaryLink} href="/api/operations/auth/start">
+   <a className={styles.primaryLink} href="/login?workspace=operations">
     {say("Sign in with hospital identity","Se connecter avec l'identité institutionnelle")}</a>
   </section>}
   {(state==="unavailable"||state==="forbidden")&&<section className={styles.gate}>

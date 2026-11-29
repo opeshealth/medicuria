@@ -11,6 +11,8 @@ const appRequire=createRequire(path.join(root,"apps/web/package.json"));
 const React=appRequire("react"),{renderToStaticMarkup}=appRequire("react-dom/server"),ts=appRequire("typescript");
 const {DEMO_ROLES}=appRequire("../../lib/demo-login.mjs".replace("../../lib",path.join(root,"apps/web/lib")));
 const cache=new Map();
+let discoveryReady=true;
+let discoveryCalls=0;
 function load(file){
  if(cache.has(file))return cache.get(file).exports;
  const mod={exports:{}};cache.set(file,mod);const from=createRequire(file);
@@ -19,6 +21,9 @@ function load(file){
  new Function("require","module","exports",output.outputText)(name=>{
   if(name==="react"||name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:({href,children,...props})=>React.createElement("a",{...props,href},children)};
+  if(name==="../../lib/operations-auth")return {
+   opsConfig:()=>({}),opsDiscovery:async()=>{discoveryCalls++;if(!discoveryReady)throw new Error("issuer unavailable");}
+  };
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   if(name.startsWith(".")&&!path.extname(name))return load(path.resolve(path.dirname(file),name+".ts"));
   return from(name);
@@ -26,9 +31,14 @@ function load(file){
 }
 const Page=load(path.join(root,"apps/web/app/login/page.tsx")).default;
 const css=readFileSync(path.join(root,"apps/web/app/login/login.module.css"),"utf8"),globals=readFileSync(path.join(root,"apps/web/app/globals.css"),"utf8");
-async function render(language="en",demo=true){
+async function render(language="en",demo=true,{staffIssuer,operationsIssuer=true,workspace}={}){
  const keys=["SYNQORIA_DEMO_LOGIN","SYNQORIA_OPS_OIDC_ISSUER","SYNQORIA_OIDC_ISSUER"];const prior=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
- try{process.env.SYNQORIA_DEMO_LOGIN=demo?"true":"false";process.env.SYNQORIA_OPS_OIDC_ISSUER="https://oidc-synthetic.test";delete process.env.SYNQORIA_OIDC_ISSUER;return renderToStaticMarkup(await Page({searchParams:Promise.resolve({lang:language})}));}
+ try{
+  process.env.SYNQORIA_DEMO_LOGIN=demo?"true":"false";
+  if(operationsIssuer)process.env.SYNQORIA_OPS_OIDC_ISSUER="https://oidc-synthetic.test";else delete process.env.SYNQORIA_OPS_OIDC_ISSUER;
+  if(staffIssuer)process.env.SYNQORIA_OIDC_ISSUER=staffIssuer;else delete process.env.SYNQORIA_OIDC_ISSUER;
+  return renderToStaticMarkup(await Page({searchParams:Promise.resolve({lang:language,workspace})}));
+ }
  finally{for(const key of keys){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}}
 }
 test("existing sign-in gate and all18 exact role POST contracts are preserved in EN/FR",async()=>{
@@ -38,6 +48,32 @@ test("existing sign-in gate and all18 exact role POST contracts are preserved in
 test("featured role order uses existing catalogue and accessible disclosure preserves all other accounts",async()=>{
  const html=await render();const featured=html.slice(0,html.indexOf("<details"));assert.deepEqual([...featured.matchAll(/data-demo-role="([^"]+)"/g)].map(m=>m[1]),["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"]);assert.match(html,/<details class="more"><summary>/);assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px|box-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
  for(const name of ["ArrowRight","ChevronDown","FlaskConical","Pill","ShieldCheck","Stethoscope","ClipboardCheck","Wallet","Settings"])assert.ok(appRequire("lucide-react")[name],name);
+});
+test("an unreachable operations issuer leaves the login page usable in both languages",async()=>{
+ discoveryReady=false;
+ try{
+  for(const lang of ["en","fr"]){
+   const html=await render(lang,true,{workspace:"operations"});
+   assert.match(html,/role="alert"/);
+   assert.ok(html.includes(lang==="fr"?"Vérifier de nouveau":"Check again"));
+   assert.ok(html.includes("/login?lang="+lang+"&amp;workspace=operations"));
+   assert.doesNotMatch(html,/href="\/api\/operations\/auth\/start"/);
+   assert.equal((html.match(/<button[^>]*disabled/g)||[]).length,18);
+  }
+ }finally{discoveryReady=true;}
+});
+test("staff-only and mixed installations keep their established sign-in paths",async()=>{
+ const staffIssuer="https://idp.hospital.example";
+ const before=discoveryCalls;
+ const staff=await render("en",true,{staffIssuer,operationsIssuer:false});
+ assert.match(staff,/href="\/workforce\/clinical\/G-S01"/);
+ assert.doesNotMatch(staff,/href="\/api\/operations\/auth\/start"|<form /);
+ assert.equal(discoveryCalls,before);
+ const operations=await render("en",true,{staffIssuer,workspace:"operations"});
+ assert.match(operations,/href="\/api\/operations\/auth\/start"/);
+ assert.equal(discoveryCalls,before+1);
+ const mixed=await render("en",false,{staffIssuer});
+ assert.match(mixed,/href="\/api\/operations\/auth\/start"/);
 });
 test("actual SSR login HTML remains readable in Chrome EN/FR320/768/1440",{skip:process.env.SYNQORIA_LOGIN_UI_BROWSER!=="1",timeout:90000},async()=>{
  const {chromium}=appRequire(process.env.SYNQORIA_PLAYWRIGHT_CORE||"playwright-core");const browser=await chromium.launch({headless:true,executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE});const artifactDirectory=await mkdtemp(path.join(tmpdir(),"synqoria-login-ui-"));let checks=0;

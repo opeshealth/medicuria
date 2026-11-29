@@ -1,6 +1,15 @@
 # Workflow navigation placement plan — 29 November 2026
 
-Read-only inventory before navigation relocation. This preserves existing tabs, buttons, APIs and canonical destinations. It does not certify functional or clinical acceptance.
+This plan covers 40 module workspaces and 12 shared screens. The route inventory below records the starting point for the navigation changes in PR #473.
+
+## Desktop verification and release work
+
+| Order | Work | Evidence required |
+| --- | --- | --- |
+| 1 | Follow sign-in from clinical, operations and patient workspaces. Give staff a route back when a service declines a request or becomes unavailable. | Check the expected issuer redirect, a real declined callback, a real unavailable staff identity service and the original API response using trusted HTTPS. |
+| 2 | Walk the doctor's notes-to-vitals transition, nursing rounds, the pharmacy queue, laboratory work and the patient portal. Keep the selected record, unsaved inputs, permission checks and language consistent. | Exercise normal navigation, back, discard, interrupted requests and sign-in changes. Record which checks used a browser fixture and which reached the installed service. |
+| 3 | Visit every registered route with an appropriate existing account. Check the sidebar, page actions, readable type, keyboard access and overflow. Record missing accounts, component errors and downstream permission denials individually. | Produce a result per screen, including the identity context, HTTP outcome and observed layout. A visible page and a form save have separate results. |
+| 4 | Publish the checked build to the desktop installation, retest failures there, and push the source and evidence to the existing pull request. | Record the deployed build, source commit, remaining deployment dependencies and outstanding independent reviews. |
 
 ## Snapshot and preservation result
 

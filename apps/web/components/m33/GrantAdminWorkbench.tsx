@@ -122,7 +122,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href="/api/auth/oidc/start">{t.signIn}</a></p>}
+  {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
   {state==="ready"&&screen==="M33-S03"&&<>

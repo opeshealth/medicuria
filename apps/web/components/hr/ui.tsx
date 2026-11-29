@@ -93,7 +93,7 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>
-   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/api/operations/auth/start">{t("state.signIn")}</a>}
+   {failure.kind==="unauthorized"&&<a className={styles.btn} href="/login?workspace=operations">{t("state.signIn")}</a>}
    {onRetry&&failure.kind!=="unauthorized"&&failure.kind!=="forbidden"&&
     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onRetry}>{t("common.retry")}</button>}
   </div>

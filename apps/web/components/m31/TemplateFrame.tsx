@@ -50,7 +50,7 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
    </div>
   </div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}{state==="loading"&&<p>{t.loading}</p>}</div>
-  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/api/operations/auth/start" className={styles.opsLink}>{t.signinLink}</a></div>}
+  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/login?workspace=operations" className={styles.opsLink}>{t.signinLink}</a></div>}
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}
