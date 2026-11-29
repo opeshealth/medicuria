@@ -1,10 +1,10 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {readShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {queryLanguage} from "../../lib/app-shell/display-language";
 import type {Locale} from "../../lib/m18/patient-i18n";
 function explicitLocale():Locale|null{
- const value=new URLSearchParams(window.location.search).get("lang");
- return value==="en"||value==="fr"?value:null;
+ return queryLanguage(new URLSearchParams(window.location.search));
 }
 /** URL choice wins; otherwise honor the existing shell preference. SSR keeps its own translated fallback. */
 export function usePortalLocale(initial:Locale="en"){

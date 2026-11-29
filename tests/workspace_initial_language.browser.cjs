@@ -76,6 +76,13 @@ async function readPreferenceCases(browser, page) {
   const cookie = (await page.context().cookies(origin.origin)).find(item => item.name === "synq_lang");
   const unchangedAfterPrefetch = cookie?.value === "en" && cookie.path === "/" && cookie.sameSite === "Lax" &&
     cookie.secure === (origin.protocol === "https:") && cookie.domain === origin.hostname;
+  const patientEntries = [];
+  for (const [query, expected] of [["lang=fr&lang=en","en"],["lang=fr","fr"]]) {
+    const response = await page.goto(new URL("/portal/patient?" + query, origin).href, {waitUntil: "networkidle"});
+    const server = await page.evaluate(text => new DOMParser().parseFromString(text, "text/html").documentElement.lang, await response.text());
+    patientEntries.push({query, expected, status: response.status(), server, loaded: await page.locator("html").getAttribute("lang"),
+      content: await page.locator("main").getAttribute("lang")});
+  }
   const legacy = await browser.newContext({locale: "en-US"});
   try {
     const oldPage = await legacy.newPage();
@@ -88,7 +95,7 @@ async function readPreferenceCases(browser, page) {
       const doc = new DOMParser().parseFromString(html, "text/html");
       return doc.documentElement.lang === "fr" && doc.querySelector("main h1")?.textContent === "Connexion du personnel vérifiée";
     }, markup);
-    return {explicit, unchangedAfterPrefetch, migrated};
+    return {explicit, unchangedAfterPrefetch, migrated, patientEntries};
   } finally {
     await legacy.close();
   }
@@ -134,6 +141,8 @@ async function run() {
     assert.ok(preferences.explicit.every(r => r.status === 200 && r.content === r.expected && r.document === r.expected));
     assert.ok(preferences.unchangedAfterPrefetch, "a prefetched language link cannot change the saved choice");
     assert.ok(preferences.migrated, "a previously stored choice must reach the next server-rendered page");
+    assert.ok(preferences.patientEntries.every(r => r.status === 200 && r.server === r.expected &&
+      r.loaded === r.expected && r.content === r.expected), "patient entry must keep the server's language after loading");
     assert.deepEqual(errors, []);
     assert.deepEqual(writes, []);
   } finally {

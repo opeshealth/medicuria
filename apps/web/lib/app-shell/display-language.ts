@@ -6,6 +6,11 @@ export function displayLanguage(value: unknown): DisplayLanguage | null {
   return value === "en" || value === "fr" ? value : null;
 }
 
+export function queryLanguage(params: URLSearchParams): DisplayLanguage | null {
+  const choices = params.getAll("lang");
+  return choices.length === 1 ? displayLanguage(choices[0]) : null;
+}
+
 export function browserLanguage(header: string | null): DisplayLanguage {
   let chosen: DisplayLanguage = "en", bestQuality = 0;
   for (const entry of (header ?? "").split(",")) {

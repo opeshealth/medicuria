@@ -59,10 +59,11 @@ test("the server-rendered shell and sign-in workstation share the request langua
 });
 
 test("browser language selection honors supported languages, quality values and original order",()=>{
- const {browserLanguage,displayLanguage}=load("apps/web/lib/app-shell/display-language.ts");
+ const {browserLanguage,displayLanguage,queryLanguage}=load("apps/web/lib/app-shell/display-language.ts");
  for(const [header,expected] of [[null,"en"],["fr-CM, en;q=0.8","fr"],["fr;q=0.2, en-GB;q=0.9","en"],["de, fr;q=0.7, en;q=0.7","fr"],["fr;q=0","en"],["fr;q=17, en;q=0.5","en"]])
   assert.equal(browserLanguage(header),expected,header??"missing header");
  for(const invalid of ["en-US","fr; Secure","",["fr"],null])assert.equal(displayLanguage(invalid),null);
+ for(const [query,expected] of [["lang=fr","fr"],["lang=fr&lang=en",null],["lang=en&lang=en",null],["lang=unknown",null]])assert.equal(queryLanguage(new URLSearchParams(query)),expected);
 });
 
 test("workspace source and translations decode as UTF-8 before publication",()=>{
