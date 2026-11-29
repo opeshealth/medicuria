@@ -11,7 +11,10 @@ test("M15, M17, M18, M19, M20 and M36 screens render on the canonical route",()=
 });
 test("M18 canonical patient screens stay behind the patient session gate",()=>{
  const gate=read("apps/web/components/m18/PatientPortalGate.tsx");
- assert.ok(gate.includes("present ? <PatientPortal"),"a staff session without the patient cookie gets no portal");
+ const entry=read("apps/web/components/m18/PatientPortalEntry.tsx");
+ assert.match(gate,/const present\s*=\s*name!==null\s*&&\s*\(await cookies\(\)\)\.has\(name\)/);
+ assert.match(gate,/<PatientPortalEntry\b[^>]*\bpresent=\{present\}/);
+ assert.match(entry,/present\s*\?\s*<PatientPortal\b/,"a staff session without the patient cookie gets no portal");
 });
 test("gated BFFs exchange the session token for the service audience and keep their module gate",()=>{
  for(const [dir,gate,svc] of [["m15","M15","operations"],["m19","M19","operations"],["m36","M36","operations"],["specialty","M17","specialty"],["insurance","M20","insurance"]]){
