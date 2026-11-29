@@ -207,6 +207,28 @@
         "note": 43
       },
       "boundaries": "Back/Forward within client-side navigation and reopening a linked amendment across sessions are separate open issues. Clinical data is never persisted in browser storage by this new guard."
-    }
+    },
+    "backAndForward": {
+      "finding": "M05-HISTORY-NAVIGATION",
+      "source": "9738e5f278b6492eef30c7f8a59f2b573f196591",
+      "before": "The existing diagnosis form could lose an unsent edit on browser Back within the application. An isolated checkout of the previous application revision reproduced the failure in Chrome.",
+      "after": "Both existing editors retain edits when the user cancels a supported same-document Back or Forward action. A pending save blocks that traversal. Hash-only navigation remains usable.",
+      "commands": [
+        "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+        "node tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "controlledChromeGroups": {
+        "diagnosis": 28,
+        "note": 43
+      },
+      "limits": "The test covers Chrome's cancellable same-document navigation and native reload. Other browser engines, linked amendment reload and a continuous positive clinical note save remain open."
+    },
+    "sharedRecordSelection": {
+      "source": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+      "finding": "A patient switch briefly displayed the previous patient details and encounters. Late callbacks could report old rows.",
+      "evidence": "The previous implementation failed the real React StrictMode before-paint check. Eleven controlled Chrome groups passed on the fix. On the desktop, four normal doctor/nurse journeys passed 48 checks of selection, clearing, unavailability and return navigation.",
+      "desktop": "evidence/ui-2026-11-29/desktop-picker-smoke.json"
+    },
+    "noteIntegrationFollowup": "evidence/ui-2026-11-29/m05-isolated-note-followup.json"
   }
 }

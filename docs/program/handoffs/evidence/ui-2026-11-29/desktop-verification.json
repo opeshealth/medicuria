@@ -110,7 +110,12 @@
     "integratedContracts": "final-ui-contracts.json",
     "allStandaloneBrowserPrograms": "final-browser-suite.json",
     "accountantShiftRenewal": "accountant-shift-renewal.json",
-    "finalClinicalNavigation": "clinical-navigation-followup.json"
+    "finalClinicalNavigation": "clinical-navigation-followup.json",
+    "englishFullSweep": "english-desktop-screen-audit.json",
+    "workAreaAndTaskClicks": "role-menu-clicks.json",
+    "accessibilityAndContrast": "accessibility-desktop.json",
+    "doctorNoteFollowup": "m05-isolated-note-followup.json",
+    "sharedPickerDesktop": "desktop-picker-smoke.json"
   },
   "unresolved": [
     {
@@ -141,7 +146,9 @@
       "area": "M05 consent prerequisite and M32 receipt recovery",
       "owner": "Privacy domain and shared BFF integration owners",
       "finding": "In a separate synthetic installation, the real consent creation call returned HTTP 503 after one directive committed. The doctor could not proceed to an encounter or unsigned note. No second command was sent.",
-      "required": "Reconcile the original write through the authorized receipt path and verify a complete doctor note save and reload through the visible application."
+      "required": "Preserve the original unknown outcome. The clinical and deployment owners must reconcile the filtered encounter lookup and normal clinician permissions before testing doctor note save and reload.",
+      "historicalAttempt": true,
+      "followup": "A separate installation completed the existing synthetic directive workflow, including replay of its recorded create receipt and a single database command. The original attempt remains a historical 503. The reproducible current blocker is the patient-scoped encounter lookup recorded below."
     },
     {
       "area": "Nurse self-attendance",
@@ -155,6 +162,13 @@
       "owner": "Module test owners and integration lead",
       "finding": "Thirteen module-specific legacy browser test files still look for a section inside #app-sidebar. The unified shell places the primary area there and the workspace chooser and tasks in the content pane.",
       "required": "Reconcile these historical test selectors with the current user journey while retaining each module's authorization, workflow and independent acceptance checks."
+    },
+    {
+      "area": "M04/M05 patient-scoped encounter lookup",
+      "owner": "Clinical workflow owner, P03 owner and deployment integration lead",
+      "finding": "The isolated image rejects the patient filter with HTTP 400 even for a ward clerk who can read the same encounter in the unfiltered list. Its compiled handler predates the filter in the source. The current source also requires encounter.worklist, which the published clinician lacks.",
+      "required": "Publish the reviewed source-matching clinical build, establish the permitted patient-scoped clinician lookup, then execute note creation, save and full reload through the visible application.",
+      "artifact": "m05-isolated-note-followup.json"
     }
   ],
   "hostedCI": {
@@ -224,7 +238,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "bcae19688b984054ae526324469f53c27895e4e1",
+  "latestUISource": "4931f20babb81ef678895eef8f2d7702f41c12d8",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -296,9 +310,9 @@
     "hospitalReleaseAuthorized": false
   },
   "hostedAppRevision": {
-    "commit": "c9fabd22573422cf438ca0b7569db2aea7758236",
-    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46212335931",
-    "job": 141188598582,
+    "commit": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46215566819",
+    "job": 141198759194,
     "stepsExecuted": 0,
     "reportedConclusion": "failure",
     "annotation": "The job was not started because an Actions budget is preventing further use."
@@ -327,5 +341,72 @@
       "skipped": 0,
       "standaloneCommandsPassed": 4
     }
+  },
+  "subsequentDesktopVerification": {
+    "applicationCommit": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+    "installedWebBuild": "F3zc4Rrqbl3uiFzlJJP0p",
+    "publication": "Host and running web container reported the same build. The local publisher recorded successful deployment on 29 November.",
+    "englishSweep": {
+      "applicationCommit": "bcae19688b984054ae526324469f53c27895e4e1",
+      "build": "dOlExxcJdREQHxaWJTUKt",
+      "routes": 261,
+      "englishDocuments": 261,
+      "viewportSamples": 522,
+      "visibleTextBelow20px": 0,
+      "horizontalOverflow": 0,
+      "duplicatePrimaryNavigation": 0,
+      "rawJsonDocuments": 0,
+      "javascriptErrors": 0,
+      "rendered": 137,
+      "accessDenied": 74,
+      "signIn": 33,
+      "serviceUnavailable": 17
+    },
+    "frenchSweep": "The earlier frozen French run measured the same 261 routes at two widths. Nine documents had the wrong language attribute. A subsequent 20-route desktop recheck verified the corrected attribute and French triage and portal content. English and French full sweeps are on distinct builds.",
+    "normalMenuJourneys": {
+      "roles": [
+        "doctor",
+        "nurse",
+        "pharmacist",
+        "lab technician"
+      ],
+      "localeWidthCombinations": 16,
+      "checksPassed": 296,
+      "checksFailed": 0,
+      "mobileDrawerKeyboardJourneys": 8,
+      "clinicalWrites": 0
+    },
+    "loginLocaleFollowup": {
+      "realRoleWidthCases": 8,
+      "checksPassed": 104,
+      "checksFailed": 0,
+      "covered": "French choice through sign-in, return to login, and explicit switch back to English."
+    },
+    "accessibility": {
+      "pageVariants": 20,
+      "scansIncludingOpenDrawers": 28,
+      "automatedViolationInstances": 0,
+      "initialInconclusiveContrastCases": 3,
+      "manuallyMeasuredCases": 3,
+      "minimumObservedActiveLinkContrast": 7.56,
+      "independentAccessibilityReview": "pending"
+    },
+    "historyControls": {
+      "source": "9738e5f278b6492eef30c7f8a59f2b573f196591",
+      "realChromeDiagnosisGroups": 28,
+      "diagnosisConfirmationDialogs": 15,
+      "realChromeNoteGroups": 43,
+      "existingContractsPassed": 20,
+      "scope": "Cancelled or confirmed browser Back and Forward, pending writes, same-document hash navigation, keyboard, sidebar and native refresh. Cancellable history traversal verified in Chrome. Other engines require independent verification."
+    },
+    "selection": {
+      "source": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+      "controlledChromeGroups": 11,
+      "existingContractsPassed": 30,
+      "installedRoleJourneys": 4,
+      "installedConditionsPassed": 48,
+      "scope": "The first frame of a patient switch hides the former patient's details and encounter choices. Late responses, wrong-patient rows and refused lists cannot restore them. The installed desktop had one selectable patient, and its encounter read returned 400. A two-patient switch was exercised in the controlled browser fixture."
+    },
+    "hospitalReleaseAuthorized": false
   }
 }

@@ -1,0 +1,539 @@
+{
+  "schemaVersion": "synqoria.installed-role-menu-click-observations.v1",
+  "date": "2026-11-29",
+  "scope": "Actual visible role-card -> work-area sidebar -> available workspace chooser -> task menu -> return journeys. Canonical pages were not directly loaded by this runner.",
+  "environment": {
+    "installedLocalSyntheticDesktop": true,
+    "strictTLS": true,
+    "browser": "Google Chrome",
+    "browserVersion": "158.0.8127.88",
+    "languages": ["en","fr"],
+    "widths": [320,1440],
+    "identity": "Normal visible demo role cards and existing OIDC code/PKCE callback; no bearer/cookie/credential injection, grant changes or TLS overrides.",
+    "languageSelection": "Visible login language link for French, then the actual shell EN/FR button. No preference value was injected by the runner."
+  },
+  "indexedSources": {
+    "sourceHeadAtStart": "ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d",
+    "sourceHeadAtEnd": "ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d",
+    "navigationSourceHashesUnchanged": true,
+    "references": {
+      "loginAndRoleHomes": ["apps/web/app/login/page.tsx","apps/web/lib/demo-login.mjs"],
+      "workAreaChooserBreadcrumbAndKeyboardDrawer": ["apps/web/components/app-shell/AppShell.tsx","apps/web/lib/app-shell/catalog.json"],
+      "nativeNurseTaskNavigation": ["apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx"],
+      "laboratoryReturn": ["apps/web/components/lab/LabWorkbench.tsx"],
+      "pharmacyReturn": ["apps/web/components/pharmacy/PharmacyWorkbench.tsx"],
+      "doctorContextGates": ["apps/web/components/notes/NoteWorkbench.tsx"]
+    },
+    "SHA256": {
+      "apps/web/lib/demo-login.mjs": "e9e605cd3c92e05ed14957bd2e4e7c4861658f0be51468770a06f796e111fca1",
+      "apps/web/app/login/page.tsx": "7b35faaa51edc82f486981b883165deb1d73c54d45f6ed67a0daf11a52b25fae",
+      "apps/web/components/app-shell/AppShell.tsx": "c599bf1eb3abebdfebcd01d4df7869bc528e2cf09df7a0df412516281cf34b86",
+      "apps/web/lib/app-shell/catalog.json": "23cd84bff0c75522288fbbbeb45105c0d4a8fe9ebf10b3fb10eee18fccddb392",
+      "apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx": "ec7b3b797594e5c92c22dcbecb9a0f801fe2926baf159aa404d8d7a03fa8a86a",
+      "apps/web/components/lab/LabWorkbench.tsx": "1b60247fc3c681cb3fea3a9847d9b972f4fcc0b939d3c7b1110fa453fee23ca7",
+      "apps/web/components/pharmacy/PharmacyWorkbench.tsx": "71e75a5a0eeaf48864ed1a6341dc07f7246f28f29680b78a0fa5f2faa3f5c5b0",
+      "apps/web/components/notes/NoteWorkbench.tsx": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19"
+    }
+  },
+  "summary": {
+    "correctedJourneys": 16,
+    "matrixUniqueAndComplete": true,
+    "roles": ["doctor","nurse","pharmacist","lab-technician"],
+    "checkedConditions": 296,
+    "failedConditions": 0,
+    "navigationFailures": 0,
+    "clinicalMutationAttempts": 0,
+    "clientErrors": 0,
+    "duplicatePrimaryWorkAreaLists": 0,
+    "duplicateCompleteTaskNavigators": 0,
+    "pageOverflowFindings": 0,
+    "mobileDrawerKeyboardJourneys": 8,
+    "drawerChecks": "Open/focus first link; Tab and Shift+Tab wrap; Escape restores menu-button focus; selecting an area closes drawer without hidden drawer focus.",
+    "workspaceChooserUsed": 12,
+    "workspaceChooserUnneeded": 4,
+    "returnMechanisms": {
+      "browser-back": 4,
+      "native-task-link": 4,
+      "in-page-return-link": 8
+    },
+    "mountedBuildIDs": ["K7SidVpyvHHeC4dAxXPX4"],
+    "passesCrossingBuildPublication": 0
+  },
+  "readOnlyBoundary": {
+    "clinicalDomainWritesExecuted": 0,
+    "blockedNonAuthMutationAttempts": 0,
+    "noPatientOrRecordSelected": true,
+    "noClinicalFormValueEntered": true,
+    "policy": "Only role-card/authentication actions, locale controls, sidebar/chooser/task navigation and return controls were clicked. Same-origin non-auth API methods other than GET/HEAD/OPTIONS were intercepted and blocked.",
+    "actualAPIReadStatusCounts": [
+      [200,41]
+    ],
+    "authorizationLimit": "Normal role-specific sessions and observed read responses were used. This menu-only journey is not a cross-role negative API authorization, clinical write, save, RLS or hospital workflow acceptance test."
+  },
+  "sourceOfBrokenNavigation": [],
+  "observedLocaleContinuityGap": {
+    "count": 8,
+    "scenario": "Fresh French sign-in page -> role-card callback initially displays the shell in English.",
+    "shellFrenchControlWorked": true,
+    "sourceEvidence": [
+      {
+        "path": "apps/web/app/login/page.tsx",
+        "observation": "The language link changes the login query; demo forms submit only the hidden role field."
+      },
+      {
+        "path": "apps/web/app/api/operations/auth/demo-start/route.ts",
+        "observation": "The existing auth start consumes role and begins normal login; no locale field is submitted."
+      },
+      {
+        "path": "apps/web/lib/app-shell/lang-sync.ts",
+        "observation": "Shell language follows the existing browser preference/event; a fresh context has no chosen preference."
+      }
+    ],
+    "classification": "UI locale continuity observation; not a broken route or authorization failure. No authentication or UI source was modified."
+  },
+  "initialRunnerCorrection": {
+    "retainedRawSHA256": "7619e6f4603bf8dea50a121c05c51e398ee223c14aba7c6e769bfa93a45213d4",
+    "retainedPasses": 9,
+    "successfulInitialJourneys": 5,
+    "invalidSelectorTimeouts": 4,
+    "explanation": "The first temporary runner looked for the French aria-label on an initially English shell. The actual visible FR control existed with its English aria-label. The corrected runner selects the visible EN/FR control independent of that pre-switch label language. These timeouts are not attributed to broken UI navigation.",
+    "initialObservations": [
+      {"role":"doctor","language":"fr","width":320,"reportedFindings":["navigation-failure:language:TimeoutError"],"buildStart":"ujDz9EBZGVU7r15zI_umT","buildEnd":"K7SidVpyvHHeC4dAxXPX4","buildChangedDuringPass":true},
+      {"role":"nurse","language":"fr","width":320,"reportedFindings":["navigation-failure:language:TimeoutError"],"buildStart":"K7SidVpyvHHeC4dAxXPX4","buildEnd":"K7SidVpyvHHeC4dAxXPX4","buildChangedDuringPass":false},
+      {"role":"pharmacist","language":"fr","width":320,"reportedFindings":["navigation-failure:language:TimeoutError"],"buildStart":"K7SidVpyvHHeC4dAxXPX4","buildEnd":"K7SidVpyvHHeC4dAxXPX4","buildChangedDuringPass":false},
+      {"role":"lab-technician","language":"fr","width":320,"reportedFindings":["navigation-failure:language:TimeoutError"],"buildStart":"K7SidVpyvHHeC4dAxXPX4","buildEnd":"K7SidVpyvHHeC4dAxXPX4","buildChangedDuringPass":false}
+    ],
+    "oneInitialPassCrossedScheduledPublication": true,
+    "followUp": "After correcting the temporary selector, all sixteen journeys were rerun and retained on the single observed K7 build."
+  },
+  "passes": [
+    {"role":"doctor","language":"en","width":320,"startedAt":"2026-11-29T01:58:45.056Z","completedAt":"2026-11-29T01:58:49.563Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:58:45.347Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:58:49.454Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M05-S01"},{"kind":"primary-area","screen":"M05-S01"},{"kind":"workspace-choice","screen":"M05-S01"},{"kind":"task-menu","screen":"M05-S02"},{"kind":"return","screen":"M05-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"browser-back","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,3]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"nurse","language":"en","width":320,"startedAt":"2026-11-29T01:58:49.564Z","completedAt":"2026-11-29T01:58:56.441Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:58:49.858Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:58:56.338Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M09-S01"},{"kind":"primary-area","screen":"M09-S01"},{"kind":"workspace-choice","screen":"M09-S01"},{"kind":"task-menu","screen":"M09-S02"},{"kind":"return","screen":"M09-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"native-task-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"pharmacist","language":"en","width":320,"startedAt":"2026-11-29T01:58:56.442Z","completedAt":"2026-11-29T01:59:00.758Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:58:56.835Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:00.681Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M13-S01"},{"kind":"primary-area","screen":"M13-S01"},{"kind":"task-menu","screen":"M13-S02"},{"kind":"return","screen":"M13-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":false,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"chooserUnneededForCurrentWorkspace":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,2]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"lab-technician","language":"en","width":320,"startedAt":"2026-11-29T01:59:00.758Z","completedAt":"2026-11-29T01:59:06.348Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:00.996Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:06.227Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M11-S01"},{"kind":"primary-area","screen":"M11-S01"},{"kind":"workspace-choice","screen":"M11-S01"},{"kind":"task-menu","screen":"M11-S03"},{"kind":"return","screen":"M11-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,2]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"doctor","language":"fr","width":320,"startedAt":"2026-11-29T01:59:06.349Z","completedAt":"2026-11-29T01:59:10.750Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:06.590Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:10.669Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M05-S01"},{"kind":"primary-area","screen":"M05-S01"},{"kind":"workspace-choice","screen":"M05-S01"},{"kind":"task-menu","screen":"M05-S02"},{"kind":"return","screen":"M05-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"browser-back","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,6]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"nurse","language":"fr","width":320,"startedAt":"2026-11-29T01:59:10.751Z","completedAt":"2026-11-29T01:59:17.636Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:11.119Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:17.553Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M09-S01"},{"kind":"primary-area","screen":"M09-S01"},{"kind":"workspace-choice","screen":"M09-S01"},{"kind":"task-menu","screen":"M09-S02"},{"kind":"return","screen":"M09-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"native-task-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"pharmacist","language":"fr","width":320,"startedAt":"2026-11-29T01:59:17.637Z","completedAt":"2026-11-29T01:59:21.868Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:17.857Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:21.749Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M13-S01"},{"kind":"primary-area","screen":"M13-S01"},{"kind":"task-menu","screen":"M13-S02"},{"kind":"return","screen":"M13-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":false,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"chooserUnneededForCurrentWorkspace":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,4]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"lab-technician","language":"fr","width":320,"startedAt":"2026-11-29T01:59:21.869Z","completedAt":"2026-11-29T01:59:26.613Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:22.178Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:26.518Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M11-S01"},{"kind":"primary-area","screen":"M11-S01"},{"kind":"workspace-choice","screen":"M11-S01"},{"kind":"task-menu","screen":"M11-S03"},{"kind":"return","screen":"M11-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"drawerOpened":true,"drawerFirstLinkFocus":true,"drawerForwardFocusWrap":true,"drawerReverseFocusWrap":true,"drawerEscapeRestoresFocus":true,"drawerClosedAfterArea":true,"noHiddenDrawerFocusAfterArea":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,3]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"doctor","language":"en","width":1440,"startedAt":"2026-11-29T01:59:26.613Z","completedAt":"2026-11-29T01:59:30.841Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:26.830Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:30.754Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M05-S01"},{"kind":"primary-area","screen":"M05-S01"},{"kind":"workspace-choice","screen":"M05-S01"},{"kind":"task-menu","screen":"M05-S02"},{"kind":"return","screen":"M05-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"browser-back","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,3]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"nurse","language":"en","width":1440,"startedAt":"2026-11-29T01:59:30.842Z","completedAt":"2026-11-29T01:59:37.506Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:31.068Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:37.422Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M09-S01"},{"kind":"primary-area","screen":"M09-S01"},{"kind":"workspace-choice","screen":"M09-S01"},{"kind":"task-menu","screen":"M09-S02"},{"kind":"return","screen":"M09-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"native-task-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"pharmacist","language":"en","width":1440,"startedAt":"2026-11-29T01:59:37.507Z","completedAt":"2026-11-29T01:59:41.896Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:37.794Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:41.719Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M13-S01"},{"kind":"primary-area","screen":"M13-S01"},{"kind":"task-menu","screen":"M13-S02"},{"kind":"return","screen":"M13-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":false,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"chooserUnneededForCurrentWorkspace":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,2]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"lab-technician","language":"en","width":1440,"startedAt":"2026-11-29T01:59:41.897Z","completedAt":"2026-11-29T01:59:46.240Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:42.141Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:46.134Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M11-S01"},{"kind":"primary-area","screen":"M11-S01"},{"kind":"workspace-choice","screen":"M11-S01"},{"kind":"task-menu","screen":"M11-S03"},{"kind":"return","screen":"M11-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,2]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"doctor","language":"fr","width":1440,"startedAt":"2026-11-29T01:59:46.240Z","completedAt":"2026-11-29T01:59:50.700Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:46.487Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:50.605Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M05-S01"},{"kind":"primary-area","screen":"M05-S01"},{"kind":"workspace-choice","screen":"M05-S01"},{"kind":"task-menu","screen":"M05-S02"},{"kind":"return","screen":"M05-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"browser-back","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,6]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"nurse","language":"fr","width":1440,"startedAt":"2026-11-29T01:59:50.701Z","completedAt":"2026-11-29T01:59:56.885Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:50.950Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:56.781Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M09-S01"},{"kind":"primary-area","screen":"M09-S01"},{"kind":"workspace-choice","screen":"M09-S01"},{"kind":"task-menu","screen":"M09-S02"},{"kind":"return","screen":"M09-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"native-task-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"pharmacist","language":"fr","width":1440,"startedAt":"2026-11-29T01:59:56.886Z","completedAt":"2026-11-29T02:00:00.800Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T01:59:57.195Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T02:00:00.714Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M13-S01"},{"kind":"primary-area","screen":"M13-S01"},{"kind":"task-menu","screen":"M13-S02"},{"kind":"return","screen":"M13-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":false,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"chooserUnneededForCurrentWorkspace":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,4]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]},
+    {"role":"lab-technician","language":"fr","width":1440,"startedAt":"2026-11-29T02:00:00.801Z","completedAt":"2026-11-29T02:00:04.798Z","sourceHeadStart":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","sourceHeadEnd":"ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d","buildStart":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T02:00:01.032Z"},"buildEnd":{"id":"K7SidVpyvHHeC4dAxXPX4","observedAt":"2026-11-29T02:00:04.721Z"},"buildChangedDuringPass":false,"steps":[{"kind":"role-card-landing","screen":"M11-S01"},{"kind":"primary-area","screen":"M11-S01"},{"kind":"workspace-choice","screen":"M11-S01"},{"kind":"task-menu","screen":"M11-S03"},{"kind":"return","screen":"M11-S01"}],"callbackInitialDocumentLanguage":"en","chooserPresent":true,"returnMechanism":"in-page-return-link","checks":{"roleCardAvailable":true,"canonicalRoleLanding":true,"shellLanguageApplied":true,"ownWorkspaceChoicePresent":true,"workspaceLanding":true,"homeBreadcrumbCurrent":true,"singlePrimaryWorkAreaList":true,"oneCompleteTaskNavigator":true,"taskBreadcrumbCurrent":true,"singleTaskNavigatorAfterSwitch":true,"noPageOverflow":true,"returnedToRoleWorkspace":true,"returnBreadcrumbCurrent":true,"noClinicalMutationAttempt":true,"noJavaScriptErrors":true},"apiStatusCodes":[[200,4]],"blockedNonAuthMutations":0,"clientErrors":0,"findings":[]}
+  ],
+  "rawEvidence": {
+    "correctedObservationsSHA256": "e285a45abc37133cc8d8c8ffb0892c6456627564c6ee908efedad5f2953f8963",
+    "correctedTemporaryRunnerSHA256": "317c82b360cfb18ed1f1f4c0eb5df660d8f323d08db04077a9566b36dd4bad9a",
+    "initialTemporaryRunnerSHA256": "b372cdbc24c05581c94d445514ad8a1408b3af9a2803eb7475441bc2a42503bb",
+    "note": "Private temporary paths, account keys, authentication URLs, cookies and document content are not projected."
+  },
+  "limits": ["No clinical write control, signature/approval, actual form save or patient/encounter selection was exercised.","Role-card homes follow the existing source catalogue: doctor M05, nurse M09 medication rounds, pharmacy M13, laboratory M11. No role permissions were inferred or reassigned from display names.","The workspace chooser was exercised where offered, selecting the current intended module; where only the current module was offered no chooser was needed.","Doctor used native browser Back, nurse used its native task link, and pharmacy/laboratory used their visible in-page return links.","These are actual click and keyboard navigation observations on the recorded per-pass build; they do not certify every route, translation, assistive-technology behavior, authorization boundary or clinical workflow.","Historical e2e_nav_* fixtures and other teams’ test ownership were left untouched."],
+  "productionAuthorized": false,
+  "clinicalAcceptance": false,
+  "allFormsVerified": false,
+  "validation": {
+    "uniqueRoleLanguageWidthMatrix": true,
+    "allCorrectedChecksTrue": true,
+    "allPerPassBuildIDsRecordedAndStable": true,
+    "rawObservationHashesRecorded": true,
+    "initialTimeoutsRetainedAndExplained": true,
+    "noForbiddenMutationObserved": true,
+    "redaction": "Only coarse demo role names, canonical screen IDs, safe check flags/counts, source paths and cryptographic fingerprints are included."
+  },
+  "localeContinuityRepairVerification": {
+    "applicationSource": "bcae19688b984054ae526324469f53c27895e4e1",
+    "sourceHeadAtStart": "bcae19688b984054ae526324469f53c27895e4e1",
+    "sourceHeadAtEnd": "36f31f2fb23a7a299d452bbf278a75aebe08d9a1",
+    "buildID": "dOlExxcJdREQHxaWJTUKt",
+    "verifiedPublicationObservedAt": "2026-11-29T02:05:27.1975226Z",
+    "startedAt": "2026-11-29T02:10:10.699Z",
+    "completedAt": "2026-11-29T02:12:07.854Z",
+    "sourceSHA256": {
+      "apps/web/app/login/LoginLanguagePreference.ts": "6469ad2cd5c236b339d8df9e5451ed725913cc9488470990e482d740ebe55fd2",
+      "apps/web/app/login/page.tsx": "75877c96bb13103106f4b630eb304a2f82de825302d7fb6d93a8c49061420d11"
+    },
+    "sourceBytesUnchangedAtEnd": true,
+    "browserVersion": "158.0.8127.88",
+    "transport": "Native Windows Chrome HTTPS trust; no certificate bypass or bearer/session injection.",
+    "summary": {
+      "roleWidthCases": 8,
+      "roles": 4,
+      "actualWidths": [
+        320,
+        1440
+      ],
+      "checks": 104,
+      "passedChecks": 104,
+      "findings": 0,
+      "normalAuthLogoutHTTP200": 16,
+      "clinicalMutationAttempts": 0,
+      "javascriptErrors": 0,
+      "allBuildReadbacksStable": true
+    },
+    "behavior": "Visible French login choice reaches French role landing without switching shell language. Normal sign-out followed by unsigned fresh login retains French. Explicit English choice reverses the preference in the same isolated browser, reaches English role landing, and remains English on the next signed-out fresh login.",
+    "historicalObservation": "The original 16 journeys and their French continuity gap remain unchanged above; this separate eight-case phase verifies that specific repair on the later build.",
+    "readOnlyBoundary": "Only normal OIDC sign-in and UI sign-out authentication actions were permitted. Same-origin non-authentication API mutations were blocked; no clinical controls were clicked or data entered. This is browser observation, not database audit or production acceptance.",
+    "initialRunnerCorrection": {
+      "cases": 8,
+      "observedFrenchLandings": 8,
+      "stage": "signed-out redirect expectation",
+      "explanation": "Initial runner waited for literal / after logout; the application immediately redirects / to /login. Its timeout occurred before saved-language checks. Corrected runner permits either normal destination and repeats all eight cases.",
+      "rawSHA256": "1dad98fc2dc6f60f21d17dac5db363701db1dc94c7f6a0955a74d05112ed7f36"
+    },
+    "passes": [
+      {
+        "role": "doctor",
+        "width": 320,
+        "startedAt": "2026-11-29T02:10:11.806Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:10:12.256Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M05-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M05-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:10:23.643Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:10:23.680Z"
+      },
+      {
+        "role": "nurse",
+        "width": 320,
+        "startedAt": "2026-11-29T02:10:23.682Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:10:23.957Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M09-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M09-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:10:43.977Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:10:44.063Z"
+      },
+      {
+        "role": "pharmacist",
+        "width": 320,
+        "startedAt": "2026-11-29T02:10:44.064Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:10:44.297Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M13-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M13-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:03.029Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:11:03.166Z"
+      },
+      {
+        "role": "lab-technician",
+        "width": 320,
+        "startedAt": "2026-11-29T02:11:03.167Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:04.139Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M11-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M11-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:19.591Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:11:19.632Z"
+      },
+      {
+        "role": "doctor",
+        "width": 1440,
+        "startedAt": "2026-11-29T02:11:19.633Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:19.962Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M05-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M05-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:30.405Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:11:30.444Z"
+      },
+      {
+        "role": "nurse",
+        "width": 1440,
+        "startedAt": "2026-11-29T02:11:30.445Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:30.658Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M09-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M09-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:39.563Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:11:39.606Z"
+      },
+      {
+        "role": "pharmacist",
+        "width": 1440,
+        "startedAt": "2026-11-29T02:11:39.608Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:40.067Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M13-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M13-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:52.014Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:11:52.047Z"
+      },
+      {
+        "role": "lab-technician",
+        "width": 1440,
+        "startedAt": "2026-11-29T02:11:52.048Z",
+        "buildStart": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:11:52.394Z"
+        },
+        "checks": {
+          "expectedPublishedBuild": true,
+          "explicitFrenchLoginUI": true,
+          "frenchRoleHome": true,
+          "frenchLandingWithoutShellSwitch": true,
+          "frenchShellControlAlreadySelected": true,
+          "unsignedFreshLoginRetainsFrench": true,
+          "explicitEnglishLoginUI": true,
+          "englishRoleHome": true,
+          "englishReversesFrenchWithoutShellSwitch": true,
+          "unsignedFreshLoginRetainsEnglish": true,
+          "normalLogoutSucceeded": true,
+          "noClinicalMutationAttempt": true,
+          "noJavaScriptErrors": true
+        },
+        "findings": [],
+        "authLogoutHTTP": [
+          200,
+          200
+        ],
+        "blockedClinicalMutations": 0,
+        "clientErrors": 0,
+        "frenchLandingScreen": "M11-S01",
+        "frenchLandingDocumentLanguage": "fr",
+        "frenchLandingContentLanguage": "fr",
+        "englishLandingScreen": "M11-S01",
+        "englishLandingDocumentLanguage": "en",
+        "englishLandingContentLanguage": "en",
+        "buildEnd": {
+          "id": "dOlExxcJdREQHxaWJTUKt",
+          "observedAt": "2026-11-29T02:12:07.661Z"
+        },
+        "buildChanged": false,
+        "completedAt": "2026-11-29T02:12:07.769Z"
+      }
+    ],
+    "rawEvidence": {
+      "correctedRawSHA256": "b8a8d5ade6c03d224aa94a20a2a3f5ec787f166b86fb40317239f42ccd4bbeb2",
+      "correctedRunnerSHA256": "b6ebd66a3975f40193813d0255c258efa0ce68a4ffa40200ecbd8aa42d58d575"
+    },
+    "productionAcceptance": false,
+    "clinicalAcceptance": false
+  }
+}

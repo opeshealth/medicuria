@@ -694,7 +694,7 @@
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
-    "uiSource": "bcae19688b984054ae526324469f53c27895e4e1",
+    "uiSource": "4931f20babb81ef678895eef8f2d7702f41c12d8",
     "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
     "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
@@ -705,7 +705,11 @@
     "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
     "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
     "sourceSuite": "223 passed on test revision 63d6341f4be9b974e356dec7438f1ec49afd4256, plus 21 standalone Chrome commands on the frozen application source.",
-    "mostRecentPublishedBuild": "dOlExxcJdREQHxaWJTUKt",
-    "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster."
+    "mostRecentPublishedBuild": "F3zc4Rrqbl3uiFzlJJP0p",
+    "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster.",
+    "englishFrozenSweep": "261 English pages and 522 width measurements on bcae1968. See english-desktop-screen-audit.json.",
+    "menuJourneys": "Four primary roles, two languages and two widths. All 296 checks across 16 normal navigation journeys passed. Eight further language continuity cases passed 104 checks.",
+    "accessibility": "28 axe scans across 20 page variants, with zero confirmed violation instances. Three initial contrast questions were checked against the rendered text at 7.56:1.",
+    "currentClinicalBlocker": "The existing clinical image rejects patient-filtered encounter lookup. A fresh disposable workflow reached a saved and audited synthetic consent directive and one planned encounter. Doctor note save and reload remain open."
   }
 }

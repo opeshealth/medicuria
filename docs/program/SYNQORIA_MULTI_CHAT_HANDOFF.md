@@ -6,6 +6,8 @@
 
 PR #473 targets `main` from `work/codex-platform-ui-2026-11-28`, based on `215ba422aeb5a4d447d33738c3e06004d33f5bfd`. The desktop verification record identifies the running builds, tested commits, browser and database results, and remaining identity and service dependencies. The integration lead owns review and merge. Independent release approval remains pending. [Pull request](https://github.com/exerateanalytical/synqoria/pull/473) · [Desktop verification](handoffs/evidence/ui-2026-11-29/desktop-verification.json)
 
+English and French full-route checks, four role-specific menu journeys at both widths, and measured accessibility findings are recorded in the remediation plan. The clinical image lacks the patient filter used by the current encounter picker. The published clinician also lacks the source handler's worklist permission. The original domain owner and P03 integration lead own that contract. [Audit and remediation plan](handoffs/PLATFORM_AUDIT_REMEDIATION_PLAN_2026-11-28.md) · [Clinical integration handoff](handoffs/evidence/ui-2026-11-29/m05-isolated-note-followup.json)
+
 ## Last reconciled checkpoint (checked 2026-10-31)
 
 - **Repository:** `https://github.com/exerateanalytical/synqoria`, branch `main`. This is the shared Git-tracked source authority after successfully verified GitHub publication.

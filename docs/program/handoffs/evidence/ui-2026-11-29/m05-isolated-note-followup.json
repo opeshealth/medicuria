@@ -1,0 +1,269 @@
+{
+  "result": "BLOCKED_AT_PATIENT_FILTERED_ENCOUNTER_PICKER_BEFORE_NOTE",
+  "scope": "NEW separately named disposable SYNTHETIC-E2E engineering installation only",
+  "project": "synqoria-note-followup-bffc8e37a0",
+  "previousFailedCaseAccessedOrReplayed": false,
+  "desktopDatabaseOrAuthChanged": false,
+  "strictHttps": true,
+  "browserCertificateBypass": false,
+  "publicCaTrust": "Fresh fixture CA only in new disposable profiles; no existing browser/session/trust copied. Fresh actor profiles copied only that public trust database.",
+  "fixtureAuthority": "Exact pre-existing seed.sh SYNTHETIC-E2E subject/proof fixture and original scope/issuer/purpose; stand-in, never legal/clinical consent. No new evidence/grant/reference invented.",
+  "initialFixtureReferences": "Only original published subject/proof references read from fresh seed setup as specifically authorised. All directive ID/version targets came from normal scoped API/receipt replay; encounter target came from successful visible UI/provision receipt. No command result reconstructed from DB.",
+  "m32Receipts": {
+    "create_directive": {
+      "httpStatus": 201,
+      "status": "DRAFT",
+      "version": 1
+    },
+    "verify_directive": {
+      "httpStatus": 200,
+      "status": "VERIFIED",
+      "version": 2
+    },
+    "activate_directive": {
+      "httpStatus": 200,
+      "status": "ACTIVE",
+      "version": 3
+    }
+  },
+  "receiptRecovery": {
+    "createFirstResponse": 201,
+    "oneAuthorisedExactKeyExactBytePayloadReceiptReplay": 201,
+    "newCreateIdentityUsed": false,
+    "receiptsRetainedPrivatelyAcrossSessions": true,
+    "allCommandKeysAndExactPayloadsCapturedBeforeDispatch": true,
+    "privateJournalEntries": 4
+  },
+  "commandIntegrityDigests": [
+    {
+      "actor": "directivemaker",
+      "keySha256": "c9d1ac26aeda8bc4982f229e5c536503250ad992c13a1929010af236685903c8",
+      "payloadSha256": "efcf41a9a684236cd772119a483ff2761c0147c2cfbbd9057e8252512482f3e8",
+      "capturedBeforeDispatch": true
+    },
+    {
+      "actor": "directivechecker",
+      "keySha256": "86fea031c063b34754d77f873ffd21f993ef07a906c81fd054b8435ff7445f07",
+      "payloadSha256": "942328fa9f3eb7dea2dddb4b418cbbc68f5f7ad3503f5765db9f53c972b49cbf",
+      "capturedBeforeDispatch": true
+    },
+    {
+      "actor": "directiveactivator",
+      "keySha256": "71a8c873469af3ad6749074706da7b8925a5f35a15262e898e5cc5aea42bac20",
+      "payloadSha256": "e536fae58ba67ae8034d261c65ac17b5fef0de1670b877182dd111010c638223",
+      "capturedBeforeDispatch": true
+    },
+    {
+      "actor": "wardclerk",
+      "keySha256": "dceeebfb86ef58a624d1e3aef803b7024b6d64cc090f7cd9582aee62f3a0f603",
+      "payloadSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "capturedBeforeDispatch": true
+    }
+  ],
+  "m04": {
+    "normalPublishedProvisionActor": "wardclerk",
+    "provisionHttpStatus": 200,
+    "uiReceiptObserved": true,
+    "initialHarnessPersonaCorrection": "Wardmanager is a different existing actor and legitimately lacked worklist rights; corrected to documented wardclerk before any provision request. No actor/grant was modified.",
+    "wardclerkReadChecks": [
+      {
+        "route": "encounter-worklist",
+        "status": 200,
+        "itemCount": 1
+      },
+      {
+        "route": "encounter-worklist-patient/[id]",
+        "status": 400,
+        "code": "invalid_request"
+      }
+    ],
+    "clinicianReadChecks": {
+      "ui": {
+        "patientControl": {
+          "tag": "SELECT",
+          "type": "select-one"
+        },
+        "patientOptionCount": 2,
+        "fixturePatientPresent": true,
+        "clinicalStatus": "idle",
+        "encounterOptionCount": 1
+      },
+      "readEvents": [
+        {
+          "path": "/api/operations/auth/start",
+          "status": 302
+        },
+        {
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "path": "/api/beds/proxy/encounter-worklist-patient/[id]",
+          "status": 400,
+          "code": "invalid_request"
+        }
+      ]
+    },
+    "checkinActivationOrNoteCommandInvoked": false
+  },
+  "databaseVerification": {
+    "privacy": {
+      "directiveCount": 1,
+      "activeDirectiveCount": 1,
+      "createCommandRows": 1,
+      "originalCreateReceiptStatus": 201,
+      "createReceiptMatchesScopedApi": true,
+      "fixtureCommandRows": 3,
+      "createAuditEvents": 1,
+      "verifyAuditEvents": 1,
+      "activateAuditEvents": 1,
+      "distinctActors": 3
+    },
+    "clinical": {
+      "caseCount": 1,
+      "revision": 0,
+      "noteCreateEvents": 0,
+      "noteSignEvents": 0,
+      "clinicalEvents": 0,
+      "indexStage": "PLANNED"
+    },
+    "restrictedRole": [
+      {
+        "sameScopeCount": 1,
+        "superuser": false,
+        "bypassRls": false,
+        "ownsTable": false,
+        "rls": true,
+        "forceRls": true
+      },
+      {
+        "wrongTenantCount": 0
+      }
+    ]
+  },
+  "webArtifactBoundary": {
+    "cachedBaseBuildInitiallyObserved": "FYqYwmC4Eun69CpxqeMNV",
+    "cachedImageWasNotPresentedAsCurrentHeadProof": true,
+    "verifiedReadOnlyPublisherSnapshot": {
+      "source": "Frozen publisher public .next snapshot only",
+      "buildId": "K7SidVpyvHHeC4dAxXPX4",
+      "fileCount": 6666,
+      "bytes": 77719537,
+      "fileManifestSha256": "fe0c75a423ee0a2a06d6fee8585fb3c42fe2577cc5c76a8f2fdc2ddc26993381",
+      "allCopiedFileHashesMatchSource": true,
+      "requiredServerFilesSchemaVersion": 1,
+      "buildTimeEnvKeys": [],
+      "excluded": [
+        "cache",
+        "runtime secrets/config",
+        "sessions/cookies"
+      ],
+      "sourceCommitObserved": "bcae19688b984054ae526324469f53c27895e4e1",
+      "sourceNoteSha256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+      "dependencyVersions": {
+        "next": "16.4.5",
+        "react": "19.3.1",
+        "reactDom": "19.3.1"
+      }
+    },
+    "installedFixtureBuildAfterSnapshot": "K7SidVpyvHHeC4dAxXPX4"
+  },
+  "clinicalArtifactBoundary": {
+    "classSha256": "d382e5b0a64cf640364b7c41112a31568f8b82cf372c9ee25c9e488aee8b2b97",
+    "jarSha256": "cfd6aec1116827840090b167fb60cdd7922e5a4c91a0cb51c469ae8bb5d6da53",
+    "runtimeQueryPattern": "^(?:(?:stage=(PLANNED|ACTIVE|DISCHARGE_PLANNED|DISCHARGED)|after=[0-9a-f-]{36}|limit=[0-9]{1,3})(?:&|$))+$",
+    "runtimePatternSupportsPatientFilter": false,
+    "sourcePatternSupportsPatientFilter": true,
+    "runtimeRequiresWorklistCapability": true
+  },
+  "runtime": {
+    "sourceHeadObserved": "9738e5f278b6492eef30c7f8a59f2b573f196591",
+    "postgres": "18.6",
+    "java": "openjdk version \"25.0.5\" 2026-10-20 LTS",
+    "node": "v26.13.0",
+    "chrome": "158.0.8127.88",
+    "images": {
+      "postgres": {
+        "imageId": "sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+        "configuredImage": "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy"
+      },
+      "clinical-core": {
+        "imageId": "sha256:98b50cb249b81659eb3cf5db09c965dbc650eff20e0ba34d94305626359e5877",
+        "configuredImage": "synqoria-synthetic/clinical-core",
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy"
+      },
+      "privacy-core": {
+        "imageId": "sha256:7f86ceb173e99e632567570b72e1f82b898140e9ff230afce6aef87292e566ae",
+        "configuredImage": "synqoria-synthetic/privacy-core",
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy"
+      },
+      "oidc-issuer": {
+        "imageId": "sha256:56219d96594ef1445c0bd0b95bc0da5c508b3097d0cd9f84459514108bbfb636",
+        "configuredImage": "synqoria-local/oidc-issuer:demo-chooser-20261128",
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy"
+      },
+      "web": {
+        "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+        "configuredImage": "synqoria-local/web:current",
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy"
+      },
+      "tls-edge": {
+        "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+        "configuredImage": "synqoria-synthetic/web",
+        "running": true,
+        "oomKilled": false,
+        "health": "healthy"
+      }
+    }
+  },
+  "redactedPrivacyTransportStatusTimings": [],
+  "integrationHandoff": {
+    "owners": "Integration lead for as-built artifact publication and shared UI/P03 contracts; original Claude M04/M05 domain owner for encounter read permissions and normal clinician journey. M32 owner receives the successful exact-key receipt/dedup evidence.",
+    "asBuiltFailure": "Authorised wardclerk full worklist GET200/one item, patient-filtered GET400 invalid_request. Compiled handler regex lacks patient= although repository source includes it. Publish a reviewed source-matching clinical artifact before claiming the current UI contract integrated.",
+    "sourcePermissionGap": "Current EncounterWorklistHttpHandler requires encounter.worklist even with patient filter. Published clinician has encounter.read/write and note permissions but no encounter.worklist. Owner must resolve/document normal scoped lookup contract; this probe adds no grant and bypasses no selector.",
+    "sourceReferences": [
+      "apps/web/lib/beds/proxy-policy.ts:25",
+      "apps/web/components/shared-pickers/pickers.tsx:85",
+      "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterWorklistHttpHandler.java:68",
+      "deploy/synthetic/init/secrets.sh:310"
+    ]
+  },
+  "noteOutcome": {
+    "created": false,
+    "signed": false,
+    "saveReloadVerified": false,
+    "clinicalAcceptance": false
+  },
+  "limitations": [
+    "This is controlled synthetic engineering, not live P03, key custody, legal consent, clinical or production acceptance.",
+    "Prior 503 was not reproduced on this new maker create; it returned201 in roughly2.2s. No root cause for the prior deleted attempt is invented.",
+    "A transient checker login failed in one context; normal retry in a fresh profile succeeded. UI selector assumptions and stale base-image build were diagnosed and corrected without app edits."
+  ],
+  "cleanup": {
+    "verifiedFreshContainersNetworksVolumesRemoved": true,
+    "desktopAndOriginalFailedCaseUntouched": true,
+    "privateCommandKeysPayloadsReceiptsBrowserProfilesCaAndRuntimeFilesRemoved": true,
+    "copiedPublicNextSnapshotRemovedOriginalPublisherSnapshotUntouched": true
+  },
+  "fixtureSourceSha256": {
+    "deploy/synthetic/init/secrets.sh": "8da558b4441f20ee3c9eead2e44f724fd6d6ead9f4f489124b50d3fda795bd24",
+    "deploy/synthetic/init/seed.sh": "7ad05ca2e568705e3dfa627b6b4a32701c46df9acb02c930cb21a0fa113bd786",
+    "services/privacy-core/src/main/java/org/synqoria/privacy/PrivacyStore.java": "259b194fe9d65dde0da6696ec288191da421d041d49e0a56aa8e49b2fe11cc1d",
+    "services/clinical-core/src/main/java/org/synqoria/longitudinal/EncounterWorklistHttpHandler.java": "aa03f73570091af3cb1172827f91e00b4817535809a00319a5931f074a6aaf65"
+  }
+}
