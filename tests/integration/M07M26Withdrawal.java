@@ -3,12 +3,21 @@ package org.synqoria.nutrition;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.sql.Connection;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.synqoria.allergy.AllergyJdbc;
+import org.synqoria.allergy.AllergyModel;
+import org.synqoria.security.TrustedAccessContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.synqoria.nutrition.domain.Domain.Actor;
 import org.synqoria.safety.ModuleGate;
 import org.synqoria.safety.SafetyPgFixture;
@@ -47,7 +56,28 @@ public final class M07M26Withdrawal {
         return (String) nutrition.body(nutrition.ok(reply)).get("status");
     }
 
+    /** The admin fixture observes only the persisted recipient projection; all service operations use restricted roles. */
+    @SuppressWarnings("unchecked")
+    private static Map<String,Object> committedProjection(TrustedAccessContext actor, UUID patient, long version,
+                                                          Map<String,Object> expected) throws Exception {
+        String json=SafetyPgFixture.str("""
+            SELECT n.projection::text FROM public.m07_nutrition_feed_events n
+            JOIN public.clinical_outbox o ON (o.tenant_id,o.facility_id,o.event_id)=(n.tenant_id,n.facility_id,n.outbox_event_id)
+            WHERE n.tenant_id=? AND n.facility_id=? AND n.patient_id=? AND n.list_version=?
+              AND o.aggregate_id=n.patient_id AND o.aggregate_revision=n.list_version
+              AND o.event_type='allergy.list_changed' AND o.schema_version=1
+            """,actor.tenantId(),actor.facilityId(),patient,version);
+        assertNotNull(json,"Expected an immutable recipient projection matching the shared metadata");
+        assertEquals(WIRE.readTree(WIRE.writeValueAsString(expected)),WIRE.readTree(json));
+        return WIRE.readValue(json,Map.class);
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length != 2) throw new IllegalArgumentException("Use the private runner.");
+        if ("resume".equals(args[0])) {
+            resume(Path.of(args[1]));
+            return;
+        }
         var source = new SafetyPgFixture();
         source.base();
         source.activateM07Config(true);
@@ -72,7 +102,7 @@ public final class M07M26Withdrawal {
         nutrition.patient(patient, "SYNTHETIC-WITHDRAWAL", "W1", "B01");
         var prior = authority.assess(assessor, UUID.randomUUID(), patient, "NO_KNOWN_ALLERGIES",
                 null, "PATIENT", null, Instant.now());
-        var earlier = authority.feed(assessor, patient, Instant.now());
+        var earlier = committedProjection(assessor, patient, prior.listVersion(), authority.feed(assessor, patient, Instant.now()));
         assertEquals("applied", apply(nutrition, patient, earlier));
         assertEquals("already_applied", apply(nutrition, patient, earlier));
         nutrition.approvedOrder(patient);
@@ -85,7 +115,7 @@ public final class M07M26Withdrawal {
                 "SYNTHETIC_REASSESSMENT", "CLINICIAN", null, Instant.now());
         assertEquals(prior.listVersion() + 1, next.listVersion());
         assertEquals("UNKNOWN", authority.summary(assessor, patient, Instant.now()).get("assessmentState"));
-        var withdrawal = authority.feed(assessor, patient, Instant.now());
+        var withdrawal = committedProjection(assessor, patient, next.listVersion(), authority.feed(assessor, patient, Instant.now()));
         if ("NOT_FEEDABLE".equals(withdrawal.get("feedStatus"))) {
             assertEquals("UNKNOWN", withdrawal.get("reason"));
             assertFalse(withdrawal.containsKey("feed"));
@@ -109,6 +139,68 @@ public final class M07M26Withdrawal {
                 """, patient).getFirst());
         assertEquals(Boolean.FALSE, observed.get("noKnownAllergies"));
         assertEquals(next.listVersion(), ((Number) observed.get("sourceVersion")).longValue());
-        System.out.println("PASS: versioned withdrawal retained after replay and the affected meal was held.");
+        Files.writeString(Path.of(args[1]), WIRE.writeValueAsString(Map.of(
+                "tenant", source.tenant, "facility", source.fac, "cell", source.cell,
+                "patient", patient, "meal", meal, "earlier", earlier.get("feed"), "withdrawal", withdrawal.get("feed"))));
+        System.out.println("PASS: explicit withdrawal applied once, version retained, affected meal held.");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void resume(Path checkpoint) throws Exception {
+        var saved = WIRE.readValue(Files.readString(checkpoint), Map.class);
+        UUID tenant = UUID.fromString((String)saved.get("tenant"));
+        UUID facility = UUID.fromString((String)saved.get("facility"));
+        UUID cell = UUID.fromString((String)saved.get("cell"));
+        UUID patient = UUID.fromString((String)saved.get("patient"));
+        UUID meal = UUID.fromString((String)saved.get("meal"));
+        var earlier = WIRE.convertValue(saved.get("earlier"), OrderService.Allergies.class);
+        var withdrawal = WIRE.convertValue(saved.get("withdrawal"), OrderService.Allergies.class);
+        var runtime = new DriverManagerDataSource(System.getenv("SYNQORIA_NUTRITION_TEST_JDBC_URL"),
+                "synqoria_nutrition_runtime", System.getenv("SYNQORIA_NUTRITION_TEST_DB_PASSWORD"));
+        var clock = java.time.Clock.systemUTC();
+        var db = new Db(new JdbcTemplate(runtime), WIRE, new DataSourceTransactionManager(runtime), clock,
+                "synqoria_nutrition_runtime", 24, 120, "UTC");
+        var orders = new OrderService(db);
+        var integration = new Actor(UUID.randomUUID(), cell, facility, Set.of("m26:clinical_feed"));
+        for (var event : List.of(earlier, withdrawal)) {
+            var replay = orders.feedAllergies(integration, UUID.randomUUID(), patient, event);
+            assertEquals("already_applied", ((Map<?,?>)replay.body()).get("status"));
+        }
+        var delayed = new OrderService.Allergies(UUID.randomUUID(), earlier.sourceVersion(),
+                earlier.allergenCodes(), earlier.verifiedAt());
+        assertEquals("stale_source_version", assertThrows(org.synqoria.nutrition.domain.Domain.Violation.class,
+                () -> orders.feedAllergies(integration, UUID.randomUUID(), patient, delayed)).code());
+        for (var wrong : List.of(new Actor(integration.id(), cell, UUID.randomUUID(), integration.grants()),
+                new Actor(integration.id(), UUID.randomUUID(), facility, integration.grants()))) {
+            assertEquals("patient_unknown", assertThrows(org.synqoria.nutrition.domain.Domain.Violation.class,
+                    () -> orders.feedAllergies(wrong, UUID.randomUUID(), patient, withdrawal)).code());
+        }
+        var current = db.scoped(integration, () -> db.one("SELECT withdrawal_state,source_version FROM " +
+                "synqoria_nutrition.allergy_snapshots WHERE patient_ref=?", patient));
+        assertEquals("UNKNOWN", current.get("withdrawalState"));
+        assertEquals(withdrawal.sourceVersion(), ((Number)current.get("sourceVersion")).longValue());
+
+        var source = new SafetyPgFixture();
+        var assessor = new TrustedAccessContext(tenant, facility, UUID.randomUUID(), SafetyPgFixture.M07_CAPS, Set.of(patient));
+        var gate = new ModuleGate("M07", Map.of("SYNQORIA_M07_ENABLED", "true",
+                "SYNQORIA_M07_AUTHORIZATION_REF", SafetyPgFixture.AUTH)::get);
+        var authority = new AllergyJdbc(source.scoped(assessor), gate);
+        var syntheticEntry = new AllergyModel.Entry("allergy", null, "high", "confirmed", "active",
+                SafetyPgFixture.SUBSTANCES, "S1", null, "Synthetic S1", null,
+                List.of(new AllergyModel.Reaction(SafetyPgFixture.MANIFESTATIONS,"R1","Synthetic reaction","moderate")),
+                null, "PATIENT", null, null);
+        var newest = authority.record(assessor, UUID.randomUUID(), patient, syntheticEntry, Instant.now());
+        var persisted = committedProjection(assessor,patient,newest.listVersion(),authority.feed(assessor, patient, Instant.now()));
+        var recovered = WIRE.convertValue(persisted.get("feed"), OrderService.Allergies.class);
+        assertEquals(withdrawal.sourceVersion()+1, recovered.sourceVersion());
+        assertEquals(List.of("SYNTH_ONE"), recovered.allergenCodes());
+        assertEquals(200, orders.feedAllergies(integration, UUID.randomUUID(), patient, recovered).status());
+        assertEquals("HELD", db.scoped(integration, () -> db.one("SELECT status FROM synqoria_nutrition.meal_services WHERE id=?",meal).get("status")));
+        var after = db.scoped(integration, () -> db.one("SELECT withdrawal_state,source_version,allergen_codes FROM " +
+                "synqoria_nutrition.allergy_snapshots WHERE patient_ref=?",patient));
+        assertNull(after.get("withdrawalState"));
+        assertEquals(recovered.sourceVersion(), ((Number)after.get("sourceVersion")).longValue());
+        assertEquals(recovered.allergenCodes(), after.get("allergenCodes"));
+        System.out.println("PASS: independent JVM refused stale and wrong-scope events, received a newer governed assessment and kept the meal held.");
     }
 }

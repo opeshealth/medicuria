@@ -7,19 +7,13 @@ import java.util.regex.Pattern;
 
 /**
  * Projection of the M07 allergy list onto the M26 nutrition-core consumer contract (contracts/openapi/synqoria-m26-nutrition-v1.yaml, schema AllergyFeed:
- * exactly {sourceEventId, sourceVersion, allergenCodes[&lt;=64 of ^[A-Z0-9_]{2,40}$], verifiedAt}; PUT /feed/patients/{patientRef}/allergies).
+ * {sourceEventId, sourceVersion, allergenCodes[&lt;=64 of ^[A-Z0-9_]{2,40}$], verifiedAt, state?}; PUT /feed/patients/{patientRef}/allergies).
  *
  * Safety rules (hazard H03/H04; "no unknown-to-negative inference"):
- *  - An EMPTY allergenCodes list ("verified no known allergies") is produced ONLY from an explicit NO_KNOWN_ALLERGIES assessment. Never from absence, from
- *    UNKNOWN, or from a list whose entries were all excluded by policy (that case is REASSESSMENT_REQUIRED).
- *  - NOT_ASSESSED and UNKNOWN produce no feed at all (M26 keeps/derives UNKNOWN itself).
- *  - An included entry that is uncoded or has no governed code mapping makes the whole feed NOT_FEEDABLE (UNMAPPED_ENTRY); entries are never silently dropped.
- *  - Which statuses/types are included and which terminology code maps to which M26 allergen code are governed configuration (M07_FEED_POLICY, M07_FEED_CODE_MAP).
- *    Without both active configurations nothing is produced (FEED_UNCONFIGURED).
- *  - sourceVersion = the monotonic allergy list_version (never decreases; +1 per list change). sourceEventId is deterministic for (tenant, patient, version),
- *    so re-pulling the same version is an M26 idempotent "already_applied".
- * DELTA vs M26 (documented, not hidden): AllergyFeed has no "withdraw/unknown" message, so a transition to UNKNOWN cannot be pushed; M26 will only notice
- * through its own freshness check (ALLERGY_OUTDATED). Item-level status (intolerance vs allergy, refuted) is flattened by the governed policy.
+ *  - Verified projections retain the four legacy fields. Only an explicit NO_KNOWN_ALLERGIES assessment emits an empty list without a state.
+ *  - A committed UNKNOWN emits an explicit blocking state, even without terminology mappings. An unassessed patient has no authoritative version to send.
+ *  - Included uncoded/unmapped entries and missing governed configuration prevent a verified projection.
+ *  - sourceEventId is deterministic for (tenant, patient, listVersion). Consumers apply the increasing version atomically and acknowledge exact repeats.
  */
 public final class AllergyFeedProjection {
  private AllergyFeedProjection(){}
@@ -38,11 +32,11 @@ public final class AllergyFeedProjection {
  @SuppressWarnings("unchecked")
  public static Result project(UUID tenant,UUID patient,HeadView head,List<ItemView> items,Map<String,Object> policy,Map<String,Object> codeMap){
   if(head==null)return no("NOT_ASSESSED");
-  if(policy==null||codeMap==null)return no("FEED_UNCONFIGURED");
+  boolean unknown="UNKNOWN".equals(head.state());
+  if(!unknown&&(policy==null||codeMap==null))return no("FEED_UNCONFIGURED");
   List<String> codes=new ArrayList<>();
   switch(head.state()){
-   case "UNKNOWN"->{return no("UNKNOWN");}
-   case "NO_KNOWN_ALLERGIES"->{}
+   case "UNKNOWN","NO_KNOWN_ALLERGIES"->{}
    case "HAS_ALLERGIES"->{
     Set<String> types=new HashSet<>((List<String>)policy.get("includeTypes")),clinical=new HashSet<>((List<String>)policy.get("includeClinicalStatuses")),verification=new HashSet<>((List<String>)policy.get("includeVerificationStatuses"));
     Map<String,String> map=new HashMap<>();
@@ -65,6 +59,7 @@ public final class AllergyFeedProjection {
   feed.put("sourceVersion",head.listVersion());
   feed.put("allergenCodes",distinct);
   feed.put("verifiedAt",head.verifiedAt().toString());
+  if(unknown)feed.put("state","UNKNOWN");
   return new Result("READY",null,feed);
  }
 }

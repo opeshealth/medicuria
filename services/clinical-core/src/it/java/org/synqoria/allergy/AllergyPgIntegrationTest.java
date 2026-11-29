@@ -35,6 +35,48 @@ final class AllergyPgIntegrationTest {
  private Map<String,Object> summary(TrustedAccessContext a,UUID p){return svc(a).summary(a,p,fx.now);}
  private static long rev(UUID p)throws SQLException{return count("SELECT safety_revision FROM patient_safety_state WHERE patient_id=?",p);}
 
+ @Test void recipientProjectionIsAtomicAppendOnlyAndAbsentFromSharedOutbox() throws Exception {
+  ready();setup();var a=clinician();UUID p=fx.patient();
+  svc(a).record(a,UUID.randomUUID(),p,e("S1"),fx.now);
+  Map<String,Object> first=svc(a).feed(a,p,fx.now);
+  String joined="""
+    SELECT count(*) FROM m07_nutrition_feed_events n JOIN clinical_outbox o
+      ON (o.tenant_id,o.facility_id,o.event_id)=(n.tenant_id,n.facility_id,n.outbox_event_id)
+    WHERE n.tenant_id=? AND n.facility_id=? AND n.patient_id=? AND n.list_version=?
+      AND n.projection=?::jsonb AND o.aggregate_id=n.patient_id AND o.aggregate_revision=n.list_version
+      AND o.event_type='allergy.list_changed' AND o.schema_version=1
+      AND o.payload - ARRAY['patientId','listVersion','assessmentState','safetyRevision']='{}'::jsonb
+    """;
+  assertEquals(1,count(joined,a.tenantId(),a.facilityId(),p,1,SafetyJson.render(first)));
+  assertEquals(List.of("SYNTH_ONE"),m(first.get("feed")).get("allergenCodes"));
+  try(Connection c=fx.scoped(a).open()){
+   assertEquals("42501",assertThrows(SQLException.class,()->c.createStatement().executeQuery(
+     "SELECT projection FROM m07_nutrition_feed_events")).getSQLState());
+  }
+  try(Connection c=admin()){
+   assertEquals("55000",assertThrows(SQLException.class,()->exec(c,
+     "UPDATE m07_nutrition_feed_events SET list_version=list_version WHERE patient_id=?",p)).getSQLState());
+  }
+  try(Connection c=fx.scoped(a).open()){
+   assertEquals("42501",assertThrows(SQLException.class,()->exec(c,
+     "INSERT INTO m07_nutrition_feed_events(tenant_id,facility_id,outbox_event_id,patient_id,list_version,projection) "+
+     "VALUES (?,?,?,?,?,?::jsonb)",fx.tenant,fx.fac2,UUID.randomUUID(),p,1,SafetyJson.render(first))).getSQLState());
+  }
+  // A failed projection write rolls back its upstream clinical change and shared outbox event as well.
+  UUID unassessed=fx.patient();
+  UUID syntheticEvent=UUID.randomUUID();
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO clinical_outbox(tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) "+
+     "VALUES(?,?,?,'test_fixture',?,1,'test_fixture',1,?,'{}')",fx.tenant,fx.fac,syntheticEvent,unassessed,UUID.randomUUID());
+   exec(c,"INSERT INTO m07_nutrition_feed_events(tenant_id,facility_id,outbox_event_id,patient_id,list_version,projection) VALUES(?,?,?,?,1,?::jsonb)",
+     fx.tenant,fx.fac,syntheticEvent,unassessed,SafetyJson.render(Map.of("feedStatus","NOT_FEEDABLE","reason","NOT_ASSESSED")));
+  }
+  refused("conflict",()->svc(a).assess(a,UUID.randomUUID(),unassessed,"UNKNOWN","SYNTHETIC_REASSESSMENT","CLINICIAN",null,fx.now));
+  assertEquals(0,count("SELECT count(*) FROM allergy_list_state WHERE patient_id=?",unassessed));
+  assertEquals(0,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='allergy.list_changed'",unassessed));
+  assertEquals(1,rev(unassessed));
+ }
+
  @Test void darkByDefaultAndEnablingNeedsBothFlagAndAuthorizationReference()throws Exception{
   ready();setup();var a=clinician();UUID p=fx.patient();
   List<Map<String,String>> insufficient=List.of(Map.of(),Map.of("SYNQORIA_M07_ENABLED","true"),Map.of("SYNQORIA_M07_AUTHORIZATION_REF",AUTH),
@@ -86,7 +128,7 @@ final class AllergyPgIntegrationTest {
   refused("invalid_assessment",()->s.assess(a,UUID.randomUUID(),p,"NO_KNOWN_ALLERGIES",null,"SYSTEM_DERIVED",null,fx.now));
   var unk=s.assess(a,UUID.randomUUID(),p,"UNKNOWN","PATIENT_UNABLE_TO_COMMUNICATE","CLINICIAN",null,fx.now);
   assertEquals("UNKNOWN",summary(a,p).get("assessmentState"));assertEquals(1L,unk.listVersion());
-  assertEquals("NOT_FEEDABLE",s.feed(a,p,fx.now).get("feedStatus"));assertEquals("UNKNOWN",s.feed(a,p,fx.now).get("reason"));
+  assertEquals("UNKNOWN",m(s.feed(a,p,fx.now).get("feed")).get("state"));
   // explicit, attributed no-known-allergies act
   var nka=s.assess(a,UUID.randomUUID(),p,"NO_KNOWN_ALLERGIES",null,"PATIENT","INTERVIEW-0001",fx.now);
   var s1=summary(a,p);assertEquals("NO_KNOWN_ALLERGIES",s1.get("assessmentState"));assertEquals(2L,s1.get("listVersion"));
@@ -192,7 +234,7 @@ final class AllergyPgIntegrationTest {
   var c3=s.correct(a,UUID.randomUUID(),second,1,withStatus(e("S2"),"confirmed","resolved","SYNTHETIC_RESOLVED"),fx.now);
   assertEquals("UNKNOWN",c3.assessmentState());var sum=summary(a,p);assertEquals("UNKNOWN",sum.get("assessmentState"));
   assertEquals("DERIVED_LAST_ENTRY_CLOSED",m(sum.get("assessment")).get("basis"));assertEquals("LAST_ENTRY_CLOSED",m(sum.get("assessment")).get("reasonCode"));
-  assertEquals("NOT_FEEDABLE",s.feed(a,p,fx.now).get("feedStatus"));
+  assertEquals("UNKNOWN",m(s.feed(a,p,fx.now).get("feed")).get("state"));
   // a resolved entry can recur; the list returns to HAS_ALLERGIES
   assertEquals("HAS_ALLERGIES",s.correct(a,UUID.randomUUID(),second,2,withStatus(e("S2"),"confirmed","active","SYNTHETIC_RECURRENCE"),fx.now).assessmentState());
  }
@@ -313,7 +355,7 @@ final class AllergyPgIntegrationTest {
   s.correct(a,UUID.randomUUID(),id1,1,withStatus(e("S1"),"refuted","active","SYNTHETIC_REFUTED"),fx.now);
   assertEquals(List.of("SYNTH_TWO"),m(s.feed(a,p,fx.now).get("feed")).get("allergenCodes"));
   s.correct(a,UUID.randomUUID(),id2,1,withStatus(e("S2"),"confirmed","inactive","SYNTHETIC_INACTIVE"),fx.now);
-  var none=s.feed(a,p,fx.now);assertEquals("NOT_FEEDABLE",none.get("feedStatus"));assertEquals("UNKNOWN",none.get("reason"));
+  var withdrawal=s.feed(a,p,fx.now);assertEquals("READY",withdrawal.get("feedStatus"));assertEquals("UNKNOWN",m(withdrawal.get("feed")).get("state"));
   // an included entry without a governed mapping blocks the feed rather than being dropped
   UUID q=fx.patient();s.record(a,UUID.randomUUID(),q,e("S9"),fx.now);
   var unmapped=s.feed(a,q,fx.now);assertEquals("NOT_FEEDABLE",unmapped.get("feedStatus"));assertEquals("UNMAPPED_ENTRY",unmapped.get("reason"));
@@ -324,7 +366,7 @@ final class AllergyPgIntegrationTest {
   assertEquals("FEED_UNCONFIGURED",AllergyFeedProjection.project(fx.tenant,p,head,List.of(),null,map).reason());
   assertEquals("NOT_ASSESSED",AllergyFeedProjection.project(fx.tenant,p,null,List.of(),pol,map).reason());
   assertTrue(AllergyFeedProjection.project(fx.tenant,p,new AllergyFeedProjection.HeadView("NO_KNOWN_ALLERGIES",2,fx.now),List.of(),pol,map).ready());
-  assertEquals("UNKNOWN",AllergyFeedProjection.project(fx.tenant,p,new AllergyFeedProjection.HeadView("UNKNOWN",2,fx.now),List.of(),pol,map).reason());
+  assertEquals("UNKNOWN",AllergyFeedProjection.project(fx.tenant,p,new AllergyFeedProjection.HeadView("UNKNOWN",2,fx.now),List.of(),null,null).feed().get("state"));
  }
 
  @Test void outboxEventsAreTransactionalOrderedAndMinimal()throws Exception{

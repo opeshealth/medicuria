@@ -2,6 +2,9 @@ name: Platform patient_safety_state + M07 allergies (GATED BUILD, dark) - Java25
 on:
   pull_request:
     paths:
+      - 'services/nutrition-core/**'
+      - 'tests/integration/M07M26Withdrawal.java'
+      - 'tools/verify_m07_m26_withdrawal.py'
       - 'services/clinical-core/src/main/java/org/synqoria/safety/**'
       - 'services/clinical-core/src/main/java/org/synqoria/allergy/**'
       - 'services/clinical-core/src/it/java/org/synqoria/safety/**'
@@ -23,6 +26,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'services/nutrition-core/**'
+      - 'tests/integration/M07M26Withdrawal.java'
+      - 'tools/verify_m07_m26_withdrawal.py'
       - 'services/clinical-core/src/main/java/org/synqoria/safety/**'
       - 'services/clinical-core/src/main/java/org/synqoria/allergy/**'
       - 'services/clinical-core/src/it/java/org/synqoria/safety/**'
@@ -58,7 +64,7 @@ jobs:
           node-version: '26'
       - run: node --test tests/m07_allergies_web.test.mjs
   java25-pg18:
-    name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, V001-V053 then every R0xx overlay
+    name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, clinical schema and M07 projection overlays
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,13 +80,13 @@ jobs:
           set -euo pipefail
           docker run -d --name synqoria-m07-pg -e POSTGRES_PASSWORD=cc-ci-admin -e POSTGRES_DB=cc_ci -p 127.0.0.1:5432:5432 postgres:18.6
           for i in $(seq 1 60); do
-            docker exec synqoria-m07-pg psql -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
+            docker exec -e PGPASSWORD=cc-ci-admin synqoria-m07-pg psql -h 127.0.0.1 -U postgres -d cc_ci -Atc 'SELECT 1' 2>/dev/null | grep -qx 1 && break
             sleep 1
           done
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m07-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V141*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R141*.sql; do
             docker exec -i synqoria-m07-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: Platform patient_safety_state + M07 against the real database (incl. R01 race, crash/rollback, IDOR, replay, forged scope, maker-checker via direct SQL)
@@ -98,6 +104,34 @@ jobs:
         run: mvn -B -ntp test -Dtest='PatientSafetyStatePgIntegrationTest,AllergyPgIntegrationTest,AllergyHttpPgIntegrationTest,AllergyContractTest'
       - name: Fail on silently skipped PostgreSQL integration classes (skip == FAIL)
         run: python3 tools/assert_surefire_ran.py services/clinical-core/target/surefire-reports --required tools/pg_required/m07-safety.txt --allow tools/pg_skip_allowlist.txt
+      - name: M07 to M26 withdrawal and restart on two private databases
+        env:
+          SYNQORIA_CC_PG_TEST: '1'
+          SYNQORIA_CC_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          SYNQORIA_CC_TEST_DB_USER: synqoria_clinical_runtime
+          SYNQORIA_CC_TEST_DB_PASSWORD: cc-ci-only
+          SYNQORIA_CC_TEST_ADMIN_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/cc_ci
+          SYNQORIA_CC_TEST_ADMIN_USER: postgres
+          SYNQORIA_CC_TEST_ADMIN_PASSWORD: cc-ci-admin
+          SYNQORIA_NUTRITION_PG_TEST: '1'
+          SYNQORIA_NUTRITION_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:5432/m26_withdrawal_ci
+          SYNQORIA_NUTRITION_TEST_ADMIN_USER: postgres
+          SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD: cc-ci-admin
+          SYNQORIA_NUTRITION_TEST_DB_PASSWORD: m26-ci-only
+        run: |
+          set -euo pipefail
+          docker exec synqoria-m07-pg createdb -U postgres m26_withdrawal_ci
+          cp="$RUNNER_TEMP"
+          for mod in clinical-core nutrition-core; do
+            mvn -B -ntp -f "services/$mod/pom.xml" test-compile dependency:build-classpath -Dmdep.outputFile=target/allergy-withdrawal.classpath
+            target="$GITHUB_WORKSPACE/services/$mod/target"
+            cp="$cp:$target/classes:$target/test-classes:$(cat "$target/allergy-withdrawal.classpath")"
+          done
+          javac --release 25 -cp "$cp" -d "$RUNNER_TEMP" tests/integration/M07M26Withdrawal.java
+          cd services/nutrition-core
+          for phase in prepare resume; do
+            java -cp "$cp" org.synqoria.nutrition.M07M26Withdrawal "$phase" "$RUNNER_TEMP/m07-m26-test-state.json"
+          done
       - name: Print exact test evidence
         if: always()
         run: grep -h 'Tests run' services/clinical-core/target/surefire-reports/*.txt || true

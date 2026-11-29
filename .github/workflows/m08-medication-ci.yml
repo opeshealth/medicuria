@@ -62,7 +62,7 @@ jobs:
           node-version: '26'
       - run: node --test tests/m08_medication_web.test.mjs
   java25-pg18:
-    name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, every V0xx migration then every R0xx overlay
+    name: Java25 + PostgreSQL18.6, restricted NOBYPASSRLS runtime role, medication and allergy schemas with scoped overlays
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -84,7 +84,7 @@ jobs:
           for role in synqoria_clinical_runtime synqoria_outbox_dispatcher synqoria_lookup_indexer; do
             docker exec synqoria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD 'cc-ci-only'"
           done
-          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/runtime-authority/R0*.sql; do
+          for migration in services/clinical-core/db/migration/V0*.sql services/clinical-core/db/migration/V141*.sql services/clinical-core/db/runtime-authority/R0*.sql services/clinical-core/db/runtime-authority/R141*.sql; do
             docker exec -i synqoria-m08-pg psql -U postgres -d cc_ci -v ON_ERROR_STOP=1 -q < "$migration"
           done
       - name: M08 against the real database (incl. R01 race, R02 release ordering, crash/rollback, IDOR, replay, forged scope, direct-SQL bypass) plus safety and M07 regressions

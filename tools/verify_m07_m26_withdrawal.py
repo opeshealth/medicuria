@@ -25,7 +25,7 @@ def check(command, *, env, content=None):
                    text=True, encoding="utf-8", env=env, check=True, timeout=120)
 
 
-def execute(tmp):
+def execute(tmp, module_suites=False):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PG", "SYNQORIA_"))}
     version = subprocess.check_output(["postgres", "--version"], text=True, env=env).split()
     if len(version) < 3 or version[2] != "18.6":
@@ -67,7 +67,8 @@ def execute(tmp):
         migrations = sorted((CLINICAL / "db/migration").glob("V0*.sql"))
         overlays = sorted((CLINICAL / "db/runtime-authority").glob("R0*.sql"))
         # psql must process the repository migrations with their normal file boundaries.
-        for path in [*migrations, *overlays]:
+        for path in [*migrations, *(CLINICAL / "db/migration").glob("V141*.sql"),
+                     *overlays, *(CLINICAL / "db/runtime-authority").glob("R141*.sql")]:
             try:
                 sql("m07_test", path.read_text(encoding="utf-8-sig"))
             except subprocess.CalledProcessError as error:
@@ -83,19 +84,31 @@ def execute(tmp):
                    "SYNQORIA_NUTRITION_TEST_ADMIN_USER": "fixture_admin",
                    "SYNQORIA_NUTRITION_TEST_ADMIN_PASSWORD": admin_pass,
                    "SYNQORIA_NUTRITION_TEST_DB_PASSWORD": nutrition_pass}
-        result = subprocess.run(["java", "@" + str(cp_args), "org.synqoria.nutrition.M07M26Withdrawal"],
-                                cwd=NUTRITION, env=runtime, text=True, encoding="utf-8", errors="replace",
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
-        evidence = [line for line in result.stdout.splitlines() if line.startswith(("PASS:", "GAP:"))]
-        if result.returncode in (0, 2) and len(evidence) == 1:
-            if evidence[0].startswith("PASS:" if result.returncode == 0 else "GAP:"):
-                print(evidence[0])
-                return result.returncode
-        for line in result.stdout.splitlines():
-            if line.startswith(("Exception in thread", "Caused by:", "\tat org.synqoria.")):
-                print(line.replace(admin_pass, "[redacted]").replace(clinical_pass, "[redacted]")
-                      .replace(nutrition_pass, "[redacted]"), file=sys.stderr)
-        raise RuntimeError("Cross-module assertions or fixture failed; no acceptance result")
+        for phase in ("prepare", "resume"):
+            result = subprocess.run(["java", "@" + str(cp_args), "org.synqoria.nutrition.M07M26Withdrawal", phase, str(tmp / "test-state.json")],
+                                    cwd=NUTRITION, env=runtime, text=True, encoding="utf-8", errors="replace",
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+            evidence = [line for line in result.stdout.splitlines() if line.startswith(("PASS:", "GAP:"))]
+            if result.returncode in (0, 2) and len(evidence) == 1:
+                if evidence[0].startswith("PASS:" if result.returncode == 0 else "GAP:"):
+                    print(evidence[0])
+                    if result.returncode == 2:
+                        return 2
+                    continue
+            for line in result.stdout.splitlines():
+                if line.startswith(("Exception in thread", "Caused by:", "\tat org.synqoria.")):
+                    print(line.replace(admin_pass, "[redacted]").replace(clinical_pass, "[redacted]")
+                          .replace(nutrition_pass, "[redacted]"), file=sys.stderr)
+            raise RuntimeError("Cross-module assertions or fixture failed; no acceptance result")
+        if module_suites:
+            maven = shutil.which("mvn")
+            for module, arguments in [
+                (CLINICAL, ["-Dtest=PatientSafetyStatePgIntegrationTest,AllergyPgIntegrationTest,AllergyHttpPgIntegrationTest,AllergyContractTest"]),
+                (NUTRITION, []),
+            ]:
+                subprocess.run([maven, "-B", "-ntp", "test", *arguments],
+                               cwd=module, env=runtime, check=True, timeout=900)
+        return 0
     finally:
         check(["pg_ctl", "-D", str(cluster), "-m", "fast", "-w", "stop"], env=env)
 
@@ -104,5 +117,9 @@ if __name__ == "__main__":
     for tool in ("java", "javac", "postgres", "initdb", "psql", "pg_ctl"):
         if not shutil.which(tool):
             sys.exit("Missing required executable: " + tool)
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--module-suites", action="store_true", help="also run the full M07 and M26 CI test selections")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="m07-m26-withdrawal-") as directory:
-        sys.exit(execute(Path(directory)))
+        sys.exit(execute(Path(directory), args.module_suites))
