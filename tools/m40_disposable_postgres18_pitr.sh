@@ -33,7 +33,9 @@ docker run -d --name "$primary" \
 ready() {
   local c="$1"
   for i in $(seq 1 120); do
-    if docker exec -u postgres "$c" pg_isready -U postgres -d m40_ci >/dev/null 2>&1; then
+    # The image listens on its Unix socket during initialization and then shuts that server down.
+    # TCP inside the container becomes available only on the final server.
+    if docker exec -u postgres "$c" pg_isready -h 127.0.0.1 -U postgres -d m40_ci >/dev/null 2>&1; then
       return 0
     fi
     if ! docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null | grep -qx true; then
