@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-09T12:11:58+00:00",
-  "mainShaInspected": "287d1bbcf913b32d4a0d1cd7c77ad96e2b8f3b98",
+  "generatedAtUtc": "2026-11-29T17:23:16+00:00",
+  "mainShaInspected": "8eedf350a0c252837de46024ebc473a31e8cb3d7",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 5
+    "openPrs": 19
   },
   "activeWork": {
     "claude": {
@@ -227,42 +227,154 @@
   },
   "openPullRequests": [
     {
-      "number": 309,
-      "title": "M19: printables P10/P11/DOC-M19-07, outbox relay worker, M20 HTTP ledger adapter (stacks on #290)",
-      "head": "0d140e761bdcc8e8f377ff9c671fc43c62062bf1",
-      "branch": "work/claude3-m19-print-relay-2026-11-08",
-      "base": "work/claude3-m19-build-2026-11-08",
+      "number": 477,
+      "title": "Document the desktop demo, deployment manager and hospital release status",
+      "head": "e58555bf2a1a7752466db1da7b055f9693320e67",
+      "branch": "codex/docs-deployment-readiness-2026-11-29",
+      "base": "main",
       "draft": false
     },
     {
-      "number": 316,
-      "title": "M20: HTTP ledger adapter for the M19 BillingLedgerPort (stacked on #287)",
-      "head": "e5eff9eea6e074a4bcf114b1fc96a3eec1e867e4",
-      "branch": "work/claude3-m20-m19-adapter-2026-11-08",
-      "base": "work/claude3-m20-build-2026-11-08",
+      "number": 478,
+      "title": "M24 workforce attendance using gate posters and staff ID badges",
+      "head": "8e3a822a64fd3a81c6f20aa4c9df2e399c675124",
+      "branch": "codex/m24-staff-self-service-2026-11-29",
+      "base": "main",
       "draft": false
     },
     {
-      "number": 317,
-      "title": "M18: /portal/patient page (fail-closed) and DOC-M18 read-only renderers (stacked on #302)",
-      "head": "1e73046eee32092eeb3c580bbe2c99d7f0ddf2ed",
-      "branch": "work/claude3-m18-portal-page-docs-2026-11-08",
-      "base": "work/claude3-m18-patient-screens-2026-11-08",
+      "number": 479,
+      "title": "M10: Bind nursing tasks and handovers to the current M24 published roster",
+      "head": "99ba4024ea7b8719506fb530b0fe6bb64ba4b20f",
+      "branch": "codex/m10-ambiguous-roster-2026-11-29",
+      "base": "main",
       "draft": false
     },
     {
-      "number": 328,
-      "title": "M19: remaining DOC-M19 printables and digest integrity (stacked on #309)",
-      "head": "70b2e90d2b0f8a7b9d3987e1d7f6077b3f855da7",
-      "branch": "work/claude3-m19-printables-2-2026-11-08",
-      "base": "work/claude3-m19-print-relay-2026-11-08",
+      "number": 480,
+      "title": "Complete the M35 integration delivery API contract",
+      "head": "f06a6e8968bc7ef606c12ede5f2be10bf51052ca",
+      "branch": "codex/m35-integration-contract-2026-11-29",
+      "base": "main",
       "draft": false
     },
     {
-      "number": 410,
-      "title": "fix(ci): lock migrations, enable dormant lanes on main, fix dependency gate and M28 server",
-      "head": "3b2c1ed04f3eb8e3e87e44ab44129e7052c4abae",
-      "branch": "fix/w1-ci-gates",
+      "number": 481,
+      "title": "M29: include all facility descendants in publication impact review",
+      "head": "5196583475f3179e274326263e1ba2735fd9946c",
+      "branch": "codex/m29-complete-impact-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 482,
+      "title": "M06 require current device enrollment for observation provenance",
+      "head": "3bfda78c7712c8d36cc8bb2e5dee9215870a4193",
+      "branch": "codex/m06-device-provenance-qualification",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 483,
+      "title": "M13: recover prescribing stop confirmations after outages",
+      "head": "ee8e9d57394bf3b4e1930a76015afc6e80689f9b",
+      "branch": "codex/m13-stop-confirmation-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 484,
+      "title": "Complete M34 provenance and legal hold contracts",
+      "head": "38005c4bbbb43f7d4801a1a1091cc4d0758950d7",
+      "branch": "codex/m34-evidence-contract-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 485,
+      "title": "Resume bounded M28 outbox scans across restarts",
+      "head": "ee078248612745e6b4b607fc6127356ebbb6abf4",
+      "branch": "codex/m28-resume-analytics-feed-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 486,
+      "title": "M32: clear protected privacy workspaces when a session expires",
+      "head": "9c2d5b0248efc6d2d6b673f2890916da5cade04e",
+      "branch": "codex/m32-privacy-session-recovery-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 487,
+      "title": "Keep production database upgrades and their checksum receipts atomic",
+      "head": "0702927c73897ed51a1af3122c483de15a5449ae",
+      "branch": "codex/serialize-production-migrations-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 488,
+      "title": "Fix production worker credentials and gated service image startup",
+      "head": "cc6775a3d5f451f29fbd60dc1b3a69b897f39838",
+      "branch": "codex/production-worker-startup-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 489,
+      "title": "Commission scoped M10 roster credentials in the clinical deployment chart",
+      "head": "379958d4d77176c4e2e142c55c86f4da0307cfb0",
+      "branch": "codex/m10-roster-chart-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 490,
+      "title": "Include verified local OS packages in the deployment manager bundle",
+      "head": "78e87d8e8e7e94fa6f0c1f359ec6aede541d43a9",
+      "branch": "codex/package-offline-os-inputs-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 491,
+      "title": "Bound encrypted recovery drills and verify scoped cleanup",
+      "head": "23b8980a33b061e0832d99e39fc0c4d090251b76",
+      "branch": "codex/m40-bounded-recovery-drill-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 492,
+      "title": "Preflight restricted identity database commissioning before clinical sign-in",
+      "head": "ed8a317683d85641df98151f94e0aa753b4ee3a4",
+      "branch": "codex/identity-database-commissioning-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 493,
+      "title": "Verify commissioned audit relay streams in the deployment manager",
+      "head": "b0ed870ce9dfd68a2878ec45ed3535c04bb10050",
+      "branch": "codex/commission-audit-stream-coverage",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 495,
+      "title": "Preserve JVM trust secrets through existing production image entrypoints",
+      "head": "28ca6775c853a49b46794f03e59659005e3036b4",
+      "branch": "codex/production-jvm-trust-argument-file-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 496,
+      "title": "Route the synthetic worker grants to their owning databases",
+      "head": "ddf7467533010e3df782d3ce98426494d4ca9471",
+      "branch": "codex/synthetic-worker-source-database-2026-11-29",
       "base": "main",
       "draft": false
     }
@@ -270,17 +382,19 @@
   "modules": [
     {
       "id": "M01",
-      "codeSignals": 9,
+      "codeSignals": 11,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V023__m01_identity_lifecycle.sql",
         "services/clinical-core/db/migration/V030__m01_review_decision_patient_fk.sql",
         "services/clinical-core/db/migration/V031__m01_identity_attributes.sql",
         "services/clinical-core/db/migration/V053__platform_safety_state_m01_hook.sql",
+        "services/clinical-core/db/migration/V140__m01_reviewed_unmerge.sql",
         "services/clinical-core/db/runtime-authority/R001__m01_registration_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R003__m01_identity_lifecycle_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R030__m01_lookup_indexer_scope.sql",
         "services/clinical-core/db/runtime-authority/R031__m01_identity_attributes_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R053__platform_safety_state_m01_hook_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R053__platform_safety_state_m01_hook_runtime_scope.sql",
+        "services/clinical-core/db/runtime-authority/R140__m01_reviewed_unmerge_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -351,8 +465,12 @@
     },
     {
       "id": "M05",
-      "codeSignals": 6,
+      "codeSignals": 10,
       "exampleSourcePaths": [
+        "apps/web/lib/m05/clinical-workspace-entry.ts",
+        "apps/web/lib/m05/note-editor-state.ts",
+        "apps/web/lib/m05/observation-handoff.ts",
+        "apps/web/lib/m05/task-context.ts",
         "services/clinical-core/db/migration/V025__m05_encounter_diagnoses.sql",
         "services/clinical-core/db/migration/V045__m05_attachment_references.sql",
         "services/clinical-core/db/migration/V046__m05_professional_authority_registry.sql",
@@ -396,8 +514,9 @@
     },
     {
       "id": "M08",
-      "codeSignals": 12,
+      "codeSignals": 13,
       "exampleSourcePaths": [
+        "apps/web/lib/m08/task-context.ts",
         "services/clinical-core/db/migration/V060__m08_medication_governance.sql",
         "services/clinical-core/db/migration/V061__m08_medication_orders.sql",
         "services/clinical-core/db/migration/V062__m08_medication_reconciliation.sql",
@@ -408,8 +527,7 @@
         "services/clinical-core/db/runtime-authority/R061__m08_medication_orders_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R062__m08_medication_reconciliation_runtime_scope.sql",
         "services/clinical-core/db/runtime-authority/R063__m08_medication_release_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R064__m08_medication_order_doses_runtime_scope.sql",
-        "services/clinical-core/db/runtime-authority/R065__m08_release_decision_id_runtime_scope.sql"
+        "services/clinical-core/db/runtime-authority/R064__m08_medication_order_doses_runtime_scope.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -493,13 +611,15 @@
     },
     {
       "id": "M13",
-      "codeSignals": 5,
+      "codeSignals": 7,
       "exampleSourcePaths": [
         "services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql",
         "services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql",
         "services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql",
         "services/pharmacy-core/db/migration/V004__m13_dispense_unit_system.sql",
-        "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql"
+        "services/pharmacy-core/db/migration/V005__m13_feed_relay_and_stop_serialization.sql",
+        "services/pharmacy-core/db/runtime-authority/R001__m13_runtime_authority.sql",
+        "services/pharmacy-core/db/runtime-authority/R002__m13_feed_relay_authority.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -571,20 +691,20 @@
     },
     {
       "id": "M18",
-      "codeSignals": 17,
+      "codeSignals": 21,
       "exampleSourcePaths": [
         "apps/web/app/api/m18/patient/[...segments]/route.ts",
         "apps/web/app/api/m18/proxy/[...segments]/route.ts",
         "apps/web/components/m18/M18DocumentView.tsx",
         "apps/web/components/m18/PatientPortal.tsx",
+        "apps/web/components/m18/PatientPortalEntry.tsx",
+        "apps/web/components/m18/PatientPortalGate.tsx",
+        "apps/web/components/m18/PatientPortalLocaleLink.tsx",
         "apps/web/components/m18/ProxyAccessWorkbench.tsx",
+        "apps/web/components/m18/use-portal-locale.ts",
         "apps/web/lib/m18/client.ts",
         "apps/web/lib/m18/documents.ts",
-        "apps/web/lib/m18/patient-client.ts",
-        "apps/web/lib/m18/patient-i18n.ts",
-        "apps/web/lib/m18/patient-policy.ts",
-        "apps/web/lib/m18/proxy-policy.ts",
-        "services/portal-core/db/migration/V110__m18_portal_accounts_proxy_grants.sql"
+        "apps/web/lib/m18/patient-client.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -793,7 +913,7 @@
     },
     {
       "id": "M31",
-      "codeSignals": 11,
+      "codeSignals": 12,
       "exampleSourcePaths": [
         "apps/web/components/m31/DocumentPrintPanel.tsx",
         "apps/web/components/m31/TemplateDesigner.tsx",
@@ -801,6 +921,7 @@
         "apps/web/components/m31/TemplatePreview.tsx",
         "apps/web/lib/m31/document-print.ts",
         "apps/web/lib/m31/template-designer.ts",
+        "apps/web/lib/m31/template-editor-state.ts",
         "services/operations-core/db/migration/V040__m31_document_lineage_integrity_print_audit.sql",
         "services/operations-core/db/migration/V070__m31_template_immutability.sql",
         "services/operations-core/db/migration/V071__m31_retention_catalogue.sql",
@@ -815,11 +936,12 @@
     },
     {
       "id": "M32",
-      "codeSignals": 3,
+      "codeSignals": 4,
       "exampleSourcePaths": [
         "services/privacy-core/db/migration/V001__m32_consent_privacy_governance.sql",
         "services/privacy-core/db/migration/V002__m32_evidence_revocation_advisory_fence.sql",
-        "services/privacy-core/db/migration/V003__m32_retention_erasure_legal_hold.sql"
+        "services/privacy-core/db/migration/V003__m32_retention_erasure_legal_hold.sql",
+        "services/privacy-core/db/migration/V004__m32_directive_lifecycle_capture_fields.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -850,13 +972,14 @@
     },
     {
       "id": "M34",
-      "codeSignals": 5,
+      "codeSignals": 6,
       "exampleSourcePaths": [
         "services/audit-core/db/migration/V001__m34_audit_provenance_evidence.sql",
         "services/audit-core/db/migration/V002__m34_attested_envelope_and_chain_guards.sql",
         "services/audit-core/db/migration/V003__m34_evidence_admission_integrity.sql",
         "services/audit-core/db/migration/V004__m34_legal_hold_placement.sql",
-        "services/audit-relay/db/migration/V001__m34_audit_relay_state.sql"
+        "services/audit-relay/db/migration/V001__m34_audit_relay_state.sql",
+        "services/audit-relay/db/migration/V002__m34_capture_blocked.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -917,20 +1040,20 @@
     },
     {
       "id": "M38",
-      "codeSignals": 62,
+      "codeSignals": 65,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",
         "apps/web/components/offline/DevicePanel.tsx",
         "apps/web/components/offline/History.tsx",
         "apps/web/components/offline/Hub.tsx",
+        "apps/web/components/offline/OfflineAdmin.tsx",
         "apps/web/components/offline/Queue.tsx",
         "apps/web/components/offline/QueueVisibility.tsx",
         "apps/web/components/offline/StatusBoard.tsx",
         "apps/web/components/offline/Transfers.tsx",
         "apps/web/components/offline/ui.tsx",
-        "apps/web/lib/offline/client.ts",
-        "apps/web/lib/offline/device.ts"
+        "apps/web/lib/offline/client.ts"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
