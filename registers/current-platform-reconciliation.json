@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:23:16+00:00",
-  "mainShaInspected": "8eedf350a0c252837de46024ebc473a31e8cb3d7",
+  "generatedAtUtc": "2026-11-29T17:33:32+00:00",
+  "mainShaInspected": "23de47f4c9df3384792a02623bcbea156d2de110",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 19
+    "openPrs": 9
   },
   "activeWork": {
     "claude": {
@@ -229,7 +229,7 @@
     {
       "number": 477,
       "title": "Document the desktop demo, deployment manager and hospital release status",
-      "head": "e58555bf2a1a7752466db1da7b055f9693320e67",
+      "head": "8dc421450519ef9ad24c8758470f8e3d9ec5729e",
       "branch": "codex/docs-deployment-readiness-2026-11-29",
       "base": "main",
       "draft": false
@@ -237,7 +237,7 @@
     {
       "number": 478,
       "title": "M24 workforce attendance using gate posters and staff ID badges",
-      "head": "8e3a822a64fd3a81c6f20aa4c9df2e399c675124",
+      "head": "a36b1a10e9522158ce5638e43473fd6e415de283",
       "branch": "codex/m24-staff-self-service-2026-11-29",
       "base": "main",
       "draft": false
@@ -245,55 +245,23 @@
     {
       "number": 479,
       "title": "M10: Bind nursing tasks and handovers to the current M24 published roster",
-      "head": "99ba4024ea7b8719506fb530b0fe6bb64ba4b20f",
+      "head": "c219641d0a5244bfe1dddb6c7f8f6ea326101487",
       "branch": "codex/m10-ambiguous-roster-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 480,
-      "title": "Complete the M35 integration delivery API contract",
-      "head": "f06a6e8968bc7ef606c12ede5f2be10bf51052ca",
-      "branch": "codex/m35-integration-contract-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 481,
-      "title": "M29: include all facility descendants in publication impact review",
-      "head": "5196583475f3179e274326263e1ba2735fd9946c",
-      "branch": "codex/m29-complete-impact-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 482,
-      "title": "M06 require current device enrollment for observation provenance",
-      "head": "3bfda78c7712c8d36cc8bb2e5dee9215870a4193",
-      "branch": "codex/m06-device-provenance-qualification",
       "base": "main",
       "draft": false
     },
     {
       "number": 483,
       "title": "M13: recover prescribing stop confirmations after outages",
-      "head": "ee8e9d57394bf3b4e1930a76015afc6e80689f9b",
+      "head": "dd01ce2a4a40b01c2eb8c2d5ec024f0758f182be",
       "branch": "codex/m13-stop-confirmation-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 484,
-      "title": "Complete M34 provenance and legal hold contracts",
-      "head": "38005c4bbbb43f7d4801a1a1091cc4d0758950d7",
-      "branch": "codex/m34-evidence-contract-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
       "number": 485,
       "title": "Resume bounded M28 outbox scans across restarts",
-      "head": "ee078248612745e6b4b607fc6127356ebbb6abf4",
+      "head": "10e41c8feb153947410ef0ec9747c57b20496baa",
       "branch": "codex/m28-resume-analytics-feed-2026-11-29",
       "base": "main",
       "draft": false
@@ -301,80 +269,32 @@
     {
       "number": 486,
       "title": "M32: clear protected privacy workspaces when a session expires",
-      "head": "9c2d5b0248efc6d2d6b673f2890916da5cade04e",
+      "head": "9c024d4d95413c424207500e0534eb4519570948",
       "branch": "codex/m32-privacy-session-recovery-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 487,
-      "title": "Keep production database upgrades and their checksum receipts atomic",
-      "head": "0702927c73897ed51a1af3122c483de15a5449ae",
-      "branch": "codex/serialize-production-migrations-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
-      "head": "cc6775a3d5f451f29fbd60dc1b3a69b897f39838",
+      "head": "1d704b6ab379b49fae0ef3fbffe2842839d0ca21",
       "branch": "codex/production-worker-startup-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 489,
-      "title": "Commission scoped M10 roster credentials in the clinical deployment chart",
-      "head": "379958d4d77176c4e2e142c55c86f4da0307cfb0",
-      "branch": "codex/m10-roster-chart-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 490,
-      "title": "Include verified local OS packages in the deployment manager bundle",
-      "head": "78e87d8e8e7e94fa6f0c1f359ec6aede541d43a9",
-      "branch": "codex/package-offline-os-inputs-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 491,
-      "title": "Bound encrypted recovery drills and verify scoped cleanup",
-      "head": "23b8980a33b061e0832d99e39fc0c4d090251b76",
-      "branch": "codex/m40-bounded-recovery-drill-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 492,
-      "title": "Preflight restricted identity database commissioning before clinical sign-in",
-      "head": "ed8a317683d85641df98151f94e0aa753b4ee3a4",
-      "branch": "codex/identity-database-commissioning-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 493,
-      "title": "Verify commissioned audit relay streams in the deployment manager",
-      "head": "b0ed870ce9dfd68a2878ec45ed3535c04bb10050",
-      "branch": "codex/commission-audit-stream-coverage",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 495,
-      "title": "Preserve JVM trust secrets through existing production image entrypoints",
-      "head": "28ca6775c853a49b46794f03e59659005e3036b4",
-      "branch": "codex/production-jvm-trust-argument-file-2026-11-29",
       "base": "main",
       "draft": false
     },
     {
       "number": 496,
       "title": "Route the synthetic worker grants to their owning databases",
-      "head": "ddf7467533010e3df782d3ce98426494d4ca9471",
+      "head": "509b787e7f3d1c3291587d68cad3345bd5e866ed",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 498,
+      "title": "Run all Playwright 1.56.1 browser checks on supported Ubuntu runners",
+      "head": "bd157125109d3469d7f918d6f17a60c3e582e13d",
+      "branch": "codex/hosted-playwright-browser-runners-2026-11-29",
       "base": "main",
       "draft": false
     }

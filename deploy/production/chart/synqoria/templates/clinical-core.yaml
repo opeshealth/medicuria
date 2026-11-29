@@ -1,6 +1,17 @@
 {{- $root := . -}}
 {{- $v := .Values.clinicalCore -}}
 {{- $name := "clinical-core" -}}
+{{- $roster := .Values.nursingRoster -}}
+{{- $hr := index .Values.services "hr-payroll-core" -}}
+{{- if $roster.enabled }}
+{{- if not (and $v.enabled $hr.enabled) }}{{ fail "nursingRoster requires clinicalCore and hr-payroll-core to be enabled" }}{{ end }}
+{{- $hostPattern := "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$" }}
+{{- if or (not (regexMatch $hostPattern $hr.host)) (gt (len $hr.host) 253) }}{{ fail "nursingRoster requires the HR ingress DNS hostname" }}{{ end }}
+{{- if or (eq $hr.host .Values.web.host) (eq $hr.host $v.host) }}{{ fail "nursingRoster requires a dedicated HR ingress hostname" }}{{ end }}
+{{- range $serviceName,$service := .Values.services }}{{ if and (ne $serviceName "hr-payroll-core") $service.enabled (eq $service.host $hr.host) }}{{ fail "nursingRoster requires a dedicated HR ingress hostname" }}{{ end }}{{ end }}
+{{- if not (regexMatch "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?(/[a-zA-Z0-9._~/-]*)?$" .Values.oidc.issuer) }}{{ fail "nursingRoster requires an HTTPS HR issuer without userinfo, query or fragment" }}{{ end }}
+{{- if not (regexMatch "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,179}$" $hr.oidcAudience) }}{{ fail "nursingRoster requires an HR resource audience" }}{{ end }}
+{{- end }}
 {{- if $v.enabled }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "synqoria.name" $root) $name }}
@@ -21,6 +32,12 @@
 {{- end }}
 ---
 {{ include "synqoria.externalSecret" (dict "root" $root "name" $secretName "items" $items) }}
+{{- if $roster.enabled }}
+{{- range $facility := $roster.facilityIds }}
+---
+{{ include "synqoria.externalSecret" (dict "root" $root "name" (printf "%s-m10-roster-%s" (include "synqoria.name" $root) $facility) "refreshInterval" (printf "%ds" (int $roster.refreshSeconds)) "deletionPolicy" "Delete" "items" (list (dict "key" "token" "remote" (printf "clinical-core/m10-roster/%s/token" $facility)))) }}
+{{- end }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -68,7 +85,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
             - name: JAVA_OPTS
-              value: {{ include "synqoria.javaOpts" . | quote }}
+              value: {{ include "synqoria.javaFileOpts" . | quote }}
             - name: SYNQORIA_CELL_ID
               value: {{ required "cell.id is required" $root.Values.cell.id | quote }}
             - name: SYNQORIA_CELL_TENANT_ID
@@ -124,6 +141,13 @@ spec:
             - name: {{ $file.name }}
               value: {{ printf "/run/synqoria/kms/%s" $file.fileName | quote }}
             {{- end }}
+            {{- if $roster.enabled }}
+            - {name: SYNQORIA_M10_ROSTER_ORIGIN, value: {{ printf "https://%s" $hr.host | quote }}}
+            - {name: SYNQORIA_M10_ROSTER_ISSUER, value: {{ $root.Values.oidc.issuer | quote }}}
+            - {name: SYNQORIA_M10_ROSTER_AUDIENCE, value: {{ $hr.oidcAudience | quote }}}
+            - {name: SYNQORIA_M10_ROSTER_SERVICE_ACTOR_ID, value: {{ $roster.serviceActorId | quote }}}
+            - {name: SYNQORIA_M10_ROSTER_TOKEN_DIR, value: /run/synqoria/m10-roster}
+            {{- end }}
             {{- with $v.noteSigningCodes }}
             - {name: SYNQORIA_NOTE_SIGNING_CODES, value: {{ . | quote }}}
             {{- end }}
@@ -152,8 +176,24 @@ spec:
             {{- if $k.providerFiles }}
             - {name: kms-provider-files, mountPath: /run/synqoria/kms, readOnly: true}
             {{- end }}
+            {{- if $roster.enabled }}
+            - {name: nursing-roster, mountPath: /run/synqoria/m10-roster, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
       volumes:
+        {{- if $roster.enabled }}
+        - name: nursing-roster
+          projected:
+            defaultMode: 0440
+            sources:
+              {{- range $facility := $roster.facilityIds }}
+              - secret:
+                  name: {{ printf "%s-m10-roster-%s" (include "synqoria.name" $root) $facility }}
+                  optional: true
+                  items:
+                    - {key: token, path: {{ printf "%s.jwt" $facility | quote }}}
+              {{- end }}
+        {{- end }}
         {{- if $k.providerFiles }}
         - name: kms-provider-files
           secret:
@@ -165,7 +205,7 @@ spec:
               {{- end }}
         {{- end }}
         - name: trust
-          secret: {secretName: {{ include "synqoria.name" $root }}-trust}
+          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root "optionsFile" true) | nindent 12 }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
 ---

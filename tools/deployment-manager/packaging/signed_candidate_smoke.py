@@ -63,7 +63,7 @@ def command(arguments: list[str], root: Path, *, timeout: int = 180) -> str:
     return result.stdout
 
 
-def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path) -> dict:
+def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path, package_inputs: list[str]) -> dict:
     temporary = Path(tempfile.mkdtemp(prefix="synqoria-sedm-signing-smoke-"))
     try:
         helper = temporary / "synthetic-keygen.go"
@@ -76,7 +76,7 @@ def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path) -> dict:
         command([sys.executable, str(Path(__file__).with_name("assemble.py")), "--root", str(root),
                  "--binary", str(binary), "--ui-dist", str(ui_dist), "--output", str(candidate),
                  "--release", "synthetic-signing-smoke", "--go", str(go),
-                 "--sign-with-cli", str(cli), "--signing-key", str(signing_key), "--bundle", str(bundle)], root)
+                 "--sign-with-cli", str(cli), "--signing-key", str(signing_key), "--bundle", str(bundle), *package_inputs], root)
         with bundle.open("rb") as stream:
             if stream.read(4) != bytes([0x28, 0xb5, 0x2f, 0xfd]):
                 raise Rejected("requested .tar.zst candidate did not use Zstandard")
@@ -102,7 +102,13 @@ def smoke(root: Path, go: Path, cli: Path, binary: Path, ui_dist: Path) -> dict:
         status = json.loads((candidate / "SIGNING_STATUS.json").read_text(encoding="utf-8"))
         if status["productionAuthorized"]:
             raise Rejected("synthetic signing improperly authorized production")
-        return {"status": "PASSED", "codec": "zstd", "signingAuthority": "isolated_synthetic_test_key",
+        if package_inputs:
+            package_dir = restored / "offline/os-packages"
+            report = json.loads(command([sys.executable, str(root / "deploy/provisioning/validate_local_packages.py"),
+                                         str(package_dir), str(package_dir / "manifest.json")], root))
+            if report["status"] != "CONTENT_INTEGRITY_VERIFIED":
+                raise Rejected("restored OS packages failed provisioning verification")
+        return {"status": "PASSED", "restoredOsPackagesVerified": bool(package_inputs), "codec": "zstd", "signingAuthority": "isolated_synthetic_test_key",
                 "signedPayloadFiles": len(manifest["artifacts"]), "signedArchiveSha256": sha256(bundle),
                 "publicSidecarsVerified": True, "restoredArtifactHashesVerified": True,
                 "postSigningChecksumsVerified": True, "privateKeyExcluded": True, "productionAuthorized": False}
@@ -121,10 +127,20 @@ def main() -> int:
     parser.add_argument("--cli", type=Path, required=True)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--ui-dist", type=Path, required=True)
+    parser.add_argument("--os-packages", type=Path)
+    parser.add_argument("--os-package-manifest", type=Path)
     arguments = parser.parse_args()
+    package_inputs = []
+    if arguments.os_packages is not None or arguments.os_package_manifest is not None:
+        if arguments.os_packages is None or arguments.os_package_manifest is None:
+            parser.error("supply both OS package inputs")
+        if arguments.os_package_manifest.is_symlink():
+            parser.error("package_manifest_path_invalid")
+        package_inputs = ["--os-packages", str(arguments.os_packages.absolute()),
+                          "--os-package-manifest", str(arguments.os_package_manifest.absolute())]
     try:
         result = smoke(arguments.root.resolve(strict=True), arguments.go.resolve(strict=True), arguments.cli.resolve(strict=True),
-                       arguments.binary.resolve(strict=True), arguments.ui_dist.resolve(strict=True))
+                       arguments.binary.resolve(strict=True), arguments.ui_dist.resolve(strict=True), package_inputs)
         print(json.dumps(result))
         return 0
     except (Rejected, OSError, ValueError, subprocess.TimeoutExpired) as error:

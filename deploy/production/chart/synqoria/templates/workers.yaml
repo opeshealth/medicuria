@@ -71,7 +71,7 @@ spec:
         - name: config
           secret: {secretName: {{ $secretName }}, defaultMode: 0400}
         - name: trust
-          secret: {secretName: {{ include "synqoria.name" $root }}-trust}
+          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root "optionsFile" false) | nindent 12 }}
         - name: tmp
           emptyDir: {sizeLimit: 128Mi}
 ---

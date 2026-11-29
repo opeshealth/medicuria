@@ -12,7 +12,7 @@ import org.synqoria.observation.ObservationPorts.*;
  *  - refuses an unregistered/revoked device WHEN a device registry is configured (fail closed when unavailable),
  *  - quarantines stale / future-dated / implausible values against REVIEWED ACTIVE policies,
  *  - flags a breach of a reviewed CRITICAL policy so the gateway escalates it (the value is still recorded).
- * With no source and no policy configured every command is admitted unchanged (nothing is invented). Reference ranges are information for
+ * Raw device references can be recorded as staff attestations. A DEVICE_VERIFIED claim requires a current registry check. Reference ranges are information for
  * readers and are not evaluated here.
  */
 public final class ObservationAdmissionGuard {
@@ -41,7 +41,7 @@ public final class ObservationAdmissionGuard {
  public ObservationAdmissionGuard(TerminologySource terminology,PolicySource policies,DeviceSourceRegistry devices){
   this.terminology=terminology;this.policies=policies;this.devices=devices;
  }
- /** A guard with nothing configured; admits everything (kept so the existing behaviour is unchanged until M30/policies are wired). */
+ /** Captures without a governed policy remain available. Device verification still requires a registry. */
  public static ObservationAdmissionGuard unconfigured(){return new ObservationAdmissionGuard(null,null,null);}
 
  public boolean isCapture(String operation){return CAPTURES.contains(operation);}
@@ -88,6 +88,14 @@ public final class ObservationAdmissionGuard {
   }
   return Decision.ADMIT;
  }
+ /** Called inside the scoped observation transaction with the device persisted on the observation. */
+ public void requireRegisteredDevice(UUID tenant,UUID facility,String device){
+  if(devices==null)throw new Refusal("DEVICE_REGISTRY_UNAVAILABLE");
+  if(device==null||device.isBlank())throw new Refusal("UNREGISTERED_DEVICE");
+  Decision decision=checkDevice(tenant,facility,device);
+  if(decision.outcome()==Outcome.REJECT)throw new Refusal(decision.reasonCode());
+ }
+
  private Decision checkDevice(UUID tenant,UUID facility,String device){
   if(device==null||device.isBlank())return Decision.ADMIT; // the aggregate refuses it
   try{
