@@ -24,6 +24,7 @@ try{
 
  const A="11111111-1111-4111-8111-111111111111",B="22222222-2222-4222-8222-222222222222";
  const records=[A,B].map((id,i)=>({id,cell:A,facility:B,module:"M22",recordType:"STOCK_ITEM",status:"REGISTERED",version:1,createdBy:A,lastActor:A,fields:{title:i?"SYNTHETIC B":"SYNTHETIC A",sku:i?"SKU_B":"SKU_A",stockClass:"GENERAL",unit:"UNIT"}}));
+ const balancesByItem=new Map();
  let refusal=false,postHold=null,loseNext=false,invalidReceipt="",failRefresh=false,createRefusal=0;const createReceipts=new Map();let createAudits=0,refreshFailures=0;const defer=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};const posts=[];const context=await browser.newContext();const page=await context.newPage();page.setDefaultTimeout(5000);page.on("pageerror",error=>errors.push(error.message));
  const answer=(route,status,body)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
  await page.route("https://fixture.invalid/**",async route=>{
@@ -34,15 +35,32 @@ try{
    posts.push({path:rel,body:request.postDataJSON()});if(postHold)await postHold.promise;if(refusal){await answer(route,409,{error:"stale_version"});return;}
    if(rel==="M22/items"){if(createRefusal){await answer(route,createRefusal,{error:"synthetic_validation_refused"});return;}const body=request.postDataJSON();let created=createReceipts.get(body.commandId);if(!created){created={...records[0],id:String(3+createAudits).padStart(8,"0")+"-3333-4333-8333-333333333333",status:"REGISTERED",version:1,recordType:body.recordType,fields:body.fields};records.push(created);createReceipts.set(body.commandId,created);createAudits++;}if(loseNext){loseNext=false;await route.abort("failed");return;}if(failRefresh)refreshFailures=1;
    const receipt=invalidReceipt==="module"?{...created,module:"M23"}:invalidReceipt==="facility"?{...created,facility:A}:invalidReceipt==="malformed"?{...created,fields:null}:invalidReceipt==="version"?{...created,version:2}:created;await answer(route,200,receipt);return;}
-   if(rel.endsWith("/movements")){const body=request.postDataJSON();await answer(route,200,{lot:body.lot,bin:body.bin,onHand:body.quantity,reserved:0,available:body.quantity,version:2});return;}
-   const id=rel.split("/")[2],item=records.find(x=>x.id===id);const updated={...item,status:"RELEASED",version:2,fields:{...item.fields,...request.postDataJSON().fields}};records[records.indexOf(item)]=updated;await answer(route,200,updated);return;
+   const id=rel.split("/")[2],item=records.find(row=>row.id===id),body=request.postDataJSON();
+   if(!item){await answer(route,404,{error:"item_not_found"});return;}
+   if(item.version!==body.expectedVersion){await answer(route,409,{error:"stale_version"});return;}
+   if(rel.endsWith("/movements")){
+    const balances=balancesByItem.get(id)??[];
+    const previous=balances.find(row=>row.lot===body.lot&&row.bin===body.bin);
+    const onHand=(previous?.onHand??0)+body.quantity;
+    const balance={lot:body.lot,bin:body.bin,onHand,reserved:0,available:onHand,version:(previous?.version??0)+1};
+    balancesByItem.set(id,[...balances.filter(row=>row!==previous),balance]);
+    records[records.indexOf(item)]={...item,version:item.version+1};
+    await answer(route,200,balance);
+    return;
+   }
+   const updated={...item,status:"RELEASED",version:item.version+1,fields:{...item.fields,...body.fields}};
+   records[records.indexOf(item)]=updated;await answer(route,200,updated);return;
   }
   if(rel==="catalog"&&refreshFailures){refreshFailures--;await answer(route,503,{error:"synthetic_refresh_unavailable"});return;}
   if(rel==="catalog"){await answer(route,200,[{id:"M22",steps:[{from:"REGISTERED",action:"RELEASE",to:"RELEASED",permission:"synthetic_fixture",makerChecker:false,evidence:""}]},{id:"M23",steps:[{from:"REGISTERED",action:"COMMISSION",to:"COMMISSIONED",permission:"synthetic_fixture",makerChecker:false,evidence:""}]}]);return;}
   if(rel==="M22/items"){await answer(route,200,records);return;}
   if(rel==="M23/items"){await answer(route,200,[{...records[0],module:"M23",recordType:"ASSET",status:"REGISTERED",fields:{title:"SYNTHETIC ASSET",serial:"SYNTHETIC_SERIAL",locationRef:"SYNTHETIC_LOCATION"}}]);return;}
   if(rel.endsWith("/details")){await answer(route,200,{module:"M22",itemId:rel.split("/")[2],aggregateVersion:1,rows:[]});return;}
-  if(rel.endsWith("/balances")){await answer(route,200,[]);return;}
+  if(rel.endsWith("/balances")){await answer(route,200,balancesByItem.get(rel.split("/")[2])??[]);return;}
+  if(/^M22\/items\/[^/]+$/.test(rel)){
+   const item=records.find(row=>row.id===rel.split("/")[2]);
+   await answer(route,item?200:404,item??{error:"item_not_found"});return;
+  }
   if(rel.startsWith("M22/")){await answer(route,200,[]);return;}
   await answer(route,403,{error:"synthetic_auxiliary_not_authorized"});
  });
@@ -79,11 +97,25 @@ try{
  await page.locator('.ops-lang button[lang="en"]').click();
  await page.setViewportSize({width:1440,height:1000});
  const record=name=>page.getByRole("button",{name:new RegExp(name)});
+ async function switchDirtyRecord(name,discard){
+  const decide=page.waitForEvent("dialog").then(async dialog=>{
+   const type=dialog.type(),message=dialog.message();
+   if(discard)await dialog.accept();else await dialog.dismiss();
+   assert.equal(type,"confirm");
+   assert.match(message,/Unsent fields will be discarded/);
+  });
+  await Promise.all([decide,record(name).click()]);
+ }
  await record("SYNTHETIC A").click();await page.getByText("No further transition is defined for this record state.",{exact:true}).waitFor();
  assert.equal(await page.locator('[id^="change-M22-"]').count(),0,"read-only M22-S01 offers editable fields with no committing action");assert.equal(await page.getByText("SKU_A",{exact:true}).count(),1);assertions++;
  await page.evaluate(()=>window.__screen("M22-S02"));await record("SYNTHETIC A").click();await page.locator("#create-M22-title").fill("UNRELATED_NEW_DRAFT");await page.locator("#change-M22-sku").fill("DRAFT_SKU_A");await record("SYNTHETIC A").click();assert.equal(await page.locator("#change-M22-sku").inputValue(),"DRAFT_SKU_A");assertions++;refusal=true;
  const denied=page.waitForResponse(response=>response.request().method()==="POST"&&response.status()===409);await page.getByRole("button",{name:"RELEASE",exact:true}).click();await denied;await page.getByRole("alert").filter({hasText:/stale version/}).waitFor();assert.equal(await page.locator("#change-M22-sku").inputValue(),"DRAFT_SKU_A");assert.equal(posts[0].body.fields.sku,"DRAFT_SKU_A");assertions++;
- await record("SYNTHETIC B").click();assert.equal(await page.locator("#change-M22-sku").inputValue(),"");assertions++;
+ await switchDirtyRecord("SYNTHETIC B",false);
+ assert.equal(await record("SYNTHETIC A").getAttribute("aria-pressed"),"true");
+ assert.equal(await page.locator("#change-M22-sku").inputValue(),"DRAFT_SKU_A");
+ await switchDirtyRecord("SYNTHETIC B",true);
+ assert.equal(await record("SYNTHETIC B").getAttribute("aria-pressed"),"true");
+ assert.equal(await page.locator("#change-M22-sku").inputValue(),"");assertions++;
  await page.locator("#change-M22-sku").fill("SAVED_SKU_B");refusal=false;await page.getByRole("button",{name:"RELEASE",exact:true}).click();await page.getByText("SAVED_SKU_B",{exact:true}).waitFor();assert.equal(posts[1].path,`M22/items/${B}/transitions`);assert.equal(posts[1].body.fields.sku,"SAVED_SKU_B");assert.equal(await page.locator("#create-M22-title").inputValue(),"UNRELATED_NEW_DRAFT");assert.equal(await page.locator('[id^="change-M22-"]').count(),0);await page.getByText("No further transition is defined for this record state.",{exact:true}).waitFor();assertions++;
  await page.locator('.ops-lang button[lang="fr"]').click();await page.getByText("Aucune autre transition n'est définie pour cet état d'enregistrement.",{exact:true}).waitFor();assert.equal(await page.locator('[id^="change-M22-"]').count(),0);assertions++;
  // A pending command must not allow a different record's draft to be erased.
@@ -99,7 +131,7 @@ try{
  await page.locator("#create-M22-title").fill("UNRELATED_CREATE_DRAFT");postHold=defer();const movementSent=page.waitForRequest(request=>new URL(request.url()).pathname.endsWith("/movements")&&request.method()==="POST");await stock.locator('button[type="submit"]').click();await movementSent;assert.equal(await record("SYNTHETIC B").isDisabled(),true);for(const control of await stock.locator("input,select").all())assert.equal(await control.isDisabled(),true);
  const movementDone=page.waitForResponse(response=>response.request().method()==="POST");postHold.resolve();await movementDone;await page.waitForFunction(()=>!document.querySelector(".opsStock input").disabled);assert.equal(await stock.locator("input").first().inputValue(),"");assert.equal(await page.locator("#create-M22-title").inputValue(),"UNRELATED_CREATE_DRAFT");postHold=null;assertions++;
  // A failed movement retains its record-bound draft; switching record clears it.
- for(const [i,value] of ["RETRY_LOT","RETRY_BIN","3","RETRY_REFERENCE"].entries())await stock.locator("input").nth(i).fill(value);refusal=true;const movementRefused=page.waitForResponse(response=>response.status()===409);await stock.locator('button[type="submit"]').click();await movementRefused;await page.getByRole("alert").filter({hasText:/stale version/}).waitFor();assert.equal(await stock.locator("input").first().inputValue(),"RETRY_LOT");await record("SYNTHETIC B").click();assert.equal(await stock.locator("input").first().inputValue(),"");assert.equal(await page.locator("#create-M22-title").inputValue(),"UNRELATED_CREATE_DRAFT");refusal=false;assertions++;
+ for(const [i,value] of ["RETRY_LOT","RETRY_BIN","3","RETRY_REFERENCE"].entries())await stock.locator("input").nth(i).fill(value);refusal=true;const movementRefused=page.waitForResponse(response=>response.status()===409);await stock.locator('button[type="submit"]').click();await movementRefused;await page.getByRole("alert").filter({hasText:/stale version/}).waitFor();assert.equal(await stock.locator("input").first().inputValue(),"RETRY_LOT");await switchDirtyRecord("SYNTHETIC B",true);assert.equal(await record("SYNTHETIC B").getAttribute("aria-pressed"),"true");assert.equal(await stock.locator("input").first().inputValue(),"");assert.equal(await page.locator("#create-M22-title").inputValue(),"UNRELATED_CREATE_DRAFT");refusal=false;assertions++;
  // Creating a record uses the existing command and locks generic create fields.
  await page.locator("#create-M22-stockClass").selectOption({index:1});postHold=defer();const createSent=page.waitForRequest(request=>new URL(request.url()).pathname.endsWith("/M22/items")&&request.method()==="POST");await page.locator("#create-record-heading").locator("..").locator('form button[type="submit"]').click();await createSent;assert.equal(await page.locator("#create-M22-title").isDisabled(),true);assert.equal(await record("SYNTHETIC A").isDisabled(),true);const createDone=page.waitForResponse(response=>response.request().method()==="POST");postHold.resolve();await createDone;await page.getByRole("heading",{name:"UNRELATED_CREATE_DRAFT",exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector("#create-M22-title").disabled);assert.equal(await page.locator("#create-M22-title").inputValue(),"");postHold=null;assertions++;
  // A committed create with a lost response must replay the identical command.
@@ -127,7 +159,7 @@ try{
  await page.locator("#create-M22-title").fill("CONFIRMED_REFRESH_FAILURE");await page.locator("#create-M22-stockClass").selectOption({index:1});await createButton().click();await page.waitForFunction(()=>document.querySelector("#create-M22-title").value===""&&!document.querySelector("#create-M22-title").disabled);assert.equal(createAudits-beforeConfirmed,2);assert.notEqual(posts.at(-1).body.commandId,posts.at(-2).body.commandId);assertions++;
  // A separate create cannot move dirty current-record inputs to the new item.
  await page.locator("#change-M22-sku").fill("UNSENT_CURRENT_RECORD");await page.locator(".opsStock input").first().fill("UNSENT_CURRENT_LOT");await page.locator("#create-M22-title").fill("SEPARATE_NEW_RECORD");await page.locator("#create-M22-stockClass").selectOption({index:1});await createButton().click();await page.waitForFunction(()=>!document.querySelector("#create-M22-title").disabled&&document.querySelector("#create-M22-title").value==="");
- assert.equal(await page.getByRole("heading",{name:"CONFIRMED_REFRESH_FAILURE",exact:true}).count(),1,"separate create moved dirty current-record inputs to its new item");assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNSENT_CURRENT_RECORD");assert.equal(await page.locator(".opsStock input").first().inputValue(),"UNSENT_CURRENT_LOT");await record("SEPARATE_NEW_RECORD").click();await page.getByRole("heading",{name:"SEPARATE_NEW_RECORD",exact:true}).waitFor();assert.equal(await page.locator("#change-M22-sku").inputValue(),"");assert.equal(await page.locator(".opsStock input").first().inputValue(),"");assertions++;
+ assert.equal(await page.getByRole("heading",{name:"CONFIRMED_REFRESH_FAILURE",exact:true}).count(),1,"separate create moved dirty current-record inputs to its new item");assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNSENT_CURRENT_RECORD");assert.equal(await page.locator(".opsStock input").first().inputValue(),"UNSENT_CURRENT_LOT");await switchDirtyRecord("SEPARATE_NEW_RECORD",true);await page.getByRole("heading",{name:"SEPARATE_NEW_RECORD",exact:true}).waitFor();assert.equal(await page.locator("#change-M22-sku").inputValue(),"");assert.equal(await page.locator(".opsStock input").first().inputValue(),"");assertions++;
  await page.evaluate(()=>window.__screen("M23-S02"));await record("SYNTHETIC ASSET").click();await page.locator('.ops-lang button[lang="en"]').click();
  await page.locator("#m23d-decision").waitFor();assert.equal(await page.locator('[id^="change-M23-"]').count(),0);assert.equal(await page.locator('section[aria-labelledby="m23d-decision"] input').count()>0,true);assert.equal(await page.locator('section[aria-labelledby="m23d-decision"] button').count(),1);assertions++;
  // The common staff wording must not replace distinct screen requirements.

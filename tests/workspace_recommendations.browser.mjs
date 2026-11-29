@@ -59,7 +59,11 @@ try{
    assertions++;
   }
   if(scenario.name==="platform-workforce"){assert.equal(await page.getByRole("link",{name:lang==="fr"?"Ouvrir l’espace plateforme":"Open platform workspace",exact:true}).getAttribute("href"),"/platform");assert.equal(await page.locator(".empty").count(),0);assertions++;}
-  if(["pharmacy","laboratory"].includes(scenario.name)){assert.equal(await tasks.first().locator(scenario.name==="pharmacy"?"svg.lucide-pill":"svg.lucide-flask-conical").count(),1);assertions++;}
+  if(["pharmacy","laboratory"].includes(scenario.name)){
+   const taskIcon=scenario.name==="pharmacy"?"svg.lucide-package":"svg.lucide-flask-conical";
+   assert.equal(await tasks.first().locator(taskIcon).count(),1);
+   assertions++;
+  }
   const note=lang==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task.";assert.equal(await page.locator(".sectionHeading").getByText(note,{exact:true}).count(),scenario.name==="check-only"?1:0);assertions++;
   if(scenario.ids.length)assert.equal(await page.locator('[data-shell-home] a.task:not(details a) strong').first().evaluate(node=>getComputedStyle(node).fontSize),"20px");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));assertions++;
   if(width===320)await page.getByRole("button",{name:lang==="fr"?"Menu":"Menu",exact:true}).click();

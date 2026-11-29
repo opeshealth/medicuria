@@ -48,8 +48,11 @@ try{
    assert.equal(await page.locator("#draft").inputValue(),"SYNTHETIC UNSENT");assertions++;
   }
   // Cancelled ordinary navigation must not queue focus, emit intent, change route or discard a draft.
-  const home=item.shell==="platform"?"/platform":"/workforce";
-  const homeLink=page.locator(`header a[href="${home}"]`).first();
+  // The M38 canonical task opens in the workforce shell even for a platform administrator.
+  const home=route.startsWith("/platform")?"/platform":`/workforce?area=${item.id.split("-")[0]}#app-content`;
+  const homeLink=page.locator("header").getByRole("link",{name:"SYNQORIA",exact:true});
+  assert.equal(await homeLink.getAttribute("href"),home);
+  if(item.role==="platform-admin")assert.equal(await page.locator('header nav a[href="/platform"]').count(),1);
   await page.locator("#draft").focus();
   const intents=await page.evaluate(()=>window.__intents.length);
   await page.evaluate(()=>window.__veto=true);await homeLink.dispatchEvent("click",{button:0});
@@ -88,9 +91,15 @@ try{
   assert.equal(await homeLink.evaluate(e=>e===document.activeElement),true);
   await page.evaluate(()=>{window.__commit(window.__queued);window.__hold=false;});
   await page.waitForFunction(()=>document.activeElement?.id==="app-content");
-  assert.equal(await page.evaluate(()=>location.pathname),home);assertions++;
+  assert.equal(await page.evaluate(()=>location.pathname+location.search+location.hash),home);assertions++;
   // Mobile drawer closes after an actual area route and focus leaves its now-hidden links.
   if(width===320){
+   if(item.role==="platform-admin"){
+    assert.equal(await page.locator("#app-sidebar nav a").count(),1);
+    const platformLink=page.locator('header nav a[href="/platform"]');
+    await platformLink.focus();await platformLink.press("Enter");
+    await page.waitForFunction(()=>location.pathname==="/platform"&&document.activeElement?.id==="app-content");
+   }
    await page.locator('header button[aria-controls="app-sidebar"]').click();
    const area=page.locator("#app-sidebar nav a").nth(1);await area.focus();await area.press("Enter");
    await page.waitForFunction(()=>document.activeElement?.id==="app-content");

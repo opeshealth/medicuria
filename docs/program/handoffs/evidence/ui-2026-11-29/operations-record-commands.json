@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "synqoria.operations-record-command-ui.v1",
+  "date": "2026-11-29",
+  "application": "d892f23596ff782577031b31a55fcf35e8457ff8",
+  "baselineApplication": "04ce43272308f9b2f93bc99f1427c281c001f621",
+  "workbenchSource": "apps/web/components/OperationsWorkbench.tsx",
+  "workbenchGitContentSHA256": "021773e9258c8090bf82b85a78582fb4517a5cd417cf4c0fb5add8ce6b6d50e6",
+  "testGitContentSHA256": "df6366fa6452fdefdfd184e33353c9867f0cc5296bd20222a31266d13e7def2b",
+  "scope": "Shared operations workbench with a synthetic M22 non-medication stock record in React StrictMode and Windows Chrome. HTTP requests and responses are controlled by the test.",
+  "before": {
+    "wrongRecordTransitionReceiptDisplayedSuccess": true,
+    "retryAfterLostStockResponseChangedCommandKey": true,
+    "fixtureStockCommits": 1,
+    "duplicateStockPostingObserved": false
+  },
+  "trackedTest": {
+    "command": "node tests/operations_record_write_persistence.browser.mjs",
+    "resultFile": "operations-record-first-regressions.json",
+    "assertionGroupsPassed": 62,
+    "exitCode": 0,
+    "applicationSourceOverride": false,
+    "stdoutSHA256": "33c774eb6981e083b9e6cf8d0cc77f81fe0859c27d97ddd2d14177a586510103",
+    "environment": "Chrome 158.0.8127.88 on Windows, Node v26.13.0, Playwright Core 1.48.2"
+  },
+  "observations": [
+    "A confirmed transition advances the original scoped record by one revision, preserves its identity and contains the submitted fields. A response from another record, facility or revision leaves the request unconfirmed.",
+    "A lost response keeps the original command identifier, body and expected version for retry. The page distinguishes an initial refusal, an uncertain retry, a confirmed save followed by a failed refresh, and a superseded result.",
+    "The stock endpoint returns a balance without an item or command identifier. The page checks its lot, bin, integer quantities and arithmetic and reads the scoped item before and after reading balances. An absent row or concurrent change keeps the request unconfirmed.",
+    "The stock ledger revision and the item revision are checked independently. A stock readback requires the exact returned balance for the submitted lot and bin.",
+    "A pending command locks the corresponding fields and record selection. A refused switch preserves the unsent fields. An acknowledged switch discards only the selected record's edits. A separate, unsubmitted form remains visible at its original revision.",
+    "An expired or replaced session clears private drafts and pending retries. Delayed list and command responses cannot reopen the old session's selection.",
+    "The six new bilingual messages are recorded in the French terminology review queue with independent review pending."
+  ],
+  "limits": {
+    "browserFixtureUsesRealDatabase": false,
+    "persistentDraftAcrossBrowserRestartClaimed": false,
+    "positiveGovernedStockMovementVerifiedInPostgreSQL": false,
+    "allPlatformFormSavesVerified": false,
+    "hospitalReleaseAuthorized": false
+  }
+}
