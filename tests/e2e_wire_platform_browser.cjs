@@ -49,7 +49,7 @@ const journeys = [
   await fromWorkspace(page, "/workforce/clinical/M28-S01", "/workforce/clinical/M28-S04");
   await page.locator("#gv-rk").fill(key);
   await page.locator("#gv-re").fill("Synthetic report " + token);
-  await page.locator("#gv-rf").fill("Rapport synthÃ©tique " + token);
+  await page.locator("#gv-rf").fill("Rapport synthétique " + token);
   await page.locator("#gv-rm").fill("synthetic.metric");
   await page.locator("#gv-rd").fill("31");
   await page.locator("#gv-rp").fill("m28:report_read");
