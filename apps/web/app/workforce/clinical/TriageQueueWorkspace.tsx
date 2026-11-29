@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./clinical-read.css";
@@ -16,7 +16,7 @@ const text={
  fr:{handoverTitle:"Affectation et transmission du triage",handoverSubtitle:"Consultez les transmissions en attente autorisées pour des dossiers précisément identifiés. Les affectations et validations restent verrouillées.",handoverNotice:"Aucune affectation, réception ou clôture du triage n'est effectuée. Les décisions exigent une API clinique autorisée et auditée.",title:"File de triage",subtitle:"Lecture autorisée d'une liste explicite de dossiers dans le contexte du patient. Aucune recherche libre de patients.",patient:"UUID du patient",cases:"UUID des dossiers autorisés (un par ligne, maximum 50)",view:"Vue de triage",station:"UUID du poste ou clinicien obligatoire",after:"Heure limite UTC",action:"Charger les dossiers autorisés",clear:"Effacer le contexte sensible",stageFilter:"Filtrer par étape",sort:"Trier par arrivée",newest:"Plus récents",oldest:"Plus anciens",none:"Toutes les étapes",loading:"Chargement de la file autorisée",idle:"Aucun dossier chargé",ready:"Statut actuel autorisé",invalid:"Saisir un UUID patient et 1 à 50 dossiers distincts et les filtres requis",login:"Session vérifiée nécessaire",denied:"Aucune liste autorisée ne peut être divulguée",unavailable:"Service de triage indisponible",noRows:"Aucun dossier autorisé",case:"Référence du dossier",stage:"Étape",revision:"Révision",arrived:"Arrivée UTC",stationCol:"Poste",assigned:"Clinicien affecté",alerts:"Alertes",noneAssigned:"Non attribué",paused:"Suspendu",hold:"Blocage sécurité",escalated:"Escalade",back:"Personnel",notice:"Aucune évaluation clinique, commande de file, transmission, signature, score ou recherche de patient n'est réalisée ici. Chaque demande est revérifiée par le serveur."}
 };
 export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FACILITY_QUEUE",fixedView=false}:{screenId?:"M03-S01"|"M03-S05";initialView?:View;fixedView?:boolean}={}){
- const [locale,setLocale]=useState<"en"|"fr">("en");useShellLangSync(setLocale);
+ const [locale,setLocale]=useShellLanguage();
  const [view,setView]=useState<View>(initialView),[truncated,setTruncated]=useState(false);
  const [station,setStation]=useState(""),[after,setAfter]=useState("");
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("idle");

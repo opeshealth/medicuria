@@ -1,0 +1,21 @@
+export type DisplayLanguage = "en" | "fr";
+export const LANGUAGE_PREFERENCE = "synq_lang";
+export const LANGUAGE_HEADER = "x-synqoria-display-language";
+
+export function displayLanguage(value: unknown): DisplayLanguage | null {
+  return value === "en" || value === "fr" ? value : null;
+}
+
+export function browserLanguage(header: string | null): DisplayLanguage {
+  let chosen: DisplayLanguage = "en", bestQuality = 0;
+  for (const entry of (header ?? "").split(",")) {
+    const [tag, weight] = entry.trim().toLowerCase().split(";");
+    const language = displayLanguage(tag.split("-")[0]);
+    const quality = weight === undefined ? 1 : Number(/^q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.exec(weight.trim())?.[1]);
+    if (language && quality > bestQuality) {
+      chosen = language;
+      bestQuality = quality;
+    }
+  }
+  return chosen;
+}

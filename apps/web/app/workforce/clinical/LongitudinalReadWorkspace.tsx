@@ -1,6 +1,6 @@
 "use client";
 import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
-import {setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
@@ -8,6 +8,9 @@ import VitalsTrendChart from "../../../components/observations/VitalsTrendChart"
 import {filterByTimeRange} from "../../../lib/observations/vitals-trend";
 import "./longitudinal-read.css";
 import {useM05NavigationHandoff} from "../../../components/notes/M05TaskLinks";
+import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,clearClinicalWorkspaceEntry,handoffClinicalWorkspace,takeClinicalWorkspaceEntry} from "../../../lib/m05/clinical-workspace-entry";
+import {dropContext as dropClinicalTaskContext} from "../../../lib/m05/task-context";
+import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
 import {takeContext as takeClinicalTaskContext,type M05Context} from "../../../lib/m05/task-context";
 
 export type LongitudinalScreenId="M04-S02"|"M05-S01"|"M05-S04"|"M05-S05"|"M06-S02"|"M06-S03"|"M06-S04"|"M06-S05";
@@ -43,24 +46,35 @@ type EncounterSelection={patient:string;encounter:string};
 type ContextProps={initialContext?:EncounterSelection|null;contextLocked?:boolean;refreshContext?:number;onContextCleared?:()=>void;onAuthorizedContext?:(context:EncounterSelection)=>void;onReadBusy?:(busy:boolean)=>void;onSelectedContextChange?:(context:EncounterSelection|null)=>void;beforeContextChange?:()=>boolean;onAccessDenied?:()=>void};
 export default function LongitudinalReadWorkspace({screenId,initialContext,contextLocked=false,refreshContext=0,onContextCleared,onAuthorizedContext,onReadBusy,onSelectedContextChange,beforeContextChange,onAccessDenied}:{screenId:LongitudinalScreenId}&ContextProps){
  const setting=config[screenId];
- const [locale,setLocale]=useState<"en"|"fr">("en"),t=copy[locale];useShellLangSync(setLocale);
+ const [locale,setLocale]=useShellLanguage(),t=copy[locale];
  const [patientId,setPatientId]=useState(""),[encounterId,setEncounterId]=useState(""),[memberId,setMemberId]=useState(""),[codeValue,setCodeValue]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[result,setResult]=useState<ResponseData|null>(null);
  const [search,setSearch]=useState(""),[rangeFrom,setRangeFrom]=useState(""),[rangeTo,setRangeTo]=useState("");
  const controller=useRef<AbortController|null>(null);
  const [seedLoad,setSeedLoad]=useState(false);
  const clinicalHandoff=useRef<M05Context|null>(null);
- useEffect(()=>{if(screenId!=="M05-S01"||initialContext!==undefined)return;clinicalHandoff.current=takeClinicalTaskContext()??clinicalHandoff.current;const value=clinicalHandoff.current;if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);}},[screenId,initialContext]);
+ const entryBoundary=useRef<string|null>(null);
+ useEffect(()=>{
+  if(screenId!=="M05-S01"||initialContext!==undefined)return;
+  if(!clinicalHandoff.current){
+   const entry=takeClinicalWorkspaceEntry();
+   if(entry){clinicalHandoff.current=entry;entryBoundary.current=clinicalWorkspaceSessionBoundary();dropClinicalTaskContext();}
+   else clinicalHandoff.current=takeClinicalTaskContext();
+  }
+  const value=clinicalHandoff.current;
+  if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);}
+ },[screenId,initialContext]);
  useEffect(()=>{if(initialContext){setPatientId(initialContext.patient);setEncounterId(initialContext.encounter);setSeedLoad(true);}},[initialContext]);
  useLayoutEffect(()=>{
   onReadBusy?.(phase==="loading");
   return ()=>onReadBusy?.(false);
  },[phase,onReadBusy]);
  useEffect(()=>{onSelectedContextChange?.(uuid.test(patientId)&&uuid.test(encounterId)?{patient:patientId,encounter:encounterId}:null);},[patientId,encounterId,onSelectedContextChange]);
- const clear=useCallback(()=>{controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
+ const clear=useCallback(()=>{clinicalHandoff.current=null;entryBoundary.current=null;clearClinicalWorkspaceEntry();controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
  useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")clear();};document.addEventListener("visibilitychange",onHide);return()=>{controller.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[clear]);
  const requireMember=["note","lineage"].includes(setting.resource),requireCode=setting.resource==="observations";
  const load=useCallback(async(after?:string)=>{
+  if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
   controller.current?.abort();const abort=new AbortController();controller.current=abort;if(!after)setResult(null);
   if(!uuid.test(patientId)||!uuid.test(encounterId)||requireMember&&!uuid.test(memberId)||requireCode&&!code.test(codeValue)){setPhase("invalid");return;}
   setPhase("loading");
@@ -69,15 +83,21 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
   try{
    const response=await fetch(endpoint,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:abort.signal});
    if(abort.signal.aborted)return;
-   if(response.status===401){onAccessDenied?.();onContextCleared?.();setPhase("login");return;}
-   if(response.status===403||response.status===404){onAccessDenied?.();onContextCleared?.();setPhase("denied");return;}
+   if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
+   if(response.status===401){if(entryBoundary.current)clear();onAccessDenied?.();onContextCleared?.();setPhase("login");return;}
+   if(response.status===403||response.status===404){if(entryBoundary.current)clear();onAccessDenied?.();onContextCleared?.();setPhase("denied");return;}
    if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){onContextCleared?.();setPhase("unavailable");return;}
    const value:unknown=await response.json();
    if(abort.signal.aborted)return;
+   if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
    if(!value||typeof value!=="object"||Array.isArray(value)){onContextCleared?.();setPhase("unavailable");return;}
    const obj=value as Record<string,unknown>;
    if(obj.patientId!==patientId||obj.encounterId!==encounterId||obj.resource!==setting.resource||
     typeof obj.facilityId!=="string"||!uuid.test(obj.facilityId)||!obj.data||typeof obj.data!=="object"){onContextCleared?.();setPhase("unavailable");return;}
+   if(entryBoundary.current&&setting.resource==="summary"){
+    const summary=obj.data as Partial<Summary>;
+    if(summary.encounterId!==encounterId||!Number.isSafeInteger(summary.revision)||Number(summary.revision)<0||typeof summary.stage!=="string"){clear();setPhase("unavailable");return;}
+   }
    if(after&&setting.resource==="observations"){
     // append the next cursor page; the first page stays visible if this page fails validation
     setResult(prev=>{
@@ -93,7 +113,7 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
    if(screenId==="M05-S01")clinicalHandoff.current=null;
    setPhase("ready");
   }catch{if(!abort.signal.aborted){onContextCleared?.();setPhase("unavailable");}}
- },[patientId,encounterId,memberId,codeValue,requireMember,requireCode,setting.resource,onContextCleared,onAuthorizedContext,onSelectedContextChange,onAccessDenied,screenId]);
+ },[patientId,encounterId,memberId,codeValue,requireMember,requireCode,setting.resource,onContextCleared,onAuthorizedContext,onSelectedContextChange,onAccessDenied,screenId,clear]);
  function visibleRows(rows:Observation[]):Observation[]{
   const term=search.trim().toLowerCase();
   return rows.filter(x=>!term||[x.code,x.status,x.value,x.unit,x.measuredAt,x.sourceType??"",x.device??""].join(" ").toLowerCase().includes(term));
@@ -105,6 +125,35 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
  const data=result?.data;
  const summary=setting.resource==="summary"&&phase==="ready"?data as Summary:null;
  useM05NavigationHandoff(screenId==="M05-S01"&&summary&&result?.patientId===patientId&&result.encounterId===encounterId?{patient:patientId,encounter:encounterId}:null);
+ // Only a matched, loaded M04 summary can supply this existing cross-module action.
+ const verifiedEntry=screenId==="M04-S02"&&summary&&summary.encounterId===encounterId&&Number.isSafeInteger(summary.revision)&&summary.revision>=0&&typeof summary.stage==="string"&&result?.patientId===patientId&&result.encounterId===encounterId?{patient:patientId,encounter:encounterId}:null;
+ const entrySource=useRef<{scope:string;boundary:string|null}|null>(null);
+ const entryCurrent=useRef<EncounterSelection|null>(null);
+ entryCurrent.current=contextLocked?null:verifiedEntry;
+ const entryScope=verifiedEntry?verifiedEntry.patient+"/"+verifiedEntry.encounter:null;
+ if(!entryScope)entrySource.current=null;
+ else if(entrySource.current?.scope!==entryScope)entrySource.current={scope:entryScope,boundary:clinicalWorkspaceSessionBoundary()};
+ const sendClinicalEntry=useCallback(()=>{
+  const current=entryCurrent.current,boundary=entrySource.current?.boundary??null;
+  // An explicit M04 entry must never fall back to an older task's patient hint.
+  dropClinicalTaskContext();
+  if(!current||!handoffClinicalWorkspace(current,boundary)){clearClinicalWorkspaceEntry();return;}
+ },[]);
+ useEffect(()=>{
+  if(screenId!=="M04-S02")return;
+  if(!entryScope)clearClinicalWorkspaceEntry();
+ },[screenId,entryScope]);
+ useEffect(()=>{
+  if(screenId!=="M04-S02")return;
+  const intent=(event:Event)=>{
+   const href=(event as CustomEvent<unknown>).detail;
+   let target:URL;try{if(typeof href!=="string")throw Error();target=new URL(href,location.origin);}catch{clearClinicalWorkspaceEntry();return;}
+   if(target.origin===location.origin&&!target.username&&!target.password&&!target.search&&!target.hash&&target.pathname===CLINICAL_WORKSPACE_ROUTE)sendClinicalEntry();
+   else clearClinicalWorkspaceEntry();
+  };
+  window.addEventListener("synqoria:navigation-intent",intent);
+  return()=>window.removeEventListener("synqoria:navigation-intent",intent);
+ },[screenId,sendClinicalEntry]);
  const note=setting.resource==="note"&&phase==="ready"?data as Note:null;
  const lines=setting.resource==="lineage"&&phase==="ready"?(data as {lineage:Observation[]}).lineage:null;
  const observations=setting.resource==="observations"&&phase==="ready"?(data as {observations:Observation[]}).observations:null;
@@ -120,8 +169,8 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
   <div className="syn-long-header-actions">
    <Link href="/workforce/clinical"><ArrowLeft size={22} aria-hidden="true"/>{t.back}</Link>
    <div className="syn-long-language" role="group" aria-label={locale==="fr"?"Langue":"Language"}>
-    <button type="button" onClick={()=>setShellLang("en")} aria-pressed={locale==="en"}>EN</button>
-    <button type="button" onClick={()=>setShellLang("fr")} aria-pressed={locale==="fr"}>FR</button>
+    <button type="button" onClick={()=>setLocale("en")} aria-pressed={locale==="en"}>EN</button>
+    <button type="button" onClick={()=>setLocale("fr")} aria-pressed={locale==="fr"}>FR</button>
    </div>
   </div>
   <header className="syn-long-head"><h1>{locale==="fr"?setting.fr:setting.en}</h1><p>{locale==="fr"?setting.explainFr:setting.explainEn}</p></header>
@@ -139,6 +188,7 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
    {phase==="ready"&&result&&<>
     <p className="syn-long-facility">{t.facility}: {result.facilityId}</p>
     {summary&&<dl className="syn-long-grid"><Field name={t.encounter} value={summary.encounterId}/><Field name={t.revision} value={summary.revision}/><Field name={t.stage} value={summary.stage}/><Field name={t.leave} value={summary.onLeave?t.yes:t.no}/><Field name={t.countNotes} value={summary.notes}/><Field name={t.countObservations} value={summary.observations}/><Field name={t.auditHead} value={summary.auditHead}/></dl>}
+    {verifiedEntry&&!contextLocked&&<p><Link className="syn-long-entry-action" href={CLINICAL_WORKSPACE_ROUTE} onClick={event=>{if(isEncounterNavigation(event))sendClinicalEntry();}}>{locale==="fr"?"Ouvrir l’espace clinique":"Open clinical workspace"}</Link></p>}
     {summary&&screenId==="M05-S01"&&<p><Link href="/workforce/clinical/M05-S02" onClick={()=>{try{sessionStorage.setItem("synqoria.m05.startNote",JSON.stringify({patient:patientId,encounter:encounterId}));}catch{/* the editor then asks for the identifiers */}}}>{locale==="fr"?"Commencer une note clinique":"Start clinical note"}</Link></p>}
     {note&&<section className="syn-long-note"><h3>{t.title}: {note.title}</h3><dl className="syn-long-grid"><Field name={t.member} value={note.id}/><Field name={t.noteStatus} value={note.status}/><Field name={t.author} value={note.author}/><Field name={t.confidential} value={note.confidential?t.yes:t.no}/></dl><h4>{t.body}</h4><div className="syn-long-note-body">{note.body}</div></section>}
     {isTrend&&<><div className="syn-long-form"><label>{t.rangeFrom}<input type="datetime-local" value={rangeFrom} onChange={e=>setRangeFrom(e.target.value)} aria-label={t.rangeFrom}/></label><label>{t.rangeTo}<input type="datetime-local" value={rangeTo} onChange={e=>setRangeTo(e.target.value)} aria-label={t.rangeTo}/></label></div><p className="syn-long-facility">{t.rangeScope} {t.corrections}: {ranged.rows.filter(r=>r.replaces).length}</p>{ranged.invalid&&<p className="syn-long-status" role="alert">{t.rangeInvalid}</p>}<VitalsTrendChart rows={ranged.rows} locale={locale}/></>}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {Files, UserRound} from "lucide-react";
-import {parseLocale} from "../../lib/m18/documents";
+import {requestLanguage} from "../../lib/app-shell/request-language";
 import styles from "../../components/m18/portal-entry.module.css";
 
 export const metadata={title:"SYNQORIA patient portal",robots:{index:false,follow:false}};
@@ -23,7 +23,7 @@ const copy={
 };
 
 export default async function PortalEntry({searchParams}:{searchParams:Promise<{lang?:string|string[]}>}){
- const locale=parseLocale((await searchParams).lang);
+ const locale=await requestLanguage((await searchParams).lang);
  const t=copy[locale],other=locale==="fr"?"en":"fr";
  return <main className={styles.page} lang={locale}>
   <nav className={styles.nav} aria-label={t.title}>

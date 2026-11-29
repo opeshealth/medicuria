@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
@@ -70,7 +70,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
   spellCheck={false} value={value} onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function IntegrationWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=languages[lang];
+ const [lang,setLang]=useShellLanguage();const t=languages[lang];
  const [fields,setFields]=useState<Fields>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [messageRows,setMessageRows]=useState<Row[]>([]);

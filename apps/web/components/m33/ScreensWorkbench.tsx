@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
@@ -92,7 +92,7 @@ const iso=(v:string)=>new Date(v).toISOString();
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 
 export function ScreensWorkbench({screen}:{screen:ScreensId}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=T[lang];
  const [state,setState]=useState<State>("loading");
  const [notice,setNotice]=useState("");

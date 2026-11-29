@@ -1,11 +1,11 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
-import {dict,detectLang,errorText,label,type Lang,type Key} from "./medication-i18n";
+import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -67,7 +67,7 @@ function Select({id,label:text,value,options,onChange,show}:{id:string;label:str
 }
 
 export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [error,setError]=useState("");const [refusal,setRefusal]=useState("");
  const [patient,setPatient]=useState("");const [encounter,setEncounter]=useState("");const [order,setOrder]=useState("");
@@ -80,8 +80,6 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [autoOrder,setAutoOrder]=useState("");
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
  useEffect(()=>{
-  let stored:string|null=null;try{stored=localStorage.getItem("synq_lang");}catch{}
-  setLang(detectLang(stored,navigator.language));
   // Older links carried ?patient= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
   const q=new URLSearchParams(location.search),legacy={patient:q.get("patient")??undefined,order:q.get("order")??undefined};
   if(q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);

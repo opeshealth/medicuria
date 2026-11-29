@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import Link from "next/link";
 import {call,uuid,code,type EventRow,type RequestRow,type HoldRow,
@@ -117,7 +117,7 @@ function Confirm({open,message,title,yes,no,onYes,onNo}:{open:boolean;message:st
  </dialog>;
 }
 export function AuditWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const [form,setForm]=useState<Fields>(initial);
  const [records,setRecords]=useState<EventRow[]>([]);
  const [requests,setRequests]=useState<RequestRow[]>([]);

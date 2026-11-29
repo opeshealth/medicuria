@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff} from "../../lib/clinical-bff";
@@ -22,7 +22,7 @@ const dict={
   dup:"Indicateur de doublon",dupOff:"La recherche de doublons n'est pas reliée à cet écran. Aucune correspondance n'est supposée ; utilisez M01-S05 pour l'examen fondé sur des preuves.",dupUnknown:"Ouvrez un patient pour lire l'indicateur de doublon.",dupNone:"Aucune piste de doublon indexée. L'absence de piste ne prouve pas l'unicité.",dupLeads:"piste(s) de doublon possible(s) dans l'index à clé nom et date de naissance. Une piste n'est jamais un doublon confirmé ; examinez-la dans M01-S05.",dupUnavailable:"Indicateur de doublon indisponible (rôle de réviseur requis ou service indisponible). Ce n'est pas un résultat négatif.",review:"Examiner les doublons (M01-S05)",more:"Charger la suite"}
 } as const;
 export function PatientIdentityPanel({screen}:{screen:"M01-S01"|"M01-S03"}){
- const [lang,setLang]=useState<"en"|"fr">("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [rows,setRows]=useState<Row[]>([]),[next,setNext]=useState<string|undefined>();
  const [q,setQ]=useState(""),[st,setSt]=useState<StatusFilter>("ALL");
  const [sel,setSel]=useState<Detail|null>(null),[picked,setPicked]=useState("");

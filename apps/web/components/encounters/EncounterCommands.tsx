@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,Stethoscope} from "lucide-react";
@@ -117,24 +117,10 @@ function Action({id,label,reason,busy,onClick}:{id:string;label:string;reason:st
  return <span><button type="button" disabled={busy||Boolean(reason)} aria-describedby={reason?id+"-why":undefined} onClick={onClick}>{label}</button>{reason&&<small id={id+"-why"}> {reason}</small>}</span>;
 }
 
-/** Follows the language of the screen this panel is mounted under, so a screen never carries two language controls. */
-function useHostLanguage():Locale{
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
- const host=useRef<MutationObserver|null>(null);
- useEffect(()=>{
-  const main=document.querySelector("main");
-  if(!main)return;
-  const sync=()=>setLang(main.lang==="fr"?"fr":"en");
-  sync();
-  host.current=new MutationObserver(sync);
-  host.current.observe(main,{attributes:true,attributeFilter:["lang"]});
-  return ()=>host.current?.disconnect();
- },[]);
- return lang;
-}
+
 
 export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounter&{embedded?:boolean}={}){
- const lang=useHostLanguage(),t=dict[lang],e=useEncounter(options);
+ const [lang]=useShellLanguage(),t=dict[lang],e=useEncounter(options);
  const planned=e.revision===null?t.needLoad:e.stage!=="PLANNED"?t.needPlanned:"";
  return <section className={styles.panel} lang={lang} aria-label={t.stateTitle}><h2>{t.stateTitle}</h2>
   <Context lang={lang} e={e} t={t} prefix="es" embedded={embedded}/>
@@ -146,7 +132,7 @@ export function EncounterStatePanel({embedded=false,...options}:EmbeddedEncounte
 }
 
 export function AdmissionWorkbench(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [reason,setReason]=useState(""),[bed,setBed]=useState(""),[ward,setWard]=useState("");
  e.guard.current=()=>!(reason||bed||ward)||window.confirm(lang==="fr"?"Changer de consultation effacera les champs de ce formulaire. Enregistrez d’abord les modifications nécessaires. Continuer ?":"Changing encounter will clear this form. Save any changes you need first. Continue?");
  useEffect(()=>{setReason("");setBed("");setWard("");},[e.scopeKey]);
@@ -199,7 +185,7 @@ export function TransferCommandsPanel({lang}:{lang:Locale}){
 
 /** M04-S06. The plan text is the clinician's own; the service enforces the stage, leave and responsible-clinician preconditions. */
 export function DischargePlanningWorkbench(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [plan,setPlan]=useState("");
  e.guard.current=()=>!plan||window.confirm(lang==="fr"?"Changer de consultation effacera le plan saisi. Continuer ?":"Changing encounter will clear the entered plan. Continue?");
  useEffect(()=>{setPlan("");},[e.scopeKey]);
@@ -218,7 +204,7 @@ export function DischargePlanningWorkbench(){
 
 /** M04-S07. Needs encounter.discharge.authorize at the service; the authority value is entered by the clinician and never defaulted. */
 export function DischargeAuthorityWorkbench(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang],e=useEncounter();useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=dict[lang],e=useEncounter();
  const [authority,setAuthority]=useState("");
  e.guard.current=()=>!authority||window.confirm(lang==="fr"?"Changer de consultation effacera la référence saisie. Continuer ?":"Changing encounter will clear the entered reference. Continue?");
  useEffect(()=>{setAuthority("");},[e.scopeKey]);

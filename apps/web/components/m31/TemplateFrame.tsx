@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
@@ -36,7 +36,7 @@ export function useTemplates(){
  useEffect(()=>{load();},[load]);
  return {state,notice,setNotice,items,load};
 }
-export function useLocale(){const [locale,setLocale]=useState<Locale>("en");useShellLangSync(setLocale);return {locale,setLocale,t:STRINGS[locale] as Strings};}
+export function useLocale(){const [locale,setLocale]=useShellLanguage();return {locale,setLocale,t:STRINGS[locale] as Strings};}
 type Props={screenId:string;name:string;nameFr:string;locale:Locale;setLocale:(l:Locale)=>void;t:Strings;state:LoadState;notice:string;onRefresh:()=>void;children:ReactNode};
 export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,notice,onRefresh,children}:Props){
  return <section className={styles.opsWorkbench} aria-labelledby="m31-heading" lang={locale}>

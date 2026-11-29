@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useState} from "react";
 import Link from "next/link";
 import "./clinical-read.css";
@@ -14,7 +14,7 @@ const helpTopics:LinkInfo[]=[
  {id:"support",title:"Institutional support and access requests",titleFr:"Assistance institutionnelle et accès",summary:"Contact the hospital’s approved helpdesk outside this unintegrated interface. Do not submit patient details in unverified channels.",summaryFr:"Contactez l'assistance autorisée de l'hôpital. Ne partagez jamais de données patient par canal non vérifié.",href:"/workforce",tags:["helpdesk","support","request","access"]}
 ];
 export default function HelpAndSafeNavigation({mode}:{mode:"help"|"notFound"}){
- const [lang,setLang]=useState<"en"|"fr">("en"),[search,setSearch]=useState("");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),[search,setSearch]=useState("");
  const topics=helpTopics.filter(x=>[x.title,x.titleFr,x.summary,x.summaryFr,x.id,...x.tags].join(" ").toLowerCase().includes(search.toLowerCase().trim()));
  const help=mode==="help";
  return <main className="syn-live-workspace" lang={lang} data-real-screen-id={help?"G-S11":"G-S12"}>

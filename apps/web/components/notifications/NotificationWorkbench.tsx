@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -69,7 +69,7 @@ function Field({id,label,value,onChange}:{id:string;label:string;value:string;on
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function NotificationWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const failuresView=screen==="M37-S04";
  const [rows,setRows]=useState<Job[]>([]),[state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [filter,setFilter]=useState(""),[sel,setSel]=useState<Job|null>(null),[attempts,setAttempts]=useState<Attempt[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]);

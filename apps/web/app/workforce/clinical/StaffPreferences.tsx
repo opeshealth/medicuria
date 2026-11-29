@@ -1,9 +1,9 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
+import {useCallback,useContext,useEffect,useState} from "react";
 import Link from "next/link";
 import {defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY} from "../../../lib/workforce-preferences.mjs";
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
-import {readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {InitialShellLanguage,readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import "./settings.css";
 function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.lang=p.language;
@@ -16,14 +16,15 @@ const copy={
  fr:{title:"Paramètres et accessibilité",intro:"Les préférences de présentation sont conservées dans ce navigateur sans données médicales ou identifiants de connexion.",language:"Langue",time:"Format de l’heure",density:"Densité de l’interface",contrast:"Contraste",motion:"Animation et mouvement",comfortable:"Confortable",compact:"Compact",standard:"Standard",high:"Contraste élevé",system:"Selon l'appareil",reduced:"Réduire les animations",save:"Enregistrer les préférences",reset:"Réinitialiser",saved:"Préférences enregistrées dans le navigateur",error:"Stockage indisponible; changements conservés en mémoire",loaded:"Préférences chargées",sample:"Aperçu de l’heure",back:"Retour aux opérations",privacy:"Seuls langue, format horaire, densité, contraste et mouvements sont stockés. Aucune donnée patient ou jeton d’authentification."}
 };
 export default function StaffPreferences(){
- const [p,setP]=useState<UiPreferences>(()=>defaultPreferences());
+ const requestLocale=useContext(InitialShellLanguage);
+ const [p,setP]=useState<UiPreferences>(()=>({...defaultPreferences(),language:requestLocale??"en"}));
  const [message,setMessage]=useState(""),[mounted,setMounted]=useState(false);
  useEffect(()=>{
   try{
    const stored=window.localStorage.getItem(PREFERENCE_KEY);
    const value=decodePreferences(stored);
    const shellLanguage=readShellLang();
-   const initial={...value,language:shellLanguage??value.language};
+   const initial={...value,language:shellLanguage??(stored?value.language:requestLocale??value.language)};
    setP(initial);
    applyNonclinicalPreferences(initial);
    if(stored&&!shellLanguage)setShellLang(value.language);
@@ -41,7 +42,7 @@ export default function StaffPreferences(){
    }
   };
   window.addEventListener("storage",onStorage);return()=>window.removeEventListener("storage",onStorage);
- },[]);
+ },[requestLocale]);
  const applyShellLanguage=useCallback((language:UiPreferences["language"])=>{
   setP(previous=>previous.language===language?previous:{...previous,language});
  },[]);

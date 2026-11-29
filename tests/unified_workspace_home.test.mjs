@@ -28,10 +28,11 @@ const css=readFileSync(path.join(repository,"apps/web/components/app-shell/works
 const source=readFileSync(path.join(repository,"apps/web/components/app-shell/ModuleHome.tsx"),"utf8");
 const base={signedIn:true,identityReady:true,user:"Synthetic staff",facility:null,statuses:{}};
 const render=(statuses={},extra={},scope="workforce")=>renderToStaticMarkup(React.createElement(ModuleHome,{scope,state:{...base,statuses,...extra}}));
+const primaryMarkup=html=>html.replace(/<details class="moreStarts"[\s\S]*?<\/details>/g,"");
 test("task workspace replaces the module directory",()=>{
  const html=render(Object.fromEntries(catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"])));
  assert.match(html,/<h1>Your workspace<\/h1>/);assert.match(html,/Start a task/);assert.match(html,/Patient care/);assert.match(html,/Care coordination/);assert.match(html,/Hospital operations/);
- assert.doesNotMatch(html,/All screens|Module status summary|data-module=|M\d{2}-S\d{2}<|[0-9]+ screens/);assert.ok((html.match(/class="task"/g)||[]).length<=6);
+ assert.doesNotMatch(html,/All screens|Module status summary|data-module=|M\d{2}-S\d{2}<|[0-9]+ screens/);assert.ok((html.split('<details class="moreStarts"')[0].match(/class="task"/g)||[]).length<=6);
 });
 test("only server-visible module task starts appear",()=>{
  const html=render({M10:"available",M24:"role",M28:"off",M19:"setup",M04:"unreachable"});assert.match(html,/Open nursing tasks/);assert.doesNotMatch(html,/Review staff rosters|Review hospital analytics|Open cashier work|Open the patient worklist/);
@@ -54,7 +55,7 @@ test("no invented workload or identity-metadata clinical API",()=>{
  assert.doesNotMatch(source,/verified-session|fetch\(|localStorage|sessionStorage|Math\.random|patients waiting|appointments today/);assert.match(render({M28:"available"}),/Review hospital analytics/);
 });
 test("flat responsive20px reading surfaces retain outline icons",()=>{
- assert.match(css,/font-size:20px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/@media\(max-width:1050px\)/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);assert.match(css,/fill:none/);assert.match(source,/Votre espace de travail/);assert.match(source,/useShellLangSync/);
+ assert.match(css,/font-size:20px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:600px\)/);assert.match(css,/@media\(max-width:1050px\)/);assert.doesNotMatch(css,/box-shadow|gradient|glow|font-size:1[0-9]px/);assert.match(css,/fill:none/);assert.match(source,/Votre espace de travail/);assert.match(source,/useShellLanguage/);
 });
 
 const {OverviewContent,readWorkspaceOverview,validDashboard,validRegistryPage,visibleOverviewData}=load("apps/web/components/app-shell/WorkspaceOverview.tsx");
@@ -110,12 +111,21 @@ test("an authorised medication administration nurse has a canonical starting tas
 
 for(const [name,id,label] of [["pharmacist","M13","Open pharmacy work"],["nurse","M10","Open nursing tasks"],["laboratory","M11","Open laboratory work"]])test(name+" confirmed task wins over earlier unconfirmed starts without persona inference",()=>{
  const html=render({M05:"check",M04:"check",M02:"check",M19:"check",[id]:"available"},{user:"Arbitrary label"});
- assert.match(html,new RegExp(label));assert.doesNotMatch(html,/Open clinical care|Open the patient worklist|Plan appointments|Open cashier work|Access is decided when you open a task/);
- assert.equal((html.match(/class="task"/g)||[]).length,1);
+ assert.match(primaryMarkup(html),new RegExp(label));assert.doesNotMatch(primaryMarkup(html),/Open clinical care|Open the patient worklist|Plan appointments|Open cashier work|Access is decided when you open a task/);
+ assert.equal((primaryMarkup(html).match(/class="task"/g)||[]).length,1);
 });
 test("check-only starts remain usable and honestly labelled once",()=>{const html=render({M05:"check",M13:"check"});assert.match(html,/Open clinical care/);assert.match(html,/Open pharmacy work/);assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,1);});
-test("platform recommendations prefer confirmed tasks while preserving boundary",()=>{const html=render({M39:"check",M40:"available",M13:"available"},{},"platform");assert.match(html,/Review service reliability/);assert.doesNotMatch(html,/Manage hospital cells|Open pharmacy work/);});
+test("platform recommendations prefer confirmed tasks while preserving boundary",()=>{const html=render({M39:"check",M40:"available",M13:"available"},{},"platform");assert.match(html,/Review service reliability/);assert.doesNotMatch(primaryMarkup(html),/Manage hospital cells/);assert.doesNotMatch(html,/Open pharmacy work/);});
 
-test("confirmed specialist home suppresses unrelated check-only overview and recommendations",()=>{const html=render({M13:"available",M01:"check",M28:"check",M05:"check"});assert.match(html,/Open pharmacy work/);assert.doesNotMatch(html,/At a glance|Patient records|Hospital indicators|Open clinical care/);});
+test("confirmed specialist home suppresses unrelated check-only overview and recommendations",()=>{const html=render({M13:"available",M01:"check",M28:"check",M05:"check"});assert.match(html,/Open pharmacy work/);assert.doesNotMatch(html,/At a glance|Patient records|Hospital indicators/);assert.doesNotMatch(primaryMarkup(html),/Open clinical care/);});
 test("clinical check-only home still authorizes its existing overview reads",()=>{const html=render({M01:"check",M28:"check",M05:"check"});assert.match(html,/At a glance|Patient records|Hospital indicators/);assert.match(html,/Open clinical care/);});
-test("confirmed platform users entering workforce home have an explicit platform destination",()=>{const html=render({M39:"available",M05:"check",M01:"check",M28:"check"});assert.match(html,/href="\/platform"/);assert.match(html,/Open platform workspace/);assert.doesNotMatch(html,/Open clinical care|At a glance|Manage hospital cells/);});
+test("confirmed platform users entering workforce home have an explicit platform destination",()=>{const html=render({M39:"available",M05:"check",M01:"check",M28:"check"});assert.match(html,/href="\/platform"/);assert.match(html,/Open platform workspace/);assert.doesNotMatch(primaryMarkup(html),/Open clinical care/);assert.doesNotMatch(html,/At a glance|Manage hospital cells/);});
+
+test("omitted curated starts remain keyboard-discoverable without inventing role permissions",()=>{
+ const html=render({M04:"check",M05:"check",M09:"check",M10:"check",M01:"check",M28:"check"});
+ const disclosure=html.match(/<details class="moreStarts"[\s\S]*?<\/details>/)?.[0];assert.ok(disclosure);assert.doesNotMatch(disclosure,/<details[^>]* open/);
+ assert.match(disclosure,/More starting tasks|Access is decided when you open a task/);
+ assert.ok(disclosure.includes('href="/workforce/clinical/M09-S01"'));assert.match(disclosure,/Open medication rounds/);
+ const denied=render({M04:"check",M05:"check",M09:"role",M10:"off",M01:"check"});assert.doesNotMatch(denied,/Open medication rounds|Open nursing tasks/);
+ assert.doesNotMatch(render({M09:"available"}),/<details class="moreStarts"/);
+});

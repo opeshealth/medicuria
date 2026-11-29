@@ -1,4 +1,5 @@
 import {notFound,redirect} from "next/navigation";
+import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import ClinicalReadWorkspace from "../ClinicalReadWorkspace";
 import type {LiveScreenId} from "../ClinicalReadWorkspace";
 import StaffPreferences from "../StaffPreferences";
@@ -135,7 +136,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
  if(screenId==="M18-S07")return <ProxyAccessWorkbench/>;
  // M18 patient screens: the patient session decides access; a staff session gets the same refusal as /portal/patient.
- if(screen.module==="M18")return <PatientPortalGate locale="en" initial={screenId.slice(4) as PatientScreen}/>;
+ if(screen.module==="M18")return <PatientPortalGate locale={await requestLanguage()} initial={screenId.slice(4) as PatientScreen}/>;
  // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
  if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;
  // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.

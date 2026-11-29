@@ -1,7 +1,7 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useRef,useState} from "react";
 import {bff,csrfHeader,uuid,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -34,7 +34,7 @@ function Field({id,label,value,onChange}:{id:string;label:string;value:string;on
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function DiagnosisWorkbench(){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [f,setF]=useState({encounter:"",patient:"",system:"ICD-10" as typeof SYSTEMS[number],code:"",display:"",certainty:"CONFIRMED" as typeof CERTAINTY[number],role:"PRIMARY" as typeof ROLES[number],differential:"",evidence:"",errReason:""});
  const [rows,setRows]=useState<Row[]>([]),[sel,setSel]=useState<Row|null>(null),[loaded,setLoaded]=useState(false);
  const [state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"error">("idle");

@@ -22,7 +22,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.startsWith("react/"))return appRequire(name);
   if(name==="next/link")return {__esModule:true,default:Link};
   if(name==="next/navigation")return {usePathname:()=>route,useRouter:()=>({refresh(){}})};
-  if(name.includes("lang-sync"))return {useShellLangSync(){},setShellLang(){}};
+  if(name.includes("lang-sync"))return {useShellLanguage:()=>[language,next=>observed?.state.push(next)],useShellLangSync(){},setShellLang(){}};
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,key)=>String(key)})};
   return from(name);
@@ -136,6 +136,6 @@ test("workarea entry prefers confirmed destinations and retains active task cont
 });
 test("the chooser retains every check destination after confirmed and active workspaces",()=>{
  const html=render({route:"/workforce/clinical/M13-S03",statuses:{M11:"available",M12:"check",M13:"check"}});const menu=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(menu);
- for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="/workforce/clinical/'+id+'-S01"'));
- assert.ok(menu.indexOf('href="/workforce/clinical/M13-S01"')<menu.indexOf('href="/workforce/clinical/M11-S01"'));assert.ok(menu.indexOf('href="/workforce/clinical/M11-S01"')<menu.indexOf('href="/workforce/clinical/M12-S01"'));
+ for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="/workforce/clinical/'+id+(id==="M13"?'-S03"':'-S01"')));
+ assert.ok(menu.indexOf('href="/workforce/clinical/M13-S03"')<menu.indexOf('href="/workforce/clinical/M11-S01"'));assert.ok(menu.indexOf('href="/workforce/clinical/M11-S01"')<menu.indexOf('href="/workforce/clinical/M12-S01"'));
 });

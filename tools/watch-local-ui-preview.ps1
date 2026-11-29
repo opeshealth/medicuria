@@ -34,7 +34,7 @@ $OverlayFile=Assert-Child $OverlayFile $RunRoot
 $buildRoot=Assert-Child (Join-Path $RunRoot 'preview-builds') $RunRoot
 $nextSource=Assert-Child (Join-Path $RepositoryRoot 'apps\web\.next') $RepositoryRoot
 $tsconfig=Assert-Child (Join-Path $RepositoryRoot 'apps\web\tsconfig.json') $RepositoryRoot
-$watchRoots=@('apps\web\app','apps\web\components','apps\web\lib','packages\ux-core\src')|ForEach-Object{Assert-Child (Join-Path $RepositoryRoot $_) $RepositoryRoot}
+$watchRoots=@('apps\web\app','apps\web\components','apps\web\lib','apps\web\proxy.ts','packages\ux-core\src')|ForEach-Object{Assert-Child (Join-Path $RepositoryRoot $_) $RepositoryRoot}
 if(!(Test-Path -LiteralPath $OverlayFile -PathType Leaf)){throw 'Existing preview overlay is required; no stack initialization is performed.'}
 function Hash-Bytes([byte[]]$Bytes){return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))}
 function Source-Fingerprint{

@@ -55,7 +55,7 @@ test("M10-S01..S05 extend the existing canonical routes with a bilingual, access
  assert.ok(page.includes('screen.module==="M10"')&&page.includes("<NursingWorkbench"));
  // no duplicate routes were created
  assert.ok(!/workforce\/(nursing|m10)/i.test(JSON.stringify(Object.keys(names))));
- for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","lang={lang}","synq_lang","/api/nursing/proxy/"]) assert.ok(ui.includes(marker), marker);
+ for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"htmlFor=","lang={lang}","useShellLanguage()","/api/nursing/proxy/"]) assert.ok(ui.includes(marker), marker);
  // EN and FR dictionaries carry the same keys
  const keys=l=>{const start=ui.indexOf(" "+l+":{");const block=ui.slice(start,ui.indexOf("\n },",start)>0&&l==="en"?ui.indexOf("\n fr:{"):ui.indexOf("} as const"));return [...block.matchAll(/(?:^|[{,\s])([a-zA-Z0-9]+):"/g)].map(m=>m[1]).sort();};
  const en=keys("en"),fr=keys("fr");assert.ok(en.length>60);assert.deepEqual(en,fr);

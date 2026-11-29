@@ -1,10 +1,10 @@
 "use client";
-import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./hr.module.css";
-import {detectLang,dictionaries,errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
+import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/hr/i18n";
 import type {Key,Lang} from "../../lib/hr/i18n";
 import type {Failure,Result} from "../../lib/hr/client";
 
@@ -24,13 +24,10 @@ const NAV:{href:string;key:Key;id:string;slug:string}[]=[
 export {NAV};
 
 export function HrFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const current=NAV.find(n=>n.slug===active)??null;
  const [online,setOnline]=useState(true);
  useEffect(()=>{
-  let stored:string|null=null;
-  try{stored=window.localStorage.getItem("synq_lang");}catch{/* storage may be blocked */}
-  setLang(detectLang(stored,navigator.language));
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
   window.addEventListener("online",up);window.addEventListener("offline",down);
@@ -40,7 +37,6 @@ export function HrFrame({active,title,intro,children}:{active:string;title:Key;i
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
-  setShellLang(next);
  };
  return <HrContext.Provider value={{lang,t,online}}>
   <div className={styles.root}>

@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,ClipboardList,ChevronRight} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
@@ -72,11 +72,10 @@ export function NursingWorkbench({screen}:{screen:Screen}){
  const [view,setView]=useState<Screen>(screen);
  useEffect(()=>{setView(screen);},[screen]);
  useEffect(()=>{const sync=()=>{const match=location.pathname.match(/\/workforce\/clinical\/(M10-S0[1-5])$/);if(match)setView(match[1] as Screen);};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
- useEffect(()=>{try{const s=window.localStorage.getItem("synq_lang");if(s==="fr"||s==="en")setLang(s);}catch{/* storage may be blocked */}},[]);
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const enumLabels:Record<string,readonly [string,string]>={PLANNED:["Planned","Planifiée"],ASSIGNED:["Assigned","Assignée"],PERFORMED:["Performed","Réalisée"],REVIEWED:["Reviewed","Revue"],NOT_DONE:["Not performed","Non réalisée"],CANCELLED:["Cancelled","Annulée"],DRAFT:["Draft","Brouillon"],ACTIVE:["Active","Actif"],REVISED:["Revised","Révisé"],CLOSED:["Closed","Clôturé"],PROPOSED:["Proposed","Proposée"],APPROVED:["Approved","Approuvée"],REJECTED:["Rejected","Rejetée"],SUBMITTED:["Submitted","Soumise"],ACKNOWLEDGED:["Acknowledged","Accusée reçue"],ROUTINE:["Routine","Courante"],URGENT:["Urgent","Urgente"],ASAP:["As soon as possible","Dès que possible"],STAT:["Immediate","Immédiate"]};
  const display=(value:unknown)=>{const code=str(value);return enumLabels[code]?.[lang==="fr"?1:0]??(code.includes("_")?code.replaceAll("_"," ")+" ("+code+")":code);};
- const changeLang=(v:Locale)=>{setLang(v);setShellLang(v);};
+ const changeLang=(v:Locale)=>{setLang(v);};
  const [f,setF]=useState({ward:"",encounter:"",patient:"",plan:"",task:"",assignee:"",receiver:"",title:"",goals:"",activities:"",frequency:"",reviewDate:"",note:"",reason:"",outstanding:"",
   situation:"",background:"",assessment:"",recommendation:""});
  const [loading,setLoading]=useState(false);

@@ -1,4 +1,5 @@
 "use client";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,type Row,type Detail,type Config} from "../../lib/specialty/client";
 import {KIND,composeRecord,refusal,type PackageScreen} from "../../lib/specialty/package-screens";
@@ -28,7 +29,7 @@ const T={
 } as const;
 const text=(s:string)=>{try{const x=JSON.parse(s);return typeof x?.text==="string"?x.text:s;}catch{return s;}};
 export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
- const [lang,setLang]=useState<Locale>("en");const t=T[lang];
+ const [lang,setLang]=useShellLanguage();const t=T[lang];
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"dark"|"error">("loading");
  const [rows,setRows]=useState<Row[]>([]),[cfg,setCfg]=useState<Config|null>(null);
  const [selected,setSelected]=useState(""),[detail,setDetail]=useState<Detail|null>(null);

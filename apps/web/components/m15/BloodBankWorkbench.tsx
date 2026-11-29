@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
@@ -94,7 +94,7 @@ function parseResults(text:string){
  return rows.length>0&&rows.length<=64&&rows.every(r=>ref.test(r.testCode)&&ref.test(r.resultCode))?rows:null;
 }
 export function BloodBankWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=d[lang];
+ const [lang,setLang]=useShellLanguage();const t=d[lang];
  const [form,setForm]=useState<Form>(initial);
  const [units,setUnits]=useState<Unit[]>([]);
  const [policy,setPolicy]=useState<PolicyStatus|null>(null);

@@ -1,4 +1,5 @@
 "use client";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
@@ -43,8 +44,8 @@ function Table({head,rows,empty}:{head:string[];rows:ReactNode[][];empty:string}
 const s=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?new Date(v).toISOString().replace("T"," ").slice(0,16)+" UTC":"—";
 
-export function M14Workbench({screen,locale:initial="en"}:{screen:ScreenId;locale?:Locale}){
- const [locale,setLocale]=useState<Locale>(initial);const t=STRINGS[locale];
+export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Locale}){
+ const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale];
  const [phase,setPhase]=useState<Phase>("loading");const [refusalCode,setRefusalCode]=useState("");
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [status,setStatus]=useState<Record<string,number>|null>(null);

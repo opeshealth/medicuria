@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,uuid,reason,evidence} from "../../lib/clinical-bff";
@@ -49,7 +49,7 @@ function Field({label,value,onChange,id}:{label:string;value:string;onChange:(v:
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function RegistryWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed());
  const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
  const [rows,setRows]=useState<Patient[]>([]),[next,setNext]=useState<string|undefined>();

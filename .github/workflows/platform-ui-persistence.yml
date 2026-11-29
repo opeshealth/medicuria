@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - 'apps/web/app/globals.css'
+      - 'apps/web/app/layout.tsx'
+      - 'apps/web/proxy.ts'
+      - 'apps/web/lib/app-shell/display-language.ts'
+      - 'apps/web/lib/app-shell/request-language.ts'
+      - 'apps/web/lib/m05/clinical-workspace-entry.ts'
+      - 'tests/m04_clinical_entry*'
+      - 'tests/shared_navigation_usability*'
+      - 'tests/workspace_initial_language*'
       - 'deploy/synthetic/e2e/auth-navigation.mjs'
       - 'deploy/synthetic/e2e/tls-edge.mjs'
       - 'apps/web/app/portal/**'
@@ -99,6 +107,9 @@ jobs:
           tests/m18_portal_navigation.test.mjs
           tests/m18_portal_page_docs.test.mjs tests/m18_patient_screens_frontend.test.mjs
           tests/m12_imaging_web.test.mjs
+          tests/m04_clinical_entry.test.mjs tests/ops_lang_parity.test.mjs
+          tests/m07_allergies_web.test.mjs tests/m09_medication_web.test.mjs
+          tests/m10_nursing_web.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -129,6 +140,8 @@ jobs:
           node tests/m18_portal_draft_guard.browser.mjs
           node tests/portal_triage_locale.browser.mjs
           node tests/workspace_recommendations.browser.mjs
+          node tests/shared_navigation_usability.browser.mjs
+          node tests/m04_clinical_entry.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
           node tests/structured_staff_detail.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
@@ -142,6 +155,11 @@ jobs:
           node tests/m11_lab_workspace_navigation.browser.mjs
           node tests/m12_report_context.browser.mjs
           node tests/m13_pharmacy_workspace.browser.mjs
+          node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3218 > "$RUNNER_TEMP/workspace-language-next.log" 2>&1 &
+          workspace_pid=$!
+          trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 30 --retry-connrefused --retry-max-time 60 -o /dev/null http://127.0.0.1:3218/login
+          E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$SYNQORIA_UI_ARTIFACT_DIR/initial-language.json" node tests/workspace_initial_language.browser.cjs --all-routes
       - name: Inventory editable source without claiming runtime verification
         run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

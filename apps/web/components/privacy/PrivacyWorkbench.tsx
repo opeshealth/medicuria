@@ -1,7 +1,7 @@
 "use client";
 
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,code,uuid,type RecordRow} from "../../lib/privacy/client";
@@ -95,7 +95,7 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
    spellCheck={false} autoComplete="off"/></label>;
 }
 export function PrivacyWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
  const [rows,setRows]=useState<RecordRow[]>([]);

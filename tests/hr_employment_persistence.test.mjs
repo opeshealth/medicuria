@@ -34,7 +34,7 @@ test("employment source compiles without JSX errors and preserves EN/FR labels",
 
 test("employment pending writes retain input and serialize retries",()=>{
  const frame=readFileSync(path.join(root,"apps/web/components/hr/ui.tsx"),"utf8");
- assert.ok(frame.includes("setShellLang(next)"));
+ assert.ok(frame.includes("[lang,setLang]=useShellLanguage()") && frame.includes("setLang(next)"));
  assert.ok(source.includes("if(pending.current||denied)return"));
  assert.match(source,/finally\{\s*pending\.current=false;setBusy\(false\)/);
  assert.ok(source.includes("<fieldset disabled={busy}"));

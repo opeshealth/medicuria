@@ -2,7 +2,7 @@ import type {Metadata} from "next";
 import Link from "next/link";
 import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
-import {parseLocale} from "../../lib/m18/documents";
+import {requestLanguage} from "../../lib/app-shell/request-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,History,Pill,ScanLine,Settings,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
@@ -26,7 +26,7 @@ const ICONS:Record<string,LucideIcon>={
 };
 
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[]}>}){
- const params=await searchParams,locale=parseLocale(params.lang),t=TEXT[locale];
+ const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
  const demo=demoLoginEnabled(process.env);
  const operations=params.workspace==="operations";
  // Workspaces requiring P03 link directly to G-S01. A mixed installation keeps its

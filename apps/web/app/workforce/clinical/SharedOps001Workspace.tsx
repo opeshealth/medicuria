@@ -1,5 +1,5 @@
 "use client";
-import {setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
@@ -292,12 +292,8 @@ function RegistrationGate({locale}:{locale:Locale}){
   </section></div>;
 }
 export default function SharedOps001Workspace({screenId}:{screenId:Ops001Screen}){
- const [locale,setLocale]=useState<Locale>("en");useShellLangSync(setLocale);
+ const [locale,changeLocale]=useShellLanguage();
  const def=screens[screenId],Glyph=glyphs[screenId];
- const changeLocale=(next:Locale)=>{
-  setLocale(next);
-  setShellLang(next);
- };
  return <main className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
   <a href="#ops001-main" className="ops001-skip">{t(locale,"Skip to content","Aller au contenu")}</a>
   <div className="ops001-main" id="ops001-main" tabIndex={-1}>

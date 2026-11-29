@@ -61,3 +61,5 @@
 .syn-long-locked{border-color:#cbd2d5;background:#f7f5f0;color:#172b4d;padding:24px;gap:16px}
 .syn-long-locked :is(h3,p){color:#172b4d}.syn-long svg{fill:none;flex:none;stroke-width:1.75}
 @media(max-width:600px){.syn-long{padding:24px 16px}.syn-long-head,.syn-long-panel{padding:24px 16px}.syn-long-header-actions{gap:12px}.syn-long-head h1{font-size:30px}}
+
+.syn-long-entry-action{display:inline-flex;align-items:center;min-height:48px;max-width:100%;padding:12px 16px;font-size:20px;line-height:1.5;border:1px solid var(--sq-border-control,#64748B);border-radius:8px;color:var(--sq-link,#0B4AA2);background:var(--sq-surface,#FFFFFF);text-decoration:underline}

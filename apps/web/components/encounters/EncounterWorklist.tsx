@@ -1,7 +1,7 @@
 "use client";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
@@ -35,7 +35,7 @@ const dict={
 const time=(v:string|null)=>v?new Date(v).toLocaleString():"—";
 
 export function EncounterWorklist(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang];useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [items,setItems]=useState<Item[]>([]),[next,setNext]=useState<string|null>(null),[view,setView]=useState<View>("loading"),[filter,setFilter]=useState("");
  const [patient,setPatient]=useState(""),[provision,setProvision]=useState<Provision>("idle"),[created,setCreated]=useState("");
  const pending=useRef(false),sequence=useRef(0),retry=useRef<{patient:string;encounter:string}|null>(null);

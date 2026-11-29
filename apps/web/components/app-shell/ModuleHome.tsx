@@ -1,18 +1,23 @@
 "use client";
 import Link from "next/link";
-import {useState} from "react";
+import type {MouseEvent as ReactMouseEvent} from "react";
 import {ArrowRight,ClipboardList,CalendarDays,Stethoscope,Users,Wallet,Activity,ShieldCheck,Inbox,Settings2,FileText,Truck,FlaskConical,Pill,ArrowRightLeft} from "lucide-react";
 import catalog from "../../lib/app-shell/catalog.json";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {WorkspaceOverview} from "./WorkspaceOverview";
 import styles from "./workspace-home.module.css";
 
+function startingTaskIntent(event:ReactMouseEvent<HTMLAnchorElement>,href:string){
+ if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.currentTarget.target&&event.currentTarget.target!=="_self"||event.currentTarget.hasAttribute("download"))return;
+ window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));
+}
+
 type Lang="en"|"fr";
 const T={
- en:{title:"Your workspace",intro:"Choose a starting task. Your account determines what you can do.",greeting:"Welcome",start:"Start a task",continue:"Choose where to begin",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",guidance:"Work with the right context",guidanceBody:"Open a task, select the patient or record, and confirm the context before making a change.",support:"Need a hand?",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
- fr:{title:"Votre espace de travail",intro:"Choisissez une tâche pour commencer. Votre compte détermine les actions autorisées.",greeting:"Bienvenue",start:"Commencer une tâche",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Besoin d’aide ?",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
+ en:{title:"Your workspace",intro:"Choose a starting task. Your account determines what you can do.",greeting:"Welcome",start:"Start a task",moreStarts:"More starting tasks",continue:"Choose where to begin",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",guidance:"Work with the right context",guidanceBody:"Open a task, select the patient or record, and confirm the context before making a change.",support:"Need a hand?",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
+ fr:{title:"Votre espace de travail",intro:"Choisissez une tâche pour commencer. Votre compte détermine les actions autorisées.",greeting:"Bienvenue",start:"Commencer une tâche",moreStarts:"Autres tâches de départ",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Besoin d’aide ?",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
 } as const;
 const TASKS=[
  {id:"M05-S01",group:"care",icon:Stethoscope,en:"Open clinical care",fr:"Ouvrir l’espace de soins cliniques",detailEn:"Continue clinical notes and diagnoses for an encounter.",detailFr:"Poursuivez les notes cliniques et les diagnostics d’une consultation."},
@@ -40,7 +45,7 @@ const TASKS=[
 /** Curated task starts, never a module directory or a source of invented workload data.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request. */
 export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:ShellState}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=T[lang];
+ const [lang]=useShellLanguage();const t=T[lang];
  const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens));
  const allowed=state.identityReady&&state.signedIn;
  const candidates=allowed?TASKS.filter(task=>(scope==="platform"?task.group==="platform":task.group!=="platform")&&isNavigableStatus(state.statuses[task.id.split("-")[0]])&&screens.some(screen=>screen.id===task.id)):[];
@@ -52,6 +57,7 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
  const suggested=hasConfirmed?confirmed:candidates;
  // Keep this a short starting point. Domain worklists remain the place to find records.
  const tasks=scope==="platform"?suggested.slice(0,6):(["care","coordination","operations"] as const).flatMap(group=>suggested.filter(task=>task.group===group).slice(0,2));
+ const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id));
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
  return <main className={styles.workspace} lang={lang} data-shell-home={scope}>
@@ -63,16 +69,24 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
    :<><WorkspaceOverview context={state} lang={lang} registry={overviewVisible("M01")} analytics={overviewVisible("M28")}/><div className={styles.layout}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
-     {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform"><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
+     {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
      {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):groups.map(group=>{
       const entries=tasks.filter(task=>task.group===group);if(!entries.length)return null;
       return <section key={group} className={styles.taskGroup} aria-labelledby={"workspace-"+group}><h3 id={"workspace-"+group}>{t[group]}</h3><ul className={styles.taskList}>{entries.map(task=>{
        const target=screens.find(screen=>screen.id===task.id)!;const Icon=task.icon;
-       return <li key={task.id}><Link href={target.route} className={styles.task}><Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong><span className={styles.description}>{lang==="fr"?task.detailFr:task.detailEn}</span></span><ArrowRight className={styles.arrow} aria-hidden="true"/></Link></li>;
+       return <li key={task.id}><Link href={target.route} className={styles.task} onClick={event=>startingTaskIntent(event,target.route)}><Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong><span className={styles.description}>{lang==="fr"?task.detailFr:task.detailEn}</span></span><ArrowRight className={styles.arrow} aria-hidden="true"/></Link></li>;
       })}</ul></section>;
      })}
+     {moreTasks.length>0&&<details className={styles.moreStarts}>
+      <summary>{t.moreStarts}</summary>
+      {moreTasks.some(task=>state.statuses[task.id.split("-")[0]]==="check")&&<p className={styles.check}>{t.check}</p>}
+      <ul className={styles.taskList}>{moreTasks.map(task=>{
+       const target=screens.find(screen=>screen.id===task.id)!;const Icon=task.icon;
+       return <li key={task.id}><Link href={target.route} className={styles.task} onClick={event=>startingTaskIntent(event,target.route)}><Icon aria-hidden="true" strokeWidth={1.6}/><span><strong>{task[lang]}</strong><span className={styles.description}>{lang==="fr"?task.detailFr:task.detailEn}</span></span><ArrowRight className={styles.arrow} aria-hidden="true"/></Link></li>;
+      })}</ul>
+     </details>}
     </section>
-    <aside className={styles.aside} aria-label={t.support}><section className={styles.support}><h2>{t.support}</h2>{shared("G-S11")&&<Link href={shared("G-S11")!}>{t.help}<ArrowRight aria-hidden="true"/></Link>}{shared("G-S06")&&<Link href={shared("G-S06")!}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}</section><section className={styles.privacy}><ShieldCheck aria-hidden="true" strokeWidth={1.6}/><h2>{t.privacy}</h2><p>{t.privacyBody}</p></section></aside>
+    <aside className={styles.aside} aria-label={t.support}><section className={styles.support}><h2>{t.support}</h2>{shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}{shared("G-S06")&&<Link href={shared("G-S06")!} onClick={event=>startingTaskIntent(event,shared("G-S06")!)}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}</section><section className={styles.privacy}><ShieldCheck aria-hidden="true" strokeWidth={1.6}/><h2>{t.privacy}</h2><p>{t.privacyBody}</p></section></aside>
    </div></>}
  </main>;
 }

@@ -1,6 +1,6 @@
 "use client";
-import {useState,type ReactNode} from "react";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {type ReactNode} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {refusalKind,type RefusalKind} from "../../lib/app-shell/module-status.mjs";
 import styles from "./app-shell.module.css";
 
@@ -20,8 +20,7 @@ export function refusalTitle(kind:RefusalKind,lang:"en"|"fr"){return TEXT[kind][
 
 /** The one way a screen says it cannot serve this request: what is wrong and what fixes it. Callers wrap it in their alert live region. */
 export function RefusalState({kind,status,code,children}:{kind?:RefusalKind;status?:number;code?:string;children?:ReactNode}){
- const [lang,setLang]=useState<"en"|"fr">("en");
- useShellLangSync(setLang);
+ const [lang]=useShellLanguage();
  const resolved=kind??refusalKind(status,code);
  const [title,body]=TEXT[resolved][lang];
  return <div className={styles.refusal} data-refusal={resolved} lang={lang}>

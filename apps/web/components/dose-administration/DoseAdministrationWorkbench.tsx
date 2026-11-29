@@ -1,11 +1,11 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useCallback,useState} from "react";
 import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
-import {dict,detectLang,errorText,type Lang,type Key} from "./dose-administration-i18n";
+import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 
 /**
@@ -32,12 +32,11 @@ function Choice({id,text,value,set,options,render,empty}:{id:string;text:string;
 }
 
 export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationScreen}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=useCallback((k:Key)=>dict[lang][k],[lang]);
+ const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
- useEffect(()=>{let s:string|null=null;try{s=localStorage.getItem("synq_lang");}catch{}setLang(detectLang(s,navigator.language));},[]);
- const changeLang=(l:Lang)=>{setLang(l);try{localStorage.setItem("synq_lang",l);}catch{}};
+ const changeLang=(l:Lang)=>{setLang(l);};
  const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){

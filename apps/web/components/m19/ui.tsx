@@ -1,9 +1,9 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./billing.module.css";
-import {detectLang,translate} from "../../lib/m19/i18n";
+import {translate} from "../../lib/m19/i18n";
 import type {Lang} from "../../lib/m19/i18n";
 import {formatMinor,STATUS_TONE} from "../../lib/m19/format";
 import type {Failure,Result} from "../../lib/m19/client";
@@ -14,20 +14,18 @@ const BillingContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),
 export function useBilling(){return useContext(BillingContext);}
 
 export function Frame({children,header}:{children:ReactNode;header:(lang:Lang,setLang:(l:string)=>void)=>ReactNode}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const [online,setOnline]=useState(true);
  const [digits,setDigits]=useState<Record<string,number>>({});
  useEffect(()=>{
-  let stored:string|null=null;
-  try{stored=window.localStorage.getItem("synq_lang");}catch{/* storage may be blocked */}
-  setLang(detectLang(stored,navigator.language));setOnline(navigator.onLine);
+  setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
   window.addEventListener("online",up);window.addEventListener("offline",down);
   return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const t=useCallback((k:string,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
- const change=(v:string)=>{const n:Lang=v==="fr"?"fr":"en";setLang(n);try{window.localStorage.setItem("synq_lang",n);}catch{/* ignore */}};
+ const change=(v:string)=>{const n:Lang=v==="fr"?"fr":"en";setLang(n);};
  return <BillingContext.Provider value={{lang,t,online,digits,setDigits}}>
   <div className={styles.root}><a className={styles.skip} href="#content">{t("skip")}</a>
    <div className={styles.shell}>{header(lang,change)}

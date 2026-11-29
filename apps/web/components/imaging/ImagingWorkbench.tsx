@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {imaging,uuid,reason} from "../../lib/imaging/client";
@@ -58,7 +58,7 @@ const initialForm=()=>({request:"",patient:"",encounter:"",procSystem:"LOCAL",pr
   appointment:"",reasonCode:"",study:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",identity:false,findings:"",impression:"",comparison:"",critical:false,criticalDef:"",amends:"",amendReason:""});
 const EMPTY_REPORT=JSON.stringify(["","","",false,"","",""]);
 export function ImagingWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [f,setF]=useState(initialForm);
  const [rows,setRows]=useState<Row[]>([]),[queue,setQueue]=useState<VerifyRow[]>([]),[review,setReview]=useState<Row[]>([]),[protocols,setProtocols]=useState<ConfigRow[]|null>(null);
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<{pacs:{available:boolean;reason:string};study:Record<string,unknown>}|null>(null);

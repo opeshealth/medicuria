@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,ref,unitRe,uuid,str,when,type Row} from "../../lib/m36/client";
@@ -347,7 +347,7 @@ function Diagnostics({t,lang}:{t:Dict;lang:Locale}){
 }
 
 export function M36Workbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t:Dict=T[lang];
+ const [lang,setLang]=useShellLanguage();const t:Dict=T[lang];
  const current=screens.find(s=>s.id===screen)!;
  return <section className={styles.root}>
   <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M36 · {screen}</p><h1>{current[lang]}</h1></div>

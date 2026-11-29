@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row,type Detail,type History,type Config} from "../../lib/specialty/client";
@@ -61,7 +61,7 @@ function Field({label,value,onChange,type}:{label:string;value:string;onChange:(
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function SpecialtyWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dictionary[lang];
+ const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");

@@ -46,6 +46,25 @@ const catalog=JSON.parse(readFileSync(path.join(repository,"apps/web/lib/app-she
 const state={signedIn:false,identityReady:false,user:null,facility:null,statuses:Object.fromEntries(catalog.groups.flatMap(group=>group.modules).map(module=>[module.id,"setup"]))};
 function render(screenId){return renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state},React.createElement(SharedWorkspace,{screenId})));}
 
+test("the server-rendered shell and sign-in workstation share the request language",()=>{
+ const {InitialShellLanguage}=load("apps/web/lib/app-shell/lang-sync.ts");
+ for(const [language,heading,skip] of [["fr","Connexion du personnel vérifiée","Aller au contenu"],["en","Verified staff sign-in","Skip to content"]]){
+  const tree=React.createElement(AppShell,{shell:"workforce",state},React.createElement(SharedWorkspace,{screenId:"G-S01"}));
+  const html=renderToStaticMarkup(React.createElement(InitialShellLanguage.Provider,{value:language},tree));
+  assert.ok(html.includes(heading));
+  assert.ok(html.includes(skip));
+  assert.match(html,new RegExp('<main[^>]*lang="'+language+'"'));
+  assert.match(html,new RegExp('<div class="shell" lang="'+language+'"'));
+ }
+});
+
+test("browser language selection honors supported languages, quality values and original order",()=>{
+ const {browserLanguage,displayLanguage}=load("apps/web/lib/app-shell/display-language.ts");
+ for(const [header,expected] of [[null,"en"],["fr-CM, en;q=0.8","fr"],["fr;q=0.2, en-GB;q=0.9","en"],["de, fr;q=0.7, en;q=0.7","fr"],["fr;q=0","en"],["fr;q=17, en;q=0.5","en"]])
+  assert.equal(browserLanguage(header),expected,header??"missing header");
+ for(const invalid of ["en-US","fr; Secure","",["fr"],null])assert.equal(displayLanguage(invalid),null);
+});
+
 test("workspace source and translations decode as UTF-8 before publication",()=>{
  const decoder=new TextDecoder("utf-8",{fatal:true});
  for(const directory of ["apps/web/app","apps/web/components","apps/web/lib","packages/ux-core/src"]){
@@ -124,12 +143,14 @@ test("language events synchronize screens when preference storage is blocked",()
   const compiled=ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const module={exports:{}};
   new Function("require","module","exports",compiled)(name=>{
+   if(name==="./display-language")return load("apps/web/lib/app-shell/display-language.ts");
    assert.equal(name,"react");
-   return {useEffect(effect){cleanup.push(effect());}};
+   return {...React,useEffect(effect){cleanup.push(effect());}};
   },module,module.exports);
   const observed=[];
   module.exports.useShellLangSync(next=>observed.push(next));
   module.exports.setShellLang("fr");
+  module.exports.setShellLang("not-a-language");
   module.exports.setShellLang("en");
   browserWindow.dispatchEvent(new CustomEvent(module.exports.SHELL_LANG_EVENT,{detail:"unknown"}));
   assert.deepEqual(observed,["fr","en"]);

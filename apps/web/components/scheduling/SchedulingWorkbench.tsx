@@ -1,7 +1,7 @@
 "use client";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,type Row} from "../../lib/scheduling/client";
@@ -136,7 +136,7 @@ export function readHandoff():Handoff{
 }
 export function writeHandoff(h:Handoff){try{sessionStorage.setItem(HANDOFF,JSON.stringify(h));}catch{/* storage unavailable: context is re-entered by hand */}}
 export function SchedulingWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang];useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [cursor,setCursor]=useState<string|undefined>();

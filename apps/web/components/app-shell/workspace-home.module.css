@@ -6,3 +6,8 @@
 .aside>.support{border-top:0;padding-top:0}
 
 .platformStart{margin:0 0 28px!important}
+
+.moreStarts{margin-top:28px;border-top:1px solid #cbd2d5;padding-top:16px}
+.moreStarts>summary{min-height:44px;padding:8px 0;font-size:20px;line-height:1.5;color:#073656;cursor:pointer;font-weight:600}
+.moreStarts>summary:focus-visible{outline:3px solid #1664d4;outline-offset:4px}
+.moreStarts>p{margin:8px 0 16px}.moreStarts>ul{margin-top:16px}

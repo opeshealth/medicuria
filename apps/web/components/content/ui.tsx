@@ -1,11 +1,11 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
 import shellCatalog from "../../lib/app-shell/catalog.json";
 import {createContext,useCallback,useContext,useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "./content.module.css";
-import {detectLang,dictionaries,errorKey,safetyLabel,translate} from "../../lib/content/i18n";
+import {dictionaries,errorKey,safetyLabel,translate} from "../../lib/content/i18n";
 import type {Key,Lang} from "../../lib/content/i18n";
 import type {Failure,Result} from "../../lib/content/client";
 
@@ -25,12 +25,9 @@ const NAV:{href:string;key:Key;id:string}[]=[
 export {NAV};
 
 export function ContentFrame({active,title,intro,children}:{active:string;title:Key;intro:Key;children:ReactNode}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const [online,setOnline]=useState(true);
  useEffect(()=>{
-  let stored:string|null=null;
-  try{stored=window.localStorage.getItem("synq_lang");}catch{/* storage may be blocked */}
-  setLang(detectLang(stored,navigator.language));
   setOnline(navigator.onLine);
   const up=()=>setOnline(true),down=()=>setOnline(false);
   window.addEventListener("online",up);window.addEventListener("offline",down);
@@ -40,7 +37,6 @@ export function ContentFrame({active,title,intro,children}:{active:string;title:
  const t=useCallback((k:Key,v?:Record<string,string|number>)=>translate(lang,k,v),[lang]);
  const change=(value:string)=>{
   const next:Lang=value==="fr"?"fr":"en";setLang(next);
-  try{window.localStorage.setItem("synq_lang",next);}catch{/* ignore */}
  };
  return <ContentContext.Provider value={{lang,t,online}}>
   <div className={styles.root}>

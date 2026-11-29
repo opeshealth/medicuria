@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
+import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import catalog from "../../lib/app-shell/catalog.json";
-import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {csrfHeader} from "../../lib/clinical-bff";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {Activity,Ambulance,Archive,ArrowRightLeft,BadgeCheck,BarChart3,BedDouble,Bell,BookOpen,Boxes,BriefcaseBusiness,Building2,CalendarDays,ChartNoAxesCombined,ChevronDown,ClipboardCheck,ClipboardList,Database,Droplet,FileText,Files,FlaskConical,HeartPulse,History,Home,KeyRound,LayoutGrid,Monitor,Network,Package,Pill,Plug,Receipt,RefreshCw,ScanLine,Scissors,Settings,ShieldAlert,ShieldCheck,ShoppingCart,Stethoscope,Truck,UserRound,Users,Utensils,Wallet,Wrench} from "lucide-react";
@@ -22,12 +22,17 @@ const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Ste
 // Exact navigation icons from UI/UX Master v1.1 module registers.
 const MODULE_ICONS:Record<string,typeof Home>={M01:Users,M02:CalendarDays,M03:Activity,M04:BedDouble,M05:FileText,M06:HeartPulse,M07:ShieldAlert,M08:Pill,M09:ClipboardCheck,M10:ClipboardList,M11:FlaskConical,M12:ScanLine,M13:Package,M14:Scissors,M15:Droplet,M16:ArrowRightLeft,M17:Stethoscope,M18:UserRound,M19:Receipt,M20:BadgeCheck,M21:ShoppingCart,M22:Boxes,M23:Wrench,M24:BriefcaseBusiness,M25:Ambulance,M26:Utensils,M27:Archive,M28:ChartNoAxesCombined,M29:Building2,M30:BookOpen,M31:Files,M32:ShieldCheck,M33:KeyRound,M34:History,M35:Plug,M36:Monitor,M37:Bell,M38:RefreshCw,M39:Network,M40:Database};
 
+// One transient, non-sensitive path survives workforce/platform layout remounts.
+// Only registered task paths and the two workspace homes can receive post-route focus.
+const FOCUS_DESTINATIONS=new Set(["/workforce","/platform",...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))].map(entry=>typeof entry==="string"?entry:new URL(entry.route,"https://synqoria.invalid").pathname).filter(path=>/^\/(?:workforce|platform)(?:\/|$)/.test(path)));
+let nextShellFocus:string|null=null;
+
 type Crumb={label:string;href:string|null};
 function crumbs(id:string|null,lang:Lang):Crumb[]{
  if(!id)return [];
  for(const group of catalog.groups)for(const module of group.modules){
   const found=module.screens.find(s=>s.id===id);
-  if(found)return [{label:group[lang],href:null},{label:module[lang],href:module.screens[0].route},{label:found[lang],href:null}];
+  if(found)return [{label:group[lang],href:null},{label:module[lang],href:found.route},{label:found[lang],href:null}];
  }
  const found=catalog.shared.screens.find(s=>s.id===id);
  return found?[{label:catalog.shared[lang],href:null},{label:found[lang],href:null}]:[];
@@ -35,7 +40,7 @@ function crumbs(id:string|null,lang:Lang):Crumb[]{
 
 export function AppShell({shell,state,children}:{shell:"workforce"|"platform";state:ShellState;children:ReactNode}){
  const pathname=usePathname()||"/";
- const [lang,setLang]=useState<Lang>("en");
+ const [lang,change]=useShellLanguage();
  const [open,setOpen]=useState(false);
  const [currentHref,setCurrentHref]=useState(pathname);
  const [headerHeight,setHeaderHeight]=useState(64);
@@ -63,11 +68,10 @@ const router=useRouter();
  const menuButton=useRef<HTMLButtonElement>(null);
  const firstLink=useRef<HTMLAnchorElement>(null);
  const t=T[lang];
- useShellLangSync(setLang);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  useEffect(()=>{setOpen(false);},[pathname]);
  useEffect(()=>{
-  const sync=()=>setCurrentHref(window.location.pathname+window.location.search+window.location.hash);
+  const sync=()=>{if(nextShellFocus&&nextShellFocus!==window.location.pathname)nextShellFocus=null;setCurrentHref(window.location.pathname+window.location.search+window.location.hash);};
   sync();
   window.addEventListener("popstate",sync);
   window.addEventListener("hashchange",sync);
@@ -78,8 +82,35 @@ const router=useRouter();
    window.removeEventListener("synqoria:navigation-change",sync);
   };
  },[pathname]);
+ // Move focus out of a closed mobile drawer only after an ordinary shell navigation commits.
+ useEffect(()=>{
+  if(nextShellFocus!==pathname){nextShellFocus=null;return;}
+  // Consume after the frame so StrictMode replay can cancel and reschedule safely.
+  const frame=requestAnimationFrame(()=>{
+   if(nextShellFocus!==pathname||window.location.pathname!==pathname)return;
+   nextShellFocus=null;
+   document.getElementById("app-content")?.focus({preventScroll:true});
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[pathname]);
+ // Shared starting cards and shell links use the same existing navigation intent.
+ useEffect(()=>{
+  const mark=(event:Event)=>{
+   const href=(event as CustomEvent<unknown>).detail;
+   nextShellFocus=null;
+   if(typeof href!=="string")return;
+   try{
+    const destination=new URL(href,window.location.href);
+    if(destination.origin===window.location.origin&&destination.pathname!==window.location.pathname&&FOCUS_DESTINATIONS.has(destination.pathname))nextShellFocus=destination.pathname;
+   }catch{/* Invalid or external hints never control focus. */}
+  };
+  const back=()=>{nextShellFocus=null;};
+  window.addEventListener("synqoria:navigation-intent",mark);
+  window.addEventListener("popstate",back);
+  return()=>{window.removeEventListener("synqoria:navigation-intent",mark);window.removeEventListener("popstate",back);};
+ },[pathname]);
  const navigateIntent=(event:ReactMouseEvent<HTMLAnchorElement>,href:string)=>{
-  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.currentTarget?.target&&event.currentTarget.target!=="_self"||event.currentTarget?.hasAttribute("download"))return;
   setCurrentHref(href);setOpen(false);
   window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));
  };
@@ -107,7 +138,6 @@ const router=useRouter();
   window.addEventListener("keydown",key);
   return()=>window.removeEventListener("keydown",key);
  },[open]);
- const change=useCallback((next:Lang)=>{setLang(next);setShellLang(next);},[]);
  const trail=useMemo(()=>crumbs(activeScreenId,lang),[activeScreenId,lang]);
  const platformGroups=catalog.groups.filter(group=>group.id==="platform");
  const contextualPlatform=platformGroups.map(group=>({...group,modules:group.modules.filter(module=>module.id!=="M28"&&module.screens.some(screen=>screen.id===activeScreenId))})).filter(group=>group.modules.length>0);
@@ -128,10 +158,10 @@ const router=useRouter();
   <a className={styles.skip} href="#app-content">{t.skip}</a>
   <header ref={headerRef} className={styles.top}>
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
-   <Link className={styles.brand} href={home}>SYNQORIA</Link>
+   <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>SYNQORIA</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
-    <Link href="/workforce" aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
-    <Link href="/platform" aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>
+    <Link href="/workforce" onClick={event=>navigateIntent(event,"/workforce")} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
+    <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>
    </nav>
    <p className={styles.who}>
     {state.signedIn?<><span>{t.user} <strong>{state.user}</strong></span><span>{t.facility}: {state.facility||t.noFacility}</span></>:<span>{t.notSigned}</span>}
@@ -151,7 +181,7 @@ const router=useRouter();
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
    <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
     <nav aria-label={t.nav}>
-     <Link ref={firstLink} className={styles.homeLink} href={home} aria-current={pathname===home?"page":undefined}><Home size={24} aria-hidden="true"/><span>{t.home}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} aria-current={pathname===home?"page":undefined}><Home size={24} aria-hidden="true"/><span>{t.home}</span></Link>
      {workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
       const active=currentArea?.id===group.id;
@@ -166,10 +196,10 @@ const router=useRouter();
    </aside>
    <div className={styles.content}>
     {trail.length>0&&<nav className={styles.crumbs} aria-label={t.crumb}>
-     <ol><li><Link href={home}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
+     <ol><li><Link href={home} onClick={event=>navigateIntent(event,home)}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href} onClick={event=>navigateIntent(event,c.href!)}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
     </nav>}
     {currentArea&&currentArea.modules.length>1&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Espaces dans "+currentArea.fr:"Workspaces in "+currentArea.en}>
-     <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{[...currentArea.modules].sort((a,b)=>Number(b.id===currentModule?.id)-Number(a.id===currentModule?.id)||Number(state.statuses[b.id]==="available")-Number(state.statuses[a.id]==="available")).map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;return <li key={module.id}><Link href={module.screens[0].route} onClick={event=>navigateIntent(event,module.screens[0].route)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
+     <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{[...currentArea.modules].sort((a,b)=>Number(b.id===currentModule?.id)-Number(a.id===currentModule?.id)||Number(state.statuses[b.id]==="available")-Number(state.statuses[a.id]==="available")).map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;const destination=(module.id===currentModule?.id?module.screens.find(screen=>screen.id===activeScreenId)?.route:null)??module.screens[0].route;return <li key={module.id}><Link href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
     </nav>}
     {currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&<nav className={styles.taskNav} aria-label={t.tasks}>
      <details open={currentModule.screens.length<=7||undefined}><summary>{t.tasks}: {currentModule.screens.find(screen=>screen.id===activeScreenId)?.[lang]??currentModule[lang]}<ChevronDown size={20} aria-hidden="true"/></summary>
