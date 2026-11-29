@@ -297,6 +297,18 @@
       "contract": "OperationsStore verifies the scoped command fingerprint. A replay returns a result at its matching aggregate version. Later advancement returns idempotency_result_superseded. The stock balance version and the aggregate item version have different meanings.",
       "verifiedInThisReview": "Source inspection. No duplicate inventory posting was observed. The stock create replay and the template definition edit have separate positive evidence.",
       "ownerNext": "Bind the draft to the original record revision and preserve the original command on a lost reply. Verify transition and stock receipts against their own contracts, including refresh failures and a superseded replay."
+    },
+    "operationsRecordCommandVerification": {
+      "application": "d892f23596ff782577031b31a55fcf35e8457ff8",
+      "verificationHead": "775fe79978e4ef0b47beb4b71fbba2c766997dfe",
+      "sharedWorkbench": "apps/web/components/OperationsWorkbench.tsx",
+      "before": "The controlled stock fixture recorded one posting after the lost reply. Its retry sent a different command. A transition receipt for another record could display success.",
+      "after": "The checked-in browser test passed 62 assertion groups for the original command, scoped readback, draft revision, refusal, refresh and session changes.",
+      "browserEvidence": "evidence/ui-2026-11-29/operations-record-commands.json",
+      "databaseEvidence": "evidence/ui-2026-11-29/operations-transition-retry-isolated.json",
+      "databaseScope": "The direct Java 25 service-store exercise passed 16 PostgreSQL 18.6 checks with a non-owner role and forced RLS. A single requisition reached SUBMITTED at revision 2 and the original command replayed. The earlier isolated browser create returned 503 and committed zero records.",
+      "stockMovement": "A positive governed stock receipt or quality release requires the existing independent authority.",
+      "allFormSavesVerified": false
     }
   }
 }
