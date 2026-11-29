@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 POSTGRES = "postgres@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
 MOUNT = "/run/synqoria/worker/"
 WORKERS = ("analytics-feed", "audit-relay")
+GATED_SERVICES = ("insurance-core", "specialty-core")
 
 
 def docker(*args, stdin=None, check=True):
@@ -114,25 +115,40 @@ def exercise(workload, db, root, password, reader_password):
         docker("rm", "-fv", process, check=False)
 
 
-def check_gated_image_entrypoints(scratch):
-    # Use JVM version mode to exercise the production and synthetic launch paths without enabling the clinical APIs.
+def check_gated_image_entrypoints(scratch, deployments):
     service_file = scratch / "service.env"
     service_file.write_bytes(b"export JAVA_OPTS=-version\n")
     mount = "type=bind,source=" + str(service_file) + ",target=/run/synqoria/service.env,readonly"
-    for service in ("insurance-core", "specialty-core"):
+    options = ["run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp"]
+    for service in GATED_SERVICES:
         image = "synqoria-review/chart-" + service + ":local"
-        for options in (["--env", "JAVA_OPTS=-version"], ["--mount", mount]):
-            result = docker("run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", *options, image)
-            if 'openjdk version "25' not in result.stderr:
-                raise RuntimeError(service + " failed to launch its configured Java 25 process")
-        print(service + ": production environment and synthetic service.env entrypoints verified", flush=True)
+        synthetic = docker(*options, "--mount", mount, image)
+        if 'openjdk version "25' not in synthetic.stderr:
+            raise RuntimeError(service + " failed to source the synthetic service.env")
+        container = deployments[service]["spec"]["template"]["spec"]["containers"][0]
+        env = {setting["name"]: setting for setting in container["env"]}
+        key = env["SYNQORIA_TRUSTSTORE_PASSWORD"]["valueFrom"]["secretKeyRef"]["key"]
+        if key != "truststore-password" or "JAVA_OPTS" in env or container.get("command"):
+            raise RuntimeError(service + " must use its image entrypoint with structured JVM arguments")
+        # kubelet expands each argument separately. The stand-in contains whitespace and shell metacharacters.
+        password = "two words * $HOME " + secrets.token_hex(8)
+        args = [arg.replace("$(SYNQORIA_TRUSTSTORE_PASSWORD)", password) for arg in container["args"]]
+        # Version mode starts the real image JVM without serving clinical routes. Keep property output private.
+        probe = docker(*options, image, *args, "-XshowSettings:properties", "-version", check=False)
+        properties = {line.strip() for line in probe.stderr.splitlines()}
+        if (probe.returncode or 'openjdk version "25' not in probe.stderr
+                or "javax.net.ssl.trustStorePassword = " + password not in properties
+                or "javax.net.ssl.trustStore = /run/synqoria/trust/truststore.p12" not in properties
+                or "javax.net.ssl.trustStoreType = PKCS12" not in properties):
+            raise RuntimeError(service + " did not preserve its rendered Java 25 TLS settings")
+        print(service + ": synthetic mount and production JVM arguments verified", flush=True)
 
 
 def main(rendered):
     docs = list(yaml.safe_load_all(Path(rendered).read_text(encoding="utf-8-sig")))
-    workers = {d["metadata"]["name"]: d for d in docs if d and d["kind"] == "Deployment" and d["metadata"]["name"] in WORKERS}
-    if set(workers) != set(WORKERS):
-        raise RuntimeError("render both workers with the CI fixture")
+    deployments = {d["metadata"]["name"]: d for d in docs if d and d["kind"] == "Deployment"}
+    if not set((*WORKERS, *GATED_SERVICES)) <= deployments.keys():
+        raise RuntimeError("render the two workers and both gated image deployments with the CI fixture")
     name = "synqoria-worker-check-" + secrets.token_hex(5)
     try:
         docker("run", "-d", "--name", name, "--network", "none", "-e", "POSTGRES_PASSWORD=" + secrets.token_hex(24), POSTGRES)
@@ -145,9 +161,9 @@ def main(rendered):
             sql.extend(p.read_text(encoding="utf-8-sig") for p in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql")))
             docker("exec", "-i", name, "psql", "-Xq", "-U", "postgres", "-v", "ON_ERROR_STOP=1", stdin="\n".join(sql))
         with tempfile.TemporaryDirectory() as scratch:
-            check_gated_image_entrypoints(Path(scratch))
+            check_gated_image_entrypoints(Path(scratch), deployments)
             for worker in WORKERS:
-                exercise(workers[worker], name, Path(scratch), passwords[worker], secrets.token_hex(24))
+                exercise(deployments[worker], name, Path(scratch), passwords[worker], secrets.token_hex(24))
     finally:
         docker("rm", "-fv", name, check=False)
 

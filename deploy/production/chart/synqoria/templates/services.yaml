@@ -4,6 +4,7 @@
 {{- $f := index $reg $name }}
 {{- $v := index $root.Values.services $name }}
 {{- if $v.enabled }}
+{{- $structuredJvm := has $name (list "insurance-core" "specialty-core") }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "synqoria.name" $root) $name }}
 {{- $items := list (dict "key" "db-password" "remote" (printf "%s/db-password" $name)) }}
@@ -48,6 +49,9 @@ spec:
         - name: {{ $name }}
           image: {{ include "synqoria.image" (dict "name" $name "image" $v.image) }}
           imagePullPolicy: IfNotPresent
+          {{- if $structuredJvm }}
+          args: {{ splitList " " (include "synqoria.javaOpts" $root) | toJson }}
+          {{- end }}
           securityContext: {{- include "synqoria.containerSecurity" . | nindent 12 }}
           ports:
             - {name: http, containerPort: {{ $f.port }}}
@@ -55,8 +59,10 @@ spec:
             - name: SYNQORIA_TRUSTSTORE_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
+            {{- if not $structuredJvm }}
             - name: JAVA_OPTS
               value: {{ include "synqoria.javaOpts" . | quote }}
+            {{- end }}
             - name: SYNQORIA_{{ $f.prefix }}_JDBC_URL
               value: {{ include "synqoria.jdbc" (dict "root" $root "db" $f.db) | quote }}
             - name: SYNQORIA_{{ $f.prefix }}_DB_USERNAME

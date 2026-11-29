@@ -13,6 +13,7 @@ services:
   audit-core: {host: audit-core.render.invalid, oidcAudience: render-audit-core, image: {repository: render.invalid/audit-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   cell-lifecycle-core: {host: cell-lifecycle-core.render.invalid, oidcAudience: render-cell-lifecycle-core, image: {repository: render.invalid/cell-lifecycle-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   clinical-content-core: {host: clinical-content-core.render.invalid, oidcAudience: render-clinical-content-core, image: {repository: render.invalid/clinical-content-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  insurance-core: {enabled: true, host: insurance-core.render.invalid, oidcAudience: render-insurance-core, image: {repository: render.invalid/insurance-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   integration-management-core: {host: integration-management-core.render.invalid, oidcAudience: render-integration-management-core, image: {repository: render.invalid/integration-management-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   offline-sync-core: {host: offline-sync-core.render.invalid, oidcAudience: render-offline-sync-core, image: {repository: render.invalid/offline-sync-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   operations-core: {host: operations-core.render.invalid, oidcAudience: render-operations-core, image: {repository: render.invalid/operations-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
@@ -20,6 +21,7 @@ services:
   privacy-core: {host: privacy-core.render.invalid, oidcAudience: render-privacy-core, image: {repository: render.invalid/privacy-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   referrals-core: {host: referrals-core.render.invalid, oidcAudience: render-referrals-core, image: {repository: render.invalid/referrals-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   reliability-core: {host: reliability-core.render.invalid, oidcAudience: render-reliability-core, image: {repository: render.invalid/reliability-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  specialty-core: {enabled: true, host: specialty-core.render.invalid, oidcAudience: render-specialty-core, image: {repository: render.invalid/specialty-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   scheduling-core: {host: scheduling-core.render.invalid, oidcAudience: render-scheduling-core, image: {repository: render.invalid/scheduling-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
 workers:
   analytics-feed: {enabled: true, sourceReaders: [privacy], image: {repository: render.invalid/analytics-feed, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
