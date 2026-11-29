@@ -195,13 +195,13 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const btn=(l:string,fn:()=>void)=><button type="button" disabled={busy} onClick={fn}>{l}</button>;
  return <main className={styles.root}>
   <header className={styles.head}>
-   <div><p className={styles.eyebrow}>SYNQORIA · M33 · {screen}{screen==="M33-S07"?" · G-S09":""}</p><h1>{t.title}: {label[lang]}</h1></div>
+   <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
   </header>
   <p className={styles.notice}>{t.note}</p>
-  <nav className={styles.nav} aria-label="M33">
-   {M33_NAV.map(n=><Link key={n.id} href={"/workforce/access-admin/"+n.id} aria-current={n.id===screen?"page":undefined}>{n.id} — {n[lang]}</Link>)}
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
+   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={"/workforce/access-admin/"+n.id} aria-current={n.id===screen?"page":undefined}>{n[lang]}</Link>)}
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}

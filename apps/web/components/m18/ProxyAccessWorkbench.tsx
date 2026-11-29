@@ -96,9 +96,9 @@ export function ProxyAccessWorkbench(){
   }else void run(path,{expectedVersion:selected.version});
  };
  const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
- return <section className={styles.workbench} aria-label={t.title} lang={lang}>
+ return <section className={styles.workbench} aria-label={t.title} lang={lang} data-screen-id={t.screen}>
   <div className={styles.header}>
-   <div><p className={styles.eyebrow}>SYNQORIA / M18 / {t.screen}</p><h1>{t.title}</h1></div>
+   <div><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>

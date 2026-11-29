@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import type {Locale,Strings} from "../../lib/m29/hierarchy";
@@ -25,6 +26,6 @@ export function M29ScreenFrame({screenId,name,nameFr,locale,setLocale,t,state,no
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}
-  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce">{t.allModules}</Link></nav>
+  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t.allModules}</Link></nav>
  </section>;
 }

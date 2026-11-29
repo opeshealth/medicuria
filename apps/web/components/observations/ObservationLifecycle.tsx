@@ -2,7 +2,7 @@
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
-import Link from "next/link";
+import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
 
@@ -118,10 +118,10 @@ function useDraftGuard(e:ReturnType<typeof useEncounter>,dirty:boolean,lang:"en"
  useEffect(()=>{e.props.onContextGuard?.(confirmChange);return()=>e.props.onContextGuard?.(null);},[e.props.onContextGuard,confirmChange]);
  useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(latest.current.dirty||latest.current.busy){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmChange()){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[confirmChange]);
 }
-function Context({e,x,screen,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;screen:string;lang:"en"|"fr"}){
+function Context({e,x,lang}:{e:ReturnType<typeof useEncounter>;x:typeof t.en;lang:"en"|"fr"}){
  const busy=e.phase==="loading"||e.phase==="saving"||!!e.props.externalBusy;
  return <>
-  <nav><Link href="/workforce/clinical">←</Link> <strong>{screen}</strong></nav>
+  {!e.props.embedded&&<WorkspaceHomeLink lang={lang}/>}
   <form noValidate onSubmit={ev=>{ev.preventDefault();void e.load();}}>
    {!e.props.embedded&&<><PatientPicker id="obsl-patient" lang={lang} value={e.patient} onChange={e.setPatient}/>
    <EncounterPicker id="obsl-encounter" lang={lang} patient={e.patient} value={e.encounter} onChange={e.setEncounter}/></>}
@@ -157,7 +157,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
   <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.vNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
-  <Context lang={lang} e={e} x={x} screen="M06-S03"/>
+  <Context lang={lang} e={e} x={x}/>
   {e.loaded&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(obs).then(r=>{if(r)setRows(r);});}}>
     <label>{x.obs}<input value={obs} onChange={ev=>{e.cancelInspect();setRows([]);setObs(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>
@@ -202,7 +202,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
   <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.cNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
-  <Context lang={lang} e={e} x={x} screen="M06-S05"/>
+  <Context lang={lang} e={e} x={x}/>
   {e.loaded&&<>
    <form noValidate onSubmit={ev=>{ev.preventDefault();void e.inspect(prior).then(r=>{if(r)setRows(r);});}}>
     <label>{x.original}<input value={prior} onChange={ev=>{e.cancelInspect();setRows([]);setPrior(ev.target.value.trim().toLowerCase());}} maxLength={36} autoComplete="off" spellCheck={false}/></label>

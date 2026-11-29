@@ -3,6 +3,8 @@
 .skip{position:absolute;left:8px;top:-60px;background:var(--surface);padding:8px 12px;z-index:60;border-radius:6px}
 .skip:focus{top:8px}
 .shell a:focus-visible,.shell button:focus-visible,.shell summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.workspaceReturn{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;max-width:100%;font-size:20px;line-height:1.35}
+.workspaceReturn svg{flex:none}
 #app-content:focus{outline:none}
 .top{min-height:64px;position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border)}
 .menu{display:none;min-height:44px;min-width:44px;padding:8px 12px;background:var(--navy);color:#fff;border:0;border-radius:6px;font:inherit}

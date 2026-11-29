@@ -105,7 +105,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const title=screen==="M03-S03"?t.s03.title:screen==="M03-S04"?t.s04.title:t.s05.title;
  const stage=info?.stage??"";
  return <section className={styles.root} lang={lang} aria-label={title} data-m03-command-screen={screen}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M03 · {screen}</p><h2>{title}</h2></div>
+  <div className={styles.head}><div><h2>{title}</h2></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.hint}</p>
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void load();}} noValidate>

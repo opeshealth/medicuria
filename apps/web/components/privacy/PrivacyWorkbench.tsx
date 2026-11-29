@@ -180,8 +180,8 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
  const label=screens.find(x=>x.id===screen)!;
  const chrome=<>
   <div className={styles.header}>
-   <div><p className={styles.eyebrow}>SYNQORIA / M32 / {screen}</p>
-    <h1>{label[lang]}</h1></div>
+   <div>
+    <h1 data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option>
@@ -189,9 +189,9 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
    </label>
   </div>
   <p className={styles.safety} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="M32 privacy screens">{screens.map(s=>
-   <Link key={s.id} aria-current={screen===s.id?"page":undefined}
-    href={"/workforce/privacy/"+s.id}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} aria-current={screen===s.id?"page":undefined}
+    href={"/workforce/clinical/"+s.id}>{s[lang]}</Link>)}</nav>
   {screen==="M32-S05"&&<GovernanceTabs view={view} onChange={setView} lang={lang}/>}
  </>;
  if(screen==="M32-S05"&&view!=="cases"){

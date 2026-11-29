@@ -140,10 +140,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map(f=><tr key={f.ticketId}><td style={wrap}>{f.dispenseId}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+f.denialCode+")":""}</td><td>{f.stopReason??"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
  const orderPicker=<div className={styles.panel}><div className={styles.grid}><Field id="md-order" label={t("order")} value={order} onChange={setOrder}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run(()=>loadDetail())}>{busy?t("loading"):t("load")}</button></div></div>;
 
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M08 · {screen}</p><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
+ return <main className={styles.root} lang={lang} data-screen-id={screen}>
+  <div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
-  <nav aria-label="M08" className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}>{s.id===screen?<strong data-m08-current={s.id}>{t(s.key)}</strong>:<Link href={here(s.id)} onClick={go()}>{t(s.key)}</Link>}</li>)}</ul></nav>
+  <nav aria-label={lang==="fr"?"Prescriptions de médicaments":"Medication orders"} className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}>{s.id===screen?<strong data-m08-current={s.id}>{t(s.key)}</strong>:<Link href={here(s.id)} onClick={go()}>{t(s.key)}</Link>}</li>)}</ul></nav>
   <div aria-live="polite" aria-atomic="true">{status&&<p className={styles.notice} role="status">{status}</p>}</div>
   {error&&<p role="alert" className={styles.warning}>{error}</p>}
 

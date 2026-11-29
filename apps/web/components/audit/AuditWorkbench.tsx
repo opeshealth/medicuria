@@ -239,16 +239,16 @@ export function AuditWorkbench({screen}:{screen:Screen}){
    [r.action,r.outcome,r.subject_ref||"",r.stream_id].some(x=>x.toLowerCase().includes(form.filter.toLowerCase())));
  return <section className={styles.workbench} aria-label={labels[lang]}>
   <div className={styles.head}><div>
-   <p className={styles.eyebrow}>SYNQORIA · M34 · {screen}</p>
-   <h1>{labels[lang]}</h1></div>
+
+   <h1 data-module-id="M34" data-screen-id={screen}>{labels[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label>
   </div>
   <p className={styles.notice} role="note">{t.warning} {t.notProven}</p>
-  <nav className={styles.nav} aria-label="M34 audit workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/audit/"+s.id}
-    aria-current={screen===s.id?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’audit":"Audit tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id}
+    aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.toolbar}><h2>{t.title}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}

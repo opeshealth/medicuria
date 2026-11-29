@@ -68,8 +68,8 @@ export function SpecialtyPackageScreen({screen}:{screen:PackageScreen}){
   void post("followup/"+detail.id,{dueOn:due,purposeCode:purpose},()=>{setDue("");setPurpose("");});
  };
  const records=(detail?.assessments??[]).filter(a=>a.kind_code===KIND[screen.stage]);
- return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M17 · {screen.id}</p><h1>{screen[lang]}</h1></div>
+ return <section className={styles.root} data-workstation-state={state}>
+  <div className={styles.head}><div><h1 data-screen-id={screen.id}>{screen[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.protocol}</p>

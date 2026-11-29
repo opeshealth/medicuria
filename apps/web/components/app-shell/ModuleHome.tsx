@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type {MouseEvent as ReactMouseEvent} from "react";
+import {workspaceNavigationIntent as startingTaskIntent} from "../../lib/app-shell/navigation-intent";
 import {ArrowRight,ClipboardList,CalendarDays,Stethoscope,Users,Wallet,Activity,ShieldCheck,Inbox,Settings2,FileText,Truck,FlaskConical,Pill,ArrowRightLeft} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
@@ -11,10 +11,7 @@ import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
 import {WorkspaceOverview} from "./WorkspaceOverview";
 import styles from "./workspace-home.module.css";
 
-function startingTaskIntent(event:ReactMouseEvent<HTMLAnchorElement>,href:string){
- if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.currentTarget.target&&event.currentTarget.target!=="_self"||event.currentTarget.hasAttribute("download"))return;
- window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));
-}
+
 
 type Lang="en"|"fr";
 type TaskGroup="care"|"coordination"|"operations"|"platform";

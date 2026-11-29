@@ -58,7 +58,7 @@ export function TriageCaseWorkspace({session,patientId,caseId,locale='en',grante
  }
  const current=state.case;
  return <section className="triage-workspace" aria-label={t.title} lang={locale}>
-  <header className="triage-workspace__header"><div><p className="eyebrow">M03 · {t.context}</p><h2>{t.title}</h2></div>
+  <header className="triage-workspace__header"><div><p className="eyebrow">{t.context}</p><h2>{t.title}</h2></div>
    <p className="triage-workspace__status" aria-live="polite">{t.status}: {state.status}</p></header>
   {error&&<p role="alert" className="triage-workspace__notice">{t.actionError}</p>}
   {!current?<div className="triage-workspace__empty" role="status">

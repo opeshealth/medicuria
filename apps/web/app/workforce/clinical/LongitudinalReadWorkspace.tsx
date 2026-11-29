@@ -3,7 +3,8 @@ import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shar
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
+import {ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
+import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import VitalsTrendChart from "../../../components/observations/VitalsTrendChart";
 import {filterByTimeRange} from "../../../lib/observations/vitals-trend";
 import "./longitudinal-read.css";
@@ -167,7 +168,7 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
  const label=(s?:SourceType)=>s?t.sources[s]:"—";
  return <main className="syn-long" data-real-screen-id={screenId} lang={locale}>
   <div className="syn-long-header-actions">
-   <Link href="/workforce/clinical"><ArrowLeft size={22} aria-hidden="true"/>{t.back}</Link>
+   <WorkspaceHomeLink lang={locale}/>
    <div className="syn-long-language" role="group" aria-label={locale==="fr"?"Langue":"Language"}>
     <button type="button" onClick={()=>setLocale("en")} aria-pressed={locale==="en"}>EN</button>
     <button type="button" onClick={()=>setLocale("fr")} aria-pressed={locale==="fr"}>FR</button>

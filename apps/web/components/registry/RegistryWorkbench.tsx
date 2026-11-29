@@ -106,11 +106,11 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   void run("verify/"+sel!.patientId,{commandId:crypto.randomUUID(),expectedRevision:sel!.revision,evidenceRef:f.evidence});};
  const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!evidence.test(f.evidence)){setNotice(t.invalid);return;}
   void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M01 · {screen}</p><h1>{current[lang]}</h1></div>
+ return <main className={styles.root} lang={lang} data-screen-id={screen}>
+  <div className={styles.head}><div><h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="Identity workstations">{screens.map(s=><Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}

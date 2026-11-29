@@ -74,7 +74,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const doseFields=<><Field id="m09-pat" text={t("patient")} value={f.patient} set={up("patient")}/><Field id="m09-dose" text={t("dose")} value={f.dose} set={up("dose")}/><Field id="m09-ov" text={t("orderVersion")} value={f.orderVersion} set={up("orderVersion")}/></>;
  const heading=SCREENS.find(s=>s.id===screen)!;
  return <main className={styles.page} lang={lang} data-real-screen-id={screen}>
-  <h1>{screen} · {t(heading.key)}</h1>
+  <h1>{t(heading.key)}</h1>
   <div className={styles.actions}><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{t(s.key)}</a>)}</nav>
   <p role="note" className={styles.muted}>{t("banner")}</p>

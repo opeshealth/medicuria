@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
+import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {RefusalState} from "./app-shell/RefusalState";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
@@ -474,8 +475,8 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    </div>
   </div>}
   <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
-   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01">{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
-   <Link href="/workforce">{say("Back to your workspace","Retour à votre espace de travail")}</Link>
+   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
+   <Link href="/workforce" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
   </nav>
  </main>;
 }

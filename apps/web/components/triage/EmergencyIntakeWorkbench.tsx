@@ -67,8 +67,8 @@ export function EmergencyIntakeWorkbench(){
   }catch{setNotice(t.e503);}
   finally{setBusy(false);}
  };
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M03 · M03-S02</p><h1>{t.title}</h1></div>
+ return <main className={styles.root} lang={lang} data-screen-id="M03-S02">
+  <div className={styles.head}><div><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate>

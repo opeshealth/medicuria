@@ -350,12 +350,12 @@ export function M36Workbench({screen}:{screen:Screen}){
  const [lang,setLang]=useShellLanguage();const t:Dict=T[lang];
  const current=screens.find(s=>s.id===screen)!;
  return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M36 · {screen}</p><h1>{current[lang]}</h1></div>
+  <div className={styles.head}><div><h1 data-module-id="M36" data-screen-id={screen}>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning}>{t.warning}</p>
-  <nav className={styles.nav} aria-label="Device integration workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/devices/"+s.id} aria-current={screen===s.id?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches des appareils":"Device tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} href={"/workforce/devices/"+s.id} aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
   {screen==="M36-S01"&&<Fleet t={t} lang={lang}/>}
   {screen==="M36-S02"&&<Enrolment t={t}/>}
   {screen==="M36-S03"&&<Associations t={t} lang={lang}/>}

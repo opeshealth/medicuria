@@ -298,7 +298,7 @@ export default function SharedOps001Workspace({screenId}:{screenId:Ops001Screen}
   <a href="#ops001-main" className="ops001-skip">{t(locale,"Skip to content","Aller au contenu")}</a>
   <div className="ops001-main" id="ops001-main" tabIndex={-1}>
    <header className="ops001-head">
-    <div><p className="ops001-eyebrow">{screenId} · {t(locale,"Shared clinical operations","Opérations cliniques partagées")}</p>
+    <div><p className="ops001-eyebrow">{t(locale,"Shared clinical operations","Opérations cliniques partagées")}</p>
      <h1><Glyph size={28} strokeWidth={1.8} aria-hidden="true"/>{t(locale,def.en,def.fr)}</h1>
      <p>{t(locale,def.summaryEn,def.summaryFr)}</p>
     </div>
@@ -310,8 +310,8 @@ export default function SharedOps001Workspace({screenId}:{screenId:Ops001Screen}
    <details className="ops001-task-nav">
     <summary>{t(locale,"Shared workspace tasks","Tâches de l’espace partagé")}</summary>
     <nav aria-label={t(locale,"Shared clinical tasks","Tâches cliniques partagées")}>
-     {order.map(id=><Link key={id} href={"/workforce/clinical/"+id}
-      aria-current={id===screenId?"page":undefined}><span className="ops001-task-code">{id}</span><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>)}
+     {order.map(id=><Link key={id} data-screen-id={id} href={"/workforce/clinical/"+id}
+      aria-current={id===screenId?"page":undefined}><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>)}
     </nav>
    </details>
    <Info warning><strong>{t(locale,"Clinical release not approved.","Mise en service clinique non approuvée.")}</strong>

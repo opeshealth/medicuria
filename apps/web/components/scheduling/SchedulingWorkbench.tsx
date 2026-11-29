@@ -361,16 +361,16 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.offeredSlotId)){setMessage(t.invalid);return;}
   void run("appointments/"+id+"/reschedule",{expectedVersion:version,slotId:form.offeredSlotId});
  };
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M02 · {screen}</p>
+ return <main className={styles.root} lang={lang} data-screen-id={screen}>
+  <div className={styles.head}><div>
    <h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning}>{t.warning}</p>
   <nav className={styles.nav} aria-label={t.workflow}>{screens.map(x=>
-   <Link key={x.id} href={"/workforce/clinical/"+x.id} aria-current={screen===x.id?"page":undefined} onClick={guard}>
-    {x.id} — {x[lang]}</Link>)}</nav>
+   <Link key={x.id} data-screen-id={x.id} href={"/workforce/clinical/"+x.id} aria-current={screen===x.id?"page":undefined} onClick={guard}>
+    {x[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.records}</h2>
    <button type="button" disabled={locked} onClick={()=>void refresh()}>{t.reload}</button></div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}

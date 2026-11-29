@@ -2,7 +2,7 @@
 import {EncounterPicker,NotePicker,PatientPicker} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
-import Link from "next/link";
+import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import "./note-workbench.css";
 import {takeContext} from "../../lib/m05/task-context";
@@ -217,7 +217,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const active=dx.rows.filter(d=>d.status==="ACTIVE");
  const btn=(label:string,on:()=>void,ok:boolean)=><button type="button" disabled={busy||acceptedReadbackPending.current||!loadedCurrent||!ok} onClick={on}>{label}</button>;
  return <main className="syn-note" lang={lang} data-real-screen-id={screen}>
-  <nav><Link href="/workforce/clinical">←</Link> <strong>{screen}</strong></nav>
+  <WorkspaceHomeLink lang={lang}/>
   <header><h1>{names[screen][lang]}</h1>
    <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.note_}</p>

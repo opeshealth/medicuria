@@ -177,9 +177,9 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   </dl></div></section>;
 
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M07 · {screen}</p><h1>{t(titleKey)}</h1></div>
+  <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
    <label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<>{s.id} · {t(s.key)}</>,{key:s.id,current:s.id===screen}))}</nav>
+  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},t(s.key),{key:s.id,current:s.id===screen}))}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}

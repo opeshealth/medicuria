@@ -40,6 +40,8 @@ on:
       - 'apps/web/app/workforce/mortuary/**'
       - 'apps/web/app/workforce/*/page.tsx'
       - 'apps/web/app/workforce/clinical/*/page.tsx'
+      - 'apps/web/app/workforce/clinical/*.tsx'
+      - 'apps/web/components/**/*.tsx'
       - 'apps/web/components/app-shell/**'
       - 'apps/web/components/shared-pickers/**'
       - 'apps/web/components/notes/**'
@@ -61,6 +63,11 @@ on:
       - 'tests/staff_entry_workflow_routes.test.mjs'
       - 'tests/operations_directory_navigation.test.mjs'
       - 'tests/operations_workspace_return.browser.mjs'
+      - 'tests/operations_return_focus.browser.mjs'
+      - 'tests/staff_workbench_navigation.browser.mjs'
+      - 'tests/clinical_workstation_headings.browser.mjs'
+      - 'tests/m01_s01_s03_web.test.mjs'
+      - 'apps/web/lib/app-shell/navigation-intent.ts'
       - 'tests/frame_task_bar_presentation.browser.mjs'
       - 'tests/m29_hierarchy_screens.test.mjs'
       - 'apps/web/components/observations/**'
@@ -130,6 +137,10 @@ jobs:
           tests/m23_no_duplicate_transitions.test.mjs tests/m24_hr_frontend.test.mjs
           tests/staff_entry_workflow_routes.test.mjs tests/operations_directory_navigation.test.mjs
           tests/m29_hierarchy_screens.test.mjs
+          tests/m01_s01_s03_web.test.mjs tests/m01_m04_web.test.mjs tests/m02_scheduling_web.test.mjs
+          tests/m03_connected_screens_web.test.mjs tests/m03_emergency_intake_web.test.mjs
+          tests/m04_encounter_screens_web.test.mjs tests/m17_specialty_web.test.mjs
+          tests/m15_blood_web.test.mjs tests/m18_portal_frontend.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -167,6 +178,9 @@ jobs:
           node tests/operations_workbench_editability.browser.mjs
           node tests/frame_task_bar_presentation.browser.mjs
           node tests/operations_workspace_return.browser.mjs
+          node tests/operations_return_focus.browser.mjs
+          node tests/staff_workbench_navigation.browser.mjs
+          node tests/clinical_workstation_headings.browser.mjs
           node tests/structured_staff_detail.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
           node tests/m01_attribute_editor_persistence.browser.mjs

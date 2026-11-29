@@ -68,8 +68,8 @@ function Tabs({initial}:{initial:Tab}){
  return <>
   <Digits/>
   <div role="tablist" aria-label={t("app.title")} className={styles.tabs}>
-   {TABS.map((x,i)=><button key={x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
-    onClick={()=>pick(x)} onKeyDown={e=>onKey(e,i)}>{x==="setup"?t("tab.setup"):`${x} · ${t("tab."+x)}`}</button>)}
+   {TABS.map((x,i)=><button key={x} data-screen-id={x==="setup"?undefined:"M19-"+x} id={"m19-tab-"+x} type="button" role="tab" className={styles.tab} aria-selected={tab===x} aria-controls="m19-panel" tabIndex={tab===x?0:-1}
+    onClick={()=>pick(x)} onKeyDown={e=>onKey(e,i)}>{x==="setup"?t("tab.setup"):t("tab."+x)}</button>)}
   </div>
   <div id="m19-panel" role="tabpanel" aria-labelledby={"m19-tab-"+tab}>
    {tab==="S01"&&<S01/>}{tab==="S02"&&<S02/>}{tab==="S03"&&<S03/>}{tab==="S04"&&<S04/>}
@@ -80,7 +80,7 @@ function Tabs({initial}:{initial:Tab}){
 function Head({lang,setLang}:{lang:string;setLang:(l:string)=>void}){
  const {t}=useBilling();
  return <header className={styles.header}>
-  <div><p className={styles.eyebrow}>{t("app.subtitle")}</p><h1 className={styles.title}>{t("app.title")}</h1><p className={styles.intro}>{t("app.intro")}</p></div>
+  <div><p className={styles.eyebrow}>{t("app.subtitle").replace(/^M19\s*/,"")}</p><h1 className={styles.title} data-module-id="M19">{t("app.title")}</h1><p className={styles.intro}>{t("app.intro")}</p></div>
   <div className={styles.field}><label htmlFor="m19-lang">{t("lang.label")}</label>
    <select id="m19-lang" className={styles.input} value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></div>
  </header>;

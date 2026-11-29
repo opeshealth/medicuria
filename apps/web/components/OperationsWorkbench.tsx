@@ -3,6 +3,7 @@ import {RefusalState} from "./app-shell/RefusalState";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
+import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -455,7 +456,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    <p className={styles.caption}>{t("wb.footer")}</p>
   </>}
   <nav className={styles.opsBack} aria-label={t("wb.operationsNavigation")}>
-   <Link href="/workforce">{t("wb.allModules")}</Link>
+   <Link href="/workforce" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t("wb.allModules")}</Link>
   </nav>
  {children}
  </main></OpsLangProvider>;

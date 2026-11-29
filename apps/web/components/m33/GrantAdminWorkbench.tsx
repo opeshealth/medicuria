@@ -110,15 +110,15 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const label=screens.find(s=>s.id===screen)!;
  return <main className={styles.root}>
   <header className={styles.head}>
-   <div><p className={styles.eyebrow}>SYNQORIA · M33 · {screen}</p><h1>{t.title}: {label[lang]}</h1></div>
+   <div><h1 data-module-id="M33" data-screen-id={screen}>{t.title}: {label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>
   </header>
   <p className={styles.notice}>{t.note}</p>
-  <nav className={styles.nav} aria-label="M33">
-   {screens.map(s=><Link key={s.id} href={"/workforce/access-admin/"+s.id}
-    aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
+   {screens.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/access-admin/"+s.id}
+    aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}

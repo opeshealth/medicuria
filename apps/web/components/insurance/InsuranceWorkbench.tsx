@@ -206,12 +206,12 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const adjudications=((detail?.adjudications as Row[]|undefined)??[]);
  const appeals=((detail?.appeals as Row[]|undefined)??[]);
  return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M20 · {screen}</p><h1>{current[lang]}</h1></div>
+  <div className={styles.head}><div><h1 data-module-id="M20" data-screen-id={screen}>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="Insurance workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/insurance/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} href={"/workforce/insurance/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading} / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}

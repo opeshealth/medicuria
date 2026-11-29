@@ -25,7 +25,6 @@
 .ops001-task-nav a{display:flex;align-items:flex-start;gap:8px;min-height:48px;padding:10px 12px;border:1px solid #64748B;border-inline-start-width:3px;border-radius:8px;font-size:14px;line-height:1.45;text-decoration:none}
 .ops001-task-nav a:hover{background:#F5F7FA}
 .ops001-task-nav a[aria-current="page"]{background:#E8F0FE;border-inline-start-color:#0B4AA2;font-weight:700}
-.ops001-task-code{flex:0 0 auto;font-size:12px;line-height:1.7;color:#475569}
 .ops001-locales{border:0;padding:0;display:flex;gap:6px;flex:0 0 auto;flex-wrap:wrap}
 .ops001-locales legend{font-weight:700;font-size:12px;margin-bottom:7px;color:var(--ops-muted)}
 .ops001-page button,.ops001-page .ops001-primary,.ops001-actions a{
