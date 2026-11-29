@@ -126,7 +126,7 @@ export async function readLongitudinal(request,patientId,encounterId,resource,me
     nowMs:options.nowMs??Date.now()};
    if(disclosureEnv.SYNQORIA_AUDIT_DENIED_ENCOUNTER_DISCLOSURE==="1")
     await authorizeAuditedEncounterDisclosure(scope.staff,patientId,encounterId,resource,{
-     ...args,auditWriter:options.auditWriter
+     ...args,auditWriter:scope.auditWriter
     });
    else await authorizeEncounterDisclosure(scope.staff,patientId,encounterId,resource,args);
   }catch{return reject(404,"not_found");}

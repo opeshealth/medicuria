@@ -1,9 +1,6 @@
 /**
- * SYNQORIA B0090–B0092: hermetic, positive composition integration.
- *
- * Real Node crypto and real route/http/SQL adapter code, but simulated
- * PostgreSQL connections, TLS evidence and Keycloak/roster HTTP answers.
- * This is NOT a live clinical deployment, hardware key vault or PG test.
+ * Signed OIDC/roster and clinical HTTP fixtures exercise the production dispatchers.
+ * The disposable PostgreSQL job repeats the flow with three actual TLS principals.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -14,6 +11,10 @@ import {initializeVerifiedStaffRoutes}
  from "../apps/web/lib/staff-route-bootstrap.mjs";
 import {dispatchVerifiedStaffAuthRoute}
  from "../apps/web/lib/verified-staff-auth-route.mjs";
+import {readLongitudinal} from "../apps/web/lib/longitudinal-cell.mjs";
+import {handleMedicationRequest} from "../apps/web/lib/medication/medication-bff.mjs";
+import {handleDoseAdministrationRequest} from "../apps/web/lib/dose-administration/dose-administration-bff.mjs";
+import {handleAllergyRequest} from "../apps/web/lib/allergies/allergy-bff.mjs";
 import {IDENTITY_CONNECTION_ATTEST_SQL}
  from "../apps/web/lib/identity-attested-db-query.mjs";
 import {IDENTITY_ROLE_PROBE_SQL}
@@ -34,6 +35,9 @@ const actor="11111111-1111-4111-8111-111111111111";
 const tenant="22222222-2222-4222-8222-222222222222";
 const facility="33333333-3333-4333-8333-333333333333";
 const shift="44444444-4444-4444-8444-444444444444";
+const patient="55555555-5555-4555-8555-555555555555";
+const encounter="66666666-6666-4666-8666-666666666666";
+const readGrants=["patient:view","facility:view","encounter.read","medication:read","allergy:read"];
 const roles=["synqoria_oidc_replay_runtime","synqoria_staff_session_runtime","synqoria_identity_audit_writer"];
 const logins=["synqoria_oidc_replay_login","synqoria_staff_session_login","synqoria_identity_audit_login"];
 const {privateKey,publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
@@ -71,7 +75,7 @@ const env={
  SYNQORIA_EXPECTED_TENANT_ID:tenant,
  SYNQORIA_EXPECTED_FACILITY_ID:facility,
  SYNQORIA_ROLE_POLICY_JSON:JSON.stringify({tenantId:tenant,version:1,roles:{
-  nurse:["patient:view","facility:view"]}}),
+  nurse:readGrants}}),
  SYNQORIA_OIDC_JWKS_JSON:JSON.stringify({keys:[jwk]}),
  SYNQORIA_IDENTITY_DB_CA_PEM:PEM,
  SYNQORIA_IDENTITY_REPLAY_DSN:"postgresql://"+logins[0]+":"+"x".repeat(44)+"@db.synqoria.internal:5432/synqoria_identity",
@@ -116,6 +120,18 @@ const policyRows=()=>Object.entries(policies).map(([table_name,items])=>({
  }))
 }));
 const replay=new Map(),sessions=new Map(),audits=[],events=[],connections=[];
+const disposableDb=process.env.SYNQORIA_POSTGRES_TLS_TEST==="1"
+ ? await import("./fixtures/p03-disposable-postgres.mjs") : null;
+if(disposableDb)Object.assign(env,disposableDb.env);
+function sessionCount(){
+ if(!disposableDb)return sessions.size;
+ return Number(disposableDb.admin("SELECT count(*) FROM synqoria_identity.staff_sessions"));
+}
+function auditKinds(){
+ if(!disposableDb)return audits.map(entry=>entry[3]);
+ const rows=disposableDb.admin("SELECT kind FROM synqoria_identity.staff_security_audit ORDER BY stored_at,event_id");
+ return rows ? rows.split(/\r?\n/) : [];
+}
 let currentNonce="";
 const goodConnection=(role,login)=>({
  role_name:role,login_name:login,row_security:"on",
@@ -221,7 +237,7 @@ async function fetcher(url,init){
     amr:["pwd","otp"],nonce:currentNonce}),
    access_token:signToken({iss:issuer,sub:"staff-identity-001",aud:"synqoria-clinical-core",
     client_id:"synqoria-staff",iat:seconds-5,exp:seconds+300,
-    scope:"openid facility:view patient:view"})
+    scope:["openid",...readGrants].join(" ")})
   });
  }
  if(url===env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT){
@@ -232,20 +248,24 @@ async function fetcher(url,init){
   return json({actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift,
    role:"nurse",status:"ACTIVE",issuer,subject:"staff-identity-001",
    revision:17,shiftStartsAt:iso(at-3600000),shiftEndsAt:iso(at+10800000),
-   capabilities:["patient:view","facility:view"]});
+   capabilities:readGrants});
  }
  throw Error("unexpected identity HTTP endpoint");
 }
-let authenticatedCookie="",callback="",flowCookie="",auditsAtLogin=0;
+let authenticatedCookie="",callback="",flowCookie="";
 test("B0090 valid server-only bootstrap attests three roles, TLS, policy and IdP discovery",async()=>{
- const state=await initializeProductionStaffIdentity({env,loadPg:()=>({Pool}),fetcher,now:()=>at});
+ const options={env,fetcher,now:()=>at};
+ if(!disposableDb)options.loadPg=()=>({Pool});
+ const state=await initializeProductionStaffIdentity(options);
  assert.deepEqual(state,{enabled:true,ready:true});
- assert.equal(connections.length,3);
- assert.equal(new Set(connections.map(c=>c.role)).size,3);
- assert.ok(connections.every(c=>c.options.ssl.rejectUnauthorized===true));
- assert.ok(events.filter(x=>x.startsWith("connect:")).length>=4);
+ if(!disposableDb){
+  assert.equal(connections.length,3);
+  assert.equal(new Set(connections.map(c=>c.role)).size,3);
+  assert.ok(connections.every(c=>c.options.ssl.rejectUnauthorized===true));
+  assert.ok(events.filter(x=>x.startsWith("connect:")).length>=4);
+ }
  assert.deepEqual(network.slice(0,2).map(x=>x.method),["GET","GET"]);
- assert.equal(sessions.size,0);assert.equal(audits.length,0);
+ assert.equal(sessionCount(),0);assert.equal(auditKinds().length,0);
 });
 test("B0091 dynamic Next dispatch completes one-use real-signature OIDC flow and audited ticket",async()=>{
  const start=await dispatchVerifiedStaffAuthRoute("start",
@@ -267,35 +287,93 @@ test("B0091 dynamic Next dispatch completes one-use real-signature OIDC flow and
  assert.ok(ticket);
  authenticatedCookie=ticket.split(";")[0];
  assert.doesNotMatch(authenticatedCookie,/Bearer |patient:view|staff-identity/);
- assert.equal(sessions.size,1);
- assert.equal(audits.length,1);
- assert.equal(audits[0][3],"LOGIN_GRANTED");
- auditsAtLogin=audits.length;
+ assert.equal(sessionCount(),1);
+ assert.equal(auditKinds().length,1);
+ assert.equal(auditKinds()[0],"LOGIN_GRANTED");
  const runtime=await initializeVerifiedStaffRoutes();
  const scope=await runtime.authorize(new Request(host+"/workforce",{
   headers:{Cookie:authenticatedCookie}
  }));
  assert.equal(scope.actorId,actor);assert.equal(scope.tenantId,tenant);
- assert.deepEqual(scope.capabilities,["patient:view","facility:view"]);
+ assert.deepEqual([...scope.capabilities].sort(),[...readGrants].sort());
  assert.ok(network.some(e=>e.url===env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT));
  assert.ok(network.some(e=>e.url===workforce+"/internal/v1/staff/grants/active"));
 });
+test("installed P03 session authorizes the four clinical reads and audits refused encounter disclosure",async()=>{
+ const profile={...env};
+ for(const module of ["M07","M08","M09"]){
+  profile["SYNQORIA_"+module+"_ENABLED"]="true";
+  profile["SYNQORIA_"+module+"_AUTHORIZATION_REF"]="SYNTHETIC-TEST-ONLY";
+ }
+ const request=new Request(host+"/workforce",{headers:{Cookie:authenticatedCookie}});
+ const routes=new Map([
+  ["/api/v1/facility/context",{facilityId:facility,revision:1}],
+  ["/api/v1/patients/"+patient,{patientId:patient,identityStatus:"verified",revision:1}],
+  ["/api/v1/clinical/patients/"+patient+"/encounters/"+encounter+"/summary",
+   {encounterId:encounter,revision:1,stage:"ACTIVE",onLeave:false,notes:0,observations:0,auditHead:"a".repeat(64)}],
+  ["/api/v1/medication/worklists/orders",{orders:[]}],
+  ["/api/v1/clinical/patients/"+patient+"/allergies",{entries:[]}],
+  ["/api/v1/clinical/patients/"+patient+"/medication-administration-record",{doses:[]}]
+ ]);
+ const calls=[];
+ let disclose=true;
+ const options={env:profile,fetcher:async(url,init)=>{
+  assert.equal(new URL(url).origin,new URL(env.SYNQORIA_TRUSTED_CELL_ORIGIN).origin);
+  assert.ok(init.headers.Authorization?.startsWith("Bearer "));
+  const path=new URL(url).pathname;
+  calls.push(path);
+  if(path==="/api/v1/security/encounter-disclosure"){
+   const {purpose,...scope}=JSON.parse(init.body);
+   assert.equal(purpose,"TREATMENT");
+   return json({...scope,decision:disclose?"ALLOW":"DENY",revision:1,expiresAt:Date.now()+30000});
+  }
+  assert.ok(routes.has(path),path);
+  return json(routes.get(path));
+ }};
+ const reads=[
+  ()=>readLongitudinal(request,patient,encounter,"summary",null,options),
+  ()=>handleAllergyRequest(request,"summary",patient,null,options),
+  ()=>handleMedicationRequest(request,"worklist",null,null,options),
+  ()=>handleDoseAdministrationRequest(request,"mar",patient,null,options)
+ ];
+ const validations=()=>network.filter(event=>event.url===env.SYNQORIA_OIDC_INTROSPECTION_ENDPOINT).length;
+ for(const read of reads){
+  const before=validations();
+  const response=await read();
+  assert.equal(response.status,200,await response.text());
+  assert.equal(validations(),before+1);
+ }
+ const coldBinding=await import("../apps/web/lib/verified-staff-auth-route.mjs?second-route-bundle");
+ assert.ok(coldBinding.boundClinicalAuthority(profile));
+ assert.equal(coldBinding.boundClinicalAuthority({...profile,SYNQORIA_EXPECTED_FACILITY_ID:actor}),null);
+ assert.equal(coldBinding.boundClinicalAuthority({...profile,SYNQORIA_TRUSTED_CELL_ORIGIN:"https://another.synqoria.org/"}),null);
+ const beforeDenied=calls.length;
+ disclose=false;
+ assert.equal((await reads[0]()).status,404);
+ assert.deepEqual(calls.slice(beforeDenied),["/api/v1/facility/context","/api/v1/security/encounter-disclosure"]);
+ assert.equal(auditKinds().at(-1),"ENCOUNTER_DISCLOSURE_DENIED");
+ const signedOut=new Request(host+"/workforce");
+ const beforeSignedOut=calls.length;
+ assert.equal((await handleMedicationRequest(signedOut,"worklist",null,null,options)).status,401);
+ assert.equal(calls.length,beforeSignedOut);
+});
 test("B0092 callback replay, CSRF logout, revocation and post-revoke reauthorization deny",async()=>{
+ const auditCount=auditKinds().length;
  const duplicate=await dispatchVerifiedStaffAuthRoute("callback",
   new Request(callback,{headers:{Cookie:flowCookie}}));
  assert.equal(duplicate.status,401);
- assert.equal(sessions.size,1);assert.equal(audits.length,auditsAtLogin);
+ assert.equal(sessionCount(),1);assert.equal(auditKinds().length,auditCount);
  const wrongOrigin=await dispatchVerifiedStaffAuthRoute("logout",
   new Request(host+"/api/auth/logout",{method:"POST",
    headers:{Cookie:authenticatedCookie,Origin:"https://evil.org"}}));
- assert.equal(wrongOrigin.status,403);assert.equal(sessions.size,1);
+ assert.equal(wrongOrigin.status,403);assert.equal(sessionCount(),1);
  const cleared=await dispatchVerifiedStaffAuthRoute("logout",
   new Request(host+"/api/auth/logout",{method:"POST",
    headers:{Cookie:authenticatedCookie,Origin:host}}));
  assert.equal(cleared.status,204);
  assert.ok(cleared.headers.get("set-cookie")?.includes("Max-Age=0"));
- assert.equal(sessions.size,0);
- assert.equal(audits.at(-1)[3],"SESSION_REVOKED");
+ assert.equal(sessionCount(),0);
+ assert.equal(auditKinds().at(-1),"SESSION_REVOKED");
  const runtime=await initializeVerifiedStaffRoutes();
  await assert.rejects(()=>runtime.authorize(new Request(host+"/workforce",{
   headers:{Cookie:authenticatedCookie}
@@ -304,5 +382,5 @@ test("B0092 callback replay, CSRF logout, revocation and post-revoke reauthoriza
  const noSession=await dispatchVerifiedStaffAuthRoute("callback",
   new Request(callback,{headers:{Cookie:flowCookie}}));
  assert.equal(noSession.status,401);
- assert.equal(sessions.size,0);
+ assert.equal(sessionCount(),0);
 });

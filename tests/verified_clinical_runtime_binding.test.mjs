@@ -96,6 +96,9 @@ test("B0063 positively attested staff runtime supplies only fail-closed clinical
 test("B0063 mismatched deployed facility and missing clinical safety settings refuse wiring",async()=>{
  const runtime=await createVerifiedStaffIdentityRuntime(options());
  assert.throws(()=>createVerifiedClinicalRuntimeBinding(runtime,{
+  ...env,SYNQORIA_TRUSTED_CELL_ORIGIN:"https://other-cell.synqoria.org/"
+ }),ClinicalRuntimeBindingError);
+ assert.throws(()=>createVerifiedClinicalRuntimeBinding(runtime,{
   ...env,SYNQORIA_EXPECTED_FACILITY_ID:"33333333-3333-4333-8333-333333333333"
  }),ClinicalRuntimeBindingError);
  assert.throws(()=>createVerifiedClinicalRuntimeBinding(runtime,{

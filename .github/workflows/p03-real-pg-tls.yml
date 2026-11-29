@@ -12,6 +12,7 @@ on:
       - 'db/**'
       - 'services/identity/**'
       - 'tests/identity_*.mjs'
+      - 'tests/fixtures/p03-disposable-postgres.mjs'
 permissions:
   contents: read
 jobs:
@@ -88,7 +89,9 @@ jobs:
         env:
           SYNQORIA_POSTGRES_TLS_TEST: '1'
           SYNQORIA_TEST_CA_PATH: ${{ runner.temp }}/p03tls/ca.crt
-        run: node --test tests/identity_pg_tls_runtime.test.mjs
+        run: |
+          node --test tests/identity_production_integration.test.mjs
+          node --test tests/identity_pg_tls_runtime.test.mjs
       - name: Never treat synthetic database as clinical acceptance
         if: always()
-        run: echo "Postgres16 disposable TLS integration only; no patient, production credentials or clinical release."
+        run: echo "PostgreSQL 18.6 disposable TLS integration only; no patient, production credentials or clinical release."
