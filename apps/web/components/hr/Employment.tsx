@@ -1,4 +1,5 @@
 "use client";
+import {StaffBadge} from "./StaffBadge";
 import {useEffect,useRef,useState} from "react";
 import {call,newKey,showMoney,UUID_RE,validMoney} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -6,7 +7,7 @@ import {enumLabel,safetyLabel} from "../../lib/hr/i18n";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,fmtTime,HrFrame,Loading,Notice,Pager,styles,toneFor,useHr,useLoad} from "./ui";
 
 type Staff={id:string;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;terminationDate:string|null;
- lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[]};
+ lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
 const KINDS=["ACTIVATE","SUSPEND","REINSTATE","TRANSFER","TERMINATE","REHIRE"];
 const ALLOWED:Record<string,string[]>={ONBOARDING:["ACTIVATE","TERMINATE"],ACTIVE:["SUSPEND","TRANSFER","TERMINATE"],SUSPENDED:["REINSTATE","TRANSFER","TERMINATE"],TERMINATED:["REHIRE"]};
 
@@ -232,6 +233,7 @@ function Inner(){
       <dt>{t("emp.hire")}</dt><dd>{s.hireDate}</dd><dt>{t("emp.last")}</dt><dd>{s.lastEffectiveDate}</dd>
       {s.terminationDate&&<><dt>{enumLabel(lang,"kind","TERMINATE")}</dt><dd>{s.terminationDate}</dd></>}<dt>{t("common.version")}</dt><dd>{s.version}</dd>
      </dl>
+     {s.canManageBadge===true&&<StaffBadge key={s.id} id={s.id} number={s.staffNumber} name={s.givenName+" "+s.familyName} active={s.status==="ACTIVE"} lang={lang}/>}
      <h3>{t("emp.requestChange")}</h3>
      <form onSubmit={e=>e.preventDefault()} noValidate><div className={styles.formGrid}>
       <Field id="ch-k" label={t("emp.kind")}><select id="ch-k" className={styles.input} value={ch.kind} onChange={e=>{editChange({...ch,kind:e.target.value});key.current=newKey();}}>

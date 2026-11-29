@@ -16,6 +16,21 @@ const read = p => readFileSync(join(web, p), "utf8");
 const U = "123e4567-e89b-42d3-a456-426614174000";
 const javaDir = join(root, "services/hr-payroll-core/src/main/java/org/synqoria/hr");
 
+test("gate scanner accepts typed local QR codes and restricts badge lifecycle routes",async()=>{
+ const {scanType,witness}=await imp("lib/hr/gate-witness.ts");
+ const badge="SYNQORIA:BADGE:1:"+U,gate="SYNQORIA:GATE:1:"+U;
+ assert.equal(scanType(badge),"BADGE");assert.equal(scanType(gate),"GATE");
+ for(const value of [U,"https://hospital.example/"+U,badge+"?employee=x",badge.replace(":1:",":2:"),gate.toUpperCase()])assert.equal(scanType(value),null);
+ for(const route of ["gate/intent","gate/punch","staff/"+U+"/badge","staff/"+U+"/badge/revoke"]){
+  assert.ok(policy.isAllowed("POST",route));assert.ok(!policy.isAllowed("GET",route));
+  assert.equal(policy.safeQuery(new URLSearchParams({staffId:U}),route),null);
+ }
+ assert.ok(policy.isAllowed("GET","gate/access"));assert.ok(!policy.isAllowed("POST","gate/access"));
+ await assert.rejects(witness("https://gate.example","attest","a".repeat(64),badge));
+ await assert.rejects(witness("http://gate.example","attest","a".repeat(64),gate));
+ await assert.rejects(witness("https://gate.example/extra","attest","a".repeat(64),gate));
+});
+
 test("English and French dictionaries define exactly the same keys with matching placeholders", () => {
  const en = Object.keys(i18n.dictionaries.en).sort(), fr = Object.keys(i18n.dictionaries.fr).sort();
  assert.deepEqual(fr, en);
@@ -53,6 +68,11 @@ test("server error codes users can hit have specific, translated messages", () =
 });
 
 test("proxy allow-list admits only documented browser routes", () => {
+ assert.equal(policy.isAllowed("GET","me/workday"),true);
+ assert.equal(policy.isAllowed("POST","me/workday"),false);
+ assert.equal(policy.safeQuery(new URLSearchParams({staffId:U}),"me/workday"),null);
+ assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09&date=2026-11-10"),"me/workday"),null);
+ assert.equal(policy.safeQuery(new URLSearchParams("date=2026-11-09"),"me/workday").get("date"),"2026-11-09");
  for (const p of ["organisation", "staff", `staff/${U}`, "changes", "shift-templates", "rosters", `rosters/${U}`, `rosters/${U}/check`, "attendance", "leave-requests", `leave-balances/${U}`,
   "leave-policy", "rule-sets", "periods", "runs", `runs/${U}`, `runs/${U}/payments`, `runs/${U}/reconciliation`]) assert.ok(policy.isAllowed("GET", p), p);
  for (const p of ["departments", "positions", "staff", `staff/${U}/changes`, `changes/${U}/decision`, "changes/apply-due", `staff/${U}/contracts`, `contracts/${U}/decision`, `staff/${U}/payment-account`,
@@ -141,6 +161,12 @@ test("every control is wired or disabled with a visible reason; no dead links", 
   const src = readFileSync(join(dir, f), "utf8");
   assert.ok(!/href="#"|onClick=\{\(\)=>\{\}\}|onClick=\{undefined\}/.test(src), `${f}: dead control`);
   for (const m of src.matchAll(/<button\b[^>]*>/g)) {
+   if(m[0].includes('type="submit"')){
+    const before=src.slice(0,m.index);
+    const form=before.lastIndexOf("<form ");
+    assert.ok(form>before.lastIndexOf("</form>")&&before.slice(form).includes("onSubmit="), `${f}: submit without form handler`);
+    continue;
+   }
    assert.match(m[0], /type="button"|type=\{/, `${f}: button without type`);
    if (!/role="tab"/.test(m[0]) && !/aria-pressed/.test(m[0]) && f !== "ui.tsx") assert.match(m[0], /onClick=/, `${f}: button without handler: ${m[0].slice(0, 80)}`);
   }

@@ -19,6 +19,20 @@ Set before `expo start` or `expo export`:
 
 The device must resolve those `.test` names, reach the issuer on port 443 and trust the stack's throw-away CA. Start the stack with `SYNQORIA_E2E_BFF_BACKENDS=1 deploy/synthetic/e2e/up-e2e.sh`.
 
+## Gate attendance
+
+Configure `EXPO_PUBLIC_SYNQORIA_HR_API` with the deployed HTTPS M24 base ending in `/api/v1/hr`. Set `EXPO_PUBLIC_SYNQORIA_HR_AUDIENCE` to the issuer's audience for that service. The staff app uses its existing PKCE session to request that audience. Provision a verified staff identity, active device enrollment and the facility role grants. Each staff member using self-service needs one active, linked M24 employment record.
+
+The employee selects entry or exit and scans the gate poster. An attendant selects entry or exit on their enrolled handset, checks the printed staff ID, and scans its badge QR. The two modes require `m24:self_gate_scan` and `m24:gate_record` respectively. Grant `m24:self_workday_read` to show the user's staff ID, today's shifts and last recorded crossing. A successful punch displays the server time. The app preserves an unconfirmed scan in device secure storage, scoped to employee, site and handset. Only an explicit retry resubmits it. Losing Wi-Fi leaves the last recorded crossing intact.
+
+Staff self-scans require the configured hospital witness to be reachable. For assisted scans install a build containing the local `SynqoriaGateWitness` module and configure the handset through device management:
+
+- On Android, deploy the client identity into Android KeyChain and grant the app's package access to its alias. Set the managed application restrictions `SynqoriaGateOrigin` to the exact HTTPS origin and `SynqoriaGateIdentityAlias` to that alias.
+- On iOS, provision a client identity accessible to the signed app's keychain access group. Set the managed app configuration `SynqoriaGateOrigin` and `SynqoriaGateIdentitySHA256` to the exact origin and lowercase SHA-256 fingerprint of the leaf certificate. Confirm identity visibility on the actual installation.
+- On both platforms, the system must trust the gate HTTPS server. Enrol the handset's certificate with the facility witness. The managed transport sends the opaque challenge only to the configured origin and rejects redirects. Turn off recording access for lost handsets and replace revoked staff badges through the M24 workflow.
+
+Verify the real printed cards and gate poster, camera permissions, off-network denial and entry/exit receipts on each supported device before site rollout. Native certificate access depends on the deployment's device management and signing configuration.
+
 ## Commands
 
 `npm run typecheck` and `npx expo export --platform android`, from this directory. Metro resolves `@synqoria/ux-core` to source, so no build of that package is needed.

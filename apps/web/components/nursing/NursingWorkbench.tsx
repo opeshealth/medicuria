@@ -1,5 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
+import {MyWorkday} from "../hr/MyWorkday";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,ClipboardList,ChevronRight} from "lucide-react";
@@ -193,6 +194,7 @@ export function NursingWorkbench({screen}:{screen:Screen}){
 
  return <main className={styles.root} lang={lang} data-real-screen-id={view}>
   {head}
+  {view==="M10-S01"&&<section className={styles.panel}><MyWorkday lang={lang}/></section>}
   <nav className={styles.nav} aria-label={t.workspace}>
    <button type="button" disabled={busy} aria-current={view==="M10-S01"?"page":undefined} onClick={()=>askLeave(()=>navigate("M10-S01"))}><ArrowLeft size={22} aria-hidden="true"/>{t.back}</button>
    {([["M10-S02",t.care],["M10-S03",t.work],["M10-S04",t.handover],["M10-S05",t.review]] as const).map(([target,label])=><button key={target} type="button" disabled={busy||locked} aria-current={view===target?"page":undefined} onClick={()=>askLeave(()=>navigate(target))}>{label}<ChevronRight size={20} aria-hidden="true"/></button>)}

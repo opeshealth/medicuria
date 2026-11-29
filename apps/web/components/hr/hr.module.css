@@ -82,6 +82,10 @@ textarea.input{min-height:88px;resize:vertical}
 .state{border:1px dashed var(--border);border-radius:12px;padding:24px;text-align:center;background:var(--surface)}
 .state h3{margin:0 0 6px;color:var(--navy)}.state p{margin:4px 0;color:var(--muted)}
 .hub{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.gatePanel{max-width:100%;margin:12px 0;font-size:20px;overflow-wrap:anywhere}
+.gatePanel summary{cursor:pointer;min-height:44px;font-weight:600}
+.gatePanel button{font:inherit;min-height:44px}
+.gateQr{max-width:100%;height:auto;image-rendering:pixelated}
 .link{color:var(--link);text-decoration:underline;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 @media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}

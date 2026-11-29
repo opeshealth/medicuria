@@ -1,4 +1,5 @@
 "use client";
+import {WorkforceAttendance} from "./WorkforceAttendance";
 import {useRef,useState} from "react";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -67,6 +68,7 @@ function Inner(){
  }
 
  return <>
+  <WorkforceAttendance lang={lang}/>
   <div role="tablist" aria-label={t("at.title")} className={styles.tabs}>
    {([["attendance","at.tab.attendance"],["leave","at.tab.leave"],["balances","at.tab.balances"]] as const).map(([id,kk])=>
     <button key={id} role="tab" id={`at-tab-${id}`} aria-selected={tab===id} aria-controls={`at-panel-${id}`} type="button" disabled={busy} className={styles.tab} onClick={()=>{if(!capturePending.current)setTab(id);}}>{t(kk)}</button>)}

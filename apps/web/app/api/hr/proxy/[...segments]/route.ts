@@ -31,7 +31,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  const token=exchange.token;
  if(!token||token.length>16000||token.length<80)return send("identity_denied",401);
  if(method==="POST"&&(!opsCheckOrigin(request,config)||!opsCheckCsrf(request)))return send("csrf_denied",403);
- const query=safeQuery(request.nextUrl.searchParams);
+ const query=safeQuery(request.nextUrl.searchParams,path);
  if(!query)return send("unsupported_filter",400);
  const url=new URL("/api/v1/hr/"+path,origin);
  query.forEach((v,k)=>url.searchParams.append(k,v));

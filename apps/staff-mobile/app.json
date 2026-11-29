@@ -5,11 +5,19 @@
     "version": "0.2.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
+    "plugins": [
+      ["expo-camera", {
+        "cameraPermission": "Scan the attendance QR code at the gate. Scannez le code QR de présence au poste de garde.",
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }]
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.synqoria.staff"
     },
     "android": {
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "package": "org.synqoria.staff"
