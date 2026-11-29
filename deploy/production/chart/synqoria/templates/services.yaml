@@ -56,7 +56,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
             - name: JAVA_OPTS
-              value: {{ include "synqoria.javaOpts" . | quote }}
+              value: {{ include "synqoria.javaFileOpts" . | quote }}
             - name: SYNQORIA_{{ $f.prefix }}_JDBC_URL
               value: {{ include "synqoria.jdbc" (dict "root" $root "db" $f.db) | quote }}
             - name: SYNQORIA_{{ $f.prefix }}_DB_USERNAME

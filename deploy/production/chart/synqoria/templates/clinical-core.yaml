@@ -68,7 +68,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
             - name: JAVA_OPTS
-              value: {{ include "synqoria.javaOpts" . | quote }}
+              value: {{ include "synqoria.javaFileOpts" . | quote }}
             - name: SYNQORIA_CELL_ID
               value: {{ required "cell.id is required" $root.Values.cell.id | quote }}
             - name: SYNQORIA_CELL_TENANT_ID

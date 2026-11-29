@@ -94,6 +94,14 @@ spec:
     template:
       type: {{ . }}
     {{- end }}
+    {{- if .javaTrust }}
+    template:
+      engineVersion: v2
+      mergePolicy: Merge
+      data:
+        jvm-trust.options: |-
+          {{- .root.Files.Get "files/jvm-trust.options.tpl" | nindent 10 }}
+    {{- end }}
   data:
     {{- range .items }}
     - secretKey: {{ .key }}
@@ -111,9 +119,17 @@ spec:
 jdbc:postgresql://{{ required "database.host is required" $d.host }}:{{ $d.port }}/synqoria_{{ .db }}?sslmode=verify-full&sslrootcert=/run/synqoria/trust/db-ca.pem
 {{- end -}}
 
-{{/* JVM flags. The trust-store password comes from a pod env var expanded by the kubelet, so it never appears in the pod spec. */}}
+{{- define "synqoria.jvmBase" -}}
+-XX:+UseContainerSupport -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp -Djavax.net.ssl.trustStore=/run/synqoria/trust/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12
+{{- end -}}
+
 {{- define "synqoria.javaOpts" -}}
--XX:+UseContainerSupport -XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp -Djavax.net.ssl.trustStore=/run/synqoria/trust/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=$(SYNQORIA_TRUSTSTORE_PASSWORD)
+{{ include "synqoria.jvmBase" . }} -Djavax.net.ssl.trustStorePassword=$(SYNQORIA_TRUSTSTORE_PASSWORD)
+{{- end -}}
+
+{{/* Legacy image entrypoints split JAVA_OPTS. Only fixed arguments cross that boundary. */}}
+{{- define "synqoria.javaFileOpts" -}}
+{{ include "synqoria.jvmBase" . }} @/run/synqoria/trust/jvm-trust.options
 {{- end -}}
 
 {{- define "synqoria.gateEnv" -}}
