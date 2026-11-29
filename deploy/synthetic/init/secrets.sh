@@ -371,6 +371,21 @@ $IMGVERIFY|P|imaging:read,imaging:verify
 $IMGCFGMAKER||imaging:read,imaging:config-draft
 $IMGCFGCHECK||imaging:read,imaging:config-approve
 EOF3
+if [ "${SYNQORIA_M05_TEST_CHARTER:-0}" = 1 ]; then
+  # Only the private M05 browser job requests this separate, single-patient clinician.
+  chart_actor=$(uuid)
+  printf 'chartclinician|SYNTHETIC CI charting clinician|%s|%s|%s|%s|%s=\n' "$chart_actor" "$TENANT" "$FACILITY" "$CELL" "$CLIN" >> "$OUT/issuer/personas.txt"
+  cat >> "$OUT/clinical-core/roster.txt" <<EOF
+grant.$n.actor=$chart_actor
+grant.$n.tenant=$TENANT
+grant.$n.facility=$FACILITY
+grant.$n.capabilities=patient:read,patient:view,facility:view,encounter.worklist,encounter.read,encounter.write,note.read,note.write,diagnosis:read
+grant.$n.patients=$PATIENT
+grant.$n.facilityActive=true
+grant.$n.shiftActive=true
+grant.$n.revoked=false
+EOF
+fi
 # Non-secret actor ids the browser journey needs to name the ward clerk in a ward grant.
 printf 'WARD=%s\n' "$WARD" > "$OUT/db/e2e_ids.env"
 

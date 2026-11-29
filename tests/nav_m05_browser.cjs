@@ -3,7 +3,7 @@
 // Drives system Chrome through the deploy/synthetic e2e stack: shell group -> module -> screen clicks, deep link, refresh,
 // Back/Forward, single active item and breadcrumb, M04 -> M05 journey with persisted readback, next-task hand-off, unsaved-change
 // guard, role refusal, expired session, offline, EN/FR and a mobile viewport. Each case reports PASS, FAIL or BLOCKED with its reason.
-// No acceptance, clinical or security claim is made. Usage: node tests/nav_m05_browser.cjs [--lang en|fr|both]
+// Start an isolated stack with SYNQORIA_M05_TEST_CHARTER=1 before running node tests/nav_m05_browser.cjs [--lang en|fr|both].
 const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
@@ -145,13 +145,17 @@ async function encounterFromM04(page, lang) {
   if (pr.status() !== 200) throw new Blocked(`M04 provision answered ${pr.status()}`);
   const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
   await signIn(page, "clinician");
-  await page.goto(WEB + "/workforce/clinical/M04-S02", { waitUntil: "domcontentloaded" });
+  const denied = await page.evaluate(async patientId =>
+    (await fetch("/api/beds/proxy/encounter-worklist-patient/" + patientId, {cache: "no-store"})).status, patient);
+  if (denied !== 403) throw new Error("ungranted clinician worklist returned " + denied);
+  await signIn(page, "chartclinician");
+  await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
+  await page.locator(`tr[data-worklist-encounter="${encounter}"]`).getByRole("link").click();
   const overview = page.locator('main[data-real-screen-id="M04-S02"]');
-  await overview.locator("#lr-patient").selectOption(patient);
-  await overview.locator("#lr-encounter").selectOption(encounter);
-  await overview.getByRole("button", { name: lang === "fr" ? "Charger le dossier autorisé" : "Load authorized record", exact: true }).click();
   await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  if (await overview.locator("#lr-patient").inputValue() !== patient || await overview.locator("#lr-encounter").inputValue() !== encounter)
+    throw new Error("encounter overview did not receive the selected worklist record");
   const panel = page.getByRole("region", { name: lang === "fr" ? "Enregistrement et activation de la consultation" : "Encounter check-in and activation", exact: true });
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   for (const label of [/^(Check in|Enregistrer l'arrivée)$/, /^(Activate encounter|Activer la consultation)$/]) {
@@ -165,11 +169,18 @@ async function encounterFromM04(page, lang) {
 }
 // 3. Worklist -> record -> save -> next task: S02 draft + title save, hand-off to S04 (auto-load, readback), S03, S05, and back.
 async function journey(page, lang, ctx) {
-  await page.goto(WEB + "/workforce/clinical/M05-S02", { waitUntil: "domcontentloaded" });
-  await shellLang(page, lang);
+  const summary = awaitResponse(page, r => new URL(r.url()).pathname.endsWith(`/${ctx.encounter}/summary`) && r.request().method() === "GET");
+  await page.getByRole("link", {name: lang === "fr" ? "Ouvrir l’espace clinique" : "Open clinical workspace", exact: true}).click();
+  const received = await summary;
+  const record = await received.json();
+  if (received.status() !== 200 || record.patientId !== ctx.patient || record.encounterId !== ctx.encounter)
+    throw new Error("clinical workspace could not reauthorize the selected encounter");
+  const entry = page.locator('main[data-real-screen-id="M05-S01"]');
+  await entry.locator('[data-clinical-status="ready"]').waitFor();
+  await entry.getByRole("link", {name: lang === "fr" ? "Commencer une note clinique" : "Start clinical note", exact: true}).click();
   const main = page.locator('main[data-real-screen-id="M05-S02"]');
-  await main.locator("#note-patient").selectOption(ctx.patient);
-  await main.locator("#note-encounter").selectOption(ctx.encounter);
+  await main.locator(`#note-encounter option:checked[value="${ctx.encounter}"]`).waitFor({state:"attached"});
+  if (await main.locator("#note-patient").inputValue() !== ctx.patient) throw new Error("editor lost the selected patient");
   const created = awaitResponse(page, r => r.url().endsWith(`/${ctx.encounter}/commands`) && r.request().method() === "POST");
   await main.getByRole("button", { name: /^(Start new draft|Commencer une ébauche)$/ }).click();
   const cr = await created;
@@ -228,9 +239,6 @@ async function toDiagnoses(page, lang, ctx) {
   const lr = await lineage;
   if (lr.status() !== 200) {
     let code = ""; try { const j = await lr.json(); code = j.error || j.code || ""; } catch {}
-    // The synthetic stack runs SyntheticTestCompositionRoot, which mounts no diagnosis route (only ProductionCompositionRoot does), and its clinician grant
-    // has no diagnosis:read. Navigation and context were asserted above; the read itself cannot be exercised here, so it is BLOCKED, never a pass.
-    if (lr.status() === 404 && code === "not_found") throw new Blocked("S03 reached with encounter carried; diagnosis read not served by the synthetic clinical-core (no diagnosis route in SyntheticTestCompositionRoot)");
     throw new Error(`diagnosis lineage answered ${lr.status()} ${code}`);
   }
   await page.locator('[data-m05-task-links="M05-S03"]').waitFor({ timeout: 15000 });
@@ -264,7 +272,7 @@ async function refusals(browser, lang, ctx) {
     if (![403, 404].includes(deniedIndex)) throw new Error("other role note index returned " + deniedIndex);
     if ((await other.locator("main").innerText()).includes(ctx.title)) throw new Error("unauthorized note title rendered");
     const page = await authorized.newPage();
-    await signIn(page, "clinician");
+    await signIn(page, "chartclinician");
     await page.goto(route);
     const main = page.locator('main[data-real-screen-id="M05-S04"]');
     await selectNote(main, ctx);
@@ -347,8 +355,5 @@ async function keyboardMobile(browser, lang) {
   const summary = { module: "M05", head: process.env.GITHUB_SHA || null, run: process.env.GITHUB_RUN_ID || null, steps: results.length, passed: count("PASS"), failed: count("FAIL"), blocked: count("BLOCKED"), results };
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   console.log(`SUMMARY passed=${summary.passed}/${summary.steps} failed=${summary.failed} blocked=${summary.blocked}`);
-  // The synthetic diagnosis route has a separately documented integration dependency.
-  const unexpectedBlocks = results.filter(r => r.status === "BLOCKED" && (r.id !== "M05-S04-to-S03"
-    || !r.detail.startsWith("S03 reached with encounter carried; diagnosis read not served")));
-  process.exitCode = summary.failed || unexpectedBlocks.length ? 1 : 0;
+  process.exitCode = summary.failed || summary.blocked ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(2); });
