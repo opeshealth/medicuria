@@ -1,0 +1,884 @@
+{
+  "scope": "Bounded actual installed GUI accessibility check; not WCAG certification or domain workflow acceptance",
+  "strictTLS": true,
+  "normalVisibleOIDC": true,
+  "clinicalWritesExecuted": 0,
+  "axeVersion": "4.10.2",
+  "playwrightVersion": "1.56.1",
+  "node": "v26.13.0",
+  "sourceHead": "36f31f2fb23a7a299d452bbf278a75aebe08d9a1",
+  "dependencyLockSHA256": "1240c7e0b6c19b0b0ea7948352edc30de384b78f79666e39b677d361b6ca11ca",
+  "startedAt": "2026-11-29T02:13:47.283Z",
+  "results": [
+    {
+      "page": "login",
+      "language": "en",
+      "width": 320,
+      "route": "/login",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "accountChooserKeyboardOpens": true,
+      "accountChooserKeyboardCloses": true,
+      "status": "MEASURED"
+    },
+    {
+      "page": "login",
+      "language": "en",
+      "width": 1440,
+      "route": "/login",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "accountChooserKeyboardOpens": true,
+      "accountChooserKeyboardCloses": true,
+      "status": "MEASURED"
+    },
+    {
+      "page": "login",
+      "language": "fr",
+      "width": 320,
+      "route": "/login",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "accountChooserKeyboardOpens": true,
+      "accountChooserKeyboardCloses": true,
+      "status": "MEASURED"
+    },
+    {
+      "page": "login",
+      "language": "fr",
+      "width": 1440,
+      "route": "/login",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 37
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "accountChooserKeyboardOpens": true,
+      "accountChooserKeyboardCloses": true,
+      "status": "MEASURED"
+    },
+    {
+      "page": "doctor",
+      "language": "en",
+      "width": 320,
+      "route": "/workforce/clinical/M05-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [],
+          "passes": 46
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "doctor",
+      "language": "en",
+      "width": 1440,
+      "route": "/workforce/clinical/M05-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 46
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "doctor",
+      "language": "fr",
+      "width": 320,
+      "route": "/workforce/clinical/M05-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [],
+          "passes": 46
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "doctor",
+      "language": "fr",
+      "width": 1440,
+      "route": "/workforce/clinical/M05-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 46
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "nurse",
+      "language": "en",
+      "width": 320,
+      "route": "/workforce/clinical/M09-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [],
+          "passes": 46
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "nurse",
+      "language": "en",
+      "width": 1440,
+      "route": "/workforce/clinical/M09-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 46
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "nurse",
+      "language": "fr",
+      "width": 320,
+      "route": "/workforce/clinical/M09-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 45
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [],
+          "passes": 46
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "nurse",
+      "language": "fr",
+      "width": 1440,
+      "route": "/workforce/clinical/M09-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 46
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+        "/_next/static/chunks/3003-ce1b3cb33fe9be53.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "pharmacy",
+      "language": "en",
+      "width": 320,
+      "route": "/workforce/clinical/M13-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 43
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            {
+              "rule": "color-contrast",
+              "nodeCount": 1
+            }
+          ],
+          "passes": 44
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "pharmacy",
+      "language": "en",
+      "width": 1440,
+      "route": "/workforce/clinical/M13-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 44
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "pharmacy",
+      "language": "fr",
+      "width": 320,
+      "route": "/workforce/clinical/M13-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 43
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            {
+              "rule": "color-contrast",
+              "nodeCount": 1
+            }
+          ],
+          "passes": 44
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "pharmacy",
+      "language": "fr",
+      "width": 1440,
+      "route": "/workforce/clinical/M13-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 44
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "laboratory",
+      "language": "en",
+      "width": 320,
+      "route": "/workforce/clinical/M11-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 43
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+        "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            {
+              "rule": "color-contrast",
+              "nodeCount": 1
+            }
+          ],
+          "passes": 44
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "laboratory",
+      "language": "en",
+      "width": 1440,
+      "route": "/workforce/clinical/M11-S01",
+      "documentLanguage": "en",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 44
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js"
+      ],
+      "status": "MEASURED"
+    },
+    {
+      "page": "laboratory",
+      "language": "fr",
+      "width": 320,
+      "route": "/workforce/clinical/M11-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 43
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js"
+      ],
+      "drawer": {
+        "expanded": true,
+        "initialFocusInside": true,
+        "reverseTabStaysInside": true,
+        "forwardTabStaysInside": true,
+        "axe": {
+          "violations": [],
+          "incomplete": [],
+          "passes": 44
+        },
+        "escapeCloses": true,
+        "focusReturned": true
+      },
+      "status": "MEASURED"
+    },
+    {
+      "page": "laboratory",
+      "language": "fr",
+      "width": 1440,
+      "route": "/workforce/clinical/M11-S01",
+      "documentLanguage": "fr",
+      "axe": {
+        "violations": [],
+        "incomplete": [],
+        "passes": 44
+      },
+      "blockedMutationRequests": [],
+      "assetScripts": [
+        "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+        "/_next/static/chunks/5587-a8dc538170243aab.js",
+        "/_next/static/chunks/5128-7363d088aa94db20.js",
+        "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+        "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+        "/_next/static/chunks/polyfills-42372ed130431b0a.js"
+      ],
+      "status": "MEASURED"
+    }
+  ],
+  "finishedAt": "2026-11-29T02:15:00.359Z",
+  "summary": {
+    "pageVariants": 20,
+    "measured": 20,
+    "blocked": 0,
+    "axeScansIncludingOpenDrawers": 28,
+    "violationRuleInstances": 0,
+    "confirmedViolationRules": [],
+    "manualReviewRuleInstances": {
+      "color-contrast": 3
+    },
+    "drawerChecks": 8,
+    "drawerKeyboardChecksAllPassed": true,
+    "accountChooserKeyboardChecksAllPassed": true,
+    "allRequestedDocumentLanguagesMatched": true,
+    "blockedClinicalMutations": 0
+  },
+  "sourceHeadIsCheckoutOnly": true,
+  "limitations": [
+    "Automated axe results are not WCAG certification; manual screen reader, cognitive accessibility and complete keyboard workflow review remain necessary",
+    "Only currently rendered login and four featured role landing states were measured, not all261screens or populated clinical dialogs/forms",
+    "No domain records were created or saved; no clinical authorization or positive data-read acceptance inferred",
+    "Checkout SHA is recorded for context; actual asset paths record the installed document build and do not independently prove deployment-to-commit mapping"
+  ],
+  "privacy": "No raw DOM, patient text, token, cookie, credential or record selectors retained",
+  "drawerContrastFollowup": {
+    "executedAt": "2026-11-29T02:19:51.966062+00:00",
+    "status": "All three original incomplete cases resolved by rendered-color measurement; no confirmed product contrast defect",
+    "preservedInitialResults": true,
+    "method": "Normal visible role sign-in and requested language at320px; axe incomplete node geometry/styles, text-row hit testing and memory-only screenshot RGB histograms. No screenshot, text, DOM HTML or identifiers retained.",
+    "sourceCriteria": [
+      {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 1140,
+        "requirement": "WCAG AA normal text4.5:1, large text3:1 and meaningful non-text boundaries3:1"
+      },
+      {
+        "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+        "line": 169,
+        "requirement": "Approved white/#165A7A pair calculated7.56:1"
+      },
+      {
+        "path": "apps/web/components/app-shell/app-shell.module.css",
+        "line": 26,
+        "selector": ".sidebar a[aria-current=\"page\"]"
+      }
+    ],
+    "cases": [
+      {
+        "page": "pharmacy",
+        "language": "en",
+        "width": 320,
+        "rule": "color-contrast",
+        "selectorCategory": "#app-sidebar a[aria-current=\"page\"] > span",
+        "axeIncompleteReason": "Element's background color could not be determined because it partially overlaps other elements",
+        "visibility": "Visible on top, not occluded by drawer or backdrop",
+        "textPointSamples": 6,
+        "topmostTextPointSamples": 6,
+        "foreground": "#FFFFFF",
+        "opaqueFlatBackground": "#165A7A",
+        "fontSizePx": 20,
+        "fontWeight": 700,
+        "opacity": 1,
+        "paintedPixels": {
+          "sampledPixels": 11890,
+          "backgroundRGB": [
+            22,
+            90,
+            122
+          ],
+          "backgroundPixels": 9721,
+          "foregroundRGB": [
+            255,
+            255,
+            255
+          ],
+          "foregroundPixels": 706,
+          "dominantColors": [
+            {
+              "rgb": [
+                22,
+                90,
+                122
+              ],
+              "count": 9721
+            },
+            {
+              "rgb": [
+                255,
+                255,
+                255
+              ],
+              "count": 706
+            },
+            {
+              "rgb": [
+                250,
+                251,
+                252
+              ],
+              "count": 114
+            },
+            {
+              "rgb": [
+                141,
+                174,
+                190
+              ],
+              "count": 104
+            },
+            {
+              "rgb": [
+                165,
+                191,
+                203
+              ],
+              "count": 70
+            }
+          ]
+        },
+        "calculatedContrastRatio": 7.560460696850009,
+        "normalTextMinimum": 4.5,
+        "largeTextMinimum": 3,
+        "result": "MEASURED_PASS"
+      },
+      {
+        "page": "pharmacy",
+        "language": "fr",
+        "width": 320,
+        "rule": "color-contrast",
+        "selectorCategory": "#app-sidebar a[aria-current=\"page\"] > span",
+        "axeIncompleteReason": "Element's background color could not be determined because it partially overlaps other elements",
+        "visibility": "Visible on top, not occluded by drawer or backdrop",
+        "textPointSamples": 6,
+        "topmostTextPointSamples": 6,
+        "foreground": "#FFFFFF",
+        "opaqueFlatBackground": "#165A7A",
+        "fontSizePx": 20,
+        "fontWeight": 700,
+        "opacity": 1,
+        "paintedPixels": {
+          "sampledPixels": 11890,
+          "backgroundRGB": [
+            22,
+            90,
+            122
+          ],
+          "backgroundPixels": 9842,
+          "foregroundRGB": [
+            255,
+            255,
+            255
+          ],
+          "foregroundPixels": 689,
+          "dominantColors": [
+            {
+              "rgb": [
+                22,
+                90,
+                122
+              ],
+              "count": 9842
+            },
+            {
+              "rgb": [
+                255,
+                255,
+                255
+              ],
+              "count": 689
+            },
+            {
+              "rgb": [
+                250,
+                251,
+                252
+              ],
+              "count": 98
+            },
+            {
+              "rgb": [
+                141,
+                174,
+                190
+              ],
+              "count": 89
+            },
+            {
+              "rgb": [
+                165,
+                191,
+                203
+              ],
+              "count": 70
+            }
+          ]
+        },
+        "calculatedContrastRatio": 7.560460696850009,
+        "normalTextMinimum": 4.5,
+        "largeTextMinimum": 3,
+        "result": "MEASURED_PASS"
+      },
+      {
+        "page": "laboratory",
+        "language": "en",
+        "width": 320,
+        "rule": "color-contrast",
+        "selectorCategory": "#app-sidebar a[aria-current=\"page\"] > span",
+        "axeIncompleteReason": "Element's background color could not be determined because it partially overlaps other elements",
+        "visibility": "Visible on top, not occluded by drawer or backdrop",
+        "textPointSamples": 6,
+        "topmostTextPointSamples": 6,
+        "foreground": "#FFFFFF",
+        "opaqueFlatBackground": "#165A7A",
+        "fontSizePx": 20,
+        "fontWeight": 700,
+        "opacity": 1,
+        "paintedPixels": {
+          "sampledPixels": 11890,
+          "backgroundRGB": [
+            22,
+            90,
+            122
+          ],
+          "backgroundPixels": 9721,
+          "foregroundRGB": [
+            255,
+            255,
+            255
+          ],
+          "foregroundPixels": 706,
+          "dominantColors": [
+            {
+              "rgb": [
+                22,
+                90,
+                122
+              ],
+              "count": 9721
+            },
+            {
+              "rgb": [
+                255,
+                255,
+                255
+              ],
+              "count": 706
+            },
+            {
+              "rgb": [
+                250,
+                251,
+                252
+              ],
+              "count": 114
+            },
+            {
+              "rgb": [
+                141,
+                174,
+                190
+              ],
+              "count": 104
+            },
+            {
+              "rgb": [
+                165,
+                191,
+                203
+              ],
+              "count": 70
+            }
+          ]
+        },
+        "calculatedContrastRatio": 7.560460696850009,
+        "normalTextMinimum": 4.5,
+        "largeTextMinimum": 3,
+        "result": "MEASURED_PASS"
+      }
+    ],
+    "applicationChanged": false,
+    "domainWrites": 0,
+    "screenshotsPersisted": false,
+    "certification": false
+  }
+}

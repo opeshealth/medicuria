@@ -1,0 +1,20 @@
+import {uuid} from "../clinical-bff";
+import {observationSessionBoundary} from "./observation-handoff";
+
+/** A navigation hint, never authority: no URL, browser storage, note or draft data. */
+export const CLINICAL_WORKSPACE_ROUTE="/workforce/clinical/M05-S01";
+export const CLINICAL_WORKSPACE_ENTRY_TTL_MS=120000;
+export type ClinicalWorkspaceEntry={patient:string;encounter:string};
+let pending:{context:ClinicalWorkspaceEntry;created:number;expires:number;boundary:string}|null=null;
+export const clinicalWorkspaceSessionBoundary=observationSessionBoundary;
+export function clearClinicalWorkspaceEntry():void{pending=null;}
+export function handoffClinicalWorkspace(context:ClinicalWorkspaceEntry,boundary:string|null,now=Date.now()):boolean{
+ const current=clinicalWorkspaceSessionBoundary();
+ if(!context||typeof context.patient!=="string"||typeof context.encounter!=="string"||!uuid.test(context.patient)||!uuid.test(context.encounter)||!boundary||boundary!==current||!Number.isFinite(now)){pending=null;return false;}
+ pending={context:{patient:context.patient.toLowerCase(),encounter:context.encounter.toLowerCase()},created:now,expires:now+CLINICAL_WORKSPACE_ENTRY_TTL_MS,boundary};return true;
+}
+export function takeClinicalWorkspaceEntry(now=Date.now()):ClinicalWorkspaceEntry|null{
+ const value=pending;pending=null;
+ if(!value||!Number.isFinite(now)||value.created>now+5000||now>value.expires||clinicalWorkspaceSessionBoundary()!==value.boundary)return null;
+ return {...value.context};
+}

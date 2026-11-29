@@ -127,9 +127,9 @@ test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switc
 
 test("a11y: switched containers declare their language; the hook sets html[lang]; no truncation of text", () => {
  const hook = read("apps/web/components/OpsLang.tsx");
- assert.match(hook, /"synq_lang"/);
- assert.match(hook, /document\.documentElement\.lang/);
- assert.match(hook, /detectLang/);
+ assert.match(hook, /useShellLanguage\(\)/);
+ assert.match(read("apps/web/lib/app-shell/lang-sync.ts"), /document\.documentElement\.lang/);
+ assert.match(read("apps/web/lib/app-shell/display-language.ts"), /LANGUAGE_PREFERENCE = "synq_lang"/);
  for (const f of ["apps/web/components/OperationsCatalogue.tsx", "apps/web/components/MortuaryDirectory.tsx", "apps/web/components/OperationsWorkbench.tsx", "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx"]) {
   assert.match(read(f), /<main[^>]*lang=\{lang\}/, f + " main element must carry lang={lang}");
  }
@@ -156,7 +156,7 @@ test("workbench panels receive the language through the shared context, not thei
 });
 
 test("root routes export a specific title", () => {
- for (const [f, t] of [["clinical/page.tsx", "Hospital application screens"], ["mortuary/page.tsx", "Mortuary"], ["nutrition/page.tsx", "Nutrition"], ["operations/page.tsx", "Operations modules"], ["patients/new/layout.tsx", "New patient registration"]]) {
+ for (const [f, t] of [["clinical/page.tsx", "Clinical workspace"], ["mortuary/page.tsx", "Mortuary"], ["nutrition/page.tsx", "Nutrition"], ["operations/page.tsx", "Operations modules"], ["patients/new/layout.tsx", "New patient registration"]]) {
   const src = read("apps/web/app/workforce/" + f);
   assert.match(src, new RegExp(`export const metadata=\\{title:"${t}[^"]* · SYNQORIA"\\}`), f);
  }

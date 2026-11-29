@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {setEncounterContext,takeEncounterContext,isEncounterNavigation} from "../apps/web/components/encounters/encounter-context.ts";
+const patient="11111111-1111-4111-8111-111111111111",encounter="22222222-2222-4222-8222-222222222222";
+test("encounter handoff validates and copies both identifiers once",()=>{const value={patient,encounter};setEncounterContext(value,100);value.patient="bad";assert.deepEqual(takeEncounterContext(101),{patient,encounter});assert.equal(takeEncounterContext(102),null);});
+test("stale and malformed context is not restored",()=>{setEncounterContext({patient,encounter},100);assert.equal(takeEncounterContext(120101),null);setEncounterContext({patient:"bad",encounter});assert.equal(takeEncounterContext(),null);});
+test("modified clicks cannot update the current tab record context",()=>{const event={defaultPrevented:false,button:0,ctrlKey:false,metaKey:false,shiftKey:false,altKey:false};assert.equal(isEncounterNavigation(event),true);for(const patch of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{defaultPrevented:true}])assert.equal(isEncounterNavigation({...event,...patch}),false);});

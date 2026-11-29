@@ -1,4 +1,5 @@
 "use client";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useState} from "react";
 import {checkPrintGate} from "../../app/ui/printables/issuance-gate";
 import {NO_PRINT_EVIDENCE} from "../../lib/m18/documents";
@@ -8,7 +9,7 @@ import "../../app/documents/document-print.css";
 type Reason="badRef"|"noSource"|"notFound"|"signin"|"forbidden"|"dark"|"unavailable";
 type State={k:"loading"}|{k:"ready";values:Record<string,string>}|{k:"refused";reason:Reason};
 export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentTemplate;reference:string|null}){
- const [lang,setLang]=useState<Locale>("en");const t=STRINGS[lang];
+ const [lang,setLang]=useShellLanguage();const t=STRINGS[lang];
  const [state,setState]=useState<State>({k:"loading"});
  useEffect(()=>{
   let live=true;

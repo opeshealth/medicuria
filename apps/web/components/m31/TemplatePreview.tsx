@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {PREVIEW_MODES,accessibilityChecks,canApprove,nextAction,previewWidth} from "../../lib/m31/template-designer";
@@ -24,7 +24,7 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const [stored,setStored]=useState<StoredDefinition|null>(null);
  const [mode,setMode]=useState<PreviewMode>("desktop");
  const [seen,setSeen]=useState<ReadonlySet<PreviewMode>>(new Set(["desktop"]));
- const [lang,setLang]=useState<"en"|"fr">("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const [sample,setSample]=useState<Record<string,string>>({});
  const [pending,setPending]=useState(false);
  const [busy,setBusy]=useState(false);

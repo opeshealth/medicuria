@@ -11,9 +11,11 @@ test("portal page is a server component, fails closed without the patient cookie
  // The fail-closed gate lives in a shared server component the page renders.
  const p=read(root+"components/m18/PatientPortalGate.tsx");
  assert.ok(!p.startsWith('"use client"'));
- for(const x of ["patientCookieName()","(await cookies()).has(name)","<PatientPortal ","Sign in required","not available","Connexion requise","pas disponible"])assert.ok(p.includes(x),x);
- assert.match(p,/present \? <PatientPortal /,"PatientPortal mounts only when the cookie is present");
- for(const src of [page,p])assert.ok(!/password|token|login\(|signIn\(/i.test(src.replace(/Sign in required/g,"")),"no invented auth");
+ for(const x of ["patientCookieName()","(await cookies()).has(name)","name!==null&&","<PatientPortalEntry ","present={present}","configured={name!==null}"])assert.ok(p.includes(x),x);
+ const entry=read(root+"components/m18/PatientPortalEntry.tsx");
+ for(const x of ["<PatientPortal ","Sign in required","not available","Connexion requise","pas disponible"])assert.ok(entry.includes(x),x);
+ assert.match(entry,/present\?<PatientPortal /,"PatientPortal mounts only when the server cookie-presence decision is true");
+ for(const src of [page,p,entry])assert.ok(!/password|token|login\(|signIn\(/i.test(src.replace(/Sign in required/g,"")),"no invented auth");
  const l=read(root+"app/portal/patient/layout.tsx");
  assert.ok(l.includes("metadata")&&l.includes("index: false"));
 });

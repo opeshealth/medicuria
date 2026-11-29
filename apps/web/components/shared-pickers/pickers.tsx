@@ -1,6 +1,6 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
-import {bff} from "../../lib/clinical-bff";
+import {useEffect,useState} from "react";
+import {bff,uuid} from "../../lib/clinical-bff";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
  * refusal is shown as what it is: search that is not configured or not permitted is reported, never hidden behind an empty list. The server stays authoritative. */
@@ -35,14 +35,14 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
  const [listNote,setListNote]=useState("");
  const [name,setName]=useState(""),[dob,setDob]=useState(""),[busy,setBusy]=useState(false);
- const [detail,setDetail]=useState<Detail|null>(null);
+ const [detail,setDetail]=useState<{patient:string;data:Detail}|null>(null);
  useEffect(()=>{let live=true;void (async()=>{
   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
   if(!live)return;
   if(r.ok){setRows(r.data.items);setListNote(r.data.items.length?"":t.listEmpty);}
   else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
  })();return()=>{live=false;};},[t]);
- useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail(r.data);})();return()=>{live=false;};},[value]);
+ useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail({patient:value,data:r.data});})();return()=>{live=false;};},[value]);
  const search=async()=>{
   if(!name.trim()||busy)return;
   setBusy(true);setNote("");
@@ -69,27 +69,43 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
     {options.map(r=><option key={r.patientId} value={r.patientId}>{r.patientId.slice(0,8)} · {r.identityStatus}</option>)}
    </select></label>
   {listNote&&<p role="status">{listNote}</p>}
-  {value&&detail&&<p>{t.selected}: <strong>{detail.legalName??"—"}</strong>{detail.dateOfBirth?" · "+detail.dateOfBirth:""}</p>}
+  {value&&detail?.patient===value&&<p>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
  </div>;
 }
 
 /** Picks one encounter of the chosen patient from the worklist index. */
 export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[])=>void}){
  const t=text[lang];
- const [rows,setRows]=useState<EncounterRow[]>([]),[note,setNote]=useState("");
- const load=useCallback(async()=>{
-  if(!patient){setRows([]);setNote(t.encPick);return;}
-  const r=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
-  if(r.ok){setRows(r.data.items);setNote(r.data.items.length?"":t.encEmpty);onLoaded?.(r.data.items);}
-  else{setRows([]);setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail);}
+ const [result,setResult]=useState<{patient:string;rows:EncounterRow[];note:string;ready:boolean}>({patient:"",rows:[],note:"",ready:false});
+ useEffect(()=>{
+  let live=true;
+  setResult({patient,rows:[],note:patient?"":t.encPick,ready:false});
+  if(!patient){onLoaded?.([]);return()=>{live=false;};}
+  void (async()=>{
+   const r=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
+   if(!live)return;
+   if(r.ok){
+    const items=r.data?.items;
+    const valid=Array.isArray(items)&&items.every(row=>row&&row.patientId===patient&&uuid.test(row.encounterId)&&typeof row.stage==="string"&&Number.isSafeInteger(row.revision)&&row.revision>=0)&&new Set(items.map(row=>row.encounterId)).size===items.length;
+    const accepted=valid?items:[];
+    setResult({patient,rows:accepted,note:valid?(accepted.length?"":t.encEmpty):t.encFail,ready:valid});
+    onLoaded?.(accepted);
+   }else{
+    setResult({patient,rows:[],note:r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail,ready:false});
+    onLoaded?.([]);
+   }
+  })();
+  return()=>{live=false;};
  },[patient,t,onLoaded]);
- useEffect(()=>{void load();},[load]);
+ const current=result.patient===patient;
+ const rows=current?result.rows:[];
+ const note=current?result.note:(patient?"":t.encPick);
  const known=!value||rows.some(r=>r.encounterId===value);
  return <div style={box} data-encounter-picker={id}>
   <label htmlFor={id} style={box}>{label??t.encounter}
-   <select id={id} value={value} disabled={!patient} onChange={e=>onChange(e.target.value)}>
+   <select id={id} value={value} disabled={!patient||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.encounterId===e.target.value))onChange(e.target.value);}}>
     <option value="">{t.none}</option>
-    {!known&&<option value={value}>{value.slice(0,8)}</option>}
+    {!known&&<option value={value}>{t.selected}</option>}
     {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{r.stage} · {r.startedAt?t.started+" "+when(r.startedAt,lang):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
    </select></label>
   {note&&<p role="status">{note}</p>}
@@ -137,29 +153,60 @@ export function TriageCasePicker({id,value,onChange,lang="en",label}:{id:string;
 type BedRow={bedId:string;bed:string;status:string;assignmentId:string|null};
 /** Free, in-service beds of the chosen ward (bed board route). */
 export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:string;value:string;onChange:(bedId:string)=>void;lang?:PickerLocale}){
- const [rows,setRows]=useState<BedRow[]>([]),[note,setNote]=useState("");
- const copy=lang==="fr"?{label:"Lit",none:"Choisir",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",pick:"Select a ward first.",empty:"No free bed in this ward.",fail:"Bed list unavailable."};
- useEffect(()=>{let live=true;
-  if(!ward){setRows([]);setNote(copy.pick);return;}
-  void (async()=>{const r=await bff<{beds:BedRow[]}>("beds","GET","board/"+ward);if(!live)return;
-   if(r.ok){const free=r.data.beds.filter(b=>!b.assignmentId&&b.status!=="OUT_OF_SERVICE");setRows(free);setNote(free.length?"":copy.empty);}else setNote(copy.fail);})();
+ const [result,setResult]=useState<{ward:string;rows:BedRow[];note:string;ready:boolean}>({ward:"",rows:[],note:"",ready:false});
+ const copy=lang==="fr"?{label:"Lit",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord un service.",empty:"Aucun lit libre dans ce service.",fail:"Liste des lits indisponible."}:{label:"Bed",none:"Select",selected:"Selected",pick:"Select a ward first.",empty:"No free bed in this ward.",fail:"Bed list unavailable."};
+ useEffect(()=>{
+  let live=true;
+  setResult({ward,rows:[],note:ward?"":copy.pick,ready:false});
+  if(!ward)return()=>{live=false;};
+  void (async()=>{
+   try{
+    const response=await bff<{beds:BedRow[]}>("beds","GET","board/"+ward);
+    if(!live)return;
+    const beds=response.ok?response.data?.beds:undefined;
+    const valid=Array.isArray(beds)&&beds.every(bed=>
+     bed&&uuid.test(bed.bedId)&&typeof bed.bed==="string"&&
+     (bed.status==="IN_SERVICE"||bed.status==="OUT_OF_SERVICE")&&
+     (bed.assignmentId===null||(typeof bed.assignmentId==="string"&&uuid.test(bed.assignmentId)))
+    )&&new Set(beds.map(bed=>bed.bedId)).size===beds.length;
+    const rows=valid?beds.filter(bed=>bed.status==="IN_SERVICE"&&bed.assignmentId===null):[];
+    setResult({ward,rows,note:valid?(rows.length?"":copy.empty):copy.fail,ready:valid});
+   }catch{if(live)setResult({ward,rows:[],note:copy.fail,ready:false});}
+  })();
   return()=>{live=false;};
  },[ward,copy.pick,copy.empty,copy.fail]);
- return <div style={box}><label htmlFor={id} style={box}>{copy.label}<select id={id} value={value} disabled={!ward} onChange={e=>onChange(e.target.value)}><option value="">{copy.none}</option>{rows.map(b=><option key={b.bedId} value={b.bedId}>{b.bed}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+ const current=result.ward===ward;
+ const rows=current?result.rows:[];
+ const note=current?result.note:(ward?"":copy.pick);
+ return <div style={box}><label htmlFor={id} style={box}>{copy.label}<select id={id} value={value} disabled={!ward||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.bedId===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.bedId===value)&&<option value={value}>{copy.selected}</option>}{rows.map(bed=><option key={bed.bedId} value={bed.bedId}>{bed.bed}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
 }
 
 type NoteRow={id:string;status:string;title:string;confidential:boolean};
 /** Notes of the chosen encounter from the note index route. */
 export function NotePicker({id,patient,encounter,value,onChange,lang="en",label}:{id:string;patient:string;encounter:string;value:string;onChange:(noteId:string)=>void;lang?:PickerLocale;label?:string}){
- const [rows,setRows]=useState<NoteRow[]>([]),[note,setNote]=useState("");
- const copy=lang==="fr"?{label:"Note",none:"Choisir",pick:"Choisissez d'abord la consultation.",empty:"Aucune note pour cette consultation.",fail:"Index des notes indisponible, ou accès refusé."}:{label:"Note",none:"Select",pick:"Select an encounter first.",empty:"No notes for this encounter.",fail:"Note index unavailable, or access refused."};
- useEffect(()=>{let live=true;
-  if(!patient||!encounter){setRows([]);setNote(copy.pick);return;}
-  void (async()=>{try{const r=await fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});if(!live)return;
-   if(r.status!==200){setRows([]);setNote(copy.fail);return;}
-   const j=await r.json() as {data?:{notes?:NoteRow[]}};if(!live)return;
-   const n=Array.isArray(j.data?.notes)?j.data!.notes!:[];setRows(n);setNote(n.length?"":copy.empty);}catch{if(live)setNote(copy.fail);}})();
+ const [result,setResult]=useState<{patient:string;encounter:string;rows:NoteRow[];note:string;ready:boolean}>({patient:"",encounter:"",rows:[],note:"",ready:false});
+ const copy=lang==="fr"?{label:"Note",none:"Choisir",selected:"Sélection",pick:"Choisissez d'abord la consultation.",empty:"Aucune note pour cette consultation.",fail:"Index des notes indisponible, ou accès refusé."}:{label:"Note",none:"Select",selected:"Selected",pick:"Select an encounter first.",empty:"No notes for this encounter.",fail:"Note index unavailable, or access refused."};
+ useEffect(()=>{
+  let live=true;
+  setResult({patient,encounter,rows:[],note:patient&&encounter?"":copy.pick,ready:false});
+  if(!patient||!encounter)return()=>{live=false;};
+  void (async()=>{
+   try{
+    const response=await fetch("/api/clinical/longitudinal/"+patient+"/"+encounter+"/note-index",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+    if(!live)return;
+    if(response.status!==200){setResult({patient,encounter,rows:[],note:copy.fail,ready:false});return;}
+    const body=await response.json() as {patientId?:string;encounterId?:string;data?:{notes?:NoteRow[]}};
+    if(!live)return;
+    const notes=body?.data?.notes;
+    const valid=body?.patientId===patient&&body?.encounterId===encounter&&Array.isArray(notes)&&notes.every(note=>note&&uuid.test(note.id)&&typeof note.title==="string"&&typeof note.status==="string"&&typeof note.confidential==="boolean")&&new Set(notes.map(note=>note.id)).size===notes.length;
+    const rows=valid?notes:[];
+    setResult({patient,encounter,rows,note:valid?(rows.length?"":copy.empty):copy.fail,ready:valid});
+   }catch{if(live)setResult({patient,encounter,rows:[],note:copy.fail,ready:false});}
+  })();
   return()=>{live=false;};
  },[patient,encounter,copy.pick,copy.empty,copy.fail]);
- return <div style={box}><label htmlFor={id} style={box}>{label??copy.label}<select id={id} value={value} disabled={!encounter} onChange={e=>onChange(e.target.value)}><option value="">{copy.none}</option>{value&&!rows.some(r=>r.id===value)&&<option value={value}>{value.slice(0,8)}</option>}{rows.map(r=><option key={r.id} value={r.id}>{r.title} · {r.status}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
+ const current=result.patient===patient&&result.encounter===encounter;
+ const rows=current?result.rows:[];
+ const note=current?result.note:(patient&&encounter?"":copy.pick);
+ return <div style={box}><label htmlFor={id} style={box}>{label??copy.label}<select id={id} value={value} disabled={!patient||!encounter||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.id===e.target.value))onChange(e.target.value);}}><option value="">{copy.none}</option>{value&&!rows.some(row=>row.id===value)&&<option value={value}>{copy.selected}</option>}{rows.map(row=><option key={row.id} value={row.id}>{row.title} · {row.status}</option>)}</select></label>{note&&<p role="status">{note}</p>}</div>;
 }

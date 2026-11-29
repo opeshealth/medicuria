@@ -1,10 +1,10 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,uuid,reason,evidence} from "../../lib/clinical-bff";
-import {AttributeCodeGovernance,PatientAttributesPanel} from "./PatientAttributes";
+import {AttributeCodeGovernance,PatientAttributesPanel,type AttributeLeaveGuard} from "./PatientAttributes";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {MergeGovernance} from "./MergeGovernance";
@@ -49,7 +49,9 @@ function Field({label,value,onChange,id}:{label:string;value:string;onChange:(v:
  return <label className={styles.field} htmlFor={id}>{label}<input id={id} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function RegistryWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
+ const attributeGuard=useRef<AttributeLeaveGuard>(proceed=>proceed());
+ const registerAttributeGuard=useCallback((guard:AttributeLeaveGuard)=>{attributeGuard.current=guard;},[]);
  const [rows,setRows]=useState<Patient[]>([]),[next,setNext]=useState<string|undefined>();
  const [sel,setSel]=useState<Detail|null>(null);
  const [cands,setCands]=useState<Cand[]|null>(null),[candErr,setCandErr]=useState(false);
@@ -104,11 +106,11 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   void run("verify/"+sel!.patientId,{commandId:crypto.randomUUID(),expectedRevision:sel!.revision,evidenceRef:f.evidence});};
  const propose=()=>{if(!need())return;if(!uuid.test(f.target)||f.target.toLowerCase()===sel!.patientId||!evidence.test(f.evidence)){setNotice(t.invalid);return;}
   void run("merge-request",{commandId:crypto.randomUUID(),sourcePatientId:sel!.patientId,targetPatientId:f.target.toLowerCase(),evidenceRef:f.evidence});};
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M01 · {screen}</p><h1>{current[lang]}</h1></div>
+ return <main className={styles.root} lang={lang} data-screen-id={screen}>
+  <div className={styles.head}><div><h1>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="Identity workstations">{screens.map(s=><Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} data-workspace-peer-navigation aria-label={lang==="fr"?"Identité des patients":"Patient identity"}>{screens.map(s=><Link key={s.id} data-screen-id={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void load()}>{t.refresh}</button></div>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="loading"&&<p role="status">Loading / Chargement</p>}
@@ -131,7 +133,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    {f.birth==="ESTIMATED_AGE"&&<Field id="rg-age" label={t.age} value={f.age} onChange={set("age")}/>}
    <label className={styles.field} htmlFor="rg-lang">{t.language2}<select id="rg-lang" value={f.lang} onChange={e=>set("lang")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
    <label className={styles.field} htmlFor="rg-cleared"><span><input id="rg-cleared" type="checkbox" checked={f.cleared} onChange={e=>set("cleared")(e.target.checked)}/> {t.cleared}</span></label>
-   <div className={styles.actions}><button type="button" disabled={busy||!f.cleared} onClick={register}>{t.registerBtn}</button></div>{created&&<PatientAttributesPanel patientId={created} lang={lang} editable={true}/>}</div>}
+   <div className={styles.actions}><button type="button" disabled={busy||!f.cleared} onClick={()=>attributeGuard.current(register)}>{t.registerBtn}</button></div>{created&&<PatientAttributesPanel key={created} onGuardReady={registerAttributeGuard} patientId={created} lang={lang} editable={true}/>}</div>}
   {screen==="M01-S04"&&<div className={styles.panel}><h2>{current[lang]}</h2><div className={styles.grid}>
    <Field id="dx-name" label={t.name} value={f.name} onChange={set("name")}/>
    <label className={styles.field} htmlFor="dx-birth">{t.birth}<select id="dx-birth" value={f.birth} onChange={e=>set("birth")(e.target.value as Birth)}>

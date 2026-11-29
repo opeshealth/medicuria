@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+// Default CI behavior and workflow evidence aggregation are preserved below.
+// Explicit installed desktop mode is read-only: native trusted TLS/hosts, no clinical writes,
+// no workflow pass aggregation. Supports --screens, --resume and --retry-signin.
+if (process.argv.includes("--installed-desktop") || process.env.E2E_INSTALLED_DESKTOP === "1") {
+  require("./e2e_installed_desktop_audit.cjs");
+} else {
 // SYNTHETIC-DATA ONLY: signs in as each module's primary persona (deploy/synthetic/init/personas.catalog) and loads every canonical screen on its real route. Proves wiring, nothing more.
 // Statuses: fail (404, 5xx, UnintegratedScreen, empty body), off (gated-module refusal), pass-loaded (rendered only; NOT wired), pass-workflow (rendered AND a browser workflow test passed on it).
 // Workflow evidence: every *.json under E2E_WORKFLOW_EVIDENCE, each {"results":[{"id","status","screens":["M01-S02"]}]}. Status must be PASS on every entry naming a screen, in every language.
@@ -158,3 +164,5 @@ function report() {
   const totals = report();
   process.exitCode = totals.fail && !process.argv.includes("--report-only") ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(2); });
+
+}

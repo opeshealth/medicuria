@@ -1,0 +1,743 @@
+{
+  "recordedAt": "2026-11-29T04:20:59.616257+00:00",
+  "status": "FROZEN_RUN_FAILED_SIX_BROWSER_FIXTURES; ORIGINAL_RESULTS_PRESERVED",
+  "sourceSha": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+  "applicationTree": "2376f8298513d5d4daa982d81e470bc05bd09ec9",
+  "buildIdBefore": "VSutKNbwogs_hs3zuxEgL",
+  "buildIdAfter": "VSutKNbwogs_hs3zuxEgL",
+  "sourceArchiveSha256": "1ceb84a0f5b5aa86213587d14da496c24b690a08128d71fccad0834c31a7d2bd",
+  "buildCopy": {
+    "copiedBuildFiles": 6650,
+    "copiedBuildBytes": 78681653,
+    "buildManifestSha256": "9de50e3916892a35483df4e22209f75a6128cd3548faac9a5327c182a3628887",
+    "excludedBuildDirectories": [
+      "cache"
+    ]
+  },
+  "immutableInputs": {
+    "protectedFilesComparedToArchive": 70,
+    "afterSha256": "c8b544cada2576f2edf962300c543c2480515535c82d0ec684862245d8cf789e",
+    "drift": [],
+    "workflowRawSha256": "188914121142f87f75ee9f29da2c0fbf4f1b6453c3245b669a58b4769554d947",
+    "dependencyQualification": "Existing locked root/web node_modules reused by dependency-only junctions; source and compiled build privately copied; not a hermetic dependency container"
+  },
+  "environment": {
+    "node": "26.13.0",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "playwrightCore": "1.48.2",
+    "chrome": "158.0.8127.88",
+    "nodeTestConcurrency": 1,
+    "standaloneChromeLaunches": "sequential",
+    "runtimeEnvironment": "All SYNQORIA/E2E/OIDC/clinical/operations deployment variables removed; only explicit synthetic-test driver/artifact flags supplied",
+    "desktopServicesAndDocker": "not modified"
+  },
+  "nodeSummary": {
+    "uniqueFiles": 38,
+    "commandBatches": 5,
+    "rawPassedExecutions": 263,
+    "duplicatedPassedHRSourceChecks": 3,
+    "uniqueExecutedPassedCases": 260,
+    "failed": 0,
+    "initialWorkflowSkip": 1,
+    "skipResolution": "The one HR browser case skipped by the first workflow batch was subsequently enabled and passed",
+    "duplicateNames": [
+      "employment actions retain canonical APIs and require a matching ready employee",
+      "employment source compiles without JSX errors and preserves EN/FR labels",
+      "employment pending writes retain input and serialize retries"
+    ],
+    "twoNewSsrCases": "Included in the 31-file platform_shell_layout.test.mjs batch, not added again to totals"
+  },
+  "nodeBatches": [
+    {
+      "kind": "integrated",
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tests/app_shell_web.test.mjs",
+        "tests/navigation_contract_p03.test.mjs",
+        "tests/canonical_261_route_registry.test.mjs",
+        "tests/ops001_ui_source.test.cjs",
+        "tests/nav_m05_task_navigation.test.mjs",
+        "tests/m05_note_commands_web.test.mjs",
+        "tests/m05_diagnoses_web.test.mjs",
+        "tests/m05_note_rendering_security.test.mjs",
+        "tests/m31_template_designer.test.mjs",
+        "tests/platform_shell_layout.test.mjs",
+        "tests/m05_note_editor_persistence.test.mjs",
+        "tests/hr_employment_persistence.test.mjs",
+        "tests/m31_template_editor_persistence.test.mjs",
+        "tests/unified_workspace_navigation.test.mjs",
+        "tests/unified_workspace_home.test.mjs",
+        "tests/m04_encounter_workspace_navigation.test.mjs",
+        "tests/m11_lab_workspace_navigation.test.mjs",
+        "tests/m13_pharmacy_workspace.test.mjs",
+        "tests/m06_lifecycle_web.test.mjs",
+        "tests/m06_governance_web.test.mjs",
+        "tests/auth_navigation_recovery.test.mjs",
+        "tests/m05_to_m06_handoff.test.mjs",
+        "tests/m18_portal_navigation.test.mjs",
+        "tests/m18_portal_page_docs.test.mjs",
+        "tests/m18_patient_screens_frontend.test.mjs",
+        "tests/m12_imaging_web.test.mjs",
+        "tests/m04_clinical_entry.test.mjs",
+        "tests/ops_lang_parity.test.mjs",
+        "tests/m07_allergies_web.test.mjs",
+        "tests/m09_medication_web.test.mjs",
+        "tests/m10_nursing_web.test.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 19.438,
+      "nodeCounts": {
+        "tests": 220,
+        "pass": 219,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 1
+      },
+      "stdoutSha256": "07117ef569dc72a191522531eb68350fc9fbca7f58b1fb86dfb8525b2fd2358c",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": []
+    },
+    {
+      "kind": "opt-in-node-browser",
+      "command": [
+        "node",
+        "--test",
+        "tests/hr_employment_persistence.test.mjs"
+      ],
+      "flags": {
+        "SYNQORIA_HR_BROWSER_TESTS": "1"
+      },
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.188,
+      "nodeCounts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutSha256": "02b4d044879108726f7c30a13a13e9ab7fba05a0a02440a92d1cb53f4f3294f3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": []
+    },
+    {
+      "kind": "opt-in-node-browser",
+      "command": [
+        "node",
+        "--test",
+        "tests/m10_nurse_workspace_navigation.test.mjs"
+      ],
+      "flags": {
+        "SYNQORIA_M10_BROWSER_TESTS": "1"
+      },
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 6.172,
+      "nodeCounts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutSha256": "cc08c43ec0bf40481d08edf7f2780ed8c9fc1da7b687c2c65db552dbc229c1f6",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": []
+    },
+    {
+      "kind": "opt-in-node-browser",
+      "command": [
+        "node",
+        "--test",
+        "tests/demo_login.test.mjs",
+        "tests/login_workspace_ui.test.mjs"
+      ],
+      "flags": {
+        "SYNQORIA_LOGIN_UI_BROWSER": "1"
+      },
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 4.453,
+      "nodeCounts": {
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutSha256": "36926473ac2e634728664b851bfdf132c76b3dfba5f96c1a99396bea849a3162",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "qualification": "actual_page_SSR_real_Chrome_no_auth_requests_or_session"
+        }
+      ]
+    },
+    {
+      "kind": "additional-previous-scope-contracts",
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tests/m20_insurance_web.test.mjs",
+        "tests/m33_screens_frontend.test.mjs",
+        "tests/m28_analytics_frontend.test.mjs",
+        "tests/m33_grant_admin_frontend.test.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 2.407,
+      "nodeCounts": {
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "stdoutSha256": "36ce981c7bc33ab1fa90fc17c395e0aa50e7088acfdb96b89a1e10a7fb5ca0b6",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": []
+    }
+  ],
+  "standaloneSummary": {
+    "programs": 25,
+    "passed": 19,
+    "failed": 6,
+    "overallRunnerExitCode": 1,
+    "priorResultsNotOverwritten": true
+  },
+  "standalone": [
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/platform_shell_layout.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 1,
+      "timedOut": false,
+      "seconds": 41.297,
+      "nodeCounts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "223f7aa707891b5986d01d8b8f58103f0beaf9f26c6e92a969ea4088f874bd54",
+      "reported": [],
+      "failure": "\npage.waitForFunction: Timeout 30000ms exceeded.\n    at <PRIVATE_COPY>\\repo\\tests\\platform_shell_layout.browser.mjs:96:16\nThe local Next.js server did not complete the UI verification.\n"
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 1,
+      "timedOut": false,
+      "seconds": 39.828,
+      "nodeCounts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "2b9d6b4c293bfe4d26903b8ec78f8b3374262709be468b65e7ca13e000cf1753",
+      "reported": [],
+      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nlocator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Create linked amendment', exact: true })\n\n    at <PRIVATE_COPY>\\repo\\tests\\m05_note_editor_persistence.browser.mjs:134:207 {\n  name: 'TimeoutError'\n}\n\nNode.js v26.13.0\n"
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m05_handoff_navigation.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.61,
+      "nodeCounts": {},
+      "stdoutSha256": "3cbcb774f577d5b8a04df8327b7198cac8a4f188e3211ce807f602dc2b22d63f",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "qualification": "actual_React_development_StrictMode_real_Chrome_actual_M05_context_functions_controlled_HTTP",
+          "assertionGroups": 6,
+          "liveClinicalIntegration": false,
+          "sourceSHA256": "4efe2742564d5511bacb1d04b6faf2ccfca9f114c8c6806281011f1dd20d81fa"
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m06_context_isolation.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.407,
+      "nodeCounts": {},
+      "stdoutSha256": "a2bd64effd9fbf4c957b176d1cd8cb4bd73a237f4b42f50ac1975769c9f59ce9",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_API_real_React_Chrome_M06_context_only",
+          "assertions": 12,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/shared_picker_scope.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 4.265,
+      "nodeCounts": {},
+      "stdoutSha256": "251c83db1504410ba055f9aebe9be8a554d659a43a0757e4dddf71245976b51e",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "assertionGroups": 11,
+          "cases": 11,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/scoped_note_bed_pickers.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 3.86,
+      "nodeCounts": {},
+      "stdoutSha256": "d75faf2c7f82cef20637147f15295746d46f1ba288c6bb28157659b57192177a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "assertionGroups": 20,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m05_to_m06_handoff.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.672,
+      "nodeCounts": {},
+      "stdoutSha256": "3cfd2facea689a138bc5ad55b9c53d04b6d5b5514eaf412176214b2d9dce16c7",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_sender_real_react_strictmode_chrome",
+          "assertions": 9,
+          "sourceSHA256": "d9a2d0d4fec468c27e31b49ac55f399df9521960519e70849c41ba86a3e6f11b",
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m06_shared_context.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 7.656,
+      "nodeCounts": {},
+      "stdoutSha256": "74905d1e0d630f8ce3257dce1099b131d477c3b714848cd121bc06c640b4d2e2",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_API_real_React_StrictMode_Chrome_M06_shared_context_and_M05_receiver",
+          "assertions": 23,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/gs06_preferences_hydration.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.875,
+      "nodeCounts": {},
+      "stdoutSha256": "a8ecbfc201b30cc5f79845a54145bde3694b4be88b467e14488410dcab8546e3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "actual_React_SSR_UTC_and_StrictMode_Chrome_hydration",
+          "assertions": 12,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m18_portal_navigation.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 1,
+      "timedOut": false,
+      "seconds": 2.828,
+      "nodeCounts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "eeb53dda99abbb3fc11f05a00633b5ccdc682aba7928799e8ce11c3281dc0e7c",
+      "reported": [],
+      "failure": "\nnode:internal/modules/cjs/loader:1603\n  const err = new Error(message);\n              ^\n\nError: Cannot find module '../../lib/app-shell/request-language'\nRequire stack:\n- <PRIVATE_COPY>\\repo\\tests\\m18_portal_navigation.browser.mjs\n    at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)\n    at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)\n    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1169:10)\n    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)\n    at Module._load (node:internal/modules/cjs/loader:1370:5)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.require (node:internal/modules/cjs/loader:1713:12)\n    at require (node:internal/modules/helpers:318:16)\n    at file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/synqoria-final-ui-host-mfz32998/repo/tests/m18_portal_navigation.browser.mjs:5:516\n    at eval (eval at front (file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/synqoria-final-ui-host-mfz32998/repo/tests/m18_portal_navigation.browser.mjs:5:252), <anonymous>:49:26) {\n  code: 'MODULE_NOT_FOUND',\n  requireStack: [\n    '<PRIVATE_COPY>/repo/tests\\\\m18_portal_navigation.browser.mjs'\n  ]\n}\n\nNode.js v26.13.0\n"
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m18_portal_draft_guard.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 6.016,
+      "nodeCounts": {},
+      "stdoutSha256": "f8c3778d03a1a6fde7569481b69c35967132a4f945eaf45e82d862ff330d20d1",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "actual_React_StrictMode_patient_portal_memory_draft_guards",
+          "assertions": 24
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/portal_triage_locale.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 1,
+      "timedOut": false,
+      "seconds": 5.234,
+      "nodeCounts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "09cc95fa271225f5b8e3f0c23991f1a3a240c96e490aad4fa036a05f927478d7",
+      "reported": [],
+      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nAssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n0 !== 1\n\n    at file:///C:/Users/FLEXNE%7E1/AppData/Local/Temp/synqoria-final-ui-host-mfz32998/repo/tests/portal_triage_locale.browser.mjs:45:9 {\n  generatedMessage: true,\n  code: 'ERR_ASSERTION',\n  actual: 0,\n  expected: 1,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v26.13.0\n"
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/workspace_recommendations.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 25.812,
+      "nodeCounts": {},
+      "stdoutSha256": "cd3e15d8ea4c12fea8b53168011346b2a9e832dad7b729752997ddab8915c376",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "actual_React_StrictMode_workspace_recommendations",
+          "assertions": 160,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/shared_navigation_usability.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 38.813,
+      "nodeCounts": {},
+      "stdoutSha256": "b0adb4811aa8c74e34f9ed5af439e23cb029398109b92f117a5ce4473fb04f5a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "assertions": 284,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m04_clinical_entry.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 11.484,
+      "nodeCounts": {},
+      "stdoutSha256": "29a331ff01cf182ac8668326f803d90adde37a5b0bfe91ac9a43c7af6789b76a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "assertionGroups": 21,
+          "cases": 21,
+          "sourceSHA256": "cec1f1884afd3f4d3493c50dd45ac547610fff5ae1d3fbea666c7b8c7f7abf13"
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m25_m27_presentation.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 11.172,
+      "nodeCounts": {},
+      "stdoutSha256": "f0b46df25480eb71b160d8b49dd7f99c1c13fc2352c8452e7cf420e847a9badb",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "actual_React_StrictMode_M25_M27_existing_workstations",
+          "assertions": 90,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/structured_staff_detail.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 4.609,
+      "nodeCounts": {},
+      "stdoutSha256": "6f7dbf24544926e2e853c74dbab53546d0c5d54ba9a646c5529b6cc9df4f1809",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "real_React_Chrome_synthetic_response_presentation_only",
+          "assertions": 24
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m31_template_editor_persistence.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 8.453,
+      "nodeCounts": {},
+      "stdoutSha256": "bff8e942f74f7a2ed6568bdbdb0a5474691d79473be5d1f0105cb7c0351e23e5",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 11,
+          "sourceSHA256": "dd3f88ad0ca139053afbd50571338c905d575427b686060ea59f4ed50cb68cc9",
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m01_attribute_editor_persistence.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 8.547,
+      "nodeCounts": {},
+      "stdoutSha256": "fac148de1c69989692b43763fa79fa7c950c4985a09d7569b0d53f42917bd2e9",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 13,
+          "sourceSHA256": "5e3a7ea2ceb2e14deb54c413ffe941fa3212981da0ae6bf4c7543f499c4b5fb8",
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m05_diagnosis_editor_persistence.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 1,
+      "timedOut": false,
+      "seconds": 44.094,
+      "nodeCounts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "fec793a177465a4873102a053d699d45353f2b151de84b0af3651baa2b59d00b",
+      "reported": [],
+      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nlocator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Load diagnoses', exact: true })\n\n    at open (<PRIVATE_COPY>\\repo\\tests\\m05_diagnosis_editor_persistence.browser.mjs:54:434)\n    at <PRIVATE_COPY>\\repo\\async file:\\C:\\Users\\FLEXNE%7E1\\AppData\\Local\\Temp\\synqoria-final-ui-host-mfz32998\\repo\\tests\\m05_diagnosis_editor_persistence.browser.mjs:85:2 {\n  name: 'TimeoutError'\n}\n\nNode.js v26.13.0\n"
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m04_encounter_workspace_navigation.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.156,
+      "nodeCounts": {},
+      "stdoutSha256": "4c059cd4d2e28abaf92a3bab31f93385f73961e171d3febd75f940cb19ebe4d3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 9,
+          "sourceSHA256": "1f9e059eb8d9273229e944abe3d2915cd5c5ee826214c6aa6cdabd1e27960519",
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m04_encounter_overview_context.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 6.781,
+      "nodeCounts": {},
+      "stdoutSha256": "31dfaddd39bb835b22375d5405cc63ecf3a82a5f0eb63cc6769cc8cae4f95120",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 16,
+          "sourceSHA256": "c30a5b812331d4942a74127db14cd45af8cc66da8da90225ff22226cee551d6c",
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m11_lab_workspace_navigation.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 1,
+      "timedOut": false,
+      "seconds": 11.094,
+      "nodeCounts": {},
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "3a15a9c9d3fda3c7a88d7b7014b33714f2008e11a46126cc725c903f5dbc55bb",
+      "reported": [],
+      "failure": "\nnode:internal/modules/run_main:111\n    triggerUncaughtException(\n    ^\n\nlocator.waitFor: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Retry connection', exact: true }) to be visible\n\n    at <PRIVATE_COPY>\\repo\\tests\\m11_lab_workspace_navigation.browser.mjs:72:147 {\n  name: 'TimeoutError'\n}\n\nNode.js v26.13.0\n"
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m12_report_context.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 5.656,
+      "nodeCounts": {},
+      "stdoutSha256": "1b575352a3b83d88bea0f33dc343759743af3fe805adc861757cd5c3f31a9752",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "actual_React_StrictMode_M12_request_report_context",
+          "assertions": 14,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "standalone",
+      "command": [
+        "node",
+        "tests/m13_pharmacy_workspace.browser.mjs"
+      ],
+      "flags": {},
+      "exitCode": 0,
+      "timedOut": false,
+      "seconds": 4.015,
+      "nodeCounts": {},
+      "stdoutSha256": "112996101a428f6db400e7ed454bffac48cf557474f054ec567c40132aa8c478",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reported": [
+        {
+          "scope": "synthetic_API_fixture_real_React_Chrome_no_clinical_DB",
+          "assertions": 13,
+          "sourceSHA256": "900c7c7ac6f885e0ee658e181e19ab6843789000af47988d2007ab3b442b7ade",
+          "liveClinicalIntegration": false
+        }
+      ]
+    }
+  ],
+  "failureCoordination": {
+    "platform_shell_layout": "Coordinator owns correction of fixture that reset localStorage on every document, switched to another language, then expected original language on subsequent homes",
+    "m05_note_editor_persistence": "Navigation owner correcting English amendment lookup after prior French selection persisted",
+    "m05_diagnosis_editor_persistence": "Navigation owner correcting English diagnosis lookup after prior French selection persisted",
+    "m18_portal_navigation": "Coordinator owns custom SSR loader missing the new request-language dependency",
+    "portal_triage_locale": "Coordinator owns heading/completion investigation at line45",
+    "m11_lab_workspace_navigation": "This lane changed only the fixture post-French refusal expectations; uses actual French retry label, verifies persistent French and denial controls; Chrome rerun held until resource GO"
+  },
+  "labFixtureRepair": {
+    "file": "tests/m11_lab_workspace_navigation.browser.mjs",
+    "beforeSha256": "fe8cce7324c100da4e2363645fd9eefef32890e8cb076580438ddc94b5b9b206",
+    "afterSha256": "9457ac5bd7248671415e36720befd0708b395b57e06136addaf9a487a0ee35bb",
+    "syntaxExitCode": 0,
+    "diffCheckExitCode": 0,
+    "browserStatus": "NOT_RERUN_RESOURCE_HOLD",
+    "labServiceOrWorkstationChanges": false
+  },
+  "cleanup": {
+    "allLaunchedCommandProcessesCompleted": true,
+    "privateBrowserSuite": "finished; test browsers/servers closed by fixture cleanup/process exit; no new Chrome launches while isolated stock proof proceeds",
+    "privateSourceBuildLogs": "retained for failure review; contain synthetic fixtures, no deployed sessions or environment copies"
+  },
+  "limits": [
+    "Controlled synthetic API/browser/source regressions and unauthenticated compiled layout only",
+    "No real PostgreSQL persistence or live clinical authorization verified by this batch",
+    "Later desktop source8897fed/build-MZN8abCWHHhINyF94d8t belongs to separate coordinator verification; it is not substituted for this frozen72fa/VSut run",
+    "Original six failed programs remain failed here; corrected reruns require separate evidence",
+    "No independent clinical/security/production acceptance asserted"
+  ]
+}

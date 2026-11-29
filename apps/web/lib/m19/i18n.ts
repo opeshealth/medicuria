@@ -1,7 +1,7 @@
 // M19 EN/FR dictionaries (identical key sets and placeholders; enforced by tests/m19_billing_frontend.test.mjs).
 export type Lang = "en" | "fr";
 const en = {
- "app.title": "Revenue: charges, invoices and cashier", "app.subtitle": "M19 billing",
+ "app.title": "Revenue: charges, invoices and cashier", "app.subtitle": "Billing",
  "app.intro": "Every amount is an exact integer in minor currency units. Nothing is priced, taxed or posted until your facility has configured and approved it (Setup).",
  "lang.label": "Language / Langue", "skip": "Skip to content",
  "tab.S01": "Billing account", "tab.S02": "Charge capture", "tab.S03": "Invoice review and issue", "tab.S04": "Cashier payment",
@@ -50,7 +50,7 @@ const en = {
  "status.FAILED": "Failed", "status.REJECTED": "Rejected", "status.RETIRED": "Retired", "status.CLOSED": "Closed", "status.UPHELD": "Upheld", "status.WITHDRAWN": "Withdrawn"
 };
 const fr: Record<keyof typeof en, string> = {
- "app.title": "Facturation : prestations, factures et caisse", "app.subtitle": "M19 facturation",
+ "app.title": "Facturation : prestations, factures et caisse", "app.subtitle": "Facturation",
  "app.intro": "Chaque montant est un entier exact en plus petite unité monétaire. Rien n'est tarifé, taxé ou comptabilisé tant que votre établissement ne l'a pas configuré et approuvé (Paramétrage).",
  "lang.label": "Language / Langue", "skip": "Aller au contenu",
  "tab.S01": "Compte de facturation", "tab.S02": "Saisie des prestations", "tab.S03": "Vérification et émission de la facture", "tab.S04": "Paiement en caisse",

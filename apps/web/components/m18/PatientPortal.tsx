@@ -1,29 +1,39 @@
 "use client";
 
-import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState,type ReactNode} from "react";
+import {usePortalLocale} from "./use-portal-locale";
+import {setShellLang} from "../../lib/app-shell/lang-sync";
+import {createContext,useContext,useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {pcall,classify,UUID,CODE,type Failure} from "../../lib/m18/patient-client";
 import {pdict,type Locale} from "../../lib/m18/patient-i18n";
-import styles from "./m18.module.css";
+import styles from "./patient-portal.module.css";
 
 type T=(typeof pdict)[Locale];
 type Phase="loading"|"ready"|"signin"|"forbidden"|"unavailable"|"external"|"error";
 export type Screen="S01"|"S02"|"S03"|"S04"|"S05"|"S06"|"S08"|"S09";
 const SCREENS:Screen[]=["S01","S02","S03","S04","S05","S06","S08","S09"];
 
+const ScopeLossContext=createContext<(status:number)=>void>(()=>{});
+const LEAVE={en:"Discard your unsent changes and leave? Choose Cancel to keep editing.",fr:"Abandonner les modifications non envoyées et quitter ? Choisissez Annuler pour continuer la saisie."};
+function usePortalDraft(c:Ctx,dirty:boolean){
+ const token=useRef(Symbol("portal-draft")),current=useRef(dirty);current.current=dirty;
+ useEffect(()=>{c.registerDraft(token.current,()=>current.current);return()=>c.registerDraft(token.current,null);},[c.registerDraft]);
+ return ()=>{current.current=false;};
+}
 function useLoad<D>(route:string,subject:string,query:Record<string,string|undefined>={},enabled=true){
+ const onScopeLoss=useContext(ScopeLossContext),generation=useRef(0);
  const [phase,setPhase]=useState<Phase>(enabled?"loading":"ready");
  const [data,setData]=useState<D|null>(null);
  const [code,setCode]=useState("");
  const qs=JSON.stringify(query);
  const reload=useCallback(async()=>{
   if(!enabled)return;
-  setPhase("loading");
+  const ticket=++generation.current;setData(null);setPhase("loading");
   const r=await pcall<D>("GET",route,{query:{...JSON.parse(qs) as Record<string,string|undefined>,subject:subject||undefined}});
+  if(ticket!==generation.current)return;
   if(r.ok){setData(r.data);setPhase("ready");setCode("");}
-  else{setData(null);setCode(r.code);setPhase(classify(r));}
- },[route,subject,qs,enabled]);
- useEffect(()=>{void reload();},[reload]);
+  else{setData(null);setCode(r.code);setPhase(classify(r));if([401,403,404].includes(r.status))onScopeLoss(r.status);}
+ },[route,subject,qs,enabled,onScopeLoss]);
+ useEffect(()=>{void reload();return()=>{generation.current++;};},[reload]);
  return {phase,data,code,reload};
 }
 function StateView({phase,code,t,onRetry}:{phase:Phase;code:string;t:T;onRetry:()=>void}){
@@ -40,7 +50,7 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
 function csv(v:string){return v.split(",").map(s=>s.trim()).filter(Boolean);}
 
 type Ctx={t:T;lang:Locale;subject:string;busy:boolean;offline:boolean;
- act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void};
+ act:(route:string,body:object,query?:Record<string,string|undefined>)=>Promise<boolean>;go:(s:Screen)=>void;confirmLeave:()=>boolean;registerDraft:(token:symbol,get:(()=>boolean)|null)=>void;scopeLost:(status:number)=>void};
 
 /* ---------- S01 ---------- */
 type Home={subject:string|null;sections:Record<string,{allowed:boolean;count?:number;reason?:string}>};
@@ -69,7 +79,7 @@ function S02({c}:{c:Ctx}){
  const open=async(ref:string)=>{
   setMsg("");
   const x=await pcall<{resourceRef:string}>("GET","record/open",{query:{resource:ref,subject:c.subject||undefined}});
-  if(x.ok)setOpened(ref);else setMsg(t.failure+x.code.replaceAll("_"," "));
+  if(x.ok)setOpened(ref);else{if([401,403,404].includes(x.status))c.scopeLost(x.status);setMsg(t.failure+x.code.replaceAll("_"," "));}
  };
  return <div className={styles.panel}>
   <p role="note" className={styles.safety}>{t.limits}</p>
@@ -82,27 +92,49 @@ function S02({c}:{c:Ctx}){
  </div>;
 }
 
+const SLOT_TEXT={en:{start:"Starts (UTC)",end:"Ends (UTC)",empty:"No slots were returned for this search.",unsupported:"The scheduling service returned slot details in an unsupported format."},fr:{start:"Début (UTC)",end:"Fin (UTC)",empty:"Aucun créneau n’a été renvoyé pour cette recherche.",unsupported:"Le service de planification a renvoyé des créneaux dans un format non pris en charge."}};
+function slotTime(value:unknown):Date|null{
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value))return null;
+ const parts=value.slice(0,19).split(/[-T:]/).map(Number),civil=new Date(Date.UTC(parts[0],parts[1]-1,parts[2],parts[3],parts[4],parts[5]));
+ if(civil.getUTCFullYear()!==parts[0]||civil.getUTCMonth()!==parts[1]-1||civil.getUTCDate()!==parts[2]||civil.getUTCHours()!==parts[3]||civil.getUTCMinutes()!==parts[4]||civil.getUTCSeconds()!==parts[5])return null;
+ const date=new Date(value);return Number.isFinite(date.getTime())?date:null;
+}
+/** M18 has an untyped, fail-closed slot port. Display only the existing M02 time fields; never infer availability or booking. */
+function SlotResults({rows,lang}:{rows:unknown;lang:Locale}){
+ const labels=SLOT_TEXT[lang];if(!Array.isArray(rows))return <p role="status">{labels.unsupported}</p>;
+ if(!rows.length)return <p role="status">{labels.empty}</p>;
+ const format=(date:Date)=>new Intl.DateTimeFormat(lang==="fr"?"fr-CM":"en-CM",{timeZone:"UTC",dateStyle:"medium",timeStyle:"short"}).format(date)+" UTC";
+ return <ul>{rows.map((row,index)=>{
+  if(!row||typeof row!=="object"||Array.isArray(row))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
+  const start=row.startsAt??row.starts_at,end=row.endsAt??row.ends_at,from=slotTime(start),until=slotTime(end);
+  if(!from||!until||until<=from||row.resourceId!==undefined&&(typeof row.resourceId!=="string"||!UUID.test(row.resourceId)))return <li key={index}><p role="status">{labels.unsupported}</p></li>;
+  return <li key={index}><dl><dt>{labels.start}</dt><dd><time dateTime={start}>{format(from)}</time></dd><dt>{labels.end}</dt><dd><time dateTime={end}>{format(until)}</time></dd></dl></li>;
+ })}</ul>;
+}
+
 /* ---------- S03 ---------- */
 function S03({c}:{c:Ctx}){
- const {t}=c;
+ const {t,lang}=c;
  const [f,setF]=useState({service:"",from:"",to:"",location:"",channel:""});
- const [slots,setSlots]=useState<{phase:Phase;code:string;rows:Record<string,unknown>[]}|null>(null);
+ const [slots,setSlots]=useState<{phase:Phase;code:string;rows:unknown}|null>(null);
  const [err,setErr]=useState("");
+ const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const valid=()=>CODE.test(f.service)&&Number.isFinite(Date.parse(f.from))&&Number.isFinite(Date.parse(f.to))&&Date.parse(f.to)>Date.parse(f.from)&&
   (!f.channel||CODE.test(f.channel));
  const checkSlots=async()=>{
   if(!valid()){setErr(t.invalid);return;}
   setErr("");setSlots({phase:"loading",code:"",rows:[]});
-  const r=await pcall<Record<string,unknown>[]>("GET","appointments/slots",{query:{service:f.service,
+  const r=await pcall<unknown>("GET","appointments/slots",{query:{service:f.service,
    from:new Date(f.from).toISOString(),to:new Date(f.to).toISOString(),subject:c.subject||undefined}});
+  if(!r.ok&&[401,403,404].includes(r.status))c.scopeLost(r.status);
   setSlots(r.ok?{phase:"ready",code:"",rows:r.data}:{phase:classify(r),code:r.code,rows:[]});
  };
  const submit=async()=>{
   if(!valid()){setErr(t.invalid);return;}
   setErr("");
-  await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location||null,
-   windowStart:new Date(f.from).toISOString(),windowEnd:new Date(f.to).toISOString(),contactChannel:f.channel||null});
+  if(await c.act("appointments",{subject:c.subject||null,serviceCode:f.service,locationRef:f.location||null,
+   windowStart:new Date(f.from).toISOString(),windowEnd:new Date(f.to).toISOString(),contactChannel:f.channel||null})){saved();setF({service:"",from:"",to:"",location:"",channel:""});setSlots(null);}
  };
  return <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}}>
   <p role="note" className={styles.safety}>{t.confirmNote}</p>
@@ -117,7 +149,7 @@ function S03({c}:{c:Ctx}){
    <button type="submit" disabled={c.busy||c.offline}>{c.busy?t.busy:t.request}</button></div>
   {slots&&<section aria-label={t.slotsTitle}><h2>{t.slotsTitle}</h2>
    <StateView phase={slots.phase} code={slots.code} t={t} onRetry={()=>void checkSlots()}/>
-   {slots.phase==="ready"&&(slots.rows.length===0?<p role="status">{t.empty}</p>:<ul>{slots.rows.map((s,i)=><li key={i}>{JSON.stringify(s)}</li>)}</ul>)}
+   {slots.phase==="ready"&&<SlotResults rows={slots.rows} lang={lang}/>}
   </section>}
  </form>;
 }
@@ -127,7 +159,7 @@ type Appt={id:string;status:string;serviceCode:string;startsAt:string|null;versi
  preparationRef?:string|null;cancellationPolicyRef?:string|null;declineReason?:string|null;checkinEligible?:boolean};
 function S04({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Appt[]>("appointments",c.subject);
- const [sel,setSel]=useState("");const [reason,setReason]=useState("");
+ const [sel,setSel]=useState("");const [reason,setReason]=useState("");usePortalDraft(c,!!reason);
  const detail=useLoad<Appt>("appointments/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  const reloadAll=()=>{void list.reload();void detail.reload();};
  const d=detail.data;
@@ -136,7 +168,7 @@ function S04({c}:{c:Ctx}){
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
     <ul>{list.data.map(a=><li key={a.id}>{a.serviceCode} · <strong>{a.status}</strong>{" "}
-     <button type="button" aria-pressed={sel===a.id} onClick={()=>setSel(a.id)}>{t.select}</button></li>)}</ul>)}
+     <button type="button" aria-pressed={sel===a.id} onClick={()=>{if(a.id!==sel&&c.confirmLeave()){setReason("");setSel(a.id);}}}>{t.select}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -155,7 +187,7 @@ function S04({c}:{c:Ctx}){
      onClick={async()=>{
       if(!CODE.test(reason))return;
       if(typeof window!=="undefined"&&!window.confirm(t.confirmCancel))return;
-      if(await c.act("appointments/"+d.id+"/cancel",{expectedVersion:d.version,reason},{subject:c.subject||undefined}))reloadAll();
+      if(await c.act("appointments/"+d.id+"/cancel",{expectedVersion:d.version,reason},{subject:c.subject||undefined})){setReason("");reloadAll();}
      }}>{t.cancel}</button>
    </>}
   </div>}
@@ -167,7 +199,7 @@ type Thread={id:string;teamCode:string;subjectLine:string;status:string;version:
 type ThreadDetail={id:string;subjectLine:string;status:string;messages:{id:string;senderKind:string;body:string;createdAt:string;attachmentRefs:string[]}[]};
 function S05({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Thread[]>("threads",c.subject);
- const [sel,setSel]=useState("");const [text,setText]=useState("");
+ const [sel,setSel]=useState("");const [text,setText]=useState("");usePortalDraft(c,!!text);
  const detail=useLoad<ThreadDetail>("threads/"+(sel||"none"),c.subject,{},!!sel&&UUID.test(sel));
  return <div className={styles.grid}>
   <div className={styles.panel}><h2>{t.threads}</h2>
@@ -175,7 +207,7 @@ function S05({c}:{c:Ctx}){
    <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
    {list.phase==="ready"&&list.data&&(list.data.length===0?<p role="status">{t.empty}</p>:
     <ul>{list.data.map(x=><li key={x.id}>{x.subjectLine} · {x.teamCode} · {x.unread} {t.unread}{" "}
-     <button type="button" aria-pressed={sel===x.id} onClick={()=>setSel(x.id)}>{t.openThread}</button></li>)}</ul>)}
+     <button type="button" aria-pressed={sel===x.id} onClick={()=>{if(x.id!==sel&&c.confirmLeave()){setText("");setSel(x.id);}}}>{t.openThread}</button></li>)}</ul>)}
   </div>
   {sel&&<div className={styles.panel}>
    <StateView phase={detail.phase} code={detail.code} t={t} onRetry={()=>void detail.reload()}/>
@@ -196,13 +228,14 @@ function S05({c}:{c:Ctx}){
 }
 function S06({c}:{c:Ctx}){
  const {t}=c;const [f,setF]=useState({team:"",subject:"",body:"",attach:""});const [err,setErr]=useState("");
+ const saved=usePortalDraft(c,Object.values(f).some(Boolean));
  const set=(k:keyof typeof f)=>(v:string)=>setF(x=>({...x,[k]:v}));
  return <form className={styles.panel} onSubmit={async e=>{e.preventDefault();
   const refs=csv(f.attach);
   if(!CODE.test(f.team)||!f.subject.trim()||f.subject.length>120||!f.body.trim()||f.body.length>4000||refs.length>5||refs.some(r=>r.length<3)){setErr(t.invalid);return;}
   setErr("");
   if(await c.act("threads",{subject:c.subject||null,teamCode:f.team,subjectLine:f.subject,body:f.body,attachmentRefs:refs})){
-   setF({team:"",subject:"",body:"",attach:""});c.go("S05");}}}>
+   saved();setF({team:"",subject:"",body:"",attach:""});c.go("S05");}}}>
   <p role="note" className={styles.safety}>{t.emergency}</p>
   <Field label={t.team} value={f.team} onChange={set("team")}/>
   <Field label={t.subject} value={f.subject} onChange={set("subject")}/>
@@ -234,6 +267,9 @@ type Corr={id:string;targetRef:string;status:string;resolutionCode:string|null};
 function S09({c}:{c:Ctx}){
  const {t}=c;const p=useLoad<Prefs>("preferences",c.subject);const cl=useLoad<Corr[]>("corrections",c.subject);
  const [f,setF]=useState({lang:"",channels:"",privacy:""});const [g,setG]=useState({target:"",statement:""});const [err,setErr]=useState("");
+ const baseline=p.data?.preferences;
+ const preferenceDirty=!!p.data&&(f.lang!==(baseline?.languageCode??"")||f.channels!==(baseline?.channels.join(", ")??"")||f.privacy!==(baseline?.privacyFlags.join(", ")??""));
+ usePortalDraft(c,preferenceDirty||!!(g.target||g.statement));
  useEffect(()=>{const x=p.data?.preferences;if(x)setF({lang:x.languageCode,channels:x.channels.join(", "),privacy:x.privacyFlags.join(", ")});},[p.data]);
  return <div className={styles.grid}>
   <form className={styles.panel} onSubmit={async e=>{e.preventDefault();
@@ -267,82 +303,90 @@ function S09({c}:{c:Ctx}){
 
 /* ---------- shell ---------- */
 export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Screen;initialLocale?:Locale}){
- const [lang,setLang]=useState<Locale>(initialLocale);
- useShellLangSync(setLang);
- useEffect(()=>{
-  const explicit=new URLSearchParams(window.location.search).get("lang");
-  if(explicit==="en"||explicit==="fr")setLang(explicit);
- },[initialLocale]);
+ const lang=usePortalLocale(initialLocale);
  const changeLocale=(next:Locale)=>{
-  setLang(next);setShellLang(next);
   const u=new URL(window.location.href);
   u.searchParams.set("lang",next);
-  window.history.replaceState(null,"",u.pathname+u.search+u.hash);
+  window.history.replaceState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
+  setShellLang(next);
   window.dispatchEvent(new Event("synqoria:navigation-change"));
  };
  const t=pdict[lang];
- const [screen,setScreen]=useState<Screen>(initial);
- useEffect(()=>{setScreen(initial);},[initial]);
+ const forms=useRef(new Map<symbol,()=>boolean>()),pending=useRef(false),alive=useRef(true),commandEpoch=useRef(0),locale=useRef(lang),screenRef=useRef<Screen>(initial),acceptedURL=useRef<string|null>(null);locale.current=lang;
+ const registerDraft=useCallback((token:symbol,get:(()=>boolean)|null)=>{if(get)forms.current.set(token,get);else forms.current.delete(token);},[]);
+ const confirmLeave=useCallback(()=>!pending.current&&(!Array.from(forms.current.values()).some(get=>get())||window.confirm(LEAVE[locale.current])),[]);
+ useEffect(()=>{alive.current=true;acceptedURL.current=window.location.pathname+window.location.search+window.location.hash;return()=>{alive.current=false;forms.current.clear();};},[]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(pending.current||Array.from(forms.current.values()).some(get=>get())){event.preventDefault();event.returnValue="";}};
+ const click=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(!confirmLeave()){event.preventDefault();event.stopImmediatePropagation();}};
+ window.addEventListener("beforeunload",unload);document.addEventListener("click",click,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",click,true);};},[confirmLeave]);
+ const [screen,setScreen]=useState<Screen>(initial);screenRef.current=screen;
+ useEffect(()=>{if(initial!==screenRef.current&&confirmLeave())setScreen(initial);},[initial,confirmLeave]);
  // Only a non-sensitive task ID is encoded in the URL. Patient/proxy scope is never a URL value.
  useEffect(()=>{
   const sync=()=>{
    const id=new URLSearchParams(window.location.search).get("screen");
    const part=id?.startsWith("M18-")?id.slice(4):"S01";
-   setScreen(SCREENS.includes(part as Screen)?part as Screen:"S01");
+   const next=SCREENS.includes(part as Screen)?part as Screen:"S01";
+   if(next!==screenRef.current&&!confirmLeave()){if(acceptedURL.current)window.history.pushState(null,"",acceptedURL.current);return;}
+   commandEpoch.current++;setScreen(next);acceptedURL.current=window.location.pathname+window.location.search+window.location.hash;
   };
   window.addEventListener("popstate",sync);
   return()=>window.removeEventListener("popstate",sync);
- },[]);
+ },[confirmLeave]);
  const navigate=useCallback((next:Screen)=>{
-  setScreen(next);
+  if(next===screenRef.current||!confirmLeave())return;forms.current.clear();commandEpoch.current++;setScreen(next);
   const u=new URL(window.location.href);
   u.searchParams.set("screen","M18-"+next);
-  window.history.pushState(null,"",u.pathname+u.search+u.hash);
+  window.history.pushState(null,"",u.pathname+u.search+u.hash);acceptedURL.current=u.pathname+u.search+u.hash;
   window.dispatchEvent(new Event("synqoria:navigation-change"));
- },[]);
+ },[confirmLeave]);
  const [draft,setDraft]=useState("");const [subject,setSubject]=useState("");
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState<ReactNode>("");
  const [offline,setOffline]=useState(false);
- const [epoch,setEpoch]=useState(0);
+ const [epoch,setEpoch]=useState(0),[scopeLoss,setScopeLoss]=useState<number|null>(null);const lost=useRef(false);
+ const scopeLost=useCallback((status:number)=>{if(lost.current)return;lost.current=true;commandEpoch.current++;forms.current.clear();setDraft("");setSubject("");setMessage("");setScopeLoss(status);setEpoch(value=>value+1);},[]);
  useEffect(()=>{
   const sync=()=>setOffline(typeof navigator!=="undefined"&&navigator.onLine===false);
   sync();window.addEventListener("online",sync);window.addEventListener("offline",sync);
   return ()=>{window.removeEventListener("online",sync);window.removeEventListener("offline",sync);};
  },[]);
  const act=useCallback(async(route:string,body:object,query?:Record<string,string|undefined>)=>{
-  if(busy)return false;
+  if(pending.current||lost.current)return false;const ticket=commandEpoch.current;pending.current=true;
   setBusy(true);setMessage("");
   try{
    const r=await pcall<{status?:string}>("POST",route,{body,query});
-   if(!r.ok){const f:Failure=r;setMessage(t.failure+f.code.replaceAll("_"," "));return false;}
-   setMessage(t.ok);setEpoch(e=>e+1);return true;
-  }finally{setBusy(false);}
- },[busy,t]);
+   if(!alive.current||ticket!==commandEpoch.current)return false;
+   if(!r.ok){if([401,403,404].includes(r.status)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(t.failure+f.code.replaceAll("_"," "));return false;}
+   setMessage(t.ok);return true;
+  }finally{pending.current=false;if(alive.current)setBusy(false);}
+ },[t,scopeLost]);
  const applySubject=()=>{
   const v=draft.trim();
   if(v&&!UUID.test(v)){setMessage(t.invalid);return;}
-  setSubject(v);setMessage("");
+  if(v===subject||!confirmLeave())return;forms.current.clear();commandEpoch.current++;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);setSubject(v);setMessage("");
  };
- const c:Ctx={t,lang,subject,busy,offline,act,go:navigate};
+ const contextTicket=commandEpoch.current;
+ const scopeFailure=useCallback((status:number)=>{if(alive.current&&contextTicket===commandEpoch.current)scopeLost(status);},[contextTicket,scopeLost]);
+ const c:Ctx={t,lang,subject,busy,offline,act,go:navigate,confirmLeave,registerDraft,scopeLost:scopeFailure};
  const body=screen==="S01"?<S01 c={c}/>:screen==="S02"?<S02 c={c}/>:screen==="S03"?<S03 c={c}/>:
   screen==="S04"?<S04 c={c}/>:screen==="S05"?<S05 c={c}/>:screen==="S06"?<S06 c={c}/>:
   screen==="S08"?<S08 c={c}/>:<S09 c={c}/>;
- return <section className={styles.workbench} aria-label={t.title} lang={lang}>
+ return <section className={styles.workbench} aria-label={t.title} lang={lang} data-module="M18" data-screen={screen}>
   <div className={styles.header}>
-   <div><p className={styles.eyebrow}>SYNQORIA / M18 / {screen}</p><h1>{t.title}: {t.nav[screen]}</h1></div>
+   <div><h1>{t.title}: {t.nav[screen]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>changeLocale(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>
   </div>
   <nav aria-label={t.title}><ul className={styles.nav}>{SCREENS.map(s=><li key={s}>
-   <button type="button" aria-current={s===screen?"page":undefined} onClick={()=>navigate(s)}>{t.nav[s]}</button></li>)}</ul></nav>
+   <button type="button" aria-current={s===screen?"page":undefined} disabled={busy} onClick={()=>navigate(s)}>{t.nav[s]}</button></li>)}</ul></nav>
   <form className={styles.bar} onSubmit={e=>{e.preventDefault();applySubject();}}>
-   <Field label={t.actingLabel} value={draft} onChange={setDraft} required={false}/>
-   <button type="submit">{t.apply}</button>
+   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><Field label={t.actingLabel} value={draft} onChange={setDraft} required={false}/>
+   <button type="submit">{t.apply}</button></fieldset>
   </form>
   <p role="status" className={subject?styles.safety:undefined}>{t.actingFor}: <strong>{subject||t.myself}</strong>{subject?" — "+t.actingBanner:""}</p>
   {offline&&<p role="alert">{t.offline}</p>}
   {message&&<p role="status" aria-live="polite">{message}</p>}
-  <div key={screen+subject+epoch+lang}>{body}</div>
+  {scopeLoss!==null?<StateView phase={scopeLoss===401?"signin":"forbidden"} code="" t={t} onRetry={()=>{if(pending.current)return;lost.current=false;setScopeLoss(null);setEpoch(value=>value+1);}}/>:<ScopeLossContext.Provider value={scopeFailure}><fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}><div key={screen+subject+epoch}>{body}</div></fieldset></ScopeLossContext.Provider>}
  </section>;
 }

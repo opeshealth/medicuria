@@ -1,5 +1,7 @@
 "use client";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {RefusalState} from "../app-shell/RefusalState";
+import workstationCatalog from "../../lib/app-shell/catalog.json";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent,ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -16,6 +18,7 @@ import type {CaseRow,ConfigRow,Details,Locale,Row,ScreenId} from "../../lib/m14/
 type Phase="loading"|"ready"|"forbidden"|"unauth"|"unavailable";
 type Confirm={title:string;body:string;run:()=>Promise<void>};
 const base="/api/operations/proxy/M14/";
+const surgeryModule=workstationCatalog.groups.flatMap(group=>group.modules).find(module=>module.id==="M14")!;
 function csrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
@@ -43,8 +46,8 @@ function Table({head,rows,empty}:{head:string[];rows:ReactNode[][];empty:string}
 const s=(v:unknown)=>v===null||v===undefined||v===""?"—":String(v);
 const when=(v:unknown)=>typeof v==="string"&&!Number.isNaN(new Date(v).getTime())?new Date(v).toISOString().replace("T"," ").slice(0,16)+" UTC":"—";
 
-export function M14Workbench({screen,locale:initial="en"}:{screen:ScreenId;locale?:Locale}){
- const [locale,setLocale]=useState<Locale>(initial);const t=STRINGS[locale];
+export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Locale}){
+ const [locale,setLocale]=useShellLanguage(initial);const t=STRINGS[locale];
  const [phase,setPhase]=useState<Phase>("loading");const [refusalCode,setRefusalCode]=useState("");
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [status,setStatus]=useState<Record<string,number>|null>(null);
@@ -119,17 +122,20 @@ export function M14Workbench({screen,locale:initial="en"}:{screen:ScreenId;local
   </section>;
  };
 
- if(phase==="loading")return <p role="status">{t.loading}</p>;
- if(phase==="forbidden")return <div role="alert"><RefusalState kind="role"/></div>;
- if(phase==="unauth")return <div role="alert"><RefusalState kind="signin"/></div>;
- if(phase==="unavailable")return <div><div role="alert"><RefusalState code={refusalCode}/></div><button type="button" onClick={loadAll}>{t.retry}</button></div>;
+ const workstationTitle=surgeryModule.screens.find(task=>task.id===screen)?.[locale]??surgeryModule[locale];
+ const heading=<h1 id="m14-h" data-screen-id={screen}>{workstationTitle}</h1>;
+ const stateFrame=(children:ReactNode)=><section className={styles.opsPanel} lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}>{heading}{children}</section>;
+ if(phase==="loading")return stateFrame(<p role="status">{t.loading}</p>);
+ if(phase==="forbidden")return stateFrame(<div role="alert"><RefusalState kind="role"/></div>);
+ if(phase==="unauth")return stateFrame(<div role="alert"><RefusalState kind="signin"/></div>);
+ if(phase==="unavailable")return stateFrame(<div><div role="alert"><RefusalState code={refusalCode}/></div><button type="button" onClick={loadAll}>{t.retry}</button></div>);
 
  const procs=activeOf(config,"PROCEDURE"),rooms=activeOf(config,"ROOM");
  const proofs=(details?.consentProofs||[]).filter(p=>!p.revokedAt&&new Date(String(p.validFrom)).getTime()<=Date.now()&&Date.now()<new Date(String(p.validUntil)).getTime());
  const approvedConsentExc=(details?.exceptions||[]).filter(x=>x.scope==="CONSENT"&&x.approvedBy);
 
- return <section className={styles.opsPanel} lang={locale} aria-labelledby="m14-h">
-  <div className={styles.opsHeader}><h4 id="m14-h">{screen}</h4>
+ return <section className={styles.opsPanel} lang={locale} aria-labelledby="m14-h" data-real-screen-id={screen} data-workstation-state={phase}>
+  <div className={styles.opsHeader}>{heading}
    <label className={styles.opsField}><span>{t.lang}</span>
     <select value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
    <button type="button" onClick={loadAll}>{t.refresh}</button></div>

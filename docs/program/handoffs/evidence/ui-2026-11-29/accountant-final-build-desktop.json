@@ -1,0 +1,165 @@
+{
+  "startedAt": "2026-11-29T07:15:33.827Z",
+  "expectedBuild": "UydKKuzkpzWl9tVYEPMgc",
+  "strictTLS": true,
+  "maximumContexts": 1,
+  "blockedDomainMutations": 0,
+  "clinicalWrites": 0,
+  "cases": [
+    {
+      "kind": "billing",
+      "module": "M19",
+      "card": "accountant",
+      "persona": "billing",
+      "lang": "fr",
+      "target": "/workforce/revenue/billing",
+      "width": 320,
+      "reads": [
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "cardLandingPath": "/workforce/revenue/billing",
+      "ordinaryCardLandingMatches": true,
+      "documentStatus": 200,
+      "tabs": [
+        "Compte de facturation",
+        "Saisie des prestations",
+        "Vérification et émission de la facture",
+        "Paiement en caisse",
+        "Reçu de paiement",
+        "Remboursement et annulation",
+        "Rapprochement de la caisse",
+        "Paramétrage"
+      ],
+      "tabVisits": [
+        {
+          "index": 0,
+          "selected": true
+        },
+        {
+          "index": 1,
+          "selected": true
+        },
+        {
+          "index": 2,
+          "selected": true
+        },
+        {
+          "index": 3,
+          "selected": true
+        },
+        {
+          "index": 4,
+          "selected": true
+        },
+        {
+          "index": 5,
+          "selected": true
+        },
+        {
+          "index": 6,
+          "selected": true
+        },
+        {
+          "index": 7,
+          "selected": true
+        }
+      ],
+      "taskReadObserved": true,
+      "documentLanguage": "fr",
+      "finalPath": "/workforce/revenue/billing",
+      "layout": {
+        "width": 320,
+        "documentWidth": 320
+      },
+      "billingReadback": {
+        "accounts": [
+          {
+            "path": "/api/m19/proxy/accounts",
+            "status": 200
+          },
+          {
+            "path": "/api/m19/proxy/accounts",
+            "status": 200
+          }
+        ],
+        "currencies": [
+          {
+            "path": "/api/m19/proxy/config/currencies",
+            "status": 200
+          },
+          {
+            "path": "/api/m19/proxy/config/currencies",
+            "status": 200
+          },
+          {
+            "path": "/api/m19/proxy/config/currencies",
+            "status": 200
+          },
+          {
+            "path": "/api/m19/proxy/config/currencies",
+            "status": 200
+          }
+        ]
+      },
+      "billingReadbackAuthorized": true,
+      "completed": true
+    }
+  ],
+  "limits": [
+    "Ordinary visible OIDC cards, GET-only workspaces. No credentials, identifiers, record payloads or session material retained.",
+    "Original unavailable persona and prior accountant shift refusals remain in staff-entry-workflow-routes-desktop.json and staff-dashboard-shift-followup.json; this run does not erase them.",
+    "IT account checks privacy/analytics presentation using its unchanged permissions; no domain access presumed."
+  ],
+  "buildStart": "UydKKuzkpzWl9tVYEPMgc",
+  "sourceHead": "04ce43272308f9b2f93bc99f1427c281c001f621",
+  "browserVersion": "158.0.8127.88",
+  "buildEnd": "UydKKuzkpzWl9tVYEPMgc",
+  "completedAt": "2026-11-29T07:15:49.190Z",
+  "summary": {
+    "cases": 1,
+    "completed": 1
+  },
+  "finalInterpretation": {
+    "sourceCommit": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "buildStable": true,
+    "browserClosed": true,
+    "sessionGroups": 1,
+    "pass": 1,
+    "ordinaryAccountantCard": true,
+    "language": "fr",
+    "width": 320,
+    "selectedBillingTabs": 8,
+    "accountsAndCurrencies": "Actual UI-initiated GET responses200, retained in cases[].billingReadback",
+    "noOverflow": true,
+    "noPermissionOrShiftChanges": true,
+    "domainWrites": 0,
+    "originalEvidencePreserved": "staff-workbench-focused-desktop.json (JuO72)",
+    "runner": "staff-workbench-focused-desktop.cjs",
+    "runnerSha256": "ae931b158aeb2bc55555f654799046f0b46f57f3a13c8cc23c948ebec2aef9a7",
+    "command": "EXPECTED_BUILD=UydKKuzkpzWl9tVYEPMgc FOCUS_MODULES=M19 FOCUS_LANGUAGES=fr PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<installed Chrome> node docs/program/handoffs/evidence/ui-2026-11-29/staff-workbench-focused-desktop.cjs docs/program/handoffs/evidence/ui-2026-11-29/accountant-final-build-desktop.json"
+  }
+}

@@ -1,0 +1,799 @@
+{
+  "recordedAt": "2026-11-29T03:50:55.602679+00:00",
+  "sourceBaseSha": "4cb5b5a661f1efa8bf2d3549320241f0c86564d9",
+  "sourceStatus": "Approved frontend-only changes pending parent integration; hashes identify executed source; no domain service or authentication edits",
+  "files": {
+    "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx": "7fb9a4541ba58aa01d4ffd5e0533e32a94c26e8473b253c25299d657d53d1413",
+    "apps/web/app/workforce/clinical/longitudinal-read.css": "cf9649e916ba32ee8ef93847f7f6c11e3c1b1d136ea9d3489cc493b1a3b53448",
+    "apps/web/lib/m05/clinical-workspace-entry.ts": "56f36c3d3902f0471dd12c4cbab50857476f757e078fdc9eaac574e5ffd99458",
+    "tests/m04_clinical_entry.browser.mjs": "62c6ad8dcc195b22208d14f454b56195f853ce1f48693081b589043b878fb8cd",
+    "tests/m04_clinical_entry.test.mjs": "433c1b98372e4b64791715586f756be4d8ab7fd7e027ac48c01ee2a4e4931b73"
+  },
+  "authority": [
+    {
+      "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "line": 542,
+      "requirement": "M04-S02 primary action Open clinical workspace"
+    },
+    {
+      "path": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
+      "line": 1105,
+      "requirement": "W01 preserves the verified patient/encounter across M04 to M05"
+    },
+    {
+      "issue": "https://github.com/exerateanalytical/synqoria/issues/135",
+      "status": "Read in full; independent engineering/clinical acceptance remains pending"
+    }
+  ],
+  "fix": {
+    "before": "Existing encounter overview had no specified Open clinical workspace action; changing to M05 through the shell did not transfer its loaded encounter context",
+    "after": "Matched authorized M04 summary exposes the existing M05-S01 destination; normal primary action and existing shell intent transfer only validated patient/encounter UUIDs in one-use module memory for120seconds, bound to the existing session nonce; destination independently rereads and validates the summary",
+    "protection": [
+      "No patient identifiers in URLs or newly persisted browser storage",
+      "No note text, drafts, capability or authorization transported",
+      "Modified/cancelled clicks and pending commands do not send context",
+      "Wrong patient/nested encounter, denial and changed session are rejected; changed nonce during response-body parsing clears the pending record",
+      "Older M05 task hints are cleared on explicit M04 entry, including nonce rejection, so a different old patient cannot be selected through fallback",
+      "Existing M05/observation/task contexts, encounter commands and gates retained"
+    ],
+    "boundaryQualification": "Existing CSRF-cookie continuity is a navigation invalidation hint, never authentication; actual BFF/service authorization remains mandatory"
+  },
+  "checks": [
+    {
+      "command": "node --test tests/m04_clinical_entry.test.mjs",
+      "exitCode": 0,
+      "tests": 4
+    },
+    {
+      "command": "PLAYWRIGHT_CORE_PATH=<existing-playwright-core> CHROME_PATH=<system-Chrome> node tests/m04_clinical_entry.browser.mjs",
+      "exitCode": 0,
+      "assertionGroups": 21,
+      "sourceSHA256": "7fb9a4541ba58aa01d4ffd5e0533e32a94c26e8473b253c25299d657d53d1413",
+      "scope": "Actual React19.3.1 StrictMode and Chrome158.0.8127.88; controlled synthetic HTTPS responses; not live clinical authorization"
+    },
+    {
+      "command": "M04_LONGITUDINAL_SOURCE=<temporary git-show copy at4cb5b5> node tests/m04_clinical_entry.browser.mjs",
+      "exitCode": 1,
+      "expectedNegative": true,
+      "failure": "Required Open clinical workspace action missing on the previous source; clean6second locator timeout"
+    },
+    {
+      "command": "node tests/m04_encounter_overview_context.browser.mjs",
+      "exitCode": 0,
+      "assertionGroups": 16
+    },
+    {
+      "command": "node tests/m05_handoff_navigation.browser.mjs",
+      "exitCode": 0,
+      "assertionGroups": 6,
+      "modifiedClickCases": 7
+    },
+    {
+      "command": "npm exec --workspace apps/web -- tsc --noEmit --incremental false",
+      "exitCode": 0
+    },
+    {
+      "command": "python tools/verify_spec_extraction.py",
+      "exitCode": 0,
+      "errors": 0
+    },
+    {
+      "command": "python tools/verify_module_acceptance.py",
+      "exitCode": 0,
+      "errors": 0,
+      "acceptedModules": 0
+    }
+  ],
+  "liveReadOnlyObservation": {
+    "completedAt": "2026-11-29T03:49:14.550837+00:00",
+    "timestampMeaning": "Normal signed-in journey output completion; not invented per-request timings",
+    "origin": "https://web-synthetic.test:13443",
+    "strictTls": true,
+    "certificateBypass": false,
+    "normalOidc": true,
+    "contexts": "Separate new unsigned browser contexts used the existing featured role cards and normal OIDC code/PKCE flow; no user cookie jar/session injection",
+    "actualRoles": {
+      "doctor": "existing clinician",
+      "nurse": "existing marnurse; M09-S01 landing, not an invented nursing planner grant"
+    },
+    "browser": "158.0.8127.88",
+    "buildQualification": "Public script fingerprints below identify delivered resources; runtime build ID was not exposed by this instrument(null). Host build turnover cannot establish the installed build retrospectively. This is separate from controlled source tests.",
+    "results": [
+      {
+        "role": "doctor",
+        "normalOidc": true,
+        "landing": "/workforce/clinical/M05-S01",
+        "selectedExistingPatient": true,
+        "initial": {
+          "path": "/workforce/clinical/M05-S01",
+          "headings": [
+            "Clinical workspace",
+            "Clinical record"
+          ],
+          "screen": "M05-S01",
+          "pickerCounts": [
+            {
+              "id": "lr-patient",
+              "options": 2,
+              "disabled": false,
+              "selected": true
+            },
+            {
+              "id": "lr-encounter",
+              "options": 1,
+              "disabled": true,
+              "selected": false
+            }
+          ],
+          "nav": [
+            {
+              "label": "Workforce",
+              "path": "/workforce"
+            },
+            {
+              "label": "Platform",
+              "path": "/platform"
+            },
+            {
+              "label": "Home",
+              "path": "/workforce"
+            },
+            {
+              "label": "Patient access",
+              "path": "/workforce/clinical/M01-S01"
+            },
+            {
+              "label": "Clinical",
+              "path": "/workforce/clinical/M05-S01"
+            },
+            {
+              "label": "Diagnostics and pharmacy",
+              "path": "/workforce/clinical/M11-S01"
+            },
+            {
+              "label": "Revenue",
+              "path": "/workforce/insurance/M20-S01"
+            },
+            {
+              "label": "Analytics and reports",
+              "path": "/workforce/clinical/M28-S01"
+            },
+            {
+              "label": "Home",
+              "path": "/workforce"
+            },
+            {
+              "label": "Clinical notes and diagnoses",
+              "path": "/workforce/clinical/M05-S01"
+            },
+            {
+              "label": "Clinical notes and diagnoses",
+              "path": "/workforce/clinical/M05-S01"
+            },
+            {
+              "label": "Encounters, admission and beds",
+              "path": "/workforce/clinical/M04-S01"
+            },
+            {
+              "label": "Observations and vitals",
+              "path": "/workforce/clinical/M06-S01"
+            },
+            {
+              "label": "Allergies",
+              "path": "/workforce/clinical/M07-S01"
+            },
+            {
+              "label": "Medication prescribing",
+              "path": "/workforce/clinical/M08-S01"
+            },
+            {
+              "label": "Medication administration",
+              "path": "/workforce/clinical/M09-S01"
+            },
+            {
+              "label": "Nursing care",
+              "path": "/workforce/clinical/M10-S01"
+            },
+            {
+              "label": "Specialty clinical packages",
+              "path": "/workforce/specialties/M17-S01"
+            },
+            {
+              "label": "Clinical workspace",
+              "path": "/workforce/clinical/M05-S01"
+            },
+            {
+              "label": "Note editor",
+              "path": "/workforce/clinical/M05-S02"
+            },
+            {
+              "label": "Diagnosis and problem list",
+              "path": "/workforce/clinical/M05-S03"
+            },
+            {
+              "label": "Note signing review",
+              "path": "/workforce/clinical/M05-S04"
+            },
+            {
+              "label": "Signed note and amendments",
+              "path": "/workforce/clinical/M05-S05"
+            }
+          ],
+          "status": [
+            {
+              "attribute": "clinical",
+              "value": "idle"
+            }
+          ]
+        },
+        "runtime": {
+          "buildId": null,
+          "scripts": [
+            "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+            "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+            "/_next/static/chunks/5128-7363d088aa94db20.js",
+            "/_next/static/chunks/5459-5928c1c4a7399dac.js",
+            "/_next/static/chunks/5587-a8dc538170243aab.js",
+            "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+            "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+            "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+            "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+          ]
+        },
+        "workspaceLinks": [
+          {
+            "label": "Workforce",
+            "path": "/workforce"
+          },
+          {
+            "label": "Platform",
+            "path": "/platform"
+          },
+          {
+            "label": "Home",
+            "path": "/workforce"
+          },
+          {
+            "label": "Patient access",
+            "path": "/workforce/clinical/M01-S01"
+          },
+          {
+            "label": "Clinical",
+            "path": "/workforce/clinical/M05-S01"
+          },
+          {
+            "label": "Diagnostics and pharmacy",
+            "path": "/workforce/clinical/M11-S01"
+          },
+          {
+            "label": "Revenue",
+            "path": "/workforce/insurance/M20-S01"
+          },
+          {
+            "label": "Analytics and reports",
+            "path": "/workforce/clinical/M28-S01"
+          },
+          {
+            "label": "Home",
+            "path": "/workforce"
+          },
+          {
+            "label": "Clinical notes and diagnoses",
+            "path": "/workforce/clinical/M05-S01"
+          },
+          {
+            "label": "Clinical notes and diagnoses",
+            "path": "/workforce/clinical/M05-S01"
+          },
+          {
+            "label": "Encounters, admission and beds",
+            "path": "/workforce/clinical/M04-S01"
+          },
+          {
+            "label": "Observations and vitals",
+            "path": "/workforce/clinical/M06-S01"
+          },
+          {
+            "label": "Allergies",
+            "path": "/workforce/clinical/M07-S01"
+          },
+          {
+            "label": "Medication prescribing",
+            "path": "/workforce/clinical/M08-S01"
+          },
+          {
+            "label": "Medication administration",
+            "path": "/workforce/clinical/M09-S01"
+          },
+          {
+            "label": "Nursing care",
+            "path": "/workforce/clinical/M10-S01"
+          },
+          {
+            "label": "Specialty clinical packages",
+            "path": "/workforce/specialties/M17-S01"
+          },
+          {
+            "label": "Clinical workspace",
+            "path": "/workforce/clinical/M05-S01"
+          },
+          {
+            "label": "Note editor",
+            "path": "/workforce/clinical/M05-S02"
+          },
+          {
+            "label": "Diagnosis and problem list",
+            "path": "/workforce/clinical/M05-S03"
+          },
+          {
+            "label": "Note signing review",
+            "path": "/workforce/clinical/M05-S04"
+          },
+          {
+            "label": "Signed note and amendments",
+            "path": "/workforce/clinical/M05-S05"
+          }
+        ],
+        "journeys": [
+          {
+            "target": "/workforce/clinical/M04-S01",
+            "offered": true,
+            "headings": [
+              "Encounter worklist",
+              "New encounter",
+              "Encounter worklist",
+              "Your role does not have access"
+            ],
+            "worklistState": "forbidden",
+            "recordRows": 0,
+            "recordLinks": 0
+          },
+          {
+            "target": "/workforce/clinical/M01-S01",
+            "offered": true,
+            "headings": [
+              "Exact-identifier patient lookup",
+              "Source"
+            ],
+            "chartLinks": [
+              {
+                "label": "Skip to main content",
+                "path": "/workforce/clinical/M01-S01"
+              },
+              {
+                "label": "Back to clinical workspaces",
+                "path": "/workforce/clinical"
+              }
+            ],
+            "encounterPickerCount": 0
+          },
+          {
+            "target": "/workforce",
+            "offered": true,
+            "headings": [
+              "Your workspace",
+              "At a glance",
+              "Start a task",
+              "Need a hand?",
+              "Keep patient information private"
+            ],
+            "startingLinks": [
+              {
+                "label": "Open clinical careContinue clinical notes and diagnoses for an encounter.",
+                "path": "/workforce/clinical/M05-S01"
+              },
+              {
+                "label": "Open the patient worklistFind an encounter and continue care.",
+                "path": "/workforce/clinical/M04-S01"
+              },
+              {
+                "label": "Review hospital analyticsOpen authorised reports and indicators.",
+                "path": "/workforce/clinical/M28-S01"
+              },
+              {
+                "label": "Help and safe navigation",
+                "path": "/workforce/clinical/G-S11"
+              },
+              {
+                "label": "Workspace preferences",
+                "path": "/workforce/clinical/G-S06"
+              }
+            ]
+          }
+        ],
+        "responses": [
+          {
+            "phase": "landing",
+            "path": "/api/registry/proxy/page",
+            "status": 200,
+            "method": "GET"
+          },
+          {
+            "phase": "landing",
+            "path": "/api/beds/proxy/encounter-worklist-patient/:id",
+            "status": 400,
+            "method": "GET"
+          },
+          {
+            "phase": "/workforce/clinical/M04-S01",
+            "path": "/api/registry/proxy/read/:id",
+            "status": 404,
+            "method": "GET"
+          },
+          {
+            "phase": "/workforce/clinical/M04-S01",
+            "path": "/api/beds/proxy/encounter-worklist",
+            "status": 403,
+            "method": "GET"
+          },
+          {
+            "phase": "/workforce/clinical/M01-S01",
+            "path": "/api/registry/proxy/page",
+            "status": 200,
+            "method": "GET"
+          },
+          {
+            "phase": "/workforce",
+            "path": "/api/registry/proxy/page",
+            "status": 200,
+            "method": "GET"
+          },
+          {
+            "phase": "/workforce",
+            "path": "/api/registry/proxy/page",
+            "status": 200,
+            "method": "GET"
+          },
+          {
+            "phase": "/workforce",
+            "path": "/api/analytics/proxy/dashboard",
+            "status": 503,
+            "method": "GET"
+          }
+        ],
+        "blocked": []
+      },
+      {
+        "role": "nurse",
+        "normalOidc": true,
+        "landing": "/workforce/clinical/M09-S01",
+        "selectedExistingPatient": false,
+        "initial": {
+          "path": "/workforce/clinical/M09-S01",
+          "headings": [
+            "M09-S01 · Medication administration record"
+          ],
+          "screen": "M09-S01",
+          "pickerCounts": [],
+          "nav": [
+            {
+              "label": "Workforce",
+              "path": "/workforce"
+            },
+            {
+              "label": "Platform",
+              "path": "/platform"
+            },
+            {
+              "label": "Home",
+              "path": "/workforce"
+            },
+            {
+              "label": "Patient access",
+              "path": "/workforce/clinical/M01-S01"
+            },
+            {
+              "label": "Clinical",
+              "path": "/workforce/clinical/M09-S01"
+            },
+            {
+              "label": "Diagnostics and pharmacy",
+              "path": "/workforce/clinical/M11-S01"
+            },
+            {
+              "label": "Revenue",
+              "path": "/workforce/insurance/M20-S01"
+            },
+            {
+              "label": "Analytics and reports",
+              "path": "/workforce/clinical/M28-S01"
+            },
+            {
+              "label": "Home",
+              "path": "/workforce"
+            },
+            {
+              "label": "Medication administration",
+              "path": "/workforce/clinical/M09-S01"
+            },
+            {
+              "label": "Medication administration",
+              "path": "/workforce/clinical/M09-S01"
+            },
+            {
+              "label": "Encounters, admission and beds",
+              "path": "/workforce/clinical/M04-S01"
+            },
+            {
+              "label": "Clinical notes and diagnoses",
+              "path": "/workforce/clinical/M05-S01"
+            },
+            {
+              "label": "Observations and vitals",
+              "path": "/workforce/clinical/M06-S01"
+            },
+            {
+              "label": "Allergies",
+              "path": "/workforce/clinical/M07-S01"
+            },
+            {
+              "label": "Medication prescribing",
+              "path": "/workforce/clinical/M08-S01"
+            },
+            {
+              "label": "Nursing care",
+              "path": "/workforce/clinical/M10-S01"
+            },
+            {
+              "label": "Specialty clinical packages",
+              "path": "/workforce/specialties/M17-S01"
+            },
+            {
+              "label": "Medication administration record",
+              "path": "/workforce/clinical/M09-S01"
+            },
+            {
+              "label": "Bedside dose verification",
+              "path": "/workforce/clinical/M09-S02"
+            },
+            {
+              "label": "Administration recording",
+              "path": "/workforce/clinical/M09-S03"
+            },
+            {
+              "label": "Omitted, refused or held dose",
+              "path": "/workforce/clinical/M09-S04"
+            },
+            {
+              "label": "Administration correction",
+              "path": "/workforce/clinical/M09-S05"
+            }
+          ],
+          "status": []
+        },
+        "runtime": {
+          "buildId": null,
+          "scripts": [
+            "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+            "/_next/static/chunks/4807-057d9fb92bb0ee06.js",
+            "/_next/static/chunks/5128-7363d088aa94db20.js",
+            "/_next/static/chunks/5587-a8dc538170243aab.js",
+            "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+            "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+            "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+            "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+          ]
+        },
+        "workspaceLinks": [
+          {
+            "label": "Workforce",
+            "path": "/workforce"
+          },
+          {
+            "label": "Platform",
+            "path": "/platform"
+          },
+          {
+            "label": "Home",
+            "path": "/workforce"
+          },
+          {
+            "label": "Patient access",
+            "path": "/workforce/clinical/M01-S01"
+          },
+          {
+            "label": "Clinical",
+            "path": "/workforce/clinical/M09-S01"
+          },
+          {
+            "label": "Diagnostics and pharmacy",
+            "path": "/workforce/clinical/M11-S01"
+          },
+          {
+            "label": "Revenue",
+            "path": "/workforce/insurance/M20-S01"
+          },
+          {
+            "label": "Analytics and reports",
+            "path": "/workforce/clinical/M28-S01"
+          },
+          {
+            "label": "Home",
+            "path": "/workforce"
+          },
+          {
+            "label": "Medication administration",
+            "path": "/workforce/clinical/M09-S01"
+          },
+          {
+            "label": "Medication administration",
+            "path": "/workforce/clinical/M09-S01"
+          },
+          {
+            "label": "Encounters, admission and beds",
+            "path": "/workforce/clinical/M04-S01"
+          },
+          {
+            "label": "Clinical notes and diagnoses",
+            "path": "/workforce/clinical/M05-S01"
+          },
+          {
+            "label": "Observations and vitals",
+            "path": "/workforce/clinical/M06-S01"
+          },
+          {
+            "label": "Allergies",
+            "path": "/workforce/clinical/M07-S01"
+          },
+          {
+            "label": "Medication prescribing",
+            "path": "/workforce/clinical/M08-S01"
+          },
+          {
+            "label": "Nursing care",
+            "path": "/workforce/clinical/M10-S01"
+          },
+          {
+            "label": "Specialty clinical packages",
+            "path": "/workforce/specialties/M17-S01"
+          },
+          {
+            "label": "Medication administration record",
+            "path": "/workforce/clinical/M09-S01"
+          },
+          {
+            "label": "Bedside dose verification",
+            "path": "/workforce/clinical/M09-S02"
+          },
+          {
+            "label": "Administration recording",
+            "path": "/workforce/clinical/M09-S03"
+          },
+          {
+            "label": "Omitted, refused or held dose",
+            "path": "/workforce/clinical/M09-S04"
+          },
+          {
+            "label": "Administration correction",
+            "path": "/workforce/clinical/M09-S05"
+          }
+        ],
+        "journeys": [
+          {
+            "target": "/workforce/clinical/M10-S01",
+            "offered": true,
+            "headings": [
+              "Ward nursing worklist",
+              "Your role does not have access",
+              "Leave these changes?"
+            ],
+            "buttons": [
+              {
+                "label": "Back to worklist",
+                "disabled": false
+              },
+              {
+                "label": "Care plan",
+                "disabled": true
+              },
+              {
+                "label": "Care tasks",
+                "disabled": true
+              },
+              {
+                "label": "Handover",
+                "disabled": true
+              },
+              {
+                "label": "Plan review",
+                "disabled": true
+              },
+              {
+                "label": "Keep editing",
+                "disabled": false
+              },
+              {
+                "label": "Discard changes and continue",
+                "disabled": false
+              }
+            ],
+            "alerts": [
+              "Your role does not have accessYou are signed in, but your role has no permission for this screen. Ask your administrator to grant it, or sign in with an account that has it."
+            ]
+          },
+          {
+            "target": "/workforce",
+            "offered": true,
+            "headings": [
+              "Your workspace",
+              "At a glance",
+              "Start a task",
+              "Need a hand?",
+              "Keep patient information private"
+            ],
+            "startingLinks": [
+              {
+                "label": "Open clinical careContinue clinical notes and diagnoses for an encounter.",
+                "path": "/workforce/clinical/M05-S01"
+              },
+              {
+                "label": "Open the patient worklistFind an encounter and continue care.",
+                "path": "/workforce/clinical/M04-S01"
+              },
+              {
+                "label": "Review hospital analyticsOpen authorised reports and indicators.",
+                "path": "/workforce/clinical/M28-S01"
+              },
+              {
+                "label": "Help and safe navigation",
+                "path": "/workforce/clinical/G-S11"
+              },
+              {
+                "label": "Workspace preferences",
+                "path": "/workforce/clinical/G-S06"
+              }
+            ]
+          }
+        ],
+        "responses": [
+          {
+            "phase": "/workforce/clinical/M10-S01",
+            "path": "/api/nursing/proxy/my-tasks",
+            "status": 403,
+            "method": "GET"
+          }
+        ],
+        "blocked": []
+      }
+    ],
+    "writes": {
+      "clinical": 0,
+      "roster": 0,
+      "grant": 0,
+      "authenticationOnly": "Normal existing role-card authorization-code login; no token or session injection"
+    }
+  },
+  "deploymentDependency": {
+    "owner": "Original clinical domain owner plus P03/integration lead",
+    "observed": "Doctor sees existing patient list200, filtered encounter lookup400, patient detail404 and full worklist403 with0recordrows; patient identity screen offers no encounter context link. No lawful existing note-entry context was found for that persona.",
+    "next": "Reconcile existing patient-scoped query contract and deployed image, then independently approve intended clinician read rights; do not broadly grant worklist permission to make a UI test pass",
+    "priorEvidence": "m05-isolated-note-followup.json records the earlier isolated service/image and capability boundary; this read-only lane did not re-attest the backend image identity",
+    "actualPositiveNoteSave": "NOT_REACHED; no disposable clinical write performed by this lane",
+    "notificationAlternative": {
+      "runtime": "Neither inspected normal doctor nor nurse navigation offered Support services or Notifications; no unoffered direct route or fabricated notification ID was used",
+      "source": "apps/web/components/notifications/NotificationWorkbench.tsx Job type10-12 and navigation154 expose notification-job metadata and M37 workstations, not a patient/encounter-to-M05 handoff",
+      "qualification": "Bounded source/visible-navigation review only; not an independent full M37 acceptance audit"
+    }
+  },
+  "nurseHomeHandoff": {
+    "owner": "Shared navigation/product coordinator",
+    "priority": "P2",
+    "observed": "Normal marnurse home suggests clinical care M05, patient worklist M04 and analytics M28 but no nursing/MAR start. Existing nursing workspace navigation resolves normally, then actual my-tasks403 disables care/task/handover/review controls.",
+    "source": "apps/web/components/app-shell/ModuleHome.tsx TASKS order and two-per-group selection",
+    "next": "Evaluate task curation using authoritative capability signals; keep existing personas/grants and clinical gates unchanged"
+  },
+  "limits": [
+    "Controlled positive navigation is not a real browser-to-service-to-PostgreSQL note save proof",
+    "No independent clinical/security/production acceptance; M04/M05 remain unaccepted",
+    "No backend, API, issuer, roster, grants, migrations or desktop service changes by this lane",
+    "No credentials, cookies, patient names, record identifiers or response bodies recorded in evidence"
+  ],
+  "cleanup": "All investigation browser contexts closed; temporary scripts/public fingerprints retained only for handoff; no desktop records altered",
+  "publishedIntegration": {
+    "workforceUIRevision": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+    "publishedApplicationRevision": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+    "build": "-MZN8abCWHHhINyF94d8t",
+    "patientFilteredLookupStillRequiresOwnerIntegration": true,
+    "independentReviewer": null
+  }
+}

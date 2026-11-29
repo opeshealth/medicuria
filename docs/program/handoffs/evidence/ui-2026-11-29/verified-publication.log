@@ -1,0 +1,283 @@
+(node:20748) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/components/encounters/encounter-context.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ encounter handoff validates and copies both identifiers once (4.4306ms)
+✔ stale and malformed context is not restored (0.2752ms)
+✔ modified clicks cannot update the current tab record context (0.3063ms)
+✔ nursing workflow retains approved routes, actions and safety boundaries (494.1527ms)
+✔ nurse layout has readable labels and one responsive work surface (2.156ms)
+✔ nursing context changes invalidate old details and unsaved transitions require a choice (0.4771ms)
+﹣ real React nurse workflow carries context, protects drafts, returns to worklist and fails closed (0.73ms) # SKIP
+(node:3892) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/Flex%20Network/.codex/worktrees/synqoria-platform-ui/repo/apps/web/components/lab/lab-workflow.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\Flex Network\.codex\worktrees\synqoria-platform-ui\repo\apps\web\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ workflow carries only validated order/specimen identifiers once (4.7849ms)
+✔ a different task cannot consume the selected order (0.3436ms)
+✔ expired and malformed context fails closed (0.2348ms)
+✔ handoff closes over a copy and explicit clear removes it (0.2872ms)
+✔ all existing pharmacy screens render readable task surfaces without a second rail or technical heading (37.7014ms)
+✔ connected workflow destinations are exactly existing canonical pharmacy screens (3.0794ms)
+✔ dispensing reference handoffs validate, expire and are consumed once without browser storage (0.9239ms)
+✔ record reads and refusal rendering have explicit scope and pending protections (0.419ms)
+✔ release uncertainty and backend authorisation remain the action authority (0.5467ms)
+✔ pharmacy typography and responsive controls use flat20px styling (0.4671ms)
+✔ task workspace replaces the module directory (28.5859ms)
+✔ only server-visible module task starts appear (3.8483ms)
+✔ check status stays honest and uses the existing canonical destination (5.1362ms)
+✔ identity setup and signed-out refusals hide task links (2.7641ms)
+✔ missing access and outages have an honest empty state (8.8664ms)
+✔ platform and workforce starts remain scoped (8.8525ms)
+✔ no invented workload or identity-metadata clinical API (3.2862ms)
+✔ flat responsive20px reading surfaces retain outline icons (0.38ms)
+✔ overview validates actual DTOs and rejects malformed success data (1.5265ms)
+✔ overview renders real page scope and preserves suppression/no-data/stale in both languages (103.866ms)
+✔ overview denied/unavailable/loading states never render default zero or stale values (1.215ms)
+✔ existing API reads use authorised cookies and redact denied or suppressed results (34.2009ms)
+✔ a new server context hides previous figures even when module flags and labels are unchanged (1.1618ms)
+✔ an allowed uncurated role receives navigation guidance without a false no-access claim (2.0508ms)
+✔ cashier start opens the canonical cashier screen rather than invoice review (1.5302ms)
+✔ an authorised medication administration nurse has a canonical starting task (1.7612ms)
+✔ the sidebar contains primary work areas while existing module choices remain in the right workspace (2148.9149ms)
+✔ denied, missing, disabled and unavailable statuses never create module links (472.4792ms)
+✔ only the current permitted module exposes all existing contextual task routes (85.3021ms)
+✔ French labels, platform scoping, route intent and security controls survive the presentation change (70.4505ms)
+✔ all forty module icons match the authoritative UIUX register and exist in the pinned Lucide package (4.9581ms)
+✔ related workspaces are on the right and preserve every allowed module destination (43.8495ms)
+✔ an existing uniquely registered module hub retains its current work area without inventing a screen for ambiguous hubs (117.5311ms)
+✔ large task sets remain complete in a labelled right-side selector (44.3568ms)
+✔ the former clinical directory opens the working app without removing registered screen routes (2.3821ms)
+✔ main workarea and contextual navigation remain readable and responsive without decorative fills (1.061ms)
+✔ modified or already prevented link clicks never mutate the current workspace or emit task intent (56.4094ms)
+✔ existing HR, analytics and billing task navigation is not duplicated by the generic shell (111.5017ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 3868.6265
+
+> @synqoria/ux-core@0.63.0 build
+> tsc -p tsconfig.json
+
+
+> @synqoria/web@0.63.0 build
+> next build --webpack
+
+▲ Next.js 16.4.5 (webpack)
+✓ Running next.config.ts took 243ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 31.0s
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- include was updated to add '.next/dev/types/**/*.ts'
+  	- plugins was updated to add { name: 'next' }
+
+  The following mandatory changes were made to your tsconfig.json:
+
+  	- jsx was set to react-jsx (next.js uses the React automatic runtime)
+
+  Finished TypeScript in 9.9s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/1324) ...
+  Generating static pages using 7 workers (331/1324) 
+  Generating static pages using 7 workers (662/1324) 
+  Generating static pages using 7 workers (993/1324) 
+✓ Generating static pages using 7 workers (1324/1324) in 26.7s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/allergies/config/[...segments]
+├ ƒ /api/allergies/proxy/[...segments]
+├ ƒ /api/analytics/proxy/[...segments]
+├ ƒ /api/audit/proxy/[...segments]
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/oidc/callback
+├ ƒ /api/auth/oidc/start
+├ ƒ /api/auth/status
+├ ƒ /api/beds/proxy/[...segments]
+├ ƒ /api/clinical/adt/wards/[wardId]/staff-grants
+├ ƒ /api/clinical/facility
+├ ƒ /api/clinical/health
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/[...resource]
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/adt-commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/encounter-commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/observation-commands
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/observation-lifecycle
+├ ƒ /api/clinical/longitudinal/[patientId]/[encounterId]/provision
+├ ƒ /api/clinical/observation-governance/policies
+├ ƒ /api/clinical/observation-governance/policies/[policyId]/[action]
+├ ƒ /api/clinical/observation-governance/quarantine
+├ ƒ /api/clinical/observation-governance/quarantine/[quarantineId]/reenter
+├ ƒ /api/clinical/observation-governance/quarantine/[quarantineId]/resolve
+├ ƒ /api/clinical/patient-lookup
+├ ƒ /api/clinical/patients/[patientId]
+├ ƒ /api/clinical/triage/[patientId]/[caseId]
+├ ƒ /api/clinical/triage/[patientId]/[caseId]/history
+├ ƒ /api/clinical/triage/acuity-labels
+├ ƒ /api/clinical/triage/annotations/[patientId]
+├ ƒ /api/clinical/triage/commands/[patientId]/[caseId]
+├ ƒ /api/clinical/triage/emergency-intake
+├ ƒ /api/clinical/triage/facility-queue
+├ ƒ /api/clinical/triage/views/[patientId]
+├ ƒ /api/content/proxy/[...segments]
+├ ƒ /api/diagnoses/proxy/[...segments]
+├ ƒ /api/dose-administration/config/[...segments]
+├ ƒ /api/dose-administration/proxy/[...segments]
+├ ƒ /api/fleet/proxy/[...segments]
+├ ƒ /api/hr/proxy/[...segments]
+├ ƒ /api/imaging/proxy/[...segments]
+├ ƒ /api/insurance/proxy/[...segments]
+├ ƒ /api/integrations/proxy/[...segments]
+├ ƒ /api/lab/proxy/[...segments]
+├ ƒ /api/m15/proxy/[...segments]
+├ ƒ /api/m18/patient/[...segments]
+├ ƒ /api/m18/proxy/[...segments]
+├ ƒ /api/m19/proxy/[...segments]
+├ ƒ /api/m33/grant-admin/[...segments]
+├ ƒ /api/m33/screens/[...segments]
+├ ƒ /api/m36/proxy/[...segments]
+├ ƒ /api/medication/proxy/[...segments]
+├ ƒ /api/nursing/proxy/[...segments]
+├ ƒ /api/nutrition/proxy/[...segments]
+├ ƒ /api/offline/proxy/[...segments]
+├ ƒ /api/operations/auth/callback
+├ ƒ /api/operations/auth/demo-start
+├ ƒ /api/operations/auth/logout
+├ ƒ /api/operations/auth/start
+├ ƒ /api/operations/auth/verified-session
+├ ƒ /api/operations/proxy/[...segments]
+├ ƒ /api/ops001/facility
+├ ƒ /api/pharmacy/proxy/[...segments]
+├ ƒ /api/privacy/proxy/[...segments]
+├ ƒ /api/referrals/proxy/[...segments]
+├ ƒ /api/registry/proxy/[...segments]
+├ ƒ /api/reliability/proxy/[...segments]
+├ ƒ /api/scheduling/proxy/[...segments]
+├ ƒ /api/specialty/proxy/[...segments]
+├ ○ /documents
+├   /documents/[templateId]
+│ ├ ● /documents/P01
+│ ├ ● /documents/DOC-M01-02
+│ ├ ● /documents/DOC-M01-03
+│ └ ● [+301 more paths]
+├ ○ /hospital-documents
+├ ƒ /login
+├ ○ /patient
+├ ƒ /platform
+├ ○ /portal
+├ ƒ /portal/documents
+├ ƒ /portal/documents/[docId]
+├ ƒ /portal/patient
+├ ○ /ui/catalog
+├   /ui/catalog/[screenId]
+│ ├ ● /ui/catalog/G-S01
+│ ├ ● /ui/catalog/G-S02
+│ ├ ● /ui/catalog/G-S03
+│ └ ● [+258 more paths]
+├ ○ /ui/catalog/components
+├ ○ /ui/catalog/workflows
+├ ○ /ui/printables
+├   /ui/printables/[templateId]
+│ ├ ● /ui/printables/P01
+│ ├ ● /ui/printables/P02
+│ ├ ● /ui/printables/P08
+│ └ ● [+373 more paths]
+├ ƒ /workforce
+├ ƒ /workforce/access-admin
+├ ƒ /workforce/access-admin/[screen]
+├ ƒ /workforce/analytics
+├ ƒ /workforce/analytics/clinical
+├ ƒ /workforce/analytics/dashboard
+├ ƒ /workforce/analytics/exports
+├ ƒ /workforce/analytics/financial
+├ ƒ /workforce/analytics/reports
+├ ƒ /workforce/audit
+├ ƒ /workforce/audit/[screen]
+├ ƒ /workforce/blood-bank
+├ ƒ /workforce/blood-bank/[screen]
+├ ƒ /workforce/clinical
+├ ƒ /workforce/clinical/[screenId]
+├ ƒ /workforce/content
+├ ƒ /workforce/content/activation
+├ ƒ /workforce/content/approvals
+├ ƒ /workforce/content/formulary
+├ ƒ /workforce/content/packages
+├ ƒ /workforce/content/terminology
+├ ƒ /workforce/devices/[screen]
+├ ƒ /workforce/fleet
+├ ƒ /workforce/fleet/configuration
+├ ƒ /workforce/fleet/fleet
+├ ƒ /workforce/fleet/migration
+├ ƒ /workforce/fleet/provisioning
+├ ƒ /workforce/fleet/qualification
+├ ƒ /workforce/fleet/releases
+├ ƒ /workforce/hr
+├ ƒ /workforce/hr/approval
+├ ƒ /workforce/hr/attendance
+├ ƒ /workforce/hr/directory
+├ ƒ /workforce/hr/employment
+├ ƒ /workforce/hr/preparation
+├ ƒ /workforce/hr/roster
+├ ƒ /workforce/insurance
+├ ƒ /workforce/insurance/[screen]
+├ ƒ /workforce/integrations
+├ ƒ /workforce/integrations/[screen]
+├ ƒ /workforce/mortuary
+├ ƒ /workforce/nutrition
+├ ƒ /workforce/nutrition/delivery
+├ ƒ /workforce/nutrition/orders
+├ ƒ /workforce/nutrition/production
+├ ƒ /workforce/nutrition/worklist
+├ ƒ /workforce/offline
+├ ƒ /workforce/offline/conflicts
+├ ƒ /workforce/offline/history
+├ ƒ /workforce/offline/queue
+├ ƒ /workforce/offline/status
+├ ƒ /workforce/offline/transfers
+├ ƒ /workforce/operations
+├ ƒ /workforce/operations/[module]
+├ ƒ /workforce/operations/[module]/[screen]
+├ ƒ /workforce/patients
+├ ƒ /workforce/patients/new
+├ ƒ /workforce/printables/[code]
+├ ƒ /workforce/privacy
+├ ƒ /workforce/privacy/[screen]
+├ ƒ /workforce/referrals
+├ ƒ /workforce/referrals/[screen]
+├ ƒ /workforce/reliability
+├ ƒ /workforce/reliability/backups
+├ ƒ /workforce/reliability/health
+├ ƒ /workforce/reliability/incidents
+├ ƒ /workforce/reliability/posture
+├ ƒ /workforce/reliability/recovery
+├ ƒ /workforce/reliability/telemetry
+├ ƒ /workforce/reliability/validation
+├ ƒ /workforce/revenue
+├ ƒ /workforce/revenue/billing
+├ ƒ /workforce/scheduling
+├ ƒ /workforce/scheduling/[screen]
+├ ƒ /workforce/specialties
+└ ƒ /workforce/specialties/[screen]
+
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+
+ Container synqoria-local-web-1 Recreate 
+ Container synqoria-local-web-1 Recreated 
+ Container synqoria-local-web-1 Starting 
+ Container synqoria-local-web-1 Started 
+Verified local web preview publication. No other service was initialized or restarted.

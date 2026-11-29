@@ -2,7 +2,7 @@
 export type Lang = "en" | "fr";
 
 const en = {
- "app.title": "Tenant and hospital cell lifecycle", "app.subtitle": "M39 · Fleet",
+ "app.title": "Tenant and hospital cell lifecycle", "app.subtitle": "Fleet",
  "nav.label": "Fleet management workstations", "nav.fleet": "Tenant and cell fleet", "nav.provisioning": "Tenant provisioning", "nav.qualification": "Cell qualification",
  "nav.releases": "Fleet release rollout", "nav.migration": "Cell migration and routing", "lang.label": "Language", "skip": "Skip to content",
  "hub.title": "Tenant and hospital cell lifecycle", "hub.intro": "The management plane for hospital tenants and cells. It never holds clinical data; production changes are made by approved executors, and this console records and governs them.", "hub.open": "Open",
@@ -85,7 +85,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
- "app.title": "Cycle de vie des tenants et des cellules hospitalières", "app.subtitle": "M39 · Flotte",
+ "app.title": "Cycle de vie des tenants et des cellules hospitalières", "app.subtitle": "Flotte",
  "nav.label": "Postes de gestion de la flotte", "nav.fleet": "Flotte de tenants et de cellules", "nav.provisioning": "Provisionnement de tenant", "nav.qualification": "Qualification de cellule",
  "nav.releases": "Déploiement de versions", "nav.migration": "Migration et routage de cellule", "lang.label": "Langue", "skip": "Passer au contenu",
  "hub.title": "Cycle de vie des tenants et des cellules hospitalières", "hub.intro": "Le plan de gestion des tenants et cellules hospitalières. Il ne contient aucune donnée clinique ; les changements en production sont faits par des exécuteurs approuvés, et cette console les enregistre et les encadre.", "hub.open": "Ouvrir",

@@ -1,12 +1,18 @@
 "use client";
 import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
-import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
+import {ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
+import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import VitalsTrendChart from "../../../components/observations/VitalsTrendChart";
 import {filterByTimeRange} from "../../../lib/observations/vitals-trend";
 import "./longitudinal-read.css";
+import {useM05NavigationHandoff} from "../../../components/notes/M05TaskLinks";
+import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,clearClinicalWorkspaceEntry,handoffClinicalWorkspace,takeClinicalWorkspaceEntry} from "../../../lib/m05/clinical-workspace-entry";
+import {dropContext as dropClinicalTaskContext} from "../../../lib/m05/task-context";
+import {isEncounterNavigation} from "../../../components/encounters/encounter-context";
+import {takeContext as takeClinicalTaskContext,type M05Context} from "../../../lib/m05/task-context";
 
 export type LongitudinalScreenId="M04-S02"|"M05-S01"|"M05-S04"|"M05-S05"|"M06-S02"|"M06-S03"|"M06-S04"|"M06-S05";
 type Resource="summary"|"audit"|"note-index"|"observations"|"note"|"lineage";
@@ -21,33 +27,55 @@ type ResponseData={resource:Resource;patientId:string;encounterId:string;facilit
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
 const code=/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const config:Record<LongitudinalScreenId,{en:string;fr:string;resource:Resource;explainEn:string;explainFr:string}>={
- "M04-S02":{en:"Encounter overview",fr:"Vue générale de la consultation",resource:"summary",explainEn:"Authoritative summary for one patient and encounter. A facility-wide encounter search, admission or bed assignment is not connected.",explainFr:"Résumé d'une consultation vérifiée. La recherche globale, l’admission et l’attribution des lits ne sont pas connectées."},
- "M05-S01":{en:"Clinical workspace — encounter summary",fr:"Espace clinique — résumé de consultation",resource:"summary",explainEn:"Read authorized encounter stage, note count and observation count, then start a clinical note. Diagnoses, allergies and orders are not shown here.",explainFr:"Consultez l'état de la consultation et les nombres de notes/observations, puis commencez une note clinique. Diagnostics, allergies et prescriptions ne sont pas affichés ici."},
- "M05-S04":{en:"Note review — signing locked",fr:"Révision d’une note — signature verrouillée",resource:"note",explainEn:"Read a verified clinical note by exact ID. No signature, approval or note changes are permitted.",explainFr:"Consultez une note par identifiant exact. Aucune signature, approbation ou modification autorisée."},
- "M05-S05":{en:"Signed note and amendment inspection",fr:"Note signée et amendements — consultation",resource:"note",explainEn:"Inspect the source note status and content. A returned draft must not be represented as signed, and amendments are not created here.",explainFr:"Consultez le statut réel et le contenu d’une note. Une ébauche n'est jamais considérée comme signée."},
- "M06-S02":{en:"Observation review — code-scoped only",fr:"Observations — filtrage par code",resource:"observations",explainEn:"Read measurements by known code for one encounter. This is not a hospital-wide verification queue.",explainFr:"Consultez les mesures d’une consultation par code. Ce n'est pas une file de vérification hospitalière."},
- "M06-S03":{en:"Observation verification review",fr:"Vérification d’observation — revue",resource:"lineage",explainEn:"Read authoritative correction lineage for one known observation. Verification and rejection are in the panel below and need a second person.",explainFr:"Consultez les corrections d'une observation. La vérification et le rejet sont dans le panneau ci-dessous et exigent une seconde personne."},
+ "M04-S02":{en:"Encounter overview",fr:"Vue générale de la consultation",resource:"summary",explainEn:"Review the selected encounter and continue with the available care actions.",explainFr:"Consultez la consultation sélectionnée et poursuivez avec les actions de soins disponibles."},
+ "M05-S01":{en:"Clinical workspace",fr:"Espace clinique",resource:"summary",explainEn:"Read authorized encounter stage, note count and observation count, then start a clinical note. Diagnoses, allergies and orders are not shown here.",explainFr:"Consultez l'état de la consultation et les nombres de notes/observations, puis commencez une note clinique. Diagnostics, allergies et prescriptions ne sont pas affichés ici."},
+ "M05-S04":{en:"Clinical note review",fr:"Révision de note clinique",resource:"note",explainEn:"Read a verified clinical note by exact ID. No signature, approval or note changes are permitted.",explainFr:"Consultez une note par identifiant exact. Aucune signature, approbation ou modification autorisée."},
+ "M05-S05":{en:"Clinical note and amendments",fr:"Note clinique et amendements",resource:"note",explainEn:"Inspect the source note status and content. A returned draft must not be represented as signed, and amendments are not created here.",explainFr:"Consultez le statut réel et le contenu d’une note. Une ébauche n'est jamais considérée comme signée."},
+ "M06-S02":{en:"Observation review",fr:"Revue des observations",resource:"observations",explainEn:"Read measurements by known code for one encounter. This is not a hospital-wide verification queue.",explainFr:"Consultez les mesures d’une consultation par code. Ce n'est pas une file de vérification hospitalière."},
+ "M06-S03":{en:"Observation verification",fr:"Vérification des observations",resource:"lineage",explainEn:"Read authoritative correction lineage for one known observation. Verification and rejection are in the panel below and need a second person.",explainFr:"Consultez les corrections d'une observation. La vérification et le rejet sont dans le panneau ci-dessous et exigent une seconde personne."},
  "M06-S04":{en:"Longitudinal measurements",fr:"Mesures longitudinales",resource:"observations",explainEn:"Read a bounded, code-filtered observation timeline from one encounter. No fabricated chart values or reference ranges.",explainFr:"Consultez les mesures réelles d’une consultation par code. Aucune valeur ou référence inventée."},
  "M06-S05":{en:"Observation correction lineage",fr:"Historique des corrections",resource:"lineage",explainEn:"Read complete available lineage for a known observation. Corrections and invalidations are submitted in the panel below and need independent verification.",explainFr:"Consultez la lignée d'une observation. Les corrections et invalidations se soumettent dans le panneau ci-dessous et exigent une vérification indépendante."}
 };
 const copy={
- en:{back:"All clinical screens",origin:"Verified clinical source",protected:"Source-backed read-only subset",patient:"Patient UUID",encounter:"Encounter UUID",member:"Clinical note / observation UUID",code:"Measurement code",load:"Load authorized record",clear:"Clear patient context",filter:"Local filter",status:"Status",facility:"Facility UUID",revision:"Revision",stage:"Encounter stage",leave:"On leave",countNotes:"Notes",countObservations:"Observations",auditHead:"Audit head digest",title:"Title",author:"Author",body:"Clinical note text",confidential:"Confidential",yes:"Yes",no:"No",event:"Operation",at:"UTC time",digest:"Audit digest",observations:"Source measurements",unit:"Unit",value:"Value",measured:"Measured UTC",replaces:"Replaces observation",sourceType:"Source type",verifier:"Verified or rejected by",device:"Device reference (staff-attested, not registry-verified)",rangeFrom:"From (UTC)",rangeTo:"To (UTC)",rangeInvalid:"Time range is not valid: nothing is shown until it is fixed.",rangeScope:"The time range applies only to measurements already loaded.",corrections:"Correction rows loaded",sources:{DEVICE_VERIFIED:"Device (staff-attested)",MANUAL_ENTRY:"Manual entry",PATIENT_REPORTED:"Patient reported",UNTYPED:"Not recorded"},idle:"No server record loaded",invalid:"Enter valid patient, encounter and resource identifiers",loading:"Fetching authorized record from hospital server",ready:"Verified backend response available",login:"Verified staff authentication required",denied:"Record not found or disclosure denied",unavailable:"Clinical source unavailable or returned an invalid record",noData:"No authorized source records matched",loadMore:"Load more measurements",moreAvailable:"More measurements are available.",notApproved:"Clinical writes disabled",notice:"The production identity issuer and hospital-cell integration are not qualified. No save, correction, signature, discharge, prescribing or result verification occurs from this screen.",sensitive:"Sensitive clinical data. Do not share screenshots or identifiers through unverified channels.",summary:"Current encounter",codeHint:"e.g. 8310-5",noteStatus:"Note status",empty:"No values in this source response",caution:"Source metadata does not prove clinical certification"},
- fr:{back:"Écrans cliniques",origin:"Source clinique vérifiée",protected:"Lecture vérifiée uniquement",patient:"UUID du patient",encounter:"UUID de la consultation",member:"UUID de la note ou observation",code:"Code de mesure",load:"Charger le dossier autorisé",clear:"Effacer le contexte patient",filter:"Filtre local",status:"Statut",facility:"UUID de l’établissement",revision:"Révision",stage:"Étape de consultation",leave:"En congé",countNotes:"Notes",countObservations:"Observations",auditHead:"Empreinte d’audit",title:"Titre",author:"Auteur",body:"Contenu de la note",confidential:"Confidentiel",yes:"Oui",no:"Non",event:"Opération",at:"Heure UTC",digest:"Empreinte d’audit",observations:"Mesures sources",unit:"Unité",value:"Valeur",measured:"Mesuré UTC",replaces:"Remplace l’observation",sourceType:"Type de source",verifier:"Vérifié ou rejeté par",device:"Référence d’appareil (déclarée par le personnel, non vérifiée au registre)",rangeFrom:"Du (UTC)",rangeTo:"Au (UTC)",rangeInvalid:"Plage horaire non valide : rien n’est affiché tant qu’elle n’est pas corrigée.",rangeScope:"La plage horaire s’applique uniquement aux mesures déjà chargées.",corrections:"Lignes de correction chargées",sources:{DEVICE_VERIFIED:"Appareil (déclaré par le personnel)",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclaré par le patient",UNTYPED:"Non renseigné"},idle:"Aucun dossier chargé",invalid:"Saisir des identifiants patient, consultation et ressource valides",loading:"Chargement du dossier autorisé",ready:"Réponse vérifiée du serveur",login:"Authentification du personnel nécessaire",denied:"Dossier absent ou accès refusé",unavailable:"Source clinique indisponible ou dossier non valide",noData:"Aucun dossier source autorisé",loadMore:"Charger plus de mesures",moreAvailable:"D’autres mesures sont disponibles.",notApproved:"Écriture clinique désactivée",notice:"L'identité et la cellule hospitalière ne sont pas qualifiées. Aucun enregistrement, correction, signature, sortie, prescription ou validation de résultat ici.",sensitive:"Données cliniques sensibles. Ne partagez pas les captures d'écran sans autorisation.",summary:"Consultation actuelle",codeHint:"p. ex. 8310-5",noteStatus:"Statut de la note",empty:"Aucune valeur retournée",caution:"Le contenu source ne vaut pas certification clinique"}
+ en:{back:"Workspace home",origin:"Verified clinical source",protected:"Clinical record",patient:"Patient",encounter:"Encounter",member:"Clinical note or observation",code:"Measurement code",load:"Load authorized record",clear:"Clear patient context",filter:"Local filter",status:"Status",facility:"Facility UUID",revision:"Revision",stage:"Encounter stage",leave:"On leave",countNotes:"Notes",countObservations:"Observations",auditHead:"Audit head digest",title:"Title",author:"Author",body:"Clinical note text",confidential:"Confidential",yes:"Yes",no:"No",event:"Operation",at:"UTC time",digest:"Audit digest",observations:"Source measurements",unit:"Unit",value:"Value",measured:"Measured UTC",replaces:"Replaces observation",sourceType:"Source type",verifier:"Verified or rejected by",device:"Device reference (staff-attested, not registry-verified)",rangeFrom:"From (UTC)",rangeTo:"To (UTC)",rangeInvalid:"Time range is not valid: nothing is shown until it is fixed.",rangeScope:"The time range applies only to measurements already loaded.",corrections:"Correction rows loaded",sources:{DEVICE_VERIFIED:"Device (staff-attested)",MANUAL_ENTRY:"Manual entry",PATIENT_REPORTED:"Patient reported",UNTYPED:"Not recorded"},idle:"No server record loaded",invalid:"Enter valid patient, encounter and resource identifiers",loading:"Fetching authorized record from hospital server",ready:"Verified backend response available",login:"Verified staff authentication required",denied:"Record not found or disclosure denied",unavailable:"Clinical source unavailable or returned an invalid record",noData:"No authorized source records matched",loadMore:"Load more measurements",moreAvailable:"More measurements are available.",notApproved:"Read-only record panel",notice:"This panel displays records only. Use the authorized task workspace to enter, correct, sign or approve a record; access and hospital policies are checked there.",sensitive:"Sensitive clinical data. Do not share screenshots or identifiers through unverified channels.",summary:"Current encounter",codeHint:"e.g. 8310-5",noteStatus:"Note status",empty:"No values in this source response",caution:"Source metadata does not prove clinical certification"},
+ fr:{back:"Écrans cliniques",origin:"Source clinique vérifiée",protected:"Dossier clinique",patient:"Patient",encounter:"Consultation",member:"Note clinique ou observation",code:"Code de mesure",load:"Charger le dossier autorisé",clear:"Effacer le contexte patient",filter:"Filtre local",status:"Statut",facility:"UUID de l’établissement",revision:"Révision",stage:"Étape de consultation",leave:"En congé",countNotes:"Notes",countObservations:"Observations",auditHead:"Empreinte d’audit",title:"Titre",author:"Auteur",body:"Contenu de la note",confidential:"Confidentiel",yes:"Oui",no:"Non",event:"Opération",at:"Heure UTC",digest:"Empreinte d’audit",observations:"Mesures sources",unit:"Unité",value:"Valeur",measured:"Mesuré UTC",replaces:"Remplace l’observation",sourceType:"Type de source",verifier:"Vérifié ou rejeté par",device:"Référence d’appareil (déclarée par le personnel, non vérifiée au registre)",rangeFrom:"Du (UTC)",rangeTo:"Au (UTC)",rangeInvalid:"Plage horaire non valide : rien n’est affiché tant qu’elle n’est pas corrigée.",rangeScope:"La plage horaire s’applique uniquement aux mesures déjà chargées.",corrections:"Lignes de correction chargées",sources:{DEVICE_VERIFIED:"Appareil (déclaré par le personnel)",MANUAL_ENTRY:"Saisie manuelle",PATIENT_REPORTED:"Déclaré par le patient",UNTYPED:"Non renseigné"},idle:"Aucun dossier chargé",invalid:"Saisir des identifiants patient, consultation et ressource valides",loading:"Chargement du dossier autorisé",ready:"Réponse vérifiée du serveur",login:"Authentification du personnel nécessaire",denied:"Dossier absent ou accès refusé",unavailable:"Source clinique indisponible ou dossier non valide",noData:"Aucun dossier source autorisé",loadMore:"Charger plus de mesures",moreAvailable:"D’autres mesures sont disponibles.",notApproved:"Panneau de consultation",notice:"Ce panneau affiche les dossiers uniquement. Utilisez l’espace de tâche autorisé pour saisir, corriger, signer ou approuver un dossier ; les accès et les règles de l’établissement y sont vérifiés.",sensitive:"Données cliniques sensibles. Ne partagez pas les captures d'écran sans autorisation.",summary:"Consultation actuelle",codeHint:"p. ex. 8310-5",noteStatus:"Statut de la note",empty:"Aucune valeur retournée",caution:"Le contenu source ne vaut pas certification clinique"}
 };
 function Field({name,value}:{name:string;value:string|number|boolean}){
  return <div className="syn-long-field"><dt>{name}</dt><dd>{typeof value==="boolean"?(value?"Yes":"No"):String(value)}</dd></div>;
 }
-export default function LongitudinalReadWorkspace({screenId}:{screenId:LongitudinalScreenId}){
+type EncounterSelection={patient:string;encounter:string};
+type ContextProps={initialContext?:EncounterSelection|null;contextLocked?:boolean;refreshContext?:number;onContextCleared?:()=>void;onAuthorizedContext?:(context:EncounterSelection)=>void;onReadBusy?:(busy:boolean)=>void;onSelectedContextChange?:(context:EncounterSelection|null)=>void;beforeContextChange?:()=>boolean;onAccessDenied?:()=>void};
+export default function LongitudinalReadWorkspace({screenId,initialContext,contextLocked=false,refreshContext=0,onContextCleared,onAuthorizedContext,onReadBusy,onSelectedContextChange,beforeContextChange,onAccessDenied}:{screenId:LongitudinalScreenId}&ContextProps){
  const setting=config[screenId];
- const [locale,setLocale]=useState<"en"|"fr">("en"),t=copy[locale];useShellLangSync(setLocale);
+ const [locale,setLocale]=useShellLanguage(),t=copy[locale];
  const [patientId,setPatientId]=useState(""),[encounterId,setEncounterId]=useState(""),[memberId,setMemberId]=useState(""),[codeValue,setCodeValue]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[result,setResult]=useState<ResponseData|null>(null);
  const [search,setSearch]=useState(""),[rangeFrom,setRangeFrom]=useState(""),[rangeTo,setRangeTo]=useState("");
  const controller=useRef<AbortController|null>(null);
- const clear=useCallback(()=>{controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);},[]);
+ const [seedLoad,setSeedLoad]=useState(false);
+ const clinicalHandoff=useRef<M05Context|null>(null);
+ const entryBoundary=useRef<string|null>(null);
+ useEffect(()=>{
+  if(screenId!=="M05-S01"||initialContext!==undefined)return;
+  if(!clinicalHandoff.current){
+   const entry=takeClinicalWorkspaceEntry();
+   if(entry){clinicalHandoff.current=entry;entryBoundary.current=clinicalWorkspaceSessionBoundary();dropClinicalTaskContext();}
+   else clinicalHandoff.current=takeClinicalTaskContext();
+  }
+  const value=clinicalHandoff.current;
+  if(value){setPatientId(value.patient);setEncounterId(value.encounter);setSeedLoad(true);}
+ },[screenId,initialContext]);
+ useEffect(()=>{if(initialContext){setPatientId(initialContext.patient);setEncounterId(initialContext.encounter);setSeedLoad(true);}},[initialContext]);
+ useLayoutEffect(()=>{
+  onReadBusy?.(phase==="loading");
+  return ()=>onReadBusy?.(false);
+ },[phase,onReadBusy]);
+ useEffect(()=>{onSelectedContextChange?.(uuid.test(patientId)&&uuid.test(encounterId)?{patient:patientId,encounter:encounterId}:null);},[patientId,encounterId,onSelectedContextChange]);
+ const clear=useCallback(()=>{clinicalHandoff.current=null;entryBoundary.current=null;clearClinicalWorkspaceEntry();controller.current?.abort();controller.current=null;setPatientId("");setEncounterId("");setMemberId("");setCodeValue("");setSearch("");setRangeFrom("");setRangeTo("");setPhase("idle");setResult(null);onContextCleared?.();},[onContextCleared]);
  useEffect(()=>{const onHide=()=>{if(document.visibilityState==="hidden")clear();};document.addEventListener("visibilitychange",onHide);return()=>{controller.current?.abort();document.removeEventListener("visibilitychange",onHide);};},[clear]);
  const requireMember=["note","lineage"].includes(setting.resource),requireCode=setting.resource==="observations";
  const load=useCallback(async(after?:string)=>{
+  if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
   controller.current?.abort();const abort=new AbortController();controller.current=abort;if(!after)setResult(null);
   if(!uuid.test(patientId)||!uuid.test(encounterId)||requireMember&&!uuid.test(memberId)||requireCode&&!code.test(codeValue)){setPhase("invalid");return;}
   setPhase("loading");
@@ -56,15 +84,21 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
   try{
    const response=await fetch(endpoint,{method:"GET",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:abort.signal});
    if(abort.signal.aborted)return;
-   if(response.status===401){setPhase("login");return;}
-   if(response.status===403||response.status===404){setPhase("denied");return;}
-   if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){setPhase("unavailable");return;}
+   if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
+   if(response.status===401){if(entryBoundary.current)clear();onAccessDenied?.();onContextCleared?.();setPhase("login");return;}
+   if(response.status===403||response.status===404){if(entryBoundary.current)clear();onAccessDenied?.();onContextCleared?.();setPhase("denied");return;}
+   if(response.status!==200||!response.headers.get("content-type")?.toLowerCase().includes("application/json")){onContextCleared?.();setPhase("unavailable");return;}
    const value:unknown=await response.json();
    if(abort.signal.aborted)return;
-   if(!value||typeof value!=="object"||Array.isArray(value)){setPhase("unavailable");return;}
+   if(entryBoundary.current&&entryBoundary.current!==clinicalWorkspaceSessionBoundary()){clear();return;}
+   if(!value||typeof value!=="object"||Array.isArray(value)){onContextCleared?.();setPhase("unavailable");return;}
    const obj=value as Record<string,unknown>;
    if(obj.patientId!==patientId||obj.encounterId!==encounterId||obj.resource!==setting.resource||
-    typeof obj.facilityId!=="string"||!uuid.test(obj.facilityId)||!obj.data||typeof obj.data!=="object"){setPhase("unavailable");return;}
+    typeof obj.facilityId!=="string"||!uuid.test(obj.facilityId)||!obj.data||typeof obj.data!=="object"){onContextCleared?.();setPhase("unavailable");return;}
+   if(entryBoundary.current&&setting.resource==="summary"){
+    const summary=obj.data as Partial<Summary>;
+    if(summary.encounterId!==encounterId||!Number.isSafeInteger(summary.revision)||Number(summary.revision)<0||typeof summary.stage!=="string"){clear();setPhase("unavailable");return;}
+   }
    if(after&&setting.resource==="observations"){
     // append the next cursor page; the first page stays visible if this page fails validation
     setResult(prev=>{
@@ -75,15 +109,52 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
      return {...next,data:{observations:[...a,...b.filter(x=>!known.has(x.id))],nextCursor:(next.data as {nextCursor?:string|null}).nextCursor??null}};
     });
    }else setResult(value as ResponseData);
+   if(setting.resource==="summary"&&onAuthorizedContext){const summary=obj.data as Partial<Summary>;if(summary.encounterId!==encounterId||!Number.isSafeInteger(summary.revision)||typeof summary.stage!=="string"){onContextCleared?.();setResult(null);setPhase("unavailable");return;}onAuthorizedContext({patient:patientId,encounter:encounterId});}
+   onSelectedContextChange?.({patient:patientId,encounter:encounterId});
+   if(screenId==="M05-S01")clinicalHandoff.current=null;
    setPhase("ready");
-  }catch{if(!abort.signal.aborted)setPhase("unavailable");}
- },[patientId,encounterId,memberId,codeValue,requireMember,requireCode,setting.resource]);
+  }catch{if(!abort.signal.aborted){onContextCleared?.();setPhase("unavailable");}}
+ },[patientId,encounterId,memberId,codeValue,requireMember,requireCode,setting.resource,onContextCleared,onAuthorizedContext,onSelectedContextChange,onAccessDenied,screenId,clear]);
  function visibleRows(rows:Observation[]):Observation[]{
   const term=search.trim().toLowerCase();
   return rows.filter(x=>!term||[x.code,x.status,x.value,x.unit,x.measuredAt,x.sourceType??"",x.device??""].join(" ").toLowerCase().includes(term));
  }
+ useEffect(()=>{if(seedLoad&&uuid.test(patientId)&&uuid.test(encounterId)){setSeedLoad(false);void load();}},[seedLoad,patientId,encounterId,load]);
+ const lastRefresh=useRef(refreshContext);
+ useEffect(()=>{if(lastRefresh.current!==refreshContext){lastRefresh.current=refreshContext;if(uuid.test(patientId)&&uuid.test(encounterId))void load();}},[refreshContext,patientId,encounterId,load]);
+ const changeSelection=(update:()=>void)=>{if(contextLocked||beforeContextChange&&!beforeContextChange())return;controller.current?.abort();controller.current=null;setResult(null);setPhase("idle");onContextCleared?.();update();};
  const data=result?.data;
  const summary=setting.resource==="summary"&&phase==="ready"?data as Summary:null;
+ useM05NavigationHandoff(screenId==="M05-S01"&&summary&&result?.patientId===patientId&&result.encounterId===encounterId?{patient:patientId,encounter:encounterId}:null);
+ // Only a matched, loaded M04 summary can supply this existing cross-module action.
+ const verifiedEntry=screenId==="M04-S02"&&summary&&summary.encounterId===encounterId&&Number.isSafeInteger(summary.revision)&&summary.revision>=0&&typeof summary.stage==="string"&&result?.patientId===patientId&&result.encounterId===encounterId?{patient:patientId,encounter:encounterId}:null;
+ const entrySource=useRef<{scope:string;boundary:string|null}|null>(null);
+ const entryCurrent=useRef<EncounterSelection|null>(null);
+ entryCurrent.current=contextLocked?null:verifiedEntry;
+ const entryScope=verifiedEntry?verifiedEntry.patient+"/"+verifiedEntry.encounter:null;
+ if(!entryScope)entrySource.current=null;
+ else if(entrySource.current?.scope!==entryScope)entrySource.current={scope:entryScope,boundary:clinicalWorkspaceSessionBoundary()};
+ const sendClinicalEntry=useCallback(()=>{
+  const current=entryCurrent.current,boundary=entrySource.current?.boundary??null;
+  // An explicit M04 entry must never fall back to an older task's patient hint.
+  dropClinicalTaskContext();
+  if(!current||!handoffClinicalWorkspace(current,boundary)){clearClinicalWorkspaceEntry();return;}
+ },[]);
+ useEffect(()=>{
+  if(screenId!=="M04-S02")return;
+  if(!entryScope)clearClinicalWorkspaceEntry();
+ },[screenId,entryScope]);
+ useEffect(()=>{
+  if(screenId!=="M04-S02")return;
+  const intent=(event:Event)=>{
+   const href=(event as CustomEvent<unknown>).detail;
+   let target:URL;try{if(typeof href!=="string")throw Error();target=new URL(href,location.origin);}catch{clearClinicalWorkspaceEntry();return;}
+   if(target.origin===location.origin&&!target.username&&!target.password&&!target.search&&!target.hash&&target.pathname===CLINICAL_WORKSPACE_ROUTE)sendClinicalEntry();
+   else clearClinicalWorkspaceEntry();
+  };
+  window.addEventListener("synqoria:navigation-intent",intent);
+  return()=>window.removeEventListener("synqoria:navigation-intent",intent);
+ },[screenId,sendClinicalEntry]);
  const note=setting.resource==="note"&&phase==="ready"?data as Note:null;
  const lines=setting.resource==="lineage"&&phase==="ready"?(data as {lineage:Observation[]}).lineage:null;
  const observations=setting.resource==="observations"&&phase==="ready"?(data as {observations:Observation[]}).observations:null;
@@ -96,22 +167,29 @@ export default function LongitudinalReadWorkspace({screenId}:{screenId:Longitudi
  const showReplaces=lines!==null||isTrend,showSource=lines!==null||observations!==null,columns=6+(showReplaces?1:0)+(showSource?1:0)+(lines?2:0);
  const label=(s?:SourceType)=>s?t.sources[s]:"—";
  return <main className="syn-long" data-real-screen-id={screenId} lang={locale}>
-  <nav className="syn-long-crumb"><Link href="/workforce/clinical"><ArrowLeft size={17} aria-hidden="true"/>{t.back}</Link><span>/</span><strong>{screenId}</strong></nav>
-  <header className="syn-long-head"><div><p className="syn-long-kicker"><Activity size={16}/>{screenId} · {t.origin}</p><h1>{locale==="fr"?setting.fr:setting.en}</h1><p>{locale==="fr"?setting.explainFr:setting.explainEn}</p></div><div className="syn-long-language" role="group" aria-label="Language"><button type="button" onClick={()=>setLocale("en")} aria-pressed={locale==="en"}>EN</button><button type="button" onClick={()=>setLocale("fr")} aria-pressed={locale==="fr"}>FR</button></div></header>
+  <div className="syn-long-header-actions">
+   <WorkspaceHomeLink lang={locale}/>
+   <div className="syn-long-language" role="group" aria-label={locale==="fr"?"Langue":"Language"}>
+    <button type="button" onClick={()=>setLocale("en")} aria-pressed={locale==="en"}>EN</button>
+    <button type="button" onClick={()=>setLocale("fr")} aria-pressed={locale==="fr"}>FR</button>
+   </div>
+  </div>
+  <header className="syn-long-head"><h1>{locale==="fr"?setting.fr:setting.en}</h1><p>{locale==="fr"?setting.explainFr:setting.explainEn}</p></header>
   <div className="syn-long-warning" role="note"><ShieldAlert size={22} aria-hidden="true"/><p>{t.sensitive} {t.caution}</p></div>
   <section className="syn-long-panel"><h2>{t.protected}</h2>
    <form noValidate onSubmit={e=>{e.preventDefault();void load();}} className="syn-long-form">
-    <PatientPicker id="lr-patient" lang={locale} value={patientId} onChange={id=>{setPatientId(id);setEncounterId("");}}/>
-    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={setEncounterId}/>
+    <fieldset disabled={contextLocked||phase==="loading"} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}><PatientPicker id="lr-patient" lang={locale} value={patientId} onChange={id=>changeSelection(()=>{setPatientId(id);setEncounterId("");})}/>
+    <EncounterPicker id="lr-encounter" lang={locale} patient={patientId} value={encounterId} onChange={id=>changeSelection(()=>setEncounterId(id))}/></fieldset>
     {requireMember&&setting.resource==="note"&&<NotePicker id="lr-note" lang={locale} label={t.member} patient={patientId} encounter={encounterId} value={memberId} onChange={setMemberId}/>}
     {requireMember&&setting.resource!=="note"&&<label>{t.member}<input type="text" value={memberId} onChange={e=>setMemberId(e.target.value.trim().toLowerCase())} maxLength={36} autoComplete="off" spellCheck={false} aria-label={t.member}/></label>}
     {requireCode&&<label>{t.code}<input type="text" value={codeValue} onChange={e=>setCodeValue(e.target.value.trim())} maxLength={128} placeholder={t.codeHint} autoComplete="off" spellCheck={false} aria-label={t.code}/></label>}
-    <div className="syn-long-actions"><button type="submit" disabled={phase==="loading"}><RefreshCcw size={16}/>{t.load}</button><button type="button" onClick={clear}>{t.clear}</button></div>
+    <div className="syn-long-actions"><button type="submit" disabled={contextLocked||phase==="loading"}><RefreshCcw size={16}/>{t.load}</button><button type="button" disabled={contextLocked} onClick={()=>{if(!beforeContextChange||beforeContextChange())clear();}}>{t.clear}</button></div>
    </form>
    <div className="syn-long-status" data-clinical-status={phase} role="status" aria-live="polite">{t[phase]}</div>
    {phase==="ready"&&result&&<>
     <p className="syn-long-facility">{t.facility}: {result.facilityId}</p>
     {summary&&<dl className="syn-long-grid"><Field name={t.encounter} value={summary.encounterId}/><Field name={t.revision} value={summary.revision}/><Field name={t.stage} value={summary.stage}/><Field name={t.leave} value={summary.onLeave?t.yes:t.no}/><Field name={t.countNotes} value={summary.notes}/><Field name={t.countObservations} value={summary.observations}/><Field name={t.auditHead} value={summary.auditHead}/></dl>}
+    {verifiedEntry&&!contextLocked&&<p><Link className="syn-long-entry-action" href={CLINICAL_WORKSPACE_ROUTE} onClick={event=>{if(isEncounterNavigation(event))sendClinicalEntry();}}>{locale==="fr"?"Ouvrir l’espace clinique":"Open clinical workspace"}</Link></p>}
     {summary&&screenId==="M05-S01"&&<p><Link href="/workforce/clinical/M05-S02" onClick={()=>{try{sessionStorage.setItem("synqoria.m05.startNote",JSON.stringify({patient:patientId,encounter:encounterId}));}catch{/* the editor then asks for the identifiers */}}}>{locale==="fr"?"Commencer une note clinique":"Start clinical note"}</Link></p>}
     {note&&<section className="syn-long-note"><h3>{t.title}: {note.title}</h3><dl className="syn-long-grid"><Field name={t.member} value={note.id}/><Field name={t.noteStatus} value={note.status}/><Field name={t.author} value={note.author}/><Field name={t.confidential} value={note.confidential?t.yes:t.no}/></dl><h4>{t.body}</h4><div className="syn-long-note-body">{note.body}</div></section>}
     {isTrend&&<><div className="syn-long-form"><label>{t.rangeFrom}<input type="datetime-local" value={rangeFrom} onChange={e=>setRangeFrom(e.target.value)} aria-label={t.rangeFrom}/></label><label>{t.rangeTo}<input type="datetime-local" value={rangeTo} onChange={e=>setRangeTo(e.target.value)} aria-label={t.rangeTo}/></label></div><p className="syn-long-facility">{t.rangeScope} {t.corrections}: {ranged.rows.filter(r=>r.replaces).length}</p>{ranged.invalid&&<p className="syn-long-status" role="alert">{t.rangeInvalid}</p>}<VitalsTrendChart rows={ranged.rows} locale={locale}/></>}

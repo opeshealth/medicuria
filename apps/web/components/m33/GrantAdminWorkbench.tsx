@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,type RequestRow,type GrantRow,type AuditRow} from "../../lib/m33/client";
@@ -46,7 +46,7 @@ const ERR_FR:Record<string,string>={authority_denied:"autorisation refusée",mak
  self_grant_forbidden:"auto-attribution interdite",unknown_permission:"permission inconnue",invalid_transition:"transition invalide",
  request_expired:"demande expirée",scope_denied:"périmètre refusé"};
 export function GrantAdminWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=T[lang];
  const [state,setState]=useState<State>("loading");
  const [notice,setNotice]=useState("");
@@ -110,21 +110,21 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
  const label=screens.find(s=>s.id===screen)!;
  return <main className={styles.root}>
   <header className={styles.head}>
-   <div><p className={styles.eyebrow}>SYNQORIA · M33 · {screen}</p><h1>{t.title}: {label[lang]}</h1></div>
+   <div><h1 data-module-id="M33" data-screen-id={screen}>{t.title}: {label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>
   </header>
   <p className={styles.notice}>{t.note}</p>
-  <nav className={styles.nav} aria-label="M33">
-   {screens.map(s=><Link key={s.id} href={"/workforce/access-admin/"+s.id}
-    aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
+   {screens.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/access-admin/"+s.id}
+    aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
   </nav>
-  <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
+  <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href="/api/auth/oidc/start">{t.signIn}</a></p>}
+  {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&screen==="M33-S03"&&<>
    <section className={styles.panel} aria-labelledby="newreq"><h2 id="newreq">{t.newRequest}</h2>
     <form onSubmit={e=>{e.preventDefault();void submit();}}>

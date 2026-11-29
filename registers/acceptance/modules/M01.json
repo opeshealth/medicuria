@@ -20,7 +20,7 @@
     {
       "id": "M01-LIFECYCLE",
       "type": "invariant",
-      "description": "provisional \u2192 identified \u2192 merged; reversible reviewed merge; IDs never reassigned",
+      "description": "provisional → identified → merged; reversible reviewed merge; IDs never reassigned",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -145,7 +145,7 @@
     {
       "id": "M01-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API \u2194 DB \u2194 UI and owned cross-module interface tests",
+      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -181,12 +181,12 @@
     {
       "id": "M01-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "provisional \u2192 identified \u2192 merged; reversible reviewed merge; IDs never reassigned",
+      "description": "provisional → identified → merged; reversible reviewed merge; IDs never reassigned",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 318,
-      "sourceVerbatim": "| M01 | Patient registration and master identity; identifiers, merge lineage | Registration / core | A | provisional \u2192 identified \u2192 merged; reversible reviewed merge; IDs never reassigned |",
+      "sourceVerbatim": "| M01 | Patient registration and master identity; identifiers, merge lineage | Registration / core | A | provisional → identified → merged; reversible reviewed merge; IDs never reassigned |",
       "specificationId": "M01-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -373,12 +373,12 @@
     {
       "id": "M01-FLOW-W01",
       "type": "cross_module_journey",
-      "description": "Outpatient visit | normal: M01-S01 \u2192 M01-S03 \u2192 M04-S01/S02 \u2192 M03-S03 \u2192 M05-S01/S02 \u2192 M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
+      "description": "Outpatient visit | normal: M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | exceptions: New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1105,
-      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 \u2192 M01-S03 \u2192 M04-S01/S02 \u2192 M03-S03 \u2192 M05-S01/S02 \u2192 M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
+      "sourceVerbatim": "| W01 Outpatient visit | M01-S01 → M01-S03 → M04-S01/S02 → M03-S03 → M05-S01/S02 → M05-S04 | New identity M01-S02; provisional identity M03-S02; duplicate review M01-S05; urgent escalation takes precedence over routine queue |",
       "specificationId": "M01-FLOW-W01",
       "sourceDerived": true
     },
@@ -562,6 +562,11 @@
     "2026-11-09 engineering evidence only, no requirement claimed verified: P01 data-bound preview added at /workforce/printables/P01, issuance always blocked. Statuses remain unverified.",
     "2026-11-10 Unmerge gate (engineering evidence only; statuses remain unverified): both unmerge routes validate the request shape and then refuse 501 not_implemented_fail_closed with gate UNMERGE_POLICY_APPROVAL before reaching the reviewed unmerge store, until a governance policy on who may reverse a merge and how records are re-attributed is approved. tests/m01_identity_extensions_contract.test.mjs asserts the handler never calls requestUnmerge/decideUnmerge.",
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
-    "2026-11-10 navigation w1 (tests only, no product code): tests/e2e_nav_w1.cjs via .github/workflows/nav-w1-browser.yml at f4bc0d2ad0b299419edbb800eb2ff079ec84e0cb, run https://github.com/exerateanalytical/synqoria/actions/runs/42744925560 - M01-S01..S06 click-through (desktop+mobile, EN+FR), deep-link+refresh, Back/Forward, single active menu/breadcrumb, skip-link focus, offline alert, denial (driver persona) and session expiry recorded PASS per case; S02 register with patient_master_index readback PASS; M01->M02 patient-context continuity, unsaved-changes, conflict and unknown-outcome NOT_VERIFIED. Statuses remain unverified."
+    "2026-11-10 navigation w1 (tests only, no product code): tests/e2e_nav_w1.cjs via .github/workflows/nav-w1-browser.yml at f4bc0d2ad0b299419edbb800eb2ff079ec84e0cb, run https://github.com/exerateanalytical/synqoria/actions/runs/42744925560 - M01-S01..S06 click-through (desktop+mobile, EN+FR), deep-link+refresh, Back/Forward, single active menu/breadcrumb, skip-link focus, offline alert, denial (driver persona) and session expiry recorded PASS per case; S02 register with patient_master_index readback PASS; M01->M02 patient-context continuity, unsaved-changes, conflict and unknown-outcome NOT_VERIFIED. Statuses remain unverified.",
+    "2026-11-28 existing patient attribute editor save hardening: scoped asynchronous reads, guarded patient switches, pending edit locks, retry command reuse and validated receipt/readback before Saved. Existing APIs retained. Four web and four contract tests passed; real React 19.3.1/Chrome controlled fixture passed 13 assertion groups. No live database or clinical acceptance claimed. All requirements remain unverified; see docs/program/handoffs/PLATFORM_UI_PERSISTENCE_2026-11-28.json.",
+    "2026-11-29 shared patient and encounter selection at 4931f20babb81ef678895eef8f2d7702f41c12d8. A real React/Chrome fixture reproduced prior-patient detail visible after a switch. Eleven controlled groups passed on the corrected picker, including stale responses and a refused read. See docs/program/handoffs/evidence/ui-2026-11-29/desktop-picker-smoke.json for the installed doctor/nurse checks and their limits. Engineering progress only.",
+    "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 6 registered M01 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
+    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 6 registered M01 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json. Signed-in and signed-out task navigation was also exercised in workspace-peer-navigation-after.json.",
+    "2026-11-29 dashboard application 8a6551bc96ae940d8770412f5e8205719f7e6e22, installed build Ucq4XDcE82M-EARZI6CqT. The scoped registry overview’s link now names its patient-search destination. Confirmed scopes continue to control data display. Source tests and installed journeys are distinguished in docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json and workspace-home-layout-review.json."
   ]
 }

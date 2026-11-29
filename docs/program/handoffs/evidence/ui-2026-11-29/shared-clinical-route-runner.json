@@ -1,0 +1,785 @@
+{
+  "recordedAt": "2026-11-29T03:16:11.244320+00:00",
+  "scope": "Shared CI clinical route runner; isolated unsigned local Next and fresh browser contexts only",
+  "applicationSourceSha": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+  "applicationTree": "3733777d9322507c2bc81d56a1b56f0b9b05818d",
+  "buildId": "3XiJknke2hORFDrkFnNys",
+  "environment": {
+    "node": "26.13.0",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "playwright": "1.56.1",
+    "chrome": "158.0.8127.88",
+    "origin": "http://127.0.0.1:3197",
+    "authConfiguration": "none; no configured OIDC/client secrets/cell"
+  },
+  "command": {
+    "runner": "node --loader <TEMP>/driver-loader.mjs tests/real_clinical_screen_browser.mjs",
+    "server": "SYNQORIA_WEB_PUBLIC_ORIGIN=http://127.0.0.1:3197 node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3197",
+    "environment": {
+      "SYNQORIA_UI_BASE_URL": "http://127.0.0.1:3197",
+      "SYNQORIA_REAL_UI_EVIDENCE": "<TEMP>/final-published-evidence",
+      "SYNQORIA_CHROMIUM_EXECUTABLE": "system Chrome",
+      "SHARED_RUNNER_TEMP": "<TEMP>"
+    },
+    "driverResolution": "Temporary ESM loader maps only bare playwright to isolated npm playwright@1.56.1; no repository dependency edits"
+  },
+  "originalBaseline": {
+    "buildId": "KhqnC25OnXV1Brwu2q1Vq",
+    "runnerSha256": "7982e833bb40e512fe6e67a58c482d6b09d16c37eb963fa1c79adaf5baf2d2a4",
+    "exitCode": 1,
+    "result": {
+      "screens": 19,
+      "viewportCases": 51,
+      "expectedViewportCases": 57,
+      "apiChecks": 11,
+      "redirects": 2,
+      "images": 38,
+      "errors": [
+        {
+          "screen": "M06-S03",
+          "width": 320,
+          "issue": "TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Clinical note / observation UUID')\u001b[22m\n"
+        },
+        {
+          "screen": "M06-S05",
+          "width": 320,
+          "issue": "TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Clinical note / observation UUID')\u001b[22m\n"
+        },
+        {
+          "screen": "M06-S03",
+          "width": 768,
+          "issue": "TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Clinical note / observation UUID')\u001b[22m\n"
+        },
+        {
+          "screen": "M06-S05",
+          "width": 768,
+          "issue": "TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Clinical note / observation UUID')\u001b[22m\n"
+        },
+        {
+          "screen": "M06-S03",
+          "width": 1440,
+          "issue": "TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Clinical note / observation UUID')\u001b[22m\n"
+        },
+        {
+          "screen": "M06-S05",
+          "width": 1440,
+          "issue": "TimeoutError: locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByLabel('Clinical note / observation UUID')\u001b[22m\n"
+        },
+        {
+          "issue": "missing canonical route directory or incomplete screen list"
+        }
+      ],
+      "clinicalCertification": "DENIED",
+      "limits": [
+        "No deployed OIDC session issuer",
+        "No configured real clinical cell in tests",
+        "Clinical field dictionaries and clinical mutation APIs unfinished"
+      ]
+    }
+  },
+  "correctedNavigationBaseline": {
+    "buildId": "KhqnC25OnXV1Brwu2q1Vq",
+    "runnerSha256": "bc223e21afd08f0f030164bee33b3304035fe7202ae536384403fd34c50ad20f",
+    "exitCode": 1,
+    "result": {
+      "canonicalRegisteredRoutes": 261,
+      "workspaceHomeNavigationVerified": true,
+      "screens": 19,
+      "viewportCases": 57,
+      "expectedViewportCases": 57,
+      "apiChecks": 12,
+      "scopeRefusals": [
+        {
+          "screen": "M06-S03",
+          "width": 320,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 320,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S03",
+          "width": 768,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 768,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S03",
+          "width": 1440,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 1440,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        }
+      ],
+      "redirects": 1,
+      "images": 38,
+      "errors": [
+        {
+          "screen": "M03-S04",
+          "width": 320,
+          "bounds": {
+            "overflow": true,
+            "glow": 0,
+            "overlap": 0
+          },
+          "js": []
+        }
+      ],
+      "clinicalCertification": "DENIED",
+      "limits": [
+        "No deployed OIDC session issuer",
+        "No configured real clinical cell in tests",
+        "Clinical field dictionaries and clinical mutation APIs unfinished"
+      ]
+    }
+  },
+  "publishedReadPaneFixRun": {
+    "buildId": "tWviAy613bzEZ9VYMm8bG",
+    "runnerSha256": "e20c8f961fa025eada9f1669b4563babda7ae437318a8b74aa0cdee089e5ff52",
+    "exitCode": 1,
+    "result": {
+      "canonicalRegisteredRoutes": 261,
+      "workspaceHomeNavigationVerified": true,
+      "screens": 19,
+      "viewportCases": 57,
+      "expectedViewportCases": 57,
+      "apiChecks": 12,
+      "scopeRefusals": [
+        {
+          "screen": "M06-S03",
+          "width": 320,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 320,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S03",
+          "width": 768,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 768,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S03",
+          "width": 1440,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 1440,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        }
+      ],
+      "redirects": 1,
+      "images": 38,
+      "errors": [
+        {
+          "screen": "M03-S03",
+          "width": 320,
+          "bounds": {
+            "overflow": true,
+            "glow": 0,
+            "overlap": 0
+          },
+          "js": []
+        },
+        {
+          "screen": "M03-S04",
+          "width": 320,
+          "bounds": {
+            "overflow": true,
+            "glow": 0,
+            "overlap": 0
+          },
+          "js": []
+        }
+      ],
+      "clinicalCertification": "DENIED",
+      "limits": [
+        "No deployed OIDC session issuer",
+        "No configured real clinical cell in tests",
+        "Clinical field dictionaries and clinical mutation APIs unfinished"
+      ]
+    },
+    "applicationSourceSha": "7d76f63533987d36410df93943b74d609d634941"
+  },
+  "layoutDiagnosis": {
+    "cause": "Second populated TriageCommandPanel native select sets 591px intrinsic width; read-pane fix alone does not constrain sibling",
+    "reproducedDocumentWidth": 623,
+    "viewportWidth": 320,
+    "fontSize": "20px",
+    "candidateProof": [
+      {
+        "screen": "M03-S03",
+        "width": 320,
+        "before": {
+          "documentWidth": 623,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 274,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 591,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 320,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 274,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 256,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S03",
+        "width": 768,
+        "before": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 328.9375,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 591,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 328.9375,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 336.078125,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S03",
+        "width": 1440,
+        "before": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 497,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 591,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 497,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 501,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S04",
+        "width": 320,
+        "before": {
+          "documentWidth": 623,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 270,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 591,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 320,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 270,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 256,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S04",
+        "width": 768,
+        "before": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 331.015625,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 591,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 331.015625,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 336.078125,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S04",
+        "width": 1440,
+        "before": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 492,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 591,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 492,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 501,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      }
+    ],
+    "candidateProofLimit": "Temporary browser stylesheet injection only; not a passing compiled application result"
+  },
+  "frozenFixSource": {
+    "apps/web/app/globals.css": "b87430a082c2419e3edc1510e156944d352acf2efc56871934fa46ae11630a56",
+    "apps/web/app/workforce/clinical/triage-review.css": "df2c757f3d6b0be8cafe79a90092084ed9d64b8a344adf6337a8112a70a5ad94",
+    "tests/real_clinical_screen_browser.mjs": "b4d857f962639a35a818a9b73ca97c0063822e3777abd79db9cf5f253bedc95d"
+  },
+  "status": "PASS for this bounded shared engineering browser regression; earlier failures retained",
+  "intermediateDiagnostics": "Interrupted diagnostic runs excluded from pass counts; initial Windows loader path corrected to file URL. Status-only browser401completion uses real refusal plus terminal React scrub, not unused-body network idle.",
+  "limits": [
+    "19 selected shared screens at three widths, not runtime verification of all261screens",
+    "261canonical registry mappings checked independently of user navigation; no screen-ID directory restored",
+    "Positive picker queues and note index are synthetic controlled browser fixtures; protected clinical reads reach real unauthenticated BFF",
+    "No authenticated clinical write, live P03, PostgreSQL persistence or clinical acceptance established",
+    "No desktop services, grants, patient records or user cookies changed"
+  ],
+  "clinicalCertification": "DENIED",
+  "finalRun": {
+    "exitCode": 0,
+    "runnerSha256": "b4d857f962639a35a818a9b73ca97c0063822e3777abd79db9cf5f253bedc95d",
+    "buildIdBefore": "3XiJknke2hORFDrkFnNys",
+    "buildIdAfter": "3XiJknke2hORFDrkFnNys",
+    "sourceAndUxDiffAtExecution": "empty against pinned applicationSourceSha",
+    "result": {
+      "canonicalRegisteredRoutes": 261,
+      "workspaceHomeNavigationVerified": true,
+      "screens": 19,
+      "viewportCases": 57,
+      "expectedViewportCases": 57,
+      "apiChecks": 12,
+      "scopeRefusals": [
+        {
+          "screen": "M06-S03",
+          "width": 320,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 320,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S03",
+          "width": 768,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 768,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S03",
+          "width": 1440,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        },
+        {
+          "screen": "M06-S05",
+          "width": 1440,
+          "status": 401,
+          "privateNoStore": true,
+          "contextCleared": true
+        }
+      ],
+      "redirects": 1,
+      "images": 38,
+      "errors": [],
+      "clinicalCertification": "DENIED",
+      "limits": [
+        "No deployed OIDC session issuer",
+        "No configured real clinical cell in tests",
+        "Clinical field dictionaries and clinical mutation APIs unfinished"
+      ]
+    },
+    "rawResultSha256": "e6f8bd08a1b3069e028cb47521139da86dcd79d33f57c94aadf1e953ef4dc91c"
+  },
+  "compiledLayoutVerification": {
+    "exitCode": 0,
+    "command": "node <TEMP>/verify-compiled-width.mjs",
+    "limits": "Fresh unsigned browser contexts; existing controlled synthetic queue; no stylesheet injection in this final measurement",
+    "cases": [
+      {
+        "screen": "M03-S03",
+        "width": 320,
+        "before": {
+          "documentWidth": 320,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 274,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 256,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 320,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 274,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 256,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S03",
+        "width": 768,
+        "before": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 328.9375,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 336.078125,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 328.9375,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 336.078125,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S03",
+        "width": 1440,
+        "before": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 497,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 501,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "cr-case",
+              "width": 497,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S03-case",
+              "width": 501,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S04",
+        "width": 320,
+        "before": {
+          "documentWidth": 320,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 270,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 256,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 320,
+          "viewport": 320,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 270,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 256,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S04",
+        "width": 768,
+        "before": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 331.015625,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 336.078125,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 768,
+          "viewport": 768,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 331.015625,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 336.078125,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      },
+      {
+        "screen": "M03-S04",
+        "width": 1440,
+        "before": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 492,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 501,
+              "fontSize": "20px"
+            }
+          ]
+        },
+        "after": {
+          "documentWidth": 1440,
+          "viewport": 1440,
+          "pickers": [
+            {
+              "id": "tr-case",
+              "width": 492,
+              "fontSize": "20px"
+            },
+            {
+              "id": "M03-S04-case",
+              "width": 501,
+              "fontSize": "20px"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "cleanup": {
+    "isolatedNextProcess": "stopped after successful verification",
+    "browserContexts": "closed by runner and measurements",
+    "desktopServices": "untouched",
+    "temporaryDriver": "retained temporarily for separate canonical verifier; contains no credentials",
+    "repositorySourceEdits": "Only explicitly leased shared runner and narrow existing CSS rules; parent coordinates Git"
+  }
+}

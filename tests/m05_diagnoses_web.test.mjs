@@ -38,10 +38,10 @@ test("M05-S03 renders the live bilingual diagnosis workstation with clinician-on
  // no source/provenance/scope field can be sent: provenance is fixed to the clinician by the server
  const bodies=ui.slice(ui.indexOf("const entry="),ui.indexOf("const active="));
  assert.ok(!/source\s*:|recordedBy|tenantId|facilityId|actorId|status\s*:|supersedes\s*:/.test(bodies), "no forged provenance or scope fields are sent");
- assert.ok(bodies.includes("commandId:crypto.randomUUID()")&&bodies.includes("patientId:f.patient.toLowerCase()"));
+ assert.ok(ui.includes("retry.current?.fingerprint!==fingerprint")&&ui.includes("commandId:key")&&ui.includes("\"Idempotency-Key\":command.key")&&bodies.includes("patientId:f.patient.toLowerCase()"));
  assert.ok(ui.includes("crypto.randomUUID()")&&!ui.includes("localStorage"));
  // a differential is only offered for SUSPECTED entries and only against active diagnoses
  assert.ok(ui.includes('disabled={f.certainty!=="SUSPECTED"}')&&ui.includes("active.map"));
  // closed rows cannot be selected for correction
- assert.ok(ui.includes('disabled={r.status!=="ACTIVE"}'));
+ assert.ok(ui.includes('disabled={busy||r.status!=="ACTIVE"}'));
 });

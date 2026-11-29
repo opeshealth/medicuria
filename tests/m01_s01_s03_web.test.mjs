@@ -36,7 +36,10 @@ test("panel uses only registry BFF routes that the allow-list permits; no duplic
  assert.ok(registry.policy("GET","page")&&registry.policy("GET","read/"+A));
  assert.ok(!registry.policy("GET","duplicate-candidates/"+A), "BFF exposes only the candidates/<id> alias");
  assert.ok(registry.policy("GET","candidates/"+A)&&!registry.policy("POST","candidates/"+A));
- assert.ok(src.includes('"GET","candidates/"+picked')&&src.includes('screen==="M01-S03"&&DUPLICATE_CANDIDATE_ROUTE_CONNECTED'),"flag is read only on the profile screen");
+ const openedPatient=src.match(/"GET","read\/"\+(\w+)\)/)?.[1];
+ assert.ok(openedPatient && src.includes("patientId!=="+openedPatient), "the profile must identify the patient that was opened");
+ assert.ok(src.includes('"GET","candidates/"+'+openedPatient) &&
+  src.includes('screen==="M01-S03"&&DUPLICATE_CANDIDATE_ROUTE_CONNECTED'), "read duplicate leads for that patient only on the profile screen");
  assert.ok(!src.includes("duplicate-candidates"));
  assert.ok(!src.includes('"POST"'), "search/profile panel is read only");
  assert.ok(!/tenantId|facilityId|cellId|x-synq/i.test(src), "no scope fields from the browser");

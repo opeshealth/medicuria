@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./portal-entry.module.css";
 import documentCatalog from "../../../../registers/hospital-document-template-catalog-v1.json";
 import fieldLibrary from "../../../../registers/hospital-document-field-library.json";
 import {resolveTemplate} from "../../app/documents/document-runtime.mjs";
@@ -15,10 +16,10 @@ export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
  const gate=m18ReleaseGate(docId);
  const intro=configuredText(docId,locale,"intro"),footer=configuredText(docId,locale,"footer");
  const other:Locale=locale==="fr"?"en":"fr";
- return <div className="syn-doc-app" lang={locale}>
+ return <div className={"syn-doc-app "+styles.document} lang={locale}>
   <nav className="syn-doc-toolbar" aria-label={t.title}>
    <div><Link href={"/portal/documents?lang="+locale}>{t.back}</Link> <span aria-hidden="true">/</span> <strong>{tpl.id}</strong></div>
-   <div><Link href={"/portal/documents/"+docId+"?lang="+other} hrefLang={other}>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href="/portal/patient">{t.portal}</Link></div>
+   <div><Link href={"/portal/documents/"+docId+"?lang="+other} hrefLang={other}>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href={"/portal/patient?lang="+locale}>{t.portal}</Link></div>
   </nav>
   <main className="syn-doc-paper" data-template-id={tpl.id} aria-label={tpl.title}>
    <div className="syn-doc-sample-ribbon">{t.sample}</div>

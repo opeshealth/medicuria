@@ -1,24 +1,88 @@
 "use client";
-import {useEffect} from "react";
 
-export const SHELL_LANG_EVENT="synq-lang-change";
-const KEY="synq_lang";
+import {createContext, useContext, useEffect, useSyncExternalStore} from "react";
+import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, type DisplayLanguage} from "./display-language";
 
-export function readShellLang():"en"|"fr"|null{
- try{const stored=window.localStorage.getItem(KEY);return stored==="fr"||stored==="en"?stored:null;}catch{return null;}
+export const SHELL_LANG_EVENT = "synq-lang-change";
+export const InitialShellLanguage = createContext<DisplayLanguage | null>(null);
+let inPageChoice: DisplayLanguage | null = null;
+
+function cookieLanguage(): DisplayLanguage | null {
+  try {
+    const prefix = LANGUAGE_PREFERENCE + "=";
+    const item = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith(prefix));
+    return displayLanguage(item?.slice(prefix.length));
+  } catch {
+    return null;
+  }
 }
-/** The shell's EN/FR control. Screens subscribe with useShellLangSync so one switch drives the whole page. */
-export function setShellLang(next:"en"|"fr"){
- try{window.localStorage.setItem(KEY,next);}catch{/* storage may be blocked */}
- document.documentElement.lang=next;
- window.dispatchEvent(new CustomEvent(SHELL_LANG_EVENT,{detail:next}));
+
+function saveCookie(language: DisplayLanguage) {
+  try {
+    if (cookieLanguage() === language) return;
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = LANGUAGE_PREFERENCE + "=" + language + "; Path=/; Max-Age=31536000; SameSite=Lax" + secure;
+  } catch { /* A blocked cookie still permits an in-page language change. */ }
 }
-/** Applies the shell language to a screen's own state on mount and on every switch. Does nothing while no language was chosen. */
-export function useShellLangSync(set:(next:"en"|"fr")=>void){
- useEffect(()=>{
-  const apply=()=>{const next=readShellLang();if(next)set(next);};
-  apply();
-  window.addEventListener(SHELL_LANG_EVENT,apply);
-  return()=>window.removeEventListener(SHELL_LANG_EVENT,apply);
- },[set]);
+
+export function readShellLang(): DisplayLanguage | null {
+  if (inPageChoice) return inPageChoice;
+  const fromCookie = cookieLanguage();
+  if (fromCookie) return fromCookie;
+  try { return displayLanguage(window.localStorage.getItem(LANGUAGE_PREFERENCE)); }
+  catch { return null; }
+}
+
+export function setShellLang(language: DisplayLanguage) {
+  if (!displayLanguage(language)) return;
+  inPageChoice = language;
+  saveCookie(language);
+  try { window.localStorage.setItem(LANGUAGE_PREFERENCE, language); } catch { /* Storage is optional. */ }
+  document.documentElement.lang = language;
+  window.dispatchEvent(new CustomEvent(SHELL_LANG_EVENT, {detail: language}));
+}
+
+function subscribeLanguage(notify: (language: DisplayLanguage) => void) {
+  const changed = (event: Event) => {
+    const next = displayLanguage((event as CustomEvent<unknown>).detail);
+    if (next) { inPageChoice = next; notify(next); }
+  };
+  const otherTab = (event: StorageEvent) => {
+    if (event.key !== LANGUAGE_PREFERENCE) return;
+    const next = displayLanguage(event.newValue);
+    if (next) { inPageChoice = next; saveCookie(next); notify(next); }
+  };
+  window.addEventListener(SHELL_LANG_EVENT, changed);
+  window.addEventListener("storage", otherTab);
+  return () => {
+    window.removeEventListener(SHELL_LANG_EVENT, changed);
+    window.removeEventListener("storage", otherTab);
+  };
+}
+
+export function useShellLangSync(set: (next: DisplayLanguage) => void) {
+  useEffect(() => {
+    const saved = readShellLang();
+    if (saved) {
+      saveCookie(saved); // Carry older, browser-storage-only choices into the next server render.
+      set(saved);
+    }
+    return subscribeLanguage(set);
+  }, [set]);
+}
+
+/** Server and first browser render share the same preference. Subsequent changes keep the mounted form. */
+export function useShellLanguage(explicit?: DisplayLanguage) {
+  const initial = useContext(InitialShellLanguage);
+  const language = useSyncExternalStore(
+    subscribeLanguage,
+    () => readShellLang() ?? explicit ?? initial ?? browserLanguage(navigator.language),
+    () => explicit ?? initial ?? "en"
+  );
+  useEffect(() => {
+    const saved = readShellLang();
+    if (saved) saveCookie(saved);
+    document.documentElement.lang = language;
+  }, [language]);
+  return [language, setShellLang] as const;
 }

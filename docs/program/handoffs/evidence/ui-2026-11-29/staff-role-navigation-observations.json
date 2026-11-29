@@ -1,0 +1,1243 @@
+{
+  "schemaVersion": "synqoria.staff-role-navigation-observations.v1",
+  "scope": "READ_ONLY_INSTALLED_SYNTHETIC_NAVIGATION_NOT_SAVE_OR_PRODUCTION_ACCEPTANCE",
+  "sourceFrozen": "710d80ed29ecb1e061e3008ee20e4876588408cd",
+  "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+  "startedAt": "2026-11-29T05:20:13.381Z",
+  "completedAt": "2026-11-29T05:26:01.134Z",
+  "languages": [
+    "en"
+  ],
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "strictTLS": true,
+  "maximumBrowserContextsPerRunner": 1,
+  "clinicalWrites": 0,
+  "blockedMutations": 0,
+  "rolesObserved": 12,
+  "workspacesReached": 12,
+  "returnWorkflow": {
+    "sameJourneyPassed": 11,
+    "driverSeparateLandingHomeFollowupPassed": true,
+    "driverPriorFullJourneyReturnInterruptedAtTotalDeadlineSeconds": 65
+  },
+  "runner": {
+    "path": "docs/program/handoffs/evidence/ui-2026-11-29/staff-role-navigation-audit.cjs",
+    "SHA256": "fbdf508c3f1b5b749eacffef9dad018941fa3a7fa428d418501bc958475dfc60",
+    "command": "EXPECTED_BUILD=<frozen build> PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<trusted native Chrome> node docs/program/handoffs/evidence/ui-2026-11-29/staff-role-navigation-audit.cjs <private output>",
+    "optionalRoleFilter": "AUDIT_ROLES=comma-separated existing role-card IDs",
+    "optionalReturnOnly": "RETURN_ONLY=1",
+    "retains": "Role selectors, canonical navigation paths, document/read statuses, enum-shaped refusal codes; no response data or credentials."
+  },
+  "rawEvidenceSHA256": [
+    {
+      "sequence": 1,
+      "SHA256": "4bd0e3242d5cd55f31ba061abb4d01766fd8ea9b479177cae8fd2fab96fe6914"
+    },
+    {
+      "sequence": 2,
+      "SHA256": "5b909f71c9ee4909a4b4a9edb1673b3a0bc33d8b5efd0ce98aef3f3545dc3ef7"
+    },
+    {
+      "sequence": 3,
+      "SHA256": "6aa3880c903eea19b8387bd9caea2c4961751bce29304e400380c188120e6c91"
+    },
+    {
+      "sequence": 4,
+      "SHA256": "59ec084291a31bddd4b024111f81a06ee08a8f4aa2a9102536e4ab483fcd6ed5"
+    }
+  ],
+  "historicalHarnessLimitations": [
+    {
+      "role": "accountant",
+      "observation": "First run waited on pathname while catalog target included ?screen=M19-S04; four GET200 responses already observed. Corrected query-aware followup reached task and returned Home."
+    },
+    {
+      "roles": [
+        "it-admin",
+        "auditor"
+      ],
+      "observation": "Initial harness omitted visible workforce-to-Platform home step. Corrected normal UI followup traversed Platform home, task, and return successfully."
+    },
+    {
+      "role": "driver",
+      "observation": "Initial run stalled and its own process/browser tree was stopped; completed first eight observations preserved. Corrected full journey reached M25 and three403 reads, but total65s deadline interrupted return. Separate bounded ordinary sign-in to visible Home passed."
+    }
+  ],
+  "roles": [
+    {
+      "role": "nurse",
+      "module": "M09",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/clinical/M09-S01",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M09-S01",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/clinical/M09-S01",
+        "/workforce/clinical/M09-S01",
+        "/workforce/clinical/M09-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M05-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M04-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M03-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M10-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M09-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M01-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M11-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-disclosure",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M09-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 2,
+      "issuedReadStatusCounts": {},
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "correspondingWorklistReadVerification": "NOT_OBSERVED_NO_SUBJECT_SELECTED",
+      "readResponseSummary": {
+        "503": 2,
+        "200": 2
+      }
+    },
+    {
+      "role": "pharmacist",
+      "module": "M13",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "landing",
+          "path": "/api/pharmacy/proxy/queue",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/pharmacy/proxy/queue",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/clinical/M13-S01",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M13-S01",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/clinical/M13-S01",
+        "/workforce/clinical/M13-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M13-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M13-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 1
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 2
+      }
+    },
+    {
+      "role": "lab-technician",
+      "module": "M11",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "landing",
+          "path": "/api/lab/proxy/orders",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/lab/proxy/orders",
+          "status": 200
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/clinical/M11-S01",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M11-S01",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/clinical/M11-S01",
+        "/workforce/clinical/M11-S01",
+        "/workforce/clinical/M11-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M05-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M04-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M03-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M10-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M09-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M01-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M11-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-disclosure",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M11-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 1
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 4,
+        "503": 2
+      }
+    },
+    {
+      "role": "radiographer",
+      "module": "M12",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/lab/proxy/orders",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/clinical/M12-S01",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M12-S01",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/clinical/M12-S01",
+        "/workforce/clinical/M12-S01",
+        "/workforce/clinical/M12-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M05-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M04-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M03-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M10-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M09-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M01-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M11-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "area-workspace-chooser",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M12-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "403": 1
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "correspondingWorklistReadVerification": "NOT_OBSERVED_REQUEST_SCREEN_NO_AUTOMATIC_WORKLIST",
+      "intermediateReadClarification": "The observed lab orders403 came from the diagnostics area entry before M12-S01; it is not an imaging refusal.",
+      "readResponseSummary": {
+        "503": 2,
+        "200": 2,
+        "403": 1
+      }
+    },
+    {
+      "role": "receptionist",
+      "module": "M01",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "landing",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "landing",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/clinical/M01-S01",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M01-S01",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/clinical/M01-S01",
+        "/workforce/clinical/M01-S01",
+        "/workforce/clinical/M01-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M05-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M04-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M03-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M10-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M09-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M01-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M11-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-disclosure",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M01-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 2
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 6,
+        "503": 2
+      }
+    },
+    {
+      "role": "ward-manager",
+      "module": "M04",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "landing",
+          "path": "/api/beds/proxy/encounter-worklist",
+          "status": 403,
+          "refusalCode": "forbidden"
+        },
+        {
+          "phase": "landing",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        },
+        {
+          "phase": "home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/beds/proxy/encounter-worklist",
+          "status": 403,
+          "refusalCode": "forbidden"
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/analytics/proxy/dashboard",
+          "status": 503,
+          "refusalCode": "analytics_not_configured"
+        },
+        {
+          "phase": "return-home",
+          "path": "/api/registry/proxy/page",
+          "status": 403
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/clinical/M04-S01",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M04-S01",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/clinical/M04-S01",
+        "/workforce/clinical/M04-S01",
+        "/workforce/clinical/M04-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M05-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M04-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M03-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M10-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M09-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M01-S01",
+          "disclosure": true
+        },
+        {
+          "path": "/workforce/clinical/M11-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M04-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 2,
+      "issuedReadStatusCounts": {
+        "403": 2
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "403": 6,
+        "503": 2
+      }
+    },
+    {
+      "role": "accountant",
+      "module": "M19",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "landing",
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "phase": "landing",
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        },
+        {
+          "phase": "landing",
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/m19/proxy/config/tender-types",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/m19/proxy/shifts",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/m19/proxy/invoices",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/revenue/billing",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/revenue/billing",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/revenue/billing?screen=M19-S01",
+        "/workforce/revenue/billing?screen=M19-S01"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/revenue/billing?screen=M19-S04",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/revenue/billing?screen=M19-S04",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 4
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 7
+      }
+    },
+    {
+      "role": "hr-manager",
+      "module": "M24",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "workspace-entry",
+          "path": "/api/hr/proxy/shift-templates",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/hr/proxy/rosters",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/hr/proxy/organisation",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/hr",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/hr",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M24-S03",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M24-S03",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 3
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 3
+      }
+    },
+    {
+      "role": "driver",
+      "module": "M25",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "landing",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "phase": "landing",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "landing",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/operations/M25",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/operations/M25",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M25-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M25-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 4,
+      "issuedReadStatusCounts": {
+        "403": 3
+      },
+      "deadlineExceeded": true,
+      "errorCategory": "Error",
+      "safeDiagnostic": "locator.isVisible: Target page, context or browser has been closed",
+      "errorStage": "navigation-or-render",
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "separateReturnFollowup": {
+        "returnHome": true,
+        "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+        "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+        "scope": "New ordinary driver sign-in followed by visible Home; does not retroactively complete interrupted earlier return."
+      },
+      "readResponseSummary": {
+        "403": 6
+      }
+    },
+    {
+      "role": "mortuary",
+      "module": "M27",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "workspace-entry",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/mortuary",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/mortuary",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/workforce/clinical/M27-S01",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M27-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 2,
+      "issuedReadStatusCounts": {
+        "403": 1
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "403": 1
+      }
+    },
+    {
+      "role": "it-admin",
+      "module": "M40",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "workspace-entry",
+          "path": "/api/reliability/proxy/health-board",
+          "status": 200
+        },
+        {
+          "phase": "workspace-entry",
+          "path": "/api/reliability/proxy/incidents",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/reliability",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/reliability",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce",
+        "/workforce/reliability/health"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/platform",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "platformHomeReached": true,
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/reliability/health",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 2
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 2
+      }
+    },
+    {
+      "role": "auditor",
+      "module": "M34",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "reads": [
+        {
+          "phase": "workspace-entry",
+          "path": "/api/audit/proxy/events",
+          "status": 200
+        }
+      ],
+      "documentResponses": [
+        {
+          "phase": "sign-in",
+          "path": "/login",
+          "status": 200
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/demo-start",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/auth/callback",
+          "status": 303
+        },
+        {
+          "phase": "sign-in",
+          "path": "/workforce/audit",
+          "status": 200
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/audit",
+      "landingLanguage": "en",
+      "landingCurrentTasks": [
+        "/workforce"
+      ],
+      "homePath": "/workforce",
+      "homeTasks": [
+        {
+          "path": "/platform",
+          "disclosure": false
+        },
+        {
+          "path": "/workforce/clinical/M28-S01",
+          "disclosure": true
+        }
+      ],
+      "platformHomeReached": true,
+      "entryMethod": "home-task",
+      "reachable": true,
+      "destinationPath": "/workforce/clinical/M34-S01",
+      "destinationHasCurrentTask": true,
+      "destinationOverflow": false,
+      "visibleAlerts": 1,
+      "issuedReadStatusCounts": {
+        "200": 1
+      },
+      "returnHome": true,
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "readResponseSummary": {
+        "200": 1
+      }
+    }
+  ],
+  "limitations": [
+    "Only actually issued read responses are classified. Navigation may traverse another module before the selected workspace.",
+    "M09 medication read and M12 imaging worklist authorization were not observed in these no-subject/request-screen journeys.",
+    "Refusal codes are retained only where an enum-shaped code was actually returned and parsed; absent codes are not inferred.",
+    "No clinical, attendance, finance, roster or other domain command was clicked. No grants or records changed.",
+    "Desktop English only; this supplements earlier bilingual/mobile evidence and the separate current-build tablet reflow check.",
+    "No production, clinical or hospital workflow acceptance is asserted."
+  ],
+  "productionAcceptance": false
+}

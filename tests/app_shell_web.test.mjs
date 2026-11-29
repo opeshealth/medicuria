@@ -73,6 +73,9 @@ test("status is never available without a positive grant",()=>{
 test("refusals are classified by true cause",()=>{
  assert.equal(refusalKind(503,"module_not_authorized"),"off");
  assert.equal(refusalKind(403,"service_access_denied"),"role");
+ assert.equal(refusalKind(403,"workforce_shift_inactive"),"shift");
+ assert.equal(refusalKind(401,"workforce_shift_inactive"),"signin");
+ assert.ok(isRefusalCode("workforce_shift_inactive"));
  assert.equal(refusalKind(401,"identity_denied"),"signin");
  assert.equal(refusalKind(503,"cell_not_integrated"),"setup");
  assert.equal(refusalKind(503,"billing_not_configured"),"setup");

@@ -1,0 +1,121 @@
+{
+  "scope": "isolated_synthetic_real_browser_bff_java_postgres",
+  "project": "synqoria-m21-isolated-2cac31c41f",
+  "strictHTTPS": true,
+  "normalOidcAccountChooser": true,
+  "saveStatus": 201,
+  "record": {
+    "id": "18f155e5-851f-4835-a976-c488c9c8f301",
+    "status": "DRAFT",
+    "version": 1,
+    "title": "SYNTHETIC-ISOLATED-NONCLINICAL-PERSISTENCE-5817ad47-5170-46d9-ab22-40a2c79e5a1b"
+  },
+  "fullReloadReadback": true,
+  "submitted": false,
+  "approved": false,
+  "desktopDatabaseTouched": false,
+  "productionAccepted": false,
+  "databaseProof": {
+    "persistedReceipt": {
+      "serverVersion": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "cell": "f33b63db-e9ee-4eb3-be0a-011d4b1073e3",
+      "facility": "348b7527-8ed7-4e61-8031-a3dcd2306429",
+      "itemCount": 1,
+      "status": "DRAFT",
+      "version": 1,
+      "auditCount": 1,
+      "outboxCount": 1,
+      "idempotencyCount": 1
+    },
+    "restrictedRole": {
+      "runtimeRole": "synqoria_operations_runtime",
+      "superuser": false,
+      "bypassRls": false,
+      "ownsItems": false,
+      "rls": true,
+      "forceRls": true,
+      "sameScopeCount": 1
+    },
+    "negativeScope": {
+      "wrongCellCount": 0
+    }
+  },
+  "issuerTransportConfig": "-Dsun.net.httpserver.maxIdleConnections=0",
+  "baselineIssuerResult": "Callback discovery/token connection timeout with default idle connection setting; no successful save claimed",
+  "artifacts": {
+    "postgres": {
+      "imageId": "sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+      "configuredImage": "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
+    },
+    "operations-core": {
+      "imageId": "sha256:61edf4bec55fae6c0e3090fd79b60dde2b575697cd13b4e229164fc1e4e63de9",
+      "configuredImage": "synqoria-synthetic/operations-core"
+    },
+    "web": {
+      "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+      "configuredImage": "synqoria-local/web:current"
+    },
+    "oidc-issuer": {
+      "imageId": "sha256:56219d96594ef1445c0bd0b95bc0da5c508b3097d0cd9f84459514108bbfb636",
+      "configuredImage": "synqoria-local/oidc-issuer:demo-chooser-20261128"
+    },
+    "tls-edge": {
+      "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+      "configuredImage": "synqoria-synthetic/web"
+    }
+  },
+  "versions": {
+    "node": "v26.13.0",
+    "java": "openjdk version \"25.0.5\" 2026-10-20 LTS",
+    "chrome": "158.0.8127.88"
+  },
+  "testSourceSha256": "800169d5765fa5d3c74a9dbf60694066808ce49dd0426d5b9a83d424e3160cf1",
+  "command": "node tests/m21_isolated_persistence_20261129.cjs (PLAYWRIGHT_CORE_PATH and CHROME_PATH point to installed local tooling; M21_FIXTURE_STATE selects separately prepared disposable project)",
+  "limitations": [
+    "Single synthetic M21 draft form only; not all forms or module acceptance",
+    "Controlled fixture issuer requires documented maxIdleConnections=0 transport setting",
+    "Public fresh CA trusted only in a disposable Chrome profile certificate database, not Windows trust; no TLS bypass flags",
+    "Baseline runner response matcher initially targeted obsolete /M21 instead of actual /M21/items; corrected before reported successful run",
+    "Initial diagnostic Connection:close browser header experiment failed and was reverted before successful run"
+  ],
+  "cleanup": {
+    "freshProjectContainersRemoved": true,
+    "freshProjectVolumesRemoved": true,
+    "desktopProjectUnchanged": true,
+    "temporaryBrowserProfilesAndTrustRemoved": true,
+    "machineRuntimeStateAndInitialNoRunReviewRemoved": true
+  },
+  "reproducibility": {
+    "completeSaveReloadDatabaseProofRuns": 1,
+    "normalCallbackPassesWithIdleZero": 2,
+    "note": "Teardown had begun before a request for additional read-only callback repeats. Two normal callback passes were observed with idle limit zero; the first test had an obsolete response path matcher and is not counted as a complete workflow pass."
+  },
+  "fixturePreparation": {
+    "requiredExternalStateFields": [
+      "project: synqoria-m21-isolated- plus ten hex digits",
+      "ports: [21443,21444]",
+      "folder: absolute disposable fixture directory with Chrome profile chrome-profile2"
+    ],
+    "browserProfileTrust": "Only fresh public fixture CA in Default/ServerCertificate profile database, trusted via CertificateMetadata protobuf trust_type=3; Windows stores unchanged. Browser launched without ignoreHTTPSErrors or certificate bypass flags.",
+    "trustSchemaSource": "https://chromium.googlesource.com/chromium/src/+/refs/tags/135.0.7044.0/components/server_certificate_database/server_certificate_database.proto",
+    "issuerSettingSource": "https://docs.oracle.com/en/java/javase/25/docs/api/jdk.httpserver/module-summary.html",
+    "securityChecksUnchanged": [
+      "exact HTTPS issuer/discovery",
+      "authorization-code + S256 PKCE",
+      "normal existing procurement account chooser",
+      "confidential-client token exchange",
+      "existing CSRF and origin checks",
+      "existing m21:create and workforce roster",
+      "restricted runtime PostgreSQL role and FORCE RLS"
+    ]
+  },
+  "databaseVerificationCommands": [
+    "Read-only psql as isolated fixture admin: exact UUID item + CREATE audit + CREATE outbox + completed idempotency counts, status and version; all counts1.",
+    "BEGIN; SET LOCAL synqoria.cell=<fresh fixture cell>; SET LOCAL synqoria.facility=<fresh fixture facility>; SELECT count(*) FROM synqoria_operations.items WHERE id=<saved UUID>; expected1.",
+    "Same restricted runtime transaction SET LOCAL synqoria.cell=00000000-0000-4000-8000-000000000099; same exact UUID SELECT count(*); expected0; ROLLBACK.",
+    "SELECT pg_roles.rolsuper,rolbypassrls and pg_class.relowner,relrowsecurity,relforcerowsecurity for current restricted runtime/items; no owner, no superuser, no bypass; both RLS flags true."
+  ],
+  "postRunSourceChange": "After disposable teardown, added explicit external state-path and disposable-profile directory guards only. Final script passed node --check. The complete workflow was not rerun after these additional fail-closed preconditions.",
+  "executedBrowserCheckSha256": null,
+  "executedSourceHashLimitation": "Final reusable script hash recorded; exact pre-guard executed script hash was not retained. Do not treat final script hash as exact-source browser rerun evidence."
+}

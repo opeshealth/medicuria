@@ -1,6 +1,7 @@
 "use client";
+import {StructuredRecord} from "../StructuredRecord";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,hex,ident,parseServices,parseEvidence,type Row} from "../../lib/insurance/client";
@@ -79,7 +80,7 @@ const filters:Record<Screen,string[]>={"M20-S01":[],"M20-S02":["DRAFT","SUBMITTE
 const minor=(v:string)=>/^\d{1,15}$/.test(v)?Number(v):null;
 const isoInstant=(v:string)=>{const d=new Date(v);return v&&!Number.isNaN(d.getTime())?d.toISOString():null;};
 export function InsuranceWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dictionary[lang];
+ const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
@@ -205,12 +206,12 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
  const adjudications=((detail?.adjudications as Row[]|undefined)??[]);
  const appeals=((detail?.appeals as Row[]|undefined)??[]);
  return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M20 · {screen}</p><h1>{current[lang]}</h1></div>
+  <div className={styles.head}><div><h1 data-module-id="M20" data-screen-id={screen}>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="Insurance workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’assurance":"Insurance tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} href={"/workforce/insurance/"+s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2><button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading} / Chargement</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
@@ -230,9 +231,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    </table></div>}
    {selected&&<details className={styles.details} open={screen==="M20-S03"}>
     <summary>{t.detail}: {selected.id}</summary>
-    <dl>{Object.entries(detail??selected).filter(([,v])=>v===null||typeof v!=="object").map(([k,v])=><div key={k}>
-     <dt>{k.replaceAll("_"," ")}</dt><dd>{String(v??"—")}</dd></div>)}</dl>
-    {Array.isArray(detail?.services)&&<pre>{JSON.stringify(detail?.services,null,1)}</pre>}
+    <StructuredRecord value={Object.fromEntries(Object.entries(detail??selected).filter(([key])=>!["versions","validations","adjudications","appeals","settlement"].includes(key)))} lang={lang}/>
    </details>}
    {screen==="M20-S01"&&checks.length>0&&<details className={styles.details} open><summary>{t.history} ({checks.length})</summary>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.decision}</th><th>{t.confirmedFrom}</th><th>{t.confirmedTo}</th><th>{t.validUntil}</th><th>{t.exclusions}</th></tr></thead>
@@ -240,7 +239,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
       <td>{String(c.valid_until??"—")}</td><td>{String(c.exclusions??"—")}</td></tr>)}</tbody></table></div></details>}
    {detail&&route==="claims"&&<details className={styles.details}><summary>{t.full}</summary>
     <p>{t.versions}: {((detail.versions as Row[]|undefined)??[]).length}</p>
-    <pre>{JSON.stringify({validations:detail.validations,adjudications:detail.adjudications,appeals:detail.appeals,settlement:detail.settlement},null,1)}</pre></details>}
+    <StructuredRecord value={{versions:detail.versions,validations:detail.validations,adjudications:detail.adjudications,appeals:detail.appeals,settlement:detail.settlement}} lang={lang}/></details>}
    {findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{String(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>

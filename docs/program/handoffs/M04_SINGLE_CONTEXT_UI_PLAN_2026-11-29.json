@@ -1,0 +1,44 @@
+{
+  "scope": "M04-S02 existing read pane and existing encounter actions only",
+  "authority": "UI workflow coordination; no API, permission, clinical rule or migration changes",
+  "before": "Two independent picker states; lower action panel consumes one-use worklist handoff while upper read pane stays empty.",
+  "plan": [
+    "New client parent consumes worklist context once with StrictMode-safe mount ref and waits before mounting children.",
+    "Existing upper read pane remains the sole patient/encounter selector; optional props seed it and report cleared or matched authorized context.",
+    "Existing lower check-in/activation panel keeps every action and independent summary reauthorization; embedded mode hides only duplicate pickers and uses the parent's verified selection.",
+    "Both readers bind responses to current selection; changing/clearing upper selection invalidates lower revision immediately.",
+    "Pending lower reads/commands lock upper selection; pending upper reads lock lower commands.",
+    "Successful lower command refreshes upper summary without granting authority or resetting credentials."
+  ],
+  "preservedControls": "Patient and encounter selection move to their existing upper position; lower duplicate selectors are hidden only in embedded overview. Existing standalone panels retain their own selectors and behavior.",
+  "validation": "Targeted StrictMode real React fixture plus TypeScript check; source presence and fixtures are not clinical or production acceptance.",
+  "status": "source-frozen-awaiting-coordinator-build-and-live-verification",
+  "sourceSha256": {
+    "EncounterOverview.tsx": "c30a5b812331d4942a74127db14cd45af8cc66da8da90225ff22226cee551d6c",
+    "EncounterCommands.tsx": "d30d428e967bd1d4ee9304b541a10983b95ae97059a43d8d0c3d0479374ade1f",
+    "LongitudinalReadWorkspace.tsx": "4b6b53c0de6126953929637f78afc3ced03f1c3d5051fed8e3ea146df5a7a343"
+  },
+  "verification": {
+    "nodeCommand": "node --test tests/m04_encounter_screens_web.test.mjs tests/m04_encounter_workspace_navigation.test.mjs",
+    "nodeResults": {
+      "tests": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browserCommand": "node tests/m04_encounter_overview_context.browser.mjs",
+    "browserResults": {
+      "assertionGroups": 9,
+      "scope": "real React development StrictMode with controlled synthetic HTTP fixture",
+      "liveHospitalIntegration": false
+    },
+    "typescript": "Targeted TypeScript program with project compiler options, noEmit and incremental false: 0 diagnostics including imported dependencies",
+    "diffCheck": "PASS"
+  },
+  "additionalBehavior": "M05-S01 consumes its existing M05 task context once with a mount ref, seeds patient and encounter only, then reauthorizes its existing summary read.",
+  "remainingGaps": [
+    "M05-to-M06 cross-module context and M06 stale revision safeguards are not changed by this patch.",
+    "Real deployed browser/role verification is coordinated separately.",
+    "No module or clinical acceptance is granted."
+  ]
+}

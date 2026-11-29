@@ -1,0 +1,435 @@
+{
+  "schemaVersion": "synqoria.additional-form-persistence.v1",
+  "date": "2026-11-29",
+  "status": "PASS_ISOLATED_VISIBLE_SAVE_RELOAD_AND_SCOPED_DATABASE_FOLLOWUP",
+  "source": {
+    "baseCommit": "4cb5b5a661f1efa8bf2d3549320241f0c86564d9",
+    "appBuild": "3XiJknke2hORFDrkFnNys",
+    "appCommit": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+    "appTreeEquivalentToBase": true,
+    "equivalenceCommand": "git diff 7dc982fd57f8a774a94577454b2e7135ee15e73e 4cb5b5a661f1efa8bf2d3549320241f0c86564d9 --stat -- apps packages",
+    "files": {
+      "deploy/synthetic/oidc-issuer/Issuer.java": "89434df097cbfd6ce70b3bb53f4fd9184e40553990b345adc88abea1b541be94",
+      "apps/web/components/OperationsWorkbench.tsx": "9d88f7e047dca0c8d0418746bd149e50a20ef3e9caea8cf349234f748cca1937",
+      "deploy/synthetic/init/seed.sh": "7ad05ca2e568705e3dfa627b6b4a32701c46df9acb02c930cb21a0fa113bd786",
+      "deploy/synthetic/init/secrets.sh": "8da558b4441f20ee3c9eead2e44f724fd6d6ead9f4f489124b50d3fda795bd24"
+    }
+  },
+  "candidate": {
+    "grantSource": "deploy/synthetic/init/secrets.sh:182,268,467",
+    "screen": "M22-S01",
+    "persona": "storesclerk",
+    "operation": "Create STATIONERY STOCK_ITEM, initial QUARANTINED only",
+    "note": "Existing legacy storekeeper lacks m22:create; no permission was added.",
+    "module": "M22"
+  },
+  "environment": {
+    "backendImageSourceAttestation": "Image identifier recorded; no claim that cached jar was rebuilt at baseCommit",
+    "issuerSourceRebuiltUnchanged": true,
+    "react": "19.3.1",
+    "dockerVmMemoryBytes": 4049244160,
+    "issuerImage": "sha256:fc22722da2c6f76b65a07e69f99eba5734bf15a12f1fdd6b4148b2a8ecd6b4b1",
+    "operationsImage": "sha256:61edf4bec55fae6c0e3090fd79b60dde2b575697cd13b4e229164fc1e4e63de9",
+    "next": "16.4.5",
+    "playwrightCore": "1.56.1",
+    "browserVersion": "Not queried; Chromium launch did not complete",
+    "project": "synqoria-additional-form-5705b0439a",
+    "java": "25.0.5",
+    "webImage": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+    "postgres": "18.6 (Debian 18.6-1.pgdg13+2)"
+  },
+  "checks": [
+    {
+      "name": "Normal trusted HTTPS and existing storesclerk OIDC",
+      "result": "PASS"
+    },
+    {
+      "name": "Single ordinary visible quarantined stationery save",
+      "httpStatus": 201,
+      "requests": 1,
+      "version": 1,
+      "result": "PASS"
+    },
+    {
+      "name": "Leave/return and full reload",
+      "result": "PASS"
+    },
+    {
+      "name": "Actual restricted-role DB audit/outbox/receipt readback",
+      "result": "PASS"
+    },
+    {
+      "name": "Wrong-cell and wrong-facility isolation",
+      "result": "PASS"
+    }
+  ],
+  "commands": [
+    "docker compose --profile tools -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml config --format json",
+    "TEMP subset compose: fresh unique project, secrets-init/postgres/db-init/seed/oidc-issuer/operations-core/web/tls-edge; own volumes; fixed ports21443/21444; current frozen snapshot mounted read-only",
+    "docker build -t synqoria-additional-issuer:5705b0439a deploy/synthetic/oidc-issuer",
+    "docker compose -f <private-temp-compose.json> up -d --no-build <selected fixture services>",
+    "docker compose -f <private-temp-compose.json> run --rm --no-deps seed",
+    "docker run --rm --name synqoria-additional-form-5705b0439a-browser --network synqoria-additional-form-5705b0439a_backend --memory768m --shm-size256m --mount <private-temp-evidence> synqoria-additional-browser:5705b0439a sh <public-CA NSS init + probe>",
+    "SELECT aggregate count(*) FROM synqoria_operations.items/audit_events/command_idempotency; own disposable DB only"
+  ],
+  "probeSha256": "5b2dac1bd96127fd25ecd04364b50886c944e5fe65bbd862d9f7e3e6df44bda4",
+  "browserPrograms": {
+    "submissionRetries": 0,
+    "hostNativePassed": 1,
+    "failedBeforeNavigation": 1,
+    "successfulFormSaves": 1,
+    "createPostRequests": 1,
+    "attempted": 2
+  },
+  "safety": {
+    "submissionRetries": 0,
+    "tokenInjection": false,
+    "tlsValidationDisabled": false,
+    "desktopDatabaseTouched": false,
+    "permissionsAdded": false,
+    "formState": "Anonymous STATIONERY STOCK_ITEM left QUARANTINED version1",
+    "clinicalOrDispensingAction": false,
+    "desktopRosterChanged": false,
+    "initialNoFormRequestStatementScope": "initialAttemptSafety.noFormRequestIssued applies only to the failed Docker Chromium launch, before the later approved native host Chrome pass.",
+    "formRequestsIssued": 1,
+    "formResponseStatus": 201,
+    "hostTrustChanged": false
+  },
+  "cleanup": {
+    "ownBrowserClosed": true,
+    "authenticatedChromeProfileDeleted": true,
+    "privateJournal": "Only synthetic request/receipt and aggregate data retained privately; no headers/tokens saved",
+    "publicCAOnlyProfiles": "Unused public certificate-only Firefox profile retained in TEMP; no session or key material",
+    "composeCommand": "docker compose -f <own private TEMP compose.json> down --volumes --remove-orphans",
+    "composeExitCode": 0,
+    "desktopContainersOrVolumesModified": false,
+    "ownSecretsAuthorityAndDatabaseVolumesRemoved": true,
+    "ownNetworksRemoved": true,
+    "ownServicesRemoved": true
+  },
+  "limitations": [
+    "One anonymous non-medication quarantined stationery create only; no release/issue/dispensing/final clinical action.",
+    "No retry or idempotent duplicate replay was executed; one completed receipt was verified.",
+    "No wrong-role browser mutation attempted; negative database cell and facility isolation verified.",
+    "Cached operations service image hash retained from initial environment; no claim of rebuilding backend jar at current application commit.",
+    "No module-wide or all-form persistence acceptance inferred."
+  ],
+  "productionAccepted": false,
+  "nativeFirefoxReadOnlyFollowup": {
+    "trustChanged": false,
+    "windowsCertutil": "Windows PKI utility; not an NSS cert9.db importer",
+    "standardFirefox32BitPresent": false,
+    "knownPlaywrightBrowserCachesPresent": false,
+    "launched": false,
+    "result": "No verified installed no-download native Firefox path found",
+    "downloaded": false,
+    "standardFirefox64BitPresent": false,
+    "futurePlan": "Provision approved host-native Playwright Firefox and NSS tooling first; import only fixture public CA into fresh cert9.db/profile; map existing synthetic hostnames and ports; ordinary OIDC; no Windows machine trust changes."
+  },
+  "nativeFirefoxPreparation": {
+    "awaitingParentGo": false,
+    "machineTrustChanged": false,
+    "probeSha256": "4e4b8b0c330660fab483ecf32cf3b5c287e2ceca95deb8004de444d632932452",
+    "keyDatabaseCopied": false,
+    "downloadUrl": "https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1495/firefox-win64.zip",
+    "routing": "Ephemeral loopback CONNECT tunnel, only existing web/issuer test hostnames and ports, TLS bytes untouched",
+    "distribution": "Firefox142.0.1 Playwright build1495 official firefox-win64.zip",
+    "browserLaunched": false,
+    "download": "100 percent downloaded; slow extraction canceled before use when proven host Chrome fallback located",
+    "probeSyntaxCheck": "node --check <private-temp>/firefox-probe.cjs exit0",
+    "profile": "Fresh profile, only public-CA cert9.db copied",
+    "authorizedAfterInitialFailure": true,
+    "certDbSha256": "5d56a1443f46b89679ea0e2ff207c179a6c84251773ea875f06098bd2d5b1d41",
+    "installation": "Disposable TEMP only",
+    "ignoreHTTPSErrors": false,
+    "compatibility": "Firefox loading portable cert9.db and verified normal HTTPS remain unverified until authorized launch",
+    "enterpriseRootsImport": false,
+    "fixtureRestarted": false,
+    "driver": "playwright-core1.56.1 exact tests/a11y/package.json",
+    "helper": "network-none64MiB certutil helper removed after completion",
+    "runtimeSelected": false
+  },
+  "hostChromePreparation": {
+    "metadata": "CertificateMetadata.trust.trust_type3 encoded0A020803",
+    "profile": "Fresh chrome-profile-m22/Default/ServerCertificate",
+    "networkMapping": "Existing proven Chromium resolver map, exact HTTPS hostnames and ports, no proxy/TLS termination",
+    "databaseVersion": 1,
+    "profileDbSha256": "28ec3cd67fe79f54c43946c41a158b068c556622759dfeda51e7782a33a2c74e",
+    "reusedEvidence": "procurement-save-and-reload.json fixturePreparation.browserProfileTrust",
+    "browserLaunched": false,
+    "stageJournal": "Private exact synthetic request payload and receipt journal before retries",
+    "customCertificates": 1,
+    "fixtureRestarted": false,
+    "trustSchemaSource": "https://chromium.googlesource.com/chromium/src/+/refs/tags/135.0.7044.0/components/server_certificate_database/server_certificate_database.proto",
+    "machineTrustChanged": false,
+    "privateKeysCopied": false,
+    "browserVersion": "158.0.8127.88 file metadata; not launched",
+    "status": "EXECUTED_SUCCESSFULLY_THEN_PROFILE_REMOVED",
+    "driver": "playwright-core1.56.1",
+    "syntaxCheck": "node --check chrome-host-probe.cjs exit0",
+    "cookiesCopied": false,
+    "probeSha256": "43d6e9c4305cd0cfa338110ffb5fe32c9770606020b751970080e2ccd3dc39fa",
+    "currentAcceptance": "Preparation only; normal TLS and visible save remain unverified in this pass",
+    "schemaImplementation": "https://chromium.googlesource.com/chromium/src/+/refs/tags/135.0.7044.0/components/server_certificate_database/server_certificate_database.cc",
+    "tlsBypass": false
+  },
+  "initialAttemptBrowserPrograms": {
+    "failedBeforeNavigation": 1,
+    "attempted": 1,
+    "successfulFormSaves": 0,
+    "skippedPlannedWorkflowChecks": 3,
+    "submissionRetries": 0
+  },
+  "successfulFollowup": {
+    "applicationCommit": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+    "appBuild": "MRO-wKpn6i0v4WTa-xBaY",
+    "browserVersion": "158.0.8127.88",
+    "driver": "playwright-core1.56.1",
+    "browserProgram": "tests/m22_isolated_persistence_20261129.cjs",
+    "exactExecutedBrowserSha256": "43d6e9c4305cd0cfa338110ffb5fe32c9770606020b751970080e2ccd3dc39fa",
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> SYNQORIA_ISOLATED_FORM_DIR=<own disposable directory> SYNQORIA_ISOLATED_FORM_GO=OWN-DISPOSABLE-M22-ONLY node tests/m22_isolated_persistence_20261129.cjs",
+    "browserExitCode": 0,
+    "browserWorkflowChecks": [
+      "strict HTTPS login rendered",
+      "normal storesclerk authorization-code callback",
+      "visible form accepted as QUARANTINED version1",
+      "leave and return readback",
+      "full reload readback"
+    ],
+    "browserWorkflowCount": 5,
+    "requestCount": 1,
+    "receiptHttpStatus": 201,
+    "recordStatus": "QUARANTINED",
+    "recordVersion": 1,
+    "stockClass": "STATIONERY",
+    "leaveAndReturnReadback": true,
+    "fullReloadReadback": true,
+    "strictHttpsAndNormalOidc": true,
+    "privateBrowserClosed": true,
+    "databaseCommand": "Own PostgreSQL container: sh verify-m22.sh <receipt UUID> <receipt cell> <receipt facility>; password read internally from own generated role_passwords; actual restricted TCP login, BEGIN READ ONLY, all queries rolled back",
+    "databaseExitCode": 0,
+    "databaseGroups": [
+      {
+        "currentRole": "synqoria_operations_runtime",
+        "superuser": false,
+        "bypassRls": false,
+        "ownsItems": false,
+        "rls": true,
+        "forceRls": true
+      },
+      {
+        "scope": "authorized",
+        "items": 1,
+        "status": "QUARANTINED",
+        "version": 1,
+        "stationery": true,
+        "auditEvents": 1,
+        "auditVersion": 1,
+        "outboxEvents": 1,
+        "outboxVersion": 1,
+        "idempotencyReceipts": 1
+      },
+      {
+        "scope": "wrong-cell",
+        "items": 0,
+        "auditEvents": 0,
+        "outboxEvents": 0,
+        "idempotencyReceipts": 0
+      },
+      {
+        "scope": "wrong-facility",
+        "items": 0,
+        "auditEvents": 0,
+        "outboxEvents": 0,
+        "idempotencyReceipts": 0
+      }
+    ],
+    "databaseGroupCount": 4,
+    "negativeScopeGroups": 2,
+    "createAuditCount": 1,
+    "createOutboxCount": 1,
+    "idempotencyReplayTested": false,
+    "assertionCommand": "node <private-temp>/assert-results.cjs <own disposable directory>",
+    "assertionExitCode": 0,
+    "primaryDesktopMonitor": "Normal default Windows .NET HttpClient, HTTPS login200 throughout observed checks; no TLS callback override",
+    "observedLoginMilliseconds": [
+      245,
+      185,
+      148,
+      41,
+      141,
+      202,
+      40,
+      126,
+      146,
+      200,
+      209,
+      145,
+      269,
+      139,
+      84,
+      423,
+      762,
+      1078
+    ],
+    "productionAccepted": false,
+    "limitations": [
+      "One anonymous non-medication quarantined stationery create only; no release/issue/dispensing/final clinical action.",
+      "No retry or idempotent duplicate replay was executed; one completed receipt was verified.",
+      "No wrong-role browser mutation attempted; negative database cell and facility isolation verified.",
+      "Cached operations service image hash retained from initial environment; no claim of rebuilding backend jar at current application commit.",
+      "No module-wide or all-form persistence acceptance inferred."
+    ],
+    "primaryDesktopLoginChecks": 18,
+    "primaryDesktopLogin200Count": 18,
+    "postCleanupDesktopLogin": {
+      "normalTlsValidation": true,
+      "httpStatus": 200,
+      "milliseconds": 328
+    },
+    "browserSourceHashes": {
+      "normalization": "The Windows test file used LF for lines 1 through 68 and CRLF for its last two lines. Git stores LF and omits one trailing empty line. Replacing the final LF of the archived file with CRLF CRLF reconstructs the exact executed bytes. This reconstruction was compared byte-for-byte.",
+      "qualification": "Windows CRLF bytes were executed; normalized Git LF bytes were not independently rerun. New browser file was not yet tracked at inspection HEAD e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4.",
+      "executedSourceAfterLfNormalizationSha256": "9babac7b1fde1d5709878941ebcac3f4968961468dced1c495655f0bda67bea3",
+      "windowsExecutedSha256": "43d6e9c4305cd0cfa338110ffb5fe32c9770606020b751970080e2ccd3dc39fa",
+      "gitNormalizedLfSha256": "f6121dad4e6722837f0214a2d2624f74b453f488662391321d677595bc6ff102"
+    }
+  },
+  "initialAttemptChecks": [
+    {
+      "tablesWithoutForceRls": 0,
+      "operationsMigrationsApplied": 56,
+      "name": "Canonical fresh database initialization",
+      "result": "PASS"
+    },
+    {
+      "authorityEvidence": 4,
+      "workforceGrants": 62,
+      "name": "Existing canonical synthetic seed",
+      "result": "PASS"
+    },
+    {
+      "tablesWithoutForceRls": 0,
+      "m22Items": 0,
+      "unsafeRuntimeRoles": 0,
+      "name": "Pre-save aggregate",
+      "result": "PASS"
+    },
+    {
+      "hostMachineTrustChanged": false,
+      "tlsBypass": false,
+      "name": "Disposable public CA NSS import",
+      "result": "PASS"
+    },
+    {
+      "error": "browserType.launchPersistentContext timeout before page creation/navigation",
+      "timeoutMs": 180000,
+      "name": "Chromium context launch",
+      "result": "FAIL_ENVIRONMENT"
+    },
+    {
+      "name": "Normal OIDC sign-in",
+      "result": "NOT_EXECUTED"
+    },
+    {
+      "name": "Visible stock save, navigation, reload, replay",
+      "result": "NOT_EXECUTED"
+    },
+    {
+      "error": "Docker Desktop Linux Engine HTTP500 on container inspect; psql did not execute",
+      "name": "First post-attempt aggregate",
+      "result": "BLOCKED"
+    },
+    {
+      "m22Items": 0,
+      "allCommandReceipts": 0,
+      "m22AuditEvents": 0,
+      "name": "Final read-only reconciliation",
+      "result": "PASS"
+    }
+  ],
+  "initialAttemptLimitations": [
+    "No actual visible form persistence or scoped-permission browser proof obtained.",
+    "Infrastructure pressure coincided with Docker API500 and desktop timeout; no OOM diagnosis or product defect asserted.",
+    "Apt installation618.1s; image export/unpack299.3s.",
+    "Initial cached issuers expected service_client while canonical init supplies service_clients; rebuilt unchanged current issuer instead of changing auth.",
+    "Initial snapshot bind path was corrected to snapshot root. Docker may have created an empty .next directory in publisher snapshot; parent notified; no compiled files edited.",
+    "Hospital/module acceptance and production readiness remain unverified."
+  ],
+  "databaseReproducibility": {
+    "scope": "Disposable synthetic project only; never run against desktop or hospital databases",
+    "queryMode": "BEGIN READ ONLY; actual restricted TCP login; ROLLBACK; only aggregate outputs",
+    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsItems',c.relowner=r.oid,'rls',c.relrowsecurity,'forceRls',c.relforcerowsecurity) FROM pg_roles r JOIN pg_class c ON c.oid='synqoria_operations.items'::regclass WHERE r.rolname=current_user;\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',count(*),'status',max(status),'version',max(version),'stationery',bool_and(fields->>'stockClass'='STATIONERY'),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'auditVersion',(SELECT max(item_version) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'outboxVersion',(SELECT max(event_version) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version=1)) FROM synqoria_operations.items WHERE id=:'item'::uuid;\nSELECT set_config('synqoria.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n",
+    "exactExecutedSqlSha256": "0f04517d77e6b5f5e28d72fe0ceacccfc79c324a2c01b586e270741cb04bce0c",
+    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"synqoria_operations_runtime\" {print $3}' /run/synqoria/role_passwords)\"\nexec psql -h 127.0.0.1 -U synqoria_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -f /tmp/verify-m22.sql\n",
+    "runtimeLoginScriptNote": "Exact deterministic executed text: original verify-m22.sh input copied to private PG then tr -d carriage-return. PGPASSWORD reads only own generated volume; credentials never printed or persisted outside own volume.",
+    "parameters": {
+      "facility": "Browser receipt.facility, validated UUID before passing -v facility",
+      "item": "Browser receipt.id, validated UUID before passing -v item",
+      "wrongFacility": "00000000-0000-4000-8000-000000000098 fixed synthetic negative control",
+      "cell": "Browser receipt.cell, validated UUID before passing -v cell",
+      "wrongCell": "00000000-0000-4000-8000-000000000099 fixed synthetic negative control"
+    },
+    "repeatCommands": [
+      "Write exactSql verbatim to a new disposable fixture /tmp/verify-m22.sql; write runtimeLoginScriptLf to its /tmp/verify-m22.sh.",
+      "sh /tmp/verify-m22.sh <validated synthetic receipt.id> <validated receipt.cell> <validated receipt.facility>",
+      "Require currentRole synqoria_operations_runtime; superuser=false, bypassRls=false, ownsItems=false, rls=true, forceRls=true.",
+      "Require authorized item/version/audit/auditVersion/outbox/outboxVersion/idempotencyReceipts1 and QUARANTINED/STATIONERY.",
+      "Require all four aggregate counts0 for wrong-cell and wrong-facility."
+    ],
+    "additionalAdminReadOnlyQuery": "SELECT json_build_object('auditCreate',(SELECT count(*) FROM synqoria_operations.audit_events WHERE module_id='M22' AND action='CREATE'),'outboxCreate',(SELECT count(*) FROM synqoria_operations.outbox WHERE module_id='M22' AND event_type='CREATE'));",
+    "additionalQueryScope": "Own initially empty M22 synthetic fixture only, after exactly one create. Not a query to assert production-wide totals."
+  },
+  "disposableEnvironmentReproduction": {
+    "creationSourceCommit": "4cb5b5a661f1efa8bf2d3549320241f0c86564d9",
+    "canonicalReferences": [
+      "deploy/synthetic/compose.yaml",
+      "deploy/synthetic/compose.e2e.yaml",
+      "deploy/synthetic/init/secrets.sh",
+      "deploy/synthetic/init/db-init.sh",
+      "deploy/synthetic/init/seed.sh",
+      "deploy/synthetic/init/personas.catalog",
+      "deploy/synthetic/oidc-issuer/Dockerfile",
+      "deploy/synthetic/oidc-issuer/Issuer.java",
+      "deploy/synthetic/e2e/tls-edge.mjs",
+      "services/operations-core/synthetic-data/m27/m27_synthetic_roster.sql",
+      "tests/m21_isolated_persistence_20261129.cjs",
+      "docs/program/handoffs/evidence/ui-2026-11-29/procurement-save-and-reload.json"
+    ],
+    "externalState": "All generated credentials, private keys and browser profiles outside Git; fresh own secrets and authority volumes plus own PostgreSQL data volume. No reused desktop volume/environment/session.",
+    "configGeneration": "Set SYNQORIA_SYNTHETIC_WEB_PORT=21443 and SYNQORIA_SYNTHETIC_OIDC_PORT=21444; docker compose --profile tools -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml config --format json.",
+    "configProjection": [
+      "Assign unique project synqoria-additional-form-<ten fresh lowercase hex digits>; own TEMP folder basename must equal project.",
+      "Retain exactly secrets-init,postgres,db-init,seed,oidc-issuer,operations-core,web,tls-edge; remove build/profile entries and depends_on entries referring to omitted optional workers.",
+      "Retain backend internal=true and edge networks; define only own secrets/authority volumes with no external names. Cap each selected service768MiB.",
+      "Build unchanged canonical issuer Dockerfile to own isolated image tag because cached issuer images expected obsolete singular service_client. Set JAVA_TOOL_OPTIONS=-Dsun.net.httpserver.maxIdleConnections=0 for own issuer only.",
+      "Mount verified frozen published Next build ROOT read-only at /app/apps/web/.next; retain only /tmp tmpfs for web so absent snapshot cache mountpoint is not created through read-only bind.",
+      "Browser ports remain loopback21443 for web and21444 for issuer. No desktop host port/domain/credential changes."
+    ],
+    "firstInitialization": [
+      "docker compose -f <own projected compose.json> up -d --no-build secrets-init postgres db-init oidc-issuer operations-core web tls-edge",
+      "Require db-init exit0 and restricted-role/FORCE-RLS outputs; docker compose -f <own projected compose.json> run --rm --no-deps seed once, using unchanged existing seed.",
+      "Use existing storesclerk persona and m22:create from canonical source, never add missing create grant to legacy storekeeper."
+    ],
+    "recoveryActuallyExecuted": [
+      "Initial Docker Chromium launch timed out before navigation; stop only own browser and five services; retain own volumes.",
+      "Start own PostgreSQL alone, wait pg_isready, verify M22items0/audit0/receipts0, stop PostgreSQL; no bootstrap, migration or roster replay.",
+      "After parent verified new build MRO-wKpn6i0v4WTa-xBaY/app7eeb95652946cb9b017bea5c709d5def6da9abea and main trusted login200, update only own read-only snapshot bind.",
+      "docker compose -f <own projected compose.json> up -d --no-deps --no-build postgres oidc-issuer operations-core web tls-edge; require private health and exact BUILD_ID.",
+      "Run one native host Chrome probe with prepared per-profile public CA and normal OIDC; inspect journal before considering any retry. No retry was executed."
+    ],
+    "trustReference": "Existing successful procurement-save-and-reload.json fixturePreparation: fresh Chrome Default/ServerCertificate, official Chromium trusted metadata3, no Windows store changes; same exact resolver mapping as existing M21 test.",
+    "cleanupActuallyExecuted": "After browser closed, read-only DB checks and saved evidence: docker compose -f <exact own projected compose.json> down --volumes --remove-orphans exit0; verify no exact-project containers/named volumes; delete only validated own authenticated Chrome profile.",
+    "reproductionLimitation": "Public config source, exact projection and read-only SQL recorded; private generated runtime credentials/state were intentionally destroyed. A repeat requires a new independently generated disposable fixture; source evidence does not assert that an arbitrary newly built installation has already passed."
+  },
+  "initialAttemptSafety": {
+    "desktopDatabaseTouched": false,
+    "tokenInjection": false,
+    "desktopRosterChanged": false,
+    "noFormRequestIssued": "Proven by launch await throwing before any page creation; confirmed zero DB aggregates",
+    "hostTrustChanged": false,
+    "permissionsAdded": false,
+    "tlsValidationDisabled": false,
+    "clinicalOrDispensingAction": false
+  }
+}

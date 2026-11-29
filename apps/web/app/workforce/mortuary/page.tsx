@@ -1,3 +1,4 @@
-import {MortuaryDirectory} from "../../../components/MortuaryDirectory";
-export const metadata={title:"Mortuary workstations (M27) · SYNQORIA"};
-export default function MortuaryPage(){return <MortuaryDirectory/>;}
+import {redirect} from "next/navigation";
+export const metadata={title:"Mortuary register · SYNQORIA"};
+/** Preserve the existing entry bookmark and continue in the ordinary workspace. */
+export default function MortuaryWorkspaceEntry(){redirect("/workforce/clinical/M27-S01");}

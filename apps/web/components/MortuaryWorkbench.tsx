@@ -2,6 +2,8 @@
 
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
+import {workspaceNavigationIntent} from "../lib/app-shell/navigation-intent";
+import {RefusalState} from "./app-shell/RefusalState";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 import {hasKey,lookup} from "../lib/ops-lang/i18n";
@@ -29,6 +31,13 @@ type FieldKey="evidenceRef"|"storageCode"|"receivingStaffId"|"recipientRef"|"aut
  |"sealRef"|"conditionCode"|"witnessStaffId"|"belongingsReleaseRef";
 type Field={key:FieldKey;label:string;labelFr:string;hint:string};
 type State="loading"|"authorized"|"signin"|"forbidden"|"unavailable";
+const taskLabelsFr:Record<Screen,string>={
+ "M27-S01":"Ouvrir le dossier de garde",
+ "M27-S02":"Enregistrer l’admission",
+ "M27-S03":"Enregistrer le transfert de garde",
+ "M27-S04":"Autoriser la remise",
+ "M27-S05":"Confirmer la remise"
+};
 const apiPrefix="/api/operations/proxy/M27/";
 const emailLessCode=/^[A-Za-z0-9_.:/-]{1,160}$/;
 const uuid=/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/;
@@ -134,6 +143,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const screen=screenId as Screen;
  const {lang:language,change:setLanguage}=useOpsLang();
  const [state,setState]=useState<State>("loading");
+ const [readRefusal,setReadRefusal]=useState<{status?:number;code?:string}>({});
  const [records,setRecords]=useState<CaseView[]>([]);
  const [selectedId,setSelectedId]=useState("");
  const [custody,setCustody]=useState<Custody[]>([]);
@@ -160,6 +170,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   request<CaseView[]>("cases?limit=100")
    .then(data=>{if(alive){setRecords(data);setState("authorized");}})
    .catch(err=>{if(alive){
+    setReadRefusal({status:(err as {status?:number}).status,code:err instanceof Error?err.message:undefined});
     setState((err as {status?:number}).status===401?"signin":
       (err as {status?:number}).status===403?"forbidden":"unavailable");
     setNotice(message(err));
@@ -262,12 +273,11 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    <small id={screenId+"-"+key+"-hint"}>{hint}</small>
   </label>);
  const activeAction=available[0]||null;
- return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation">
+ return <main className={styles.root} lang={language} aria-labelledby="mortuary-workstation" data-module-id="M27" data-screen-id={screenId}>
   <header className={styles.intro}>
    <div>
-    <p className={styles.eyebrow}>SYNQORIA · M27 · {screenId}</p>
     <h1 id="mortuary-workstation">{say(name,nameFr)}</h1>
-    <p className={styles.subtitle}>{say(primaryAction,"Traçabilité, sécurité et double validation")}</p>
+    <p className={styles.subtitle}>{language==="fr"?taskLabelsFr[screen]:primaryAction}</p>
     <p className={styles.hint}>
      {say("No free-text patient names are collected. Every action requires a current staff shift and independently issued evidence.",
       "Aucun nom libre n'est recueilli. Chaque action nécessite une habilitation en cours et des preuves indépendantes.")}
@@ -279,20 +289,21 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
    </div>
   </header>
-  {notice&&<p role="alert" className={styles.notice}>{notice}</p>}
+  {notice&&!(state==="forbidden"&&readRefusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.notice}>{notice}</p>}
   {state==="loading"&&<p role="status">{say("Verifying hospital identity and loading records…",
    "Vérification des autorisations et chargement…")}</p>}
   {state==="signin"&&<section className={styles.gate}>
    <h2>{say("Verified hospital sign-in required","Connexion hospitalière vérifiée requise")}</h2>
    <p>{say("Access is blocked until the authorized OIDC session is established.",
     "L'accès reste bloqué sans une session institutionnelle valide.")}</p>
-   <a className={styles.primaryLink} href="/api/operations/auth/start">
+   <a className={styles.primaryLink} href="/login?workspace=operations">
     {say("Sign in with hospital identity","Se connecter avec l'identité institutionnelle")}</a>
   </section>}
   {(state==="unavailable"||state==="forbidden")&&<section className={styles.gate}>
+   {state==="forbidden"&&readRefusal.code==="workforce_shift_inactive"?<RefusalState status={readRefusal.status} code={readRefusal.code}/>:<>
    <h2>{say("Access not available","Accès indisponible")}</h2>
    <p>{say("Hospital identity, roster revision, shift, operational grants and registry evidence must be configured and verified.",
-    "L'identité, les habilitations, les gardes et les justificatifs institutionnels doivent être vérifiés.")}</p>
+    "L'identité, les habilitations, les gardes et les justificatifs institutionnels doivent être vérifiés.")}</p></> }
   </section>}
   {state==="authorized"&&<div className={styles.columns}>
    <section className={styles.panel} aria-label="Authorized mortuary register">
@@ -463,9 +474,9 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      </section>}
    </div>
   </div>}
-  <nav className={styles.links} aria-label="Mortuary module navigation">
-   <Link href="/workforce/mortuary">{say("All mortuary workstations","Tous les écrans du module")}</Link>
-   <Link href="/workforce/operations">{say("Hospital operations","Opérations hospitalières")}</Link>
+  <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
+   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
+   <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
   </nav>
  </main>;
 }

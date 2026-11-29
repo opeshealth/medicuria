@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import {
@@ -49,7 +49,7 @@ function ScreenBody({screen,fields,locale}:{screen:CanonicalRouteSpec;fields:Ret
  return <section className="syn-route-cols"><div className="syn-route-check"><h3>{t.summary}</h3><dl className="syn-route-descriptors">{fields.map(f=><div key={f.key}><dt>{f.label}</dt><dd>{t.none}</dd></div>)}</dl></div><div className="syn-route-check"><h3>{t.clinical}</h3><EmptySource message={t.noRecords} detail={t.noPermission}/></div></section>;
 }
 export default function UnintegratedScreen({screen,moduleName,detail,peers,flowPaths,documents,workingRoute}:{workingRoute?:string;screen:CanonicalRouteSpec;moduleName:string;detail?:ExtendedSpec;peers:readonly {id:string;name:string}[];flowPaths:readonly FlowPath[];documents:readonly DocumentLink[]}){
- const [locale,setLocale]=useState<"en"|"fr">("en");useShellLangSync(setLocale);
+ const [locale,setLocale]=useShellLanguage();
  const [tab,setTab]=useState<"screen"|"workflows"|"documents">("screen");
  const [query,setQuery]=useState("");
  const [staff,setStaff]=useState<SafeStaffState>("not-checked");

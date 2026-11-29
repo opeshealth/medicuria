@@ -29,6 +29,7 @@ function buildCombinedItems():UnifiedDocumentItem[]{
  }
  return [...byId.values()];
 }
+export const dynamic = "force-static";
 export default function UnifiedHospitalDocumentCatalogue(){
  return <UnifiedHospitalDocuments items={buildCombinedItems()}/>;
 }

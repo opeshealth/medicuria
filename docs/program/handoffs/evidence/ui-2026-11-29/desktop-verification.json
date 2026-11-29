@@ -1,0 +1,1500 @@
+{
+  "schemaVersion": "synqoria.desktop-workspace-verification.v1",
+  "date": "2026-11-29",
+  "repository": "exerateanalytical/synqoria",
+  "pullRequest": 473,
+  "baseMain": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "behaviorCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
+  "engineeringExecutor": "Codex desktop and three coordinated workers",
+  "independentReviewer": null,
+  "hospitalReleaseAuthorized": false,
+  "allFormSavesVerified": false,
+  "desktop": {
+    "login": "https://web-synthetic.test:13443/login",
+    "workforce": "https://web-synthetic.test:13443/workforce",
+    "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+    "nodeBuild": "26.13.0",
+    "nodeInExistingWebContainer": "24.22.2",
+    "next": "16.4.5",
+    "chrome": "158.0.8127.88",
+    "publisher": "tools/watch-local-ui-preview.ps1",
+    "continuousUpdates": false,
+    "buildId": "Fz_MkDSwjDHxxboaJK9rD",
+    "generatedPages": 1324,
+    "loginHTTP": 200,
+    "normalOperationsStartHTTP": 302,
+    "normalOperationsRedirectHost": "oidc-synthetic.test",
+    "applicationSource": "d1d6def9306e4d2737c9ba68e13faf765aeb58cb",
+    "loginProbe": "Trusted Windows HTTPS verified on the installed build. See desktop-preview-runtime.json for the measured restoration and seven matching script responses.",
+    "certificateReadback": {
+      "subject": "web-synthetic.test",
+      "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+      "expiresUTCDate": "2027-02-26",
+      "dnsNameMatches": true,
+      "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
+      "windowsTlsClient": "System.Net.Security.SslStream negotiated TLS 1.2 with its default name and chain validation.",
+      "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
+      "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
+      "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
+    }
+  },
+  "localSuite": {
+    "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs",
+    "browserSuitesEnabled": [
+      "SYNQORIA_HR_BROWSER_TESTS",
+      "SYNQORIA_M10_BROWSER_TESTS",
+      "SYNQORIA_LOGIN_UI_BROWSER"
+    ],
+    "tests": 197,
+    "passed": 197,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 24560.3007,
+    "stdoutSHA256": "1557029674d4a1660d68a799a36abb987c0683c90e7f84ba70aa5c144fc756de",
+    "qualification": "Initial integrated run at the recorded behavior commit. The archived log contains the later 213-test run at 5d7517fb."
+  },
+  "otherChecks": {
+    "m28m33": {
+      "command": "node --test tests/m28_analytics_frontend.test.mjs tests/m33_screens_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "overlapWithLocalSuite": true
+    },
+    "acceptance": {
+      "commands": [
+        "python tools/verify_module_acceptance.py",
+        "python tools/verify_module_acceptance.py --self-test",
+        "python tools/verify_acceptance_crosswalk.py",
+        "python tools/verify_spec_extraction.py",
+        "python tools/refresh_acceptance_status.py --check",
+        "python tools/check_acceptance_pr_updates.py origin/main"
+      ],
+      "allExitCodes": 0,
+      "modules": 40,
+      "modulesAccepted": 0,
+      "registeredModuleScreens": 249,
+      "registeredSharedScreens": 12,
+      "independentAcceptance": "Pending"
+    }
+  },
+  "authNavigation": {
+    "scope": "Actual desktop HTTPS document navigation and API calls. Browser recovery converts only intended sign-in error documents into a localized recovery screen.",
+    "results": [
+      {
+        "request": "GET /api/operations/auth/callback without code",
+        "documentHTTP": 400,
+        "documentMediaType": "text/html",
+        "apiHTTP": 400,
+        "apiMediaType": "application/json"
+      },
+      {
+        "request": "GET /api/auth/oidc/start with unprovisioned staff identity",
+        "documentHTTP": 503,
+        "documentMediaType": "text/html",
+        "apiHTTP": 503,
+        "apiBody": "empty"
+      },
+      {
+        "request": "GET /api/operations/auth/start",
+        "http": 302,
+        "redirectHost": "oidc-synthetic.test"
+      },
+      {
+        "request": "GET /login",
+        "http": 200,
+        "mediaType": "text/html"
+      }
+    ]
+  },
+  "artifacts": {
+    "broadLiveObservations": "installed-route-observations.json",
+    "sixRoleJourneys": "role-desktop-journeys.json",
+    "procurementPersistence": "procurement-save-and-reload.json",
+    "notePersistence": "../../FORM_PERSISTENCE_VERIFICATION_2026-11-29_AGENT9.json",
+    "standaloneBrowserResults": "final-browser-regressions.json",
+    "allPagesFrozenBuild": "final-desktop-screen-audit.json",
+    "isolatedNoteAttempt": "m05-isolated-note-attempt.json",
+    "observationDatabase": "observation-database-regressions.json",
+    "postFixDesktop": "post-fix-desktop-verification.json",
+    "integratedContracts": "final-ui-contracts.json",
+    "allStandaloneBrowserPrograms": "final-browser-suite.json",
+    "accountantShiftRenewal": "accountant-shift-renewal.json",
+    "finalClinicalNavigation": "clinical-navigation-followup.json",
+    "englishFullSweep": "english-desktop-screen-audit.json",
+    "workAreaAndTaskClicks": "role-menu-clicks.json",
+    "accessibilityAndContrast": "accessibility-desktop.json",
+    "doctorNoteFollowup": "m05-isolated-note-followup.json",
+    "sharedPickerDesktop": "desktop-picker-smoke.json",
+    "finalApplicationRegression": "final-regression-rollup.json",
+    "bilingualBuildSweep": "final-bilingual-screen-audit.json",
+    "observationLanguageOnDesktop": "observation-locale-desktop.json",
+    "finalDesktopApplicationTests": "final-publication-regressions.json",
+    "sharedClinicalRouteRunner": "shared-clinical-route-runner.json",
+    "unsignedCanonicalRouteRunner": "shared-canonical-runner.json",
+    "stockCreateRetry": "m22-create-retry-persistence.json",
+    "templateEdit": "template-edit-persistence.json",
+    "shellTablet": "shared-shell-tablet-accessibility.json",
+    "staffRoleObservations": "staff-role-navigation-observations.json",
+    "homeAndShift": "staff-dashboard-shift-followup.json",
+    "roleStarts": "role-workspace-starts.json",
+    "staffHeader": "operations-staff-header.json",
+    "staffHeaderInstalled": "operations-staff-header-desktop.json",
+    "latestLocalRegression": "workspace-operations-regressions.json"
+  },
+  "unresolved": [
+    {
+      "area": "M16 referrals",
+      "owner": "Synthetic deployment and identity integration leads",
+      "finding": "Five pages report missing setup. The existing desktop edge has neither the canonical referral route nor a matching certificate name. The installed issuer lacks the dedicated referral personas.",
+      "required": "Provision the canonical HTTPS route and audience, renew trust through the deployment process, then validate an existing authorized referral account."
+    },
+    {
+      "area": "M28 and M33",
+      "owner": "P03, analytics and identity deployment owners",
+      "finding": "Five analytics and seven identity workstations require verified staff identity and configured services. Setup errors now have localized recovery text.",
+      "required": "Connect the approved staff issuer, introspection and grant authorities, analytics audience and scoped identity database before testing positive workflows."
+    },
+    {
+      "area": "M18 patient portal",
+      "owner": "Portal and patient identity integration owners",
+      "finding": "The installed HTTPS portal origin was corrected. Patient pages load. Protected record, appointment, bill, thread and preference reads still require a verified patient session.",
+      "required": "Supply the verified patient-session resolver and the external providers before positive patient commands can be exercised."
+    },
+    {
+      "area": "Hospital deployment",
+      "owner": "Integration lead, independent clinical and operations reviewers",
+      "finding": "Synthetic engineering checks cover the identified routes and named workflows. The approved real issuer, every durable form save, independent whole-spec review and clinical release are outstanding.",
+      "required": "Keep Issue #71 and all clinical release gates in place."
+    },
+    {
+      "area": "M05 consent prerequisite and M32 receipt recovery",
+      "owner": "Privacy domain and shared BFF integration owners",
+      "finding": "In a separate synthetic installation, the real consent creation call returned HTTP 503 after one directive committed. The doctor could not proceed to an encounter or unsigned note. No second command was sent.",
+      "required": "Preserve the original unknown outcome. The clinical and deployment owners must reconcile the filtered encounter lookup and normal clinician permissions before testing doctor note save and reload.",
+      "historicalAttempt": true,
+      "followup": "A separate installation completed the existing synthetic directive workflow, including replay of its recorded create receipt and a single database command. The original attempt remains a historical 503. The reproducible current blocker is the patient-scoped encounter lookup recorded below."
+    },
+    {
+      "area": "Nurse self-attendance",
+      "owner": "Workforce identity, M24 and hospital deployment owners",
+      "finding": "M24-S03 and M24-S04 provide roster and privileged HR attendance review. The current attendance contract accepts staff identifiers and times from authorized HR users. An employee self-service contract bound to hospital presence was not identified.",
+      "required": "Provide a verified staff-to-employee mapping, assigned shift scope and the hospital's trusted on-site presence mechanism before enabling nurse self check-in and check-out.",
+      "source": "contracts/openapi/synqoria-m24-hr-v1.yaml"
+    },
+    {
+      "area": "Historical module-owned navigation runners",
+      "owner": "Module test owners and integration lead",
+      "finding": "Thirteen module-specific legacy browser test files still look for a section inside #app-sidebar. The unified shell places the primary area there and the workspace chooser and tasks in the content pane.",
+      "required": "Reconcile these historical test selectors with the current user journey while retaining each module's authorization, workflow and independent acceptance checks."
+    },
+    {
+      "area": "M04/M05 patient-scoped encounter lookup",
+      "owner": "Clinical workflow owner, P03 owner and deployment integration lead",
+      "finding": "The isolated image rejects the patient filter with HTTP 400 even for a ward clerk who can read the same encounter in the unfiltered list. Its compiled handler predates the filter in the source. The current source also requires encounter.worklist, which the published clinician lacks.",
+      "required": "Publish the reviewed source-matching clinical build, establish the permitted patient-scoped clinician lookup, then execute note creation, save and full reload through the visible application.",
+      "artifact": "m05-isolated-note-followup.json"
+    }
+  ],
+  "hostedCI": {
+    "acrossBehaviorCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
+    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46210043881",
+    "job": 141181490495,
+    "stepsExecuted": 0,
+    "reportedConclusion": "failure",
+    "annotation": "The job was not started because an Actions budget is preventing further use."
+  },
+  "formInventory": {
+    "method": "JSX/TSX source inventory at the recorded behavior commit",
+    "components": 125,
+    "forms": 169,
+    "editableControls": 861,
+    "qualification": "Contains search, filters and sign-in as well as write workflows. A count of controls cannot establish durable save behavior."
+  },
+  "controlledBrowserStatus": {
+    "initialRun": {
+      "scripts": 19,
+      "passed": 17,
+      "failed": 2
+    },
+    "portal": {
+      "initialFailure": "The prior request could satisfy the slot fixture's empty-time predicate.",
+      "followup": "The test holds each response until its loading state is visible and waits for that response to finish. Three fresh browser runs and an independent rerun each passed 24 assertion groups."
+    },
+    "encounters": {
+      "initialFailure": "The first visible check-in saving state could leave both record selectors enabled while the response was still pending.",
+      "reproducedIn": "tests/m04_encounter_overview_context.browser.mjs",
+      "firstSavingSelectorDisabledBeforeFix": [
+        false,
+        false
+      ],
+      "source": "5d7517fb63101338d8c9df29eea8f79e59657c8f",
+      "afterFix": [
+        true,
+        true
+      ],
+      "coordinatorFreshChromeRuns": 3,
+      "independentFreshChromeRuns": 1,
+      "assertionGroupsEach": 16,
+      "otherCoverage": "The 13-group shared observations fixture and the nine-group original isolation fixture also passed."
+    }
+  },
+  "postLockSuite": {
+    "source": "5d7517fb63101338d8c9df29eea8f79e59657c8f",
+    "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs",
+    "passed": 213,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 28929.6713,
+    "stdoutSHA256": "86929ac894e2be9a5dbee2483bac27fddf3394d75bffb52cd975ce4db4050c86",
+    "artifact": "integrated-ui-tests.log"
+  },
+  "observationRecovery": {
+    "source": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+    "command": "node tests/m06_context_isolation.browser.mjs",
+    "fixture": "Controlled browser HTTP receipt ledger. Tests lose the response after the existing capture or source-attachment command commits, then retry with the original ID, scope and expected revision. A definite decline on a later step preserves the recorded observation and directs the user to review it.",
+    "assertionGroups": 12,
+    "syntheticRequests": 13,
+    "browserServicePostgresIntegrated": false
+  },
+  "portalLocaleRecovery": {
+    "source": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+    "controlledBrowser": "13 focused portal and triage locale assertions, 8 responsive portal groups and 24 portal draft groups passed.",
+    "existingNodeTestsPassed": 10,
+    "frozenAuditLangExceptions": 9
+  },
+  "latestUISource": "d892f23596ff782577031b31a55fcf35e8457ff8",
+  "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
+  "imagingEditor": {
+    "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "browserCommand": "node tests/m12_report_context.browser.mjs",
+    "browserGroups": 14,
+    "controlledPosts": 2,
+    "contractCommand": "node --test tests/m12_imaging_web.test.mjs",
+    "contractsPassed": 6,
+    "baseline": "Switching between two requests could carry an unsigned draft into the second request without a prompt.",
+    "afterFix": "User can keep or discard, pending work locks the selected request, and superseded responses cannot restore the previous request. The imaging gate remains in place."
+  },
+  "databaseChecks": {
+    "scope": "Three independent disposable engineering checks with synthetic records.",
+    "observationsAndSharedLedger": {
+      "passed": 17,
+      "errors": 0,
+      "skipped": 0,
+      "source": "5d7517fb63101338d8c9df29eea8f79e59657c8f",
+      "runtime": "PostgreSQL 18.6, restricted clinical runtime without superuser or RLS bypass, four longitudinal tables enforce FORCE RLS.",
+      "qualification": "The shared command replay case uses encounter check-in. The observation suite verifies persistence and denial, and confirms local codes/free-text units and missing reference-range/critical-result behavior."
+    },
+    "notes": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "source": "5ab68126ad088980844484abc99679204aa09b12",
+      "continuousBrowserServicePostgres": false
+    },
+    "procurement": {
+      "continuousBrowserServicePostgres": true,
+      "description": "A single synthetic procurement draft saved through the visible form and reloaded from PostgreSQL with matching audit, outbox and deduplication records."
+    }
+  },
+  "publishedFollowup": {
+    "appSource": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "installedBuild": "-7STEMIvGPksSWgeKwpw2",
+    "desktopScreens": 20,
+    "twoWidthMeasurements": 40,
+    "documentLanguages": {
+      "fr": 20
+    },
+    "results": {
+      "rendered": 14,
+      "signin-required": 6
+    },
+    "hydratedFrenchContentChecks": 18,
+    "triageAndPortalFrenchCopyPassed": true,
+    "contractTestRevision": "63d6341f4be9b974e356dec7438f1ec49afd4256",
+    "contractTestResults": {
+      "tests": 223,
+      "suites": 0,
+      "pass": 223,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 14284.5469
+    },
+    "standaloneBrowserTests": {
+      "executed": 21,
+      "passed": 21,
+      "failed": 0,
+      "reportedAssertionGroups": 499,
+      "commandsWithoutReportedAssertionGroupCount": 1,
+      "layoutRouteWidthLanguageChecks": 56,
+      "layoutHomeWidthLanguageChecks": 16,
+      "allCommandsPassed": true
+    },
+    "hospitalReleaseAuthorized": false
+  },
+  "hostedAppRevision": {
+    "commit": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46218877238",
+    "job": 141208968156,
+    "stepsExecuted": 0,
+    "reportedConclusion": "failure",
+    "annotation": "The job was not started because an Actions budget is preventing further use."
+  },
+  "accountantFollowup": {
+    "originalFinding": "The existing demo accountant signs in. Both billing reads currently return 403 workforce_shift_inactive. Only aggregate metadata was inspected. The last seeded shift expired 10 November 2026.",
+    "change": "User-approved eight-hour renewal of the existing desktop accountant shift only.",
+    "untilUTC": "2026-11-29T09:52:55.459235+00:00",
+    "result": "A fresh Accountant card login, visible Refresh and both real billing GET endpoints returned HTTP 200.",
+    "historicalRoleJourney": "role-desktop-journeys.json"
+  },
+  "latestNavigationChanges": {
+    "applicationRevision": "bcae19688b984054ae526324469f53c27895e4e1",
+    "doctorForms": "An external workspace link could discard a diagnosis draft. Real Chrome checks now cover 22 diagnosis and 43 note groups, including keyboard and pending save navigation.",
+    "login": "A French login could open an English workspace. The sign-in page now persists an explicit language choice through normal authentication and restores the saved preference on a return visit.",
+    "localeBrowserGroups": 16,
+    "loginContractsWithChrome": {
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "contractSuite": {
+      "source": "bcae19688b984054ae526324469f53c27895e4e1",
+      "passed": 223,
+      "failed": 0,
+      "skipped": 0,
+      "standaloneCommandsPassed": 4
+    }
+  },
+  "subsequentDesktopVerification": {
+    "applicationCommit": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+    "installedWebBuild": "F3zc4Rrqbl3uiFzlJJP0p",
+    "publication": "Host and running web container reported the same build. The local publisher recorded successful deployment on 29 November.",
+    "englishSweep": {
+      "applicationCommit": "bcae19688b984054ae526324469f53c27895e4e1",
+      "build": "dOlExxcJdREQHxaWJTUKt",
+      "routes": 261,
+      "englishDocuments": 261,
+      "viewportSamples": 522,
+      "visibleTextBelow20px": 0,
+      "horizontalOverflow": 0,
+      "duplicatePrimaryNavigation": 0,
+      "rawJsonDocuments": 0,
+      "javascriptErrors": 0,
+      "rendered": 137,
+      "accessDenied": 74,
+      "signIn": 33,
+      "serviceUnavailable": 17
+    },
+    "frenchSweep": "The earlier frozen French run measured the same 261 routes at two widths. Nine documents had the wrong language attribute. A subsequent 20-route desktop recheck verified the corrected attribute and French triage and portal content. English and French full sweeps are on distinct builds.",
+    "normalMenuJourneys": {
+      "roles": [
+        "doctor",
+        "nurse",
+        "pharmacist",
+        "lab technician"
+      ],
+      "localeWidthCombinations": 16,
+      "checksPassed": 296,
+      "checksFailed": 0,
+      "mobileDrawerKeyboardJourneys": 8,
+      "clinicalWrites": 0
+    },
+    "loginLocaleFollowup": {
+      "realRoleWidthCases": 8,
+      "checksPassed": 104,
+      "checksFailed": 0,
+      "covered": "French choice through sign-in, return to login, and explicit switch back to English."
+    },
+    "accessibility": {
+      "pageVariants": 20,
+      "scansIncludingOpenDrawers": 28,
+      "automatedViolationInstances": 0,
+      "initialInconclusiveContrastCases": 3,
+      "manuallyMeasuredCases": 3,
+      "minimumObservedActiveLinkContrast": 7.56,
+      "independentAccessibilityReview": "pending"
+    },
+    "historyControls": {
+      "source": "9738e5f278b6492eef30c7f8a59f2b573f196591",
+      "realChromeDiagnosisGroups": 28,
+      "diagnosisConfirmationDialogs": 15,
+      "realChromeNoteGroups": 43,
+      "existingContractsPassed": 20,
+      "scope": "Cancelled or confirmed browser Back and Forward, pending writes, same-document hash navigation, keyboard, sidebar and native refresh. Cancellable history traversal verified in Chrome. Other engines require independent verification."
+    },
+    "selection": {
+      "source": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+      "controlledChromeGroups": 11,
+      "existingContractsPassed": 30,
+      "installedRoleJourneys": 4,
+      "installedConditionsPassed": 48,
+      "scope": "The first frame of a patient switch hides the former patient's details and encounter choices. Late responses, wrong-patient rows and refused lists cannot restore them. The installed desktop had one selectable patient, and its encounter read returned 400. A two-patient switch was exercised in the controlled browser fixture."
+    },
+    "hospitalReleaseAuthorized": false
+  },
+  "finalApplication": {
+    "applicationCommit": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+    "desktopBuild": "KhqnC25OnXV1Brwu2q1Vq",
+    "published": true,
+    "verifiedAgainstRunningWebContainer": true,
+    "regressionSuite": {
+      "integrated": {
+        "passed": 223,
+        "failed": 0,
+        "skipped": 0
+      },
+      "standaloneChromiumPrograms": {
+        "passed": 23,
+        "failed": 0
+      },
+      "commands": 24,
+      "measuredSeconds": 348.954,
+      "evidence": "final-regression-rollup.json"
+    },
+    "newSelectorCases": {
+      "patientAndEncounter": 11,
+      "bedAndNote": 16,
+      "behavior": "Changing the patient, encounter or ward immediately clears labels from the previous context. A delayed, refused or malformed read cannot restore them. Both suites use actual React/Chrome with controlled, synthetic HTTP."
+    },
+    "clinicalGates": "The visible doctor workflow still requires the patient-scoped encounter lookup and approved identity. A continuous procurement save and readback has its own database evidence.",
+    "releaseAuthorized": false
+  },
+  "subsequentPublication": {
+    "applicationCommit": "7d76f63533987d36410df93943b74d609d634941",
+    "desktopBuild": "tWviAy613bzEZ9VYMm8bG",
+    "publishedBuildVerified": true,
+    "sweep": {
+      "source": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+      "build": "KhqnC25OnXV1Brwu2q1Vq",
+      "screensPerLanguage": 261,
+      "documentObservations": 522,
+      "layoutMeasurements": 1044,
+      "rawDocuments": 0,
+      "smallTypeSamples": 0,
+      "horizontalOverflowSamples": 0,
+      "clientErrors": 0,
+      "languageMeasurement": "Document and region language were sampled at 320px. The second width measured layout. Three initially English pages became French after client startup. Two observation pages kept an English section and required the following fix."
+    },
+    "observationLanguage": {
+      "installedCases": 8,
+      "roles": [
+        "doctor",
+        "nurse"
+      ],
+      "widths": [
+        320,
+        1440
+      ],
+      "routes": [
+        "M06-S03",
+        "M06-S05"
+      ],
+      "individualLanguageControlsExercised": 20,
+      "existingPatientSelectionsRetained": 8,
+      "languageRetainedOnReload": 8,
+      "clinicalWrites": 0,
+      "clientErrors": 0,
+      "artifact": "observation-locale-desktop.json",
+      "coldStartLimitation": "Other English-first cold page loads are still possible before the browser applies a saved French preference."
+    },
+    "bedSelection": {
+      "sourceOfAllowedStates": "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
+      "sourceOfAssignmentCheck": "services/clinical-core/src/main/java/org/synqoria/facility/BedOccupancyJdbc.java",
+      "regression": "The previous picker offered a free bed when presented with an unknown service state. The existing PostgreSQL schema defines IN_SERVICE and OUT_OF_SERVICE. Only an in-service bed with a null assignment is offered. An invalid assignment or unrecognized state leaves the list unavailable.",
+      "command": "node tests/scoped_note_bed_pickers.browser.mjs",
+      "realChromeControlledGroups": 20,
+      "clinicalWrites": 0
+    },
+    "triageLayout": {
+      "screen": "M03-S04",
+      "observedBefore": "The previous desktop sweep had a clean empty selector. A populated synthetic triage selector subsequently measured 623px document width at a 320px viewport. The existing triage stylesheet now constrains the native selector and its grid labels."
+    },
+    "hospitalReleaseAuthorized": false
+  },
+  "finalDesktopPublication": {
+    "source": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+    "installedBuild": "3XiJknke2hORFDrkFnNys",
+    "localAndInstalledBuildMatch": true,
+    "scope": "The last product change fits the same native case selector in the triage review and command panes. Previous scope, language, billing and durable procurement checks retain their original revisions and qualifications.",
+    "triageFinding": "The first repair reduced the read-pane control to the available width. Its adjacent command-pane select still enlarged the phone document to 623px. A common selector rule applies to both real components. The shared test waits for populated choices in both panes.",
+    "hospitalReleaseAuthorized": false,
+    "normalWorkstationLanguageChecks": {
+      "cases": 8,
+      "verifiedControlActivations": 20,
+      "selectedPatientsInFirstPass": 7,
+      "firstPassQualification": "One mobile doctor case had no selectable patient during its initial wait. Existing empty selection and language were preserved.",
+      "freshDoctorPhoneRecheck": {
+        "selectedPatientRetained": true,
+        "controlsExercised": 2,
+        "registryListHTTP": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ]
+      },
+      "artifact": "observation-locale-desktop.json"
+    },
+    "accountantOnFinalBuild": {
+      "normalSignInAndVisibleRefresh": true,
+      "accountsHTTP": 200,
+      "currencySettingsHTTP": 200,
+      "additionalRosterWrites": 0,
+      "expiresUTC": "2026-11-29T09:52:55.459235+00:00",
+      "artifact": "accountant-shift-renewal.json"
+    },
+    "regressions": {
+      "source": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+      "build": "3XiJknke2hORFDrkFnNys",
+      "summary": {
+        "nodeTests": 223,
+        "nodePass": 223,
+        "nodeFail": 0,
+        "nodeSkip": 0,
+        "standaloneBrowserPrograms": 23,
+        "standaloneProgramsPass": 23,
+        "standaloneProgramsFail": 0
+      },
+      "elapsedSeconds": 265.422,
+      "sourceFilesChecked": 1420,
+      "evidence": "final-publication-regressions.json"
+    },
+    "sharedClinicalChecks": {
+      "source": "7dc982fd57f8a774a94577454b2e7135ee15e73e",
+      "build": "3XiJknke2hORFDrkFnNys",
+      "screens": 19,
+      "viewportCases": 57,
+      "apiChecks": 12,
+      "unsignedScopeRefusals": 6,
+      "verifiedRedirects": 1,
+      "errors": 0,
+      "populatedTriageCases": 6,
+      "actualWidths": [
+        320,
+        768,
+        1440
+      ],
+      "populatedControlsChecked": 12,
+      "computedTextPx": 20,
+      "evidence": "shared-clinical-route-runner.json"
+    },
+    "unsignedCanonicalChecks": {
+      "result": {
+        "canonicalRoutes": 261,
+        "visited": 261,
+        "renderedRoutes": 261,
+        "actualFallbackRoutes": 23,
+        "layouts": 7,
+        "viewportCases": 42,
+        "expectedViewportCases": 42,
+        "responsiveRepresentatives": 14,
+        "homeViewportCases": 3,
+        "unknownRouteActualStatus": 404,
+        "samples": 14,
+        "expectedSamples": 14,
+        "clinicalAccepted": 0
+      },
+      "elapsedSeconds": 193.344,
+      "fallbackBoundary": "On the separate signed-out build, 23 routes showed their locked fallback. Seven representative fallback pages exercised tab clicks, authorization and the disabled action. This environment has no connected hospital identity or service configuration.",
+      "limitedScreenshots": 14,
+      "clinicalCommands": 0,
+      "evidence": "shared-canonical-runner.json"
+    }
+  },
+  "postPublicationWorkspaceUX": {
+    "workforceUISource": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+    "applicationSource": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+    "desktopBuild": "-MZN8abCWHHhINyF94d8t",
+    "desktopTrustedLoginHTTP": 200,
+    "actualUnknownWorkstationHTTP": 404,
+    "staticPublicPagesInBuild": 949,
+    "prerenderedProtectedPages": 0,
+    "initialLanguage": {
+      "coldVisits": 24,
+      "initiallyWrongLanguageBeforeFix": 12,
+      "initiallyWrongLanguageAfterFix": 0,
+      "canonicalScreens": 261,
+      "unsignedHTMLResponsesAcrossTwoLanguages": 522,
+      "result": "workspace-first-language.json"
+    },
+    "keyboardAndStartingTasks": {
+      "controlledRoleWidthLanguageCases": 24,
+      "controlledAssertions": 284,
+      "installedNurseStartingTaskAssertions": 48,
+      "adminReloadAndKeyboard": {
+        "platformHTTP": 200,
+        "workforceHTTP": 200,
+        "initialAdminContributionTimedOutOnAnEarlierBuild": true
+      },
+      "result": "shared-navigation-usability.json"
+    },
+    "encounterToClinicalWorkspace": {
+      "controlledBrowserGroups": 21,
+      "actualPatientFilteredLookupHTTP": 400,
+      "installedDoctorNoteSave": "unverified",
+      "result": "clinician-entry-workflows.json"
+    },
+    "accountant": {
+      "existingGrants": 3,
+      "rowsRenewed": 1,
+      "normalBillingAccountsHTTP": 200,
+      "normalBillingCurrenciesHTTP": 200,
+      "expiresUTC": "2026-11-29T09:52:55.459235+00:00",
+      "result": "accountant-shift-renewal.json"
+    },
+    "hostedApplicationCheck": {
+      "revision": "8897fed43c1110bccedd638e5f71bb1220711bbe",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46223249013",
+      "job": 141222451457,
+      "executedSteps": 0,
+      "reason": "GitHub Actions budget"
+    },
+    "independentReviewer": null,
+    "hospitalReleaseAuthorized": false
+  },
+  "currentPublishedApplication": {
+    "source": "d892f23596ff782577031b31a55fcf35e8457ff8",
+    "localVerificationHead": "775fe79978e4ef0b47beb4b71fbba2c766997dfe",
+    "build": "veAhqVaJUEk0rktg7qQDa",
+    "desktop": "https://web-synthetic.test:13443/login",
+    "desktopPublicationUTC": "2026-11-29T08:08:19Z",
+    "installedWorkstations": {
+      "file": "operations-record-workstations.json",
+      "checks": {
+        "completed": 522,
+        "withHeadingCodes": 0,
+        "withTaskLinkCodes": 0,
+        "withNavigationLabelCodes": 0,
+        "languageMismatches": 0,
+        "unavailableMeasurements": 0,
+        "multiplePageHeadings": 0,
+        "unintegratedScreens": 0,
+        "measuredTextElements": 13654,
+        "textElementsBelow20px": 0,
+        "overflows": 0
+      },
+      "publicPresentationOnly": true
+    },
+    "initialLanguage": {
+      "file": "operations-record-initial-language.json",
+      "catalogueChecks": 522,
+      "hydrationVisits": 24,
+      "failures": 0,
+      "domainWrites": 0
+    },
+    "normalSessions": {
+      "file": "operations-record-home-after.json",
+      "results": {
+        "observations": 32,
+        "roles": 4,
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "widths": [
+          320,
+          1440
+        ],
+        "languageMismatches": 0,
+        "overflows": 0,
+        "failures": 0,
+        "pageErrors": 0,
+        "unexpectedMutations": 0
+      },
+      "primaryTasks": [
+        "Doctor to patient chart",
+        "Nurse to medication administration",
+        "Pharmacist to dispensing",
+        "Laboratory technician to laboratory orders"
+      ]
+    },
+    "accountant": {
+      "file": "operations-record-accountant.json",
+      "results": {
+        "normalRoleSignIns": 2,
+        "billingTaskObservations": 14,
+        "apiGETResponses": 20,
+        "apiRefusals": 0,
+        "navigationFailures": 0,
+        "settledTaskObservations": 14,
+        "languageMismatches": 0,
+        "overflows": 0
+      },
+      "renewalEvidence": "accountant-shift-renewal.json",
+      "shiftEndsUTC": "2026-11-29T09:52:55.459235+00:00"
+    },
+    "recordCommandChecks": {
+      "file": "operations-record-commands.json",
+      "controlledBrowserGroups": 62,
+      "englishFrenchCatalogueScreenAndTransitionTests": {
+        "passed": 18,
+        "failed": 0
+      },
+      "sourceInventory": {
+        "command": "node tools/audit_form_persistence.mjs <temporary-output>",
+        "components": 125,
+        "formElements": 169,
+        "editableControls": 861,
+        "referenceForClassification": "remaining-form-inventory-afd18041.json"
+      }
+    },
+    "firstRegressionRun": {
+      "file": "operations-record-first-regressions.json",
+      "node": {
+        "tests": 415,
+        "pass": 415,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "controlledPassed": 32,
+      "controlledTotal": 35,
+      "correctedPrograms": [
+        "workspace_recommendations.browser.mjs",
+        "shared_navigation_usability.browser.mjs",
+        "operations_workbench_editability.browser.mjs"
+      ]
+    },
+    "localSuite": {
+      "file": "operations-record-regressions.json",
+      "verificationHead": "775fe79978e4ef0b47beb4b71fbba2c766997dfe",
+      "counts": {
+        "nodeFiles": 60,
+        "nodeCases": {
+          "tests": 415,
+          "pass": 415,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "standaloneBrowserPrograms": 36,
+        "standalonePassed": 36,
+        "failedCommands": 0,
+        "additionalCompiledLanguagePrograms": 1,
+        "additionalCompiledLanguagePassed": 1,
+        "testCommands": 38,
+        "allTestCommandsPassed": 38
+      },
+      "sourceSeal": {
+        "inputs": 1426,
+        "sha256": "b50ca4f64eaf9e5faba37722304125ca47006a71a5390750b65f28944086d665"
+      },
+      "compiledSHA256": "254401c91625e7ed87ae4d798e75725fe048fafda9aea8c36bf5e27a50c20aac"
+    },
+    "operationsDatabase": {
+      "file": "operations-transition-retry-isolated.json",
+      "directChecks": 16,
+      "browserBaseline": "The isolated create returned 503. A restricted database check confirmed zero target rows, audit events, outbox events or matching command receipts.",
+      "contractResult": {
+        "originalKeyReplay": true,
+        "checks": 16,
+        "negativeScopes": [
+          {
+            "items": 0,
+            "audit": 0,
+            "outbox": 0,
+            "receipts": 0
+          },
+          {
+            "items": 0,
+            "audit": 0,
+            "outbox": 0,
+            "receipts": 0
+          }
+        ],
+        "httpAuthVerified": false,
+        "finalVersion": 2,
+        "browserVerified": false,
+        "counts": {
+          "items": 1,
+          "audit": 3,
+          "outbox": 3,
+          "receipts": 2,
+          "submits": 1,
+          "rejected_receipts": 0
+        },
+        "posture": {
+          "role": "synqoria_operations_runtime",
+          "rolsuper": false,
+          "rolbypassrls": false,
+          "rolinherit": false,
+          "owner": false,
+          "rls": true,
+          "force_rls": true
+        },
+        "finalState": "SUBMITTED"
+      }
+    },
+    "hostedApplicationCheck": {
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46240528600",
+      "job": 141276086316,
+      "executedSteps": 0,
+      "reason": "GitHub reported that the repository Actions budget prevented the job from starting."
+    },
+    "hostedVerificationCheck": {
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46241793119",
+      "job": 141280011367,
+      "executedSteps": 0,
+      "reason": "GitHub reported that the repository Actions budget prevented the job from starting."
+    },
+    "pendingRecoveryFollowup": "A controlled reproduction found that leaving an unconfirmed request and reopening the same record at its next revision hides the original retry. A separate record creation also displaces a pending transition without edited fields. This revision's 62 groups cover the original selection and do not establish recovery across reselection.",
+    "productionAuthorized": false,
+    "formVerification": {
+      "sourceInventory": "remaining-form-inventory-afd18041.json",
+      "testedDatabaseVersion": "18.6, isolated synthetic installations",
+      "procurement": "procurement-save-and-reload.json",
+      "stores": "m22-create-retry-persistence.json",
+      "templateDraft": "template-edit-persistence.json",
+      "pharmacySelectionControlled": "pharmacy-order-context.json",
+      "attendanceDraftControlled": "attendance-capture-context.json",
+      "genericCreateControlled": "operations-command-forms.json",
+      "allFormsVerified": false,
+      "operationsRecordCommands": "operations-record-commands.json",
+      "procurementTransition": "operations-transition-retry-isolated.json"
+    },
+    "remaining": "The installed clinical service and doctor grant block scoped note selection. The installation lacks verified patient login and positive referral, analytics and identity integration. Other operations roles, including procurement, stores and facilities, returned an expired-shift refusal. Nurse self-service needs workforce identity binding and a trusted on-site presence source. All write forms and independent hospital acceptance remain open."
+  },
+  "earlierDesktopEnvironmentSnapshots": [
+    {
+      "login": "https://web-synthetic.test:13443/login",
+      "workforce": "https://web-synthetic.test:13443/workforce",
+      "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+      "nodeBuild": "26.13.0",
+      "nodeInExistingWebContainer": "24.22.2",
+      "next": "16.4.5",
+      "chrome": "158.0.8127.88",
+      "publisher": "tools/watch-local-ui-preview.ps1",
+      "continuousUpdates": true,
+      "buildId": "rIkfmkp9Knbg-Ju033Ef7",
+      "generatedPages": 1324,
+      "compileSeconds": 20.7,
+      "typecheckSeconds": 7.1,
+      "staticGenerationSeconds": 22.8,
+      "loginHTTP": 200,
+      "normalOperationsStartHTTP": 302,
+      "normalOperationsRedirectHost": "oidc-synthetic.test"
+    },
+    {
+      "login": "https://web-synthetic.test:13443/login",
+      "workforce": "https://web-synthetic.test:13443/workforce",
+      "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+      "nodeBuild": "26.13.0",
+      "nodeInExistingWebContainer": "24.22.2",
+      "next": "16.4.5",
+      "chrome": "158.0.8127.88",
+      "publisher": "tools/watch-local-ui-preview.ps1",
+      "continuousUpdates": true,
+      "buildId": "ihF8W96iXCBrr9ss_LQ6m",
+      "generatedPages": 1324,
+      "compileSeconds": 21.3,
+      "typecheckSeconds": 13.6,
+      "staticGenerationSeconds": 24.6,
+      "loginHTTP": 200,
+      "normalOperationsStartHTTP": 302,
+      "normalOperationsRedirectHost": "oidc-synthetic.test",
+      "applicationSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "loginProbe": "Default Windows PowerShell HTTPS returned the role chooser in 538 ms.",
+      "certificateReadback": {
+        "subject": "web-synthetic.test",
+        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "expiresUTCDate": "2027-02-26",
+        "dnsNameMatches": true,
+        "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
+        "windowsTlsClient": "System.Net.Security.SslStream negotiated TLS 1.2 with its default name and chain validation.",
+        "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
+        "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
+        "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
+      }
+    },
+    {
+      "login": "https://web-synthetic.test:13443/login",
+      "workforce": "https://web-synthetic.test:13443/workforce",
+      "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+      "nodeBuild": "26.13.0",
+      "nodeInExistingWebContainer": "24.22.2",
+      "next": "16.4.5",
+      "chrome": "158.0.8127.88",
+      "publisher": "tools/watch-local-ui-preview.ps1",
+      "continuousUpdates": true,
+      "buildId": "UydKKuzkpzWl9tVYEPMgc",
+      "generatedPages": 1324,
+      "loginHTTP": 200,
+      "normalOperationsStartHTTP": 302,
+      "normalOperationsRedirectHost": "oidc-synthetic.test",
+      "applicationSource": "04ce43272308f9b2f93bc99f1427c281c001f621",
+      "loginProbe": "Windows PowerShell received HTTP 200 over trusted HTTPS from the installed sign-in page.",
+      "certificateReadback": {
+        "subject": "web-synthetic.test",
+        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "expiresUTCDate": "2027-02-26",
+        "dnsNameMatches": true,
+        "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
+        "windowsTlsClient": "System.Net.Security.SslStream negotiated TLS 1.2 with its default name and chain validation.",
+        "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
+        "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
+        "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
+      },
+      "compileSeconds": 16.8,
+      "typecheckSeconds": 8.6,
+      "staticGenerationSeconds": 22.0
+    },
+    {
+      "login": "https://web-synthetic.test:13443/login",
+      "workforce": "https://web-synthetic.test:13443/workforce",
+      "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+      "nodeBuild": "26.13.0",
+      "nodeInExistingWebContainer": "24.22.2",
+      "next": "16.4.5",
+      "chrome": "158.0.8127.88",
+      "publisher": "tools/watch-local-ui-preview.ps1",
+      "continuousUpdates": true,
+      "buildId": "Ucq4XDcE82M-EARZI6CqT",
+      "generatedPages": 1324,
+      "loginHTTP": 200,
+      "normalOperationsStartHTTP": 302,
+      "normalOperationsRedirectHost": "oidc-synthetic.test",
+      "applicationSource": "8a6551bc96ae940d8770412f5e8205719f7e6e22",
+      "loginProbe": "Windows PowerShell received HTTP 200 over trusted HTTPS from the installed sign-in page in 430 ms.",
+      "certificateReadback": {
+        "subject": "web-synthetic.test",
+        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "expiresUTCDate": "2027-02-26",
+        "dnsNameMatches": true,
+        "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
+        "windowsTlsClient": "System.Net.Security.SslStream negotiated TLS 1.2 with its default name and chain validation.",
+        "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
+        "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
+        "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
+      }
+    }
+  ],
+  "historicalBehaviorCommitNote": "The behaviorCommit field identifies the earlier whole-platform layout baseline. See currentPublishedApplication for the latest separate app and execution revisions.",
+  "previousVerifiedPublications": [
+    {
+      "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "localVerificationHead": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+      "build": "MRO-wKpn6i0v4WTa-xBaY",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "nurseAttendance": {
+        "normalAccountsObserved": 3,
+        "medicationRoundNurseWardTasksHTTP": 403,
+        "plannerWardTasksHTTP": 200,
+        "checkerWardTasksHTTP": 200,
+        "hrRosterAndAttendanceHTTP": 403,
+        "hospitalOnlySelfCheckIn": "Unverified; HR staff-selected capture requires a separate grant. The recognized nursing accounts have no verified self-attendance or hospital presence contract.",
+        "evidence": "nurse-shift-attendance-observations.json"
+      },
+      "positiveFormSaves": [
+        {
+          "module": "M21",
+          "type": "Synthetic procurement draft",
+          "evidence": "procurement-save-and-reload.json"
+        },
+        {
+          "module": "M22",
+          "type": "Quarantined synthetic stationery stock item",
+          "status": 201,
+          "version": 1,
+          "creates": 1,
+          "workflowChecks": 5,
+          "databaseGroups": 4,
+          "hospitalCellAndFacilityNegativeGroups": 2,
+          "fullReload": true,
+          "idempotencyReplayTested": false,
+          "evidence": "additional-form-persistence.json"
+        }
+      ],
+      "hostedApplicationCheck": {
+        "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224304564",
+        "job": 141225782083,
+        "executedSteps": 0,
+        "reason": "GitHub Actions budget"
+      },
+      "hostedVerificationCheck": {
+        "source": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224684923",
+        "job": 141226968956,
+        "executedSteps": 0,
+        "reason": "GitHub Actions budget"
+      },
+      "productionAuthorized": false,
+      "localRegression": {
+        "testRevision": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+        "applicationRevision": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+        "commands": 30,
+        "failedCommands": 0,
+        "duplicateAdjustedNodePasses": 260,
+        "standaloneBrowserPrograms": 25,
+        "sourceFilesCompared": 3166,
+        "typescriptExitCode": 0,
+        "evidence": "sealed-ui-regressions.json",
+        "priorEvidencedFailures": "frozen-ui-regressions.json"
+      }
+    },
+    {
+      "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "localVerificationHead": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+      "build": "ihF8W96iXCBrr9ss_LQ6m",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "workspaceVerification": {
+        "header": "operations-staff-header.json",
+        "installedHeaders": "operations-staff-header-desktop.json",
+        "startingTasks": "role-workspace-starts.json",
+        "twelveEarlierStaffRoles": "staff-role-navigation-observations.json",
+        "bilingualHomeAndShiftFollowup": "staff-dashboard-shift-followup.json",
+        "tabletKeyboardAndReflow": "shared-shell-tablet-accessibility.json",
+        "note": "Every linked runtime observation records its own source/build, authorization and sample. The worklist-positive gate is still red for procurement, stores and facilities."
+      },
+      "formVerification": {
+        "sourceInventory": "remaining-form-inventory-afd18041.json",
+        "testedDatabaseVersion": "18.6, isolated synthetic installations",
+        "procurement": "procurement-save-and-reload.json",
+        "stores": "m22-create-retry-persistence.json",
+        "templateDraft": "template-edit-persistence.json",
+        "pharmacySelectionControlled": "pharmacy-order-context.json",
+        "attendanceDraftControlled": "attendance-capture-context.json",
+        "genericCreateControlled": "operations-command-forms.json",
+        "allFormsVerified": false
+      },
+      "localRegression": {
+        "testRevision": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+        "applicationRevision": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+        "counts": {
+          "nodeFiles": 43,
+          "nodeCases": {
+            "tests": 292,
+            "pass": 292,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 29,
+          "standalonePassed": 29,
+          "failedCommands": 0
+        },
+        "failedCommands": 0,
+        "priorRun": "workspace-operations-first-regressions.json",
+        "evidence": "workspace-operations-regressions.json"
+      },
+      "hostedApplicationCheck": {
+        "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46230990903",
+        "job": 141246506769,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the repository Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
+    },
+    {
+      "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "localVerificationHead": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "build": "3Pose_HWeWRG4HEHHRCBM",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "normalEntries": {
+        "legacyEntrancesChanged": 11,
+        "staffEntryDocuments": {
+          "cases": 18,
+          "completed": 18,
+          "navigationPassed": 16,
+          "cardLandingsPassed": 8
+        },
+        "taskDestinationsReached": 96,
+        "registeredTasksAcrossNineEntries": 46,
+        "additionalExistingTools": 2,
+        "operationsAndMortuary": {
+          "legacyDeepLinkLanguageCases": 80,
+          "legacyExactCanonicalHTTP200": 80,
+          "functionalModuleAliasLanguageCases": 14,
+          "moduleAliasHTTP200InPlace": 14,
+          "retiredDirectoryEntryLanguageCases": 4,
+          "directoryLoops": 0,
+          "nativeMortuaryCardCanonicalLandings": 2,
+          "mortuaryTaskLanguageCases": 10,
+          "mortuaryExactSubtitlesAndGenuineRefusals": 10,
+          "keyboardTaskTransitionsFocusingWorkspaceContent": 8,
+          "dedicatedHeaderLanguageCasesWithoutDeveloperIDs": 8,
+          "keyboardFooterReturnsReachedCorrectDestinations": 14,
+          "immediateFooterFocusBODY": 14,
+          "boundedFocusFollowupsStillBODY": 4,
+          "pageErrors": 0,
+          "observedReadStatusCounts": {
+            "403": 168
+          },
+          "observedRefusalCodes": [
+            "service_access_denied",
+            "workforce_shift_inactive"
+          ]
+        },
+        "evidence": [
+          "staff-entry-workflow-routes-desktop.json",
+          "operations-directory-navigation.json"
+        ],
+        "limits": "Five named synthetic issuer personas were absent from the installed selector. An existing IT card tested those destinations at its own permission level. The positive entry navigation assertion passed 16 of 18 groups. Two French 320px groups failed a visible current-task-link check. All 96 followed task and tool URLs reached the correct page."
+      },
+      "preliminaryLabelAudit": {
+        "candidate": "workstation-labels-before.json",
+        "scope": "One registered entry per module plus 13 extra tasks in English desktop and French narrow layouts. Two surgical entry observations timed out waiting for h1. On 104 other visits, 50 showed developer codes in the heading area and 32 in task links. Counts overlap."
+      },
+      "localRegression": {
+        "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+        "applicationRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+        "counts": {
+          "nodeFiles": 51,
+          "nodeCases": {
+            "tests": 363,
+            "pass": 363,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 31,
+          "standalonePassed": 31,
+          "failedCommands": 0
+        },
+        "evidence": "workflow-entry-regressions.json"
+      },
+      "formVerification": {
+        "sourceInventory": "remaining-form-inventory-afd18041.json",
+        "testedDatabaseVersion": "18.6, isolated synthetic installations",
+        "procurement": "procurement-save-and-reload.json",
+        "stores": "m22-create-retry-persistence.json",
+        "templateDraft": "template-edit-persistence.json",
+        "pharmacySelectionControlled": "pharmacy-order-context.json",
+        "attendanceDraftControlled": "attendance-capture-context.json",
+        "genericCreateControlled": "operations-command-forms.json",
+        "allFormsVerified": false
+      },
+      "hostedApplicationCheck": {
+        "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46233059741",
+        "job": 141252949704,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
+    },
+    {
+      "source": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+      "localVerificationHead": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+      "build": "JuO72l0JP37_lIuHHD5SZ",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "signedOutPresentation": {
+        "completed": 522,
+        "withHeadingCodes": 6,
+        "withTaskLinkCodes": 4,
+        "withNavigationLabelCodes": 0,
+        "languageMismatches": 0,
+        "unavailableMeasurements": 0,
+        "multiplePageHeadings": 0,
+        "unintegratedScreens": 0,
+        "overflows": 0
+      },
+      "previousObservations": "The 106-case preliminary sample had two missing measurements on the surgical home. The earlier reporter also counted those two missing headings as language mismatches. On this later full 522-case sweep all headings were measurable and document languages matched. Six heading areas and four task links still displayed a technical code on three workstations.",
+      "installedNormalSessions": {
+        "focusedStaffGroups": 8,
+        "canonicalTaskGets": 20,
+        "billingTabsPerLanguage": 8,
+        "homeReturnLabelsAndPaths": 18,
+        "keyboardContentFocus": 10,
+        "nativeReturnsLosingFocus": 8,
+        "reference": "staff-workbench-focused-desktop.json"
+      },
+      "localRegression": {
+        "counts": {
+          "nodeFiles": 60,
+          "nodeCases": {
+            "tests": 411,
+            "pass": 411,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 34,
+          "standalonePassed": 32,
+          "failedCommands": 2
+        },
+        "evidence": "workstation-label-first-regressions.json",
+        "followup": "The two failing browser programs looked up the former names of existing return links. Both tests were updated to assert the new visible labels and retain the record selection checks."
+      },
+      "hostedApplicationCheck": {
+        "source": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46235449382",
+        "job": 141260338950,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
+    },
+    {
+      "source": "04ce43272308f9b2f93bc99f1427c281c001f621",
+      "localVerificationHead": "04ce43272308f9b2f93bc99f1427c281c001f621",
+      "build": "UydKKuzkpzWl9tVYEPMgc",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "signedOutPresentation": {
+        "completed": 522,
+        "withHeadingCodes": 0,
+        "withTaskLinkCodes": 0,
+        "withNavigationLabelCodes": 0,
+        "languageMismatches": 0,
+        "unavailableMeasurements": 0,
+        "multiplePageHeadings": 0,
+        "unintegratedScreens": 0,
+        "measuredTextElements": 13654,
+        "textElementsBelow20px": 0,
+        "overflows": 0,
+        "evidence": "workstation-labels-final.json",
+        "sample": "All 261 registered screens in English at 1440px and French at 320px on the same build. One visible page heading per visit. Includes sign-in, permission and setup states."
+      },
+      "normalSessions": {
+        "focusAfterReturn": {
+          "normalSignedInKeyboardReturns": 18,
+          "correctCanonicalPathnameAndStaticFragment": 18,
+          "exactENFRVisibleLabels": 18,
+          "actualWorkspaceContentFocus": 18,
+          "cleanDoctorAndNotesReturns": 4,
+          "coldDedicatedDiagnosticCases": 8,
+          "coldLeavesWithoutReactClickHandler": 8,
+          "coldNavigationIntentCount": 0,
+          "coldNewDocumentTransitions": 8,
+          "coldNativeDestinationFocusObserved": 8,
+          "unexpectedDraftDialogs": 0,
+          "clinicalWrites": 0,
+          "blockedMutations": 0,
+          "pageErrors": 0,
+          "overflowCases": 0,
+          "observedReadStatusCounts": {
+            "403": 8,
+            "200": 8
+          },
+          "observedRefusalCodes": [
+            "workforce_shift_inactive"
+          ]
+        },
+        "peerMenus": {
+          "cases": 8,
+          "completed": 8,
+          "passed": 8
+        },
+        "billing": {
+          "cases": 1,
+          "completed": 1
+        },
+        "accountantReadback": "All eight French billing tabs worked on the final build at 320px. Account and currency reads returned HTTP 200. The preceding build exercised all eight tabs in each language.",
+        "evidence": [
+          "operations-directory-navigation.json",
+          "workspace-peer-navigation-after.json",
+          "accountant-final-build-desktop.json",
+          "staff-workbench-focused-desktop.json"
+        ]
+      },
+      "localRegression": {
+        "applicationRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
+        "testRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
+        "counts": {
+          "nodeFiles": 60,
+          "nodeCases": {
+            "tests": 412,
+            "pass": 412,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 35,
+          "standalonePassed": 35,
+          "failedCommands": 0
+        },
+        "evidence": "workstation-label-regressions.json"
+      },
+      "formVerification": {
+        "sourceInventory": "remaining-form-inventory-afd18041.json",
+        "testedDatabaseVersion": "18.6, isolated synthetic installations",
+        "procurement": "procurement-save-and-reload.json",
+        "stores": "m22-create-retry-persistence.json",
+        "templateDraft": "template-edit-persistence.json",
+        "pharmacySelectionControlled": "pharmacy-order-context.json",
+        "attendanceDraftControlled": "attendance-capture-context.json",
+        "genericCreateControlled": "operations-command-forms.json",
+        "allFormsVerified": false
+      },
+      "hostedApplicationCheck": {
+        "source": "04ce43272308f9b2f93bc99f1427c281c001f621",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46237065463",
+        "job": 141265333916,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the Actions budget prevented this job from starting."
+      },
+      "remaining": "The installed clinical service and doctor grant block scoped note selection. The installation lacks verified patient login and positive referral, analytics and identity integration. Other operations roles, including procurement, stores and facilities, returned an expired-shift refusal. Nurse self-service needs workforce identity binding and a trusted on-site presence source. All write forms and independent hospital acceptance remain open.",
+      "productionAuthorized": false
+    },
+    {
+      "source": "8a6551bc96ae940d8770412f5e8205719f7e6e22",
+      "localVerificationHead": "8a6551bc96ae940d8770412f5e8205719f7e6e22",
+      "build": "Ucq4XDcE82M-EARZI6CqT",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "normalSessions": {
+        "evidence": "workspace-home-layout-review.json",
+        "results": {
+          "before": 16,
+          "afterSidebarHome": 16,
+          "afterNeutralRoot": 16,
+          "failures": 0,
+          "unexpectedMutations": 0,
+          "pageErrors": 0,
+          "horizontalOverflows": 0
+        },
+        "roles": [
+          "doctor",
+          "nurse",
+          "pharmacist",
+          "laboratory technician"
+        ],
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "widths": [
+          320,
+          1440
+        ],
+        "primaryTasks": [
+          "M05-S01 patient chart",
+          "M09-S01 medication administration",
+          "M13-S01 dispensing queue",
+          "M11-S01 laboratory orders"
+        ],
+        "method": "Ordinary issuer card sign-in and then the visible sidebar Home link from the role's canonical first workstation. A work-area preference can only prioritize starting tasks the ordinary server-state filter already allows, and no patient/record identifiers travel in that preference.",
+        "observed": "All 16 sidebar returns focused the destination content and selected the expected first task. The desktop doctor's existing overview began at 207px in both languages, previously 834px in English and 895px in French. Nursing and laboratory task returns did not request the unrelated check-only registry overview. The 16 neutral root visits were measured separately."
+      },
+      "localTargetedTests": {
+        "command": "node --test tests/unified_workspace_home.test.mjs tests/unified_workspace_navigation.test.mjs",
+        "tests": 45,
+        "passed": 45,
+        "failed": 0,
+        "skipped": 0
+      },
+      "previousFullNavigationAndLocalSuite": {
+        "application": "04ce43272308f9b2f93bc99f1427c281c001f621",
+        "fullScreenCases": 522,
+        "measuredTextControls": 13654,
+        "nodeTestsPassed": 412,
+        "standaloneBrowserProgramsPassed": 35,
+        "evidence": [
+          "workstation-labels-final.json",
+          "workstation-label-regressions.json"
+        ]
+      },
+      "formVerification": {
+        "sourceInventory": "remaining-form-inventory-afd18041.json",
+        "testedDatabaseVersion": "18.6, isolated synthetic installations",
+        "procurement": "procurement-save-and-reload.json",
+        "stores": "m22-create-retry-persistence.json",
+        "templateDraft": "template-edit-persistence.json",
+        "pharmacySelectionControlled": "pharmacy-order-context.json",
+        "attendanceDraftControlled": "attendance-capture-context.json",
+        "genericCreateControlled": "operations-command-forms.json",
+        "allFormsVerified": false
+      },
+      "remaining": "The installed clinical service and doctor grant block scoped note selection. The installation lacks verified patient login and positive referral, analytics and identity integration. Other operations roles, including procurement, stores and facilities, returned an expired-shift refusal. Nurse self-service needs workforce identity binding and a trusted on-site presence source. All write forms and independent hospital acceptance remain open.",
+      "hostedApplicationCheck": {
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46239252969",
+        "job": 141272108285,
+        "executedSteps": 0,
+        "reason": "GitHub reported that its Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
+    }
+  ],
+  "stopAndPublishHandoff": {
+    "previousDesktop": {
+      "buildId": "veAhqVaJUEk0rktg7qQDa",
+      "applicationSource": "d892f23596ff782577031b31a55fcf35e8457ff8",
+      "loginProbe": "The installed role chooser returned HTTP 200 in 676 ms using ordinary Windows HTTPS validation.",
+      "continuousUpdates": true
+    },
+    "currentInstalledEvidence": "desktop-preview-runtime.json",
+    "currentLocalTests": "operations-recovery-regressions.json",
+    "source": "d1d6def9306e4d2737c9ba68e13faf765aeb58cb",
+    "scope": "Latest application on local Docker. Earlier workstation and account observations remain dated to their respective builds. Host-only compiled layout passed. Latest full interactive language sweep and hospital release remain open."
+  }
+}

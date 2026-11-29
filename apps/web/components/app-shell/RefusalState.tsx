@@ -1,6 +1,6 @@
 "use client";
-import {useState,type ReactNode} from "react";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {type ReactNode} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {refusalKind,type RefusalKind} from "../../lib/app-shell/module-status.mjs";
 import styles from "./app-shell.module.css";
 
@@ -9,6 +9,8 @@ const TEXT:Record<RefusalKind,{en:[string,string];fr:[string,string]}>={
   fr:["Ce module est désactivé","Il reste désactivé sur ce déploiement jusqu’à son activation avec une référence d’autorisation écrite. Un administrateur doit l’activer."]},
  role:{en:["Your role does not have access","You are signed in, but your role has no permission for this screen. Ask your administrator to grant it, or sign in with an account that has it."],
   fr:["Votre rôle n’a pas accès","Vous êtes connecté, mais votre rôle n’a pas la permission pour cet écran. Demandez-la à votre administrateur ou connectez-vous avec un compte autorisé."]},
+ shift:{en:["No active shift for this workspace","Check your shift with the person who manages your roster, then refresh this page."],
+  fr:["Aucune période de travail active pour cet espace","Vérifiez votre planning auprès de votre responsable, puis actualisez cette page."]},
  setup:{en:["This module is not set up","A required service or setting is missing on this deployment. An administrator must complete the setup."],
   fr:["Ce module n’est pas configuré","Un service ou un paramètre requis manque sur ce déploiement. Un administrateur doit terminer la configuration."]},
  unreachable:{en:["The service cannot be reached","The service did not answer. Nothing was changed. Try again, and contact support if it continues."],
@@ -20,12 +22,11 @@ export function refusalTitle(kind:RefusalKind,lang:"en"|"fr"){return TEXT[kind][
 
 /** The one way a screen says it cannot serve this request: what is wrong and what fixes it. Callers wrap it in their alert live region. */
 export function RefusalState({kind,status,code,children}:{kind?:RefusalKind;status?:number;code?:string;children?:ReactNode}){
- const [lang,setLang]=useState<"en"|"fr">("en");
- useShellLangSync(setLang);
+ const [lang]=useShellLanguage();
  const resolved=kind??refusalKind(status,code);
  const [title,body]=TEXT[resolved][lang];
  return <div className={styles.refusal} data-refusal={resolved} lang={lang}>
   <h2>{title}</h2><p>{body}</p>{children}
-  {resolved==="signin"&&<a href="/api/operations/auth/start">{lang==="fr"?"Se connecter":"Sign in"}</a>}
+  {resolved==="signin"&&<a href="/login">{lang==="fr"?"Se connecter":"Sign in"}</a>}
  </div>;
 }

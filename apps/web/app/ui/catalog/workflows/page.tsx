@@ -1,6 +1,7 @@
 import Link from "next/link";
 import flows from "../../../../../../registers/ui-cross-module-workflow-14.json";
 import "../catalog.css";
+export const dynamic = "force-static";
 export default function ClinicalWorkflowMap(){
  return <main className="syn-catalog"><nav className="syn-crumb" aria-label="Breadcrumb"><Link href="/ui/catalog">Canonical screens</Link><span>/</span><span aria-current="page">Workflow maps</span></nav>
  <header className="syn-catalog-head"><div><p className="syn-kicker">SYNQORIA · UI/UX Master v1.1</p><h1>Fourteen cross-module workflow maps</h1><p>These routes represent the authority’s sequence and exception map. They are navigational prototypes; clicking a step does not create a hospital session, clinical action or permission.</p></div><span className="syn-chip">All clinical mutations locked</span></header>

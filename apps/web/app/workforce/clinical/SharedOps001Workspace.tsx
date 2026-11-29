@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import Link from "next/link";
 import {ArrowRight,BriefcaseMedical,ClipboardList,KeyRound,LockKeyhole,
@@ -292,30 +292,28 @@ function RegistrationGate({locale}:{locale:Locale}){
   </section></div>;
 }
 export default function SharedOps001Workspace({screenId}:{screenId:Ops001Screen}){
- const [locale,setLocale]=useState<Locale>("en");useShellLangSync(setLocale);
+ const [locale,changeLocale]=useShellLanguage();
  const def=screens[screenId],Glyph=glyphs[screenId];
  return <main className="ops001-page" data-screen-id={screenId} data-acceptance="partial-not-certified" lang={locale}>
   <a href="#ops001-main" className="ops001-skip">{t(locale,"Skip to content","Aller au contenu")}</a>
-  <aside className="ops001-sidebar" aria-label={t(locale,"Shared clinical navigation","Navigation clinique partagée")}>
-   <Link href="/workforce/clinical" className="ops001-brand">SYNQORIA<span>{t(locale,"Hospital workforce","Personnel hospitalier")}</span></Link>
-   <p className="ops001-nav-label">{t(locale,"Shared workspaces","Espaces partagés")}</p>
-   <nav>{order.map(id=><Link key={id} href={"/workforce/clinical/"+id}
-    aria-current={id===screenId?"page":undefined}><small>{id}</small>{t(locale,screens[id].en,screens[id].fr)}</Link>)}</nav>
-  </aside>
-  <div className="ops001-main" id="ops001-main">
+  <div className="ops001-main" id="ops001-main" tabIndex={-1}>
    <header className="ops001-head">
-    <div><nav aria-label={t(locale,"Breadcrumb","Fil d’Ariane")}>
-     <Link href="/workforce/clinical">{t(locale,"Clinical workspaces","Espaces cliniques")}</Link><span aria-hidden="true">/</span>
-     <span>{screenId}</span></nav>
-     <p className="ops001-eyebrow">{screenId} · {t(locale,"Shared clinical operations","Opérations cliniques partagées")}</p>
+    <div><p className="ops001-eyebrow">{t(locale,"Shared clinical operations","Opérations cliniques partagées")}</p>
      <h1><Glyph size={28} strokeWidth={1.8} aria-hidden="true"/>{t(locale,def.en,def.fr)}</h1>
      <p>{t(locale,def.summaryEn,def.summaryFr)}</p>
     </div>
     <fieldset className="ops001-locales"><legend>{t(locale,"Language","Langue")}</legend>
-     <button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>EN</button>
-     <button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>FR</button>
+     <button type="button" aria-pressed={locale==="en"} onClick={()=>changeLocale("en")}>EN</button>
+     <button type="button" aria-pressed={locale==="fr"} onClick={()=>changeLocale("fr")}>FR</button>
     </fieldset>
    </header>
+   <details className="ops001-task-nav">
+    <summary>{t(locale,"Shared workspace tasks","Tâches de l’espace partagé")}</summary>
+    <nav aria-label={t(locale,"Shared clinical tasks","Tâches cliniques partagées")}>
+     {order.map(id=><Link key={id} data-screen-id={id} href={"/workforce/clinical/"+id}
+      aria-current={id===screenId?"page":undefined}><span>{t(locale,screens[id].en,screens[id].fr)}</span></Link>)}
+    </nav>
+   </details>
    <Info warning><strong>{t(locale,"Clinical release not approved.","Mise en service clinique non approuvée.")}</strong>
     {" "}{t(locale,"This screen enables only specifically verified workflows; all other functions remain blocked.",
      "Seules les opérations spécifiquement vérifiées sont disponibles; les autres restent bloquées.")}</Info>

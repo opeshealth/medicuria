@@ -1,100 +1,227 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {FIELD_TYPES,blankDefinition,blankField,blankSection,linesOf,normalise,optionLines,parseLines,parseOptions,problems} from "../../lib/m31/template-designer";
 import type {Definition,FieldType,Item,Section,StoredDefinition,TemplateField} from "../../lib/m31/template-designer";
+import {DefinitionRequests,editorValueKey,isStoredDefinition,isTemplateItem,languageLinesComplete} from "../../lib/m31/template-editor-state";
+import type {DefinitionRequest} from "../../lib/m31/template-editor-state";
 import {OperationsError,TemplateFrame,TemplateList,call,message,useLocale,useTemplates} from "./TemplateFrame";
 
-/** M31-S02: structured template designer. Digests and the storage reference are computed by the server on save. */
+type PendingAction={kind:"open";item:Item}|{kind:"create"}|{kind:"navigate";href:string};
+const COPY={
+ en:{dirty:"Unsaved template changes",confirm:"Save this draft before continuing, discard these changes, or cancel to keep editing.",discard:"Discard changes",saveContinue:"Save draft and continue",changed:"This template changed on the server. Keep these edits open or select the template again to review the current version.",invalidResponse:"The server returned an invalid template record. Nothing has been confirmed saved.",unconfirmed:"The save outcome could not be confirmed. Keep these edits and retry the same save or review the server version.",languageLines:"Complete every language string as key=value and remove duplicate keys before saving."},
+ fr:{dirty:"Modifications du modèle non enregistrées",confirm:"Enregistrez ce brouillon avant de continuer, abandonnez ces modifications ou annulez pour poursuivre la saisie.",discard:"Abandonner les modifications",saveContinue:"Enregistrer le brouillon et continuer",changed:"Ce modèle a changé sur le serveur. Conservez ces modifications ou sélectionnez à nouveau le modèle pour examiner la version actuelle.",invalidResponse:"Le serveur a renvoyé un modèle invalide. Aucun enregistrement n'est confirmé.",unconfirmed:"Le résultat de l'enregistrement n'a pas pu être confirmé. Conservez ces modifications puis réessayez le même enregistrement ou examinez la version du serveur.",languageLines:"Complétez chaque chaîne sous la forme clé=valeur et retirez les clés en double avant l'enregistrement."}
+} as const;
+const optionBuffers=(definition:Definition)=>definition.sections.map(section=>section.fields.map(field=>optionLines(field.options)));
+const stringBuffers=(definition:Definition)=>({en:linesOf(definition.strings?.en),fr:linesOf(definition.strings?.fr)});
+
+/** M31-S02 persists only through the existing scoped template API. */
 export function TemplateDesigner({name,nameFr}:{name:string;nameFr:string}){
  const {locale,setLocale,t}=useLocale();
  const {state,notice,setNotice,items,load}=useTemplates();
+ const x=COPY[locale];
  const [selected,setSelected]=useState<Item|null>(null);
  const [definition,setDefinition]=useState<Definition>(blankDefinition());
  const [stored,setStored]=useState<StoredDefinition|null>(null);
+ const [options,setOptions]=useState<string[][]>(optionBuffers(blankDefinition()));
+ const [strings,setStrings]=useState(stringBuffers(blankDefinition()));
+ const [baseline,setBaseline]=useState("");
+ const [loadedFor,setLoadedFor]=useState<string|null>(null);
  const [title,setTitle]=useState("");
- const [busy,setBusy]=useState(false);
+ const [busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
+ const [denied,setDenied]=useState<"signin"|"forbidden"|null>(null);
+ const [pending,setPending]=useState<PendingAction|null>(null);
+ const requests=useRef(new DefinitionRequests());
+ const loadedTicket=useRef<DefinitionRequest|null>(null);
+ const busyRef=useRef(false),commandGeneration=useRef(0);
+ const pendingSave=useRef<{key:string;commandId:string}|null>(null);
+ const pendingCreate=useRef<{title:string;commandId:string}|null>(null);
+ const dialog=useRef<HTMLDialogElement>(null);
  const issues=useMemo(()=>problems(definition),[definition]);
- const editable=selected?.status==="DRAFT";
- const open=async(item:Item)=>{
-  setSelected(item);setStored(null);setNotice("");
-  try{const found=await call<StoredDefinition>("M31/templates/"+item.id+"/definition");setStored(found);setDefinition(found.definition);}
-  catch(e){if(e instanceof OperationsError&&e.status===404)setDefinition(blankDefinition());else setNotice(message(e));}
+ const linesValid=languageLinesComplete(strings.en)&&languageLinesComplete(strings.fr);
+ const snapshot=editorValueKey({definition:normalise(definition),options,strings});
+ const dirty=loadedFor!==null&&snapshot!==baseline;
+ const catalogItem=selected?items.find(item=>item.id===selected.id):null;
+ const currentVersion=!!selected&&catalogItem?.version===selected.version;
+ const editable=state==="authorized"&&!denied&&!busy&&!loading&&selected?.status==="DRAFT"&&catalogItem?.status==="DRAFT"&&loadedFor===selected.id&&currentVersion;
+
+ const scrub=()=>{
+  requests.current.invalidate();loadedTicket.current=null;commandGeneration.current++;busyRef.current=false;
+  setSelected(null);setStored(null);setLoadedFor(null);setDefinition(blankDefinition());
+  setOptions(optionBuffers(blankDefinition()));setStrings(stringBuffers(blankDefinition()));setBaseline("");
+  setTitle("");setBusy(false);setLoading(false);setPending(null);pendingSave.current=null;pendingCreate.current=null;
  };
- useEffect(()=>{setSelected(old=>old?items.find(i=>i.id===old.id)||null:null);},[items]);
- const updateSection=(i:number,patch:Partial<Section>)=>setDefinition(d=>({...d,sections:d.sections.map((s,x)=>x===i?{...s,...patch}:s)}));
- const updateField=(i:number,j:number,patch:Partial<TemplateField>)=>setDefinition(d=>({...d,sections:d.sections.map((s,x)=>x!==i?s:{...s,fields:s.fields.map((f,y)=>y===j?{...f,...patch}:f)})}));
+ const rejectAccess=(error:unknown)=>{
+  if(error instanceof OperationsError&&(error.status===401||error.status===403)){
+   scrub();setDenied(error.status===401?"signin":"forbidden");setNotice(error.status===401?t.signin:t.forbidden);return true;
+  }
+  return false;
+ };
+ useEffect(()=>{if(state==="signin"||state==="forbidden"){scrub();setDenied(state);}},[state]);
+ useEffect(()=>()=>{requests.current.invalidate();commandGeneration.current++;},[]);
+ useEffect(()=>{
+  const guard=(event:BeforeUnloadEvent)=>{if(dirty||title.trim()||busyRef.current){event.preventDefault();event.returnValue="";}};
+  window.addEventListener("beforeunload",guard);
+  return()=>window.removeEventListener("beforeunload",guard);
+ },[dirty,title]);
+ useEffect(()=>{
+  const element=dialog.current;
+  if(pending&&!element?.open)element?.showModal();
+  else if(!pending&&element?.open)element.close();
+ },[pending]);
+ useEffect(()=>{
+  const leave=(event:MouseEvent)=>{
+   if((!dirty&&!title.trim()&&!busyRef.current)||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const anchor=(event.target as Element)?.closest?.("a[href]") as HTMLAnchorElement|null;
+   if(!anchor||anchor.target==="_blank"||anchor.hasAttribute("download"))return;
+   const target=new URL(anchor.href,window.location.href),current=new URL(window.location.href);
+   if(!["http:","https:"].includes(target.protocol)||target.href===current.href||(target.origin===current.origin&&target.pathname===current.pathname&&target.search===current.search))return;
+   event.preventDefault();event.stopPropagation();if(!busyRef.current)setPending({kind:"navigate",href:target.href});
+  };
+  document.addEventListener("click",leave,true);
+  return()=>document.removeEventListener("click",leave,true);
+ },[dirty,title]);
+
+ const installDefinition=(item:Item,next:Definition,found:StoredDefinition|null,ticket:DefinitionRequest)=>{
+  if(!requests.current.current(ticket))return;
+  const nextOptions=optionBuffers(next),nextStrings=stringBuffers(next);
+  setSelected(item);setDefinition(next);setOptions(nextOptions);setStrings(nextStrings);setStored(found);
+  setBaseline(editorValueKey({definition:normalise(next),options:nextOptions,strings:nextStrings}));
+  loadedTicket.current=ticket;setLoadedFor(item.id);pendingSave.current=null;
+ };
+ const loadDefinition=async(item:Item)=>{
+  const ticket=requests.current.begin(item.id);
+  loadedTicket.current=null;setSelected(item);setLoadedFor(null);setStored(null);setDefinition(blankDefinition());
+  setOptions(optionBuffers(blankDefinition()));setStrings(stringBuffers(blankDefinition()));setLoading(true);setNotice("");
+  try{
+   const found=await call<unknown>("M31/templates/"+item.id+"/definition");
+   if(!requests.current.current(ticket))return;
+   if(!isStoredDefinition(found,item)){setNotice(x.invalidResponse);return;}
+   installDefinition(item,found.definition,found,ticket);
+  }catch(error){
+   if(!requests.current.current(ticket))return;
+   if(rejectAccess(error))return;
+   if(error instanceof OperationsError&&error.status===404)installDefinition(item,blankDefinition(),null,ticket);
+   else setNotice(t.failed+message(error));
+  }finally{if(requests.current.current(ticket))setLoading(false);}
+ };
+ const open=(item:Item)=>{
+  if(busyRef.current)return;
+  if(item.id===selected?.id&&item.version===selected.version&&loadedFor===item.id&&!loading)return;
+  if(dirty||title.trim()){setPending({kind:"open",item});return;}
+  void loadDefinition(item);
+ };
+ const change=(update:(value:Definition)=>Definition)=>{
+  if(!editable||busyRef.current||!loadedTicket.current||!requests.current.current(loadedTicket.current))return;
+  setNotice("");setDefinition(update);
+ };
+ const updateSection=(i:number,patch:Partial<Section>)=>change(value=>({...value,sections:value.sections.map((section,index)=>index===i?{...section,...patch}:section)}));
+ const updateField=(i:number,j:number,patch:Partial<TemplateField>)=>change(value=>({...value,sections:value.sections.map((section,index)=>index!==i?section:{...section,fields:section.fields.map((field,position)=>position===j?{...field,...patch}:field)})}));
  const create=async()=>{
-  setBusy(true);setNotice("");
-  try{const item=await call<Item>("M31/items",{method:"POST",body:{recordType:"TEMPLATE",fields:{title:title.trim()},commandId:crypto.randomUUID()}});
-   setTitle("");await load();await open(item);}
-  catch(e){setNotice(t.failed+message(e));}finally{setBusy(false);}
+  if(busyRef.current||!title.trim())return;
+  const ticket=requests.current.capture(),operation=++commandGeneration.current;
+  busyRef.current=true;setBusy(true);setNotice("");
+  const currentTitle=title.trim();
+  if(pendingCreate.current?.title!==currentTitle)pendingCreate.current={title:currentTitle,commandId:crypto.randomUUID()};
+  try{
+   const item=await call<unknown>("M31/items",{method:"POST",body:{recordType:"TEMPLATE",fields:{title:currentTitle},commandId:pendingCreate.current.commandId}});
+   if(!requests.current.current(ticket))return;
+   if(!isTemplateItem(item)){setNotice(x.invalidResponse);return;}
+   pendingCreate.current=null;setTitle("");await load();
+   if(requests.current.current(ticket))await loadDefinition(item);
+  }catch(error){if(requests.current.current(ticket)&&!rejectAccess(error))setNotice(x.unconfirmed);}
+  finally{if(operation===commandGeneration.current){busyRef.current=false;setBusy(false);}}
  };
- const save=async()=>{
-  if(!selected||!editable||issues.length)return;
-  setBusy(true);setNotice("");
-  try{await call("M31/templates/"+selected.id+"/definition",{method:"POST",body:{definition:normalise(definition),expectedVersion:selected.version,commandId:crypto.randomUUID()}});
-   await load();
-   const found=await call<StoredDefinition>("M31/templates/"+selected.id+"/definition");setStored(found);
-   setNotice(t.saved);
-  }catch(e){setNotice(t.failed+message(e));}finally{setBusy(false);}
+ const requestCreate=()=>{if(busyRef.current)return;if(dirty)setPending({kind:"create"});else void create();};
+ const save=async():Promise<boolean>=>{
+  if(!selected||!editable||busyRef.current||issues.length||!linesValid||!dirty||!loadedTicket.current)return false;
+  const item=selected,ticket=loadedTicket.current,operation=++commandGeneration.current;
+  const sent=normalise(definition),key=editorValueKey({id:item.id,version:item.version,definition:sent});
+  if(pendingSave.current?.key!==key)pendingSave.current={key,commandId:crypto.randomUUID()};
+  busyRef.current=true;setBusy(true);setNotice("");
+  try{
+   const acknowledgement=await call<unknown>("M31/templates/"+item.id+"/definition",{method:"POST",body:{definition:sent,expectedVersion:item.version,commandId:pendingSave.current.commandId}});
+   if(!requests.current.current(ticket))return false;
+   if(!isTemplateItem(acknowledgement,item.id,item.version+1)){setNotice(x.invalidResponse);return false;}
+   const found=await call<unknown>("M31/templates/"+item.id+"/definition");
+   if(!requests.current.current(ticket))return false;
+   if(!isStoredDefinition(found,acknowledgement,true)||editorValueKey(normalise(found.definition))!==editorValueKey(sent)){setNotice(x.unconfirmed);return false;}
+   installDefinition(acknowledgement,found.definition,found,ticket);setNotice(t.saved);await load();return requests.current.current(ticket);
+  }catch(error){if(requests.current.current(ticket)&&!rejectAccess(error))setNotice(error instanceof OperationsError&&error.status===409?t.failed+message(error):x.unconfirmed);return false;}
+  finally{if(operation===commandGeneration.current){busyRef.current=false;setBusy(false);}}
  };
- const input=(label:string,value:string,change:(v:string)=>void,extra?:{id?:string;max?:number})=>
-  <label className={styles.opsField}><span>{label}</span><input type="text" value={value} maxLength={extra?.max||200} autoComplete="off" disabled={!editable} onChange={e=>change(e.target.value)}/></label>;
- return <TemplateFrame screenId="M31-S02" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={t} state={state} notice={notice} onRefresh={load}>
+ const continueAction=async(saveFirst:boolean)=>{
+  const action=pending;if(!action||busyRef.current)return;
+  if(saveFirst&&!await save())return;
+  setPending(null);
+  if(action.kind!=="create")setTitle("");
+  if(action.kind==="open")await loadDefinition(action.item);
+  else if(action.kind==="create")await create();
+  else window.location.assign(action.href);
+ };
+ const refresh=async()=>{if(busyRef.current)return;await load();setDenied(null);};
+ const input=(label:string,value:string,onChange:(value:string)=>void,max=200)=>
+  <label className={styles.opsField}><span>{label}</span><input type="text" value={value} maxLength={max} autoComplete="off" disabled={!editable} onChange={event=>onChange(event.target.value)}/></label>;
+
+ return <TemplateFrame screenId="M31-S02" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={t} state={denied||state} notice={notice} onRefresh={refresh}>
+  <dialog ref={dialog} onCancel={event=>{event.preventDefault();if(!busy)setPending(null);}} aria-labelledby="m31-unsaved-title">
+   <h2 id="m31-unsaved-title">{x.dirty}</h2><p>{x.confirm}</p>
+   <div className={styles.opsToolbar}>
+    <button type="button" disabled={busy||!dirty||!editable||issues.length>0||!linesValid||!!title.trim()&&pending?.kind!=="create"} onClick={()=>void continueAction(true)}>{x.saveContinue}</button>
+    <button type="button" disabled={busy} onClick={()=>void continueAction(false)}>{x.discard}</button>
+    <button type="button" disabled={busy} onClick={()=>setPending(null)}>{t.cancel}</button>
+   </div>
+  </dialog>
   <div className={styles.opsColumns}>
    <div>
     <TemplateList items={items} selected={selected?.id||null} onSelect={open} empty={t.none} title={t.templates}/>
     <section className={styles.opsPanel} aria-label={t.create}>
-     <label className={styles.opsField}><span>{t.newTemplate}</span><input type="text" value={title} maxLength={200} autoComplete="off" onChange={e=>setTitle(e.target.value)}/></label>
-     <button type="button" disabled={busy||!title.trim()} onClick={create}>{t.create}</button>
+     <label className={styles.opsField}><span>{t.newTemplate}</span><input type="text" value={title} maxLength={200} autoComplete="off" disabled={busy} onChange={event=>{setTitle(event.target.value);setNotice("");}}/></label>
+     <button type="button" disabled={busy||loading||!title.trim()} onClick={requestCreate}>{t.create}</button>
     </section>
    </div>
-   <section className={styles.opsPanel} aria-label={t.sections}>
-    {!selected?<p>{t.select}</p>:<>
-     {!editable&&<p role="status">{t.notDraft}</p>}
+   <section className={styles.opsPanel} aria-label={t.sections} aria-busy={busy||loading}>
+    {!selected?<p>{t.select}</p>:loading?<p role="status">{t.loading}</p>:<>
+     {selected.status!=="DRAFT"||catalogItem?.status!=="DRAFT"?<p role="status">{t.notDraft}</p>:!currentVersion&&<p role="alert">{x.changed}</p>}
+     {dirty&&<p role="status">{x.dirty}</p>}
      <div className={styles.opsFields}>
-      {input(t.schema,definition.schemaVersion,v=>setDefinition(d=>({...d,schemaVersion:v})),{max:64})}
-      <label className={styles.opsField}><span>{t.columns}</span>
-       <select value={definition.layout?.columns||1} disabled={!editable} onChange={e=>setDefinition(d=>({...d,layout:{columns:Number(e.target.value) as 1|2}}))}><option value={1}>1</option><option value={2}>2</option></select></label>
+      {input(t.schema,definition.schemaVersion,value=>change(previous=>({...previous,schemaVersion:value})),64)}
+      <label className={styles.opsField}><span>{t.columns}</span><select value={definition.layout?.columns||1} disabled={!editable} onChange={event=>change(previous=>({...previous,layout:{columns:Number(event.target.value) as 1|2}}))}><option value={1}>1</option><option value={2}>2</option></select></label>
      </div>
-     {definition.sections.map((s,i)=><fieldset key={i} className={styles.opsPanel}>
+     {definition.sections.map((section,i)=><fieldset key={i} className={styles.opsPanel} disabled={!editable}>
       <legend>{t.sections} {i+1}</legend>
       <div className={styles.opsFields}>
-       {input(t.sectionKey,s.key,v=>updateSection(i,{key:v}),{max:64})}
-       {input(t.titleEn,s.title.en,v=>updateSection(i,{title:{...s.title,en:v}}))}
-       {input(t.titleFr,s.title.fr,v=>updateSection(i,{title:{...s.title,fr:v}}))}
+       {input(t.sectionKey,section.key,value=>updateSection(i,{key:value}),64)}
+       {input(t.titleEn,section.title.en,value=>updateSection(i,{title:{...section.title,en:value}}))}
+       {input(t.titleFr,section.title.fr,value=>updateSection(i,{title:{...section.title,fr:value}}))}
       </div>
-      {s.fields.map((f,j)=><fieldset key={j}>
-       <legend>{t.fields} {j+1}</legend>
-       <div className={styles.opsFields}>
-        {input(t.fieldKey,f.key,v=>updateField(i,j,{key:v}),{max:64})}
-        <label className={styles.opsField}><span>{t.type}</span><select value={f.type} disabled={!editable} onChange={e=>updateField(i,j,{type:e.target.value as FieldType})}>{FIELD_TYPES.map(x=><option key={x}>{x}</option>)}</select></label>
-        {input(t.labelEn,f.label.en,v=>updateField(i,j,{label:{...f.label,en:v}}))}
-        {input(t.labelFr,f.label.fr,v=>updateField(i,j,{label:{...f.label,fr:v}}))}
-        {input(t.binding,f.binding||"",v=>updateField(i,j,{binding:v}),{max:128})}
-        {input(t.pattern,f.validation?.pattern||"",v=>updateField(i,j,{validation:{...f.validation,pattern:v}}))}
-        <label className={styles.opsField}><span>{t.required}</span><input type="checkbox" checked={!!f.required} disabled={!editable} onChange={e=>updateField(i,j,{required:e.target.checked})}/></label>
+      {section.fields.map((field,j)=><fieldset key={j} disabled={!editable}>
+       <legend>{t.fields} {j+1}</legend><div className={styles.opsFields}>
+        {input(t.fieldKey,field.key,value=>updateField(i,j,{key:value}),64)}
+        <label className={styles.opsField}><span>{t.type}</span><select value={field.type} disabled={!editable} onChange={event=>updateField(i,j,{type:event.target.value as FieldType})}>{FIELD_TYPES.map(value=><option key={value}>{value}</option>)}</select></label>
+        {input(t.labelEn,field.label.en,value=>updateField(i,j,{label:{...field.label,en:value}}))}
+        {input(t.labelFr,field.label.fr,value=>updateField(i,j,{label:{...field.label,fr:value}}))}
+        {input(t.binding,field.binding||"",value=>updateField(i,j,{binding:value}),128)}
+        {input(t.pattern,field.validation?.pattern||"",value=>updateField(i,j,{validation:{...field.validation,pattern:value}}))}
+        <label className={styles.opsField}><span>{t.required}</span><input type="checkbox" checked={!!field.required} disabled={!editable} onChange={event=>updateField(i,j,{required:event.target.checked})}/></label>
        </div>
-       {f.type==="select"&&<label className={styles.opsField}><span>{t.options}</span><textarea rows={3} defaultValue={optionLines(f.options)} disabled={!editable} onBlur={e=>updateField(i,j,{options:parseOptions(e.target.value)})}/></label>}
-       {editable&&s.fields.length>1&&<button type="button" onClick={()=>updateSection(i,{fields:s.fields.filter((_,y)=>y!==j)})}>{t.removeField}</button>}
+       {field.type==="select"&&<label className={styles.opsField}><span>{t.options}</span><textarea rows={3} value={options[i]?.[j]??optionLines(field.options)} disabled={!editable} onChange={event=>{const value=event.target.value;updateField(i,j,{options:parseOptions(value)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.map((text,position)=>position===j?value:text):rows));}}/></label>}
+       {editable&&section.fields.length>1&&<button type="button" onClick={()=>{updateSection(i,{fields:section.fields.filter((_,position)=>position!==j)});setOptions(previous=>previous.map((rows,index)=>index===i?rows.filter((_,position)=>position!==j):rows));}}>{t.removeField}</button>}
       </fieldset>)}
-      {editable&&<button type="button" onClick={()=>updateSection(i,{fields:[...s.fields,blankField(s.fields.length+1)]})}>{t.addField}</button>}{" "}
-      {editable&&definition.sections.length>1&&<button type="button" onClick={()=>setDefinition(d=>({...d,sections:d.sections.filter((_,x)=>x!==i)}))}>{t.removeSection}</button>}
+      {editable&&<button type="button" onClick={()=>{updateSection(i,{fields:[...section.fields,blankField(section.fields.length+1)]});setOptions(previous=>previous.map((rows,index)=>index===i?[...rows,""]:rows));}}>{t.addField}</button>}{" "}
+      {editable&&definition.sections.length>1&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:previous.sections.filter((_,index)=>index!==i)}));setOptions(previous=>previous.filter((_,index)=>index!==i));}}>{t.removeSection}</button>}
      </fieldset>)}
-     {editable&&<button type="button" onClick={()=>setDefinition(d=>({...d,sections:[...d.sections,blankSection(d.sections.length+1)]}))}>{t.addSection}</button>}
-     <h3>{t.strings}</h3>
-     <div className={styles.opsFields}>
-      {(["en","fr"] as const).map(lang=><label className={styles.opsField} key={lang}><span>{lang==="en"?t.stringsEn:t.stringsFr}</span>
-       <textarea rows={3} key={selected.id+lang} defaultValue={linesOf(definition.strings?.[lang])} disabled={!editable}
-        onBlur={e=>setDefinition(d=>({...d,strings:{en:d.strings?.en||{},fr:d.strings?.fr||{},[lang]:parseLines(e.target.value)}}))}/></label>)}
+     {editable&&<button type="button" onClick={()=>{change(previous=>({...previous,sections:[...previous.sections,blankSection(previous.sections.length+1)]}));setOptions(previous=>[...previous,[""]]);}}>{t.addSection}</button>}
+     <h3>{t.strings}</h3><div className={styles.opsFields}>
+      {(["en","fr"] as const).map(language=><label className={styles.opsField} key={language}><span>{language==="en"?t.stringsEn:t.stringsFr}</span>
+       <textarea rows={3} value={strings[language]} disabled={!editable} onChange={event=>{const value=event.target.value;change(previous=>({...previous,strings:{en:previous.strings?.en||{},fr:previous.strings?.fr||{},[language]:parseLines(value)}}));setStrings(previous=>({...previous,[language]:value}));}}/>
+      </label>)}
      </div>
-     {issues.length>0&&editable&&<div role="alert"><p>{t.fix}</p><ul>{issues.slice(0,12).map(x=><li key={x}>{x}</li>)}</ul></div>}
-     <button type="button" className={styles.opsPrimary} disabled={busy||!editable||issues.length>0} onClick={save}>{busy?t.saving:t.save}</button>
+     {!linesValid&&<p role="alert">{x.languageLines}</p>}
+     {issues.length>0&&editable&&<div role="alert"><p>{t.fix}</p><ul>{issues.slice(0,12).map(issue=><li key={issue}>{issue}</li>)}</ul></div>}
+     <button type="button" className={styles.opsPrimary} disabled={!editable||issues.length>0||!linesValid||!dirty} onClick={()=>void save()}>{busy?t.saving:t.save}</button>
      {stored&&<dl className={styles.opsDetails}>
-      <div><dt>{t.digest}</dt><dd>{stored.contentDigest}</dd></div>
-      <div><dt>{t.renderVersion}</dt><dd>{stored.renderVersion}</dd></div>
-      <div><dt>{t.storageRef}</dt><dd>{stored.storageRef}</dd></div>
+      <div><dt>{t.digest}</dt><dd>{stored.contentDigest}</dd></div><div><dt>{t.renderVersion}</dt><dd>{stored.renderVersion}</dd></div><div><dt>{t.storageRef}</dt><dd>{stored.storageRef}</dd></div>
      </dl>}
     </>}
    </section>

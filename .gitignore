@@ -9,3 +9,9 @@ coverage/
 !.env.example
 target/
 **/target/
+
+# Local compiler and interpreter caches
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+apps/web/next-env.d.ts

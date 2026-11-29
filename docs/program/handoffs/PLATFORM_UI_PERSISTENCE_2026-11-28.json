@@ -1,0 +1,69 @@
+{
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "branch": "work/codex-platform-ui-2026-11-28",
+  "state": "source_implemented_local_verification_only",
+  "allFormsVerified": false,
+  "productionAuthorized": false,
+  "scope": [
+    "shared navigation and EN/FR layout",
+    "M01 patient attribute save context",
+    "M05 note and diagnosis save context",
+    "M24 employment save context",
+    "M31 template save context",
+    "M32 CSS Modules print selector build correction",
+    "generated cache hygiene and repository navigation indexes"
+  ],
+  "executed": {
+    "nextProductionBuild": {
+      "exitCode": 0,
+      "generatedPages": 1324
+    },
+    "navigationLayoutNodeTests": 34,
+    "layoutBrowserRouteLanguageWidthChecks": 56,
+    "M05TargetedNodeTests": 35,
+    "M05NoteBrowserAssertions": 30,
+    "M05DiagnosisBrowserAssertions": 9,
+    "M24NodeAndBrowserTests": 17,
+    "M31NodeTests": 17,
+    "M31BrowserAssertionGroups": 11,
+    "M01WebTests": 4,
+    "M01PythonContractTests": 4,
+    "M01BrowserAssertionGroups": 13
+  },
+  "evidenceLimits": [
+    "Browser save tests use controlled synthetic HTTP responses, not live PostgreSQL/hospital acceptance.",
+    "All module acceptance requirement statuses remain unverified.",
+    "Full source inventory: 125 editable components, 169 forms, 861 controls; static inventory proves no runtime persistence.",
+    "Existing full database/browser Compose lane fails parsing duplicate SYNQORIA_PHARMACY_API_ORIGIN keys at deploy/synthetic/compose.yaml lines 462/463.",
+    "Acceptance crosswalk has 14 pre-existing encoding mismatch errors in seven M03/M05/M32/M34 entries; requirements unchanged by this UI branch.",
+    "GitHub Actions budget prevented job execution for the SEDM PR; no green CI claim.",
+    "Remaining M06/M12 and M05 gaps recorded in FORM_PERSISTENCE_FINDINGS_2026-11-28.json."
+  ],
+  "sourceSHA256": {
+    "apps/web/lib/m05/note-editor-state.ts": "18ba81ea9b3a393c5ddd1f27b7cfae89a9b921b324bacfd41c5f9903cdf28a31",
+    "apps/web/lib/m31/template-editor-state.ts": "db5660eea667cc823217e701048242148711594777da3572bd12b34fd0a55094",
+    "tests/hr_employment_persistence.test.mjs": "0dd3e1d77c62fa30afd5be648c6dd3e4e0c3bbf12ad09904b264335651fda93a",
+    "tests/m01_attribute_editor_persistence.browser.mjs": "cf36af9b22d5210b5ac055d4f2a3cc490ac0b16a391571772cfc59e291fc624c",
+    "tests/m05_diagnosis_editor_persistence.browser.mjs": "afeb9a34cca8ca661c7af1fc84778d52589c8df23b888f57757aab20b39bf542",
+    "tests/m05_note_editor_persistence.browser.mjs": "6013a4551138fa2e8fd600242d6c51ea00fa9c6247451e2538713d9cbdfca48c",
+    "tests/m05_note_editor_persistence.test.mjs": "228bcb18dd8c1b918753babcf4825027f1236f4e84c096e399389c133b0f0e43",
+    "tests/m31_template_editor_persistence.browser.mjs": "41ff05c1bc6c3dfeaf14b3ed261dffb5d91457d03a9fb4806f9eb9c1ee262d67",
+    "tests/m31_template_editor_persistence.test.mjs": "0cff7d5744e59718e51d042009ad7dbd34115b25bbec88887b5dba06b076dd43",
+    "tests/platform_shell_layout.browser.mjs": "de1aa563c5df52e0ab06509fb3bff2ce26f6e8b4bdf2cd9715932425d9f6e349",
+    "tests/platform_shell_layout.test.mjs": "185f00336571ea6efec73e3194958055e1404c0844b1965148573253b7a4e42c",
+    "apps/web/components/app-shell/AppShell.tsx": "e71a699bfbfa317f61716ebddd7c78a9cccc859bd86c6165af7be8cd5a263e04",
+    "apps/web/components/app-shell/app-shell.module.css": "dc8108c851cdd57baa34946fe3f1512993b3ce2156a107c0a97a38afdab7caaa",
+    "apps/web/components/diagnoses/DiagnosisWorkbench.tsx": "e0f1941ecf7a3292a672fe55e02427d6645eab90d935587fbd2729570f1e91a9",
+    "apps/web/components/hr/Employment.tsx": "cff55c1be129a7f767aac7ab63dc957da158ff62946ea5b63efc6d5e5d3bb03f",
+    "apps/web/components/hr/ui.tsx": "0f284a03bb0b296172224219c9ffe10b6190701f7279305c973951d2576f9735",
+    "apps/web/components/m31/TemplateDesigner.tsx": "dd3f88ad0ca139053afbd50571338c905d575427b686060ea59f4ed50cb68cc9",
+    "apps/web/components/notes/NoteWorkbench.tsx": "c9d123ee09da23c24c4d4f7b28f46cd8b4413017eda21e822be67d8e719a7aed",
+    "apps/web/components/registry/PatientAttributes.tsx": "ad0530b6539d8336afcecb6198c74591436c56b8d74d583c7ec6bb8373f42a5d",
+    "apps/web/components/registry/PatientIdentityPanel.tsx": "d8869ab714856a27653ee8147f92ab7c2dece007bbcf7261d0c185ad74212843",
+    "apps/web/components/registry/RegistryWorkbench.tsx": "5818b7aa3e1d63f4cc3ca8d9e2cf8ca338d98a8ba7f674fc0ebfb63cc64c03a5",
+    "apps/web/lib/app-shell/lang-sync.ts": "5590d6ef3b6439476830c47b23f2fd8523f4993f3f96b9a774b24a3b10339abc",
+    "tests/m05_diagnoses_web.test.mjs": "2fb6b6834f647965a76492cbf8f386ca18d1f0b6ee964fa6b855dcc1352d7229",
+    "tests/m31_template_designer.test.mjs": "b9cf24cc403d605bf3638361b273c743681b22f66aa542bea1c6f78a0361ed5d",
+    "tests/nav_m05_browser.cjs": "a819b346d3797d1abaad7b264f82cf635585b7f7d29aa86dc3b8c8fe183dbc4c"
+  }
+}

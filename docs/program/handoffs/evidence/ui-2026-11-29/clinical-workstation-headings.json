@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "synqoria.clinical-workstation-presentation.v1",
+  "baseSource": "30389c4e816aba26c7a4af34099f168f2f639978",
+  "verificationScope": "Uncommitted, exclusively leased UI presentation changes, identified by exact source hashes; coordinator owns commit, combined build and independent acceptance.",
+  "sourceSha256": {
+    "apps/web/components/m14/M14Workbench.tsx": "45dcc410017f43cf4bd0aa20485892856e350cb1dd219ea6fa5989f38c38959e",
+    "apps/web/components/m15/BloodBankWorkbench.tsx": "f6039670df3c48c8414cd9a9f34840dc78b3ee8d7b48216314955143c2c26eeb",
+    "apps/web/components/referrals/ReferralWorkbench.tsx": "7381e434aeb11f33e45d1de70ed4eaa1e0cef2e67fc762a20d52d75ea0d7b3ce",
+    "apps/web/components/specialty/SpecialtyWorkbench.tsx": "5931d8656c7cc99650493a62eb6f1abd02a20b97d4d1406de78f10190a1cf283",
+    "apps/web/components/specialty/SpecialtyPackageScreen.tsx": "472478aeeed53dee737b1c22425d369d13cc0519d7931830c7df9e7a3773a463",
+    "tests/clinical_workstation_headings.browser.mjs": "5e6b909cbefa107d52231eb364cc12a0c0d897a35d1b9fc591826c9b9c21021d"
+  },
+  "before": {
+    "command": [
+      "node",
+      "tests/clinical_workstation_headings.browser.mjs",
+      "--probe-m14"
+    ],
+    "exitCode": 1,
+    "m14AuthorizedTasks": 6,
+    "m14H1Counts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "browser": {
+    "command": [
+      "node",
+      "tests/clinical_workstation_headings.browser.mjs"
+    ],
+    "exitCode": 0,
+    "actualReact": "19.3.1 StrictMode",
+    "browser": "Chrome 158.0.8127.88",
+    "assertionGroups": 216,
+    "m14Tasks": 6,
+    "m14States": [
+      "loading",
+      "ready",
+      "401",
+      "403",
+      "503"
+    ],
+    "m15Tasks": 6,
+    "m16Tasks": 5,
+    "m17GenericTasks": 4,
+    "m17PackageTasks": 24,
+    "otherStates": [
+      "ready",
+      "403"
+    ],
+    "languages": [
+      "en",
+      "fr"
+    ],
+    "viewportByLanguage": {
+      "en": 320,
+      "fr": 1440
+    },
+    "syntheticPOSTs": 0,
+    "checks": [
+      "Exactly one localized h1 in each view",
+      "Canonical M14 task names reused in every state",
+      "No visible developer identifiers in heading or task label text",
+      "Existing task hrefs, labels and aria-current preserved",
+      "Native navigation labels localized in French",
+      "Clinical safety notices remain visible and refusal states keep writes unavailable",
+      "Every refused view has zero write forms; M14 ready views with missing configuration keep submit controls disabled",
+      "No duplicate SYNQORIA eyebrow remains in the component; screen identifiers stay on h1 data attributes"
+    ]
+  },
+  "windowsExistingModuleSuite": {
+    "command": [
+      "node",
+      "--test",
+      "tests/m14_ui_logic.test.mjs",
+      "tests/m14_proxy_mount.test.mjs",
+      "tests/m15_blood_web.test.mjs",
+      "tests/m16_referrals_web.test.mjs",
+      "tests/m16_referrals_openapi.test.mjs",
+      "tests/m17_specialty_web.test.mjs"
+    ],
+    "exitCode": 1,
+    "tests": 30,
+    "pass": 29,
+    "fail": 1,
+    "failure": "M16 HTTP200 assertion is sensitive to working-copy CRLF line endings; contract actually declares HTTP200."
+  },
+  "windowsM16Standalone": {
+    "command": [
+      "node",
+      "--test",
+      "tests/m16_referrals_openapi.test.mjs"
+    ],
+    "exitCode": 1,
+    "counts": {
+      "tests": 2,
+      "pass": 1,
+      "fail": 1,
+      "skipped": 0
+    },
+    "stdoutSha256": "bcac378cb38abf9309d3fdfdbb480afee5b58427648ba76c42ebd463dc00c9c4",
+    "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "failure": "M16 status transitions describe HTTP200 rather than HTTP201: CRLF working-copy substring mismatch"
+  },
+  "canonicalLfM16Replay": {
+    "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+    "command": [
+      "node",
+      "--test",
+      "tests/m16_referrals_openapi.test.mjs"
+    ],
+    "exitCode": 0,
+    "canonicalLfInputSha256": {
+      "tests/m16_referrals_openapi.test.mjs": "e298e6e2556fa20e21b84e579acec67f1266633c8c477962547b0a68883f14f5",
+      "contracts/openapi/synqoria-m16-referrals-v1.yaml": "8e053c25a5e2e90d5e26f621cfa3b47e7ca43c0f3ccce947f1549818b1f3e611",
+      "services/referrals-core/src/main/java/org/synqoria/referrals/ReferralApi.java": "03474b15cfab3916bede4e37ca6cbcedab312d6a19c0174beef9653b92e32608"
+    },
+    "stdoutSha256": "d43c73ca184ddab07707ae03dc1fe9738a649bc0c65bf43df86c534b65c19546",
+    "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "counts": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    "unchangedOriginalInputs": true
+  },
+  "preservation": {
+    "threeGenericTaskArraysUnchanged": true,
+    "specialtyPackageMetadataAnd24RoutesUnchanged": true,
+    "m16TestContractAndServiceUnchanged": true,
+    "noBackendAuthRoleOrClinicalRuleChanges": true
+  },
+  "limitations": [
+    "Controlled synthetic API responses verify presentation and refusal behavior, not live clinical workflows, real authority or PostgreSQL persistence.",
+    "The canonical LF replay uses exactly the three original Git-blob inputs. It does not replace or hide the recorded Windows failure.",
+    "No module acceptance, clinical clearance, deployment or certification is asserted."
+  ],
+  "recordedAtUTC": "2026-11-29T06:47:57.614181+00:00",
+  "finalFrontendSuite": {
+    "command": [
+      "node",
+      "--test",
+      "tests/m14_ui_logic.test.mjs",
+      "tests/m14_proxy_mount.test.mjs",
+      "tests/m15_blood_web.test.mjs",
+      "tests/m16_referrals_web.test.mjs",
+      "tests/m17_specialty_web.test.mjs"
+    ],
+    "exitCode": 0,
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "skipped": 0
+  }
+}

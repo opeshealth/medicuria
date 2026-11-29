@@ -3,7 +3,7 @@ export type Lang = "en" | "fr";
 
 const en = {
  "app.title": "Clinical content governance",
- "app.subtitle": "M30 · Terminology and clinical content",
+ "app.subtitle": "Terminology and clinical content",
  "nav.label": "Content workstations",
  "nav.terminology": "Terminology",
  "nav.formulary": "Formulary",
@@ -144,7 +144,7 @@ export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
  "app.title": "Gouvernance du contenu clinique",
- "app.subtitle": "M30 · Terminologie et contenu clinique",
+ "app.subtitle": "Terminologie et contenu clinique",
  "nav.label": "Postes de contenu",
  "nav.terminology": "Terminologie", "nav.formulary": "Formulaire", "nav.packages": "Paquets de règles",
  "nav.approvals": "Validation et approbation", "nav.activation": "Activation et retour arrière",

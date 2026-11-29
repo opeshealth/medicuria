@@ -21,9 +21,16 @@ test("worklist BFF route: read only, no browser query, canonical paging id",()=>
 });
 
 test("screens mount on the canonical M04 routes",()=>{
- for(const m of ['screenId==="M04-S01"',"<EncounterWorklist/>",'screenId==="M04-S03"',"<AdmissionWorkbench/>",'screenId==="M04-S02"',"<EncounterStatePanel/>","<WardAdminPanel"]){
+ for(const m of ['screenId==="M04-S01"',"<EncounterWorklist/>",'screenId==="M04-S03"',"<AdmissionWorkbench/>",'screenId==="M04-S02"',"<EncounterOverview/>","<WardAdminPanel"]){
   assert.ok((page+read("apps/web/components/beds/BedBoard.tsx")).includes(m),m);
  }
+});
+
+test("overview preserves both existing panes through one shared selection",()=>{
+ const overview=read(dir+"EncounterOverview.tsx");
+ assert.ok(overview.includes('<LongitudinalReadWorkspace screenId="M04-S02"'));
+ assert.ok(overview.includes('<EncounterStatePanel embedded initialContext={authorized}'));
+ assert.ok(overview.includes('takeEncounterContext()')&&overview.includes('onContextCleared={clear}')&&overview.includes('contextLocked={actionBusy}'));
 });
 
 test("EN/FR, live regions and role-denied states on each screen",()=>{

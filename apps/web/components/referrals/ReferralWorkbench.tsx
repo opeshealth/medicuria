@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
@@ -78,7 +78,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
   autoComplete="off" onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function ReferralWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dictionary[lang];
+ const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
  const [form,setForm]=useState<Form>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [selected,setSelected]=useState<Row|null>(null);
@@ -193,17 +193,17 @@ export function ReferralWorkbench({screen}:{screen:Screen}){
   if(!code.test(form.escReason)){setNotice(t.invalid);return;}
   void run("escalate/"+selected.id,{level:form.escLevel,reasonCode:form.escReason});
  };
- return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M16 · {screen}</p>
-   <h1>{current[lang]}</h1></div>
+ return <section className={styles.root} data-workstation-state={state}>
+  <div className={styles.head}><div>
+   <h1 data-screen-id={screen}>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option>
    </select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="Referral workstations">{screens.map(s=>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Postes de référence":"Referral workstations"}>{screens.map(s=>
    <Link key={s.id} href={"/workforce/clinical/"+s.id}
-    aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+    data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
    <button type="button" disabled={busy} onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}

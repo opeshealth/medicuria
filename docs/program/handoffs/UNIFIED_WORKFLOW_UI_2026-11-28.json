@@ -1,0 +1,731 @@
+{
+  "schemaVersion": "synqoria.unified-workflow-ui-engineering.v1",
+  "date": "2026-11-28",
+  "branch": "work/codex-platform-ui-2026-11-28",
+  "baselineCommit": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "sourceState": "The 29 November desktop run extends the previous 28 November navigation pass. See currentDesktopVerification for the installed build, observations and independent release dependencies.",
+  "productionAuthorized": false,
+  "clinicalAcceptance": false,
+  "allFormsVerified": false,
+  "requirementStatusOrEvidenceModified": false,
+  "moduleLanes": {
+    "M04": {
+      "scope": "Existing encounter worklist, record context, command forms and return navigation",
+      "screens": [
+        "M04-S01",
+        "M04-S02",
+        "M04-S03",
+        "M04-S06",
+        "M04-S07"
+      ],
+      "nodeCommand": "node --test tests/m01_m04_web.test.mjs tests/m04_encounter_screens_web.test.mjs tests/m04_encounter_workspace_navigation.test.mjs",
+      "nodePassed": 18,
+      "browserCommand": "node tests/m04_encounter_workspace_navigation.browser.mjs",
+      "browserAssertionGroups": 9,
+      "testedSourceHash": {
+        "apps/web/components/encounters/EncounterCommands.tsx": "5a147bfc5dd4d0ac2aef50c4804f55045ba9b68664964f7b14d395ad4c02e184"
+      },
+      "reportedBy": "Coordinator and encounter worker",
+      "artifacts": "stdout only; temporary fixture cleaned; no durable screenshot directory",
+      "partialRequirementMapping": [
+        "M04-GATE-WEB",
+        "M04-UX-WORKFLOW",
+        "M04-S01",
+        "M04-S02",
+        "M04-S03",
+        "M04-S06",
+        "M04-S07"
+      ]
+    },
+    "M10": {
+      "scope": "Existing nursing worklist, in-memory patient/encounter/task context, care plan/task/handover/review navigation, return actions, dirty/pending handling, acknowledgement identity, stale-detail and denial clearing, 20px EN/FR labels",
+      "screens": [
+        "M10-S01",
+        "M10-S02",
+        "M10-S03",
+        "M10-S04",
+        "M10-S05"
+      ],
+      "nodeCommand": "node --test tests/m10_nurse_workspace_navigation.test.mjs tests/m10_nursing_web.test.mjs",
+      "nodePassed": 9,
+      "browserCommand": "SYNQORIA_M10_BROWSER_TESTS=1 node --test tests/m10_nurse_workspace_navigation.test.mjs tests/m10_nursing_web.test.mjs",
+      "browserNote": "One real React/Chrome test is included among the nine passing tests; do not add it again to the Node test total.",
+      "reportedBy": "Nurse UI worker, direct execution",
+      "artifacts": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-nurse-ui-evidence-I6eHPw (results.json and four EN/FR320/1440 PNGs)",
+      "partialRequirementMapping": [
+        "M10-GATE-WEB",
+        "M10-UX-WORKFLOW",
+        "M10-S01",
+        "M10-S02",
+        "M10-S03",
+        "M10-S04",
+        "M10-S05"
+      ]
+    },
+    "M11": {
+      "scope": "Existing order/specimen/result navigation with in-memory context and returns, responsive 20px EN/FR, stale/denied context handling",
+      "screens": [
+        "M11-S01",
+        "M11-S02",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S07",
+        "M11-S08",
+        "M11-S09"
+      ],
+      "nodeCommand": "node --test tests/m11_lab_web.test.mjs tests/m11_lab_workspace_navigation.test.mjs",
+      "nodePassed": 9,
+      "browserCommand": "node tests/m11_lab_workspace_navigation.browser.mjs",
+      "browserAssertionGroups": 13,
+      "testedSourceHash": {
+        "apps/web/components/lab/LabWorkbench.tsx": "14ddaf4c904643b20d3bd581e19c7c14acfded811bdb6ee517f7c363a7a2b608"
+      },
+      "reportedBy": "Laboratory UI worker",
+      "artifacts": "stdout JSON only; temporary fixture cleaned; no durable screenshot directory",
+      "partialRequirementMapping": [
+        "M11-GATE-WEB",
+        "M11-UX-WORKFLOW",
+        "M11-S01",
+        "M11-S02",
+        "M11-S03",
+        "M11-S04",
+        "M11-S05",
+        "M11-S06",
+        "M11-S07",
+        "M11-S08",
+        "M11-S09"
+      ]
+    },
+    "M13": {
+      "scope": "Existing dispensing queue/workbench/release/handover/exception and stock navigation, record handoff and returns, 20px EN/FR, save and denial handling",
+      "screens": [
+        "M13-S01",
+        "M13-S02",
+        "M13-S03",
+        "M13-S04",
+        "M13-S05",
+        "M13-S06",
+        "M13-S07"
+      ],
+      "nodeCommand": "node --test tests/m13_pharmacy_workspace.test.mjs tests/m13_pharmacy_web.test.mjs",
+      "nodePassed": 13,
+      "browserCommand": "node tests/m13_pharmacy_workspace.browser.mjs",
+      "browserAssertionGroups": 13,
+      "syntheticPosts": 1,
+      "testedSourceHash": {
+        "apps/web/components/pharmacy/PharmacyWorkbench.tsx": "71e75a5a0eeaf48864ed1a6341dc07f7246f28f29680b78a0fa5f2faa3f5c5b0"
+      },
+      "reportedBy": "Pharmacy UI worker",
+      "artifacts": "stdout JSON only; intercepted synthetic HTTPS fixture; temporary bundle cleaned; no durable screenshot directory",
+      "partialRequirementMapping": [
+        "M13-GATE-WEB",
+        "M13-UX-WORKFLOW",
+        "M13-S01",
+        "M13-S02",
+        "M13-S03",
+        "M13-S04",
+        "M13-S05",
+        "M13-S06",
+        "M13-S07"
+      ]
+    }
+  },
+  "environment": {
+    "node": "26.13.0",
+    "react": "19.3.1",
+    "chromeFileProductVersion": "158.0.8127.88",
+    "host": "Windows; system Chrome; existing installed web dependencies",
+    "browserDriverEnvironment": {
+      "PLAYWRIGHT_CORE_PATH": "C:/synqoria/node_modules/playwright-core",
+      "CHROME_PATH": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "SYNQORIA_PLAYWRIGHT_CORE": "C:/synqoria/node_modules/playwright-core",
+      "SYNQORIA_CHROME_EXECUTABLE": "C:/Program Files/Google/Chrome/Application/chrome.exe"
+    },
+    "nurseBrowserOptIn": "SYNQORIA_M10_BROWSER_TESTS=1",
+    "databaseExercisedByTheseFixtures": false,
+    "liveHospitalIssuerUsedByTheseFixtures": false
+  },
+  "historicalSharedSnapshot": {
+    "qualification": "Pre-later-20px/role-entry source snapshot only; do not present as verification of latest working tree",
+    "nodeTestsPassed": 41,
+    "nodeCommand": "node --test tests/unified_workspace_navigation.test.mjs tests/platform_shell_layout.test.mjs tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/ops001_ui_source.test.cjs",
+    "buildCommand": "npm.cmd run build --workspace apps/web -- --webpack",
+    "buildExitCode": 0,
+    "generatedStaticPages": 1324,
+    "browserCommand": "node tests/platform_shell_layout.browser.mjs",
+    "sharedRouteLanguageWidthChecks": 56,
+    "homeRouteLanguageWidthChecks": 16,
+    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-platform-shell-AprcGo",
+    "qualificationBrowser": "Unauthenticated actual Next/Chrome setup/refusal/layout states; no fabricated session"
+  },
+  "pendingVerification": [
+    "Final integrated production build after all placement, login, M04/M05 and M06 source freezes",
+    "Actual normal PKCE sign-in for six existing featured accounts and deployed role/workflow readbacks",
+    "Existing P03 authoritative permission-hint integration for genuinely role-personalized clinical navigation",
+    "Exact-head CI and independent review",
+    "Actual PostgreSQL restricted-role/RLS workflow evidence and independent hospital/clinical acceptance"
+  ],
+  "evidenceBoundaries": [
+    "Controlled synthetic HTTP/HTTPS fixtures exercise actual React/Chrome UI behavior; they do not establish live database persistence, RLS, clinical permission correctness or hospital acceptance.",
+    "No requirement status, prior evidence, coverageComplete, engineeringAccepted, productionAuthorized or release-denied field was changed.",
+    "Local temporary artifacts/stdout are engineering observations, not immutable HTTPS-reviewed acceptance evidence.",
+    "Historical shell results and early lane reports must not be attributed to later changed files without rerun.",
+    "M10 patient/encounter references are actual API identifiers; no patient names/MRN/ward acuity/precautions or own-shift/attendance data was invented.",
+    "Existing Issue #71 authorization gates and all server contracts remain in force."
+  ],
+  "exactCanonicalEncodingRepair": {
+    "modules": [
+      "M03",
+      "M05",
+      "M32",
+      "M34"
+    ],
+    "entries": 7,
+    "fields": 14,
+    "method": "Only description/sourceVerbatim values whose cp1252 bytes decode as UTF-8 to exactly the canonical specifications JSON were repaired. States/evidence and semantic requirement content unchanged."
+  },
+  "sourceSHA256AtDocumentCapture": {
+    "apps/web/components/encounters/EncounterCommands.tsx": "e1458176c42adb7fe38dd4a98f414dc881b41307f99a0d27bcdb169629458bb2",
+    "apps/web/components/encounters/EncounterWorklist.tsx": "b2a86497fe6ff7afa5d8cbb2390a0735f877f2894c454d33d87ed8a2a51324d4",
+    "apps/web/components/encounters/encounter-context.ts": "225bc17720c1b5b3c24665113287bf66e1ae2c5989897f357399c085e829607a",
+    "apps/web/components/nursing/NursingWorkbench.tsx": "058ab27f0384084073c57c324820911ea78fb0f332f1b347669ff367734c204f",
+    "apps/web/components/nursing/nursing-workspace.module.css": "f319ee243000f8dd5210de0b34c92b3500199a65893f297aa2d50ea24196f8f7",
+    "apps/web/components/lab/LabWorkbench.tsx": "1b60247fc3c681cb3fea3a9847d9b972f4fcc0b939d3c7b1110fa453fee23ca7",
+    "apps/web/components/lab/lab-workflow.ts": "240592bcc4992b73f7e990cf41ed3d48cb84b56a5ed8040aea7674f1d6e8cb06",
+    "apps/web/components/lab/lab-workspace.module.css": "92398a1e69a109d870838d6aa59396eb1c00103f0482996044d9aaaabf778171",
+    "apps/web/components/pharmacy/PharmacyWorkbench.tsx": "71e75a5a0eeaf48864ed1a6341dc07f7246f28f29680b78a0fa5f2faa3f5c5b0",
+    "apps/web/components/pharmacy/pharmacy.module.css": "dc9d45ec931d9fc56caeb2dffbb4e10608ab7eb6e3168822b41a02e711bf635e",
+    "apps/web/components/app-shell/AppShell.tsx": "2e301214a02ffc905d368896e5bde83718f20e866c0cc833a5699393241641ec",
+    "apps/web/components/app-shell/ModuleHome.tsx": "4af597841f7159333a100ad12d77b99346b1cd9cbff9d3591a7098e2f675425b",
+    "apps/web/components/app-shell/WorkspaceOverview.tsx": "ca7abeef895c24f183786cffab1021d3e37c7f2610b7d03a634004a95f26adc8",
+    "apps/web/components/app-shell/app-shell.module.css": "5bab023b5a81d5a05e4d86c0d01d7ca5cad2124525743adb21ff848abd4214ad",
+    "apps/web/components/app-shell/workspace-home.module.css": "a547bf1bab531b083d2955daee6fb82773dfc4faa85eec54ee07e3a5c9debd6c"
+  },
+  "validation": {
+    "commands": [
+      {
+        "command": "python tools/refresh_acceptance_status.py --write",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_module_acceptance.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_module_acceptance.py --self-test",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_acceptance_crosswalk.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_spec_extraction.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/refresh_acceptance_status.py --check",
+        "result": "passed",
+        "exitCode": 0
+      }
+    ],
+    "moduleCount": 40,
+    "trackedAcceptanceEntries": 1903,
+    "extractedModuleItems": 1090,
+    "platformItems": 72,
+    "acceptedModules": 0,
+    "releaseAuthorized": false,
+    "crosswalkErrorsBefore": 14,
+    "crosswalkErrorsAfter": 0
+  },
+  "sharedTestHistory": [
+    {
+      "tests": 47,
+      "passed": 46,
+      "failed": 1,
+      "failure": "Expected navigation count mismatch after new M28 workarea entry; coordinator fixing test expectation",
+      "rerun": "pending at handoff capture; no green claim"
+    },
+    {
+      "reportedBy": "Coordinator",
+      "command": "node --test --test-reporter=dot tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/platform_shell_layout.test.mjs tests/navigation_contract_p03.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs",
+      "tests": 48,
+      "passed": 48,
+      "failed": 0,
+      "result": "passed after intended navigation-entry expectation update; no current-head CI claim",
+      "scopeNote": "Includes the new M09 medication-rounds task start and M28 primary workarea entry using existing server-derived navigability statuses. No permissions were added or broadened."
+    }
+  ],
+  "syntheticAccountPickerUi": {
+    "reportedBy": "Synthetic issuer worker",
+    "source": "deploy/synthetic/oidc-issuer/Issuer.java",
+    "sourceSHA256": "4b13cc397fe753f2a2b89f33a1fcbee18bb600d8b89189ec335e00ee13a572c7",
+    "command": "JAVA_HOME=C:/synqoria/tools/jdk/jdk-25.0.5+8 python tests/synthetic_issuer_account_picker_test.py",
+    "testsPassed": 4,
+    "testsFailed": 0,
+    "qualification": "Java25 compilation and rendered synthetic HTML/PKCE preservation checks. Existing personas only; no new privileges or live identity acceptance claimed. Issuer image build/restart and live sign-in remain coordinator-owned pending checks."
+  },
+  "acceptanceChangedPaths": [
+    "registers/acceptance/modules/M03.json",
+    "registers/acceptance/modules/M04.json",
+    "registers/acceptance/modules/M05.json",
+    "registers/acceptance/modules/M10.json",
+    "registers/acceptance/modules/M11.json",
+    "registers/acceptance/modules/M13.json",
+    "registers/acceptance/modules/M32.json",
+    "registers/acceptance/modules/M34.json",
+    "registers/acceptance/platform.json",
+    "registers/acceptance/shared-screens.json",
+    "registers/acceptance/status.json",
+    "docs/program/handoffs/UNIFIED_WORKFLOW_UI_2026-11-28.json"
+  ],
+  "acceptanceDecisionIntegrityAgainstBaselineHEAD": {
+    "registers/acceptance/modules/M03.json": {
+      "baselineDecisionDigest": "af79a7acc43309febf0d3134ca8e32233b1464572a9372d51c79a3dd6448ca24",
+      "currentDecisionDigest": "af79a7acc43309febf0d3134ca8e32233b1464572a9372d51c79a3dd6448ca24",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M04.json": {
+      "baselineDecisionDigest": "bef1aecaeb6a45809bb71ef1f3df27510e17e80654ec8d7963f347e2f4de4696",
+      "currentDecisionDigest": "bef1aecaeb6a45809bb71ef1f3df27510e17e80654ec8d7963f347e2f4de4696",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M05.json": {
+      "baselineDecisionDigest": "3725e2c3b7695cbb5dd8ebfb7e03c012ffbe6e5bd492b05ff3afce89743b3f3a",
+      "currentDecisionDigest": "3725e2c3b7695cbb5dd8ebfb7e03c012ffbe6e5bd492b05ff3afce89743b3f3a",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M10.json": {
+      "baselineDecisionDigest": "028db062698da0f63b3f41748005695181cf4213703a9494ac5661931bbaacd2",
+      "currentDecisionDigest": "028db062698da0f63b3f41748005695181cf4213703a9494ac5661931bbaacd2",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M11.json": {
+      "baselineDecisionDigest": "1fbded55d5d2c8f3d36b0103cbb93d0c3bf2f2562cd523d6dd4d9d18a459a2be",
+      "currentDecisionDigest": "1fbded55d5d2c8f3d36b0103cbb93d0c3bf2f2562cd523d6dd4d9d18a459a2be",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M13.json": {
+      "baselineDecisionDigest": "c7645a9ec02123aa3873a96f1107d9981a710bd12c3e0bd19070370059c169e9",
+      "currentDecisionDigest": "c7645a9ec02123aa3873a96f1107d9981a710bd12c3e0bd19070370059c169e9",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M32.json": {
+      "baselineDecisionDigest": "2dfe990b87d44074df6a432c6fc8a90175c6ca0fa85600fd3a0af41d44014eb7",
+      "currentDecisionDigest": "2dfe990b87d44074df6a432c6fc8a90175c6ca0fa85600fd3a0af41d44014eb7",
+      "unchanged": true
+    },
+    "registers/acceptance/modules/M34.json": {
+      "baselineDecisionDigest": "49a66ad12dbe5afff77e9c92736709e7fb5df9752ca26f976a6b03160bd4fcb6",
+      "currentDecisionDigest": "49a66ad12dbe5afff77e9c92736709e7fb5df9752ca26f976a6b03160bd4fcb6",
+      "unchanged": true
+    },
+    "registers/acceptance/platform.json": {
+      "baselineDecisionDigest": "2c36c85369099d940517a69e7801d2117dfed0ac78b0c1b9ff98984a8c8d454f",
+      "currentDecisionDigest": "2c36c85369099d940517a69e7801d2117dfed0ac78b0c1b9ff98984a8c8d454f",
+      "unchanged": true
+    },
+    "registers/acceptance/shared-screens.json": {
+      "baselineDecisionDigest": "2c51c903bd2891a03589a2d92985075f0eb1e40af508b5493504ab9e1646fe1e",
+      "currentDecisionDigest": "2c51c903bd2891a03589a2d92985075f0eb1e40af508b5493504ab9e1646fe1e",
+      "unchanged": true
+    }
+  },
+  "sourceHashCaptureNote": "Captured after coordinator type-only CSS map annotations; historical lane testedSourceHash values remain separately recorded and must not be relabeled as later-source test evidence.",
+  "updatedOn": "2026-11-29",
+  "liveCoordinatorBrowserObservations": {
+    "environment": "Existing authorized local synthetic preview; normal existing identity/session flow, no injected tokens",
+    "observations": [
+      {
+        "check": "New workspace home",
+        "result": "observed",
+        "details": "Coordinator verified the new home through actual computer use; computed font sizes of visible paragraphs, links and buttons were20px. This does not claim every module or form was inspected."
+      },
+      {
+        "check": "Registry overview",
+        "result": "observed",
+        "details": "Actual authorized registry page returned1record:0verified and1provisional. Counts are page-scoped observations, not invented workload totals."
+      },
+      {
+        "check": "Analytics overview",
+        "result": "observed_unavailable",
+        "details": "Service unavailability was shown honestly; no zero or fictional KPI was substituted."
+      },
+      {
+        "check": "Doctor account opening M04 worklist",
+        "result": "denied_403",
+        "details": "Coordinator identified the existing ward-clerk authorization contract as the cause. This is a legitimate denial; UI work does not grant doctor access to that workflow."
+      }
+    ],
+    "reportedBy": "Coordinator; acceptance reviewer did not independently repeat this live session",
+    "clinicalAcceptance": false
+  },
+  "roleNavigationIntegrationDependency": {
+    "state": "open_external_integration_dependency",
+    "owner": "Existing P03/shared identity permission-hint contract authority and integration lead",
+    "sourceReferences": [
+      "apps/web/lib/app-shell/load-shell-state.ts:36",
+      "apps/web/lib/app-shell/module-status.mjs:28",
+      "apps/web/lib/app-shell/navigation-contract.mjs:22"
+    ],
+    "finding": "Existing clinical exchanged tokens may omit synqoria_permissions. The existing status contract then returns check, which existing navigation intentionally admits for server-side authorization. Therefore the clinical workarea menu can be broader than the current clinical account permissions.",
+    "impact": "Do not claim all clinical navigation is personalized to doctor/nurse/pharmacy/lab roles. Destination services still authorize each request and may return403.",
+    "nextAction": "Integration lead must agree and implement the authoritative permission-hint contract in its existing P03 ownership lane, then verify role-filtered navigation with normal scoped sessions. Do not infer grants from role labels, invent claims, broaden permissions or alter authentication in this UI change."
+  },
+  "demoAccountPickerReview": {
+    "reviewedDiff": "deploy/synthetic/oidc-issuer/Issuer.java against baselineHEAD",
+    "result": "Presentation-only accountPicker/appendAccountForm helpers and GET authorize rendering replacement; POST authorize, code issuance, PKCE validation, token exchange, signer, clients and persona grant loading are unchanged.",
+    "existingPersonaKeys": [
+      "clinician",
+      "nurseplanner",
+      "pharmacist",
+      "labtech",
+      "billing",
+      "itadmin"
+    ],
+    "scopeLabelChecks": [
+      "itadmin existing seeded grants are m40:health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read; label explicitly states read-only service health/backups/recovery.",
+      "billing existing seeded grants are m19:read,m19:invoice,m19:capture; label describes existing billing/payment capture, without implying approval or administrative access."
+    ],
+    "sourceGrantsChanged": false,
+    "credentialsOrTokensAddedToRepository": false,
+    "liveIssuerImageVerification": "Coordinator-owned; presentation review alone is not identity acceptance."
+  },
+  "latestCommittedCheckpoint": {
+    "commitSha": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
+    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+    "pullRequestState": "draft",
+    "pushObservation": "Coordinator reported pushed; subsequent changes below are uncommitted and not claimed to be covered by this commit."
+  },
+  "latestNavigationPlacement": {
+    "writtenPlan": "docs/program/handoffs/WORKFLOW_NAVIGATION_PLACEMENT_PLAN_2026-11-29.md",
+    "planSHA256": "6c242c26df995b63913a2e613a153a28ee9f9c55dc816835ce63cba61d6a03f8",
+    "sourceState": "Existing navigation placement implementation in working tree; final integrated build/browser journeys pending",
+    "placement": "Primary work areas on the left; existing related module choices in the right workspace area; existing module task tabs/controls retained in context. Domain navigation is not removed merely because it is crowded.",
+    "sourcePreservationChecks": {
+      "baselineCommit": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
+      "canonicalRouteBindings": 261,
+      "canonicalRouteBindingsUnchanged": true,
+      "sourceSpecifiedModuleIconCount": 40,
+      "moduleIconsMatchFullAuthority": true,
+      "moduleIcons": {
+        "M01": "Users",
+        "M02": "CalendarDays",
+        "M03": "Activity",
+        "M04": "BedDouble",
+        "M05": "FileText",
+        "M06": "HeartPulse",
+        "M07": "ShieldAlert",
+        "M08": "Pill",
+        "M09": "ClipboardCheck",
+        "M10": "ClipboardList",
+        "M11": "FlaskConical",
+        "M12": "ScanLine",
+        "M13": "Package",
+        "M14": "Scissors",
+        "M15": "Droplet",
+        "M16": "ArrowRightLeft",
+        "M17": "Stethoscope",
+        "M18": "UserRound",
+        "M19": "Receipt",
+        "M20": "BadgeCheck",
+        "M21": "ShoppingCart",
+        "M22": "Boxes",
+        "M23": "Wrench",
+        "M24": "BriefcaseBusiness",
+        "M25": "Ambulance",
+        "M26": "Utensils",
+        "M27": "Archive",
+        "M28": "ChartNoAxesCombined",
+        "M29": "Building2",
+        "M30": "BookOpen",
+        "M31": "Files",
+        "M32": "ShieldCheck",
+        "M33": "KeyRound",
+        "M34": "History",
+        "M35": "Plug",
+        "M36": "Monitor",
+        "M37": "Bell",
+        "M38": "RefreshCw",
+        "M39": "Network",
+        "M40": "Database"
+      },
+      "qualification": "These are source inventory/count/equality checks only. They do not establish that every rendered tab/button remains discoverable or executes correctly. No blanket runtime action-parity claim is made."
+    },
+    "controlCountQualification": "Written-plan AST counts measure syntax occurrences at its stated snapshot, not rendered role-specific controls or functional parity. M04 embedded lower duplicate selectors are intentionally represented by the existing upper selector pair; standalone panels retain their selectors. Final authorized before/after workflow clicks remain required."
+  },
+  "latestM04SingleContext": {
+    "plan": "docs/program/handoffs/M04_SINGLE_CONTEXT_UI_PLAN_2026-11-29.json",
+    "verification": {
+      "nodeCommand": "node --test tests/m04_encounter_screens_web.test.mjs tests/m04_encounter_workspace_navigation.test.mjs",
+      "nodeResults": {
+        "tests": 12,
+        "passed": 12,
+        "failed": 0,
+        "skipped": 0
+      },
+      "browserCommand": "node tests/m04_encounter_overview_context.browser.mjs",
+      "browserResults": {
+        "assertionGroups": 9,
+        "scope": "real React development StrictMode with controlled synthetic HTTP fixture",
+        "liveHospitalIntegration": false
+      },
+      "typescript": "Targeted TypeScript program with project compiler options, noEmit and incremental false: 0 diagnostics including imported dependencies",
+      "diffCheck": "PASS"
+    },
+    "sourceSha256": {
+      "EncounterOverview.tsx": "c30a5b812331d4942a74127db14cd45af8cc66da8da90225ff22226cee551d6c",
+      "EncounterCommands.tsx": "d30d428e967bd1d4ee9304b541a10983b95ae97059a43d8d0c3d0479374ade1f",
+      "LongitudinalReadWorkspace.tsx": "4b6b53c0de6126953929637f78afc3ced03f1c3d5051fed8e3ea146df5a7a343"
+    },
+    "qualification": "Worker-reported real React development StrictMode with controlled synthetic HTTP; no live database/role acceptance. Each retained pane independently reauthorizes its matched summary; no shared-client context grants authority.",
+    "preservedControls": "Patient and encounter selection move to their existing upper position; lower duplicate selectors are hidden only in embedded overview. Existing standalone panels retain their own selectors and behavior.",
+    "finalBuildAndLiveRoleJourney": "pending coordinator verification"
+  },
+  "latestM05NavigationFix": {
+    "changedFiles": [
+      "apps/web/components/notes/M05TaskLinks.tsx",
+      "apps/web/components/notes/NoteWorkbench.tsx"
+    ],
+    "scope": "Only normal unmodified primary clicks prompt/discard and hand off context. Screen-keyed mount reference retains an already consumed handoff during StrictMode effect replay; no command/draft/denial/authentication behavior changed.",
+    "nodeCommand": "node --test tests/nav_m05_task_navigation.test.mjs tests/m05_note_editor_persistence.test.mjs tests/m05_note_commands_web.test.mjs",
+    "nodeTestsPassed": 28,
+    "focusedBrowserCommand": "node tests/m05_handoff_navigation.browser.mjs",
+    "focusedBrowserAssertionGroups": 6,
+    "modifiedClickCases": 7,
+    "regressionBrowserCommand": "node tests/m05_note_editor_persistence.browser.mjs",
+    "regressionBrowserAssertions": 30,
+    "sourceNoteSHA256": "67de6da38234d06990da371a6cf53ff6df57ed34d9d04e189fdcb050a3e11ddc",
+    "qualification": "Direct worker executions with actual React/Chrome and real handOff/takeContext functions against controlled synthetic HTTP. No clinical POST or authority was fabricated for the focused handoff test. Final deployed verification pending."
+  },
+  "latestM06ContextIsolation": {
+    "state": "source_frozen_controlled_fixture_passed",
+    "changedFiles": [
+      "apps/web/components/observations/ObservationCapture.tsx",
+      "apps/web/components/observations/ObservationLifecycle.tsx"
+    ],
+    "approvedPlan": "docs/program/handoffs/WORKFLOW_NAVIGATION_PLACEMENT_PLAN_2026-11-29.md#approved-m06-p1-context-binding-batch-before-implementation",
+    "existingNodeCommand": "node --test tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs",
+    "existingNodeTestsPassed": 14,
+    "existingNodeFailed": 0,
+    "existingNodeSkipped": 0,
+    "browserResult": {
+      "assertionGroups": 9,
+      "syntheticCommands": 3,
+      "reactErrors": 0,
+      "liveClinicalIntegration": false
+    },
+    "qualification": "Real React19.3.1/Node26.13.0/installed Chrome with intercepted synthetic HTTPS APIs; no HTTP server, actual database or live clinical writes. Cross-patient/stale-list/401/403/pending cases exercised; final integrated build and live-role flows pending.",
+    "browserCommand": "node tests/m06_context_isolation.browser.mjs",
+    "sourceSHA256": {
+      "apps/web/components/observations/ObservationCapture.tsx": "b76756f4b3635d64d8d27504d26d6e96b074ef28ea9919131281744a062d034b",
+      "apps/web/components/observations/ObservationLifecycle.tsx": "fb0951d522c13a1d08e8759d4ee54ae50cdedb0e53159970d934bede1d5f17ba"
+    },
+    "reportedBy": "M06 worker, actual completed execution",
+    "artifacts": "stdout JSON only; temporary bundle cleaned; no persistent screenshot directory"
+  },
+  "existingLoginPageRestyling": {
+    "changedSource": [
+      "apps/web/app/login/page.tsx",
+      "apps/web/app/login/login.module.css"
+    ],
+    "route": "/login",
+    "implementation": "Restyled the existing page; no duplicate login screen. All18 existing DEMO_ROLES forms keep their POST action, hidden role ID, localized label and existing role.home redirect semantics. Six existing work accounts are featured; other12 remain in More accounts.",
+    "featuredExistingRoleIds": [
+      "doctor",
+      "nurse",
+      "pharmacist",
+      "lab-technician",
+      "accountant",
+      "it-admin"
+    ],
+    "unchangedContracts": [
+      "apps/web/lib/demo-login.mjs",
+      "/api/operations/auth/demo-start",
+      "/api/operations/auth/start",
+      "Normal existing authorization-code/PKCE callback role.home behavior"
+    ],
+    "testCommand": "SYNQORIA_LOGIN_UI_BROWSER=1 node --test tests/login_workspace_ui.test.mjs tests/demo_login.test.mjs",
+    "testsPassed": 11,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "browserHtmlLayouts": 6,
+    "browserLocales": [
+      "en",
+      "fr"
+    ],
+    "browserWidths": [
+      320,
+      768,
+      1440
+    ],
+    "browserArtifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-login-ui-CmXOVw",
+    "qualification": "Actual async page React SSR and static real Chrome HTML/CSS; no sign-in requests/session injection. Normal six-role PKCE flows remain pending.",
+    "localRuntimeGate": {
+      "reportedBy": "Coordinator, Docker verification",
+      "SYNQORIA_DEMO_LOGIN": true,
+      "approvedSyntheticIssuer": true,
+      "productionIdentityIssuerConfigured": false,
+      "scope": "Existing authorized local synthetic preview only; no production demo enablement."
+    },
+    "nursePersonaDistinction": "Existing canonical nurse role remains marnurse/M09; the issuer fallback featured nurseplanner account is distinct. No personas or grants were merged or broadened."
+  },
+  "latestAdditiveAcceptanceValidation": {
+    "commands": [
+      {
+        "command": "python tools/refresh_acceptance_status.py --write",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_module_acceptance.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_module_acceptance.py --self-test",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_acceptance_crosswalk.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/verify_spec_extraction.py",
+        "result": "passed",
+        "exitCode": 0
+      },
+      {
+        "command": "python tools/refresh_acceptance_status.py --check",
+        "result": "passed",
+        "exitCode": 0
+      }
+    ],
+    "moduleCount": 40,
+    "trackedAcceptanceEntries": 1903,
+    "acceptedModules": 0,
+    "independentAcceptance": "PENDING",
+    "newSourceNotCoveredByEarlierPushedCommit": true
+  },
+  "latestAcceptanceDecisionIntegrity": {
+    "comparedWithCommit": "ada211be776af7a4071f6f3be52444dc4c7e59ac",
+    "modules": [
+      "M04",
+      "M05",
+      "M06"
+    ],
+    "requirementIdsStatusesEvidenceUnchanged": true,
+    "engineeringAccepted": false,
+    "productionAuthorized": false,
+    "coverageComplete": false
+  },
+  "earlierIntegratedBuildSnapshot": {
+    "reportedBy": "Coordinator",
+    "command": "npm.cmd run build --workspace apps/web -- --webpack",
+    "attempts": [
+      {
+        "attempt": 1,
+        "result": "failed_typecheck",
+        "reason": "Object-spread styles objects lost CSS index signature in EncounterCommands, EncounterWorklist and LabWorkbench; coordinator added Record<string,string> annotations only"
+      },
+      {
+        "attempt": 2,
+        "result": "passed",
+        "exitCode": 0,
+        "compileSeconds": 14.2,
+        "typeScriptSeconds": 8.9,
+        "generatedStaticPages": 1324,
+        "staticGenerationSeconds": 23.6
+      },
+      {
+        "attempt": 3,
+        "result": "pending",
+        "reason": "M05-S01 Open clinical care added as first permitted clinical start after build2; coordinator running final production build."
+      }
+    ],
+    "qualification": "Coordinator reported successful final host build; deployment-image staging and latest actual browser20px rerun remain pending."
+  },
+  "earlier20pxBrowserSnapshot": {
+    "reportedBy": "Coordinator; results.json read directly by acceptance reviewer",
+    "command": "node tests/platform_shell_layout.browser.mjs",
+    "result": "passed",
+    "routeWidthLanguageChecks": 56,
+    "homeWidthLanguageChecks": 16,
+    "artifactDirectory": "C:/Users/FLEXNE~1/AppData/Local/Temp/synqoria-platform-shell-37uqPX",
+    "artifactSHA256": "7b6e58314f63ad7fa76c8f199c1dcafaaa2eca55b81dae788a2fd96059a37c7a",
+    "qualification": "real_next_and_chrome_unauthenticated_layout_only",
+    "clinicalAcceptance": false,
+    "subsequentSourceChange": "Coordinator subsequently added M05-S01 Open clinical care as the first permitted clinical task; production build attempt3 is running. This browser result does not establish acceptance of later source changes."
+  },
+  "finalExecution": {
+    "sourceCommit": "789a6087c1071ac642b584d98c2a454924866469",
+    "executionSummary": "docs/program/handoffs/evidence/ui-2026-11-29/execution-summary.json",
+    "testResult": "163 passed, zero failures, zero skips",
+    "buildResult": "1324 pages; successful web-only publication and normal HTTPS verification",
+    "responsiveResult": "56 route +16 home checks passed",
+    "liveRoleSignIns": "Six normal code+PKCE role landings verified; actual service authorization and clinical acceptance remain separate",
+    "legacyDirectoryEntry": "307 to /workforce; 261 screen IDs/routes retained",
+    "watcher": "PID18436 confirmed running and idle; logs under C:/synqoria/local-run",
+    "ci": "Exact source-head workflow46203927155: zero steps, Actions budget prevented use",
+    "limits": {
+      "clinicalPermissionHints": "Existing clinical tokens do not carry granular navigation permissions; check entries reauthorize at the destination. Integration-lead P03 contract required; no frontend privilege inference or grant broadening.",
+      "clinicalEndToEnd": "Full authorized clinical command/readback journeys against an approved independently verified issuer remain unqualified.",
+      "crossModuleContinuity": "M05 to M06 automatic context and shared M06 read/action selection remain further work; M06 cross-patient revision and pending safety guards are tested.",
+      "allFormsAndScreens": "Route preservation, source inventory and controlled fixtures do not prove all 261 positive journeys or every form database save.",
+      "acceptance": "Issue71, independent whole-spec review, clinical/operational approvals and reviewed exact-head CI remain required.",
+      "performance": "No measured 90 percent time-reduction claim."
+    },
+    "artifactCommit": "ff17e788cd9bd3f32ab1df7f1131bf3c829d1400",
+    "artifactUrls": {
+      "execution-summary.json": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/execution-summary.json",
+      "final-tests.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/final-tests.log",
+      "responsive-results.json": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/responsive-results.json",
+      "verified-publication.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/verified-publication.log"
+    },
+    "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
+  },
+  "currentDesktopVerification": {
+    "uiSource": "d892f23596ff782577031b31a55fcf35e8457ff8",
+    "installedBuild": "veAhqVaJUEk0rktg7qQDa",
+    "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
+    "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
+    "scope": "Role navigation, in-page tasks, patient handoff, unsent drafts, EN/FR, 20px presentation, real navigation and isolated persistence checks.",
+    "review": "Independent whole-spec, clinical and operational review pending.",
+    "frozenFullSweepCommit": "02e5da1def89923998eda255d91045dd8afcfb26",
+    "installedBuildQualification": "The full bilingual layout sweep, positive form saves and focused signed-in role cases identify their own build. Current installed results are recorded under currentVerification.",
+    "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
+    "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
+    "sourceSuite": "The installed source, three initially failing browser verifiers and the subsequent full local suite are recorded in desktop-verification.json under currentPublishedApplication.",
+    "mostRecentPublishedBuild": "veAhqVaJUEk0rktg7qQDa",
+    "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster.",
+    "englishFrozenSweep": "261 English pages and 522 width measurements on bcae1968. See english-desktop-screen-audit.json.",
+    "menuJourneys": "Four primary roles, two languages and two widths. All 296 checks across 16 normal navigation journeys passed. Eight further language continuity cases passed 104 checks.",
+    "accessibility": "28 axe scans across 20 page variants, with zero confirmed violation instances. Three initial contrast questions were checked against the rendered text at 7.56:1.",
+    "currentClinicalBlocker": "The existing clinical image rejects patient-filtered encounter lookup. A fresh disposable workflow reached a saved and audited synthetic consent directive and one planned encounter. Doctor note save and reload remain open.",
+    "bilingualBuildSweep": "Two full 261-page sweeps on the same 2e47ec5f build collected 1,044 width measurements. See final-bilingual-screen-audit.json for the five French first-load observations and their bounded follow-ups.",
+    "observationLanguageRepair": "The later published build tWviAy613bzEZ9VYMm8bG synchronized the observation reader, verification, policy and correction panels. Eight normal doctor/nurse desktop cases exercised 20 controls and kept all eight selected patients. See observation-locale-desktop.json.",
+    "finalTriageSelector": "The native control is width-constrained in both read and command panes. The canonical desktop and shared clinical regressions retain their separate authentication and test environments.",
+    "currentVerification": {
+      "publishedRevision": "d892f23596ff782577031b31a55fcf35e8457ff8",
+      "build": "veAhqVaJUEk0rktg7qQDa",
+      "testRevision": "775fe79978e4ef0b47beb4b71fbba2c766997dfe",
+      "evidence": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
+      "reportSection": "currentPublishedApplication",
+      "scope": "Installed staff workflows and language presentation, controlled frontend regressions, and separate real PostgreSQL exercises in disposable synthetic installations."
+    },
+    "earlierInstalledBuildSummary": {
+      "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
+      "installedBuildQualification": "The recorded 261-page sweep and its build precede later fixes to encounter locking, patient language, observation retries and imaging drafts. Follow-up checks identify their own build.",
+      "sourceSuite": "223 integrated tests passed with zero failures and zero skips. All 23 standalone Chromium programs passed in the same run. All 1,420 tracked inputs matched at start and finish on 7dc982fd with published build 3XiJknke2hORFDrkFnNys. See final-publication-regressions.json."
+    }
+  }
+}

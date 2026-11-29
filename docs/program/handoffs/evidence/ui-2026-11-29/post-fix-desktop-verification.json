@@ -1,0 +1,1168 @@
+{
+  "schemaVersion": "synqoria.post-fix-installed-desktop-ui-verification.v1",
+  "date": "2026-11-29",
+  "scope": "Independent read-only final source-frozen publisher build checks for the requested twenty canonical pages; not workflow/save or production acceptance.",
+  "publishedBuild": {
+    "buildID": "-7STEMIvGPksSWgeKwpw2",
+    "sourceFrozenHead": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "repositoryHeadAtEnd": "ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d",
+    "sourceFileCount": 722,
+    "watchedSourceFingerprintBefore": "eac703bf385504892283c0923206f84f15e677c34e4c14bf8ed95d13b38df4cf",
+    "watchedSourceFingerprintAfter": "eac703bf385504892283c0923206f84f15e677c34e4c14bf8ed95d13b38df4cf",
+    "sourceContentsUnchanged": true,
+    "applicationSourceWorkingTreeCleanBeforeAndAfter": true,
+    "postStartCommittedPathClasses": [
+      "docs",
+      "registers",
+      "tests"
+    ],
+    "postStartCommittedPathCount": 40,
+    "postStartApplicationPathsChanged": 0,
+    "repositoryDriftNote": "Later documentation, acceptance evidence and test changes did not alter the frozen application source fingerprint."
+  },
+  "publisherAndMount": {
+    "hostNextBuildID": "-7STEMIvGPksSWgeKwpw2",
+    "publisherSnapshotBuildID": "-7STEMIvGPksSWgeKwpw2",
+    "mountedBeforeBuildID": "-7STEMIvGPksSWgeKwpw2",
+    "mountedBeforeObservedAt": "2026-11-29T01:40:59.984Z",
+    "mountedAfterBuildID": "-7STEMIvGPksSWgeKwpw2",
+    "mountedAfterObservedAt": "2026-11-29T01:45:10.893Z",
+    "allBuildIDsMatch": true,
+    "newestSourceWriteUTC": "2026-11-29T01:36:15.912590+00:00",
+    "hostBuildIDWriteUTC": "2026-11-29T01:38:49.896676+00:00",
+    "snapshotCreatedAt": "2026-11-29T01:39:17.455312+00:00",
+    "webContainerCreatedAt": "2026-11-29T01:39:31.822511744Z",
+    "watcherLogLastWriteUTC": "2026-11-29T01:39:52.205392+00:00",
+    "watcherLastCompletionVerified": true,
+    "watcherLogSHA256": "40354c00ae145beefba43b4d698edb7d3d6ab3fdafdd54cf9c3a3e5ba3e1e63b",
+    "note": "Existing verified watcher log ended with successful publication; host .next, publisher snapshot and running .next BUILD_ID matched. Build output followed the newest source write. No publisher or runtime changes were made by this verifier."
+  },
+  "audit": {
+    "command": "node tests/e2e_every_screen.cjs --installed-desktop --width 320 --second-width 1440 --lang fr --screens M18-S01,M18-S02,M18-S03,M18-S04,M18-S05,M18-S06,M18-S08,M18-S09,M03-S04,M04-S02,M06-S01,M06-S03,M06-S05,M12-S01,M12-S02,M12-S03,M12-S04,M12-S05,M12-S06,M12-S07 --report-only",
+    "startedAt": "2026-11-29T01:42:27.395Z",
+    "completedAt": "2026-11-29T01:43:24.702Z",
+    "exitCode": 0,
+    "reportOnlyLimit": "Completion exit zero does not make protected or unavailable workflows pass.",
+    "strictTLS": true,
+    "browser": "Google Chrome",
+    "browserVersion": "158.0.8127.88",
+    "identityFlow": "Existing normal UI OIDC flow; no bearer/session injection, credential fabrication, TLS override or grant change.",
+    "canonicalScreens": [
+      "M03-S04",
+      "M04-S02",
+      "M06-S01",
+      "M06-S03",
+      "M06-S05",
+      "M12-S01",
+      "M12-S02",
+      "M12-S03",
+      "M12-S04",
+      "M12-S05",
+      "M12-S06",
+      "M12-S07",
+      "M18-S01",
+      "M18-S02",
+      "M18-S03",
+      "M18-S04",
+      "M18-S05",
+      "M18-S06",
+      "M18-S08",
+      "M18-S09"
+    ],
+    "observedClassCounts": {
+      "rendered": 14,
+      "signin-required": 6
+    },
+    "documentHTTPCounts": {
+      "200": 20
+    },
+    "layoutSamples": 40,
+    "samplesPerWidth": {
+      "320": 20,
+      "1440": 20
+    },
+    "documentLanguageCounts": {
+      "fr": 20
+    },
+    "below20pxSamples": 0,
+    "pageOverflowSamples": 0,
+    "duplicatePrimaryNavigationSamples": 0,
+    "clientErrors": 0,
+    "navigationOrTimeoutErrors": 0,
+    "clinicalDomainWritesExecuted": 0,
+    "blockedNonAuthMutationAttempts": 0,
+    "actualSaveVerification": "NOT_EXECUTED_READ_ONLY",
+    "rawSHA256": "1099761a623aec23e34b4f9116df2ac90af66c06c8f07f37d3cade92299d2a84"
+  },
+  "hydratedFrenchCopy": {
+    "scope": "Visible known UI heading/action/refusal checks after hydration, not full medical-content translation.",
+    "samples": 18,
+    "pages": [
+      "M03-S04",
+      "M18-S01",
+      "M18-S02",
+      "M18-S03",
+      "M18-S04",
+      "M18-S05",
+      "M18-S06",
+      "M18-S08",
+      "M18-S09"
+    ],
+    "samplesPerWidth": {
+      "320": 9,
+      "1440": 9
+    },
+    "allDocumentAndContentLanguageFr": true,
+    "allKnownFrenchHeadingChecks": true,
+    "allKnownFrenchActionOrRefusalChecks": true,
+    "englishCounterpartHeadings": 0,
+    "replacementCharacters": 0,
+    "clientErrors": 0,
+    "blockedNonAuthMutationAttempts": 0,
+    "patientFlowObserved": "normal-card-oidc-portal",
+    "M03DocumentLanguageBugReproduced": false,
+    "rawSHA256": "8e93e111c24f4d1291b1e9553bfd8a4a87f719d2df933f03892be0a003f2bb1b",
+    "results": [
+      {
+        "screen": "M03-S04",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M03-S04",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S01",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S01",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S02",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S02",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S03",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S03",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S04",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S04",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S05",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S05",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S06",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S06",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S08",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S08",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      },
+      {
+        "screen": "M18-S09",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 320,
+        "documentWidth": 320
+      },
+      {
+        "screen": "M18-S09",
+        "documentLanguage": "fr",
+        "contentLanguage": "fr",
+        "frenchHeading": true,
+        "frenchActionOrRefusal": true,
+        "englishHeading": false,
+        "replacementCharacter": false,
+        "viewportWidth": 1440,
+        "documentWidth": 1440
+      }
+    ]
+  },
+  "observations": {
+    "columns": [
+      "canonicalScreen",
+      "observedClass",
+      "documentHTTP",
+      "observedAt",
+      "documentLanguage",
+      "declaredContentLanguages",
+      "layouts",
+      "apiStatusCodeCounts",
+      "pageAssetSignature"
+    ],
+    "layoutColumns": [
+      "viewportWidth",
+      "documentWidth",
+      "overflow",
+      "visibleTextBelow20px",
+      "sidebarCount",
+      "primaryNavCount",
+      "contentNavCount",
+      "mainCount",
+      "nestedMainCount"
+    ],
+    "apiColumns": [
+      "HTTP",
+      "allowListedErrorCode",
+      "observedCount"
+    ],
+    "rows": [
+      [
+        "M03-S04",
+        "rendered",
+        200,
+        "2026-11-29T01:42:36.471Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            1,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            404,
+            "",
+            4
+          ]
+        ],
+        "04d19fed80345e8cb377424af3a6a4a0867da9858d050bfad2507716914f2fd8"
+      ],
+      [
+        "M04-S02",
+        "rendered",
+        200,
+        "2026-11-29T01:42:39.640Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            200,
+            "",
+            2
+          ]
+        ],
+        "86c5e79681a7f3c26a93e17233043d828ee1707aab05d708d828e6df4af188f3"
+      ],
+      [
+        "M06-S01",
+        "rendered",
+        200,
+        "2026-11-29T01:42:42.991Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            1,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            200,
+            "",
+            2
+          ]
+        ],
+        "04d19fed80345e8cb377424af3a6a4a0867da9858d050bfad2507716914f2fd8"
+      ],
+      [
+        "M06-S03",
+        "rendered",
+        200,
+        "2026-11-29T01:42:45.916Z",
+        "fr",
+        [
+          "fr",
+          "en"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            1,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            200,
+            "",
+            2
+          ]
+        ],
+        "86c5e79681a7f3c26a93e17233043d828ee1707aab05d708d828e6df4af188f3"
+      ],
+      [
+        "M06-S05",
+        "rendered",
+        200,
+        "2026-11-29T01:42:48.657Z",
+        "fr",
+        [
+          "fr",
+          "en"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            1,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            200,
+            "",
+            2
+          ]
+        ],
+        "cd3929902c699480af70a989e610ec2a35fab36dcffb985f106cc9fb6c00dbc6"
+      ],
+      [
+        "M12-S01",
+        "rendered",
+        200,
+        "2026-11-29T01:42:54.576Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "86c5e79681a7f3c26a93e17233043d828ee1707aab05d708d828e6df4af188f3"
+      ],
+      [
+        "M12-S02",
+        "rendered",
+        200,
+        "2026-11-29T01:42:56.581Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "86c5e79681a7f3c26a93e17233043d828ee1707aab05d708d828e6df4af188f3"
+      ],
+      [
+        "M12-S03",
+        "rendered",
+        200,
+        "2026-11-29T01:42:59.132Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "75392e66356062de5fd1f3f56716171e3e51d649f2549c3688d4826157bacb60"
+      ],
+      [
+        "M12-S04",
+        "rendered",
+        200,
+        "2026-11-29T01:43:01.000Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "04d19fed80345e8cb377424af3a6a4a0867da9858d050bfad2507716914f2fd8"
+      ],
+      [
+        "M12-S05",
+        "rendered",
+        200,
+        "2026-11-29T01:43:03.429Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "04d19fed80345e8cb377424af3a6a4a0867da9858d050bfad2507716914f2fd8"
+      ],
+      [
+        "M12-S06",
+        "rendered",
+        200,
+        "2026-11-29T01:43:05.436Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "75392e66356062de5fd1f3f56716171e3e51d649f2549c3688d4826157bacb60"
+      ],
+      [
+        "M12-S07",
+        "rendered",
+        200,
+        "2026-11-29T01:43:07.535Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            1,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            1,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "2d9701991d3db100034218cd9f291753338e39798ac2ad7fdfa1b79491b474e6"
+      ],
+      [
+        "M18-S01",
+        "signin-required",
+        200,
+        "2026-11-29T01:43:12.933Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            401,
+            "patient_identity_unverified",
+            1
+          ]
+        ],
+        "563f1bb7edebea918cc47107ce5d704b50168d92b0ac61e5b861b1d8aeca8012"
+      ],
+      [
+        "M18-S02",
+        "signin-required",
+        200,
+        "2026-11-29T01:43:14.683Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            401,
+            "patient_identity_unverified",
+            1
+          ]
+        ],
+        "7fe753af6311c00ea68b2430526771b3b04114421db1e11b3609bf1f1030fe3f"
+      ],
+      [
+        "M18-S03",
+        "rendered",
+        200,
+        "2026-11-29T01:43:16.217Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "7fe753af6311c00ea68b2430526771b3b04114421db1e11b3609bf1f1030fe3f"
+      ],
+      [
+        "M18-S04",
+        "signin-required",
+        200,
+        "2026-11-29T01:43:17.912Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            401,
+            "patient_identity_unverified",
+            1
+          ]
+        ],
+        "563f1bb7edebea918cc47107ce5d704b50168d92b0ac61e5b861b1d8aeca8012"
+      ],
+      [
+        "M18-S05",
+        "signin-required",
+        200,
+        "2026-11-29T01:43:19.553Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            401,
+            "patient_identity_unverified",
+            1
+          ]
+        ],
+        "563f1bb7edebea918cc47107ce5d704b50168d92b0ac61e5b861b1d8aeca8012"
+      ],
+      [
+        "M18-S06",
+        "rendered",
+        200,
+        "2026-11-29T01:43:21.060Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [],
+        "cd3929902c699480af70a989e610ec2a35fab36dcffb985f106cc9fb6c00dbc6"
+      ],
+      [
+        "M18-S08",
+        "signin-required",
+        200,
+        "2026-11-29T01:43:22.773Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            401,
+            "patient_identity_unverified",
+            1
+          ]
+        ],
+        "7fe753af6311c00ea68b2430526771b3b04114421db1e11b3609bf1f1030fe3f"
+      ],
+      [
+        "M18-S09",
+        "signin-required",
+        200,
+        "2026-11-29T01:43:24.474Z",
+        "fr",
+        [
+          "fr"
+        ],
+        [
+          [
+            320,
+            320,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            1440,
+            1440,
+            false,
+            {},
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            401,
+            "patient_identity_unverified",
+            2
+          ]
+        ],
+        "563f1bb7edebea918cc47107ce5d704b50168d92b0ac61e5b861b1d8aeca8012"
+      ]
+    ]
+  },
+  "rawFingerprintEvidence": {
+    "sourceBeforeSHA256": "3d547505773b983380951d8dc17db1d3e9975dee4edd44362dbf643d45ce6bd8",
+    "sourceAfterSHA256": "639345dd1aa40136695234e99db9974ca42ae1001e0a63e23d69fe08ea424306",
+    "catalogSHA256": "23cd84bff0c75522288fbbbeb45105c0d4a8fe9ebf10b3fb10eee18fccddb392"
+  },
+  "limits": [
+    "Only the requested twenty pages were rerun on this publisher build; the earlier 261-screen snapshot belongs to its separately recorded earlier build.",
+    "Six sign-in-required results preserve the actual scoped API/identity refusal; portal display and normal OIDC arrival are not independent patient authorization or clinical workflow verification.",
+    "No clinical/domain command, form save, real patient selection, clinical approval, backend configuration or grant mutation was performed. Authentication/session operations followed the normal existing flow.",
+    "The M12 report-context, M18 draft and M06 context safeguards have separate controlled browser/source evidence; this installed pass exercises read-only routes and presentation without clinical writes.",
+    "Language attributes and known French UI copy checks do not certify every translation, accessibility requirement or all-screen/device layout."
+  ],
+  "productionAuthorized": false,
+  "clinicalAcceptance": false,
+  "allFormsVerified": false,
+  "validation": {
+    "exactTwentyIDsAndUniqueness": true,
+    "allFortyActualWidths": true,
+    "sameFrozenSourceFingerprintBeforeAfter": true,
+    "watcherHostSnapshotMountedIDsAgree": true,
+    "hydratedFrenchCopyMeasured": true,
+    "redaction": "No machine paths, origins, account keys, cookie/session/credential values, patient or record identifiers, API paths, page body text or private screenshots are projected."
+  }
+}

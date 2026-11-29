@@ -1,12 +1,15 @@
 "use client";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
-import styles from "../../app/workforce/referrals/referrals.module.css";
-import {setEncounterContext} from "./encounter-context";
+import baseStyles from "../../app/workforce/referrals/referrals.module.css";
+import workspace from "./encounter-workspace.module.css";
+import {ArrowRight,Stethoscope} from "lucide-react";
+const styles:Record<string,string>={...baseStyles,root:baseStyles.root+" "+workspace.root};
+import {setEncounterContext,isEncounterNavigation} from "./encounter-context";
 
 /** M04-S01. Lists the encounter worklist index through the beds BFF and provisions an encounter through its BFF route. Scope comes only from the staff session. */
 type Locale="en"|"fr";
@@ -19,50 +22,56 @@ const dict={
  en:{title:"Encounter worklist",language:"Language",refresh:"Refresh",loading:"Loading",status:"Status",all:"All loaded rows",filter:"Status filter (loaded rows)",patient:"Patient UUID",encounter:"Encounter UUID",start:"Start time",updated:"Updated",
   open:"Open encounter",more:"Load more",empty:"No encounter in your care scope.",signin:"Hospital sign-in required.",forbidden:"Your role cannot view the encounter worklist.",unavailable:"Encounter worklist unavailable.",
   note:"This list holds identifiers, status and times only. Type, department and clinician are not available on this list.",
-  provisionTitle:"New encounter",provision:"Provision encounter",needPatient:"Enter a valid patient UUID to provision an encounter.",
-  idle:"No encounter provisioned yet.",saving:"Submitting",done:"Encounter provisioned:",denied:"Not found, or your role is not permitted to provision encounters.",conflict:"This encounter already exists. Nothing was changed.",invalid:"Check the entered values.",failed:"Encounter service unavailable. Nothing was changed.",
+  provisionTitle:"New encounter",provision:"Create encounter",needPatient:"Enter a valid patient UUID to provision an encounter.",
+  idle:"No encounter provisioned yet.",saving:"Submitting",done:"Encounter provisioned:",denied:"Not found, or your role is not permitted to provision encounters.",conflict:"This encounter already exists. Nothing was changed.",invalid:"Check the entered values.",failed:"The encounter outcome could not be confirmed. Keep the patient selected and retry or review the worklist.",
   PLANNED:"Planned",ACTIVE:"Active",DISCHARGE_PLANNED:"Discharge planned",DISCHARGED:"Discharged",notCertified:"Not clinically certified; synthetic engineering evidence only."},
  fr:{title:"Liste de travail des consultations",language:"Langue",refresh:"Actualiser",loading:"Chargement",status:"Statut",all:"Toutes les lignes chargées",filter:"Filtre de statut (lignes chargées)",patient:"UUID du patient",encounter:"UUID de la consultation",start:"Heure de début",updated:"Mise à jour",
   open:"Ouvrir la consultation",more:"Charger plus",empty:"Aucune consultation dans votre périmètre de soins.",signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir la liste de travail des consultations.",unavailable:"Liste de travail des consultations indisponible.",
   note:"Cette liste contient uniquement des identifiants, le statut et les heures. Le type, le service et le clinicien n'y figurent pas.",
-  provisionTitle:"Nouvelle consultation",provision:"Provisionner la consultation",needPatient:"Saisissez un UUID de patient valide pour provisionner une consultation.",
-  idle:"Aucune consultation provisionnée pour le moment.",saving:"Envoi",done:"Consultation provisionnée :",denied:"Introuvable, ou votre rôle ne permet pas de provisionner des consultations.",conflict:"Cette consultation existe déjà. Rien n'a été modifié.",invalid:"Vérifiez les valeurs saisies.",failed:"Service des consultations indisponible. Rien n'a été modifié.",
+  provisionTitle:"Nouvelle consultation",provision:"Créer la consultation",needPatient:"Saisissez un UUID de patient valide pour créer une consultation.",
+  idle:"Aucune consultation provisionnée pour le moment.",saving:"Envoi",done:"Consultation provisionnée :",denied:"Introuvable, ou votre rôle ne permet pas de provisionner des consultations.",conflict:"Cette consultation existe déjà. Rien n'a été modifié.",invalid:"Vérifiez les valeurs saisies.",failed:"Le résultat ne peut pas être confirmé. Conservez le patient sélectionné et réessayez ou consultez la liste.",
   PLANNED:"Planifiée",ACTIVE:"Active",DISCHARGE_PLANNED:"Sortie planifiée",DISCHARGED:"Sortie",notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
 } as const;
 const time=(v:string|null)=>v?new Date(v).toLocaleString():"—";
 
 export function EncounterWorklist(){
- const [lang,setLang]=useState<Locale>("en"),t=dict[lang];useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=dict[lang];
  const [items,setItems]=useState<Item[]>([]),[next,setNext]=useState<string|null>(null),[view,setView]=useState<View>("loading"),[filter,setFilter]=useState("");
  const [patient,setPatient]=useState(""),[provision,setProvision]=useState<Provision>("idle"),[created,setCreated]=useState("");
+ const pending=useRef(false),sequence=useRef(0),retry=useRef<{patient:string;encounter:string}|null>(null);
  const load=useCallback(async(after?:string)=>{
+  const request=++sequence.current;
   const r=await bff<Page>("beds","GET",after?"encounter-worklist/"+after:"encounter-worklist");
-  if(r.ok){setItems(p=>after?[...p,...r.data.items.filter(x=>!p.some(y=>y.encounterId===x.encounterId))]:r.data.items);setNext(r.data.nextAfter);setView("ready");return;}
+  if(request!==sequence.current)return;
+  if(r.ok&&r.data&&Array.isArray(r.data.items)&&r.data.items.every(x=>uuid.test(x.patientId)&&uuid.test(x.encounterId)&&Number.isSafeInteger(x.revision))){setItems(p=>after?[...p,...r.data.items.filter(x=>!p.some(y=>y.encounterId===x.encounterId))]:r.data.items);setNext(r.data.nextAfter);setView("ready");return;}
   if(!after)setItems([]);
   setNext(null);setView(r.status===401?"signin":r.status===403?"forbidden":"error");
  },[]);
- useEffect(()=>{void load();},[load]);
+ useEffect(()=>{void load();return()=>{sequence.current++;};},[load]);
+ useEffect(()=>{const block=(event:MouseEvent)=>{if(pending.current&&(event.target as Element)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};document.addEventListener("click",block,true);return()=>document.removeEventListener("click",block,true);},[]);
  const valid=uuid.test(patient);
  const submit=async()=>{
-  if(!valid||provision==="saving")return;
-  const encounter=crypto.randomUUID();
+  if(!valid||pending.current)return;
+  const chosenPatient=patient.toLowerCase();
+  if(retry.current?.patient!==chosenPatient)retry.current={patient:chosenPatient,encounter:crypto.randomUUID()};
+  const encounter=retry.current.encounter;pending.current=true;
   setProvision("saving");setCreated("");
   try{
    const r=await fetch("/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter+"/provision",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json",...csrfHeader()}});
-   if(r.status===200){setCreated(encounter);setProvision("done");await load();return;}
+   if(r.status===200){const receipt=await r.json();if(receipt?.provisioned!==true||receipt.patientId!==chosenPatient||receipt.encounterId!==encounter){setProvision("unavailable");return;}setCreated(encounter);setProvision("done");await load();return;}
    setProvision(r.status===401?"signin":r.status===403||r.status===404?"denied":r.status===409?"conflict":r.status===400?"invalid":"unavailable");
-  }catch{setProvision("unavailable");}
+  }catch{setProvision("unavailable");}finally{pending.current=false;}
  };
  const rows=filter?items.filter(x=>x.stage===filter):items;
  const message=provision==="idle"?t.idle:provision==="saving"?t.saving:provision==="done"?t.done:provision==="signin"?t.signin:provision==="denied"?t.denied:provision==="conflict"?t.conflict:provision==="invalid"?t.invalid:t.failed;
  return <main className={styles.root} lang={lang} data-real-screen-id="M04-S01">
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M04 · M04-S01</p><h1>{t.title}</h1></div>
+  <div className={styles.head}><div><p className={workspace.context}><Stethoscope size={26} aria-hidden="true"/>{lang==="fr"?"Consultations":"Encounter care"}</p><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.note}</p>
   <div className={styles.panel}><h2>{t.provisionTitle}</h2>
-   <div className={styles.grid}><PatientPicker id="wl-patient" aria-describedby="wl-need" lang={lang} value={patient} onChange={setPatient}/></div>
+   <fieldset disabled={provision==="saving"}><div className={styles.grid}><PatientPicker id="wl-patient" aria-describedby="wl-need" lang={lang} value={patient} onChange={id=>{if(pending.current)return;retry.current=null;setPatient(id);setCreated("");setProvision("idle");}}/></div></fieldset>
    {!valid&&<p id="wl-need">{t.needPatient}</p>}
-   <div className={styles.actions}><button type="button" disabled={!valid||provision==="saving"} onClick={()=>void submit()}>{t.provision}</button></div>
+   <div className={styles.actions}><button type="button" disabled={!valid||provision==="saving"||provision==="done"} onClick={()=>void submit()}>{t.provision}</button></div>
    <div role="status" aria-live="polite" data-provision-status={provision}>{message}{created&&<> <code data-provisioned-encounter={created}>{created}</code></>}</div>
   </div>
   <div className={styles.panel}>
@@ -78,7 +87,7 @@ export function EncounterWorklist(){
    {view==="ready"&&rows.length>0&&<div className={styles.tableWrap}><table className={styles.table}>
     <thead><tr><th>{t.patient}</th><th>{t.encounter}</th><th>{t.status}</th><th>{t.start}</th><th>{t.updated}</th><th>{t.open}</th></tr></thead>
     <tbody>{rows.map(x=><tr key={x.encounterId} data-worklist-encounter={x.encounterId}><td><code>{x.patientId}</code></td><td><code>{x.encounterId}</code></td><td>{STAGES.includes(x.stage as typeof STAGES[number])?t[x.stage as typeof STAGES[number]]:x.stage}</td><td>{time(x.startedAt)}</td><td>{time(x.updatedAt)}</td>
-     <td><Link href="/workforce/clinical/M04-S02" onClick={()=>setEncounterContext({patient:x.patientId,encounter:x.encounterId})}>{t.open}</Link></td></tr>)}</tbody></table></div>}
+     <td><Link href="/workforce/clinical/M04-S02" onClick={event=>{if(isEncounterNavigation(event))setEncounterContext({patient:x.patientId,encounter:x.encounterId});}}>{t.open}<ArrowRight size={22} aria-hidden="true"/></Link></td></tr>)}</tbody></table></div>}
    {next&&<div className={styles.actions}><button type="button" onClick={()=>void load(next)}>{t.more}</button></div>}
   </div>
   <p className={styles.footer}>{t.notCertified}</p>

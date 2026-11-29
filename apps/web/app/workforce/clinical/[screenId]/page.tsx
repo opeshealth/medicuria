@@ -1,4 +1,5 @@
 import {notFound,redirect} from "next/navigation";
+import {requestLanguage} from "../../../../lib/app-shell/request-language";
 import ClinicalReadWorkspace from "../ClinicalReadWorkspace";
 import type {LiveScreenId} from "../ClinicalReadWorkspace";
 import StaffPreferences from "../StaffPreferences";
@@ -40,6 +41,7 @@ import type {Screen as DeviceScreen} from "../../../../lib/m36/screens";
 import {RegistryWorkbench,type Screen as RegistryScreen} from "../../../../components/registry/RegistryWorkbench";
 import {PatientIdentityPanel} from "../../../../components/registry/PatientIdentityPanel";
 import {BedBoard,type Screen as BedScreen} from "../../../../components/beds/BedBoard";
+import {EncounterOverview} from "../../../../components/encounters/EncounterOverview";
 import {EncounterWorklist} from "../../../../components/encounters/EncounterWorklist";
 import {AdmissionWorkbench,DischargeAuthorityWorkbench,DischargePlanningWorkbench,EncounterStatePanel} from "../../../../components/encounters/EncounterCommands";
 import {DiagnosisWorkbench} from "../../../../components/diagnoses/DiagnosisWorkbench";
@@ -55,13 +57,14 @@ import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPan
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
 import {PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
-import {ObservationCorrection,ObservationVerification} from "../../../../components/observations/ObservationLifecycle";
+import ObservationWorkspace from "../../../../components/observations/ObservationWorkspace";
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
 import mortuaryCatalog from "../../../../lib/mortuary-screen-catalog.json";
 import {OperationsWorkbench} from "../../../../components/OperationsWorkbench";
 import {TransportBoardPanel} from "../../../../components/transport/TransportBoardPanel";
+import transportStyles from "../../../../components/transport/transport-workspace.module.css";
 import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePanel";
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
 import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
@@ -133,7 +136,7 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  // M18-S07 proxy access management: staff-side and fail-closed; no patient authentication is built (needs the P03 patient identity contract).
  if(screenId==="M18-S07")return <ProxyAccessWorkbench/>;
  // M18 patient screens: the patient session decides access; a staff session gets the same refusal as /portal/patient.
- if(screen.module==="M18")return <PatientPortalGate locale="en" initial={screenId.slice(4) as PatientScreen}/>;
+ if(screen.module==="M18")return <PatientPortalGate locale={await requestLanguage()} initial={screenId.slice(4) as PatientScreen}/>;
  // M14 surgery (Issue #71 review pending): mounted on its canonical routes; authorization and every clinical gate stay server-side.
  if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;
  // M15, M17, M19, M20 and M36 (Issue #71): mounted on their canonical routes; each BFF answers 503 module_not_authorized until the flag and reference exist.
@@ -192,10 +195,10 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   const workbench=<OperationsWorkbench
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}
-   action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}/>;
+   action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
-  if(operationsModule.id==="M25")return <>{workbench}<TransportBoardPanel screenId={opsScreen.id}/></>;
+  if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;
   return operationsModule.id==="M23"?<>{workbench}<MaintenancePanel screenId={opsScreen.id}/></>:workbench;
  }
  if(screen.module==="M27"){
@@ -213,9 +216,9 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(operational.has(screenId)){
   // M06 governance panels coexist with the existing read workspace.
   if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><QuarantineQueue/></>;
-  if(screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationVerification/><PolicyReview/></>;
-  if(screenId==="M06-S05")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationCorrection/></>;
-  if(screenId==="M04-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><EncounterStatePanel/></>;
+  if(screenId==="M06-S03")return <><ObservationWorkspace screenId="M06-S03"/><PolicyReview/></>;
+  if(screenId==="M06-S05")return <ObservationWorkspace screenId="M06-S05"/>;
+  if(screenId==="M04-S02")return <EncounterOverview/>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
   if(screenId==="M03-S01")return <TriageQueueWorkspace/>;

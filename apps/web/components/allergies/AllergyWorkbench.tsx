@@ -1,13 +1,13 @@
 "use client";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {setAllergyContext,takeAllergyContext,type AllergyContext} from "./allergy-context";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {allergyCall} from "../../lib/allergies/client";
-import {dict,detectLang,errorText,label,type Lang,type Key} from "./allergy-i18n";
+import {dict,errorText,label,type Lang,type Key} from "./allergy-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 
 /**
@@ -110,7 +110,7 @@ function EntryTable({items,lang,t,detail}:{items:Item[];lang:Lang;t:(k:Key)=>str
 }
 
 export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=useCallback((k:Key)=>dict[lang][k],[lang]);
+ const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [patient,setPatient]=useState(""),[allergy,setAllergy]=useState("");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[state,setState]=useState<"idle"|"ready"|"signin"|"forbidden"|"refused"|"error">("idle"),[refusal,setRefusal]=useState("");
  const [summary,setSummary]=useState<Summary|null>(null),[versions,setVersions]=useState<Item[]>([]),[recons,setRecons]=useState<Recon[]>([]);
@@ -120,14 +120,12 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
  const [dispositions,setDispositions]=useState<Record<string,{disposition:string;reasonCode:string}>>({}),[incoming,setIncoming]=useState<Draft[]>([]);
  const [decisionReason,setDecisionReason]=useState("");
  useEffect(()=>{
-  let stored:string|null=null;try{stored=window.localStorage.getItem("synq_lang");}catch{/* storage may be blocked */}
-  setLang(detectLang(stored,navigator.language));
   // Context arrives in memory from the previous M07 screen only; identifiers never travel in the URL.
   const c=takeAllergyContext(),p=c?.patient??"",a=c?.allergy??"";
   if(uuid.test(p))setPatient(p.toLowerCase());if(uuid.test(a))setAllergy(a.toLowerCase());
  },[]);
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
- const changeLang=(v:string)=>{const next:Lang=v==="fr"?"fr":"en";setLang(next);try{window.localStorage.setItem("synq_lang",next);}catch{/* ignore */}};
+ const changeLang=(v:string)=>{const next:Lang=v==="fr"?"fr":"en";setLang(next);};
  const fail=useCallback((status:number,error:string)=>{
   setState(status===401?"signin":status===403&&error==="permission_denied"?"forbidden":isRefusalCode(error)?"refused":"error");setRefusal(error);
   setNotice(error==="offline"?t("offline"):t("denied")+errorText(lang,error));
@@ -179,9 +177,9 @@ export function AllergyWorkbench({screen}:{screen:AllergyScreen}){
   </dl></div></section>;
 
  return <main className={styles.root} lang={lang} data-real-screen-id={screen}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M07 · {screen}</p><h1>{t(titleKey)}</h1></div>
+  <div className={styles.head}><div><h1>{t(titleKey)}</h1></div>
    <label className={styles.lang}>{t("language")}<select value={lang} onChange={e=>changeLang(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
-  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},<>{s.id} · {t(s.key)}</>,{key:s.id,current:s.id===screen}))}</nav>
+  <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=>go(s.id,{...(patientOk?{patient}:{}),...(allergyOk?{allergy}:{})},t(s.key),{key:s.id,current:s.id===screen}))}</nav>
   <p className={styles.warning} role="note">{t("banner")}</p>
   <div aria-live="polite" aria-atomic="true">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}{state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}{state==="refused"&&<div role="alert"><RefusalState code={refusal}/></div>}

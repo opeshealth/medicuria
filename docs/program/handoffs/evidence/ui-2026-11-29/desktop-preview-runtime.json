@@ -1,0 +1,249 @@
+{
+  "schemaVersion": "synqoria.desktop-preview-runtime.v1",
+  "environment": "Local synthetic desktop",
+  "application": "d1d6def9306e4d2737c9ba68e13faf765aeb58cb",
+  "buildId": "Fz_MkDSwjDHxxboaJK9rD",
+  "priorMount": "Windows-backed immutable directory, read-only at /app/apps/web/.next in the web container",
+  "snapshot": {
+    "manifestDigestSHA256": "17f7a1914a2ed0e199a704dd6c9709df4cd76fbe3433b79cf8268b4d50266427",
+    "entryCount": 10910,
+    "files": 6649,
+    "directories": 4261,
+    "fileBytes": 78466899,
+    "hostManifestFileSHA256": "1df796f7b75e81c7b010cf188e62bf592ce8bb486840a9e07069c116125cc1ae"
+  },
+  "installedBeforeIncident": {
+    "startedUTC": "2026-11-29T08:32:14.638Z",
+    "finishedUTC": "2026-11-29T08:35:09.951Z",
+    "statusCounts": {
+      "200": 522
+    },
+    "summary": {
+      "completed": 522,
+      "withHeadingCodes": 0,
+      "withTaskLinkCodes": 0,
+      "withNavigationLabelCodes": 0,
+      "languageMismatches": 0,
+      "unavailableMeasurements": 0,
+      "multiplePageHeadings": 0,
+      "unintegratedScreens": 0,
+      "measuredTextElements": 13652,
+      "textElementsBelow20px": 0,
+      "overflows": 0
+    },
+    "clinicalWrites": 0,
+    "rawReportSHA256": "a24dff34f913db9e0a28cd35c17f65b41989d400835fae6d4fbe627375620354"
+  },
+  "installedLanguageFailure": {
+    "canonicalRunner": {
+      "command": "node tests/workspace_initial_language.browser.cjs --all-routes",
+      "exitCode": 1,
+      "errorCategory": "page.waitForFunction TimeoutError",
+      "timeoutMilliseconds": 30000,
+      "phase": "not logged by original runner",
+      "rawReportWritten": false,
+      "browserClosedByFinally": true,
+      "build": "Fz_MkDSwjDHxxboaJK9rD"
+    },
+    "firstResultSHA256": "d9a84e68be07f17cb578cab8697e82f485c15de2eb70136540a891a3f4ff6869",
+    "diagnosticSHA256": "3428083176ca74bc139a09784491b0bba0ef4e9e7a3eab80980b020f47a19966",
+    "observed": {
+      "phase": "select-English",
+      "document": {
+        "path": "/workforce",
+        "document": "fr",
+        "content": "fr",
+        "hydrated": true
+      },
+      "assets": [
+        {
+          "path": "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 13
+        },
+        {
+          "path": "/_next/static/chunks/2217-ab7816ec94fc5f64.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 7
+        },
+        {
+          "path": "/_next/static/chunks/2805-8451a1fd4f6920bd.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 1
+        },
+        {
+          "path": "/_next/static/chunks/3003-033288021fa7c08f.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 7
+        },
+        {
+          "path": "/_next/static/chunks/4882-4e45d4f7951ed68e.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 11
+        },
+        {
+          "path": "/_next/static/chunks/5507-c3c77e0995936418.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 8
+        },
+        {
+          "path": "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "failedStatuses": {
+            "500": 1
+          },
+          "earlier200Responses": 12
+        }
+      ],
+      "totalEarlier200ResponsesForAffectedPaths": 59,
+      "timingBounds": {
+        "diagnosticScriptCreatedUTC": "2026-11-29T08:37:45.243613+00:00",
+        "diagnosticReportWrittenUTC": "2026-11-29T08:38:29.084598+00:00",
+        "exactAssetRequestTimestamps": "not captured by diagnostic; bounds are script/report filesystem times, not per-request timings"
+      }
+    }
+  },
+  "desktopResourceSamples": {
+    "host": {
+      "physicalMiB": 8081,
+      "pagingSample": {
+        "availableMiB": 820,
+        "pageReadsPerSecond": 2248,
+        "pagesReadPerSecond": 12237
+      },
+      "pageFileAllocatedMiB": 16276,
+      "pageFileInUseMiB": 4536
+    },
+    "linux": {
+      "memoryTotalKiB": 3954340,
+      "memoryAvailableKiB": 253740,
+      "swapTotalMiB": 1024,
+      "swapFreeKiB": 0,
+      "fullIOStall10sPercent": 96.82,
+      "fullMemoryStall10sPercent": 73.94
+    },
+    "interpretation": "Snapshots taken during the incident. Shared resource contention was present. The specific cause of the seven HTTP 500 responses was not established."
+  },
+  "recoveryPreflight": {
+    "priorComposeOverlaySHA256": "9f62e457650373e189a08a73aa47305edd218b987e30bcc3ed82dfee87f099b1",
+    "webInspectTimedOutSeconds": 30,
+    "linuxAggregateReadTimedOutSeconds": 20,
+    "trustedLoginProbeTimedOutMilliseconds": 8098,
+    "otherServiceChanges": 0
+  },
+  "hospitalReleaseAuthorized": false,
+  "atHandoff": {
+    "verifiedUTC": "2026-11-29T10:53:46.934675+00:00",
+    "applicationCommit": "d1d6def9306e4d2737c9ba68e13faf765aeb58cb",
+    "build": "Fz_MkDSwjDHxxboaJK9rD",
+    "dockerMountMatchesPublishedSnapshot": {
+      "BUILD_ID": "e635a523e9c433e543594a63da983ddc48301ddee4e782cbb787f5280213a7bd",
+      "build-manifest.json": "e03801fc35dc2eb458c261c34c2e75b53a24a4fa180051ae281525708e565c6d",
+      "app-path-routes-manifest.json": "31135920a85bca41e2852d85ef2cde539d226830a0a51859146da60624fd840a",
+      "prerender-manifest.json": "79e1b6e8a40bf65f27e222c55cde3ca666bf3f1c0b50438786ba282751d345af",
+      "required-server-files.json": "579e660a881b2a1423ef7390655c5f980f427a2662158f172bbc0cd1ed34aa97",
+      "server/app-paths-manifest.json": "2789f28a2c4c07f539067930dfb0b7905c0dcaf997949bfd72abe263500c69db"
+    },
+    "healthyLongRunningContainers": 22,
+    "composeContainers": 24,
+    "serviceStatus": {
+      "synqoria-local-web-1": "Up 7 minutes (healthy)",
+      "synqoria-local-oidc-issuer-1": "Up 7 minutes (healthy)",
+      "synqoria-local-tls-edge-1": "Up 7 minutes (healthy)",
+      "synqoria-local-clinical-content-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-offline-sync-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-hr-payroll-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-integration-management-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-privacy-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-referrals-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-reliability-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-portal-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-nutrition-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-audit-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-scheduling-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-cell-lifecycle-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-analytics-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-operations-core-1": "Up 7 minutes (healthy)",
+      "synqoria-local-clinical-core-1": "Up About a minute (healthy)",
+      "synqoria-local-specialty-core-1": "Up About a minute (healthy)",
+      "synqoria-local-pharmacy-core-1": "Up About a minute (healthy)",
+      "synqoria-local-insurance-core-1": "Up About a minute (healthy)",
+      "synqoria-local-db-init-1": "Exited (1) 6 minutes ago",
+      "synqoria-local-postgres-1": "Up 7 minutes (healthy)",
+      "synqoria-local-secrets-init-1": "Exited (0) 7 minutes ago"
+    },
+    "databaseInitializer": "One-shot initializer exited 1 and its log reported an already-existing object. PostgreSQL is healthy. Clean startup on a new installation is unverified.",
+    "https": {
+      "login": 200,
+      "workforce": 200,
+      "normalSignIn": 302,
+      "normalRedirectHost": "oidc-synthetic.test"
+    },
+    "previouslyFailingScripts": [
+      {
+        "asset": "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+        "http": 200,
+        "bytes": 242316,
+        "sha256": "51b35a3bfa2b9c79fa393edfb4e646049bcb604cc7c5af3fe1d3a9cf5cee8c23",
+        "matchesBundle": true
+      },
+      {
+        "asset": "/_next/static/chunks/2217-ab7816ec94fc5f64.js",
+        "http": 200,
+        "bytes": 34305,
+        "sha256": "d5a21949542fce5d78b950b600442995d284a4d9598fc947e7a8cbe90c2489d4",
+        "matchesBundle": true
+      },
+      {
+        "asset": "/_next/static/chunks/2805-8451a1fd4f6920bd.js",
+        "http": 200,
+        "bytes": 1512810,
+        "sha256": "a1b349e00dc4d7c6b93c15ddf2895e9dad2d89cac344e79380a7b823e4dc48e7",
+        "matchesBundle": true
+      },
+      {
+        "asset": "/_next/static/chunks/3003-033288021fa7c08f.js",
+        "http": 200,
+        "bytes": 40283,
+        "sha256": "953d4bdeea55192b33f6743fdb932c59534dc59ed683d2564c741d0fdcf930ae",
+        "matchesBundle": true
+      },
+      {
+        "asset": "/_next/static/chunks/4882-4e45d4f7951ed68e.js",
+        "http": 200,
+        "bytes": 45059,
+        "sha256": "bef9df4f09873dde3f531ed8a2c746f1e85595f9ea86f19533a923a2d7d82325",
+        "matchesBundle": true
+      },
+      {
+        "asset": "/_next/static/chunks/5507-c3c77e0995936418.js",
+        "http": 200,
+        "bytes": 66207,
+        "sha256": "8d5adc64eaa242c7c0c5cbfc03725086ed14a883935552b11c6c1060dd3b9faf",
+        "matchesBundle": true
+      },
+      {
+        "asset": "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+        "http": 200,
+        "bytes": 203725,
+        "sha256": "b61d529b088b3cee79dd72419d04e3e391acbb63b87d1a64118248b4fd259a5f",
+        "matchesBundle": true
+      }
+    ],
+    "liveBacking": "existing read-only Windows bind",
+    "volumeMigrationDeployed": false,
+    "watcherRunning": false,
+    "accountantShift": "Expired at 2026-11-29T09:52:55.459235Z. No subsequent renewal."
+  }
+}

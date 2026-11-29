@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "synqoria.desktop-picker-smoke.v1",
+  "date": "2026-11-29",
+  "sourceHead": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+  "sourceHeadAtEnd": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+  "pickerSourceSHA256": "885f9b25d7fd2a83c50c94e2cb2ea6144a2a834675de0243a5a96e88ecf80a81",
+  "buildID": "F3zc4Rrqbl3uiFzlJJP0p",
+  "buildStableBeforeAfterAndEachJourney": true,
+  "verifiedPublisherCompletionObserved": true,
+  "startedAt": "2026-11-29T02:23:57.977Z",
+  "completedAt": "2026-11-29T02:24:21.352Z",
+  "environment": {
+    "browser": "Installed Chrome158.0.8127.88",
+    "transport": "Native trusted Windows HTTPS; no TLS bypass or bearer/session injection.",
+    "language": "en",
+    "actualWidths": [
+      320,
+      1440
+    ],
+    "dataset": "Existing approved local synthetic demo only."
+  },
+  "summary": {
+    "journeys": 4,
+    "roles": [
+      "doctor",
+      "nurse"
+    ],
+    "checks": 48,
+    "passedChecks": 48,
+    "javascriptErrors": 0,
+    "clinicalMutationAttempts": 0,
+    "visiblePatientOptionsPerCapture": 1,
+    "visibleEncounterOptionsPerCapture": 0,
+    "pairedEncounterHandoffVerified": false
+  },
+  "observations": [
+    "Normal visible role-card sign-in reaches doctor M05-S01 or nurse M09-S01. Existing workspace chooser links reach M06-S01.",
+    "Existing patient selection is possible; encounter-list reads return HTTP400. The unavailable notice is visible and the selector is disabled. No implicit encounter or observation-entry fields appear.",
+    "Clearing the selected patient removes encounter options and disables selection. Canonical breadcrumb, responsive width and header return to workforce home work."
+  ],
+  "passes": [
+    {
+      "role": "doctor",
+      "width": 320,
+      "checks": {
+        "expectedRoleLanding": true,
+        "failedEncounterReadDisablesSelection": true,
+        "noUnverifiedPreselection": true,
+        "explicitUnavailableNotice": true,
+        "noImplicitEncounter": true,
+        "noObservationInputsWithoutPair": true,
+        "clearScrubsEncounter": true,
+        "canonicalBreadcrumb": true,
+        "noOverflow": true,
+        "returnToWorkArea": true,
+        "noClinicalMutation": true,
+        "noJavascriptErrors": true
+      },
+      "apiHTTP": [
+        {
+          "kind": "patient-list",
+          "status": 200
+        },
+        {
+          "kind": "encounter-list",
+          "status": 400
+        },
+        {
+          "kind": "patient-list",
+          "status": 200
+        },
+        {
+          "kind": "encounter-list",
+          "status": 400
+        }
+      ],
+      "errors": 0,
+      "blockedMutations": 0,
+      "landingScreen": "M05-S01",
+      "availablePatientOptions": 1,
+      "availableEncounterOptions": 0,
+      "entry": "existing-workspace-link",
+      "capturePatientOptions": 1,
+      "captureEncounterOptions": 0,
+      "buildEnd": "F3zc4Rrqbl3uiFzlJJP0p"
+    },
+    {
+      "role": "nurse",
+      "width": 320,
+      "checks": {
+        "expectedRoleLanding": true,
+        "noUnverifiedPreselection": true,
+        "failedEncounterReadDisablesSelection": true,
+        "explicitUnavailableNotice": true,
+        "noImplicitEncounter": true,
+        "noObservationInputsWithoutPair": true,
+        "clearScrubsEncounter": true,
+        "canonicalBreadcrumb": true,
+        "noOverflow": true,
+        "returnToWorkArea": true,
+        "noClinicalMutation": true,
+        "noJavascriptErrors": true
+      },
+      "apiHTTP": [
+        {
+          "kind": "patient-list",
+          "status": 200
+        },
+        {
+          "kind": "encounter-list",
+          "status": 400
+        }
+      ],
+      "errors": 0,
+      "blockedMutations": 0,
+      "landingScreen": "M09-S01",
+      "entry": "existing-workspace-link",
+      "capturePatientOptions": 1,
+      "captureEncounterOptions": 0,
+      "buildEnd": "F3zc4Rrqbl3uiFzlJJP0p"
+    },
+    {
+      "role": "doctor",
+      "width": 1440,
+      "checks": {
+        "expectedRoleLanding": true,
+        "failedEncounterReadDisablesSelection": true,
+        "noUnverifiedPreselection": true,
+        "explicitUnavailableNotice": true,
+        "noImplicitEncounter": true,
+        "noObservationInputsWithoutPair": true,
+        "clearScrubsEncounter": true,
+        "canonicalBreadcrumb": true,
+        "noOverflow": true,
+        "returnToWorkArea": true,
+        "noClinicalMutation": true,
+        "noJavascriptErrors": true
+      },
+      "apiHTTP": [
+        {
+          "kind": "patient-list",
+          "status": 200
+        },
+        {
+          "kind": "encounter-list",
+          "status": 400
+        },
+        {
+          "kind": "patient-list",
+          "status": 200
+        },
+        {
+          "kind": "encounter-list",
+          "status": 400
+        }
+      ],
+      "errors": 0,
+      "blockedMutations": 0,
+      "landingScreen": "M05-S01",
+      "availablePatientOptions": 1,
+      "availableEncounterOptions": 0,
+      "entry": "existing-workspace-link",
+      "capturePatientOptions": 1,
+      "captureEncounterOptions": 0,
+      "buildEnd": "F3zc4Rrqbl3uiFzlJJP0p"
+    },
+    {
+      "role": "nurse",
+      "width": 1440,
+      "checks": {
+        "expectedRoleLanding": true,
+        "noUnverifiedPreselection": true,
+        "failedEncounterReadDisablesSelection": true,
+        "explicitUnavailableNotice": true,
+        "noImplicitEncounter": true,
+        "noObservationInputsWithoutPair": true,
+        "clearScrubsEncounter": true,
+        "canonicalBreadcrumb": true,
+        "noOverflow": true,
+        "returnToWorkArea": true,
+        "noClinicalMutation": true,
+        "noJavascriptErrors": true
+      },
+      "apiHTTP": [
+        {
+          "kind": "patient-list",
+          "status": 200
+        },
+        {
+          "kind": "encounter-list",
+          "status": 400
+        }
+      ],
+      "errors": 0,
+      "blockedMutations": 0,
+      "landingScreen": "M09-S01",
+      "entry": "existing-workspace-link",
+      "capturePatientOptions": 1,
+      "captureEncounterOptions": 0,
+      "buildEnd": "F3zc4Rrqbl3uiFzlJJP0p"
+    }
+  ],
+  "runnerCorrection": {
+    "explanation": "Initial runner reversed the expected disabled flag on the failed M05 encounter read; raw evidence is preserved. Corrected all four journeys verify disabled=true and the explicit unavailable notice.",
+    "initialRawSHA256": "77cc35fa88622c2c2b1683b1740942a0066a75b08d04eb3507a2f7fcc54d3a47"
+  },
+  "rawEvidence": {
+    "rawSHA256": "297edec23c29843b85a073b3e456ef3fbf425882ce98ca8d73613a26c13d209e",
+    "runnerSHA256": "aab9a10ed070da22023b4cfc1cbb3c537ab5c1a19d2fda67b601573ffbc538a1"
+  },
+  "limits": [
+    "Existing desktop synthetic records only; no record creation or clinical commands.",
+    "A complete paired encounter handoff cannot be asserted without a visible authorized pair.",
+    "Delayed race and denial injections are isolated fixture evidence, not desktop behavior.",
+    "HTTP400 is recorded as observed; its backend cause was not diagnosed or changed.",
+    "Only one visible patient option prevents actual desktop A-to-B isolation testing. Those races are independently tested in the controlled shared-picker React fixture.",
+    "Mutation blocking and no observed writes do not constitute a database audit.",
+    "No clinical acceptance, production acceptance or general role-authorization certification is claimed."
+  ],
+  "productionAcceptance": false,
+  "clinicalAcceptance": false
+}

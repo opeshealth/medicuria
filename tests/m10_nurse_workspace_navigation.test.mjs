@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {mkdtemp,writeFile,readFile,rm,mkdir} from "node:fs/promises";
+import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
+import {createServer} from "node:http";
+import {tmpdir} from "node:os";
+import path from "node:path";
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const require=createRequire(import.meta.url);
+const ts=require("typescript");
+const source=readFileSync(path.join(root,"apps/web/components/nursing/NursingWorkbench.tsx"),"utf8");
+
+test("nursing workflow retains approved routes, actions and safety boundaries",()=>{
+ const compiled=ts.transpileModule(source,{fileName:"NursingWorkbench.tsx",reportDiagnostics:true,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}});
+ assert.deepEqual((compiled.diagnostics||[]).filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
+ for(const route of ["my-tasks","tasks-to-verify","my-handovers","/api/nursing/proxy/","/perform","/not-done","/acknowledge"])assert.ok(source.includes(route));
+ assert.ok(source.includes("synqoria:navigation-change")&&source.includes('window.addEventListener("popstate"'));
+ assert.ok(source.includes('state==="signin"||state==="forbidden"'));
+ assert.ok(!source.includes("window.location.href="));
+ assert.doesNotMatch(source,/\uFFFD|\u00c3/);
+});
+test("nurse layout has readable labels and one responsive work surface",()=>{
+ const css=readFileSync(path.join(root,"apps/web/components/nursing/nursing-workspace.module.css"),"utf8");
+ assert.ok(source.includes('./nursing-workspace.module.css'));
+ assert.doesNotMatch(source,/SYNQORIA · M10|<pre>|label=.*UUID/);
+ assert.doesNotMatch(css,/font-size:21px/);assert.match(css,/font-size:20px/);assert.match(css,/@media\(max-width:700px\)/);
+ assert.doesNotMatch(css,/box-shadow|text-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
+});
+test("nursing context changes invalidate old details and unsaved transitions require a choice",()=>{
+ assert.ok(source.includes("loadingEpoch.current")&&source.includes("setPlanDoc(null);setTaskDoc(null)"));
+ assert.ok(source.includes("event.stopImmediatePropagation()"));assert.ok(source.includes("<dialog"));
+ assert.ok(source.includes('disabled={dirty} id="nw-task"'));
+ assert.ok(source.includes('commandId(key+JSON.stringify(body))'));
+});
+test("real React nurse workflow carries context, protects drafts, returns to worklist and fails closed",{skip:process.env.SYNQORIA_M10_BROWSER_TESTS!=="1",timeout:180000},async()=>{
+ const {chromium}=require(process.env.SYNQORIA_PLAYWRIGHT_CORE||"playwright-core");
+ const workspace=createRequire(path.join(root,"apps/web/package.json"));
+ const webpack=workspace("next/dist/compiled/webpack/webpack").webpack;
+ const directory=await mkdtemp(path.join(tmpdir(),"synqoria-nurse-workflow-"));
+ const bundleDirectory=path.join(directory,"dist");
+ await mkdir(bundleDirectory);
+ const loader=path.join(directory,"typescript-loader.cjs");
+ await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,esModuleInterop:true}}).outputText;};`);
+ const styleLoader=path.join(directory,"styles-loader.cjs");
+ await writeFile(styleLoader,'module.exports=function(source){return "const style=document.createElement(\\"style\\");style.textContent="+JSON.stringify(source)+";document.head.append(style);export default new Proxy({},{get:(_,key)=>String(key)});";};');
+ const link=path.join(directory,"link.js");
+ await writeFile(link,'import React from "react";export default function Link({href,children,...props}){return React.createElement("a",{...props,href},children);}');
+ const entry=path.join(directory,"entry.js");
+ await writeFile(entry,`import ${JSON.stringify(path.join(root,"apps/web/app/globals.css").replaceAll("\\","/"))};import React from "react";import {createRoot} from "react-dom/client";import {NursingWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/nursing/NursingWorkbench.tsx").replaceAll("\\","/"))};createRoot(document.getElementById("root")).render(React.createElement(NursingWorkbench,{screen:"M10-S01"}));`);
+ await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:bundleDirectory,filename:"fixture.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:styleLoader}]},resolve:{extensions:[".tsx",".ts",".js"],alias:{"next/link":link,react:path.dirname(workspace.resolve("react/package.json")),"react-dom":path.dirname(workspace.resolve("react-dom/package.json"))}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+
+ const PATIENT="11111111-1111-4111-8111-111111111111",ENCOUNTER="22222222-2222-4222-8222-222222222222",TASK="33333333-3333-4333-8333-333333333333",PLAN="44444444-4444-4444-8444-444444444444";
+ const row={taskId:TASK,patientId:PATIENT,encounterId:ENCOUNTER,categoryDisplay:"Synthetic care task",description:"Synthetic task description",status:"ASSIGNED",priority:"ROUTINE",dueAt:"2026-11-28T09:00:00Z",overdue:true,assignedTo:""};
+ const fixture={deny:0,posts:[],failSave:false,malformed:false,wrongTask:false,hold:false,complete:null};
+ const artifactDirectory=await mkdtemp(path.join(tmpdir(),"synqoria-nurse-ui-evidence-"));
+ const send=(response,status,data)=>{response.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});response.end(JSON.stringify(data));};
+ const server=createServer(async(request,response)=>{
+  const url=new URL(request.url,"http://fixture.invalid");
+  if(url.pathname==="/fixture.js"){response.writeHead(200,{"Content-Type":"application/javascript; charset=utf-8"});response.end(await readFile(path.join(bundleDirectory,"fixture.js")));return;}
+  if(!url.pathname.startsWith("/api/")){response.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/fixture.js"></script></body></html>');return;}
+  if(fixture.deny){send(response,fixture.deny,{error:fixture.deny===503?"module_not_authorized":"permission_denied"});return;}
+  if(request.method==="POST"){
+   let body="";for await(const chunk of request)body+=chunk;fixture.posts.push({route:url.pathname,body:JSON.parse(body)});
+   const complete=()=>{if(fixture.malformed){fixture.malformed=false;send(response,201,{});return;}if(fixture.failSave){fixture.failSave=false;send(response,503,{error:"nursing_unavailable"});return;}send(response,201,{planId:PLAN,status:"DRAFT",version:1});};
+   if(fixture.hold){fixture.complete=complete;return;}complete();return;
+  }
+  if(url.pathname.endsWith("/my-tasks")||url.pathname.endsWith("/tasks-to-verify")){send(response,200,{tasks:[row]});return;}
+  if(url.pathname.endsWith("/care-plans/"+PLAN)){send(response,200,{planId:PLAN,patientId:PATIENT,encounterId:ENCOUNTER,status:"DRAFT",version:1,revisions:[]});return;}
+  if(url.pathname.endsWith("/care-plans")){send(response,200,{carePlans:[{planId:PLAN,status:"DRAFT",version:1}]});return;}
+  if(url.pathname.endsWith("/tasks/"+TASK)){send(response,200,{...row,...(fixture.wrongTask?{patientId:"55555555-5555-4555-8555-555555555555"}:{}),version:1,events:[]});return;}
+  if(url.pathname.endsWith("/my-handovers")){send(response,200,{handovers:[]});return;}
+  send(response,404,{error:"not_found"});
+ });
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ const origin=`http://127.0.0.1:${server.address().port}`;let browser;
+ try{
+  browser=await chromium.launch({headless:true,...(process.env.SYNQORIA_CHROME_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROME_EXECUTABLE}:{})});
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();const errors=[];page.on("pageerror",error=>errors.push(error.message));
+  await page.goto(origin+"/workforce/clinical/M10-S01");
+  await page.getByRole("button",{name:"Open care plan",exact:true}).click();
+  await page.getByRole("heading",{name:"Nursing care plan",exact:true}).waitFor();
+  assert.equal(new URL(page.url()).pathname,"/workforce/clinical/M10-S02");
+  assert.equal(new URL(page.url()).search,"");assert.equal(await page.locator("#nw-pat").inputValue(),PATIENT);assert.equal(await page.locator("#nw-enc").inputValue(),ENCOUNTER);
+  await page.locator("#nw-title").fill("Synthetic care draft");
+  await page.getByRole("button",{name:"Handover",exact:true}).click();
+  await page.getByRole("button",{name:"Keep editing",exact:true}).click();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
+  assert.equal(await page.locator("#nw-pat").isDisabled(),true);
+  fixture.failSave=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();
+  await page.getByText(/Action refused: nursing unavailable/).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
+  fixture.malformed=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();await page.getByText(/Action refused: invalid response/).waitFor();
+  assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft","malformed acknowledgement retains input");
+  fixture.hold=true;await page.getByRole("button",{name:"Create draft",exact:true}).evaluate(element=>{element.click();element.click();});
+  for(let i=0;i<50&&!fixture.complete;i++)await new Promise(resolve=>setTimeout(resolve,20));assert.ok(fixture.complete);
+  assert.equal(fixture.posts.length,3);assert.equal(fixture.posts[0].body.commandId,fixture.posts[1].body.commandId);assert.equal(fixture.posts[1].body.commandId,fixture.posts[2].body.commandId);assert.equal(fixture.posts[2].body.patientId,PATIENT);
+  assert.equal(await page.locator("#nw-title").isDisabled(),true);fixture.hold=false;fixture.complete();fixture.complete=null;
+  await page.waitForFunction(()=>!document.querySelector("fieldset[aria-busy=true]"));
+  await page.getByRole("button",{name:"Care tasks",exact:true}).click();await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();
+  assert.equal(await page.locator("#nw-task").inputValue(),TASK);
+  fixture.wrongTask=true;await page.getByRole("button",{name:"Load",exact:true}).click();await page.getByText("Check the entered values.",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"wrong-patient detail never retains active task controls");
+  fixture.wrongTask=false;
+  await page.locator("#nw-task").fill("55555555-5555-4555-8555-555555555555");assert.equal(await page.getByRole("button",{name:"Record task outcome",exact:true}).count(),0,"changing task hides old command controls");
+  await page.locator("#nw-task").fill(TASK);await page.getByRole("button",{name:"Record task outcome",exact:true}).waitFor();
+  await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-1440.png"),fullPage:true});
+  await page.setViewportSize({width:320,height:1000});await page.screenshot({path:path.join(artifactDirectory,"nurse-tasks-en-320.png"),fullPage:true});
+  await page.getByRole("button",{name:"Back to worklist",exact:true}).click();await page.getByRole("button",{name:"Open care plan",exact:true}).waitFor();
+  await page.goBack();await page.getByRole("heading",{name:"Nursing task execution",exact:true}).waitFor();
+  await page.getByRole("combobox").selectOption("fr");await page.getByRole("heading",{name:"Exécution des tâches infirmières",exact:true}).waitFor();
+  for(const width of [320,768,1024,1440]){await page.setViewportSize({width,height:1000});const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);assert.ok(overflow<=2,`overflow${width}:${overflow}`);assert.equal(await page.locator(".root").evaluate(element=>getComputedStyle(element).fontSize),"20px");if(width===320||width===1440)await page.screenshot({path:path.join(artifactDirectory,`nurse-tasks-fr-${width}.png`),fullPage:true});}
+  assert.ok((await page.locator("body").innerText()).includes("Assign\u00e9e"));assert.doesNotMatch(await page.locator("body").innerText(),/ASSIGNED|ROUTINE/);
+  assert.doesNotMatch(await page.locator(".eyebrow").innerText(),/M10|S0[1-5]/);
+  fixture.deny=403;await page.getByRole("button",{name:"Charger",exact:true}).click();await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-task").count(),0);assert.equal((await page.locator("body").innerText()).includes(PATIENT),false);
+  fixture.deny=503;await page.goto(origin+"/workforce/clinical/M10-S01");await page.getByRole("alert").waitFor();assert.equal(await page.locator("#nw-ward").count(),0);
+  assert.deepEqual(errors,[]);await writeFile(path.join(artifactDirectory,"results.json"),JSON.stringify({qualification:"real_react_chrome_synthetic_http_ui_only",clinicalAcceptance:false,passed:true,contextCarry:true,saveRetry:true,malformedAckRetention:true,wrongPatientDenial:true,denialScrubbing:true,widths:[320,768,1024,1440],languages:["en","fr"]},null,2));console.log(JSON.stringify({nurseUiArtifacts:artifactDirectory}));await context.close();
+ }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));await rm(directory,{recursive:true,force:true});}
+});

@@ -1,0 +1,264 @@
+{
+  "scope": "Frozen-source standalone real-Chrome fixture suite; unauthenticated built-app layout only",
+  "sourceSha": "c9fabd22573422cf438ca0b7569db2aea7758236",
+  "headAtStart": "c9fabd22573422cf438ca0b7569db2aea7758236",
+  "started": "2026-11-29T01:42:41.466792+00:00",
+  "workflowSha256": "d98a6e14c7d09b0fa9a26aa4f2e8508b0b0628d697d97857023a7cfe114dd7d3",
+  "expectedCommands": 21,
+  "excluded": "All node --test lines; owned by separate verifier",
+  "buildEvidence": {
+    "hostBuildId": "-7STEMIvGPksSWgeKwpw2",
+    "installedDesktopBuildIdBeforeRun": "-7STEMIvGPksSWgeKwpw2",
+    "lastAppChangeSha256": "317308f4ebd4095985fd8464e2052bd16683cf15756d6a381dde2f96c5f1f9b9",
+    "buildIdMtimeUtc": "2026-11-29T01:38:49.896676+00:00",
+    "lastAppChangeMtimeUtc": "2026-11-29T01:36:15.912590+00:00",
+    "buildNewerThanLastAppChange": true,
+    "watcherPublication": "Coordinator confirmed final watcher build; host timestamps/hash and installed build ID independently checked.",
+    "installedDesktopBuildIdAfterRun": "-7STEMIvGPksSWgeKwpw2"
+  },
+  "environment": {
+    "node": "v26.13.0",
+    "chrome": "158.0.8127.88",
+    "playwrightCorePath": "C:/synqoria/node_modules/playwright-core",
+    "chromePath": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "playwrightCore": "1.48.2",
+    "appReact": "19.3.1",
+    "appReactDom": "19.3.1",
+    "rootFallbackReact": "19.1.2",
+    "appNext": "16.4.5"
+  },
+  "commands": [
+    {
+      "command": "node tests/m05_note_editor_persistence.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 12.03,
+      "reported": {
+        "assertions": 30
+      },
+      "outputSha256": "98c3cebba8a1b286c5feb8c09e8146d3a70e446ca70ea4720f6f01243013475a"
+    },
+    {
+      "command": "node tests/m05_handoff_navigation.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 4.45,
+      "reported": {
+        "assertionGroups": 6
+      },
+      "outputSha256": "df3fd323f33a4abbc363cd201ef8a14fabbfcb3449333d142b6c7bc22ed38c7f"
+    },
+    {
+      "command": "node tests/m06_context_isolation.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 6.2,
+      "reported": {
+        "assertions": 12
+      },
+      "outputSha256": "a2bd64effd9fbf4c957b176d1cd8cb4bd73a237f4b42f50ac1975769c9f59ce9"
+    },
+    {
+      "command": "node tests/m05_to_m06_handoff.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 7.12,
+      "reported": {
+        "assertions": 9
+      },
+      "outputSha256": "3cfd2facea689a138bc5ad55b9c53d04b6d5b5514eaf412176214b2d9dce16c7"
+    },
+    {
+      "command": "node tests/m06_shared_context.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 7.31,
+      "reported": {
+        "assertions": 13
+      },
+      "outputSha256": "cb9481174c57f760c8a57c604cdf824b60f541323ea66bc1a3fa074142d07f17"
+    },
+    {
+      "command": "node tests/gs06_preferences_hydration.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 6.41,
+      "reported": {
+        "assertions": 12
+      },
+      "outputSha256": "a8ecbfc201b30cc5f79845a54145bde3694b4be88b467e14488410dcab8546e3"
+    },
+    {
+      "command": "node tests/m18_portal_navigation.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 4.55,
+      "reported": {
+        "groups": 8
+      },
+      "outputSha256": "760096b1727ffc8e865f99a633464e10cb7544d89464120396228a8b9a890c8c"
+    },
+    {
+      "command": "node tests/m18_portal_draft_guard.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 5.53,
+      "reported": {
+        "assertions": 24
+      },
+      "outputSha256": "f8c3778d03a1a6fde7569481b69c35967132a4f945eaf45e82d862ff330d20d1"
+    },
+    {
+      "command": "node tests/portal_triage_locale.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 8.47,
+      "reported": {
+        "assertions": 13
+      },
+      "outputSha256": "dce299ebf3203d29e9a80ad1c2ac9e10d47950a86764c07e9db013f9e127767a"
+    },
+    {
+      "command": "node tests/workspace_recommendations.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 29.38,
+      "reported": {
+        "assertions": 160,
+        "scenarios": 24
+      },
+      "outputSha256": "6add5e9a86b7dc24148ad65c4b413b94e565a8d8e960391176b6f72c905bcb3b"
+    },
+    {
+      "command": "node tests/m25_m27_presentation.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 11.92,
+      "reported": {
+        "assertions": 90
+      },
+      "outputSha256": "0f17e04df122c9b29d15e4949bad9e387fd61285834ac9dff7f16a28502279f1"
+    },
+    {
+      "command": "node tests/structured_staff_detail.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 4.2,
+      "reported": {
+        "assertions": 24
+      },
+      "outputSha256": "6f7dbf24544926e2e853c74dbab53546d0c5d54ba9a646c5529b6cc9df4f1809"
+    },
+    {
+      "command": "node tests/m31_template_editor_persistence.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 4.62,
+      "reported": {
+        "assertions": 11
+      },
+      "outputSha256": "bff8e942f74f7a2ed6568bdbdb0a5474691d79473be5d1f0105cb7c0351e23e5"
+    },
+    {
+      "command": "node tests/m01_attribute_editor_persistence.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 6.41,
+      "reported": {
+        "assertions": 13
+      },
+      "outputSha256": "e3404f501600dd2a0957a12bca5355a08e968c1c1ac6a636489f543930d06aef"
+    },
+    {
+      "command": "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 4.8,
+      "reported": {
+        "assertions": 9
+      },
+      "outputSha256": "24ef87daf4803b34dd46332eed768f52722de3d25cb89a509492539d51ad7bb3"
+    },
+    {
+      "command": "node tests/m04_encounter_workspace_navigation.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 5.97,
+      "reported": {
+        "assertions": 9
+      },
+      "outputSha256": "4f53c3ad80e601a8d55c213120c9db894ec1b40a6be2824d4be6d9d881aff3b9"
+    },
+    {
+      "command": "node tests/m04_encounter_overview_context.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 7.73,
+      "reported": {
+        "assertions": 16
+      },
+      "outputSha256": "31dfaddd39bb835b22375d5405cc63ecf3a82a5f0eb63cc6769cc8cae4f95120"
+    },
+    {
+      "command": "node tests/m11_lab_workspace_navigation.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 5.94,
+      "reported": {
+        "assertions": 13
+      },
+      "outputSha256": "5c20ccd6de9140c56a3cdd8df286d6b861c755dbf4e1eda3e82b4c9670a99067"
+    },
+    {
+      "command": "node tests/m12_report_context.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 6.42,
+      "reported": {
+        "assertions": 14
+      },
+      "outputSha256": "1b575352a3b83d88bea0f33dc343759743af3fe805adc861757cd5c3f31a9752"
+    },
+    {
+      "command": "node tests/m13_pharmacy_workspace.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 5.05,
+      "reported": {
+        "assertions": 13
+      },
+      "outputSha256": "98b5dcbc16de6ebf4d7df9303333f52ba7e1b65f893ce5eef358607a363cf7b2"
+    },
+    {
+      "command": "node tests/platform_shell_layout.browser.mjs",
+      "exitCode": 0,
+      "durationSeconds": 31.2,
+      "reported": {
+        "routeWidthLanguageChecks": 56,
+        "homeWidthLanguageChecks": 16,
+        "passed": true
+      },
+      "outputSha256": "aebd7917bdb0dd8bbaaf4d07c6969558064f5aa5e119a7539f3f79f0e82621ba"
+    }
+  ],
+  "limitations": [
+    "Controlled synthetic API fixtures, plus unauthenticated real Next layout. These are not live hospital DB/workflow tests, clinical clearance or production acceptance.",
+    "No desktop clinical state, user browser cookies, auth configuration or live sign-in is used by this suite.",
+    "Assertion-group totals are only those actually reported by each script; layout route/home checks are separate measures."
+  ],
+  "runnerNotes": [
+    "Paused after four passes when an overbroad guard detected unrelated tests/navigation_contract_p03.test.mjs commit63d6341. Coordinator confirmed no browser dependency changed; resumed after direct pinned-commit diff verification of app, packages, all21 standalone scripts and workflow. Original four actual results preserved."
+  ],
+  "headAtEnd": "ff52ca1a7ac5f164cbb8ae1c4ec828645af0d08d",
+  "frozenUiDiffExit": 0,
+  "buildIdAtEnd": "-7STEMIvGPksSWgeKwpw2",
+  "summary": {
+    "executed": 21,
+    "passed": 21,
+    "failed": 0,
+    "reportedAssertionGroups": 499,
+    "commandsWithoutReportedAssertionGroupCount": 1,
+    "layoutRouteWidthLanguageChecks": 56,
+    "layoutHomeWidthLanguageChecks": 16,
+    "allCommandsPassed": true
+  },
+  "finished": "2026-11-29T01:46:41.715248+00:00",
+  "immutableSourceEquivalence": {
+    "pinnedCommit": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "appTree": "03b7fdeac40eec85c7d7832023ede8065bccdc08",
+    "uxCoreTree": "923a6fac6a5263fb18af986d6b632a8ffd1a0eb6",
+    "all21StandaloneGitBlobsMatchPinnedCommit": true,
+    "standaloneManifestSha256": "cb4db81377f941523b8c6d3821f4fcb0019c3e9812ef444820abebeec28b9747",
+    "workflowMatchesPinnedCommit": true,
+    "unrelatedCommit": "63d6341f4be9b974e356dec7438f1ec49afd4256 changed only excluded tests/navigation_contract_p03.test.mjs; application and standalone suite remained equivalent"
+  },
+  "layoutExtraEvidence": {
+    "textScaling": {
+      "percent": 200,
+      "overflow": 0
+    },
+    "clinicalAcceptance": false
+  },
+  "processCleanup": "Each standalone fixture owns and closes its Chrome contexts; layout script stopped its own random-loopback-port Next process. Prior evidence preserved; this suite made no desktop data/auth/config changes.",
+  "temporaryLogDirectory": "C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\synqoria-final-browser-suite-25nawwrq"
+}

@@ -181,7 +181,7 @@ async function journey(page, lang, ctx) {
   await page.waitForTimeout(500);
   if (!prompted || !page.url().endsWith("/M05-S02")) throw new Error("unsaved-change guard did not hold the editor");
   const saved = awaitResponse(page, r => r.url().endsWith(`/${ctx.encounter}/commands`) && r.request().method() === "POST");
-  await main.getByRole("button", { name: /^(Save draft|Enregistrer l’ébauche)$/ }).first().click();
+  await main.getByRole("button", { name: /^(Save title|Enregistrer le titre)$/ }).first().click();
   if ((await saved).status() !== 200) throw new Error("note.title_draft refused");
   await main.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
   // Persisted readback through the database (admin read of the case row) and through the next screen's own GET.

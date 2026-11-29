@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useState} from "react";
 import Link from "next/link";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -33,7 +33,7 @@ const dict={
   notCertified:"Non certifié cliniquement ; preuves d'ingénierie synthétiques uniquement."}
 } as const;
 export function EmergencyIntakeWorkbench(){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=dict[lang];
+ const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [f,setF]=useState({arrival:"WALK_IN" as Arrival,birth:"UNKNOWN" as Birth,name:"",dob:"",age:"",lang:"en" as Locale});
  // One command id per submission attempt: a retry after a network failure replays instead of creating a second patient.
  const [commandId,setCommandId]=useState<string|null>(null);
@@ -67,8 +67,8 @@ export function EmergencyIntakeWorkbench(){
   }catch{setNotice(t.e503);}
   finally{setBusy(false);}
  };
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M03 · M03-S02</p><h1>{t.title}</h1></div>
+ return <main className={styles.root} lang={lang} data-screen-id="M03-S02">
+  <div className={styles.head}><div><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
   <form className={styles.panel} onSubmit={e=>{e.preventDefault();void submit();}} noValidate>

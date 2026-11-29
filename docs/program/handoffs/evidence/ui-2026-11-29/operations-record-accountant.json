@@ -1,0 +1,273 @@
+{
+  "schema": "synqoria.operations-record-accountant/1",
+  "source": "d892f23596ff782577031b31a55fcf35e8457ff8",
+  "startedUTC": "2026-11-29T08:12:18.920Z",
+  "strictTLS": true,
+  "scope": "Normal existing accountant card; read-only billing task traversal. No record selected or form edited.",
+  "blockedDomainMutations": 0,
+  "domainPosts": 0,
+  "cases": [
+    {
+      "language": "en",
+      "width": 1440,
+      "reads": [
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/charge-codes",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/invoices",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/payments",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/shifts",
+          "status": 200
+        }
+      ],
+      "tasks": [
+        {
+          "id": "M19-S01",
+          "label": "Billing account",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S02",
+          "label": "Charge capture",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S03",
+          "label": "Invoice review and issue",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S04",
+          "label": "Cashier payment",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S05",
+          "label": "Payment receipt",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S06",
+          "label": "Refund and reversal",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S07",
+          "label": "Cashier shift reconciliation",
+          "selected": true,
+          "documentLanguage": "en",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        }
+      ],
+      "pageErrors": [],
+      "landingPath": "/workforce/revenue/billing",
+      "worklistStatus": [
+        {
+          "status": 200
+        },
+        {
+          "status": 200
+        }
+      ],
+      "limit": "HTML/task navigation does not establish authorization. Actual API statuses retained; no transactions attempted."
+    },
+    {
+      "language": "fr",
+      "width": 320,
+      "reads": [
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/accounts",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/charge-codes",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/invoices",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/invoices",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/config/tender-types",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/payments",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/payments",
+          "status": 200
+        },
+        {
+          "path": "/api/m19/proxy/refunds",
+          "status": 200
+        }
+      ],
+      "tasks": [
+        {
+          "id": "M19-S01",
+          "label": "Compte de facturation",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S02",
+          "label": "Saisie des prestations",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S03",
+          "label": "Vérification et émission de la facture",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S04",
+          "label": "Paiement en caisse",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S05",
+          "label": "Reçu de paiement",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S06",
+          "label": "Remboursement et annulation",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        },
+        {
+          "id": "M19-S07",
+          "label": "Rapprochement de la caisse",
+          "selected": true,
+          "documentLanguage": "fr",
+          "settled": true,
+          "overflow": false,
+          "path": "/workforce/revenue/billing"
+        }
+      ],
+      "pageErrors": [],
+      "landingPath": "/workforce/revenue/billing",
+      "worklistStatus": [
+        {
+          "status": 200
+        },
+        {
+          "status": 200
+        }
+      ],
+      "limit": "HTML/task navigation does not establish authorization. Actual API statuses retained; no transactions attempted."
+    }
+  ],
+  "buildBefore": "veAhqVaJUEk0rktg7qQDa",
+  "browser": "158.0.8127.88",
+  "buildAfter": "veAhqVaJUEk0rktg7qQDa",
+  "stableBuild": true,
+  "finishedUTC": "2026-11-29T08:12:30.617Z",
+  "command": "EXPECTED_BUILD=<published ID> EXPECTED_SOURCE=<source SHA> ACCOUNTANT_OUT=<new output> node docs/program/handoffs/evidence/ui-2026-11-29/operations-record-accountant.cjs",
+  "runnerSHA256": "d70a54eabfc9baeb755128406197dc0d2462aa8015d0f638180dc4d97e6200b6",
+  "summary": {
+    "normalRoleSignIns": 2,
+    "billingTaskObservations": 14,
+    "apiGETResponses": 20,
+    "apiRefusals": 0,
+    "navigationFailures": 0,
+    "settledTaskObservations": 14,
+    "languageMismatches": 0,
+    "overflows": 0
+  },
+  "runner": "docs/program/handoffs/evidence/ui-2026-11-29/operations-record-accountant.cjs"
+}

@@ -31,13 +31,14 @@ export function moduleStatus(module,env,session,exchange){
 
 /** True when a code means the screen cannot serve anyone in this state, as opposed to a business rule on one action. */
 export function isRefusalCode(code){
- return typeof code==="string"&&/^(module_not_authorized|identity_denied|service_access_denied|forbidden|permission_denied)$|not_configured|not_integrated|not_deployed|_unavailable$/.test(code);
+ return typeof code==="string"&&/^(module_not_authorized|identity_denied|service_access_denied|forbidden|permission_denied|workforce_shift_inactive)$|not_configured|not_integrated|not_deployed|_unavailable$/.test(code);
 }
 /** Plain reason for a BFF refusal so one component can explain it the same way everywhere. */
 export function refusalKind(status,code){
  const c=typeof code==="string"?code:"";
  if(c==="module_not_authorized")return "off";
  if(status===401||c==="identity_denied")return "signin";
+ if(c==="workforce_shift_inactive")return "shift";
  if(status===403||/service_access_denied|forbidden|permission_denied/.test(c))return "role";
  if(/not_configured|not_integrated|not_deployed/.test(c))return "setup";
  return "unreachable";

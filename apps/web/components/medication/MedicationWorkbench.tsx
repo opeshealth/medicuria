@@ -1,11 +1,11 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
-import {dict,detectLang,errorText,label,type Lang,type Key} from "./medication-i18n";
+import {dict,errorText,label,type Lang,type Key} from "./medication-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -67,7 +67,7 @@ function Select({id,label:text,value,options,onChange,show}:{id:string;label:str
 }
 
 export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [error,setError]=useState("");const [refusal,setRefusal]=useState("");
  const [patient,setPatient]=useState("");const [encounter,setEncounter]=useState("");const [order,setOrder]=useState("");
@@ -80,8 +80,6 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const [autoOrder,setAutoOrder]=useState("");
  const [savedEditor,setSavedEditor]=useState(()=>JSON.stringify(blankEditor()));
  useEffect(()=>{
-  let stored:string|null=null;try{stored=localStorage.getItem("synq_lang");}catch{}
-  setLang(detectLang(stored,navigator.language));
   // Older links carried ?patient= / ?order=: honour them once, then scrub the identifiers from the address bar and history entry.
   const q=new URLSearchParams(location.search),legacy={patient:q.get("patient")??undefined,order:q.get("order")??undefined};
   if(q.has("patient")||q.has("order"))history.replaceState(history.state,"",location.pathname);
@@ -142,10 +140,10 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
  const fulfilTable=(items:Fulfil[])=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t("ticket")}</th><th>{t("quantity")}</th><th>{t("decision")}</th><th>{t("stopReason")}</th></tr></thead><tbody>{items.map(f=><tr key={f.ticketId}><td style={wrap}>{f.dispenseId}</td><td>{f.quantity} {f.unitCode}</td><td>{f.decision?label(lang,"dec",f.decision):"-"}{f.denialCode?" ("+f.denialCode+")":""}</td><td>{f.stopReason??"-"}{f.stopReason&&!f.stopResolution?" - "+t("openStop"):""}</td></tr>)}</tbody></table></div>;
  const orderPicker=<div className={styles.panel}><div className={styles.grid}><Field id="md-order" label={t("order")} value={order} onChange={setOrder}/></div><div className={styles.actions}><button type="button" disabled={busy} onClick={()=>void run(()=>loadDetail())}>{busy?t("loading"):t("load")}</button></div></div>;
 
- return <main className={styles.root} lang={lang}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M08 · {screen}</p><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
+ return <main className={styles.root} lang={lang} data-screen-id={screen}>
+  <div className={styles.head}><div><h1>{t(SCREENS.find(s=>s.id===screen)!.key)}</h1></div></div>
   {refusal&&<div role="alert"><RefusalState code={refusal}/></div>}
-  <nav aria-label="M08" className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}>{s.id===screen?<strong data-m08-current={s.id}>{t(s.key)}</strong>:<Link href={here(s.id)} onClick={go()}>{t(s.key)}</Link>}</li>)}</ul></nav>
+  <nav aria-label={lang==="fr"?"Prescriptions de médicaments":"Medication orders"} className={styles.nav}><ul className={styles.actions}>{SCREENS.map(s=><li key={s.id}>{s.id===screen?<strong data-m08-current={s.id}>{t(s.key)}</strong>:<Link href={here(s.id)} onClick={go()}>{t(s.key)}</Link>}</li>)}</ul></nav>
   <div aria-live="polite" aria-atomic="true">{status&&<p className={styles.notice} role="status">{status}</p>}</div>
   {error&&<p role="alert" className={styles.warning}>{error}</p>}
 

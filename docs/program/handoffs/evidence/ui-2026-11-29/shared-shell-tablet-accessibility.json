@@ -1,0 +1,219 @@
+{
+  "schemaVersion": "synqoria.shared-shell-tablet-accessibility.v1",
+  "status": "LOCAL_REPAIR_AND_INSTALLED_REFLOW_PASS",
+  "scope": "Shared shell presentation/navigation only; no domain, authentication, grant, roster, staff, patient or attendance changes.",
+  "repositoryHeadAtEvidence": "1ae44f2036e4d15492946b544543b970d1e164b0",
+  "runtimeBefore": {
+    "startedAt": "2026-11-29T04:44:20.855Z",
+    "buildStart": "MRO-wKpn6i0v4WTa-xBaY",
+    "blockedWrites": 0,
+    "pageErrors": 0,
+    "scenarios": [
+      {
+        "openedAtWidth": 768,
+        "sidebarLinkCount": 6,
+        "desktopMenuExpanded": "true",
+        "desktopMenuVisible": false,
+        "tabReturnedToFirstSidebarLink": true,
+        "focusInContent": false,
+        "documentOverflow": false
+      },
+      {
+        "openedAtWidth": 1024,
+        "sidebarLinkCount": 6,
+        "desktopMenuExpanded": "true",
+        "desktopMenuVisible": false,
+        "tabReturnedToFirstSidebarLink": true,
+        "focusInContent": false,
+        "documentOverflow": false
+      }
+    ],
+    "buildEnd": "MRO-wKpn6i0v4WTa-xBaY",
+    "completedAt": "2026-11-29T04:44:26.118Z"
+  },
+  "observedDefect": "Opening the drawer at768or1024 then entering desktop1440 hides Menu while its expanded state and keyboard trap remain active. Tab from the last rail link cycles to the first instead of reaching breadcrumbs/tasks.",
+  "repair": "Synchronize drawer state with the existing max-width1199px CSS breakpoint. Preserve the last focused navigation control because browsers can blur a newly hidden control before media-query change delivery. Transfer focus only between the newly hidden rail/Menu and its visible counterpart; retain content focus.",
+  "productLease": "apps/web/components/app-shell/AppShell.tsx responsive-drawer effect only; icon import/map remains coordinator-owned.",
+  "newTest": "tests/shared_shell_tablet_accessibility.browser.mjs",
+  "sourceSHA256": "74ebe578526454b00463e33178c9c6d8cebff7c3371961f11d0095f0dafb3992",
+  "testSHA256": "8b10015c9b9d77f8d4e376cebd7c5926be6706f159cfcfdc34eaa5a93d1fb85f",
+  "controlledFixture": {
+    "command": "PLAYWRIGHT_CORE_PATH=<installed playwright-core> CHROME_PATH=<installed Chrome> node tests/shared_shell_tablet_accessibility.browser.mjs",
+    "exitCode": 0,
+    "elapsedSeconds": 19.351,
+    "assertionGroups": 48,
+    "scenarios": [
+      {
+        "nominalWidthAt100Percent": 768,
+        "language": "en",
+        "nativeZoomPercent": 100,
+        "layoutWidth": 768,
+        "layoutHeight": 900,
+        "devicePixelRatio": 1,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 768,
+        "language": "fr",
+        "nativeZoomPercent": 100,
+        "layoutWidth": 768,
+        "layoutHeight": 900,
+        "devicePixelRatio": 1,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 1024,
+        "language": "en",
+        "nativeZoomPercent": 100,
+        "layoutWidth": 1024,
+        "layoutHeight": 900,
+        "devicePixelRatio": 1,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 1024,
+        "language": "fr",
+        "nativeZoomPercent": 100,
+        "layoutWidth": 1024,
+        "layoutHeight": 900,
+        "devicePixelRatio": 1,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 768,
+        "language": "en",
+        "nativeZoomPercent": 200,
+        "layoutWidth": 384,
+        "layoutHeight": 450,
+        "devicePixelRatio": 2,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 768,
+        "language": "fr",
+        "nativeZoomPercent": 200,
+        "layoutWidth": 384,
+        "layoutHeight": 450,
+        "devicePixelRatio": 2,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 1024,
+        "language": "en",
+        "nativeZoomPercent": 200,
+        "layoutWidth": 512,
+        "layoutHeight": 450,
+        "devicePixelRatio": 2,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      },
+      {
+        "nominalWidthAt100Percent": 1024,
+        "language": "fr",
+        "nativeZoomPercent": 200,
+        "layoutWidth": 512,
+        "layoutHeight": 450,
+        "devicePixelRatio": 2,
+        "visualScale": 1,
+        "menuFontSize": "20px",
+        "overflow": false,
+        "drawerAndDesktopKeyboardPassed": true
+      }
+    ],
+    "logSHA256": "c4a3d7f09a0563f90e53909116a8038ee352bb80e05786fe0bc5b6c2a25602d6",
+    "maximumConcurrentBrowserContexts": 1,
+    "reactMode": "development StrictMode",
+    "clinicalWrites": 0,
+    "liveHospitalIntegration": false,
+    "covers": [
+      "Tablet Tab/Shift+Tab containment and Escape",
+      "Desktop reflow removes the modal keyboard trap",
+      "Breadcrumb and collapsible workspace keyboard access",
+      "Task activation -> content focus -> unobscured primary action",
+      "Hidden rail to visible Menu and hidden Menu to visible rail focus",
+      "Content focus retained across reflow",
+      "English/French, no horizontal overflow",
+      "True native browser zoom100/200 with measured pixel ratio and effective layout width"
+    ]
+  },
+  "zoomMethod": {
+    "mechanism": "Disposable Chromium profile default page zoom; no user profile edits, CSS font-size injection or pinch emulation.",
+    "primaryImplementationReference": "https://chromium.googlesource.com/chromium/src/+/ee29dd0c3875d017f69f0be001756602b8b8f1e9/chrome/browser/ui/zoom/chrome_zoom_level_prefs.cc",
+    "validation": "Measured devicePixelRatio1/2 and visualViewport.scale1; nominal widths768/1024 become effective layout widths384/512 at200percent. Base font stays20CSSpx, rendered with the doubled browser scale.",
+    "earlierRootFontTestLimit": "Setting only the root font size does not demonstrate enlarged shell text when shell controls explicitly use20px. This test measures actual browser zoom instead."
+  },
+  "otherVerification": {
+    "nodeCommand": "node --test tests/unified_workspace_navigation.test.mjs tests/navigation_contract_p03.test.mjs tests/app_shell_web.test.mjs tests/platform_shell_layout.test.mjs",
+    "nodeTests": 40,
+    "pass": 40,
+    "fail": 0,
+    "skipped": 0,
+    "targetedTypeDiagnostics": 0
+  },
+  "intermediateObservation": "An initial candidate reverse-reflow check timed out because the browser had already blurred the hidden rail. Tracking the previous focused element corrected that case; the final48groups passed. Earlier40group fixture results are superseded by this expanded coverage.",
+  "runtimeBeforeSHA256": "ceec4213233c73346ed96fcc76ad42f1f72f11b42094423812da63b164c6c73b",
+  "installedPostFix": {
+    "sourceFrozen": "710d80ed29ecb1e061e3008ee20e4876588408cd",
+    "runtime": {
+      "startedAt": "2026-11-29T05:19:45.044Z",
+      "buildStart": "hWPfGtlqyVY5SVJa_GHFa",
+      "blockedWrites": 0,
+      "pageErrors": 0,
+      "scenarios": [
+        {
+          "openedAtWidth": 768,
+          "sidebarLinkCount": 6,
+          "desktopMenuExpanded": "false",
+          "desktopMenuVisible": false,
+          "tabReturnedToFirstSidebarLink": false,
+          "focusInContent": false,
+          "documentOverflow": false,
+          "reverseReflowFocusOnVisibleMenu": true,
+          "escapeRestoresVisibleMenu": true
+        },
+        {
+          "openedAtWidth": 1024,
+          "sidebarLinkCount": 6,
+          "desktopMenuExpanded": "false",
+          "desktopMenuVisible": false,
+          "tabReturnedToFirstSidebarLink": false,
+          "focusInContent": false,
+          "documentOverflow": false,
+          "reverseReflowFocusOnVisibleMenu": true,
+          "escapeRestoresVisibleMenu": true
+        }
+      ],
+      "buildEnd": "hWPfGtlqyVY5SVJa_GHFa",
+      "completedAt": "2026-11-29T05:19:48.431Z"
+    },
+    "rawEvidenceSHA256": "e42fa6748de07e020eaf83b5df3002acb4b62b661e317cda7b5f102d21e285f8",
+    "scope": "Normal visible doctor sign-in; native trusted HTTPS; read-only 768/1024-to-1440 drawer/focus reflow. Native200percent zoom remains separately proven by controlled actual component fixture, not installed readback."
+  },
+  "limits": [
+    "Actual published baseline uses normal doctor sign-in, while controlled fixture uses explicit presentation statuses and framework navigation adapter. No permission/workflow acceptance is inferred.",
+    "Native zoom and layout are measured, but this does not certify every assistive technology or domain form.",
+    "Live post-publication verification is pending the coordinator target build."
+  ],
+  "productionAcceptance": false,
+  "clinicalAcceptance": false
+}

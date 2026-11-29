@@ -1,0 +1,29 @@
+{
+  "applicationCommit": "710d80ed29ecb1e061e3008ee20e4876588408cd",
+  "applicationFile": "apps/web/components/OperationsWorkbench.tsx",
+  "applicationFileSHA256OnTestHost": "7414882779130f7998ceb8bf0020976e294405f8f5e69d55a01e2e39cf5b33f6",
+  "environment": "Synthetic API responses, real React StrictMode and Chrome on Windows",
+  "observedBefore": [
+    "A stock record with no generic transition displayed six editable inputs with no way to submit them.",
+    "Selecting a different record while a command was pending allowed the previous response to replace the selection and erase the new draft.",
+    "Retrying a committed creation whose response was lost generated a different command key. The fixture recorded two items and two audit effects.",
+    "A separate record creation could transfer unsent detail and stock inputs to the newly selected record."
+  ],
+  "verifiedAfter": [
+    "Read-only stock records display saved values. Eligible generic transitions and the dedicated biomedical commissioning panel retain their existing controls.",
+    "Pending generic commands keep their input and selected record together. A refusal keeps the submitted draft. A separate successful creation preserves an unrelated dirty detail pane.",
+    "An unchanged retry reuses the complete original create command. The original can be retried after editing other details. The newer draft remains available afterward.",
+    "An initial HTTP 400 or 422 validation refusal allows corrected details to be submitted with a fresh command. A later refusal after an uncertain reply preserves the existing command.",
+    "A successful create requires version one and a valid record matching the submitted module, type and fields. If the worklist supplies a known cell and facility, the receipt must match them.",
+    "An unavailable list refresh after a confirmed create leaves the record saved. A deliberate new creation may use identical values under a new command."
+  ],
+  "browser": {
+    "command": "node tests/operations_workbench_editability.browser.mjs",
+    "passedAssertionGroups": 24,
+    "fixturePostRequests": 30,
+    "exitCode": 0
+  },
+  "existingTargetedNodeTests": {"passed": 27, "failed": 0, "skipped": 0},
+  "languageReview": "Four new English and French messages are recorded in the pending French review queue.",
+  "furtherVerification": "A generic transition and a stock movement have distinct replay and receipt contracts. This result establishes automatic command reuse for record creation. The prior full-database M22 stock create proof is in additional-form-persistence.json."
+}
