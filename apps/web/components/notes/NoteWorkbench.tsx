@@ -6,6 +6,7 @@ import Link from "next/link";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import "./note-workbench.css";
 import {takeContext} from "../../lib/m05/task-context";
+import {useUnsavedNavigation} from "./use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "./M05TaskLinks";
 import {noteDraftChanged,reconcileNoteDraft,savedNotePart,type EditorDraft,type SavedNotePart} from "../../lib/m05/note-editor-state";
 
@@ -48,7 +49,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState(""),[noteId,setNoteId]=useState("");
  const [note,setNote]=useState<Note|null>(null),[loadedRevision,setLoadedRevision]=useState(0);
  const [edits,setEdits]=useState<Record<string,string>>({}),[dx,setDx]=useState<DxState>({state:"idle",rows:[]});
- const dxRequest=useRef(0),workbenchRoot=useRef<HTMLElement|null>(null);
+ const dxRequest=useRef(0);
  const consumedHandoff=useRef<{screen:NoteScreen;value:ReturnType<typeof takeContext>}|null>(null);
  const [autoLoad,setAutoLoad]=useState(false),[loadedFor,setLoadedFor]=useState<{patient:string;encounter:string;note:string;screen:NoteScreen}|null>(null);
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[reviewer,setReviewer]=useState(""),[reason,setReason]=useState("");
@@ -209,32 +210,14 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   await send(operation,inputs);
  },[noteId,send]);
  useEffect(()=>{if(autoLoad&&ids&&uuid.test(noteId)){setAutoLoad(false);setPhase("loading");void readNote(noteId);}},[autoLoad,ids,noteId,readNote]);
- // Unsaved draft and amendment text guards refresh, close and in-app task links.
- useEffect(()=>{
-  if(!dirty)return;
-  const guard=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=M05_LEAVE_PROMPT[lang];return M05_LEAVE_PROMPT[lang];};
-  window.addEventListener("beforeunload",guard);
-  return()=>window.removeEventListener("beforeunload",guard);
- },[dirty,lang]);
- // The shared shell is outside this workstation; intercept its anchor navigation
- // without duplicating the workstation's own task/back confirmation.
- useEffect(()=>{
-  const guard=(event:MouseEvent)=>{
-   const target=event.target instanceof Element?event.target:null;
-   const anchor=target?.closest("a[href]");
-   if(!anchor||workbenchRoot.current?.contains(anchor))return;
-   if(commandPending.current||(dirty&&!window.confirm(M05_LEAVE_PROMPT[lang]))){event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();}
-  };
-  document.addEventListener("click",guard,true);
-  return()=>document.removeEventListener("click",guard,true);
- },[dirty,lang]);
+ useUnsavedNavigation({dirty,pending:commandPending,lang});
  const nid={noteId};
  const busy=phase==="loading"||phase==="saving";
  const status=note?.status??"";
  const active=dx.rows.filter(d=>d.status==="ACTIVE");
  const btn=(label:string,on:()=>void,ok:boolean)=><button type="button" disabled={busy||acceptedReadbackPending.current||!loadedCurrent||!ok} onClick={on}>{label}</button>;
- return <main ref={workbenchRoot} className="syn-note" lang={lang} data-real-screen-id={screen}>
-  <nav><Link href="/workforce/clinical" onClick={e=>{if(commandPending.current||!confirmDiscard())e.preventDefault();}}>←</Link> <strong>{screen}</strong></nav>
+ return <main className="syn-note" lang={lang} data-real-screen-id={screen}>
+  <nav><Link href="/workforce/clinical">←</Link> <strong>{screen}</strong></nav>
   <header><h1>{names[screen][lang]}</h1>
    <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.note_}</p>
@@ -310,7 +293,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     {btn(x.error,()=>{void send("note.entered_in_error",{...nid,reason});},reason.trim().length>0&&(status==="SIGNED"||status==="AMENDED"))}
    </>}
   </section>}
-  <M05TaskLinks from={screen} lang={lang} dirty={dirty}
+  <M05TaskLinks from={screen} lang={lang} dirty={false}
    ctx={!busy&&loadedCurrent&&note&&loadedFor&&loadedFor.note===note.id&&loadedFor.patient===patient&&loadedFor.encounter===encounter&&phase!=="denied"&&phase!=="login"?loadedFor:null}
    targets={["M05-S01","M05-S02","M05-S03","M05-S04","M05-S05"]}/>
  </main>;

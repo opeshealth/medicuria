@@ -50,7 +50,7 @@ try{
  reply(res,404,{error:"synthetic_missing"});
  });server.listen(0,"127.0.0.1");await once(server,"listening");
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
- const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));let accept=true;page.on("dialog",async d=>{dialogs++;await(accept?d.accept():d.dismiss());});
+ const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));const navigationMessages=[];let accept=true;page.on("dialog",async d=>{dialogs++;navigationMessages.push(d.message());await(accept?d.accept():d.dismiss());});
  const open=async()=>{await page.goto(`http://127.0.0.1:${server.address().port}`);await page.locator("#dg-pat option").filter({hasText:P.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-pat").selectOption(P);await page.locator("#dg-enc option").filter({hasText:E.slice(0,8)}).waitFor({state:"attached"});await page.locator("#dg-enc").selectOption(E);await page.getByRole("button",{name:"Load diagnoses",exact:true}).click();await page.getByRole("button",{name:"Record diagnosis",exact:true}).isEnabled();};
  const enter=async()=>{await page.locator("#dg-code").fill("SYN.1");await page.locator("#dg-disp").fill("Synthetic diagnosis");};
  const save=()=>page.getByRole("button",{name:"Record diagnosis",exact:true}).click();
@@ -59,7 +59,31 @@ try{
  hold=defer();await save();await page.waitForFunction(()=>document.querySelector("#dg-code").closest("fieldset").disabled);assert.equal(await page.locator("#dg-pat").isDisabled(),true);hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor();assert.deepEqual(commands[0],commands[1]);assert.equal(ledger.size,1);assert.equal(await page.locator("#dg-code").inputValue(),"");assertions++;
  await page.getByRole("button",{name:D.slice(0,8),exact:true}).click();accept=true;await page.locator("#dg-pat").selectOption(P2);assert.equal(await page.getByRole("button",{name:"Correct (supersede) selected",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
  await open();await enter();invalid=true;await save();await page.getByRole("status").filter({hasText:"invalid_response"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
- for(const denied of [401,403,404]){status=denied;await save();await page.getByRole("status").filter({hasText:"synthetic_refusal"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"");assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;if(denied!==404){await open();await enter();}}
+ for(const denied of [401,403,404]){status=denied;await save();await page.getByRole("status").filter({hasText:"synthetic_refusal"}).waitFor();assert.equal(await page.locator("#dg-code").inputValue(),"");assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await page.evaluate(()=>{const e=new Event("beforeunload",{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented;}),false,"scope denial clears the unsaved navigation state");assertions++;if(denied!==404){await open();await enter();}}
  await open();readHold=defer();await page.getByRole("button",{name:"Load diagnoses",exact:true}).click();await page.locator("#dg-pat").selectOption(P2);readHold.resolve();readHold=null;await page.waitForTimeout(150);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assert.equal(await page.getByRole("button",{name:"Record diagnosis",exact:true}).isDisabled(),true);assertions++;
+
+ // Real anchor activation: shared-shell SPA pattern, native navigation and own task links.
+ const installNavigationLinks=async()=>page.evaluate(()=>{
+  document.querySelector("#navigation-fixture")?.remove();const holder=document.createElement("nav");holder.id="navigation-fixture";
+  for(const [id,href,target] of [["spa","/synthetic-spa-target",""],["native","/synthetic-native-target",""],["blank","/synthetic-new-tab","_blank"],["hash","#synthetic-anchor",""]]){
+   const anchor=document.createElement("a");anchor.id="navigation-"+id;anchor.href=href;anchor.target=target;anchor.textContent="Synthetic "+id;
+   if(id==="spa"||id==="blank")anchor.addEventListener("click",event=>{if(event.defaultPrevented)return;event.preventDefault();window.__fixtureAllowedActivation=true;if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||target==="_blank")return;window.dispatchEvent(new CustomEvent("synqoria:navigation-intent",{detail:href}));history.pushState({},"",href);});
+   holder.append(anchor);
+  }document.body.prepend(holder);
+ });
+ for(const language of ["en","fr"]){
+  await open();await enter(); if(language==="fr")await page.locator("main select").first().selectOption("fr"); await installNavigationLinks();accept=false;
+  for(const keyboard of [false,true]){
+   const before=dialogs;if(keyboard){await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");}else await page.locator("#navigation-spa").click();
+   assert.equal(dialogs-before,1);assert.match(navigationMessages.at(-1),language==="fr"?/^Des modifications/:/^You have unsaved/);assert.equal(new URL(page.url()).pathname,"/");assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
+  }
+  const ownBefore=dialogs;await page.locator("[data-m05-task-links] a").first().click();assert.equal(dialogs-ownBefore,1);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
+  const safeBefore=dialogs;await page.locator("#navigation-blank").click();await page.locator("#navigation-spa").dispatchEvent("click",{button:0,ctrlKey:true});await page.locator("#navigation-hash").click();assert.equal(dialogs,safeBefore);assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");await page.evaluate(()=>history.replaceState({},"","/"+location.search));assertions++;
+  const reloadBefore=dialogs;await page.reload({timeout:3000}).catch(()=>{});assert.equal(dialogs-reloadBefore,1,"cancelled refresh uses one native unload warning");assert.equal(await page.locator("#dg-code").inputValue(),"SYN.1");assertions++;
+  accept=true; const nativeBefore=dialogs;await page.locator("#navigation-native").click();assert.equal(new URL(page.url()).pathname,"/synthetic-native-target");assert.equal(dialogs-nativeBefore,1,"one custom prompt, no second native unload prompt");assertions++;
+ }
+ await open();await enter(); await installNavigationLinks();accept=false; const language="en";hold=defer();await page.getByRole("button",{name:"Record diagnosis",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").closest("fieldset").disabled);
+ const pendingDialogs=dialogs;await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(dialogs,pendingDialogs);assert.equal(await page.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),true);assertions++;
+ hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor(); accept=true;
  assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_api_fixture_real_react_chrome",assertions,dialogs,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveHospitalIntegration:false}));await context.close();
 }finally{await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await rm(temporary,{recursive:true,force:true});}

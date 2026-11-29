@@ -7,6 +7,7 @@ import {bff,csrfHeader,uuid,reason} from "../../lib/clinical-bff";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {useEffect} from "react";
 import {takeContext,type M05Context} from "../../lib/m05/task-context";
+import {useUnsavedNavigation} from "../notes/use-unsaved-navigation";
 import {M05TaskLinks,M05_LEAVE_PROMPT} from "../notes/M05TaskLinks";
 type Locale="en"|"fr";
 type Row={diagnosisId:string;codeSystem:string;code:string;display:string;certainty:string;role:string;differentialOf:string|null;status:string;supersedes:string|null;errorReason:string|null;recordedBy:string;recordedAt:string};
@@ -47,7 +48,7 @@ export function DiagnosisWorkbench(){
  const set=<K extends keyof typeof f>(k:K)=>(v:(typeof f)[K])=>{if(!inFlight.current)setF(s=>({...s,[k]:v}));};
  const clearPrivate=()=>{epoch.current++;retry.current=null;setRows([]);setSel(null);setLoaded(false);setLoadedFor("");setHanded(null);setF(s=>({...s,...emptyFields}));};
  const changeScope=(patient:string,encounter:string)=>{if(inFlight.current||!discard())return;clearPrivate();scope.current=patient.toLowerCase()+"/"+encounter.toLowerCase();setF(s=>({...s,...emptyFields,patient,encounter}));setState("idle");setNotice("");};
- useEffect(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue="";}};window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[dirty]);
+ useUnsavedNavigation({dirty,pending:inFlight,lang});
  useEffect(()=>()=>{epoch.current++;},[]);
  const encounterOk=uuid.test(f.encounter);
  // One-use M05 hand-off from a note screen; identifiers never come from the URL and the BFF re-authorizes the read.
@@ -137,7 +138,7 @@ export function DiagnosisWorkbench(){
     <button type="button" disabled={busy||!sel||loadedFor!==currentScope} onClick={correct}>{t.correct}</button>
     <button type="button" disabled={busy||!sel||loadedFor!==currentScope} onClick={markError}>{t.markError}</button></div></fieldset>
   <M05TaskLinks from="M05-S03" lang={lang} targets={["M05-S02","M05-S04","M05-S05"]}
-   dirty={dirty}
+   dirty={false}
    ctx={loaded&&loadedFor===currentScope&&state==="ready"&&uuid.test(f.patient)&&uuid.test(f.encounter)?{patient:f.patient.toLowerCase(),encounter:f.encounter.toLowerCase(),...(handed?.note&&handed.encounter===f.encounter.toLowerCase()?{note:handed.note}:{})}:null}/>
   <p className={styles.footer}>{t.notCertified}</p>
  </main>;

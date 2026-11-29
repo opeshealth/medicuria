@@ -16,7 +16,22 @@ try{
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(cssLoader,'module.exports=function(){return "export default new Proxy({},{get:(_,key)=>String(key)});";};');
  await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=function Link({onClick,...props}){return React.createElement("a",{...props,onClick:event=>{onClick?.(event);if(!event.defaultPrevented&&props.href?.startsWith("/workforce/clinical/M13-")){event.preventDefault();window.__navigate(props.href);}}});};`);
- await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {PatientPortalEntry} from ${JSON.stringify(path.join(root,"apps/web/components/m18/PatientPortalEntry.tsx"))};import Triage from ${JSON.stringify(path.join(root,"apps/web/app/workforce/clinical/TriageReassessmentReview.tsx"))};import {setShellLang} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/lang-sync.ts"))};const root=createRoot(document.getElementById("root"));window.lang=setShellLang;window.mount=(present=false,screen="S01",triage=false)=>root.render(<React.StrictMode>{triage?<Triage/>:<PatientPortalEntry locale="en" configured={true} present={present} initial={screen}/>}</React.StrictMode>);`);
+ await writeFile(entry,`
+   import React from "react";
+   import {createRoot} from "react-dom/client";
+   import {PatientPortalEntry} from ${JSON.stringify(path.join(root,"apps/web/components/m18/PatientPortalEntry.tsx"))};
+   import Triage from ${JSON.stringify(path.join(root,"apps/web/app/workforce/clinical/TriageReassessmentReview.tsx"))};
+   import {LoginLanguagePreference} from ${JSON.stringify(path.join(root,"apps/web/app/login/LoginLanguagePreference.ts"))};
+   import {setShellLang} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/lang-sync.ts"))};
+   const root=createRoot(document.getElementById("root"));
+   window.lang=setShellLang;
+   window.mount=(present=false,screen="S01",triage=false)=>root.render(
+     <React.StrictMode>{triage?<Triage/>:<PatientPortalEntry locale="en" configured={true} present={present} initial={screen}/>}</React.StrictMode>
+   );
+   window.mountLogin=(language,explicit)=>root.render(
+     <React.StrictMode><LoginLanguagePreference language={language} explicit={explicit}/></React.StrictMode>
+   );
+ `);
  await new Promise((resolve,reject)=>webpack({mode:"production",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:cssLoader}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
  const context=await browser.newContext();const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));page.on("dialog",dialog=>dialog.accept());
@@ -35,5 +50,28 @@ try{
  await page.locator('section[data-module="M18"] select').selectOption("fr");await page.getByRole("button",{name:"Envoyer le message",exact:true}).waitFor();assert.equal(new URL(page.url()).searchParams.get("lang"),"fr");assert.equal(await page.locator("main").getAttribute("lang"),"fr");assert.equal(await page.locator("textarea").inputValue(),"SYNTHETIC UNSAVED DRAFT");assertions++;
  await open("","fr");await page.evaluate(()=>window.mount(false,"S01",true));await page.waitForFunction(()=>document.querySelector('main[data-real-screen-id="M03-S04"]')?.lang==="fr");assert.equal(await page.getByRole("heading",{name:/R.vision|r.valuation|R..valuation|audit/i}).count()>0,true);assertions++;
  await page.evaluate(()=>window.lang("en"));await page.getByRole("heading",{name:"Reassessment audit review",exact:true}).waitFor();assert.equal(await page.locator("main").getAttribute("lang"),"en");assertions++;
- assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"actual_React_StrictMode_portal_refusal_controls_and_triage_locale_only",assertions,clinicalCommands:0,livePatientIntegration:false}));await context.close();
+ const bundle=await readFile(path.join(temporary,"bundle.js"),"utf8");
+ for(const language of ["fr","en"]){
+  await page.goto("https://fixture.invalid/login?lang="+language);
+  await page.addScriptTag({content:bundle});
+  await page.evaluate(lang=>window.mountLogin(lang,true),language);
+  await page.waitForFunction(lang=>document.documentElement.lang===lang&&localStorage.getItem("synq_lang")===lang,language);
+  await page.goto("https://fixture.invalid/workforce/clinical/M03-S04");
+  await page.addScriptTag({content:bundle});
+  await page.evaluate(()=>window.mount(false,"S01",true));
+  await page.waitForFunction(lang=>document.querySelector("main")?.lang===lang,language);
+  assertions++;
+ }
+ await page.goto("https://fixture.invalid/login?workspace=operations&error=signin");
+ await page.evaluate(()=>localStorage.setItem("synq_lang","fr"));
+ await page.addScriptTag({content:bundle});
+ await Promise.all([
+  page.waitForURL(url=>url.pathname==="/login"&&url.searchParams.get("lang")==="fr"),
+  page.evaluate(()=>window.mountLogin("en",false))
+ ]);
+ const returned=new URL(page.url());
+ assert.equal(returned.searchParams.get("workspace"),"operations");
+ assert.equal(returned.searchParams.get("error"),"signin");
+ assertions++;
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"actual_React_portal_triage_and_login_language_navigation",assertions,clinicalCommands:0,livePatientIntegration:false}));await context.close();
 }finally{await browser?.close();await rm(temporary,{recursive:true,force:true});}

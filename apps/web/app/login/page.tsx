@@ -3,6 +3,7 @@ import Link from "next/link";
 import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {parseLocale} from "../../lib/m18/documents";
+import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,History,Pill,ScanLine,Settings,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
 
@@ -46,6 +47,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
   </form></li>;
  };
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
+  <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
   {demo&&<p className={styles.banner} role="note" data-testid="demo-banner">{t.banner}</p>}
   <section className={styles.card} aria-labelledby="login-h">
    <div className={styles.top}>
