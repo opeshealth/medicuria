@@ -1,0 +1,61 @@
+{
+  "module": "M40",
+  "requirements": [
+    "M40-GATE-OPERATIONS",
+    "M40-GATE-RELIABILITY",
+    "M40-UX-WORKFLOW"
+  ],
+  "implementationCommit": "40b4aad0c276a86fad7c8ea0a002ccbe250eadea",
+  "sourceReview": "Codex operator verification. Independent institutional acceptance remains open.",
+  "environment": "GitHub-hosted Ubuntu, Python 3.13.18, Docker, disposable PostgreSQL 18.6 and synthetic local-test key and object providers.",
+  "commands": [
+    "python -m unittest tests.test_m40_pitr_drill tests.test_m40_drill_runtime -v",
+    "python -m tools.m40_pitr_drill --allow-local-test-providers --evidence <receipt.json>"
+  ],
+  "hostedTests": {
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0
+  },
+  "workflow": "https://github.com/Opesware-Technologies/synqoria/actions/runs/46284907302",
+  "artifact": "https://github.com/Opesware-Technologies/synqoria/actions/runs/46284907302/artifacts/15319737251",
+  "artifactArchiveSha256": "afd309ddbb54eac3dc3eb0ce3cc625732d645c8b116c93ecbf67728011f74416",
+  "originalReceiptSha256": "1f86ebdc18c8fcf9e80e1d6fd2d4903d35f8344150a70cc9cfc6dd5e6607c048",
+  "receipt": {
+    "archiver_failed_count": 0,
+    "backup_seconds": 1.678,
+    "cleanup": "verified",
+    "fetch_decrypt_seconds": 1.398,
+    "kms_provider": "local-test",
+    "object_store": "local-test",
+    "post_target_commit_excluded": true,
+    "primary_and_volumes_destroyed_before_restore": true,
+    "recovery_target_time": "2026-11-29 16:36:24.656992+00",
+    "recovery_without_wal_refused": true,
+    "restore_to_verified_seconds": 5.48,
+    "restored_cluster_writable": true,
+    "restored_digest_equals_target": true,
+    "run_id": "9e52e192df364bc38520f646d4fa6b5b",
+    "scope": "synthetic drill on disposable containers; not an RPO/RTO for any hospital cell",
+    "server_version_num": "180006",
+    "status": "PASS",
+    "synthetic_rows": 50000,
+    "tampered_ciphertext_refused": true,
+    "tampered_ciphertext_with_matching_digest_refused": true,
+    "wal_files_shipped": 6,
+    "wrong_key_scope_refused": true
+  },
+  "localRehearsal": {
+    "operatorTests": 11,
+    "readOnlyDockerVersionAndPreviousFixtureQueries": {
+      "timeoutSeconds": 4,
+      "observedSeconds": 4.031
+    },
+    "previousUnlabelledDesktopFixtureCleanup": "Unverified while the separate desktop engine is unavailable."
+  },
+  "limits": {
+    "hospitalRpoSeconds": null,
+    "hospitalRtoSeconds": null,
+    "siteApproval": "Pending. The experiment recovered one synthetic marker table. It did not exercise hospital key custody, off-site retention, the full platform or service reopening."
+  }
+}
