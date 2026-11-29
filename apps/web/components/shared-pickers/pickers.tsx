@@ -1,6 +1,6 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
-import {bff} from "../../lib/clinical-bff";
+import {useEffect,useState} from "react";
+import {bff,uuid} from "../../lib/clinical-bff";
 
 /** M01-M06 patient, encounter, ward and triage-case pickers. They replace free-typed identifiers. Data comes only from authorized same-origin BFF routes, and every
  * refusal is shown as what it is: search that is not configured or not permitted is reported, never hidden behind an empty list. The server stays authoritative. */
@@ -35,14 +35,14 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
  const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
  const [listNote,setListNote]=useState("");
  const [name,setName]=useState(""),[dob,setDob]=useState(""),[busy,setBusy]=useState(false);
- const [detail,setDetail]=useState<Detail|null>(null);
+ const [detail,setDetail]=useState<{patient:string;data:Detail}|null>(null);
  useEffect(()=>{let live=true;void (async()=>{
   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
   if(!live)return;
   if(r.ok){setRows(r.data.items);setListNote(r.data.items.length?"":t.listEmpty);}
   else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
  })();return()=>{live=false;};},[t]);
- useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail(r.data);})();return()=>{live=false;};},[value]);
+ useEffect(()=>{let live=true;setDetail(null);if(value)void (async()=>{const r=await bff<Detail>("registry","GET","read/"+value);if(live&&r.ok)setDetail({patient:value,data:r.data});})();return()=>{live=false;};},[value]);
  const search=async()=>{
   if(!name.trim()||busy)return;
   setBusy(true);setNote("");
@@ -69,27 +69,43 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
     {options.map(r=><option key={r.patientId} value={r.patientId}>{r.patientId.slice(0,8)} · {r.identityStatus}</option>)}
    </select></label>
   {listNote&&<p role="status">{listNote}</p>}
-  {value&&detail&&<p>{t.selected}: <strong>{detail.legalName??"—"}</strong>{detail.dateOfBirth?" · "+detail.dateOfBirth:""}</p>}
+  {value&&detail?.patient===value&&<p>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
  </div>;
 }
 
 /** Picks one encounter of the chosen patient from the worklist index. */
 export function EncounterPicker({id,patient,value,onChange,lang="en",label,onLoaded}:{id:string;patient:string;value:string;onChange:(encounterId:string)=>void;lang?:PickerLocale;label?:string;onLoaded?:(rows:EncounterRow[])=>void}){
  const t=text[lang];
- const [rows,setRows]=useState<EncounterRow[]>([]),[note,setNote]=useState("");
- const load=useCallback(async()=>{
-  if(!patient){setRows([]);setNote(t.encPick);return;}
-  const r=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
-  if(r.ok){setRows(r.data.items);setNote(r.data.items.length?"":t.encEmpty);onLoaded?.(r.data.items);}
-  else{setRows([]);setNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail);}
+ const [result,setResult]=useState<{patient:string;rows:EncounterRow[];note:string;ready:boolean}>({patient:"",rows:[],note:"",ready:false});
+ useEffect(()=>{
+  let live=true;
+  setResult({patient,rows:[],note:patient?"":t.encPick,ready:false});
+  if(!patient){onLoaded?.([]);return()=>{live=false;};}
+  void (async()=>{
+   const r=await bff<{items:EncounterRow[]}>("beds","GET","encounter-worklist-patient/"+patient);
+   if(!live)return;
+   if(r.ok){
+    const items=r.data?.items;
+    const valid=Array.isArray(items)&&items.every(row=>row&&row.patientId===patient&&uuid.test(row.encounterId)&&typeof row.stage==="string"&&Number.isSafeInteger(row.revision)&&row.revision>=0)&&new Set(items.map(row=>row.encounterId)).size===items.length;
+    const accepted=valid?items:[];
+    setResult({patient,rows:accepted,note:valid?(accepted.length?"":t.encEmpty):t.encFail,ready:valid});
+    onLoaded?.(accepted);
+   }else{
+    setResult({patient,rows:[],note:r.status===401?t.listSignin:r.status===403||r.status===404?t.encDenied:t.encFail,ready:false});
+    onLoaded?.([]);
+   }
+  })();
+  return()=>{live=false;};
  },[patient,t,onLoaded]);
- useEffect(()=>{void load();},[load]);
+ const current=result.patient===patient;
+ const rows=current?result.rows:[];
+ const note=current?result.note:(patient?"":t.encPick);
  const known=!value||rows.some(r=>r.encounterId===value);
  return <div style={box} data-encounter-picker={id}>
   <label htmlFor={id} style={box}>{label??t.encounter}
-   <select id={id} value={value} disabled={!patient} onChange={e=>onChange(e.target.value)}>
+   <select id={id} value={value} disabled={!patient||!current||!result.ready} onChange={e=>{if(!e.target.value||rows.some(row=>row.encounterId===e.target.value))onChange(e.target.value);}}>
     <option value="">{t.none}</option>
-    {!known&&<option value={value}>{value.slice(0,8)}</option>}
+    {!known&&<option value={value}>{t.selected}</option>}
     {rows.map(r=><option key={r.encounterId} value={r.encounterId}>{r.stage} · {r.startedAt?t.started+" "+when(r.startedAt,lang):t.notStarted} · {r.encounterId.slice(0,8)}</option>)}
    </select></label>
   {note&&<p role="status">{note}</p>}
