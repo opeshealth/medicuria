@@ -1,5 +1,5 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useState} from "react";
 import "./observation-governance.css";
 import {csrfHeader} from "../../lib/clinical-bff";
@@ -91,7 +91,7 @@ export function QuarantineQueue(){
  },[codes,x.decided,x.release,x.discard]);
  const busy=phase==="loading"||phase==="saving";
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-q-h" data-real-screen-id="M06-S02">
-  <header><h2 id="m06-q-h">{x.qTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-q-h">{x.qTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>{const next=lang==="en"?"fr":"en";setLang(next);setShellLang(next);}}>{x.lang}</button></header>
   <p role="note">{x.qIntro}</p>
   <div className="syn-m06-actions"><button type="button" disabled={busy} onClick={()=>{void load(null);}}>{x.refresh}</button></div>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"&&items.length===0?x.empty:x[phase]}{msg&&<span> {msg}</span>}</div>
@@ -116,7 +116,7 @@ export function QuarantineQueue(){
 }
 
 export function PolicyReview(){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
  const [lookup,setLookup]=useState(""),[rows,setRows]=useState<Policy[]>([]);
  const [phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [kind,setKind]=useState<(typeof KINDS)[number]>("REFERENCE_RANGE");
@@ -165,7 +165,7 @@ export function PolicyReview(){
   }catch{setPhase("unavailable");}
  },[notes,lookup,history,x.decided]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-p-h" data-real-screen-id="M06-S03">
-  <header><h2 id="m06-p-h">{x.pTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-p-h">{x.pTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>{const next=lang==="en"?"fr":"en";setLang(next);setShellLang(next);}}>{x.lang}</button></header>
   <p role="note">{x.pIntro}</p>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{phase==="ready"?x.ready:x[phase]}{msg&&<span> {msg}</span>}</div>
   <form noValidate onSubmit={e=>{e.preventDefault();void history(lookup.trim());}}>

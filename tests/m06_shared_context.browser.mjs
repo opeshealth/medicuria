@@ -15,7 +15,7 @@ try{
  const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
  await writeFile(css,'module.exports=function(){return "export default {};";};');await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=props=>React.createElement("a",props);`);
- await writeFile(entry,`import React,{useState} from "react";import {createRoot} from "react-dom/client";import Capture from ${JSON.stringify(path.join(root,"apps/web/components/observations/ObservationCapture.tsx"))};import Workspace from ${JSON.stringify(path.join(root,"apps/web/components/observations/ObservationWorkspace.tsx"))};import {handoffToObservationCapture} from ${JSON.stringify(path.join(root,"apps/web/lib/m05/observation-handoff.ts"))};function Fixture(){const [screen,setScreen]=useState("none");window.__screen=setScreen;window.__seed=handoffToObservationCapture;return screen==="capture"?<Capture key={screen}/>:screen==="verify"?<Workspace key={screen} screenId="M06-S03"/>:screen==="correct"?<Workspace key={screen} screenId="M06-S05"/>:<p>Fixture</p>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
+ await writeFile(entry,`import React,{useEffect,useState} from "react";import {createRoot} from "react-dom/client";import Capture from ${JSON.stringify(path.join(root,"apps/web/components/observations/ObservationCapture.tsx"))};import Workspace from ${JSON.stringify(path.join(root,"apps/web/components/observations/ObservationWorkspace.tsx"))};import {PolicyReview} from ${JSON.stringify(path.join(root,"apps/web/components/observations/ObservationGovernance.tsx"))};import {setShellLang,useShellLangSync} from ${JSON.stringify(path.join(root,"apps/web/lib/app-shell/lang-sync.ts"))};import {handoffToObservationCapture} from ${JSON.stringify(path.join(root,"apps/web/lib/m05/observation-handoff.ts"))};function Fixture(){const [screen,setScreen]=useState("none");window.__screen=setScreen;window.__seed=handoffToObservationCapture;const [shellLanguage,setShellLanguage]=useState("en");useShellLangSync(setShellLanguage);useEffect(()=>{document.documentElement.lang=shellLanguage;},[shellLanguage]);window.__language=setShellLang;return <div data-fixture-shell-language={shellLanguage}>{screen==="capture"?<Capture key={screen}/>:screen==="verify"?<React.Fragment key={screen}><Workspace screenId="M06-S03"/><PolicyReview/></React.Fragment>:screen==="correct"?<Workspace key={screen} screenId="M06-S05"/>:<p>Fixture</p>}</div>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
  await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});const context=await browser.newContext(),page=await context.newPage();await context.addCookies([{name:"__Host-synq_ops_csrf",value:"synthetic-session-a",url:"https://fixture.invalid",secure:true}]);page.on("pageerror",e=>errors.push(e.message));
  const reply=(route,status,data)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
@@ -36,6 +36,39 @@ try{
  let discard=false;page.on("dialog",dialog=>discard?dialog.accept():dialog.dismiss());
  const ready=()=>page.locator('[data-m06-lifecycle-status="ready"]').waitFor();
  const select=async(patient,encounter)=>{await page.locator(`#lr-patient option[value="${patient}"]`).waitFor({state:"attached"});await page.locator("#lr-patient").selectOption(patient);await page.locator(`#lr-encounter option[value="${encounter}"]`).waitFor({state:"attached"});await page.locator("#lr-encounter").selectOption(encounter);await ready();};
+ // Match the complete canonical S03 composition: reader + verification + independent policy review.
+ // Locale-only cases issue no clinical commands and preserve the selected context and focused control.
+ const localeMatches=async expected=>{
+  await page.waitForFunction(language=>document.documentElement.lang===language&&document.querySelector("[data-fixture-shell-language]")?.getAttribute("data-fixture-shell-language")===language&&[...document.querySelectorAll("main[lang],section.syn-m06[lang]")].every(pane=>pane.lang===language),expected,{timeout:5000});
+  assert.equal(await page.evaluate(()=>localStorage.getItem("synq_lang")),expected);
+ };
+ const localeClick=async(button,language)=>{
+  await button.click();await localeMatches(language);
+  assert.equal(await page.locator('.syn-long-language').getAttribute('aria-label'),language==="fr"?"Langue":"Language");
+  assert.equal(await button.evaluate(element=>element===document.activeElement),true);
+  assert.equal(await page.locator("#lr-patient").inputValue(),A);
+  assert.equal(await page.locator("#lr-encounter").inputValue(),EA);
+ };
+ const languageCommandCount=commands.length;
+ for(const screen of ["verify","correct"]){
+  await page.evaluate(()=>{window.__language("fr");window.__screen("none");});await page.getByText("Fixture",{exact:true}).waitFor();
+  await page.evaluate(screen=>window.__screen(screen),screen);await localeMatches("fr");
+  if(screen==="verify")assert.equal(await page.locator("section.syn-m06").count(),2);
+  assertions++;
+  await select(A,EA);
+  const reader=page.locator(".syn-long-language");
+  await localeClick(reader.getByRole("button",{name:"EN",exact:true}),"en");assertions++;
+  const actionPane=page.locator(screen==="verify"?'section[aria-labelledby="m06-v-h"]':'section[aria-labelledby="m06-c-h"]');
+  await localeClick(actionPane.locator("header button"),"fr");assertions++;
+  await localeClick(reader.getByRole("button",{name:"EN",exact:true}),"en");
+  if(screen==="verify"){
+   const policy=page.locator('section[aria-labelledby="m06-p-h"] header button');
+   await localeClick(policy,"fr");await localeClick(policy,"en");assertions++;
+  }
+  await localeClick(reader.getByRole("button",{name:"FR",exact:true}),"fr");assertions++;
+ }
+ assert.equal(commands.length,languageCommandCount);assertions++;
+ await page.evaluate(()=>{window.__language("en");window.__screen("none");});await page.getByText("Fixture",{exact:true}).waitFor();
  // The memory-only handoff survives StrictMode replay, seeds identifiers only, and causes a matched summary read.
  await page.evaluate(({A,EA})=>{window.__seed({patient:A,encounter:EA});window.__screen("capture");},{A,EA});
  await page.locator('[data-clinical-status="ready"]').waitFor();assert.equal(await page.locator("#obs-patient").inputValue(),A);assert.equal(await page.locator("#obs-encounter").inputValue(),EA);assert.equal(await page.getByLabel("Observation code",{exact:true}).inputValue(),"");assert.equal(await page.getByLabel("Value",{exact:true}).inputValue(),"");assert.equal(commands.length,0);assertions++;

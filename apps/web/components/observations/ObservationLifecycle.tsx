@@ -1,6 +1,6 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {setShellLang,useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
@@ -154,7 +154,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
   if(ok){const r=await e.inspect(obs);if(r){setRows(r);e.setPhase("done");}}
  },[ready,reason,obs,e]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-v-h" data-real-screen-id="M06-S03">
-  <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-v-h">{x.vTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>{const next=lang==="en"?"fr":"en";setLang(next);setShellLang(next);}}>{x.lang}</button></header>
   <p role="note">{x.vNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x} screen="M06-S03"/>
@@ -175,7 +175,7 @@ export function ObservationVerification(props:ObservationPaneProps={}){
 }
 
 export function ObservationCorrection(props:ObservationPaneProps={}){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];
+ const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
  const e=useEncounter(props);
  const [prior,setPrior]=useState(""),[rows,setRows]=useState<Row[]>([]);
  const [value,setValue]=useState(""),[at,setAt]=useState(""),[why,setWhy]=useState("");
@@ -199,7 +199,7 @@ export function ObservationCorrection(props:ObservationPaneProps={}){
   if(ok){setCorr(observationId);setValue("");setWhy("");const r=await e.inspect(original.id);if(r){setRows(r);e.setPhase("done");}}
  },[complete,original,at,value,why,e,x.partial]);
  return <section className="syn-m06" lang={lang} aria-labelledby="m06-c-h" data-real-screen-id="M06-S05">
-  <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
+  <header><h2 id="m06-c-h">{x.cTitle}</h2><button type="button" aria-pressed={lang==="fr"} onClick={()=>{const next=lang==="en"?"fr":"en";setLang(next);setShellLang(next);}}>{x.lang}</button></header>
   <p role="note">{x.cNote}</p>
   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <Context lang={lang} e={e} x={x} screen="M06-S05"/>

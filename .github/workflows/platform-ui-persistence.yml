@@ -47,6 +47,7 @@ on:
       - 'apps/web/lib/m31/template-editor-state.ts'
       - 'apps/web/app/workforce/clinical/SharedOps001Workspace.tsx'
       - 'apps/web/app/workforce/clinical/ops001-workspace.css'
+      - 'apps/web/app/workforce/clinical/triage-review.css'
       - 'apps/web/app/workforce/privacy/privacy.module.css'
       - 'tests/*persistence*'
       - 'tests/platform_shell_layout*'

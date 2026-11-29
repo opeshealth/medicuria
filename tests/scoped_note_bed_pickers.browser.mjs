@@ -98,7 +98,12 @@ try {
     if (responseMode === "bad-json") { await route.fulfill({body: "{", contentType: "application/json"}); return; }
     if (responseMode === "malformed") { await route.fulfill({json: {}}); return; }
     if (bed) {
-      const beds = responseMode === "empty" ? [] : [{bedId: a ? ids.bedA : ids.bedB, bed: a ? "SYNTHETIC BED ALPHA" : "SYNTHETIC BED BETA", status: "AVAILABLE", assignmentId: null}];
+      const row = {bedId: a ? ids.bedA : ids.bedB, bed: a ? "SYNTHETIC BED ALPHA" : "SYNTHETIC BED BETA", status: "IN_SERVICE", assignmentId: null};
+      if (responseMode === "out-of-service") row.status = "OUT_OF_SERVICE";
+      if (responseMode === "occupied") row.assignmentId = ids.ea;
+      if (responseMode === "unknown-service-state") row.status = "UNKNOWN";
+      if (responseMode === "invalid-assignment") row.assignmentId = "";
+      const beds = responseMode === "empty" ? [] : [row];
       await route.fulfill({json: {beds}});
     } else {
       const notes = responseMode === "empty" ? [] : [{id: a ? ids.noteA : ids.noteB, title: a ? "SYNTHETIC NOTE ALPHA" : "SYNTHETIC NOTE BETA", status: "DRAFT", confidential: false}];
@@ -190,6 +195,21 @@ try {
   await page.getByText("No free bed in this ward.", {exact: true}).waitFor();
   await page.getByText("No notes for this encounter.", {exact: true}).waitFor();
   await assertNoTitles(); assertionGroups++;
+
+  for (const bedState of ["out-of-service", "occupied", "unknown-service-state", "invalid-assignment"]) {
+    mode = "normal";
+    await page.evaluate(() => window.selectScope("a")); await ready("a");
+    const baselineReads = await page.evaluate(() => window.finishedReads);
+    mode = bedState;
+    await page.evaluate(() => window.selectScope("b"));
+    await page.waitForFunction(count => window.finishedReads >= count + 2, baselineReads);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await bedOption("b").count(), 0, `${bedState} must never offer a free bed`);
+    const invalid = bedState === "unknown-service-state" || bedState === "invalid-assignment";
+    await page.getByText(invalid ? "Bed list unavailable." : "No free bed in this ward.", {exact: true}).waitFor();
+    assert.equal(await page.locator("#bed").isDisabled(), invalid);
+    assertionGroups++;
+  }
 
   mode = "normal";
   await page.evaluate(() => window.selectScope("a")); await ready("a");

@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
-import {mkdirSync,writeFileSync} from "node:fs";
+import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {chromium} from "playwright";
 const base=process.env.SYNQORIA_UI_BASE_URL||"http://127.0.0.1:3000";
 const folder=process.env.SYNQORIA_REAL_UI_EVIDENCE||"/tmp/synqoria-real-screen-evidence";
 mkdirSync(folder,{recursive:true});
 const screens=["G-S03","G-S06","G-S10","G-S11","G-S12","M01-S01","M01-S03","M03-S01","M03-S03","M03-S04","M03-S05","M04-S02","M05-S01","M05-S04","M05-S05","M06-S02","M06-S03","M06-S04","M06-S05"];
-const errors=[],samples=[],views=[];
+// Registry completeness belongs to the canonical register, not a user-facing table.
+const canonical=JSON.parse(readFileSync(new URL("../registers/canonical-screens.json",import.meta.url),"utf8")).screen_register;
+const registered=JSON.parse(readFileSync(new URL("../registers/screen-routes.json",import.meta.url),"utf8")).screens;
+assert.equal(canonical.length,261);
+assert.equal(registered.length,261);
+assert.equal(new Set(canonical.map(screen=>screen.id)).size,261);
+assert.equal(new Set(registered.map(screen=>screen.route)).size,261);
+for(const screen of canonical){
+ const matches=registered.filter(route=>route.screen_id===screen.id);
+ assert.equal(matches.length,1,"one canonical route per screen");
+ assert.equal(matches[0].route,"/workforce/clinical/"+screen.id);
+}
+const errors=[],samples=[],views=[],scopeRefusals=[];
+let apiChecks=0,verifiedRedirects=0;
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"],...(process.env.SYNQORIA_CHROMIUM_EXECUTABLE?{executablePath:process.env.SYNQORIA_CHROMIUM_EXECUTABLE}:{})});
 const patient="44444444-4444-4444-8444-444444444444",caseId="55555555-5555-4555-8555-555555555555";
 try{
@@ -20,17 +33,20 @@ try{
   ["/api/clinical/triage/bad-patient-id/"+caseId,400],
   ["/api/clinical/longitudinal/"+patient+"/"+caseId+"/summary",401],
   ["/api/clinical/longitudinal/"+patient+"/"+caseId+"/observations?code=8310-5",401],
-  ["/api/clinical/longitudinal/bad-patient/"+caseId+"/summary",400]
+  ["/api/clinical/longitudinal/bad-patient/"+caseId+"/summary",400],
+  ["/api/clinical/longitudinal/"+patient+"/"+caseId+"/observations/66666666-6666-4666-8666-666666666666/lineage",401]
  ];
  for(const [path,status] of api){
   const r=await fetch(base+path,{headers:{Accept:"application/json"}});
   if(r.status!==status)errors.push({path,issue:"unexpected status",expected:status,actual:r.status});
   if(r.headers.get("cache-control")!=="no-store, private")errors.push({path,issue:"missing private no-store"});
   if(!r.headers.get("content-type")?.includes("application/json"))errors.push({path,issue:"missing JSON"});
+  apiChecks++;
   const body=await r.json();
   if(!body.code||JSON.stringify(body).includes("Bearer"))errors.push({path,issue:"unsafe response"});
  }
  const triageNoSession=await fetch(base+"/api/clinical/triage/views/"+patient,{method:"POST",headers:{"Origin":base,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({view:"FACILITY_QUEUE",caseIds:[caseId]})});
+ apiChecks++;
  if(triageNoSession.status!==401)errors.push({path:"triage/worklist",issue:"missing staff session was not denied",actual:triageNoSession.status});
  if(triageNoSession.headers.get("cache-control")!=="no-store, private")errors.push({path:"triage/worklist",issue:"missing response privacy"});
  for(const width of [320,768,1440]){
@@ -50,6 +66,8 @@ try{
     const response=await page.goto(base+"/workforce/clinical/"+screen,{waitUntil:"domcontentloaded"});
     assert.equal(response?.status(),200);
     await page.locator('main[data-real-screen-id="'+screen+'"]').waitFor();
+    // Measure the populated native select, whose long option defines intrinsic width.
+    if(screen==="M03-S04")await page.locator(`#tr-case option[value="${caseId}"]`).waitFor({state:"attached"});
     const bounds=await page.evaluate(()=>{
      const doc=document.documentElement;
      const buttons=[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b);return r.width>0&&r.height>0&&s.display!=="none"&&s.visibility!=="hidden"});
@@ -90,15 +108,38 @@ try{
      await page.getByRole("button",{name:"Load authorized record"}).click();
      await page.locator('[data-clinical-status="invalid"]').waitFor();
      const noteUi=["M05-S04","M05-S05"].includes(screen),pick=noteUi?"#note-":"#lr-"; // M05-S04/S05 render NoteWorkbench
+     const lifecycle=["M06-S03","M06-S05"].includes(screen);
+     const protectedRequests=[];
+     if(lifecycle)page.on("request",request=>{
+      if(new URL(request.url()).pathname.startsWith("/api/clinical/"))protectedRequests.push(request);
+     });
+     const scopeRefusal=lifecycle?page.waitForResponse(response=>
+      new URL(response.url()).pathname===`/api/clinical/longitudinal/${patient}/${caseId}/summary`
+     ):null;
      await page.locator(pick+"patient").selectOption(patient);
      await page.locator(pick+"encounter").selectOption(caseId);
+     if(lifecycle){
+      // Shared selection independently reauthorizes before a manual lineage read.
+      // Its real BFF refusal clears both panes; do not race that safe reset.
+      const response=await scopeRefusal;
+      assert.equal(response.status(),401);
+      assert.equal(response.headers()["cache-control"],"no-store, private");
+      // Denials are status-only in the real component. Wait for its terminal
+      // scope scrub rather than an unused response body/network-idle signal.
+      await page.waitForFunction(()=>document.querySelector("#lr-patient")?.value===""&&document.querySelector("#lr-encounter")?.value==="");
+      assert.equal(await page.getByLabel("Clinical note or observation",{exact:true}).inputValue(),"");
+      const commands=screen==="M06-S03"?["Verify observation","Reject observation","Request recheck"]:["Submit correction","Verify correction","Invalidate observation"];
+      for(const name of commands)assert.equal(await page.getByRole("button",{name,exact:true}).count(),0,"protected commands stay hidden without an authorized record");
+      assert.equal(protectedRequests.filter(request=>request.method()!=="GET").length,0);
+      assert.equal(protectedRequests.filter(request=>new URL(request.url()).pathname.endsWith("/lineage")).length,0);
+      scopeRefusals.push({screen,width,status:response.status(),privateNoStore:true,contextCleared:true});
+     }else{
      if(["M05-S04","M05-S05"].includes(screen))await page.locator("#note-id").selectOption("66666666-6666-4666-8666-666666666666");
-     if(["M06-S03","M06-S05"].includes(screen))
-       await page.getByLabel("Clinical note / observation UUID").fill("66666666-6666-4666-8666-666666666666");
      if(["M06-S02","M06-S04"].includes(screen))
        await page.getByLabel("Measurement code").fill("8310-5");
      await page.getByRole("button",{name:"Load authorized record"}).click();
      await page.locator('[data-clinical-status="login"]').waitFor();
+     }
      await page.getByRole("button",{name:"Clear patient context"}).click();
      assert.equal(await page.locator(pick+"patient").inputValue(),"");
     }
@@ -146,7 +187,18 @@ try{
  }
  const page=await browser.newPage();
  await page.goto(base+"/workforce/clinical");
- if(await page.locator('[data-route-directory="261"]').count()!==1||await page.locator("tbody tr").count()!==261)errors.push({issue:"missing canonical route directory or incomplete screen list"});
+ // The canonical entry opens the working app; it must not restore the old screen-ID directory.
+ await page.locator('main[data-shell-home="workforce"]').waitFor();
+ assert.equal(new URL(page.url()).pathname,"/workforce");
+ verifiedRedirects++;
+ await page.getByRole("heading",{name:"Your workspace",exact:true}).waitFor();
+ await page.getByRole("heading",{name:"Hospital sign-in needs to be configured",exact:true}).waitFor();
+ assert.equal(await page.locator('[data-route-directory]').count(),0);
+ assert.equal(await page.locator('main tbody tr').count(),0);
+ await page.getByRole("link",{name:"Sign in",exact:true}).click();
+ assert.equal(new URL(page.url()).pathname,"/login");
+ await page.getByRole("heading",{name:"Sign in",exact:true}).waitFor();
+ await page.getByText("The sign-in service is unavailable. Check again to continue.",{exact:true}).waitFor();
  // M31-S01/S03 are served by the operations workbench (opsCatalog precedes the old redirects); with no BFF configured they must fail closed.
  for(const [id,title] of [["M31-S01","Template catalogue"],["M31-S03","Template preview and approval"],["M23-S02","Asset detail and commissioning"],["M23-S04","Maintenance execution"],["M23-S05","Asset return to service or retirement"]]){
   await page.goto(base+"/workforce/clinical/"+id);
@@ -159,7 +211,7 @@ try{
  }
  await page.close();
 }finally{await browser.close();}
-const results={screens:screens.length,viewportCases:views.length,expectedViewportCases:screens.length*3,apiChecks:11,redirects:2,images:samples.length,errors,clinicalCertification:"DENIED",limits:["No deployed OIDC session issuer","No configured real clinical cell in tests","Clinical field dictionaries and clinical mutation APIs unfinished"]};
+const results={canonicalRegisteredRoutes:registered.length,workspaceHomeNavigationVerified:true,screens:screens.length,viewportCases:views.length,expectedViewportCases:screens.length*3,apiChecks,scopeRefusals,redirects:verifiedRedirects,images:samples.length,errors,clinicalCertification:"DENIED",limits:["No deployed OIDC session issuer","No configured real clinical cell in tests","Clinical field dictionaries and clinical mutation APIs unfinished"]};
 writeFileSync(resolve(folder,"real-screen-browser.json"),JSON.stringify(results,null,2)+"\n");
 console.log(JSON.stringify({screens:results.screens,viewports:results.viewportCases,apiChecks:results.apiChecks,redirects:results.redirects,errors:errors.length,samples:results.images},null,2));
 assert.equal(results.viewportCases,results.expectedViewportCases);

@@ -164,8 +164,12 @@ export function BedPicker({id,ward,value,onChange,lang="en"}:{id:string;ward:str
     const response=await bff<{beds:BedRow[]}>("beds","GET","board/"+ward);
     if(!live)return;
     const beds=response.ok?response.data?.beds:undefined;
-    const valid=Array.isArray(beds)&&beds.every(bed=>bed&&uuid.test(bed.bedId)&&typeof bed.bed==="string"&&typeof bed.status==="string"&&(bed.assignmentId===null||typeof bed.assignmentId==="string"))&&new Set(beds.map(bed=>bed.bedId)).size===beds.length;
-    const rows=valid?beds.filter(bed=>!bed.assignmentId&&bed.status!=="OUT_OF_SERVICE"):[];
+    const valid=Array.isArray(beds)&&beds.every(bed=>
+     bed&&uuid.test(bed.bedId)&&typeof bed.bed==="string"&&
+     (bed.status==="IN_SERVICE"||bed.status==="OUT_OF_SERVICE")&&
+     (bed.assignmentId===null||(typeof bed.assignmentId==="string"&&uuid.test(bed.assignmentId)))
+    )&&new Set(beds.map(bed=>bed.bedId)).size===beds.length;
+    const rows=valid?beds.filter(bed=>bed.status==="IN_SERVICE"&&bed.assignmentId===null):[];
     setResult({ward,rows,note:valid?(rows.length?"":copy.empty):copy.fail,ready:valid});
    }catch{if(live)setResult({ward,rows:[],note:copy.fail,ready:false});}
   })();

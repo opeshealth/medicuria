@@ -1,6 +1,6 @@
 "use client";
 import {EncounterPicker,NotePicker,PatientPicker} from "../../../components/shared-pickers/pickers";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {ArrowLeft,ClipboardList,LockKeyhole,RefreshCcw,ShieldAlert,Search,FileCheck2,Activity} from "lucide-react";
@@ -117,7 +117,13 @@ export default function LongitudinalReadWorkspace({screenId,initialContext,conte
  const showReplaces=lines!==null||isTrend,showSource=lines!==null||observations!==null,columns=6+(showReplaces?1:0)+(showSource?1:0)+(lines?2:0);
  const label=(s?:SourceType)=>s?t.sources[s]:"—";
  return <main className="syn-long" data-real-screen-id={screenId} lang={locale}>
-  <div className="syn-long-header-actions"><Link href="/workforce/clinical"><ArrowLeft size={22} aria-hidden="true"/>{t.back}</Link><div className="syn-long-language" role="group" aria-label="Language"><button type="button" onClick={()=>setLocale("en")} aria-pressed={locale==="en"}>EN</button><button type="button" onClick={()=>setLocale("fr")} aria-pressed={locale==="fr"}>FR</button></div></div>
+  <div className="syn-long-header-actions">
+   <Link href="/workforce/clinical"><ArrowLeft size={22} aria-hidden="true"/>{t.back}</Link>
+   <div className="syn-long-language" role="group" aria-label={locale==="fr"?"Langue":"Language"}>
+    <button type="button" onClick={()=>setShellLang("en")} aria-pressed={locale==="en"}>EN</button>
+    <button type="button" onClick={()=>setShellLang("fr")} aria-pressed={locale==="fr"}>FR</button>
+   </div>
+  </div>
   <header className="syn-long-head"><h1>{locale==="fr"?setting.fr:setting.en}</h1><p>{locale==="fr"?setting.explainFr:setting.explainEn}</p></header>
   <div className="syn-long-warning" role="note"><ShieldAlert size={22} aria-hidden="true"/><p>{t.sensitive} {t.caution}</p></div>
   <section className="syn-long-panel"><h2>{t.protected}</h2>
