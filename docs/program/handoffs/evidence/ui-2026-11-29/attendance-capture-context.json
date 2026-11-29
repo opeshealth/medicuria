@@ -1,0 +1,24 @@
+{
+  "applicationCommit": "7cc7d22041d883462ab585fe54df39b6d5c447a9",
+  "screen": "M24-S04",
+  "function": "Existing HR manual attendance capture",
+  "environment": "Windows, real Chrome and React StrictMode with controlled synthetic responses",
+  "reproducedBefore": [
+    "While a save was pending, a later edit to the time and employee was lost when the earlier request succeeded.",
+    "An empty HTTP 201 response cleared the draft."
+  ],
+  "verifiedAfter": [
+    "The submitted employee, date and times remain fixed while the command is pending.",
+    "A denial, lost response, empty receipt or receipt with a different employee, date or time preserves the input.",
+    "An unchanged retry reuses the original command key and body. Changing employee or submitting a new entry uses a fresh key.",
+    "A receipt matching the submitted employee, times, manual source, status and valid persisted record clears the submitted times."
+  ],
+  "commands": [
+    {"command": "node tests/hr_attendance_capture_persistence.browser.mjs", "passedAssertionGroups": 12, "syntheticCommands": 10, "reactErrors": 0, "exit": 0},
+    {"command": "node --test tests/m24_hr_frontend.test.mjs", "testsPassed": 13, "testsFailed": 0, "skipped": 0, "exit": 0}
+  ],
+  "applicationFileSHA256OnTestHost": "0cb244ab5fafd827429e8a9e45fc570233feba2b781bdf477619b011e189e3a3",
+  "writesToDesktopOrHospital": 0,
+  "releaseBoundary": "This verifies the manual HR form. Nurse self-service needs an authenticated employee mapping, own-shift and attendance reads and hospital-controlled on-site verification.",
+  "nursingEvidence": "nurse-shift-attendance-observations.json"
+}

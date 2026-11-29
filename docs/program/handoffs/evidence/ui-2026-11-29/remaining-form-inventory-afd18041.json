@@ -1,0 +1,2782 @@
+{
+  "schemaVersion": "synqoria.remaining-form-source-inventory.v1",
+  "sourceCommit": "afd180416ecb63a2991a007bf86532e972661e11",
+  "tool": "tools/audit_form_persistence.mjs",
+  "toolCommand": "node tools/audit_form_persistence.mjs <TEMP>/synqoria-form-inventory-afd18041.json",
+  "toolSummary": {
+    "components": 125,
+    "forms": 169,
+    "editableControls": 861,
+    "runtimeSavesVerifiedByThisAudit": 0
+  },
+  "scope": "All125 syntactically inventoried JSX/TSX components, not125 independently tested forms/screens. Dynamic mapped fields and JSX-free native controls can be absent; forms can contain filters and domain commands together.",
+  "classificationMethod": "TypeScript AST HTTP-method callsite evidence plus explicitly reviewed exceptions for authentication/search, previews, presentation, composition and browser-only preferences. Each unresolved row remains explicit. Method presence is not durable-save proof.",
+  "categoryTotals": {
+    "lookup_filter_context_or_read_only_controls": {
+      "components": 17,
+      "syntacticForms": 5,
+      "syntacticEditableControls": 55
+    },
+    "authentication_session_security_not_domain_draft": {
+      "components": 2,
+      "syntacticForms": 2,
+      "syntacticEditableControls": 1
+    },
+    "design_preview_not_live_domain_form": {
+      "components": 4,
+      "syntacticForms": 4,
+      "syntacticEditableControls": 43
+    },
+    "nonclinical_presentation_preferences_browser_storage": {
+      "components": 1,
+      "syntacticForms": 1,
+      "syntacticEditableControls": 5
+    },
+    "data_mutation_contract_present_runtime_save_unverified": {
+      "components": 89,
+      "syntacticForms": 157,
+      "syntacticEditableControls": 743
+    },
+    "reusable_presentation_or_input_helper": {
+      "components": 10,
+      "syntacticForms": 0,
+      "syntacticEditableControls": 10
+    },
+    "composition_with_child_write_controls_inventory_separate": {
+      "components": 2,
+      "syntacticForms": 0,
+      "syntacticEditableControls": 4
+    }
+  },
+  "confirmedNarrowRuntimeReferences": [
+    "procurement-save-and-reload.json",
+    "additional-form-persistence.json",
+    "m05-isolated-note-followup.json",
+    "template-edit-persistence.json",
+    "m22-create-retry-persistence.json"
+  ],
+  "remainingRuntimeClaim": "No remaining component/action is marked fully persisted by this source scan.",
+  "findings": [
+    {
+      "id": "OPS-UPDATE-TRANSITION-ONLY",
+      "priority": "P2",
+      "path": "apps/web/components/OperationsWorkbench.tsx",
+      "lines": [
+        356,
+        359,
+        367,
+        373
+      ],
+      "summary": "M22-S01 can show editable fields headed Update details for the next authorized action, while its screen action list is empty; those values have no supported submission on that screen.",
+      "screenContract": "apps/web/lib/operations-screen-flows.json:125 M22-S01 actions[]",
+      "status": "source_confirmed; visible real installed capture not yet run; coordinator owns product fix",
+      "risk": "Staff can type apparent changes with no save operation on this screen; do not invent a generic update endpoint.",
+      "copyEvidence": "ops-lang/i18n.ts641-644 explicitly labels values for a next authorized action; this is not a false Saved message."
+    },
+    {
+      "serviceEvidence": "OperationsStore.create fingerprints CREATE and uses beginCommand by actor+commandId; no generic title uniqueness is assumed.",
+      "summary": "Generic create constructs a new commandId on every submission. If the real receipt is lost, manual retry would not retain the original idempotency identity.",
+      "owner": "Coordinator must arrange UI lease; no product edit in verifier lane",
+      "priority": "P2",
+      "id": "OPS-CREATE-UNCERTAIN-RETRY-KEY",
+      "lines": [
+        310
+      ],
+      "path": "apps/web/components/OperationsWorkbench.tsx",
+      "status": "source_confirmed_retry_risk; not reproduced in live browser; no actual duplicate record claimed",
+      "followup": "Coordinator generic create fix710d80ed, narrowed real M22 unchanged-create replay verified in m22-create-retry-persistence.json; baseline source risk remains historical, no all-module inference."
+    }
+  ],
+  "proposedNextProof": {
+    "module": "M31",
+    "screen": "M31-S02",
+    "role": "existing docauthor",
+    "grantSource": "deploy/synthetic/init/personas.catalog:105",
+    "contract": "POST /api/operations/proxy/M31/templates/{id}/definition; DRAFT only, expectedVersion, stable commandId",
+    "serviceSource": "OperationsStore.java:226-258; M31TemplateApi.java:27-30",
+    "status": "NARROW_RUNTIME_FOLLOWUP_RECORDED",
+    "evidence": "template-edit-persistence.json"
+  },
+  "components": [
+    {
+      "path": "apps/web/app/documents/DocumentCatalog.tsx",
+      "sha256": "60322a3d4cde2ab169ebff899aec4a190d791ad77c6f4b712869f6622e8cd51c",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/app/hospital-documents/UnifiedHospitalDocuments.tsx",
+      "sha256": "7282d87c160d5f189e335f73c137fe63dcb6da71dd54a6a7f0f05e6c738bac84",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/app/login/page.tsx",
+      "sha256": "3206018c1d1a4e04011ed0c554d336d6aabfc5978534fd7e70bbf6809a7977c2",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 0,
+      "classification": "authentication_session_security_not_domain_draft",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        44
+      ]
+    },
+    {
+      "path": "apps/web/app/ui/catalog/ComponentGallery.tsx",
+      "sha256": "85d3c2e491219cb6f9ab2f4fcf0cc8a64c482455b262ef3ebe05e262f49f1cf7",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 0,
+      "classification": "design_preview_not_live_domain_form",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        21
+      ]
+    },
+    {
+      "path": "apps/web/app/ui/catalog/IdentityRegistrationPreview.tsx",
+      "sha256": "e680f3a526bd773e80e5f7e02d44ca7fbaf79fe78413aded5bd54b1706d4bfeb",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 3,
+      "classification": "design_preview_not_live_domain_form",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        160
+      ]
+    },
+    {
+      "path": "apps/web/app/ui/catalog/ScreenPreviewClient.tsx",
+      "sha256": "60838e984117534c545a54a7f4440d3dd5439962c1cf0ca20e12ec8356e6dbfc",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 18,
+      "classification": "design_preview_not_live_domain_form",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        41
+      ]
+    },
+    {
+      "path": "apps/web/app/ui/catalog/SpecificScreenPreview.tsx",
+      "sha256": "c5467abc5cb99b38ce5d48c03a69ab67b7d9001149ab04ab2bc73483c67157c4",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 22,
+      "classification": "design_preview_not_live_domain_form",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        71
+      ]
+    },
+    {
+      "path": "apps/web/app/ui/printables/PrintLibraryClient.tsx",
+      "sha256": "09da08d8c1eacbce4f746e60fed50eb68325073cc81e5cf805f349d3e4e5ab59",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/CanonicalRouteDirectory.tsx",
+      "sha256": "627229fcc293ed5f2a4d3b816f251ef3d63c93a56e5bebe7551a7b6dfd1f124e",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/ClinicalReadWorkspace.tsx",
+      "sha256": "ce46bf719648757ff5de915bfa82146ccc1ff3d2351f60a14078f76722f28110",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 0,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        79
+      ]
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/HelpAndSafeNavigation.tsx",
+      "sha256": "d81254d9941eed4dbcf07762eadca846cf4ba84074f7afd51c4dc1e05cc6759c",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx",
+      "sha256": "7fb9a4541ba58aa01d4ffd5e0533e32a94c26e8473b253c25299d657d53d1413",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 5,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        179
+      ]
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/SharedOps001Workspace.tsx",
+      "sha256": "730bc9520266e681f23da8a8453ca23336debe06cc614ace33219e62938d634b",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 1,
+      "classification": "authentication_session_security_not_domain_draft",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 169,
+          "method": "POST",
+          "callee": "fetch"
+        },
+        {
+          "line": 235,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        195
+      ]
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/StaffPreferences.tsx",
+      "sha256": "176d7bc6174d9c8b048a97deae18545aa86972ae694303282a0811d57e6cf75b",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 5,
+      "classification": "nonclinical_presentation_preferences_browser_storage",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        61
+      ]
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx",
+      "sha256": "f520be255de258260e7f75255eb056f3452c845b53d4d5c513be75df698e50ba",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 36,
+          "method": "POST",
+          "callee": "fetch"
+        },
+        {
+          "line": 47,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        78
+      ]
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/TriageReassessmentReview.tsx",
+      "sha256": "ce752776f6c153dc8701fc0623374271c7f0baa87efd7d3894493487d9d5cbaa",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 0,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        72
+      ]
+    },
+    {
+      "path": "apps/web/app/workforce/clinical/UnintegratedScreen.tsx",
+      "sha256": "37848ea9f25393fcdef99d3fb5d5c58b066d876fd7de33d5935d17914f8b881b",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 2,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/EvidencePanel.tsx",
+      "sha256": "c882c9158ddc4cff48b2ef72a4204b93a9baf0238a5534ab4b5315b556ac3818",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 64,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 70,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/MortuaryWorkbench.tsx",
+      "sha256": "363c28c919e0107100292d4af29e0336ffebcc65b1e2096238f18dda85f3bfe6",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 90,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        336,
+        369
+      ]
+    },
+    {
+      "path": "apps/web/components/OperationsWorkbench.tsx",
+      "sha256": "9d88f7e047dca0c8d0418746bd149e50a20ef3e9caea8cf349234f748cca1937",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 271,
+          "method": "POST",
+          "callee": "fetch"
+        },
+        {
+          "line": 310,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 373,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 393,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "sourceEvidence": [
+        "M21 draft create and M22 quarantined create have narrow real browser/DB evidence only; generic update fields are transition payloads, not independent metadata saves."
+      ],
+      "formLines": [
+        308,
+        391
+      ]
+    },
+    {
+      "path": "apps/web/components/ProcurementExtPanel.tsx",
+      "sha256": "54f7f78d4f2160d2f140887390080b3d88d5e2162a6e66e5b79ab332b7d9b9ba",
+      "syntacticFormCount": 4,
+      "syntacticEditableControlCount": 14,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 59,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 79,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 90,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 123,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        58,
+        78,
+        89,
+        122
+      ]
+    },
+    {
+      "path": "apps/web/components/ProcurementGovernancePanel.tsx",
+      "sha256": "abc39b40f711fec304e34a69809daa16c7bf885ecc9fa81787ba339dd1c00229",
+      "syntacticFormCount": 5,
+      "syntacticEditableControlCount": 19,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 5,
+      "sourceMutationSites": [
+        {
+          "line": 50,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 62,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 101,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 121,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 221,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        48,
+        61,
+        100,
+        120,
+        218
+      ]
+    },
+    {
+      "path": "apps/web/components/ProcurementPanel.tsx",
+      "sha256": "a13f7207de423cfe427d5dfaff6aadc4c4debcabe1b24b9156f967009863e666",
+      "syntacticFormCount": 3,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 64,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 79,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 95,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        63,
+        78,
+        94
+      ]
+    },
+    {
+      "path": "apps/web/components/StoresControlPanel.tsx",
+      "sha256": "ead3e7104a2967a85fa9832b11fb297fed9ac769e5c66c3c070f5623799722f0",
+      "syntacticFormCount": 9,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 10,
+      "sourceMutationSites": [
+        {
+          "line": 96,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 102,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 122,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 130,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 143,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 152,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        96,
+        102,
+        112,
+        130,
+        137,
+        151,
+        159,
+        165,
+        178
+      ]
+    },
+    {
+      "path": "apps/web/components/allergies/AllergyWorkbench.tsx",
+      "sha256": "b56ae1c2ee10331e7e667f228a7851d5d0ab67a6be736e51114d10d72579f91e",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 158,
+          "method": "POST",
+          "callee": "allergyCall"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/analytics/Analytics.tsx",
+      "sha256": "65018f9656235abf3f08acfa6f22c8a3fe816d8116550dff07b8ef6735aefb24",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/analytics/Exports.tsx",
+      "sha256": "d0ae3dffc7a5ae68b9b2d13a87ada0d678e13098cfc7563cadc5efd6d4dc72c1",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 37,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 38,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 39,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/analytics/Governance.tsx",
+      "sha256": "94c7f905b564cae37b8d38570a86e8cdf1c73c5a139c6bda32ce4b4f8d75acbd",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 18,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 38,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 41,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 43,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 47,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/analytics/Reports.tsx",
+      "sha256": "e14a6b9271458489f13ef5dbefad75f33889ef70a5294e676b1517da88c9b85d",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 33,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 39,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/analytics/SuppressionPolicies.tsx",
+      "sha256": "43134de4f3e007cf7c69845bab39dd73e12f9860e5087f12736cd49d87fd3b68",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 28,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 32,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 33,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/analytics/ui.tsx",
+      "sha256": "0b34610a79554025998b3e880734440abd5529e6cb310894dc63781981fb4a9b",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/audit/AuditWorkbench.tsx",
+      "sha256": "aeac43d698f90af53bd56c0dad1cb3291083dc5bf1cf09a65ad4a3f2d843fad6",
+      "syntacticFormCount": 4,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 165,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        269,
+        316,
+        378,
+        389
+      ]
+    },
+    {
+      "path": "apps/web/components/beds/AdtPanel.tsx",
+      "sha256": "7479965fdd4f1833251c485bb7baf9e3151b6b13c9aceba4ce0df0edec3d041a",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 87,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/beds/BedBoard.tsx",
+      "sha256": "10b69d9f3d09de782fd789c1c28e5b7f5ee474fb1aa73f028f30b034e9d9679f",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 62,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/beds/WardAdminPanel.tsx",
+      "sha256": "ccdbcc8269c00a5dffb5235e9ada2317676d2b74eb7ba5fd0713d07a648c464d",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 27,
+          "method": "POST",
+          "callee": "bff"
+        },
+        {
+          "line": 34,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/clinical/GovernedConfigPanel.tsx",
+      "sha256": "cbd85f30182391cc039cf188658e262cabc6225564f3edda263934614453873b",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 45,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 50,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/content/Activation.tsx",
+      "sha256": "731b04d705e0158a0b6ac3711fce919cece6018ad288df84e800ed248d2df681",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 47,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 66,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 79,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        37,
+        75
+      ]
+    },
+    {
+      "path": "apps/web/components/content/Approvals.tsx",
+      "sha256": "024add27ba048788aeb3173245fc5d330b11335f29a3c2f4d6f811d6458e5fed",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 77,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 86,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 100,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 109,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        82,
+        90
+      ]
+    },
+    {
+      "path": "apps/web/components/content/Formulary.tsx",
+      "sha256": "5f5c595816ec60b5f3f9b43a2c272dfbe1ad5bc54a8ee46043c5ae8fdf34d39b",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 10,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 38,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 39,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 40,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        70
+      ]
+    },
+    {
+      "path": "apps/web/components/content/Packages.tsx",
+      "sha256": "d483582135133f8b9b21549d4a645cf9bd376608b441cac911e628c70da47c20",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 10,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 76,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 96,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 104,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        64
+      ]
+    },
+    {
+      "path": "apps/web/components/content/Terminology.tsx",
+      "sha256": "69ae84244dc4d1c80a7de34c6e865f851d8ee38c9e6033c79b4f46a3b62cd515",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 15,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 5,
+      "sourceMutationSites": [
+        {
+          "line": 79,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 127,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 144,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 163,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 164,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        71,
+        134
+      ]
+    },
+    {
+      "path": "apps/web/components/content/ui.tsx",
+      "sha256": "31b001e4b8969b3817052f0d34552b50d40cc316abe24a8d3f4d5bf91f0e863f",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/diagnoses/DiagnosisWorkbench.tsx",
+      "sha256": "8292255a277781bf35357abc1ef85541cfd3bb95c12d06d9a3de7f3cf28df857",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 6,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 76,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx",
+      "sha256": "f47392e141f0881a6578fa9e859c92748761a1da7d38f6b6a436ba0cd02c6826",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 45,
+          "method": "POST",
+          "callee": "medicationCall"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/encounters/EncounterCommands.tsx",
+      "sha256": "1f9e059eb8d9273229e944abe3d2915cd5c5ee826214c6aa6cdabd1e27960519",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 83,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/encounters/EncounterWorklist.tsx",
+      "sha256": "4b9a92c93c10d0048f26b522b653a90a76c5c44b0a82263bc421b0a832c82d57",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 60,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/Configuration.tsx",
+      "sha256": "0a7b284c65e4c2864ac7241c82faa3f07f7fd1bb28d5e63db9b2e39b7d9e730f",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 35,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 38,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 39,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 40,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/Fleet.tsx",
+      "sha256": "1f147518da3b489265bbcaf4ab683d87a009536f6487cb282b779775150e838c",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 31,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/Migration.tsx",
+      "sha256": "3d1ee2cf4d4b0cab9ad7bdcfb4f5581bee03da71f6f6eb20344e64849c7aeaff",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 8,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 55,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 80,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 81,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/Provisioning.tsx",
+      "sha256": "ee6eacdecf26b5d74b030fda4b521e0eaf3d839a724ef421a30e74a76207fdfc",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 11,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 32,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 36,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/Qualification.tsx",
+      "sha256": "3b86e0065fec22acdeb71a23c8e0cea3735790e5dad03020a248706eca76ff03",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 46,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 74,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 75,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/Releases.tsx",
+      "sha256": "dc990c1cae8793387979f37e71157b932a721cb0ea5761b51726b11e898e3838",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 10,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 8,
+      "sourceMutationSites": [
+        {
+          "line": 47,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 54,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 55,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 68,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 102,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 103,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/fleet/ui.tsx",
+      "sha256": "745d23debcae7d15ea32e7449de42c978f31d796e6be011b078f2c699a574136",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/hr/Approval.tsx",
+      "sha256": "a33f9d84ea90e25f007a7c86e9007bcd12ece0a2947f3c3bc2dc15e7aa2621d9",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 8,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 7,
+      "sourceMutationSites": [
+        {
+          "line": 68,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 71,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 77,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 77,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 111,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 127,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/hr/Attendance.tsx",
+      "sha256": "717999092c57838d0e965cce5b93d367e33dc4c0a4877829d3d56539ab9d23d4",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 21,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 9,
+      "sourceMutationSites": [
+        {
+          "line": 73,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 85,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 85,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 96,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 113,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 121,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/hr/Directory.tsx",
+      "sha256": "ba3b92c69a636206a9161ebe83cd01f195622c1a309d2a8999d8ac303e9c7081",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 15,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 81,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 91,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 100,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        67
+      ]
+    },
+    {
+      "path": "apps/web/components/hr/Employment.tsx",
+      "sha256": "cff55c1be129a7f767aac7ab63dc957da158ff62946ea5b63efc6d5e5d3bb03f",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 16,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 126,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 246,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 275,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 282,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        236,
+        265
+      ]
+    },
+    {
+      "path": "apps/web/components/hr/Preparation.tsx",
+      "sha256": "2b2496b39f9877362498c7053cbccca943eac60930921ff788a1048f6ddaf892",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 17,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 8,
+      "sourceMutationSites": [
+        {
+          "line": 54,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 68,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 73,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 82,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 92,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 102,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/hr/Roster.tsx",
+      "sha256": "05dd7ba34f0c82512ca5ce23d28ea27da110b6ce743d981881357c7bb7ef19b0",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 16,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 10,
+      "sourceMutationSites": [
+        {
+          "line": 66,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 77,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 85,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 100,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 101,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 103,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/hr/ui.tsx",
+      "sha256": "7f05ff5f017f4d9543b5deb2f6291c902ff78e9c0e9f97287c49c197683cbbbd",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/imaging/ImagingWorkbench.tsx",
+      "sha256": "711a8434ebac26e25fb33c555c4760f86c6f82fe4484e4774d00ce6f81ac3ef1",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 12,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 117,
+          "method": "POST",
+          "callee": "imaging"
+        },
+        {
+          "line": 152,
+          "method": "POST",
+          "callee": "imaging"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/insurance/InsuranceWorkbench.tsx",
+      "sha256": "f362de581733b71efb245a41ef954483c42b22a6b0c75a2b9a5461db1e310f1c",
+      "syntacticFormCount": 10,
+      "syntacticEditableControlCount": 11,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 117,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        248,
+        255,
+        265,
+        275,
+        289,
+        301,
+        308,
+        314,
+        320,
+        323
+      ]
+    },
+    {
+      "path": "apps/web/components/integrations/IntegrationWorkbench.tsx",
+      "sha256": "4f48c1395b3171e5dd8364e4700271ebaad1b87c199234d5875b4c49ad8be60a",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 108,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        178
+      ]
+    },
+    {
+      "path": "apps/web/components/integrations/RegistryPanel.tsx",
+      "sha256": "a1bc206c2d0152d8b544116edbb4a3a8105c7ba1ec6b36350ad6fffe55079623",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 6,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 63,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        106
+      ]
+    },
+    {
+      "path": "apps/web/components/lab/LabWorkbench.tsx",
+      "sha256": "7921c59b9a13650d1a78f358ff9f164ec9f3ab62f761e7f7c7124d2f759ed39d",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 9,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 86,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m14/M14Workbench.tsx",
+      "sha256": "3e46745578625c6fbc6e405f5693ff9fa1716873143de14e39aaafb79bfefae7",
+      "syntacticFormCount": 11,
+      "syntacticEditableControlCount": 46,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 26,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        115,
+        141,
+        160,
+        168,
+        184,
+        200,
+        215,
+        231,
+        247,
+        262,
+        267
+      ]
+    },
+    {
+      "path": "apps/web/components/m15/BloodBankWorkbench.tsx",
+      "sha256": "4e86b9d17da088d1c982ca0bed17d31c9293df226473584508b437a880b1c594",
+      "syntacticFormCount": 7,
+      "syntacticEditableControlCount": 6,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 136,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        208,
+        214,
+        217,
+        219,
+        227,
+        234,
+        248
+      ]
+    },
+    {
+      "path": "apps/web/components/m18/PatientPortal.tsx",
+      "sha256": "c266177510a464466732f9ee73727d5325a17c94197dbac7e93d689c3bd28556",
+      "syntacticFormCount": 6,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 357,
+          "method": "POST",
+          "callee": "pcall"
+        }
+      ],
+      "formLines": [
+        139,
+        219,
+        233,
+        275,
+        288,
+        383
+      ]
+    },
+    {
+      "path": "apps/web/components/m18/ProxyAccessWorkbench.tsx",
+      "sha256": "025b4e209c2c2be9ba50e15816ac9d27d41a3ebd22d2941e55c0facd835dac4c",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 71,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        124
+      ]
+    },
+    {
+      "path": "apps/web/components/m19/BillingWorkbench.tsx",
+      "sha256": "1435a75cb8ef414c2e55b51aa8e1059e6977ad6a18c5629e82b5c8d133357f4a",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "composition_with_child_write_controls_inventory_separate",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m19/Screens.tsx",
+      "sha256": "74fb639cd97d67acb3211d6acba6078d06cf4131af15fb1976d520c600251b41",
+      "syntacticFormCount": 6,
+      "syntacticEditableControlCount": 36,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 20,
+      "sourceMutationSites": [
+        {
+          "line": 52,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 86,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 88,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 123,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 147,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 149,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        52,
+        123,
+        227,
+        288,
+        326,
+        357
+      ]
+    },
+    {
+      "path": "apps/web/components/m29/M29Hierarchy.tsx",
+      "sha256": "c971a5a5f14eda6a4a514e95dbda569b5f1936d4bf6932484b095dbfd81d4e99",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m29/M29ScreenFrame.tsx",
+      "sha256": "0a2d2ae2cb92db9d5f21d847bf4d225116d6f718d21d5d6650e86257fdd8cfde",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m31/DocumentPrintPanel.tsx",
+      "sha256": "576af5ecd0fcaf87ec61952f0fed0faee200adae6a47be952dad5c240c977a7f",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 41,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        88
+      ]
+    },
+    {
+      "path": "apps/web/components/m31/TemplateDesigner.tsx",
+      "sha256": "dd3f88ad0ca139053afbd50571338c905d575427b686060ea59f4ed50cb68cc9",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 127,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 143,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "sourceEvidence": [
+        "Next proposed real isolated DRAFT definition edit/retry/conflict proof; stack not started."
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m31/TemplateFrame.tsx",
+      "sha256": "3b184f075bbef6647a6d52abef0bb71d16ce1dabe7d00092653248addd2cffda",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m31/TemplatePreview.tsx",
+      "sha256": "9c9129d12787b6b33d187621ebf3b44eb614648b8334d0e3a2b17a44d82a3f9d",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 45,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/m33/GrantAdminWorkbench.tsx",
+      "sha256": "263d154e91ba915a9e89b0389a15ef46f8c9faead59374832d6a95e1fd05ce9a",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 85,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 95,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 105,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        130
+      ]
+    },
+    {
+      "path": "apps/web/components/m33/ScreensWorkbench.tsx",
+      "sha256": "2b4f88c0ea567f486029304612520d3852aea883ea7ef1fa4b7b2d39b368d3c2",
+      "syntacticFormCount": 3,
+      "syntacticEditableControlCount": 6,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 142,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        217,
+        230,
+        250
+      ]
+    },
+    {
+      "path": "apps/web/components/m36/M36Workbench.tsx",
+      "sha256": "9c590d56a73799fe312e03808d290678adff6435c850430f483bb0da7e2620b0",
+      "syntacticFormCount": 6,
+      "syntacticEditableControlCount": 8,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 114,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        190,
+        199,
+        222,
+        243,
+        323,
+        338
+      ]
+    },
+    {
+      "path": "apps/web/components/maintenance/AssetDetailScreens.tsx",
+      "sha256": "221aaffb61d257ff225211470bbb19ca1ed5bf836a3d5369c287e342efc585c3",
+      "syntacticFormCount": 7,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 7,
+      "sourceMutationSites": [
+        {
+          "line": 129,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 155,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 162,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 257,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 274,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 289,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        126,
+        154,
+        161,
+        256,
+        273,
+        288,
+        302
+      ]
+    },
+    {
+      "path": "apps/web/components/medication/MedicationWorkbench.tsx",
+      "sha256": "1f41548cd584559ab2f34e14dd80184b45a54b6ab286deeae0569df1bb4da84f",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 94,
+          "method": "POST",
+          "callee": "medicationCall"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/notes/NoteWorkbench.tsx",
+      "sha256": "4efe2742564d5511bacb1d04b6faf2ccfca9f114c8c6806281011f1dd20d81fa",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 165,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "sourceEvidence": [
+        "Existing isolated M05 note followup evidence is narrow, not every note/amendment action."
+      ],
+      "formLines": [
+        224
+      ]
+    },
+    {
+      "path": "apps/web/components/notifications/NotificationWorkbench.tsx",
+      "sha256": "22f3d6348f7defbc530f75dd07b78191e058b2e9e082ffd4dd1796c12a991bfe",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 11,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 10,
+      "sourceMutationSites": [
+        {
+          "line": 116,
+          "method": "POST",
+          "callee": "run"
+        },
+        {
+          "line": 118,
+          "method": "POST",
+          "callee": "run"
+        },
+        {
+          "line": 121,
+          "method": "POST",
+          "callee": "run"
+        },
+        {
+          "line": 125,
+          "method": "POST",
+          "callee": "run"
+        },
+        {
+          "line": 129,
+          "method": "PUT",
+          "callee": "run"
+        },
+        {
+          "line": 136,
+          "method": "PUT",
+          "callee": "api"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/nursing/NursingWorkbench.tsx",
+      "sha256": "cf7bbfc5954658ccbdca3fe072d8564b7e186bde70d0185ee157edcd04b1e428",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 139,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/nutrition/Delivery.tsx",
+      "sha256": "6851ad79399f04251499d7308545d2302f63f906c53ea65f1da4538611f50474",
+      "syntacticFormCount": 3,
+      "syntacticEditableControlCount": 11,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 44,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 144,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 171,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 173,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        103,
+        112,
+        137
+      ]
+    },
+    {
+      "path": "apps/web/components/nutrition/Orders.tsx",
+      "sha256": "555d0bda1d4e056740cf19dcc579fae43ebb8d25939b940a3392620270760417",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 14,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 68,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 69,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 78,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        122,
+        177
+      ]
+    },
+    {
+      "path": "apps/web/components/nutrition/Production.tsx",
+      "sha256": "cc3eddbbaf4820ddfc4c9f5cac0505690ba0704efd3e336d2369300d5e34d264",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 11,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 37,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 45,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 53,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 62,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        76,
+        146
+      ]
+    },
+    {
+      "path": "apps/web/components/nutrition/Worklist.tsx",
+      "sha256": "bc39035844c8e0e65df732424d9808c09371e311dd72928909877c508af09162",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 10,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        63
+      ]
+    },
+    {
+      "path": "apps/web/components/nutrition/ui.tsx",
+      "sha256": "870c14ba598ee5b9b9183e413434e2f44238f8fb2113990dc56bc26933b7a88a",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "sha256": "ea92026cf51c0f1f31d2f6d474ae43a9ef5768f7f51f8adb0e3ff6ec4d263962",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 10,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 116,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        160,
+        169
+      ]
+    },
+    {
+      "path": "apps/web/components/observations/ObservationGovernance.tsx",
+      "sha256": "68de6f15385d2e8c81bef08d81b228b93f334af9e7c801f10cb8a9a80b449a10",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 12,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 40,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        171,
+        183
+      ]
+    },
+    {
+      "path": "apps/web/components/observations/ObservationLifecycle.tsx",
+      "sha256": "48848765497f3b6e82993df75ed9f1d313e6cbb6849357eb98c40265c4e2ee4e",
+      "syntacticFormCount": 6,
+      "syntacticEditableControlCount": 9,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 89,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        125,
+        162,
+        207,
+        212,
+        219,
+        223
+      ]
+    },
+    {
+      "path": "apps/web/components/offline/Conflicts.tsx",
+      "sha256": "0122247c6d894b3c40a90fe5c6be323e5412cb3b7229bd31eb15f39f4299cc2e",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 31,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/DevicePanel.tsx",
+      "sha256": "0b4b393825e2ccd7f2b2931d0c2aa1e428c5fef6c723012317f86ed455c4091a",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 10,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 80,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 86,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 94,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/History.tsx",
+      "sha256": "4baec12d24d66c675cd8729855764e9efb4fa82d13335fe666789460a04f4c10",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/OfflineAdmin.tsx",
+      "sha256": "8f1fe92cebbf495a488e3bbcb6991aa3c4875918598a7d0b2171b2a8dd2b20a3",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 18,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 7,
+      "sourceMutationSites": [
+        {
+          "line": 34,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 35,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 37,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 40,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 41,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 42,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/Queue.tsx",
+      "sha256": "87ec374fccb2769c8a860b70b3e787f03e010154348f11d6ceb832e2feb85926",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/StatusBoard.tsx",
+      "sha256": "189d436a53bf4d9cec6b53f7deab7f3aa663f3d542534587a776e98b84fcb9de",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 27,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/Transfers.tsx",
+      "sha256": "fef9baa18cc9fae35a87a60c8d0ca941e3e004ea9043d85bd390756e2d9d4059",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 32,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 33,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/offline/ui.tsx",
+      "sha256": "0998e1d2e59d8da750c7d35bbfa9e70ecb81cd50cfd37b92eba6d68c02cc4e50",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/pharmacy/PharmacyWorkbench.tsx",
+      "sha256": "900c7c7ac6f885e0ee658e181e19ab6843789000af47988d2007ab3b442b7ade",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 90,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/privacy/GovernancePanels.tsx",
+      "sha256": "8a56c43cfb0c93861359d7f06738d203d0e71c85e4ad85f220663164d557c9f0",
+      "syntacticFormCount": 6,
+      "syntacticEditableControlCount": 3,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 79,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        202,
+        263,
+        340,
+        348,
+        357,
+        404
+      ]
+    },
+    {
+      "path": "apps/web/components/privacy/PrivacyWorkbench.tsx",
+      "sha256": "69e69ba97bfde392fe6b68b82232484843897b9137d9781743cf4b6479dbfcf5",
+      "syntacticFormCount": 3,
+      "syntacticEditableControlCount": 4,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 128,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": [
+        238,
+        265,
+        285
+      ]
+    },
+    {
+      "path": "apps/web/components/referrals/ReferralWorkbench.tsx",
+      "sha256": "2e0417a381b7fa9ed52daede2621cdcab11c0633d50b7cb9f94967c046db7d54",
+      "syntacticFormCount": 3,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 125,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        266,
+        291,
+        295
+      ]
+    },
+    {
+      "path": "apps/web/components/registry/MergeGovernance.tsx",
+      "sha256": "cb6ca86c7fc727a0f94cd861a11c1badb26fbcae72e5137da37c5a557cd1bed9",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 2,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 48,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/registry/PatientAttributes.tsx",
+      "sha256": "ad0530b6539d8336afcecb6198c74591436c56b8d74d583c7ec6bb8373f42a5d",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 61,
+          "method": "POST",
+          "callee": "bff"
+        },
+        {
+          "line": 76,
+          "method": "POST",
+          "callee": "bff"
+        },
+        {
+          "line": 123,
+          "method": "POST",
+          "callee": "bff"
+        },
+        {
+          "line": 143,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/registry/PatientIdentityPanel.tsx",
+      "sha256": "448d0a41159aaece29dcbe32ab4cf95a1d515787d5fd90f3b6909adc7a41e417",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 3,
+      "classification": "composition_with_child_write_controls_inventory_separate",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/registry/RegistryWorkbench.tsx",
+      "sha256": "9dd206bf87e222d46cc5ef8ffabaf0397867131b903240a4144928d439ce85bb",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 8,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 79,
+          "method": "POST",
+          "callee": "bff"
+        },
+        {
+          "line": 91,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/Backups.tsx",
+      "sha256": "6b408952b3dc44e24c93492bd0d5f289cef4b628b0db6a2c0319be6b7b8a85c0",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 29,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/Incidents.tsx",
+      "sha256": "4b78e59a1aa5c1bf6f331da7bf16ccc6213d4bc0d5f2dfd17162e8bcaf401f89",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 8,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 3,
+      "sourceMutationSites": [
+        {
+          "line": 29,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 39,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 72,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/Posture.tsx",
+      "sha256": "0f501d2e7dac0888783ef05edc2f41dda3e0842e1f5ce497796fa3d38763a63c",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 7,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 31,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 35,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 37,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 38,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/Recovery.tsx",
+      "sha256": "dd25c6e1dbb626a45a948891c4b3ba0e101a0923294f87fdd27d192842ac26b1",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 14,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 4,
+      "sourceMutationSites": [
+        {
+          "line": 31,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 37,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 84,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 86,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/Telemetry.tsx",
+      "sha256": "5c60b1a49ba6f04043c992279001269daa4099ecc8e2b6149f49017ae2482b48",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/Validation.tsx",
+      "sha256": "15c707195e65766f9ad223c57a2d93bbe052942d3bdf4a6dc6938d257d48b684",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 2,
+      "sourceMutationSites": [
+        {
+          "line": 57,
+          "method": "POST",
+          "callee": "call"
+        },
+        {
+          "line": 61,
+          "method": "POST",
+          "callee": "call"
+        }
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/reliability/ui.tsx",
+      "sha256": "fbbe8f9c764f7e64db6076016ec8fe719ecb3b1fa969ed53842709c3599e78ce",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
+      "sha256": "a2b739b336fc9191f100381351f342f825cf8590a834c0fc8958b570018dd1c4",
+      "syntacticFormCount": 9,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 241,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        404,
+        413,
+        451,
+        466,
+        506,
+        511,
+        524,
+        531,
+        541
+      ]
+    },
+    {
+      "path": "apps/web/components/shared-pickers/pickers.tsx",
+      "sha256": "25235d8f69dcc7fe2ba79a08ec34a984e878a53a4bb7b0ec4f5e40b3b661755b",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 8,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 50,
+          "method": "POST",
+          "callee": "bff"
+        }
+      ],
+      "sourceEvidence": [
+        "POST registry/search is read/search, not patient creation; HTTP method alone does not imply durable mutation."
+      ],
+      "formLines": []
+    },
+    {
+      "path": "apps/web/components/specialty/SpecialtyPackageScreen.tsx",
+      "sha256": "ea41d7e76e94780a2fe3e88b4ba0625488f906f29b79c50f3e469b11e935469c",
+      "syntacticFormCount": 2,
+      "syntacticEditableControlCount": 5,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 53,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        88,
+        99
+      ]
+    },
+    {
+      "path": "apps/web/components/specialty/SpecialtyWorkbench.tsx",
+      "sha256": "2fd449ccc50ecdd700050c4566b86f6ee0e8a1b4c917b4eda4daca37378acebc",
+      "syntacticFormCount": 8,
+      "syntacticEditableControlCount": 13,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 103,
+          "method": "POST",
+          "callee": "api"
+        }
+      ],
+      "formLines": [
+        182,
+        199,
+        207,
+        213,
+        229,
+        240,
+        245,
+        257
+      ]
+    },
+    {
+      "path": "apps/web/components/transport/TransportActionsPanel.tsx",
+      "sha256": "8342ce0ed18e663d99d6955625960ad9ccfcd3c9cd08ac97475af4cf5978cc50",
+      "syntacticFormCount": 4,
+      "syntacticEditableControlCount": 13,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 66,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        124,
+        164,
+        229,
+        261
+      ]
+    },
+    {
+      "path": "apps/web/components/transport/TransportBoardPanel.tsx",
+      "sha256": "a133b4ace7a5c54ae9755b5d64e86ebaf9503cd735c5a715dfcfc60e39a79921",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 1,
+      "classification": "lookup_filter_context_or_read_only_controls",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": [
+        101
+      ]
+    },
+    {
+      "path": "apps/web/components/triage/EmergencyIntakeWorkbench.tsx",
+      "sha256": "aa44252869434812a266055945123d6ffc29bb45c318d27f1703b5b9958731eb",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 8,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 60,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        74
+      ]
+    },
+    {
+      "path": "apps/web/components/triage/TriageCommandPanel.tsx",
+      "sha256": "68f4391c230b4ec23563f7c9faa15485e3f5121dc0286d038a6612aea352ca48",
+      "syntacticFormCount": 1,
+      "syntacticEditableControlCount": 13,
+      "classification": "data_mutation_contract_present_runtime_save_unverified",
+      "sourceMutationCallCount": 1,
+      "sourceMutationSites": [
+        {
+          "line": 55,
+          "method": "POST",
+          "callee": "fetch"
+        }
+      ],
+      "formLines": [
+        111
+      ]
+    },
+    {
+      "path": "packages/mobile-runtime/ui/kit.tsx",
+      "sha256": "66b40c18db5907d8e6d27dff655e3d2f2fb51b7fb470f180b3b158f3606f9e29",
+      "syntacticFormCount": 0,
+      "syntacticEditableControlCount": 1,
+      "classification": "reusable_presentation_or_input_helper",
+      "sourceMutationCallCount": 0,
+      "sourceMutationSites": [],
+      "formLines": []
+    }
+  ],
+  "productionAccepted": false,
+  "followupCoordinatorWork": "M31 draft edit and M22 generic-create same-key retry have narrowly scoped real browser/DB proofs. Remaining source rows/actions remain unverified."
+}

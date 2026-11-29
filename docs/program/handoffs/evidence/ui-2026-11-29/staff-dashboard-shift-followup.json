@@ -1,0 +1,909 @@
+{
+  "schemaVersion": "synqoria.staff-dashboard-shift-followup.v1",
+  "status": "MEASURED_INSTALLED_FOLLOWUP_PASS",
+  "sourceFrozen": "d1f70918f880730b178e835cae139edc418eec2e",
+  "buildID": "0feZxYhA1vvK0YxYBoISw",
+  "startedAt": "2026-11-29T05:37:57.996Z",
+  "completedAt": "2026-11-29T05:38:57.374Z",
+  "baselineEvidence": "docs/program/handoffs/evidence/ui-2026-11-29/staff-role-navigation-observations.json",
+  "baselineEvidenceSHA256": "2bddc5a1b54e770b8b49216f6f8eea378882c63880ec99b5e4c0c0859dd42529",
+  "rawEvidenceSHA256": "1bc8054305763c96e948fd5e6caa2cc341b07c4969affa7dd9e34d7e6987f577",
+  "runner": {
+    "path": "docs/program/handoffs/evidence/ui-2026-11-29/staff-dashboard-shift-followup.cjs",
+    "SHA256": "e1e53a31503fdc27e555a2f4f4ecfacd932eeafdfd8b673b1cf35eb468765051",
+    "reuses": "Visible role card, normal OIDC, visible Home and canonical task traversal from staff-role-navigation-audit.cjs",
+    "command": "EXPECTED_BUILD=<published build> PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<native Chrome> node docs/program/handoffs/evidence/ui-2026-11-29/staff-dashboard-shift-followup.cjs <private output>"
+  },
+  "strictTLS": true,
+  "maximumBrowserContexts": 1,
+  "roleCount": 7,
+  "caseCount": 14,
+  "widthByLanguage": {
+    "en": 1440,
+    "fr": 320
+  },
+  "clinicalWrites": 0,
+  "blockedMutations": 0,
+  "pageErrorCategories": [],
+  "comparisons": [
+    {
+      "role": "nurse",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedAnalytics503Responses": 2,
+        "refusalCodes": [
+          "analytics_not_configured"
+        ]
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "analyticsIssuedHomeRequests": [
+          0,
+          0
+        ],
+        "analyticsPanels": [
+          0,
+          0
+        ],
+        "measuredWindowsMilliseconds": [
+          1507,
+          1512
+        ]
+      },
+      "interpretation": "Unconfirmed analytics is no longer automatically read/displayed on these homes; this does not demonstrate analytics service recovery."
+    },
+    {
+      "role": "lab-technician",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedAnalytics503Responses": 2,
+        "refusalCodes": [
+          "analytics_not_configured"
+        ]
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "analyticsIssuedHomeRequests": [
+          0,
+          0
+        ],
+        "analyticsPanels": [
+          0,
+          0
+        ],
+        "measuredWindowsMilliseconds": [
+          1511,
+          1522
+        ]
+      },
+      "interpretation": "Unconfirmed analytics is no longer automatically read/displayed on these homes; this does not demonstrate analytics service recovery."
+    },
+    {
+      "role": "radiographer",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedAnalytics503Responses": 2,
+        "refusalCodes": [
+          "analytics_not_configured"
+        ]
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "analyticsIssuedHomeRequests": [
+          0,
+          0
+        ],
+        "analyticsPanels": [
+          0,
+          0
+        ],
+        "measuredWindowsMilliseconds": [
+          1509,
+          1508
+        ]
+      },
+      "interpretation": "Unconfirmed analytics is no longer automatically read/displayed on these homes; this does not demonstrate analytics service recovery."
+    },
+    {
+      "role": "receptionist",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedAnalytics503Responses": 2,
+        "refusalCodes": [
+          "analytics_not_configured"
+        ]
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "analyticsIssuedHomeRequests": [
+          0,
+          0
+        ],
+        "analyticsPanels": [
+          0,
+          0
+        ],
+        "measuredWindowsMilliseconds": [
+          1508,
+          1508
+        ]
+      },
+      "interpretation": "Unconfirmed analytics is no longer automatically read/displayed on these homes; this does not demonstrate analytics service recovery."
+    },
+    {
+      "role": "ward-manager",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedAnalytics503Responses": 2,
+        "refusalCodes": [
+          "analytics_not_configured"
+        ]
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "analyticsIssuedHomeRequests": [
+          0,
+          0
+        ],
+        "analyticsPanels": [
+          0,
+          0
+        ],
+        "measuredWindowsMilliseconds": [
+          1523,
+          1509
+        ]
+      },
+      "interpretation": "Unconfirmed analytics is no longer automatically read/displayed on these homes; this does not demonstrate analytics service recovery."
+    },
+    {
+      "role": "driver",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedRefusalCodes": [
+          "workforce_shift_inactive"
+        ],
+        "previousInstalledExactCopyCaptured": false,
+        "controlledActualComponentWrongCopyReproduced": true,
+        "controlledBaselineAssertions": 98,
+        "controlledBaselineScope": "M25 parent shift with generic independent-board permission paragraph; M27 generic Access not available despite exact shift403. Baseline command M25_M27_SHIFT_REPRO=1 node tests/m25_m27_presentation.browser.mjs before caller repair."
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "exactShift403StillObserved": true,
+        "sharedGuidanceCounts": [
+          2,
+          2
+        ],
+        "contradictoryGenericMessages": 0,
+        "rawShiftCodeNotices": 0
+      },
+      "interpretation": "Refusal presentation now identifies the existing inactive-shift condition; authorization remains denied and no shift or grant changed."
+    },
+    {
+      "role": "mortuary",
+      "baseline": {
+        "buildID": "hWPfGtlqyVY5SVJa_GHFa",
+        "language": "en",
+        "observedRefusalCodes": [
+          "workforce_shift_inactive"
+        ],
+        "previousInstalledExactCopyCaptured": false,
+        "controlledActualComponentWrongCopyReproduced": true,
+        "controlledBaselineAssertions": 98,
+        "controlledBaselineScope": "M25 parent shift with generic independent-board permission paragraph; M27 generic Access not available despite exact shift403. Baseline command M25_M27_SHIFT_REPRO=1 node tests/m25_m27_presentation.browser.mjs before caller repair."
+      },
+      "after": {
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "exactShift403StillObserved": true,
+        "sharedGuidanceCounts": [
+          1,
+          1
+        ],
+        "contradictoryGenericMessages": 0,
+        "rawShiftCodeNotices": 0
+      },
+      "interpretation": "Refusal presentation now identifies the existing inactive-shift condition; authorization remains denied and no shift or grant changed."
+    }
+  ],
+  "observations": [
+    {
+      "role": "nurse",
+      "language": "en",
+      "width": 1440,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M09-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1507,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "lab-technician",
+      "language": "en",
+      "width": 1440,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/lab/proxy/orders",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/lab/proxy/orders"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M11-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1511,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "radiographer",
+      "language": "en",
+      "width": 1440,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M12-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1509,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "receptionist",
+      "language": "en",
+      "width": 1440,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/registry/proxy/page"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/registry/proxy/page"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M01-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1508,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "ward-manager",
+      "language": "en",
+      "width": 1440,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        },
+        {
+          "phase": "home",
+          "path": "/api/beds/proxy/encounter-worklist",
+          "status": 403,
+          "refusalCode": "forbidden"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/registry/proxy/page"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/beds/proxy/encounter-worklist"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M04-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1523,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "driver",
+      "language": "en",
+      "width": 1440,
+      "kind": "inactive-shift",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/proxy/M25/transport/board"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/proxy/catalog"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/proxy/M25/items"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/transport/board"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/catalog"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/items"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/operations/M25",
+      "homeReached": true,
+      "genericBoardRefusalParagraphCount": 0,
+      "destinationPath": "/workforce/clinical/M25-S01",
+      "shiftRefusalCount": 2,
+      "sharedShiftGuidance": true,
+      "genericRoleRefusalCount": 0,
+      "legacyMortuaryGenericHeadingCount": 0,
+      "rawShiftCodeNoticeCount": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "mortuary",
+      "language": "en",
+      "width": 1440,
+      "kind": "inactive-shift",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M27/cases"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/mortuary",
+      "homeReached": true,
+      "destinationPath": "/workforce/clinical/M27-S01",
+      "shiftRefusalCount": 1,
+      "sharedShiftGuidance": true,
+      "genericRoleRefusalCount": 0,
+      "legacyMortuaryGenericHeadingCount": 0,
+      "rawShiftCodeNoticeCount": 0,
+      "documentLanguage": "en",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "nurse",
+      "language": "fr",
+      "width": 320,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M09-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1512,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "lab-technician",
+      "language": "fr",
+      "width": 320,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/lab/proxy/orders",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/lab/proxy/orders"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M11-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1522,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "radiographer",
+      "language": "fr",
+      "width": 320,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M12-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1508,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "receptionist",
+      "language": "fr",
+      "width": 320,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 200
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/registry/proxy/page"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/registry/proxy/page"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M01-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1508,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "ward-manager",
+      "language": "fr",
+      "width": 320,
+      "kind": "home-overview",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        },
+        {
+          "phase": "home",
+          "path": "/api/beds/proxy/encounter-worklist",
+          "status": 403,
+          "refusalCode": "forbidden"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page",
+          "status": 403,
+          "refusalCode": "permission_denied"
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/registry/proxy/page"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/beds/proxy/encounter-worklist"
+        },
+        {
+          "phase": "home",
+          "path": "/api/registry/proxy/page"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/clinical/M04-S01",
+      "homeReached": true,
+      "homeObservationWindowMilliseconds": 1509,
+      "analyticsPanelVisible": 0,
+      "registryPanelVisible": 1,
+      "analyticsHomeRequests": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "driver",
+      "language": "fr",
+      "width": 320,
+      "kind": "inactive-shift",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "home",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "home",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "home",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/proxy/M25/transport/board"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/proxy/catalog"
+        },
+        {
+          "phase": "sign-in",
+          "path": "/api/operations/proxy/M25/items"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/transport/board"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/catalog"
+        },
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M25/items"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/operations/M25",
+      "homeReached": true,
+      "genericBoardRefusalParagraphCount": 0,
+      "destinationPath": "/workforce/clinical/M25-S01",
+      "shiftRefusalCount": 2,
+      "sharedShiftGuidance": true,
+      "genericRoleRefusalCount": 0,
+      "legacyMortuaryGenericHeadingCount": 0,
+      "rawShiftCodeNoticeCount": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    },
+    {
+      "role": "mortuary",
+      "language": "fr",
+      "width": 320,
+      "kind": "inactive-shift",
+      "buildStart": "0feZxYhA1vvK0YxYBoISw",
+      "reads": [
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "issuedReads": [
+        {
+          "phase": "workspace",
+          "path": "/api/operations/proxy/M27/cases"
+        }
+      ],
+      "pageErrorCategories": [],
+      "landingPath": "/workforce/mortuary",
+      "homeReached": true,
+      "destinationPath": "/workforce/clinical/M27-S01",
+      "shiftRefusalCount": 1,
+      "sharedShiftGuidance": true,
+      "genericRoleRefusalCount": 0,
+      "legacyMortuaryGenericHeadingCount": 0,
+      "rawShiftCodeNoticeCount": 0,
+      "documentLanguage": "fr",
+      "overflow": false,
+      "completed": true,
+      "buildEnd": "0feZxYhA1vvK0YxYBoISw"
+    }
+  ],
+  "retainedValidRefusals": [
+    {
+      "role": "ward-manager",
+      "path": "/api/registry/proxy/page",
+      "status": 403,
+      "code": "permission_denied"
+    },
+    {
+      "role": "ward-manager",
+      "path": "/api/beds/proxy/encounter-worklist",
+      "status": 403,
+      "code": "forbidden"
+    },
+    {
+      "roles": [
+        "driver",
+        "mortuary"
+      ],
+      "status": 403,
+      "code": "workforce_shift_inactive"
+    }
+  ],
+  "limits": [
+    "Read-only synthetic deployment; not clinical, save, production or whole-platform acceptance.",
+    "Absence of home analytics reads is bounded to measured windows after the actual home render.",
+    "The five original noisy-home observations were English; new followups cover both languages, at1440English and320French rather than every language-width combination.",
+    "Registry panels remain visible where existing status policy allows them. Ward-manager registry403 was preserved; no successful registry read is claimed for that role.",
+    "No analytics service recovery or permission increase inferred from avoiding unrelated automatic reads.",
+    "Original installed shift-refusal codes are known; original wrong copy was proved in the controlled actual-component baseline, not an installed text snapshot.",
+    "Initial language HTTP markup/hydration timing is owned and verified separately by the integration lead."
+  ],
+  "productionAcceptance": false,
+  "clinicalAcceptance": false
+}
