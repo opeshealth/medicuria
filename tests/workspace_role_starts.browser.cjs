@@ -65,20 +65,34 @@ async function run() {
             overviewPresent: !!overview, tasksBeforeOverview: !overview || !!(tasks.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING),
             fits: document.documentElement.scrollWidth <= innerWidth + 1};
         }, target);
-        let clicked = false, worklistStatus = null;
+        let clicked = false, worklistStatus = null, worklistError = null, refusalPanel = null;
         if (observation.startAvailable) {
           step = "open task";
           const primary = home.locator('a[href="' + target + '"]:not(details a)').first();
           const endpoint = worklistReads[role];
           const read = endpoint ? page.waitForResponse(response => response.request().method() === "GET" &&
-            new URL(response.url()).pathname === endpoint).then(response => response.status()).catch(() => null) : null;
+            new URL(response.url()).pathname === endpoint).then(async response => {
+              const status = response.status();
+              const refusal = status >= 400 ? await response.json().catch(() => null) : null;
+              const code = typeof refusal?.error === "string" && /^[a-z_]{1,80}$/.test(refusal.error) ? refusal.error : null;
+              return {status, code};
+            }).catch(() => null) : null;
           await primary.click();
           await page.waitForURL(url => url.origin === origin && url.pathname + url.search === target);
           await page.locator("#app-content h1").first().waitFor();
-          worklistStatus = await read;
+          const result = await read;
+          worklistStatus = result?.status ?? null;
+          worklistError = result?.code ?? null;
+          if (worklistStatus === 403) {
+            const panel = page.locator("#app-content [data-refusal]").first();
+            await panel.waitFor();
+            refusalPanel = await panel.evaluate(element => ({
+              kind: element.dataset.refusal, language: element.lang, title: element.querySelector("h2")?.textContent,
+            }));
+          }
           clicked = true;
         }
-        cases.push({role, screen, expectedLanguage: language, width, status, ...observation, clicked, worklistStatus});
+        cases.push({role, screen, expectedLanguage: language, width, status, ...observation, clicked, worklistStatus, worklistError, refusalPanel});
       } catch (error) {
         cases.push({role, screen, expectedLanguage: language, width, failedStep: step, errorType: error.name});
       } finally { await context.close(); }
@@ -89,12 +103,22 @@ async function run() {
     assert.deepEqual(scriptErrors, []);
     assert.deepEqual(blockedWrites, []);
     assert.deepEqual(cases.filter(row => row.failedStep), [], "incomplete role journeys");
-    if (!observe) for (const row of cases) {
-      assert.equal(row.status, 200);
-      assert.equal(row.language, row.expectedLanguage);
-      assert.ok(row.fits && row.tasksBeforeOverview, row.role + " task placement");
-      assert.ok(row.clicked && row.fontPx === "20px", row.role + " primary start");
-      if (worklistReads[row.role]) assert.equal(row.worklistStatus, 200, row.role + " authorized worklist read");
+    if (!observe) {
+      for (const row of cases) {
+        assert.equal(row.status, 200);
+        assert.equal(row.language, row.expectedLanguage);
+        assert.ok(row.fits && row.tasksBeforeOverview, row.role + " task placement");
+        assert.ok(row.clicked && row.fontPx === "20px", row.role + " primary start");
+        if (row.worklistError === "workforce_shift_inactive") {
+          assert.equal(row.refusalPanel?.kind, "shift");
+          assert.equal(row.refusalPanel.language, row.expectedLanguage);
+          assert.equal(row.refusalPanel.title, row.expectedLanguage === "fr"
+            ? "Aucune période de travail active pour cet espace" : "No active shift for this workspace");
+        }
+      }
+      const unavailable = cases.filter(row => worklistReads[row.role] && row.worklistStatus !== 200)
+        .map(({role, expectedLanguage, worklistStatus, worklistError}) => ({role, language:expectedLanguage, status:worklistStatus, reason:worklistError}));
+      assert.deepEqual(unavailable, [], "positive worklist access requires an active authorized shift");
     }
   } finally { await browser.close(); }
 }

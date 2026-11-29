@@ -317,7 +317,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     },t("wb.signedOut"))} disabled={busy||state!=="authorized"}>{t("wb.signOut")}</button>
    </div>
   </div>
-  {notice&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
+  {notice&&!(state==="unavailable"&&refusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.opsAlert}>{notice}</p>}
   {state==="loading"&&<p role="status">{t("wb.loading")}</p>}
   {state==="signin"&&<div className={styles.opsGate}>
    <h3>{t("wb.signinRequired")}</h3>

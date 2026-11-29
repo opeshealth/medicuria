@@ -9,6 +9,8 @@ const TEXT:Record<RefusalKind,{en:[string,string];fr:[string,string]}>={
   fr:["Ce module est désactivé","Il reste désactivé sur ce déploiement jusqu’à son activation avec une référence d’autorisation écrite. Un administrateur doit l’activer."]},
  role:{en:["Your role does not have access","You are signed in, but your role has no permission for this screen. Ask your administrator to grant it, or sign in with an account that has it."],
   fr:["Votre rôle n’a pas accès","Vous êtes connecté, mais votre rôle n’a pas la permission pour cet écran. Demandez-la à votre administrateur ou connectez-vous avec un compte autorisé."]},
+ shift:{en:["No active shift for this workspace","Check your shift with the person who manages your roster, then refresh this page."],
+  fr:["Aucune période de travail active pour cet espace","Vérifiez votre planning auprès de votre responsable, puis actualisez cette page."]},
  setup:{en:["This module is not set up","A required service or setting is missing on this deployment. An administrator must complete the setup."],
   fr:["Ce module n’est pas configuré","Un service ou un paramètre requis manque sur ce déploiement. Un administrateur doit terminer la configuration."]},
  unreachable:{en:["The service cannot be reached","The service did not answer. Nothing was changed. Try again, and contact support if it continues."],
