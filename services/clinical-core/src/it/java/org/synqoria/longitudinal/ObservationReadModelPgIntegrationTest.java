@@ -10,6 +10,8 @@ import javax.crypto.spec.SecretKeySpec;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.synqoria.observation.ObservationAdmissionGuard;
+import org.synqoria.observation.ObservationPorts.*;
 import org.synqoria.security.TrustedAccessContext;
 import org.synqoria.security.TrustedClinicalAccessEvidence;
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,7 +38,7 @@ final class ObservationReadModelPgIntegrationTest {
  private final UUID cell=UUID.randomUUID(),tenant=UUID.randomUUID(),fac=UUID.randomUUID(),fac2=UUID.randomUUID(),patient=UUID.randomUUID(),encounter=UUID.randomUUID();
  private final UUID nurse=UUID.randomUUID(),checker=UUID.randomUUID();
  private final Scope scope=new Scope(tenant,fac,patient,encounter);
- private final LongitudinalAuthenticatedGateway gw=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS));
+ private LongitudinalAuthenticatedGateway gw=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS));
  private static void exec(Connection c,String sql,Object...a)throws SQLException{try(PreparedStatement s=c.prepareStatement(sql)){for(int i=0;i<a.length;i++)s.setObject(i+1,a[i]);s.executeUpdate();}}
  private static TrustedClinicalAccessEvidence proof(TrustedAccessContext id,UUID patient,Instant now){
   return new TrustedClinicalAccessEvidence(id.tenantId(),id.facilityId(),id.actorId(),patient,now.minusSeconds(60),now.plusSeconds(600),true,true,true,true,true,true,true,id.capabilities());
@@ -73,8 +75,49 @@ final class ObservationReadModelPgIntegrationTest {
   Instant now=Instant.now();return gw.observationLineage(who,proof(who,patient,now),scope,id,now);
  }
 
- @Test void typedSourceVerifierDeviceAndCorrectionLinkAreReadFromTheStoredAggregate()throws Exception{
+ private void useRegistry(DeviceSourceRegistry registry){
+  gw=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(source(),KEYS),
+    new ObservationAdmissionGuard(null,null,registry),null,new UnavailableEscalation());
+ }
+
+ @Test void deviceClaimsRequireCurrentScopedEvidenceThroughIndependentVerification()throws Exception{
   ready();start();
+  UUID id=UUID.randomUUID();
+  var only=Map.of("observationId",id.toString());
+  var claim=Map.of("observationId",id.toString(),"source","DEVICE_VERIFIED:fixture");
+  capture(id,"10",Instant.now().minusSeconds(60).toString());
+  send(nurse,"observation.attach_device",Map.of("observationId",id.toString(),"device","synthetic-device"));
+  long before=revision();
+  var absent=assertThrows(ObservationAdmissionGuard.Refusal.class,()->send(nurse,"observation.attach_source",claim));
+  assertEquals("DEVICE_REGISTRY_UNAVAILABLE",absent.reason());
+  assertEquals(before,revision());
+  DeviceStatus[] status={DeviceStatus.UNKNOWN};
+  useRegistry((site,facility,ref)->{
+   assertEquals(tenant,site);assertEquals(fac,facility);assertEquals("synthetic-device",ref);
+   return status[0];
+  });
+  var unknown=assertThrows(ObservationAdmissionGuard.Refusal.class,()->send(nurse,"observation.attach_source",claim));
+  assertEquals("UNREGISTERED_DEVICE",unknown.reason());
+  assertEquals(before,revision());
+  status[0]=DeviceStatus.REGISTERED_ACTIVE;
+  send(nurse,"observation.attach_source",claim);
+  status[0]=DeviceStatus.REVOKED;
+  assertThrows(ObservationAdmissionGuard.Refusal.class,()->send(nurse,"observation.request_verification",only));
+  assertEquals(before+1,revision());
+  status[0]=DeviceStatus.REGISTERED_ACTIVE;
+  send(nurse,"observation.request_verification",only);
+  useRegistry((site,facility,ref)->{throw new SourceUnavailableException("fixture");});
+  assertThrows(ObservationAdmissionGuard.Refusal.class,()->send(checker,"observation.verify",only));
+  assertEquals(before+2,revision());
+  assertNull(page(staff(checker)).getFirst().verifier());
+  useRegistry((site,facility,ref)->DeviceStatus.REGISTERED_ACTIVE);
+  send(checker,"observation.verify",only);
+  assertEquals(checker,page(staff(checker)).getFirst().verifier());
+ }
+
+ @Test void typedSourceVerifierDeviceAndCorrectionLinkAreReadFromTheStoredAggregate()throws Exception{
+  ready();useRegistry((site,facility,ref)->site.equals(tenant)&&facility.equals(fac)&&ref.equals("synthetic-device")
+    ?DeviceStatus.REGISTERED_ACTIVE:DeviceStatus.UNKNOWN);start();
   UUID first=UUID.randomUUID(),correction=UUID.randomUUID(),untyped=UUID.randomUUID();
   Instant t=Instant.now().truncatedTo(ChronoUnit.SECONDS);
   capture(first,"10",t.minusSeconds(300).toString());
