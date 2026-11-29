@@ -14,6 +14,8 @@ on:
       - 'tests/m13_queue_context.browser.mjs'
       - 'tests/workspace_initial_language*'
       - 'deploy/synthetic/e2e/auth-navigation.mjs'
+      - 'apps/web/lib/auth-navigation-error.mjs'
+      - 'apps/web/app/api/operations/auth/**'
       - 'deploy/synthetic/e2e/tls-edge.mjs'
       - 'apps/web/app/portal/**'
       - 'apps/web/components/m18/**'

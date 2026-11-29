@@ -95,7 +95,7 @@ services:
 
   tls-edge:
     image: synqoria-synthetic/web
-    entrypoint: ["node", "/e2e/tls-edge.mjs"]
+    entrypoint: ["node", "/app/deploy/synthetic/e2e/tls-edge.mjs"]
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"
     networks:
@@ -113,7 +113,7 @@ services:
       retries: 12
     volumes:
       - { type: volume, source: secrets, target: /run/synqoria, read_only: true, volume: { subpath: tls-edge } }
-      - ./e2e:/e2e:ro
+      - ./e2e:/app/deploy/synthetic/e2e:ro
     depends_on:
       secrets-init: { condition: service_completed_successfully }
 

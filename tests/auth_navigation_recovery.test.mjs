@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { writeAuthNavigationError } from "../deploy/synthetic/e2e/auth-navigation.mjs";
+import {operationsSignInError} from "../apps/web/lib/auth-navigation-error.mjs";
 
 function render(status, { path, headers, upstream } = {}) {
   const request = {
@@ -44,4 +45,32 @@ test("healthy redirects, data APIs, non-HTML requests and background calls pass 
     render(503, { headers: { "sec-fetch-mode": "cors" } }),
     render(503, { headers: { "sec-fetch-dest": "iframe" } }),
   ]) assert.deepEqual(result, { handled: false });
+});
+
+test("direct operations sign-in failures render a private recovery document in both languages", async () => {
+  for (const lang of ["en","fr"]) {
+    for (const path of ["start","callback","demo-start"]) {
+      const request = new Request("https://staff.hospital.internal/api/operations/auth/" + path + "?state=private-state", {
+        headers: {"accept":"text/html", "accept-language":lang, "sec-fetch-mode":"navigate", "sec-fetch-dest":"document"}
+      });
+      const response = operationsSignInError(request, 503, "operations_identity_unavailable");
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("content-language"), lang);
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+      assert.match(response.headers.get("cache-control"), /no-store/);
+      assert.equal(response.headers.get("set-cookie"), null);
+      const body = await response.text();
+      assert.match(body, /href="\/login\?/);
+      assert.doesNotMatch(body, /private-state|operations_identity_unavailable|staff\.hospital\.internal/);
+    }
+  }
+});
+
+test("direct JSON clients retain the operations error and status", async () => {
+  const request = new Request("https://staff.hospital.internal/api/operations/auth/start", {
+    headers: {"accept":"application/json", "sec-fetch-mode":"cors"}
+  });
+  const response = operationsSignInError(request, 503, "operations_identity_unavailable");
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {error:"operations_identity_unavailable"});
 });
