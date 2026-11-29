@@ -5905,8 +5905,8 @@
   },
   {
    "key": "gate.scoped_staff",
-   "en": "scoped staff",
-   "fr": "personnel habilité",
+   "en": "Access is limited to staff assigned to this work area",
+   "fr": "L’accès est réservé au personnel affecté à cet espace",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -6047,20 +6047,9 @@
    "reviewed": false
   },
   {
-   "key": "wb.canonical",
-   "en": "Canonical action: {action}. Required information: {groups}.",
-   "fr": "Action canonique : {action}. Informations requises : {groups}.",
-   "source": [
-    "apps/web/components/OperationsWorkbench.tsx"
-   ],
-   "origin": "new-draft",
-   "needsClinicalTerminologyReview": false,
-   "reviewed": false
-  },
-  {
    "key": "wb.workflowGate",
-   "en": "Workflow gate: {gate}. Server-side role and independent evidence controls apply.",
-   "fr": "Verrou du flux de travail : {gate}. Les contrôles de rôle côté serveur et de preuve indépendante s'appliquent.",
+   "en": "{gate}. Your permissions and any required independent verification still apply.",
+   "fr": "{gate}. Vos droits et les vérifications indépendantes requises restent applicables.",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

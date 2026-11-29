@@ -144,7 +144,7 @@ function friendly(error:unknown,t:TFn,lang:Lang){
  return t("common.requestFailed");
 }
 type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string;children?:ReactNode};
-export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputGroups,children}:Props){
+export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Props){
  const definition=SHAPES[moduleId];
  const flow=screenFlows.flows[screenId as keyof typeof screenFlows.flows];
  const allowedTypes:string[]=flow.recordTypes;
@@ -288,20 +288,14 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
     placeholder={field.kind==="text"?t("wb.enter",{label:fieldLabel(field).toLowerCase()}):undefined}/>
   </label>;
  };
- return <OpsLangProvider lang={lang}><main className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang={lang}>
+ const safetyRequirement=codeLabel(t,flow.safety,"gate.");
+ const safetySentence=safetyRequirement.charAt(0).toLocaleUpperCase(lang)+safetyRequirement.slice(1);
+ return <OpsLangProvider lang={lang}><main className={styles.opsWorkbench} aria-labelledby="workbench-heading" lang={lang} data-module-id={moduleId} data-screen-id={screenId}>
   <div className={styles.opsHeader}>
    <div>
-    <p className={styles.eyebrow}>{moduleId} · {screenId}</p>
     <OpsLangSwitch lang={lang} change={changeLang}/>
-    {lang==="fr"?<>
-     <h1 id="workbench-heading" lang="fr">{nameFr}</h1>
-     <p className={styles.fr}>{name}</p>
-    </>:<>
-     <h1 id="workbench-heading">{name}</h1>
-     <p lang="fr" className={styles.fr}>{nameFr}</p>
-    </>}
-    <p className={styles.caption}>{t("wb.canonical",{action,groups:inputGroups})}</p>
-    <p className={styles.caption}>{t("wb.workflowGate",{gate:codeLabel(t,flow.safety,"gate.")})}</p>
+    <h1 id="workbench-heading" lang={lang}>{lang==="fr"?nameFr:name}</h1>
+    <p className={styles.caption}>{t("wb.workflowGate",{gate:safetySentence})}</p>
    </div>
    <div className={styles.opsToolbar}>
     <button type="button" onClick={()=>refresh().catch(err=>{

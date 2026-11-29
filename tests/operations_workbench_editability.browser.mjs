@@ -47,6 +47,37 @@ try{
   await answer(route,403,{error:"synthetic_auxiliary_not_authorized"});
  });
  await page.goto("https://fixture.invalid/");await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
+ // Staff header: real component, existing CSS and language controls at both widths.
+ const headerStates=[];
+ for(const width of [320,1440])for(const language of ["en","fr"]){
+  await page.setViewportSize({width,height:1000});
+  await page.locator('.ops-lang button[lang="'+language+'"]').click();
+  const header=page.locator('.opsHeader').first();
+  await header.getByRole("heading",{name:language==="en"?"Stores inventory":"Inventaire des stocks",exact:true}).waitFor();
+  const measured=await header.evaluate(element=>{
+   const text=element.innerText;
+   const controls=[...element.querySelectorAll("button")].map(button=>({text:button.innerText,disabled:button.disabled}));
+   return {text,controls,headings:[...element.querySelectorAll("h1")].map(heading=>({text:heading.innerText,language:heading.getAttribute("lang")})),clientWidth:element.clientWidth,scrollWidth:element.scrollWidth};
+  });
+  const opposite=language==="en"?"Inventaire des stocks":"Stores inventory";
+  const result={width,language,title:measured.headings[0]?.text,oppositeLanguageVisible:measured.text.includes(opposite),screenMetadataVisible:/M22(?:-S01)?/.test(measured.text),registryCaptionVisible:/Canonical action:|Action canonique|Required information:|Informations requises/.test(measured.text),safetyVisible:language==="en"?/staff assigned to this work area/.test(measured.text)&&/permissions/.test(measured.text)&&/required independent verification/.test(measured.text):/personnel affecté à cet espace/.test(measured.text)&&/Vos droits/.test(measured.text)&&/vérifications indépendantes requises/.test(measured.text),headingCount:measured.headings.length,headingLanguage:measured.headings[0]?.language,controls:measured.controls,overflow:measured.scrollWidth>measured.clientWidth+1};
+  headerStates.push(result);
+  if(process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT){const output=process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT;await header.screenshot({path:path.join(path.dirname(output),path.basename(output,".json")+"-"+width+"-"+language+".png")});}
+  if(process.env.SYNQORIA_OPERATIONS_HEADER_BASELINE!=="1"){
+   assert.equal(result.headingCount,1);assert.equal(result.headingLanguage,language);
+   assert.equal(result.oppositeLanguageVisible,false);assert.equal(result.screenMetadataVisible,false);assert.equal(result.registryCaptionVisible,false);
+   assert.equal(result.safetyVisible,true);assert.equal(result.controls.length,4);assert.equal(result.overflow,false);
+   assert.equal(await page.locator('main[data-module-id="M22"][data-screen-id="M22-S01"]').count(),1);
+   assertions++;
+  }
+ }
+ if(process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT)await writeFile(process.env.SYNQORIA_OPERATIONS_HEADER_OUTPUT,JSON.stringify(headerStates,null,2));
+ if(process.env.SYNQORIA_OPERATIONS_HEADER_BASELINE==="1"){
+  console.log(JSON.stringify({scope:"controlled_React_Chrome_staff_header_baseline",states:headerStates,syntheticPOSTs:posts.length}));
+  throw new Error("EXPECTED_BASELINE_VISIBLE_TECHNICAL_AND_DUPLICATE_HEADER");
+ }
+ await page.locator('.ops-lang button[lang="en"]').click();
+ await page.setViewportSize({width:1440,height:1000});
  const record=name=>page.getByRole("button",{name:new RegExp(name)});
  await record("SYNTHETIC A").click();await page.getByText("No further transition is defined for this record state.",{exact:true}).waitFor();
  assert.equal(await page.locator('[id^="change-M22-"]').count(),0,"read-only M22-S01 offers editable fields with no committing action");assert.equal(await page.getByText("SKU_A",{exact:true}).count(),1);assertions++;
@@ -99,5 +130,19 @@ try{
  assert.equal(await page.getByRole("heading",{name:"CONFIRMED_REFRESH_FAILURE",exact:true}).count(),1,"separate create moved dirty current-record inputs to its new item");assert.equal(await page.locator("#change-M22-sku").inputValue(),"UNSENT_CURRENT_RECORD");assert.equal(await page.locator(".opsStock input").first().inputValue(),"UNSENT_CURRENT_LOT");await record("SEPARATE_NEW_RECORD").click();await page.getByRole("heading",{name:"SEPARATE_NEW_RECORD",exact:true}).waitFor();assert.equal(await page.locator("#change-M22-sku").inputValue(),"");assert.equal(await page.locator(".opsStock input").first().inputValue(),"");assertions++;
  await page.evaluate(()=>window.__screen("M23-S02"));await record("SYNTHETIC ASSET").click();await page.locator('.ops-lang button[lang="en"]').click();
  await page.locator("#m23d-decision").waitFor();assert.equal(await page.locator('[id^="change-M23-"]').count(),0);assert.equal(await page.locator('section[aria-labelledby="m23d-decision"] input').count()>0,true);assert.equal(await page.locator('section[aria-labelledby="m23d-decision"] button').count(),1);assertions++;
+ // The common staff wording must not replace distinct screen requirements.
+ for(const [id,en,fr] of [["M23-S05","biomedical inspection mandatory","inspection biomédicale obligatoire"],["M25-S03","approved driver roster required","liste de conducteurs approuvée requise"],["M31-S04","consent scoped document required","document limité au consentement requis"]]){
+  await page.evaluate(id=>window.__screen(id),id);
+  await page.locator('main[data-screen-id="'+id+'"]').waitFor();
+  for(const language of ["en","fr"]){
+   await page.locator('.ops-lang button[lang="'+language+'"]').click();
+   const text=await page.locator('.opsHeader').first().innerText();
+   const requirement=language==="en"?en:fr;
+   assert.ok(text.includes(requirement.charAt(0).toLocaleUpperCase(language)+requirement.slice(1)));
+   assert.equal(/Workflow gate:|Verrou du flux|For this task:|Pour cette tâche :/.test(text),false);
+   assert.ok(text.includes(language==="en"?"required independent verification":"vérifications indépendantes requises"));
+   assertions++;
+  }
+ }
  assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"real_React_StrictMode_Chrome_controlled_operations_API",assertionGroups:assertions,syntheticPOSTs:posts.length,livePersistenceOrAuthority:false}));await context.close();
 }finally{await browser?.close();await rm(temporary,{recursive:true,force:true});}
