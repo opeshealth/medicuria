@@ -58,8 +58,24 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `clinical-core/kms/<lowercased env name>` | One per `kms.providerSecretKeys` entry |
 | `web/ops-oidc-client-secret` | When `web.opsOidc.clientId` is set |
 | `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |
-| `<worker>/config-json`, `<worker>/db-password` | When a worker is enabled |
+| `<worker>/config-json` | Worker bootstrap configuration. The chart mounts it as `/run/synqoria/worker/config.json`. |
+| `<worker>/oidc-client-secret` | Confidential service client credential, mounted as `oidc-client-secret`. |
+| `<worker>/source-readers/<reader>` | Password of a separately authorized, read-only login for a source database, mounted as `source-<reader>-password`. |
+| `audit-relay/signing-private-key` | Approved Ed25519 PKCS#8 PEM, mounted as `signing-private-key` only in the audit relay. |
 
-## Service images missing on main
+## Analytics feed and audit relay
 
-`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` have no Dockerfile on `main` (PRs #418 and #419 add some). Each stays disabled here until an image exists.
+Both workers are disabled by default. Build the repository worker images, scan and pin their digests. Populate each worker’s entries in the external store before enabling it. Configure `workers.<worker>.sourceReaders` with one distinct name per source login for that worker. The chart requires a nonempty list for an enabled worker. A missing provider value prevents the complete worker Secret from being created on initial provisioning. Check the ExternalSecret Ready condition before release and after rotation.
+
+In each worker’s config, use the absolute directory `/run/synqoria/worker/` for these files:
+
+| Configuration field | Mounted filename |
+| --- | --- |
+| `feedDatabase.passwordFile` or `relayDatabase.passwordFile` | `db-password` |
+| `token.clientSecretFile` | `oidc-client-secret` |
+| Each `sources[].passwordFile` | `source-<reader>-password` |
+| `signing.privateKeyFile` (audit relay) | `signing-private-key` |
+
+Supply the approved cell and facility scopes, HTTPS token endpoint, service client ID, destination audience and HTTPS service URL in the external configuration. Use the worker’s restricted state-database login and a dedicated reader for each approved source database. Configure every registered source required for the facility. Use JDBC `sslmode=verify-full` with `sslrootcert=/run/synqoria/trust/db-ca.pem`. Source database owners review the worker’s `source-authority KEY` output and provision the scoped read grants. The chart provisions state databases. The analytics feed requires each registered source’s `analyticsSourceId`. Audit governance must approve the signer key ID, register the corresponding public key and provide the independent proof attestation. Roll the worker pods after rotating file-backed credentials because the processes read them at startup.
+
+The image provides the registry at `/app/config/feed-sources.json` for the analytics feed and `/app/config/sources.json` for the audit relay. Insurance and specialty images are available from their source Dockerfiles. Their clinical release gates remain subject to Issue #71.

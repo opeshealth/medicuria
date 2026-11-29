@@ -1,0 +1,156 @@
+"""Exercise the worker chart process and status commands with real worker jars and PostgreSQL.
+
+Build analytics-feed, audit-relay, insurance-core and specialty-core as synqoria-review/chart-<name>:local.
+Supply the rendered CI chart as the first argument.
+The isolated instance holds one empty real M32 source, scoped reader logins and throwaway credentials.
+Requires Docker, PyYAML and the pinned PostgreSQL image. No host ports are published.
+"""
+import json
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+POSTGRES = "postgres@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
+MOUNT = "/run/synqoria/worker/"
+WORKERS = ("analytics-feed", "audit-relay")
+
+
+def docker(*args, stdin=None, check=True):
+    result = subprocess.run(["docker", *args], input=stdin, capture_output=True, text=True, timeout=120)
+    if result.returncode and check:
+        # Commands may contain ephemeral test credentials.
+        raise RuntimeError("docker command failed: " + result.stderr[-600:])
+    return result
+
+
+def wait_for(check, reason):
+    for _ in range(60):
+        if check():
+            return
+        time.sleep(1)
+    raise RuntimeError(reason)
+
+
+def exercise(workload, db, root, password, reader_password):
+    name = workload["metadata"]["name"]
+    feed = name == "analytics-feed"
+    role = "synqoria_" + name.replace("-", "_") + "_runtime"
+    reader = "synqoria_" + name.replace("-", "_") + "_reader"
+    image = "synqoria-review/chart-" + name + ":local"
+    container = workload["spec"]["template"]["spec"]["containers"][0]
+    env = {e["name"]: e["value"] for e in container["env"] if "value" in e}
+    registry_path = next(v for k, v in env.items() if k.endswith("_SOURCES"))
+    fixture = root / name
+    fixture.mkdir()
+    registry = json.loads((ROOT / "services" / name / "config" / Path(registry_path).name).read_text())
+    registry["sources"] = [s for s in registry["sources"] if s["key"] == "m32.privacy"]
+    if len(registry["sources"]) != 1:
+        raise RuntimeError("published registry missing the focused M32 source")
+    registry_file = root / Path(registry_path).name
+    registry_file.write_text(json.dumps(registry))
+    jdbc = "jdbc:postgresql://127.0.0.1:5432/postgres"
+    source = {"jdbcUrl": jdbc, "username": reader, "passwordFile": MOUNT + "source-privacy-password", "key": "m32.privacy"}
+    state = {"jdbcUrl": jdbc, "username": role, "passwordFile": MOUNT + "db-password"}
+    config = {"scopes": [{"cell": str(uuid4()), "facility": str(uuid4())}], "sources": [source], "token": {
+        "endpoint": "https://issuer.invalid/token", "clientId": name, "clientSecretFile": MOUNT + "oidc-client-secret", "audience": name}}
+    if feed:
+        source["analyticsSourceId"] = str(uuid4())
+        config.update(feedDatabase=state, analyticsBaseUrl="https://analytics.invalid")
+    else:
+        config.update(relayDatabase=state, auditBaseUrl="https://audit.invalid",
+                      signing={"keyId": "disposable", "privateKeyFile": MOUNT + "signing-private-key"})
+        pem = docker("exec", db, "openssl", "genpkey", "-algorithm", "Ed25519").stdout
+        (fixture / "signing-private-key").write_text(pem)
+    (fixture / "config.json").write_text(json.dumps(config))
+    (fixture / "db-password").write_text(password)
+    (fixture / "source-privacy-password").write_text(reader_password)
+    (fixture / "oidc-client-secret").write_text(secrets.token_hex(24))
+    opts = ["--network", "container:" + db, "--read-only", "--cap-drop=ALL", "--security-opt", "no-new-privileges",
+            "--tmpfs", "/tmp", "--mount", f"type=bind,source={fixture},target={MOUNT.rstrip('/')},readonly",
+            "--mount", f"type=bind,source={registry_file},target={registry_path},readonly"]
+    env["SYNQORIA_TRUSTSTORE_PASSWORD"] = "space " + secrets.token_hex(12)
+    for key, value in env.items():
+        opts.extend(("--env", key + "=" + value))
+    command = container["command"] + container["args"]
+    prefix = ["--entrypoint", command[0], image]
+    def sql(query):
+        return docker("exec", "-i", db, "psql", "-XAqt", "-U", "postgres", "-v", "ON_ERROR_STOP=1", stdin=query).stdout.strip()
+    sql("CREATE ROLE " + reader + " LOGIN NOINHERIT PASSWORD '" + reader_password + "';")
+    authority = docker("run", "--rm", *opts, "--entrypoint", "java", image, "-jar", "/app/app.jar", "source-authority", "m32.privacy")
+    sql(authority.stdout)
+    for required in (["source-privacy-password", "oidc-client-secret", "db-password"] + ([] if feed else ["signing-private-key"])):
+        path = fixture / required
+        hidden = root / ("missing-" + required)
+        path.rename(hidden)
+        try:
+            denied = docker("run", "--rm", *opts, *prefix, *command[1:], check=False)
+            if denied.returncode != 78 or not any(marker in denied.stderr for marker in ("secret_unreadable", "signing_key_unusable")):
+                raise RuntimeError(name + " accepted or misreported a missing " + required)
+        finally:
+            hidden.rename(path)
+    process = db + "-" + name
+    try:
+        docker("run", "-d", "--name", process, *opts, *prefix, *command[1:])
+        table = "synqoria_analytics_feed.cursors" if feed else "synqoria_audit_relay.streams"
+        healthy = " AND last_success_at IS NOT NULL AND last_error IS NULL" if feed else ""
+        wait_for(lambda: sql("SELECT count(*) FROM " + table + " WHERE source_key='m32.privacy'" + healthy) == "1",
+                 name + " did not store scoped progress")
+        status = docker("exec", process, *container["livenessProbe"]["exec"]["command"])
+        rows = json.loads(status.stdout)
+        if len(rows) != 1 or (not feed and rows[0].get("captureBlockedCode") is not None):
+            raise RuntimeError(name + " did not expose the expected status")
+        logs = docker("logs", process)
+        if "SOURCE_CAPTURE_FAILED" in logs.stderr or "SOURCE_READ_FAILED" in logs.stderr:
+            raise RuntimeError(name + " could not read the scoped source")
+        print(f"{name}: normal bootstrap, scoped PostgreSQL state, status and {3 if feed else 4} missing files verified", flush=True)
+    finally:
+        docker("rm", "-fv", process, check=False)
+
+
+def check_gated_image_entrypoints(scratch):
+    # Use JVM version mode to exercise the production and synthetic launch paths without enabling the clinical APIs.
+    service_file = scratch / "service.env"
+    service_file.write_bytes(b"export JAVA_OPTS=-version\n")
+    mount = "type=bind,source=" + str(service_file) + ",target=/run/synqoria/service.env,readonly"
+    for service in ("insurance-core", "specialty-core"):
+        image = "synqoria-review/chart-" + service + ":local"
+        for options in (["--env", "JAVA_OPTS=-version"], ["--mount", mount]):
+            result = docker("run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", *options, image)
+            if 'openjdk version "25' not in result.stderr:
+                raise RuntimeError(service + " failed to launch its configured Java 25 process")
+        print(service + ": production environment and synthetic service.env entrypoints verified", flush=True)
+
+
+def main(rendered):
+    docs = list(yaml.safe_load_all(Path(rendered).read_text(encoding="utf-8-sig")))
+    workers = {d["metadata"]["name"]: d for d in docs if d and d["kind"] == "Deployment" and d["metadata"]["name"] in WORKERS}
+    if set(workers) != set(WORKERS):
+        raise RuntimeError("render both workers with the CI fixture")
+    name = "synqoria-worker-check-" + secrets.token_hex(5)
+    try:
+        docker("run", "-d", "--name", name, "--network", "none", "-e", "POSTGRES_PASSWORD=" + secrets.token_hex(24), POSTGRES)
+        wait_for(lambda: docker("exec", name, "pg_isready", "-h", "127.0.0.1", check=False).returncode == 0, "PostgreSQL unavailable")
+        passwords = {}
+        for service in ("privacy-core", *WORKERS):
+            role = "synqoria_privacy_runtime" if service == "privacy-core" else "synqoria_" + service.replace("-", "_") + "_runtime"
+            passwords[service] = secrets.token_hex(24)
+            sql = ["CREATE ROLE " + role + " LOGIN NOINHERIT PASSWORD '" + passwords[service] + "';"]
+            sql.extend(p.read_text(encoding="utf-8-sig") for p in sorted((ROOT / "services" / service / "db/migration").glob("V*.sql")))
+            docker("exec", "-i", name, "psql", "-Xq", "-U", "postgres", "-v", "ON_ERROR_STOP=1", stdin="\n".join(sql))
+        with tempfile.TemporaryDirectory() as scratch:
+            check_gated_image_entrypoints(Path(scratch))
+            for worker in WORKERS:
+                exercise(workers[worker], name, Path(scratch), passwords[worker], secrets.token_hex(24))
+    finally:
+        docker("rm", "-fv", name, check=False)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

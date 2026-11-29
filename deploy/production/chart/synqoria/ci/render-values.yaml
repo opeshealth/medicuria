@@ -21,3 +21,6 @@ services:
   referrals-core: {host: referrals-core.render.invalid, oidcAudience: render-referrals-core, image: {repository: render.invalid/referrals-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   reliability-core: {host: reliability-core.render.invalid, oidcAudience: render-reliability-core, image: {repository: render.invalid/reliability-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
   scheduling-core: {host: scheduling-core.render.invalid, oidcAudience: render-scheduling-core, image: {repository: render.invalid/scheduling-core, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+workers:
+  analytics-feed: {enabled: true, sourceReaders: [privacy], image: {repository: render.invalid/analytics-feed, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}
+  audit-relay: {enabled: true, sourceReaders: [privacy], image: {repository: render.invalid/audit-relay, digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"}}

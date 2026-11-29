@@ -6,9 +6,18 @@
 {{- if $v.enabled }}
 {{- $selector := dict "root" $root "name" $name }}
 {{- $secretName := printf "%s-%s" (include "synqoria.name" $root) $name }}
+{{- if not $v.sourceReaders }}{{ fail (printf "workers.%s.sourceReaders must identify at least one authorized source login" $name) }}{{ end }}
+{{- $items := list (dict "key" "config.json" "remote" (printf "%s/config-json" $name)) (dict "key" "db-password" "remote" (printf "%s/db-password" $name)) (dict "key" "oidc-client-secret" "remote" (printf "%s/oidc-client-secret" $name)) }}
+{{- range $reader := $v.sourceReaders }}
+{{- $items = append $items (dict "key" (printf "source-%s-password" $reader) "remote" (printf "%s/source-readers/%s" $name $reader)) }}
+{{- end }}
+{{- if eq $name "audit-relay" }}
+{{- $items = append $items (dict "key" "signing-private-key" "remote" "audit-relay/signing-private-key") }}
+{{- end }}
+{{/* Quote the trust-store password as one JVM argument in the process and its status probe. */}}
+{{- $java := include "synqoria.javaOpts" $root | replace "$(SYNQORIA_TRUSTSTORE_PASSWORD)" `"$SYNQORIA_TRUSTSTORE_PASSWORD"` | printf "exec java %s -jar /app/app.jar \"$0\"" }}
 ---
-# config.json references its passwords by the files mounted beside it, so the whole directory comes from the external store.
-{{ include "synqoria.externalSecret" (dict "root" $root "name" $secretName "items" (list (dict "key" "config.json" "remote" (printf "%s/config-json" $name)) (dict "key" "db-password" "remote" (printf "%s/db-password" $name)))) }}
+{{ include "synqoria.externalSecret" (dict "root" $root "name" $secretName "items" $items) }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -36,21 +45,20 @@ spec:
       containers:
         - name: {{ $name }}
           image: {{ include "synqoria.image" (dict "name" $name "image" $v.image) }}
-          args: ["run"]
+          command: ["sh", "-ec"]
+          args: [{{ $java | quote }}, "run"]
           securityContext: {{- include "synqoria.containerSecurity" . | nindent 12 }}
           env:
             - name: SYNQORIA_TRUSTSTORE_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ include "synqoria.name" $root }}-trust, key: truststore-password}
-            - name: JAVA_OPTS
-              value: {{ include "synqoria.javaOpts" . | quote }}
             - {name: {{ $f.configEnv }}, value: /run/synqoria/worker/config.json}
             - name: {{ $f.sourcesEnv }}
               value: {{ required (printf "workers.%s.sourcesPath is required" $name) $v.sourcesPath | quote }}
           # A worker has no port; its own status mode reads the relay state and exits non-zero when delivery has stalled.
           livenessProbe:
             exec:
-              command: ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar status"]
+              command: ["sh", "-ec", {{ $java | quote }}, "status"]
             periodSeconds: 60
             timeoutSeconds: 45
             failureThreshold: 5

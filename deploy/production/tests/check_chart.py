@@ -44,9 +44,37 @@ def check_container(errors, doc, spec, container):
             fail(errors, doc, f"secret {name} has an inline value")
 
 
+def check_worker(errors, doc, secrets):
+    name = doc["metadata"]["name"]
+    container = doc["spec"]["template"]["spec"]["containers"][0]
+    command = container.get("command", []) + container.get("args", [])
+    probe = container.get("livenessProbe", {}).get("exec", {}).get("command", [])
+    if command[:2] != ["sh", "-ec"] or command[-1:] != ["run"] or probe != command[:-1] + ["status"]:
+        fail(errors, doc, "worker process and status must invoke the Java image through the same launcher")
+    if len(command) != 4 or "/app/app.jar" not in command[2] or "service.env" in command[2]:
+        fail(errors, doc, "worker launcher does not use the production environment")
+    pod = doc["spec"]["template"]["spec"]
+    mounts = {item["name"]: item for item in container["volumeMounts"]}
+    config = next((v for v in pod.get("volumes", []) if v["name"] == "config"), {})
+    secret = secrets.get(config.get("secret", {}).get("secretName"), {})
+    if mounts.get("config", {}).get("mountPath") != "/run/synqoria/worker" or not mounts["config"].get("readOnly"):
+        fail(errors, doc, "worker credential volume missing or writable")
+    entries = {item["secretKey"]: item["remoteRef"]["key"] for item in secret.get("data", [])}
+    readers = {k for k in entries if k.startswith("source-") and k.endswith("-password")}
+    if not readers:
+        fail(errors, doc, "worker has no scoped source reader")
+    required = {"config.json": "config-json", "db-password": "db-password", "oidc-client-secret": "oidc-client-secret"}
+    if name == "audit-relay":
+        required["signing-private-key"] = "signing-private-key"
+    required.update({key: "source-readers/" + key[len("source-"):-len("-password")] for key in readers})
+    if set(entries) != set(required) or any(not entries.get(k, "").endswith("/" + name + "/" + v) for k, v in required.items()):
+        fail(errors, doc, "worker mounts unexpected, shared or missing credentials")
+
+
 def main(path):
     with open(path, encoding="utf-8") as handle:
         docs = [d for d in yaml.safe_load_all(handle) if d]
+    secrets = {d["spec"]["target"]["name"]: d["spec"] for d in docs if d["kind"] == "ExternalSecret"}
     errors = []
     workloads = set()
     policies = set()
@@ -67,6 +95,8 @@ def main(path):
                 fail(errors, doc, "service account token mounted")
             for container in pod["containers"]:
                 check_container(errors, doc, pod, container)
+            if kind == "Deployment" and doc["metadata"]["name"] in ("analytics-feed", "audit-relay"):
+                check_worker(errors, doc, secrets)
             if kind == "Deployment":
                 workloads.add(doc["metadata"]["name"])
     for name in workloads - policies:
