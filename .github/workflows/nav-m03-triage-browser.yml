@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'tests/nav_m03_triage_browser.cjs'
+      - 'tests/m03_emergency_arrival_recovery.browser.mjs'
       - '.github/workflows/nav-m03-triage-browser.yml'
       - 'apps/web/app/workforce/clinical/Triage*.tsx'
       - 'apps/web/components/triage/**'
@@ -24,6 +25,10 @@ jobs:
         run: bash deploy/synthetic/e2e/up-e2e.sh
       - name: Install browser driver
         run: npm install --no-save --no-audit --no-fund playwright-core@1.48.2
+      - name: Check emergency registration recovery in English and French
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tests/m03_emergency_arrival_recovery.browser.mjs
       - name: Run M03 navigation cases (each case reports PASS, BROKEN, BLOCKED or NOT_VERIFIED; the step fails only if the harness crashes)
         env:
           CHROME_PATH: /usr/bin/google-chrome
