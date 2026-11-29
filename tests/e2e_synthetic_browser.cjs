@@ -253,8 +253,12 @@ async function M04start(page, lang, { patient, encounter }) {
     throw new Error("The clinician worklist did not match the assigned patient and provisioned encounter");
   const outsideAssignment = state[lang]?.patient;
   if (outsideAssignment && outsideAssignment !== patient) {
-    const refused = await page.request.get(WEB + "/api/beds/proxy/encounter-worklist-patient/" + outsideAssignment);
-    if (refused.status() !== 200 || (await refused.json()).items?.length !== 0)
+    const refused = await page.evaluate(async patientId => {
+      const response = await fetch("/api/beds/proxy/encounter-worklist-patient/" + encodeURIComponent(patientId), {cache: "no-store"});
+      const body = response.ok ? await response.json() : null;
+      return {status: response.status, items: body?.items};
+    }, outsideAssignment);
+    if (refused.status !== 200 || !Array.isArray(refused.items) || refused.items.length !== 0)
       throw new Error("The clinician worklist did not return the required empty result outside the assigned patient scope");
   }
   await overview.locator("#lr-encounter").selectOption(encounter);
