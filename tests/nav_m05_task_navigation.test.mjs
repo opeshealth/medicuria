@@ -44,10 +44,10 @@ test("note screens and the diagnosis screen consume the hand-off and render next
  assert.match(notes,/loadedFor\.note===note\.id/);
  assert.match(dx,/state==="ready"/);
 });
-test("unsaved M05-S02 edits guard refresh/close and in-app task links",()=>{
+test("the note and diagnosis editors guard refresh, in-app links and cancellable history traversal",()=>{
  const notes=src("apps/web/components/notes/NoteWorkbench.tsx"),dx=src("apps/web/components/diagnoses/DiagnosisWorkbench.tsx"),links=src("apps/web/components/notes/M05TaskLinks.tsx"),guard=src("apps/web/components/notes/use-unsaved-navigation.ts");
  for(const host of [notes,dx])assert.match(host,/useUnsavedNavigation\(\{dirty,pending:/);
- for(const event of ["beforeunload","click"]){assert.ok(guard.includes(`addEventListener("${event}"`));assert.ok(guard.includes(`removeEventListener("${event}"`));}
+ for(const event of ["beforeunload","click","navigate"]){assert.ok(guard.includes(`addEventListener("${event}"`));assert.ok(guard.includes(`removeEventListener("${event}"`));}
  assert.ok(guard.includes("pending.current"));assert.ok(guard.includes("event.stopImmediatePropagation()"));
  assert.match(links,/if\(dirty&&!window\.confirm\(leave\[lang\]\)\)\{e\.preventDefault\(\);return;\}/);
 });

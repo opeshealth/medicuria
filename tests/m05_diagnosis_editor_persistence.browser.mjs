@@ -85,5 +85,78 @@ try{
  await open();await enter(); await installNavigationLinks();accept=false; const language="en";hold=defer();await page.getByRole("button",{name:"Record diagnosis",exact:true}).click();await page.waitForFunction(()=>document.querySelector("#dg-code").closest("fieldset").disabled);
  const pendingDialogs=dialogs;await page.locator("#navigation-spa").focus();await page.keyboard.press("Enter");await page.locator("[data-m05-task-links] a").first().click();assert.equal(new URL(page.url()).pathname,"/");assert.equal(dialogs,pendingDialogs);assert.equal(await page.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;}),true);assertions++;
  hold.resolve();hold=null;await page.getByText("The server accepted the action.",{exact:true}).waitFor(); accept=true;
+ // Real browser Back and Forward between same-document routes.
+ await open();
+ await page.evaluate(() => {
+  history.replaceState({}, "", "/history/list");
+  history.pushState({}, "", "/history/editor");
+ });
+ await enter();
+ const traverse = async (direction, expectedBlocked) => {
+  await page.evaluate(() => {
+   window.__historySeen = null;
+   window.navigation.addEventListener("navigate", event => {
+    queueMicrotask(() => {
+     window.__historySeen = {kind:event.navigationType, blocked:event.defaultPrevented};
+    });
+   }, {once:true});
+   document.querySelector("#dg-code").focus();
+  });
+  const method = direction === "back" ? "goBack" : "goForward";
+  // A cancelled browser traversal has no committed navigation to wait for.
+  const operation = page[method]({timeout:1500}).catch(error => {
+   if (!expectedBlocked) throw error;
+  });
+  await page.waitForFunction(() => window.__historySeen?.kind === "traverse", null, {timeout:5000});
+  await operation;
+  assert.equal(await page.evaluate(() => window.__historySeen.blocked), expectedBlocked);
+ };
+ accept = false;
+ const firstBackDialogs = dialogs;
+ await traverse("back", true);
+ assert.equal(dialogs, firstBackDialogs + 1);
+ assert.equal(new URL(page.url()).pathname, "/history/editor");
+ assert.equal(await page.locator("#dg-code").inputValue(), "SYN.1");
+ assertions++;
+ accept = true;
+ await page.locator("#dg-code").click();
+ await traverse("back", false);
+ assert.equal(new URL(page.url()).pathname, "/history/list");
+ assertions++;
+ accept = false;
+ await page.locator("#dg-code").click();
+ const firstForwardDialogs = dialogs;
+ await traverse("forward", true);
+ assert.equal(dialogs, firstForwardDialogs + 1);
+ assert.equal(new URL(page.url()).pathname, "/history/list");
+ assert.equal(await page.locator("#dg-code").inputValue(), "SYN.1");
+ assertions++;
+ accept = true;
+ await page.locator("#dg-code").click();
+ await traverse("forward", false);
+ assert.equal(new URL(page.url()).pathname, "/history/editor");
+ assertions++;
+ // Hash history leaves the current editor in place and needs no discard prompt.
+ await page.evaluate(() => history.pushState({}, "", "/history/editor#synthetic-anchor"));
+ await page.locator("#dg-code").click();
+ accept = false;
+ const hashDialogs = dialogs;
+ await traverse("back", false);
+ assert.equal(new URL(page.url()).pathname, "/history/editor");
+ assert.equal(dialogs, hashDialogs);
+ assertions++;
+
+ // A pending command holds its own context even when the browser Back button is used.
+ hold = defer();
+ await save();
+ await page.waitForFunction(() => document.querySelector("#dg-code").closest("fieldset").disabled);
+ const waitingDialogs = dialogs;
+ await traverse("back", true);
+ assert.equal(new URL(page.url()).pathname, "/history/editor");
+ assert.equal(dialogs, waitingDialogs);
+ hold.resolve(); hold = null;
+ await page.getByText("The server accepted the action.", {exact:true}).waitFor();
+ assertions++;
+
  assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"synthetic_api_fixture_real_react_chrome",assertions,dialogs,sourceSHA256:createHash("sha256").update(await readFile(source)).digest("hex"),liveHospitalIntegration:false}));await context.close();
 }finally{await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}await rm(temporary,{recursive:true,force:true});}
