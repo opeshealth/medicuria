@@ -64,7 +64,7 @@ jobs:
           node-version: '22'
       - name: M03-S02 emergency intake BFF and screen wiring (static, fail-closed)
         run: node --test tests/m03_emergency_intake_web.test.mjs tests/m03_connected_screens_web.test.mjs
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
