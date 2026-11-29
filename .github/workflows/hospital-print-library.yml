@@ -4,6 +4,7 @@ on:
     branches: [work/hospital-document-library-2026-11-05]
   pull_request:
     paths:
+      - '.github/workflows/hospital-print-library.yml'
       - 'apps/web/app/ui/printables/**'
       - 'tests/print_*.test.mjs'
       - 'tests/print_browser_audit.mjs'
@@ -11,7 +12,7 @@ permissions:
   contents: read
 jobs:
   print-library-build-and-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

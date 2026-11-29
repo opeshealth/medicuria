@@ -1,6 +1,6 @@
 # SYNQORIA production deployment assets
 
-Helm chart (`chart/synqoria`) for one hospital cell: every service, the web tier, migration jobs and network policies. **Nothing here has been deployed.** It has been linted and rendered only. No production, clinical or security acceptance is implied (AGENTS.md).
+The Helm chart defines the services, web tier, migration jobs and network policies for one hospital cell. Engineering evidence covers chart rendering, manifest checks and selected recovery tooling on disposable infrastructure. A hospital installation, its identity and key providers, and its recovery objectives still require site verification. **Hospital production release is denied.** [Current deployment status](../../docs/program/STATUS.md) · [Chart and operations evidence](../../docs/deployment-manager/operations/evidence.json)
 
 | Document | Purpose |
 | --- | --- |
@@ -16,6 +16,8 @@ Helm chart (`chart/synqoria`) for one hospital cell: every service, the web tier
 | clinical-core | `docker build -f services/clinical-core/Dockerfile.production services/clinical-core`, then a derived image with the KMS adapter. `services/clinical-core/Dockerfile` stays the synthetic image |
 | web | `docker build -f apps/web/Dockerfile .` |
 | migrator | `docker build -f deploy/production/images/migrator/Dockerfile .` |
+
+The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled. Commissioning an optional image requires its scanned digest and the corresponding service authority or source-reader grants. [Chart defaults](chart/synqoria/values.yaml)
 
 The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
 
