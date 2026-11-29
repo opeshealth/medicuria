@@ -1,0 +1,252 @@
+{
+  "date": "2026-11-29",
+  "baselineSourceHead": "30389c4e816aba26c7a4af34099f168f2f639978",
+  "scope": "Presentation only: no API, backend, clinical, auth, grants, permission or action changes.",
+  "changes": [
+    "Technical screen/task labels retained as data attributes, including M33 shared G-S09 metadata",
+    "Active-language titles and independent safety guidance retained",
+    "M32/M34 native task links now registered canonical URLs; old deep-link routes unchanged",
+    "Affected task navigation landmarks localized EN/FR"
+  ],
+  "environment": {
+    "node": "26.13.0",
+    "react": "19.3.1 (apps/web resolved)",
+    "nextCompiler": "16.4.5",
+    "typescript": "5.8.3",
+    "chrome": "158.0.8127.88"
+  },
+  "tests": {
+    "browser": {
+      "command": "PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<installed Chrome> node tests/staff_workbench_navigation.browser.mjs",
+      "groups": 44,
+      "passed": 44,
+      "failed": 0,
+      "controlledGetRequests": 52,
+      "domainWrites": 0,
+      "changedWorkbenchGroups": 36,
+      "unchangedAnalyticsNutritionFrameGroups": 8,
+      "limits": "Real compiled React components and local CSS, controlled503 API fixture; excludes full AppShell/global CSS, installed permissions, actual database, patient values and module acceptance."
+    },
+    "relatedContracts": {
+      "command": "node --test tests/m20_insurance_web.test.mjs tests/m37_notifications_web.test.mjs tests/m35_integrations_web.test.mjs tests/m34_audit_governance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/m32_privacy_governance_web.test.mjs tests/staff_entry_workflow_routes.test.mjs",
+      "tests": 45,
+      "pass": 45,
+      "fail": 0,
+      "skip": 0
+    },
+    "initialAttempt": {
+      "groupsBeforeFixtureFailure": 2,
+      "failure": "Synthetic context reused EN language cookie when setting FR localStorage; normal preference correctly favored cookie. Fixture now clears only language cookie per case.",
+      "classification": "Harness isolation issue; no production change"
+    },
+    "diffCheckExit": 0
+  },
+  "narrowCurrentTaskAssessment": {
+    "source": "Analytics AnFrame and NutritionFrame both render real A links with aria-current=page; no semantic non-link replacement exists. Both remain untouched.",
+    "controlledProof": "All8 language/width current anchors are visible, A tags, exactly one aria-current=page, with no overflow.",
+    "installedObservation": "Two original FR320 samples chose hidden outer work-area anchor labels (Analyses et rapports / Services de soutien), while other tasks and all followed destinations were200. Those outer labels differ from native task names. Source and controlled proof do not establish a missing native active indicator.",
+    "remaining": "Focused next-build installed measurement should wait for native navigation/data-screen-id anchor before selecting a matching link; current root-scope hydration readiness alone does not prove native frame readiness. No M26/M28 edits authorized or warranted by this evidence."
+  },
+  "frenchReview": "New task landmark translations require normal human French wording review; no approval or legal acceptance asserted.",
+  "files": [
+    {
+      "path": "apps/web/components/m19/BillingWorkbench.tsx",
+      "sha256LF": "647b9b8b6a76b74c6a7575b713caf6ce7881a9bf971ce5091c1fb1a6cf08071d",
+      "controlsBefore": {
+        "button": 1,
+        "select": 1
+      },
+      "controlsAfter": {
+        "button": 1,
+        "select": 1
+      }
+    },
+    {
+      "path": "apps/web/components/insurance/InsuranceWorkbench.tsx",
+      "sha256LF": "64e03bd0e0ab945e67eeca78a843583f5e6c3975af31ee92fab3b9b6f01894e5",
+      "controlsBefore": {
+        "input": 1,
+        "textarea": 1,
+        "select": 9,
+        "Link": 1,
+        "button": 19,
+        "form": 10
+      },
+      "controlsAfter": {
+        "input": 1,
+        "textarea": 1,
+        "select": 9,
+        "Link": 1,
+        "button": 19,
+        "form": 10
+      }
+    },
+    {
+      "path": "apps/web/components/privacy/PrivacyWorkbench.tsx",
+      "sha256LF": "197fbc0dfa478e18f61f6368f54f3c78a53449575c48af03826b23035e1796b4",
+      "controlsBefore": {
+        "button": 12,
+        "input": 1,
+        "select": 3,
+        "Link": 1,
+        "a": 1,
+        "form": 3
+      },
+      "controlsAfter": {
+        "button": 12,
+        "input": 1,
+        "select": 3,
+        "Link": 1,
+        "a": 1,
+        "form": 3
+      }
+    },
+    {
+      "path": "apps/web/components/m33/ScreensWorkbench.tsx",
+      "sha256LF": "d9a86b94dd2d4ed152fa44a49ec923b5e11044e8383861c4c7c47f003c9c6587",
+      "controlsBefore": {
+        "input": 4,
+        "button": 8,
+        "select": 2,
+        "Link": 2,
+        "a": 1,
+        "form": 3
+      },
+      "controlsAfter": {
+        "input": 4,
+        "button": 8,
+        "select": 2,
+        "Link": 2,
+        "a": 1,
+        "form": 3
+      }
+    },
+    {
+      "path": "apps/web/components/m33/GrantAdminWorkbench.tsx",
+      "sha256LF": "950f499a4b4e606b7902ea1185b17fc501c6181c36ab9e0e0c2977932d03c23a",
+      "controlsBefore": {
+        "select": 1,
+        "Link": 1,
+        "a": 1,
+        "button": 10,
+        "form": 1,
+        "input": 6
+      },
+      "controlsAfter": {
+        "select": 1,
+        "Link": 1,
+        "a": 1,
+        "button": 10,
+        "form": 1,
+        "input": 6
+      }
+    },
+    {
+      "path": "apps/web/components/audit/AuditWorkbench.tsx",
+      "sha256LF": "7dee3b44e31c7dfe6a1fa834862cccff33f707065155a76c6bf9705c3b20945b",
+      "controlsBefore": {
+        "input": 3,
+        "button": 22,
+        "select": 1,
+        "Link": 1,
+        "a": 1,
+        "form": 4
+      },
+      "controlsAfter": {
+        "input": 3,
+        "button": 22,
+        "select": 1,
+        "Link": 1,
+        "a": 1,
+        "form": 4
+      }
+    },
+    {
+      "path": "apps/web/components/integrations/IntegrationWorkbench.tsx",
+      "sha256LF": "cd48b057cbd18c2c008aa3ed1b01ce2bbe51c88fd1db53e04d1beadc49e9adc9",
+      "controlsBefore": {
+        "input": 1,
+        "select": 2,
+        "Link": 1,
+        "button": 16,
+        "form": 1
+      },
+      "controlsAfter": {
+        "input": 1,
+        "select": 2,
+        "Link": 1,
+        "button": 16,
+        "form": 1
+      }
+    },
+    {
+      "path": "apps/web/components/m36/M36Workbench.tsx",
+      "sha256LF": "969302030fb203f72aca4097bd55ce3f108707111cc05fe06e87722b0422718a",
+      "controlsBefore": {
+        "input": 1,
+        "button": 26,
+        "select": 7,
+        "form": 6,
+        "Link": 1
+      },
+      "controlsAfter": {
+        "input": 1,
+        "button": 26,
+        "select": 7,
+        "form": 6,
+        "Link": 1
+      }
+    },
+    {
+      "path": "apps/web/components/notifications/NotificationWorkbench.tsx",
+      "sha256LF": "f375d0faf5e06e5014e9068fb8cea533a9237c2f52a43009d7da59e34edff77d",
+      "controlsBefore": {
+        "input": 6,
+        "select": 4,
+        "Link": 1,
+        "button": 13,
+        "textarea": 1
+      },
+      "controlsAfter": {
+        "input": 6,
+        "select": 4,
+        "Link": 1,
+        "button": 13,
+        "textarea": 1
+      }
+    },
+    {
+      "path": "apps/web/lib/m19/i18n.ts",
+      "scope": "Only app.subtitle EN Billing and FR Facturation",
+      "sha256LF": "4dbfa9833a579423a41746c653437b9de2982dc4d389e6d82b24a48e8f525105"
+    }
+  ],
+  "testFile": {
+    "path": "tests/staff_workbench_navigation.browser.mjs",
+    "sha256LF": "baf5d6b2ddf38f3c716e1e48750f31d6a10961af03c791b211743785409156cb"
+  },
+  "reviewCorrection": {
+    "scope": "Removed redundant brand-only eyebrow in all nine changed hosts. Preserved module/screen/shared G-S09 metadata on existing h1. Retained human subtitles/intros and all controls. M19 dictionary subtitle Billing/Facturation rendered directly.",
+    "browser": {
+      "groups": 44,
+      "passed": 44,
+      "failed": 0,
+      "controlledGets": 52,
+      "domainWrites": 0,
+      "assertion": "No duplicate brand-only eyebrow in all nine changed host headers"
+    },
+    "contracts": {
+      "existingCommandTests": 45,
+      "pass": 45,
+      "fail": 0,
+      "skip": 0,
+      "m19Command": "node --test tests/m19_billing_frontend.test.mjs",
+      "m19Tests": 9,
+      "m19Passed": 9,
+      "m19Failed": 0,
+      "m19Skipped": 0
+    },
+    "diffCheck": "Initial review correction introduced blank-line whitespace in audit, removed; final scoped check exit0. A whitespace-only audit cleanup after bundle creation does not change rendered code.",
+    "browserClosed": true
+  }
+}

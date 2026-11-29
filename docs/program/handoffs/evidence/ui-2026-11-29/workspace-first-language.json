@@ -1424,10 +1424,10 @@
     }
   },
   "currentWorkspacesFollowup": {
-    "source": "30389c4e816aba26c7a4af34099f168f2f639978",
-    "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
-    "build": "3Pose_HWeWRG4HEHHRCBM",
-    "rawSHA256": "67a8eb977b9b9356c121f80be40a98169865fbde59411842b8852d5660c749c1",
+    "source": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "testRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "build": "UydKKuzkpzWl9tVYEPMgc",
+    "rawSHA256": "7f31174b76076a3e4381e909e62eb3b4b59a29afe4bf9099ebef6e0178d93997",
     "browser": "158.0.8127.88",
     "pageVisits": 24,
     "canonicalHTMLResponses": 522,
@@ -1506,6 +1506,148 @@
       "canonicalPerLanguage": {
         "en": 261,
         "fr": 261
+      },
+      "preferenceCases": {
+        "explicit": [
+          {
+            "path": "/login?lang=fr",
+            "expected": "fr",
+            "document": "fr",
+            "content": "fr",
+            "status": 200
+          },
+          {
+            "path": "/portal?lang=fr",
+            "expected": "fr",
+            "document": "fr",
+            "content": "fr",
+            "status": 200
+          },
+          {
+            "path": "/login?lang=unknown",
+            "expected": "en",
+            "document": "en",
+            "content": "en",
+            "status": 200
+          },
+          {
+            "path": "/login?lang=fr&lang=en",
+            "expected": "en",
+            "document": "en",
+            "content": "en",
+            "status": 200
+          }
+        ],
+        "unchangedAfterPrefetch": true,
+        "migrated": true,
+        "patientEntries": [
+          {
+            "query": "lang=fr&lang=en",
+            "expected": "en",
+            "status": 200,
+            "server": "en",
+            "loaded": "en",
+            "content": "en"
+          },
+          {
+            "query": "lang=fr",
+            "expected": "fr",
+            "status": 200,
+            "server": "fr",
+            "loaded": "fr",
+            "content": "fr"
+          }
+        ]
+      },
+      "headingFailures": [],
+      "canonicalFailures": [],
+      "clientErrors": [],
+      "writeRequests": [],
+      "nativeProcessExit": 0,
+      "scope": "Signed-out canonical language inventory and sampled initial/loaded headings. Positive staff journeys use separate tests."
+    },
+    {
+      "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "build": "3Pose_HWeWRG4HEHHRCBM",
+      "rawSHA256": "67a8eb977b9b9356c121f80be40a98169865fbde59411842b8852d5660c749c1",
+      "browser": "158.0.8127.88",
+      "pageVisits": 24,
+      "canonicalHTMLResponses": 522,
+      "canonicalPerLanguage": {
+        "fr": 261,
+        "en": 261
+      },
+      "preferenceCases": {
+        "explicit": [
+          {
+            "path": "/login?lang=fr",
+            "expected": "fr",
+            "document": "fr",
+            "content": "fr",
+            "status": 200
+          },
+          {
+            "path": "/portal?lang=fr",
+            "expected": "fr",
+            "document": "fr",
+            "content": "fr",
+            "status": 200
+          },
+          {
+            "path": "/login?lang=unknown",
+            "expected": "en",
+            "document": "en",
+            "content": "en",
+            "status": 200
+          },
+          {
+            "path": "/login?lang=fr&lang=en",
+            "expected": "en",
+            "document": "en",
+            "content": "en",
+            "status": 200
+          }
+        ],
+        "unchangedAfterPrefetch": true,
+        "migrated": true,
+        "patientEntries": [
+          {
+            "query": "lang=fr&lang=en",
+            "expected": "en",
+            "status": 200,
+            "server": "en",
+            "loaded": "en",
+            "content": "en"
+          },
+          {
+            "query": "lang=fr",
+            "expected": "fr",
+            "status": 200,
+            "server": "fr",
+            "loaded": "fr",
+            "content": "fr"
+          }
+        ]
+      },
+      "headingFailures": [],
+      "canonicalFailures": [],
+      "clientErrors": [],
+      "writeRequests": [],
+      "nativeProcessExit": 0,
+      "scope": "Signed-out canonical language inventory and sampled initial/loaded headings. Positive staff journeys use separate tests."
+    },
+    {
+      "source": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+      "testRevision": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+      "build": "JuO72l0JP37_lIuHHD5SZ",
+      "rawSHA256": "7f31174b76076a3e4381e909e62eb3b4b59a29afe4bf9099ebef6e0178d93997",
+      "browser": "158.0.8127.88",
+      "pageVisits": 24,
+      "canonicalHTMLResponses": 522,
+      "canonicalPerLanguage": {
+        "fr": 261,
+        "en": 261
       },
       "preferenceCases": {
         "explicit": [

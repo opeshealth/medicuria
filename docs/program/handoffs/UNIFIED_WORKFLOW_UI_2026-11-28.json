@@ -694,8 +694,8 @@
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
-    "uiSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
-    "installedBuild": "ihF8W96iXCBrr9ss_LQ6m",
+    "uiSource": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "installedBuild": "UydKKuzkpzWl9tVYEPMgc",
     "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
     "scope": "Role navigation, in-page tasks, patient handoff, unsent drafts, EN/FR, 20px presentation, real navigation and isolated persistence checks.",
@@ -704,8 +704,8 @@
     "installedBuildQualification": "The full bilingual layout sweep, positive form saves and focused signed-in role cases identify their own build. Current installed results are recorded under currentVerification.",
     "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
     "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
-    "sourceSuite": "292 of 292 integrated tests and 29 of 29 standalone browser programs passed on the recorded test revision. See workspace-operations-regressions.json.",
-    "mostRecentPublishedBuild": "ihF8W96iXCBrr9ss_LQ6m",
+    "sourceSuite": "412 integrated tests and 35 standalone browser programs passed on this published source. See workstation-label-regressions.json.",
+    "mostRecentPublishedBuild": "UydKKuzkpzWl9tVYEPMgc",
     "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster.",
     "englishFrozenSweep": "261 English pages and 522 width measurements on bcae1968. See english-desktop-screen-audit.json.",
     "menuJourneys": "Four primary roles, two languages and two widths. All 296 checks across 16 normal navigation journeys passed. Eight further language continuity cases passed 104 checks.",
@@ -715,9 +715,9 @@
     "observationLanguageRepair": "The later published build tWviAy613bzEZ9VYMm8bG synchronized the observation reader, verification, policy and correction panels. Eight normal doctor/nurse desktop cases exercised 20 controls and kept all eight selected patients. See observation-locale-desktop.json.",
     "finalTriageSelector": "The native control is width-constrained in both read and command panes. The canonical desktop and shared clinical regressions retain their separate authentication and test environments.",
     "currentVerification": {
-      "publishedRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
-      "build": "3Pose_HWeWRG4HEHHRCBM",
-      "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "publishedRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
+      "build": "UydKKuzkpzWl9tVYEPMgc",
+      "testRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
       "evidence": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
       "reportSection": "currentPublishedApplication",
       "scope": "Installed staff workflows and language presentation, controlled frontend regressions, and separate real PostgreSQL exercises in disposable synthetic installations."

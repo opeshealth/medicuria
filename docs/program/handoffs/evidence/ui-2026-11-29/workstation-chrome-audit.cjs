@@ -32,8 +32,16 @@ async function measure(page, screen, language) {
     const tokens = (selector, value) => [...new Set(displayed(selector)
       .flatMap(element => (value(element) || "").match(pattern) || []))];
     const text = element => element.innerText;
+    const readingElements = displayed("p,label,a,button,input,select,textarea,td,th,dt,dd,legend,small,code,summary")
+      .filter(element => element.matches("input,select,textarea") || element.textContent.trim().length);
+    const fontSizes = readingElements.map(element => parseFloat(getComputedStyle(element).fontSize));
     return {
       documentLanguage: document.documentElement.lang,
+      visiblePageHeadings: displayed("h1").length,
+      unintegratedScreen: !!document.querySelector('[data-domain-state="unintegrated"]'),
+      measuredTextElements: fontSizes.length,
+      minimumReadingSize: fontSizes.length ? Math.min(...fontSizes) : null,
+      below20px: fontSizes.filter(size => size < 20).length,
       headingCodes: tokens("h1, [class*='eyebrow' i], [class*='kicker' i]", text),
       taskLinkCodes: tokens("nav a, nav strong", text),
       navigationLabelCodes: tokens("nav[aria-label]", element => element.getAttribute("aria-label")),
@@ -90,12 +98,22 @@ async function main() {
       withNavigationLabelCodes: report.cases.filter(row => row.navigationLabelCodes?.length).length,
       languageMismatches: report.cases.filter(row => row.documentLanguage && row.documentLanguage !== row.language).length,
       unavailableMeasurements: report.cases.filter(row => row.error).length,
+      multiplePageHeadings: report.cases.filter(row => row.visiblePageHeadings > 1).length,
+      unintegratedScreens: report.cases.filter(row => row.unintegratedScreen).length,
+      measuredTextElements: report.cases.reduce((count, row) => count + (row.measuredTextElements || 0), 0),
+      textElementsBelow20px: report.cases.reduce((count, row) => count + (row.below20px || 0), 0),
       overflows: report.cases.filter(row => row.pageWidth > row.viewportWidth).length
     };
     writeFileSync(output, JSON.stringify(report, null, 2) + "\n");
     console.log(JSON.stringify(report.summary));
     assert.equal(report.summary.completed, sample.size * 2);
     assert.equal(report.writesAttempted, 0);
+    if (process.argv.includes("--require-clean")) {
+      for (const metric of ["withHeadingCodes", "withTaskLinkCodes", "withNavigationLabelCodes",
+        "languageMismatches", "unavailableMeasurements", "multiplePageHeadings", "overflows", "textElementsBelow20px"]) {
+        assert.equal(report.summary[metric], 0, metric);
+      }
+    }
   } finally {
     await browser.close();
   }

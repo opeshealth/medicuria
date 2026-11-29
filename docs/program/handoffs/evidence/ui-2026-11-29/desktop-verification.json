@@ -19,16 +19,13 @@
     "chrome": "158.0.8127.88",
     "publisher": "tools/watch-local-ui-preview.ps1",
     "continuousUpdates": true,
-    "buildId": "ihF8W96iXCBrr9ss_LQ6m",
+    "buildId": "UydKKuzkpzWl9tVYEPMgc",
     "generatedPages": 1324,
-    "compileSeconds": 21.3,
-    "typecheckSeconds": 13.6,
-    "staticGenerationSeconds": 24.6,
     "loginHTTP": 200,
     "normalOperationsStartHTTP": 302,
     "normalOperationsRedirectHost": "oidc-synthetic.test",
-    "applicationSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
-    "loginProbe": "Default Windows PowerShell HTTPS returned the role chooser in 538 ms.",
+    "applicationSource": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "loginProbe": "Windows PowerShell received HTTP 200 over trusted HTTPS from the installed sign-in page.",
     "certificateReadback": {
       "subject": "web-synthetic.test",
       "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
@@ -39,7 +36,10 @@
       "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
       "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
       "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
-    }
+    },
+    "compileSeconds": 16.8,
+    "typecheckSeconds": 8.6,
+    "staticGenerationSeconds": 22.0
   },
   "localSuite": {
     "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs",
@@ -266,7 +266,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+  "latestUISource": "04ce43272308f9b2f93bc99f1427c281c001f621",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -660,9 +660,9 @@
     "hospitalReleaseAuthorized": false
   },
   "currentPublishedApplication": {
-    "source": "30389c4e816aba26c7a4af34099f168f2f639978",
-    "localVerificationHead": "30389c4e816aba26c7a4af34099f168f2f639978",
-    "build": "3Pose_HWeWRG4HEHHRCBM",
+    "source": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "localVerificationHead": "04ce43272308f9b2f93bc99f1427c281c001f621",
+    "build": "UydKKuzkpzWl9tVYEPMgc",
     "desktop": "https://web-synthetic.test:13443/login",
     "firstResponseAndHydratedLanguage": {
       "pageVisits": 24,
@@ -678,69 +678,81 @@
       "recordWrites": 0,
       "evidence": "workspace-first-language.json"
     },
-    "normalEntries": {
-      "legacyEntrancesChanged": 11,
-      "staffEntryDocuments": {
-        "cases": 18,
-        "completed": 18,
-        "navigationPassed": 16,
-        "cardLandingsPassed": 8
-      },
-      "taskDestinationsReached": 96,
-      "registeredTasksAcrossNineEntries": 46,
-      "additionalExistingTools": 2,
-      "operationsAndMortuary": {
-        "legacyDeepLinkLanguageCases": 80,
-        "legacyExactCanonicalHTTP200": 80,
-        "functionalModuleAliasLanguageCases": 14,
-        "moduleAliasHTTP200InPlace": 14,
-        "retiredDirectoryEntryLanguageCases": 4,
-        "directoryLoops": 0,
-        "nativeMortuaryCardCanonicalLandings": 2,
-        "mortuaryTaskLanguageCases": 10,
-        "mortuaryExactSubtitlesAndGenuineRefusals": 10,
-        "keyboardTaskTransitionsFocusingWorkspaceContent": 8,
-        "dedicatedHeaderLanguageCasesWithoutDeveloperIDs": 8,
-        "keyboardFooterReturnsReachedCorrectDestinations": 14,
-        "immediateFooterFocusBODY": 14,
-        "boundedFocusFollowupsStillBODY": 4,
+    "signedOutPresentation": {
+      "completed": 522,
+      "withHeadingCodes": 0,
+      "withTaskLinkCodes": 0,
+      "withNavigationLabelCodes": 0,
+      "languageMismatches": 0,
+      "unavailableMeasurements": 0,
+      "multiplePageHeadings": 0,
+      "unintegratedScreens": 0,
+      "measuredTextElements": 13654,
+      "textElementsBelow20px": 0,
+      "overflows": 0,
+      "evidence": "workstation-labels-final.json",
+      "sample": "All 261 registered screens in English at 1440px and French at 320px on the same build. One visible page heading per visit. Includes sign-in, permission and setup states."
+    },
+    "normalSessions": {
+      "focusAfterReturn": {
+        "normalSignedInKeyboardReturns": 18,
+        "correctCanonicalPathnameAndStaticFragment": 18,
+        "exactENFRVisibleLabels": 18,
+        "actualWorkspaceContentFocus": 18,
+        "cleanDoctorAndNotesReturns": 4,
+        "coldDedicatedDiagnosticCases": 8,
+        "coldLeavesWithoutReactClickHandler": 8,
+        "coldNavigationIntentCount": 0,
+        "coldNewDocumentTransitions": 8,
+        "coldNativeDestinationFocusObserved": 8,
+        "unexpectedDraftDialogs": 0,
+        "clinicalWrites": 0,
+        "blockedMutations": 0,
         "pageErrors": 0,
+        "overflowCases": 0,
         "observedReadStatusCounts": {
-          "403": 168
+          "403": 8,
+          "200": 8
         },
         "observedRefusalCodes": [
-          "service_access_denied",
           "workforce_shift_inactive"
         ]
       },
+      "peerMenus": {
+        "cases": 8,
+        "completed": 8,
+        "passed": 8
+      },
+      "billing": {
+        "cases": 1,
+        "completed": 1
+      },
+      "accountantReadback": "All eight French billing tabs worked on the final build at 320px. Account and currency reads returned HTTP 200. The preceding build exercised all eight tabs in each language.",
       "evidence": [
-        "staff-entry-workflow-routes-desktop.json",
-        "operations-directory-navigation.json"
-      ],
-      "limits": "Five named synthetic issuer personas were absent from the installed selector. An existing IT card tested those destinations at its own permission level. The positive entry navigation assertion passed 16 of 18 groups. Two French 320px groups failed a visible current-task-link check. All 96 followed task and tool URLs reached the correct page."
-    },
-    "preliminaryLabelAudit": {
-      "candidate": "workstation-labels-before.json",
-      "scope": "One registered entry per module plus 13 extra tasks in English desktop and French narrow layouts. Two surgical entry observations timed out waiting for h1. On 104 other visits, 50 showed developer codes in the heading area and 32 in task links. Counts overlap."
+        "operations-directory-navigation.json",
+        "workspace-peer-navigation-after.json",
+        "accountant-final-build-desktop.json",
+        "staff-workbench-focused-desktop.json"
+      ]
     },
     "localRegression": {
-      "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
-      "applicationRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "applicationRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
+      "testRevision": "04ce43272308f9b2f93bc99f1427c281c001f621",
       "counts": {
-        "nodeFiles": 51,
+        "nodeFiles": 60,
         "nodeCases": {
-          "tests": 363,
-          "pass": 363,
+          "tests": 412,
+          "pass": 412,
           "fail": 0,
           "cancelled": 0,
           "skipped": 0,
           "todo": 0
         },
-        "standaloneBrowserPrograms": 31,
-        "standalonePassed": 31,
+        "standaloneBrowserPrograms": 35,
+        "standalonePassed": 35,
         "failedCommands": 0
       },
-      "evidence": "workflow-entry-regressions.json"
+      "evidence": "workstation-label-regressions.json"
     },
     "formVerification": {
       "sourceInventory": "remaining-form-inventory-afd18041.json",
@@ -754,12 +766,13 @@
       "allFormsVerified": false
     },
     "hostedApplicationCheck": {
-      "source": "30389c4e816aba26c7a4af34099f168f2f639978",
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46233059741",
-      "job": 141252949704,
+      "source": "04ce43272308f9b2f93bc99f1427c281c001f621",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46237065463",
+      "job": 141265333916,
       "executedSteps": 0,
       "reason": "GitHub reported that the Actions budget prevented this job from starting."
     },
+    "remaining": "The installed clinical service and doctor grant block scoped note selection. The installation lacks verified patient login and positive referral, analytics and identity integration. Other operations roles, including procurement, stores and facilities, returned an expired-shift refusal. Nurse self-service needs workforce identity binding and a trusted on-site presence source. All write forms and independent hospital acceptance remain open.",
     "productionAuthorized": false
   },
   "earlierDesktopEnvironmentSnapshots": [
@@ -781,6 +794,38 @@
       "loginHTTP": 200,
       "normalOperationsStartHTTP": 302,
       "normalOperationsRedirectHost": "oidc-synthetic.test"
+    },
+    {
+      "login": "https://web-synthetic.test:13443/login",
+      "workforce": "https://web-synthetic.test:13443/workforce",
+      "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+      "nodeBuild": "26.13.0",
+      "nodeInExistingWebContainer": "24.22.2",
+      "next": "16.4.5",
+      "chrome": "158.0.8127.88",
+      "publisher": "tools/watch-local-ui-preview.ps1",
+      "continuousUpdates": true,
+      "buildId": "ihF8W96iXCBrr9ss_LQ6m",
+      "generatedPages": 1324,
+      "compileSeconds": 21.3,
+      "typecheckSeconds": 13.6,
+      "staticGenerationSeconds": 24.6,
+      "loginHTTP": 200,
+      "normalOperationsStartHTTP": 302,
+      "normalOperationsRedirectHost": "oidc-synthetic.test",
+      "applicationSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "loginProbe": "Default Windows PowerShell HTTPS returned the role chooser in 538 ms.",
+      "certificateReadback": {
+        "subject": "web-synthetic.test",
+        "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+        "expiresUTCDate": "2027-02-26",
+        "dnsNameMatches": true,
+        "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
+        "windowsTlsClient": "System.Net.Security.SslStream negotiated TLS 1.2 with its default name and chain validation.",
+        "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
+        "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
+        "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
+      }
     }
   ],
   "historicalBehaviorCommitNote": "The behaviorCommit field identifies the earlier whole-platform layout baseline. See currentPublishedApplication for the latest separate app and execution revisions.",
@@ -927,6 +972,176 @@
         "job": 141246506769,
         "executedSteps": 0,
         "reason": "GitHub reported that the repository Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
+    },
+    {
+      "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "localVerificationHead": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "build": "3Pose_HWeWRG4HEHHRCBM",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "normalEntries": {
+        "legacyEntrancesChanged": 11,
+        "staffEntryDocuments": {
+          "cases": 18,
+          "completed": 18,
+          "navigationPassed": 16,
+          "cardLandingsPassed": 8
+        },
+        "taskDestinationsReached": 96,
+        "registeredTasksAcrossNineEntries": 46,
+        "additionalExistingTools": 2,
+        "operationsAndMortuary": {
+          "legacyDeepLinkLanguageCases": 80,
+          "legacyExactCanonicalHTTP200": 80,
+          "functionalModuleAliasLanguageCases": 14,
+          "moduleAliasHTTP200InPlace": 14,
+          "retiredDirectoryEntryLanguageCases": 4,
+          "directoryLoops": 0,
+          "nativeMortuaryCardCanonicalLandings": 2,
+          "mortuaryTaskLanguageCases": 10,
+          "mortuaryExactSubtitlesAndGenuineRefusals": 10,
+          "keyboardTaskTransitionsFocusingWorkspaceContent": 8,
+          "dedicatedHeaderLanguageCasesWithoutDeveloperIDs": 8,
+          "keyboardFooterReturnsReachedCorrectDestinations": 14,
+          "immediateFooterFocusBODY": 14,
+          "boundedFocusFollowupsStillBODY": 4,
+          "pageErrors": 0,
+          "observedReadStatusCounts": {
+            "403": 168
+          },
+          "observedRefusalCodes": [
+            "service_access_denied",
+            "workforce_shift_inactive"
+          ]
+        },
+        "evidence": [
+          "staff-entry-workflow-routes-desktop.json",
+          "operations-directory-navigation.json"
+        ],
+        "limits": "Five named synthetic issuer personas were absent from the installed selector. An existing IT card tested those destinations at its own permission level. The positive entry navigation assertion passed 16 of 18 groups. Two French 320px groups failed a visible current-task-link check. All 96 followed task and tool URLs reached the correct page."
+      },
+      "preliminaryLabelAudit": {
+        "candidate": "workstation-labels-before.json",
+        "scope": "One registered entry per module plus 13 extra tasks in English desktop and French narrow layouts. Two surgical entry observations timed out waiting for h1. On 104 other visits, 50 showed developer codes in the heading area and 32 in task links. Counts overlap."
+      },
+      "localRegression": {
+        "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+        "applicationRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+        "counts": {
+          "nodeFiles": 51,
+          "nodeCases": {
+            "tests": 363,
+            "pass": 363,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 31,
+          "standalonePassed": 31,
+          "failedCommands": 0
+        },
+        "evidence": "workflow-entry-regressions.json"
+      },
+      "formVerification": {
+        "sourceInventory": "remaining-form-inventory-afd18041.json",
+        "testedDatabaseVersion": "18.6, isolated synthetic installations",
+        "procurement": "procurement-save-and-reload.json",
+        "stores": "m22-create-retry-persistence.json",
+        "templateDraft": "template-edit-persistence.json",
+        "pharmacySelectionControlled": "pharmacy-order-context.json",
+        "attendanceDraftControlled": "attendance-capture-context.json",
+        "genericCreateControlled": "operations-command-forms.json",
+        "allFormsVerified": false
+      },
+      "hostedApplicationCheck": {
+        "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46233059741",
+        "job": 141252949704,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
+    },
+    {
+      "source": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+      "localVerificationHead": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+      "build": "JuO72l0JP37_lIuHHD5SZ",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "signedOutPresentation": {
+        "completed": 522,
+        "withHeadingCodes": 6,
+        "withTaskLinkCodes": 4,
+        "withNavigationLabelCodes": 0,
+        "languageMismatches": 0,
+        "unavailableMeasurements": 0,
+        "multiplePageHeadings": 0,
+        "unintegratedScreens": 0,
+        "overflows": 0
+      },
+      "previousObservations": "The 106-case preliminary sample had two missing measurements on the surgical home. The earlier reporter also counted those two missing headings as language mismatches. On this later full 522-case sweep all headings were measurable and document languages matched. Six heading areas and four task links still displayed a technical code on three workstations.",
+      "installedNormalSessions": {
+        "focusedStaffGroups": 8,
+        "canonicalTaskGets": 20,
+        "billingTabsPerLanguage": 8,
+        "homeReturnLabelsAndPaths": 18,
+        "keyboardContentFocus": 10,
+        "nativeReturnsLosingFocus": 8,
+        "reference": "staff-workbench-focused-desktop.json"
+      },
+      "localRegression": {
+        "counts": {
+          "nodeFiles": 60,
+          "nodeCases": {
+            "tests": 411,
+            "pass": 411,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 34,
+          "standalonePassed": 32,
+          "failedCommands": 2
+        },
+        "evidence": "workstation-label-first-regressions.json",
+        "followup": "The two failing browser programs looked up the former names of existing return links. Both tests were updated to assert the new visible labels and retain the record selection checks."
+      },
+      "hostedApplicationCheck": {
+        "source": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46235449382",
+        "job": 141260338950,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the Actions budget prevented this job from starting."
       },
       "productionAuthorized": false
     }
