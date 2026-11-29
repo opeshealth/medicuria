@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:32:40+00:00",
-  "mainShaInspected": "95023b921fb5f4b4f4ef4e443e84d60e6942180e",
+  "generatedAtUtc": "2026-11-29T17:33:02+00:00",
+  "mainShaInspected": "7339bf771b9f5220b8d530d9672f74b9a97d3f9d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 11
+    "openPrs": 9
   },
   "activeWork": {
     "claude": {
@@ -283,26 +283,10 @@
       "draft": false
     },
     {
-      "number": 495,
-      "title": "Preserve JVM trust secrets through existing production image entrypoints",
-      "head": "eee7b82556798eec7f064cccea37ab33951a20c4",
-      "branch": "codex/production-jvm-trust-argument-file-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
       "number": 496,
       "title": "Route the synthetic worker grants to their owning databases",
       "head": "509b787e7f3d1c3291587d68cad3345bd5e866ed",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 497,
-      "title": "Verify the bilingual operations permissions notice rendered by staff workstations",
-      "head": "1174fe6226668af08e5dad79ba8948fab2af1b38",
-      "branch": "codex/verify-rendered-operations-gates",
       "base": "main",
       "draft": false
     },
