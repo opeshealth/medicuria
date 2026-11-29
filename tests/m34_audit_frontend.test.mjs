@@ -39,10 +39,12 @@ test("Workstations access real authorized events, manifest and retention evidenc
  assert.ok(!ui.includes("fakePatient"));
  assert.ok(!ui.includes("mockData"));
 });
-test("The M34 sign-in prompt leads to the real, localized sign-in route used by the app shell",()=>{
+test("M34 sends the localized sign-in action to the operations login screen",()=>{
  const ui=read(root+"components/audit/AuditWorkbench.tsx");
- assert.ok(!ui.includes("/api/operations/auth/login"),"no link to the non-existent /api/operations/auth/login");
- assert.match(ui,/state==="signin"&&<p role="alert"><a href="\/api\/operations\/auth\/start">\{t\.signIn\}<\/a><\/p>/,"a plain link (API route, no client prefetch) labelled with the localized sign-in text");
- assert.match(read(root+"components/app-shell/AppShell.tsx"),/href="\/api\/operations\/auth\/start"/,"same route as the app shell's own sign-in");
- assert.ok(read(root+"app/api/operations/auth/start/route.ts").length>0,"the sign-in route exists");
+ const prompt=ui.match(/state==="signin"&&<p role="alert"><a href="([^"]+)">\{t\.signIn\}<\/a>/);
+ assert.ok(prompt,"the signed-out workstation exposes its localized sign-in action");
+ const login=new URL(prompt[1],"https://synqoria.example");
+ assert.equal(login.origin,"https://synqoria.example");
+ assert.equal(login.pathname,"/login");
+ assert.equal(login.searchParams.get("workspace"),"operations");
 });

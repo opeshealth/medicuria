@@ -26,6 +26,27 @@ Pods hold no durable state.
 
 Required inputs, none provided here: backup KMS provider, object store with retention lock, WAL archive location, retention policy, RPO and RTO.
 
+## Isolated engineering drill
+
+Run the encrypted drill on a disposable Linux runner with Docker, Python and the cryptography dependency pinned in the M40 recovery workflow. The drill creates its own PostgreSQL 18.6 containers and volumes. It uses a POSIX filesystem for authenticated key-file access and atomic file publication.
+
+```bash
+export SYNQORIA_M40_KMS_PROVIDER=local-test
+export SYNQORIA_M40_OBJECT_STORE=local-test
+export SYNQORIA_M40_LOCAL_TEST_ROOT="$(mktemp -d)"
+python -m tools.m40_pitr_drill --allow-local-test-providers --evidence m40-drill.json
+```
+
+Preserve the JSON receipt and run ID. A completed drill reports `status=PASS`, `cleanup=verified`, the recovery target, content verification and the observed backup and restore durations. A running or failed receipt leaves recovery unverified. The encrypted local-test catalogue belongs in the disposable runner's private temporary storage.
+
+The engine preflight expires after eight seconds. Docker operations share a twenty-minute deadline and cleanup has thirty seconds. If the engine becomes unavailable, restore access to that disposable engine and retry cleanup for the 32-character run ID printed at startup.
+
+```bash
+python -m tools.m40_pitr_drill --cleanup-run '<run-id>'
+```
+
+Cleanup uses the matching run label and name prefix, removes the identified test resources and checks for leftovers. The operator must inspect earlier, unlabelled drills separately. Record the hospital's approved recovery objectives and results from its own environment in the incident record.
+
 ## Backup
 
 1. Enable WAL archiving on the database server with `archive_mode=on` to the off-site store.

@@ -28,6 +28,14 @@ The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file 
 - Issue #71 modules (M07-M15, M17-M20, M36) are off by default. Enabling one takes a written authorization reference, which the chart cannot verify.
 - Demo login cannot be enabled: the chart has no setting for `SYNQORIA_ALLOW_DEMO_SESSIONS` or its siblings, offers no free-form environment, and the values schema rejects unknown keys. Staff login stays 503 until `web.identity.enabled`.
 
+### Database upgrades
+
+Each service migration job holds one PostgreSQL session advisory lock from ledger initialization through the last file. It checks each stored SHA-256 under that lock. Each pending file, its runtime-role check and its receipt commit in the same transaction. After an interruption, rerun the job against the same service database with the same reviewed SQL. A changed checksum stops the job and requires investigation against the signed release artifact.
+
+Migration files contain transactional PostgreSQL SQL. A single outer `BEGIN;` and `COMMIT;` pair is supported. Client commands and operations that require a separate transaction are refused. The production job reads immutable image files and uses its writable `/tmp` mount to stage its plan.
+
+Run `python deploy/production/tests/sedm_migrator_pg18.py --execute-disposable` from the repository root to exercise concurrent first installation, receipt rollback, ownership checks, restricted-role isolation and replay on an isolated PostgreSQL 18.6 container. Add `--all-services` to provision the full chart inventory twice, then verify first installation, receipt counts and replay for each database.
+
 ## Validate
 
 ```sh
@@ -45,3 +53,5 @@ python3 tests/check_chart.py /tmp/out.yaml
 - The identity database has no ordered migration manifest (`services/identity/db`, marked for DBA review), so the jobs do not apply it. Until a DBA has, clinical-core refuses to start (`roster_unavailable`) and staff login stays 503.
 - audit-relay source-reader grants (`RelayMain source-authority`) and analytics-feed readers are generated per source and applied by an operator.
 - Spring readiness shows the security chain is live, not that the database is reachable; those services ship no actuator.
+
+Nursing shift-roster commissioning, site custody and rotation are documented in [M10 published roster](M10_PUBLISHED_ROSTER.md).

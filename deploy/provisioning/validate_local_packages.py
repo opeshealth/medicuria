@@ -11,11 +11,34 @@ import argparse
 import hashlib
 import json
 import re
+import stat
 from pathlib import Path
 
 
 class ManifestError(ValueError):
     """The local package set cannot safely be used."""
+
+
+def read_manifest(path: Path) -> tuple[bytes, dict]:
+    if path.is_symlink() or not stat.S_ISREG(path.stat().st_mode):
+        raise ManifestError("package_manifest_path_invalid")
+    with path.open("rb") as stream:
+        raw = stream.read(2 * 1024 * 1024 + 1)
+    if len(raw) > 2 * 1024 * 1024:
+        raise ManifestError("manifest_too_large")
+
+    def unique_fields(pairs):
+        fields = {}
+        for key, value in pairs:
+            if key in fields:
+                raise ManifestError("duplicate_manifest_field")
+            fields[key] = value
+        return fields
+
+    try:
+        return raw, json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+    except (UnicodeError, json.JSONDecodeError) as error:
+        raise ManifestError("package_manifest_unreadable") from error
 
 
 def validate(directory: Path, manifest: dict) -> dict:
@@ -73,9 +96,7 @@ def main() -> int:
     parser.add_argument("manifest", type=Path)
     arguments = parser.parse_args()
     try:
-        if arguments.manifest.stat().st_size > 2 * 1024 * 1024:
-            raise ManifestError("manifest_too_large")
-        manifest = json.loads(arguments.manifest.read_text(encoding="utf-8"))
+        _, manifest = read_manifest(arguments.manifest)
         report = validate(arguments.directory, manifest)
     except (ManifestError, OSError, json.JSONDecodeError) as error:
         print(json.dumps({"status": "REFUSED", "code": str(error) if isinstance(error, ManifestError) else "package_input_unreadable"}))

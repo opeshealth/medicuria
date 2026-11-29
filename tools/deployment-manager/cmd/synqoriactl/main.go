@@ -54,6 +54,9 @@ func run(args []string) error {
 	operationID := flags.String("operation", "", "saved operation identifier")
 	resourceName := flags.String("name", "", "configured node or service name for a read-only inspection")
 	databaseService := flags.String("database-service", "", "approved local libpq service reference for read-only database observations")
+	approvedRelay := flags.String("approved-config", "", "independently approved relay scopes and source keys, in worker JSON format")
+	activeRelay := flags.String("relay-config", "", "active worker JSON configuration or its scope and source projection")
+	relayRegistry := flags.String("source-registry", "", "active worker source registry or its key projection")
 	jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
 	dryRun := flags.Bool("dry-run", false, "create a plan without host changes")
 	authorize := flags.Bool("authorize-host-changes", false, "explicitly authorize the saved installation plan against the selected cluster")
@@ -104,6 +107,30 @@ func run(args []string) error {
 			return err
 		}
 		if command == "database verify" && value["observationState"] != "OBSERVED" {
+			return errBlocked
+		}
+		return nil
+	case "audit-relay verify":
+		if *approvedRelay == "" || *activeRelay == "" || *relayRegistry == "" {
+			return errors.New("audit-relay verify requires --approved-config, --relay-config, --source-registry and relay status JSON on stdin")
+		}
+		inputs := make([]*os.File, 0, 3)
+		for _, path := range []string{*approvedRelay, *activeRelay, *relayRegistry} {
+			file, err := os.Open(path)
+			if err != nil {
+				return errors.New("unable to open a relay commissioning input")
+			}
+			defer file.Close()
+			inputs = append(inputs, file)
+		}
+		result, err := sedm.VerifyRelayCoverage(inputs[0], inputs[1], inputs[2], os.Stdin)
+		if err != nil {
+			return err
+		}
+		if err := emit(result); err != nil {
+			return err
+		}
+		if result.State != "COVERAGE_OBSERVED" {
 			return errBlocked
 		}
 		return nil
