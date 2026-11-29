@@ -4,6 +4,8 @@ The staff member chooses entry or exit, then scans the QR on the gate desk or wa
 
 ## Facility provisioning
 
+Give the witness its own DNS hostname. A browser sending the attendant's client certificate includes credentials for the destination host. Host cookies cover all ports, so the workforce application's hostname must stay separate from the witness hostname. Use host-only session cookies for the workforce app.
+
 1. Apply the M24 migrations, including `V004__m24_gate_attendance.sql`. Configure the workforce identity service to issue facility-scoped HR permissions for staff and attendants. Confirm the staff ID on the HR record before issuing a badge or linking a self-service account.
 2. Select a dedicated gate host on the hospital LAN. Configure internal DNS, trusted HTTPS, reliable time and the actual on-site client subnets. Permit direct connections from those subnets to the listener. Keep WAN, remote-access VPN, guest networks and proxy gateways outside the admitted address ranges. The listener checks the direct peer address. A shared proxy or a NAT that combines off-site and on-site clients removes that distinction.
 3. Issue a server TLS certificate matching the witness DNS name. Store its key and chain in a PKCS12 keystore. Use a separate PKCS12 truststore containing the CA that issues attendant handset certificates. Install a unique client-authentication certificate and its private key using the hospital's managed-device enrollment on each attendant phone. Confirm the selected browser or native build actually presents the certificate to the witness. Staff scanning the posted code need only trust the server certificate.

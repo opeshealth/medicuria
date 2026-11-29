@@ -31,6 +31,18 @@ test("gate scanner accepts typed local QR codes and restricts badge lifecycle ro
  await assert.rejects(witness("https://gate.example/extra","attest","a".repeat(64),gate));
 });
 
+test("a certificate-bearing scan rejects the workforce cookie host even on another port",async t=>{
+ const {witness}=await imp("lib/hr/gate-witness.ts");
+ const previous=Object.getOwnPropertyDescriptor(globalThis,"window");
+ Object.defineProperty(globalThis,"window",{value:{location:new URL("https://staff.example:8443")},configurable:true});
+ t.after(()=>{if(previous)Object.defineProperty(globalThis,"window",previous);else delete globalThis.window;});
+ const fetch=t.mock.method(globalThis,"fetch",async()=>new Response("terminal-proof"));
+ await assert.rejects(witness("https://staff.example:9443","attest","a".repeat(64)),/invalid_gate_site/);
+ assert.equal(fetch.mock.callCount(),0);
+ assert.equal(await witness("https://gate.example:9443","attest","a".repeat(64)),"terminal-proof");
+ assert.equal(fetch.mock.calls[0].arguments[1].credentials,"include");
+});
+
 test("English and French dictionaries define exactly the same keys with matching placeholders", () => {
  const en = Object.keys(i18n.dictionaries.en).sort(), fr = Object.keys(i18n.dictionaries.fr).sort();
  assert.deepEqual(fr, en);

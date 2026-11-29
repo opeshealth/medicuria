@@ -11,6 +11,8 @@ export async function witness(origin:string,operation:"network"|"attest",challen
  const url=new URL(origin);
  if(url.protocol!=="https:"||url.origin!==origin||!/^[a-f0-9]{64}$/.test(challenge))throw new Error("invalid_gate_site");
  if(gateScan!==undefined&&(operation!=="attest"||scanType(gateScan)!=="GATE"))throw new Error("invalid_gate_scan");
+ // Host cookies cover all ports. A certificate-bearing request must use a dedicated witness hostname.
+ if(operation==="attest"&&!gateScan&&url.hostname===window.location.hostname)throw new Error("invalid_gate_site");
  const response=await fetch(new URL("/"+operation,url),{
   method:"POST",mode:"cors",credentials:operation==="attest"&&!gateScan?"include":"omit",redirect:"error",
   cache:"no-store",referrerPolicy:"no-referrer",body:gateScan?challenge+"."+gateScan:challenge,signal:AbortSignal.timeout(5000)
