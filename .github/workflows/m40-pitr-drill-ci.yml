@@ -40,7 +40,7 @@ jobs:
           SYNQORIA_M40_LOCAL_TEST_ROOT="$(mktemp -d)" python -m tools.m40_pitr_drill --allow-local-test-providers --evidence "$RUNNER_TEMP/m40-drill.json"
       - name: Preserve the synthetic run receipt
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: m40-encrypted-pitr-receipt
           path: ${{ runner.temp }}/m40-drill.json
