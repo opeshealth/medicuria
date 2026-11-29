@@ -47,7 +47,9 @@ test("existing sign-in gate and all18 exact role POST contracts are preserved in
 });
 test("featured role order uses existing catalogue and accessible disclosure preserves all other accounts",async()=>{
  const html=await render();const featured=html.slice(0,html.indexOf("<details"));assert.deepEqual([...featured.matchAll(/data-demo-role="([^"]+)"/g)].map(m=>m[1]),["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"]);assert.match(html,/<details class="more"><summary>/);assert.match(css,/font-size:20px/);assert.doesNotMatch(css,/font-size:21px|box-shadow|linear-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
- for(const name of ["ArrowRight","ChevronDown","FlaskConical","Pill","ShieldCheck","Stethoscope","ClipboardCheck","Wallet","Settings"])assert.ok(appRequire("lucide-react")[name],name);
+ const icons=[...html.matchAll(/<button[^>]*data-demo-role="([^"]+)"[^>]*>\s*<svg[^>]*class="([^"]+)"/g)].map(match=>match[2]);
+ assert.equal(icons.length,DEMO_ROLES.length);
+ assert.equal(new Set(icons).size,DEMO_ROLES.length,"each role has its own recognizable outline icon");
 });
 test("an unreachable operations issuer leaves the login page usable in both languages",async()=>{
  discoveryReady=false;

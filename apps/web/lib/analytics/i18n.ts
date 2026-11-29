@@ -137,7 +137,7 @@ const fr: Record<Key, string> = {
  "state.signIn": "Se connecter avec l’identité hospitalière", "state.forbidden": "Vous n’êtes pas autorisé pour cette action ou cet enregistrement.",
  "state.forbiddenHint": "Votre rôle n’inclut pas cette autorisation. Demandez l’accès à votre responsable.",
  "state.notFound": "Cet enregistrement n’existe pas ou est hors de votre hôpital et de votre établissement.", "state.notConfigured": "Le service d’analytique n’est pas configuré pour cet environnement.",
- "state.notConfiguredHint": "Demandez � l�administrateur du d�ploiement de terminer la configuration de l�analytique. R�essayez apr�s confirmation de la disponibilit� du service.",
+ "state.notConfiguredHint": "Demandez à l’administrateur du déploiement de terminer la configuration de l’analytique. Réessayez après confirmation de la disponibilité du service.",
  "disabled.status": "Indisponible dans l’état actuel ({status}).", "disabled.select": "Sélectionnez d’abord un enregistrement.", "disabled.offline": "Indisponible hors ligne.",
  "disabled.input": "Renseignez d’abord les champs obligatoires.",
  "err.generic": "L’action a été refusée ({code}).", "err.permission_denied": "Vous n’avez pas l’autorisation pour cette action.",

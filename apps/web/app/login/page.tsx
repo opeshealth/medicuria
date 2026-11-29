@@ -3,7 +3,7 @@ import Link from "next/link";
 import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
 import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {parseLocale} from "../../lib/m18/documents";
-import {ArrowRight,ChevronDown,FlaskConical,Pill,ShieldCheck,Stethoscope,ClipboardCheck,Wallet,Settings,type LucideIcon} from "lucide-react";
+import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,History,Pill,ScanLine,Settings,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
 
 export const dynamic="force-dynamic";
@@ -17,7 +17,12 @@ const TEXT={
 } as const;
 
 const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
-const ICONS:Record<string,LucideIcon>={doctor:Stethoscope,nurse:ClipboardCheck,pharmacist:Pill,"lab-technician":FlaskConical,accountant:Wallet,"it-admin":Settings};
+const ICONS:Record<string,LucideIcon>={
+ doctor:Stethoscope,nurse:ClipboardCheck,patient:UserRound,pharmacist:Pill,"lab-technician":FlaskConical,
+ radiographer:ScanLine,receptionist:Users,"ward-manager":BedDouble,accountant:Wallet,"hr-manager":BriefcaseBusiness,
+ procurement:ShoppingCart,stores:Boxes,facilities:Wrench,driver:Ambulance,dietitian:Utensils,
+ mortuary:Archive,"it-admin":Settings,auditor:History
+};
 
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[]}>}){
  const params=await searchParams,locale=parseLocale(params.lang),t=TEXT[locale];
@@ -34,7 +39,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
  const featured=FEATURED.map(id=>DEMO_ROLES.find(role=>role.id===id)).filter((role):role is (typeof DEMO_ROLES)[number]=>!!role);
  const others=DEMO_ROLES.filter(role=>!FEATURED.includes(role.id));
  const account=(role:(typeof DEMO_ROLES)[number])=>{
-  const Icon=ICONS[role.id]??ShieldCheck;
+  const Icon=ICONS[role.id]??UserRound;
   return <li key={role.id}><form method="post" action="/api/operations/auth/demo-start">
    <input type="hidden" name="role" value={role.id}/>
    <button type="submit" disabled={!available} className={styles.role} data-demo-role={role.id} aria-label={t.as+" "+role[locale]}><Icon size={26} aria-hidden="true"/><span>{role[locale]}</span><ArrowRight size={22} aria-hidden="true"/></button>

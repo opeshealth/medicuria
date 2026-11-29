@@ -1,6 +1,6 @@
 #requires -Version 7.0
 <# Local synthetic preview only. This helper is not production deployment tooling.
-   Syntax-reviewed; actual continuous publishing requires a supervised first run.
+   Publishes a checked build and verifies the installed desktop sign-in over HTTPS.
    Launch a watcher with Start-Process pwsh -WindowStyle Hidden, as the coordinator directs.
 #>
 [CmdletBinding()]
@@ -34,7 +34,7 @@ $OverlayFile=Assert-Child $OverlayFile $RunRoot
 $buildRoot=Assert-Child (Join-Path $RunRoot 'preview-builds') $RunRoot
 $nextSource=Assert-Child (Join-Path $RepositoryRoot 'apps\web\.next') $RepositoryRoot
 $tsconfig=Assert-Child (Join-Path $RepositoryRoot 'apps\web\tsconfig.json') $RepositoryRoot
-$watchRoots=@('apps\web\app','apps\web\components','apps\web\lib')|ForEach-Object{Assert-Child (Join-Path $RepositoryRoot $_) $RepositoryRoot}
+$watchRoots=@('apps\web\app','apps\web\components','apps\web\lib','packages\ux-core\src')|ForEach-Object{Assert-Child (Join-Path $RepositoryRoot $_) $RepositoryRoot}
 if(!(Test-Path -LiteralPath $OverlayFile -PathType Leaf)){throw 'Existing preview overlay is required; no stack initialization is performed.'}
 function Hash-Bytes([byte[]]$Bytes){return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))}
 function Source-Fingerprint{
@@ -84,11 +84,32 @@ function Compose-Arguments{
  return ,$arguments
 }
 function Verify-Preview{
- for($attempt=0;$attempt -lt 30;$attempt++){
-  try{$response=Invoke-WebRequest -Uri $PreviewUri -MaximumRedirection 5 -TimeoutSec 10;if($response.StatusCode -ge 200 -and $response.StatusCode -lt 400){return}}catch{}
-  Start-Sleep -Seconds 1
- }
- throw 'Preview HTTPS verification failed; certificate verification was not bypassed.'
+ $handler=[Net.Http.HttpClientHandler]::new()
+ $handler.AllowAutoRedirect=$false
+ $handler.UseCookies=$false
+ $client=[Net.Http.HttpClient]::new($handler)
+ $client.Timeout=[TimeSpan]::FromSeconds(8)
+ try{
+  for($attempt=0;$attempt -lt 15;$attempt++){
+   try{
+    $page=$client.GetStringAsync($PreviewUri).GetAwaiter().GetResult()
+    if(!$page.Contains('<html')){throw 'Workspace did not return HTML.'}
+    $login=$client.GetStringAsync([uri]::new($PreviewUri,'/login')).GetAwaiter().GetResult()
+    if(!$login.Contains('<main')){throw 'Sign-in page did not render.'}
+    if($login.Contains('data-testid="demo-panel"')){
+     $start=$client.GetAsync([uri]::new($PreviewUri,'/api/operations/auth/start')).GetAwaiter().GetResult()
+     try{
+      $destination=$start.Headers.Location
+      if([int]$start.StatusCode -ne 302 -or !$destination -or !$destination.IsAbsoluteUri -or $destination.Scheme -ne 'https' -or $destination.Host -ne 'oidc-synthetic.test'){
+       throw 'The local demo cannot start its configured sign-in.'
+      }
+     }finally{$start.Dispose()}
+    }
+    return
+   }catch{Start-Sleep -Seconds 1}
+  }
+  throw 'Workspace, login or identity redirect failed verification over trusted HTTPS.'
+ }finally{$client.Dispose()}
 }
 function Publish-Preview([string]$ExpectedSource){
  $mutex=[Threading.Mutex]::new($false,'Local\SynqoriaUiPreviewPublisher')
@@ -100,7 +121,7 @@ function Publish-Preview([string]$ExpectedSource){
   $configBefore=[IO.File]::ReadAllBytes($tsconfig)
   Push-Location $RepositoryRoot
   try{
-   Invoke-Checked 'node' @('--test','tests/unified_workspace_navigation.test.mjs','tests/unified_workspace_home.test.mjs','tests/m04_encounter_workspace_navigation.test.mjs','tests/m10_nurse_workspace_navigation.test.mjs','tests/m11_lab_workspace_navigation.test.mjs','tests/m13_pharmacy_workspace.test.mjs')
+   Invoke-Checked 'node' @('--test','tests/platform_shell_layout.test.mjs','tests/unified_workspace_navigation.test.mjs','tests/unified_workspace_home.test.mjs','tests/m04_encounter_workspace_navigation.test.mjs','tests/m10_nurse_workspace_navigation.test.mjs','tests/m11_lab_workspace_navigation.test.mjs','tests/m13_pharmacy_workspace.test.mjs','tests/login_workspace_ui.test.mjs','tests/auth_navigation_recovery.test.mjs','tests/m05_to_m06_handoff.test.mjs','tests/m18_portal_navigation.test.mjs')
    Invoke-Checked 'npm.cmd' @('run','build','--workspace','packages/ux-core')
    Invoke-Checked 'npm.cmd' @('run','build','--workspace','apps/web','--','--webpack')
   }finally{Restore-GeneratedTsconfig $configBefore;Pop-Location}
@@ -150,18 +171,26 @@ function Publish-Preview([string]$ExpectedSource){
 }
 $lastSeen=Source-Fingerprint
 $lastAttempt=$null
-if(!$SkipInitialPublish){Publish-Preview $lastSeen;$lastAttempt=$lastSeen}
+if(!$Watch -and !$SkipInitialPublish){Publish-Preview $lastSeen}
 if($Watch){
  if($SkipInitialPublish){$lastAttempt=$lastSeen}
  $changedAt=[DateTime]::UtcNow
+ $retryCount=0
  Write-Host 'Watching local UI source; stable edits wait20seconds before serialized checks/build/publication.'
  while($true){
   Start-Sleep -Seconds 2
   $fingerprint=Source-Fingerprint
-  if($fingerprint -ne $lastSeen){$lastSeen=$fingerprint;$changedAt=[DateTime]::UtcNow}
+  if($fingerprint -ne $lastSeen){$lastSeen=$fingerprint;$changedAt=[DateTime]::UtcNow;$retryCount=0}
   if($lastSeen -ne $lastAttempt -and ([DateTime]::UtcNow-$changedAt).TotalSeconds -ge 20){
    $lastAttempt=$lastSeen
-   try{Publish-Preview $lastSeen}catch{Write-Warning 'Preview update failed safely. Existing preview retained or rollback attempted; inspect the failed check and retry on the next edit.'}
+   try{Publish-Preview $lastSeen}catch{
+    Write-Warning ("Preview update stopped. "+$_.Exception.Message)
+    if($retryCount -lt 1){
+     $retryCount++
+     $lastAttempt=$null
+     $changedAt=[DateTime]::UtcNow
+    }
+   }
   }
  }
 }

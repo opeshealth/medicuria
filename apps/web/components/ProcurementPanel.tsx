@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
+import {StructuredRecord} from "./StructuredRecord";
 import {codeLabel,useT,type TFn} from "./OpsLang";
 import type {Key} from "../lib/ops-lang/i18n";
 
@@ -21,7 +22,7 @@ function message(error:unknown,t:TFn){return error instanceof Error?error.messag
  * submits and displays authoritative rows. The PO/GRN print models are unapproved specimens.
  */
 export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}:Props){
- const {t}=useT();
+ const {t,lang}=useT();
  const [summary,setSummary]=useState<Summary|null>(null);
  const [notice,setNotice]=useState("");
  const [busy,setBusy]=useState(false);
@@ -112,7 +113,7 @@ export function ProcurementPanel({call,itemId,status,version,screenId,onChanged}
    </div>}
    {doc&&<div role="region" aria-label={t("proc.printModel")} className={styles.opsTableWrap}>
     <p className={styles.caption}>{t("proc.docCaption",{en:String(doc.titleEn),fr:String(doc.titleFr),status:String(doc.templateStatus).replaceAll("_"," ")})}</p>
-    <pre>{JSON.stringify(doc,null,1)}</pre>
+    <StructuredRecord value={doc} lang={lang}/>
     <button type="button" onClick={()=>setDoc(null)}>{t("common.close")}</button>
    </div>}
   </>}

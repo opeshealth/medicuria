@@ -1,0 +1,36 @@
+.page {
+  box-sizing: border-box;
+  max-width: 64rem;
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  font-size: 20px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--text, #172b4d);
+  background: var(--surface, #fff);
+}
+.page * { box-sizing: border-box; }
+.page h1 { font-size: 1.8em; line-height: 1.2; }
+.page h2 { font-size: 1.25em; }
+.page a { color: var(--navy, #073656); text-underline-offset: .2em; }
+.page a:focus-visible { outline: 3px solid var(--focus, #1664d4); outline-offset: 4px; }
+.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.nav a, .card a { display: inline-flex; align-items: center; min-height: 48px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; margin: 2rem 0; }
+.card { min-width: 0; padding: 1.25rem; border: 1px solid var(--border, #dedcd5); border-radius: .4rem; }
+.card svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+/* Printed documents use the existing paper and type rules. */
+@media screen {
+  .document { font-size: 20px; overflow-wrap: anywhere; }
+  .document :global(.syn-doc-toolbar) { gap: 1rem; flex-wrap: wrap; }
+  .document :global(.syn-doc-toolbar) > div { min-width: 0; max-width: 100%; }
+  .document :global(.syn-doc-paper) { box-sizing: border-box; min-width: 0; max-width: 100%; font-size: 20px; }
+  .document :global(.syn-doc-sample-ribbon), .document small, .document code,
+  .document li, .document p, .document a { font-size: 20px; }
+}
+@media screen and (max-width: 480px) {
+  .document :global(.syn-doc-paper) { padding: 1rem; margin: 0; }
+  .document :global(.syn-doc-toolbar), .page { padding: 1rem; }
+}

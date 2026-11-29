@@ -1,2 +1,45 @@
-import { ShellFrame } from '../../components/ShellFrame';
-export default function Page(){return <ShellFrame shell="portal" />;}
+import Link from "next/link";
+import {Files, UserRound} from "lucide-react";
+import {parseLocale} from "../../lib/m18/documents";
+import styles from "../../components/m18/portal-entry.module.css";
+
+export const metadata={title:"SYNQORIA patient portal",robots:{index:false,follow:false}};
+
+const copy={
+ en:{
+  title:"Patient portal", body:"Open your record, request an appointment or read messages from your care team.",
+  access:"Patient access", note:"Use your verified patient session to open your own record or that of a dependent you are authorised to represent.",
+  enter:"Open patient portal", documents:"Blank document samples",
+  samples:"View the hospital’s blank templates. They contain no patient information.",
+  browse:"Browse document samples", home:"Back to SYNQORIA"
+ },
+ fr:{
+  title:"Portail patient", body:"Consultez votre dossier, demandez un rendez-vous ou lisez les messages de votre équipe soignante.",
+  access:"Accès patient", note:"Une session patient vérifiée vous permet d’ouvrir votre dossier ou celui d’une personne que vous êtes autorisé à représenter.",
+  enter:"Ouvrir le portail patient", documents:"Modèles de documents vierges",
+  samples:"Consultez les modèles vierges de l’hôpital. Ils ne contiennent aucune information patient.",
+  browse:"Consulter les modèles", home:"Retour à SYNQORIA"
+ }
+};
+
+export default async function PortalEntry({searchParams}:{searchParams:Promise<{lang?:string|string[]}>}){
+ const locale=parseLocale((await searchParams).lang);
+ const t=copy[locale],other=locale==="fr"?"en":"fr";
+ return <main className={styles.page} lang={locale}>
+  <nav className={styles.nav} aria-label={t.title}>
+   <Link href={"/?lang="+locale}>{t.home}</Link>
+   <Link href={"/portal?lang="+other} hrefLang={other}>{other==="fr"?"Français":"English"}</Link>
+  </nav>
+  <h1>{t.title}</h1><p>{t.body}</p>
+  <div className={styles.cards}>
+   <section className={styles.card}>
+    <UserRound aria-hidden="true"/><h2>{t.access}</h2><p>{t.note}</p>
+    <Link href={"/portal/patient?lang="+locale}>{t.enter}</Link>
+   </section>
+   <section className={styles.card}>
+    <Files aria-hidden="true"/><h2>{t.documents}</h2><p>{t.samples}</p>
+    <Link href={"/portal/documents?lang="+locale}>{t.browse}</Link>
+   </section>
+  </div>
+ </main>;
+}

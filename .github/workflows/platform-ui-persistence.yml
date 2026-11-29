@@ -2,6 +2,29 @@ name: Platform navigation and form save regression
 on:
   pull_request:
     paths:
+      - 'deploy/synthetic/e2e/auth-navigation.mjs'
+      - 'deploy/synthetic/e2e/tls-edge.mjs'
+      - 'apps/web/app/portal/**'
+      - 'apps/web/components/m18/**'
+      - 'apps/web/app/workforce/clinical/StaffPreferences.tsx'
+      - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
+      - 'apps/web/lib/m05/observation-handoff.ts'
+      - 'tests/auth_navigation_recovery*'
+      - 'tests/gs06_preferences_hydration*'
+      - 'tests/m05_to_m06_handoff*'
+      - 'tests/m06_shared_context*'
+      - 'tests/m18_portal_navigation*'
+      - 'tests/m18_portal_draft_guard*'
+      - 'tests/workspace_recommendations*'
+      - 'tests/structured_staff_detail*'
+      - 'apps/web/components/StructuredRecord.tsx'
+      - 'apps/web/components/structured-record.module.css'
+      - 'apps/web/components/ProcurementPanel.tsx'
+      - 'tests/m25_m27_presentation*'
+      - 'apps/web/components/OperationsWorkbench.tsx'
+      - 'apps/web/components/transport/**'
+      - 'apps/web/app/workforce/mortuary/**'
+      - 'apps/web/app/workforce/clinical/*/page.tsx'
       - 'apps/web/components/app-shell/**'
       - 'apps/web/components/notes/**'
       - 'apps/web/components/registry/**'
@@ -63,6 +86,8 @@ jobs:
           tests/m04_encounter_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs
           tests/m13_pharmacy_workspace.test.mjs
           tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs
+          tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs
+          tests/m18_portal_navigation.test.mjs
       - name: Build actual web application
         run: |
           npm run build --workspace=packages/ux-core
@@ -84,6 +109,14 @@ jobs:
           node tests/m05_note_editor_persistence.browser.mjs
           node tests/m05_handoff_navigation.browser.mjs
           node tests/m06_context_isolation.browser.mjs
+          node tests/m05_to_m06_handoff.browser.mjs
+          node tests/m06_shared_context.browser.mjs
+          node tests/gs06_preferences_hydration.browser.mjs
+          node tests/m18_portal_navigation.browser.mjs
+          node tests/m18_portal_draft_guard.browser.mjs
+          node tests/workspace_recommendations.browser.mjs
+          node tests/m25_m27_presentation.browser.mjs
+          node tests/structured_staff_detail.browser.mjs
           node tests/m31_template_editor_persistence.browser.mjs
           node tests/m01_attribute_editor_persistence.browser.mjs
           node tests/m05_diagnosis_editor_persistence.browser.mjs

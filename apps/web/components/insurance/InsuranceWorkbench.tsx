@@ -1,4 +1,5 @@
 "use client";
+import {StructuredRecord} from "../StructuredRecord";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
@@ -230,9 +231,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
    </table></div>}
    {selected&&<details className={styles.details} open={screen==="M20-S03"}>
     <summary>{t.detail}: {selected.id}</summary>
-    <dl>{Object.entries(detail??selected).filter(([,v])=>v===null||typeof v!=="object").map(([k,v])=><div key={k}>
-     <dt>{k.replaceAll("_"," ")}</dt><dd>{String(v??"—")}</dd></div>)}</dl>
-    {Array.isArray(detail?.services)&&<pre>{JSON.stringify(detail?.services,null,1)}</pre>}
+    <StructuredRecord value={Object.fromEntries(Object.entries(detail??selected).filter(([key])=>!["versions","validations","adjudications","appeals","settlement"].includes(key)))} lang={lang}/>
    </details>}
    {screen==="M20-S01"&&checks.length>0&&<details className={styles.details} open><summary>{t.history} ({checks.length})</summary>
     <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>{t.decision}</th><th>{t.confirmedFrom}</th><th>{t.confirmedTo}</th><th>{t.validUntil}</th><th>{t.exclusions}</th></tr></thead>
@@ -240,7 +239,7 @@ export function InsuranceWorkbench({screen}:{screen:Screen}){
       <td>{String(c.valid_until??"—")}</td><td>{String(c.exclusions??"—")}</td></tr>)}</tbody></table></div></details>}
    {detail&&route==="claims"&&<details className={styles.details}><summary>{t.full}</summary>
     <p>{t.versions}: {((detail.versions as Row[]|undefined)??[]).length}</p>
-    <pre>{JSON.stringify({validations:detail.validations,adjudications:detail.adjudications,appeals:detail.appeals,settlement:detail.settlement},null,1)}</pre></details>}
+    <StructuredRecord value={{versions:detail.versions,validations:detail.validations,adjudications:detail.adjudications,appeals:detail.appeals,settlement:detail.settlement}} lang={lang}/></details>}
    {findings.length>0&&<div role="alert"><h3>{t.findings}</h3><ul>{findings.map((f,i)=><li key={i}>{String(f.kind)} · {String(f.codeSystem)} / {String(f.code)}</li>)}</ul></div>}
   </div>}
   {state==="ready"&&<div className={styles.panel}>

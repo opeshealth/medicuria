@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
@@ -45,6 +45,17 @@ const source=readFileSync(path.join(repository,"apps/web/app/workforce/clinical/
 const catalog=JSON.parse(readFileSync(path.join(repository,"apps/web/lib/app-shell/catalog.json"),"utf8"));
 const state={signedIn:false,identityReady:false,user:null,facility:null,statuses:Object.fromEntries(catalog.groups.flatMap(group=>group.modules).map(module=>[module.id,"setup"]))};
 function render(screenId){return renderToStaticMarkup(React.createElement(AppShell,{shell:"workforce",state},React.createElement(SharedWorkspace,{screenId})));}
+
+test("workspace source and translations decode as UTF-8 before publication",()=>{
+ const decoder=new TextDecoder("utf-8",{fatal:true});
+ for(const directory of ["apps/web/app","apps/web/components","apps/web/lib","packages/ux-core/src"]){
+  const root=path.join(repository,directory);
+  for(const relative of readdirSync(root,{recursive:true})){
+   if(!/\.(?:css|json|m?js|tsx?)$/.test(relative))continue;
+   assert.doesNotThrow(()=>decoder.decode(readFileSync(path.join(root,relative))),path.join(directory,relative));
+  }
+ }
+});
 
 test("shared task surfaces retain one persistent global navigation rail",()=>{
  for(const screenId of ["G-S01","G-S02","G-S04","G-S05","G-S07","G-S08","G-S09"]){

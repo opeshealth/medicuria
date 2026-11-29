@@ -1,5 +1,6 @@
 import {cookies} from "next/headers";
 import Link from "next/link";
+import styles from "./portal-entry.module.css";
 import {PatientPortalLocaleLink} from "./PatientPortalLocaleLink";
 import {PatientPortal,type Screen} from "./PatientPortal";
 import {patientCookieName} from "../../lib/m18/patient-policy";
@@ -7,15 +8,15 @@ import type {Locale} from "../../lib/m18/patient-i18n";
 
 const TEXT = {
  en: {title: "Patient portal", signin: "Sign in required",
-  body: "Patient sign-in is provided by the verified patient session. No patient session is present, so no portal content is shown.",
+  body: "Use your hospital’s patient sign-in to open your record.",
   na: "The patient portal is not available",
-  naBody: "Patient sign-in is not configured on this deployment, so the portal is closed.",
-  docs: "Portal document samples", lang: "Francais"},
+  naBody: "Your hospital’s patient sign-in is unavailable. Contact the patient support team if you need access.",
+  docs: "Portal document samples", lang: "Français"},
  fr: {title: "Portail patient", signin: "Connexion requise",
-  body: "La connexion patient est assuree par la session patient verifiee. Aucune session patient n'est presente : aucun contenu du portail n'est affiche.",
+  body: "Utilisez la connexion patient de votre établissement pour accéder à votre dossier.",
   na: "Le portail patient n'est pas disponible",
-  naBody: "La connexion patient n'est pas configuree sur ce deploiement : le portail est ferme.",
-  docs: "Modeles de documents du portail", lang: "English"}
+  naBody: "La connexion patient de votre établissement est indisponible. Si vous avez besoin d’un accès, contactez l’assistance aux patients.",
+  docs: "Modèles de documents du portail", lang: "English"}
 } as const;
 
 /** Server component. Fails closed: the portal client mounts only when a patient session cookie is configured AND present.
@@ -24,8 +25,8 @@ export async function PatientPortalGate({locale,initial}:{locale:Locale;initial?
  const t = TEXT[locale];
  const name = patientCookieName();
  const present = name !== null && (await cookies()).has(name);
- return <main lang={locale} style={{maxWidth: "64rem", margin: "1rem auto", padding: "0 1rem"}}>
-  <nav aria-label={t.title}><PatientPortalLocaleLink locale={locale} initial={initial}/>{" "}
+ return <main lang={locale} className={styles.page}>
+  <nav className={styles.nav} aria-label={t.title}><Link href={"/portal?lang="+locale}>{t.title}</Link><PatientPortalLocaleLink locale={locale} initial={initial}/>{" "}
    <Link href={"/portal/documents?lang=" + locale}>{t.docs}</Link></nav>
   {present ? <PatientPortal initial={initial} initialLocale={locale} /> : <section role="alert" aria-labelledby="pp-h">
    <h1 id="pp-h">{name === null ? t.na : t.signin}</h1>
