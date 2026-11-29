@@ -253,24 +253,48 @@ async function selectNote(main, ctx) {
   await main.locator("#note-encounter").selectOption(ctx.encounter);
   await main.locator("#note-id").selectOption(ctx.note);
 }
-async function readStatus(page, ctx, ...segments) {
+async function readRecord(page, ctx, ...segments) {
   const path = "/api/clinical/longitudinal/" + [ctx.patient, ctx.encounter, ...segments].map(encodeURIComponent).join("/");
-  return page.evaluate(async url => (await fetch(url, {credentials: "same-origin", cache: "no-store", redirect: "error"})).status, path);
+  return page.evaluate(async url => {
+    const response = await fetch(url, {credentials: "same-origin", cache: "no-store", redirect: "error"});
+    return {status: response.status, body: await response.json()};
+  }, path);
+}
+async function requireNoteDenials(browser, lang, ctx, persona, allowedStatuses) {
+  const session = await browser.newContext({ignoreHTTPSErrors: true});
+  try {
+    const page = await session.newPage();
+    await signIn(page, persona);
+    await page.goto(WEB + "/workforce/clinical/M05-S04");
+    await shellLang(page, lang);
+    if (persona === "wardclerk") {
+      const worklist = await page.evaluate(async patient => {
+        const response = await fetch("/api/beds/proxy/encounter-worklist-patient/" + patient, {cache: "no-store"});
+        return response.status;
+      }, ctx.patient);
+      if (worklist !== 200) throw new Error("ward clerk clinical worklist returned " + worklist);
+    }
+    for (const segments of [["notes", ctx.note], ["note-index"]]) {
+      const reply = await readRecord(page, ctx, ...segments);
+      if (!allowedStatuses.includes(reply.status)) throw new Error(persona + " " + segments[0] + " returned " + reply.status);
+      if (reply.body?.status !== reply.status || typeof reply.body.code !== "string"
+          || Object.keys(reply.body).some(key => !["status", "code"].includes(key))
+          || [ctx.title, ctx.note, ctx.patient, ctx.encounter].some(value => reply.body.code.includes(value))) {
+        throw new Error(persona + " denial did not return the private error envelope");
+      }
+    }
+    if ((await page.locator("main").innerText()).includes(ctx.title)) throw new Error(persona + " rendered the private note title");
+  } finally {
+    await session.close();
+  }
 }
 async function refusals(browser, lang, ctx) {
   if (!ctx.note) throw new Blocked("no saved note for the access checks");
-  const unauthorized = await browser.newContext({ignoreHTTPSErrors: true});
+  const route = WEB + "/workforce/clinical/M05-S04";
+  await requireNoteDenials(browser, lang, ctx, "procurement", [401]);
+  await requireNoteDenials(browser, lang, ctx, "wardclerk", [403, 404]);
   const authorized = await browser.newContext({ignoreHTTPSErrors: true});
   try {
-    const other = await unauthorized.newPage();
-    await signIn(other, "procurement");
-    const route = WEB + "/workforce/clinical/M05-S04";
-    await other.goto(route);
-    const denied = await readStatus(other, ctx, "notes", ctx.note);
-    if (![403, 404].includes(denied)) throw new Error("other role note read returned " + denied);
-    const deniedIndex = await readStatus(other, ctx, "note-index");
-    if (![403, 404].includes(deniedIndex)) throw new Error("other role note index returned " + deniedIndex);
-    if ((await other.locator("main").innerText()).includes(ctx.title)) throw new Error("unauthorized note title rendered");
     const page = await authorized.newPage();
     await signIn(page, "chartclinician");
     await page.goto(route);
@@ -281,21 +305,20 @@ async function refusals(browser, lang, ctx) {
     await load.click();
     await main.locator('[data-clinical-status="unavailable"]').waitFor();
     await authorized.setOffline(false);
-    const unknown = await readStatus(page, ctx, "notes", require("node:crypto").randomUUID());
+    const {status: unknown} = await readRecord(page, ctx, "notes", require("node:crypto").randomUUID());
     if (unknown !== 404) throw new Error("unknown note returned " + unknown);
     await load.click();
     await main.locator('[data-clinical-status="ready"]').waitFor();
     if (await main.locator("#note-id").inputValue() !== ctx.note) throw new Error("authorized note missing before sign-out");
     await authorized.clearCookies();
-    const signedOut = await readStatus(page, ctx, "notes", ctx.note);
+    const {status: signedOut} = await readRecord(page, ctx, "notes", ctx.note);
     if (signedOut !== 401) throw new Error("signed-out note read returned " + signedOut);
     await load.click();
     await main.locator('[data-clinical-status="login"]').waitFor();
     if (await main.locator("#note-id").inputValue() || await main.locator("section[aria-label]").count()
         || (await main.innerText()).includes(ctx.title)) throw new Error("private note still rendered after sign-out");
-    return "verified role and index denial, cleared open note after sign-out, offline feedback and unknown-note refusal";
+    return "procurement denied at clinical admission; admitted ward clerk denied note and index; offline, unknown note and post-sign-out clearing verified";
   } finally {
-    await unauthorized.close();
     await authorized.close();
   }
 }
