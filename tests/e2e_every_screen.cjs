@@ -34,9 +34,10 @@ for (const line of fs.readFileSync(path.join(ROOT, "deploy/synthetic/init/person
   const [module, key] = line.split("|");
   if (!primary.has(module)) primary.set(module, key);
 }
-// M24 and M26 need governed values with no default, so their services stay off unless configured.
-const GOVERNED_OFF = new Set(["M24", "M26"]);
-const governedConfigured = { M24: Boolean(process.env.SYNQORIA_HR_MIN_REST_HOURS), M26: Boolean(process.env.SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS) };
+// The overlay configures these services inside their containers. Only a supplied runtime inventory establishes that a service was stopped.
+const governedServices = { M24: "hr-payroll-core", M26: "nutrition-core" };
+const serviceInventory = process.env.SYNQORIA_E2E_RUNNING_SERVICES;
+const runningServices = serviceInventory === undefined ? null : new Set(serviceInventory.split(/\s+/).filter(Boolean));
 // Only these English/French phrases and the stable class identify the UnintegratedScreen placeholder.
 const UNINTEGRATED_TEXT = ["Route mounted · domain backend not integrated", "Page accessible · service métier non intégré"];
 
@@ -115,7 +116,8 @@ async function loadScreen(context, screen, persona, route) {
     if (text.length < 20) return ["fail", `empty body (${text.length} chars)`];
     const refused = apiResponses.filter(r => r.code === "module_not_authorized");
     if (refused.length) return ["off", `module_not_authorized: ${[...new Set(refused.map(r => r.path))].slice(0, 3).join(", ")}`];
-    if (GOVERNED_OFF.has(screen.module) && !governedConfigured[screen.module]) return ["off", "governed configuration not supplied; service not started"];
+    const service = governedServices[screen.module];
+    if (service && runningServices && !runningServices.has(service)) return ["off", service + " is absent from the running Compose services"];
     const broken = apiResponses.filter(r => r.status >= 500);
     if (broken.length) return ["fail", `API 5xx: ${broken.slice(0, 3).map(r => `${r.path}=${r.status}${r.code ? ":" + r.code : ""}`).join(", ")}`];
     return ["pass", `document ${docStatus}, ${apiResponses.length} API calls`];

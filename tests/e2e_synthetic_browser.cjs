@@ -29,13 +29,13 @@ function sql(db, query) {
 
 const T = {
   en: { register: "Register provisional patient", cleared: "I have reviewed possible duplicates and none matches", name: "Legal name", language: "Language", registered: "Registered", birth: "Birth information",
-    addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability", book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", resource: "Resource UUID", done: "Action accepted by the service", wardsTitle: "Wards and occupancy", create: "Create record", refresh: "Refresh",
-    intakeSubmit: "Register provisional patient and open triage case", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", patientUuid: "Patient UUID", encounterUuid: "Encounter UUID", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation", toggle: "Français",
-    provisionBtn: "Create encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations", langButton: "EN" },
+    addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability", book: "Book appointment", proof: "Independent patient proof UUID", slot: "Available slot UUID", resource: "Resource UUID", done: "Action accepted by the service", wardsTitle: "Wards and occupancy", create: "Create record", refresh: "Refresh",
+    intakeSubmit: "Register provisional patient and open triage case", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation",
+    provisionBtn: "Create encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations" },
   fr: { register: "Enregistrer un patient provisoire", cleared: "J'ai vérifié les doublons possibles et aucun ne correspond", name: "Nom légal", language: "Langue", registered: "Enregistré", birth: "Information de naissance",
-    addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité", book: "Réserver le rendez-vous", subject: "UUID du patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", resource: "UUID de la ressource", done: "Action acceptée par le service", wardsTitle: "Services et occupation", create: "Créer", refresh: "Actualiser",
-    intakeSubmit: "Enregistrer le patient provisoire et ouvrir le dossier de triage", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", patientUuid: "UUID du patient", encounterUuid: "UUID de la consultation", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation", toggle: "Français",
-    provisionBtn: "Créer la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées", langButton: "FR" },
+    addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité", book: "Réserver le rendez-vous", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", resource: "UUID de la ressource", done: "Action acceptée par le service", wardsTitle: "Services et occupation", create: "Créer", refresh: "Actualiser",
+    intakeSubmit: "Enregistrer le patient provisoire et ouvrir le dossier de triage", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation",
+    provisionBtn: "Créer la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées" },
 };
 
 class Blocked extends Error {}
@@ -63,12 +63,10 @@ async function setLang(page, lang) {
   const seen = await sel.inputValue();
   if (seen !== lang) throw new Error(`language switch to ${lang} did not apply (select=${seen})`);
 }
-async function openToggled(page, screen, lang, toggle) {
-  // Screens with a toggle button instead of a language select.
-  await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(800);
-  if (lang === "fr") await page.getByRole("button", { name: toggle, exact: true }).click();
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
+async function openWithShellLanguage(page, screen, lang) {
+  await page.goto(WEB + "/workforce/clinical/" + screen, { waitUntil: "domcontentloaded" });
+  await page.locator("header").getByRole("button", { name: lang === "fr" ? /^FR,/ : /^EN,/ }).click();
+  await page.waitForFunction(l => document.documentElement.lang === l && document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
 }
 async function open(page, screen, lang) {
   await page.goto(WEB + `/workforce/clinical/${screen}`, { waitUntil: "domcontentloaded" });
@@ -177,8 +175,8 @@ async function M04placement(page, lang, { patient, encounter, bedCode }) {
   const t = T[lang];
   await signIn(page, "wardclerk");
   await open(page, "M04-S05", lang);
-  await page.locator("#dp-enc").fill(encounter);
-  await page.locator("#dp-pat").fill(patient);
+  await page.locator("#dp-pat").selectOption(patient);
+  await page.locator("#dp-enc").selectOption(encounter);
   await page.locator("#dp-ev").fill("SYNTHETIC CONSENT FORM 1");
   const c = awaitResponse(page, r => /\/api\/beds\/proxy\/consent\//.test(r.url()) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.recordConsent }).click();
@@ -188,8 +186,8 @@ async function M04placement(page, lang, { patient, encounter, bedCode }) {
   await open(page, "M04-S04", lang);
   await page.getByRole("button", { name: /SYN-W1/ }).first().click();
   await page.getByRole("button", { name: bedCode, exact: true }).click();
-  await page.locator("#bb-enc").fill(encounter);
-  await page.locator("#bb-pat").fill(patient);
+  await page.locator("#bb-pat").selectOption(patient);
+  await page.locator("#bb-enc").selectOption(encounter);
   const a = awaitResponse(page, r => /\/api\/beds\/proxy\/assign\//.test(r.url()) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.assign }).click();
   const ar = await a;
@@ -245,25 +243,24 @@ async function provision(page, lang, persona) {
   state[lang] = { ...state[lang], encounter: { patient, encounter } };
   return { patient, encounter };
 }
-// Check-in and activation on M04-S02. The clinician persona has no worklist capability, so the identifiers are typed here rather than arriving from a worklist row.
-async function M04start(page, lang, { encounter }) {
+// The embedded encounter commands take their verified context from the overview's patient and encounter pickers.
+async function M04start(page, lang, { patient, encounter }) {
   const t = T[lang];
   await signIn(page, "clinician");
-  await page.goto(WEB + "/workforce/clinical/M04-S02", { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(800);
-  if (lang === "fr") await page.getByRole("button", { name: t.langButton, exact: true }).click();
-  await page.waitForFunction(l => document.querySelector("main")?.lang === l, lang, { timeout: 10000 });
-  const panel = page.locator("section:has(#es-patient)");
-  await panel.locator("#es-patient").selectOption(state[lang].encounter.patient);
-  await panel.locator("#es-encounter").selectOption(encounter);
-  await panel.getByRole("button", { name: t.loadEnc, exact: true }).click();
+  await openWithShellLanguage(page, "M04-S02", lang);
+  const overview = page.locator('main[data-real-screen-id="M04-S02"]');
+  await overview.locator("#lr-patient").selectOption(patient);
+  await overview.locator("#lr-encounter").selectOption(encounter);
+  await overview.getByRole("button", { name: lang === "fr" ? "Charger le dossier autorisé" : "Load authorized record", exact: true }).click();
+  await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  const panel = page.getByRole("region", { name: lang === "fr" ? "Enregistrement et activation de la consultation" : "Encounter check-in and activation", exact: true });
   await panel.locator('[data-encounter-status="ready"]').waitFor({ timeout: 15000 });
   for (const [label, operation] of [[t.checkin, "encounter.checkin"], [t.activate, "encounter.activate"]]) {
     const r = await clickAwaiting(page, label, "/encounter-commands", panel);
     if (r.status() !== 200) throw new Error(`${operation} answered ${r.status()}: ${(await r.text()).slice(0, 200)}`);
-    await panel.locator('[data-encounter-status="done"]').waitFor({ timeout: 15000 });
   }
-  await panel.locator('[data-encounter-stage="ACTIVE"]').waitFor({ timeout: 10000 });
+  await panel.locator('[data-encounter-stage="ACTIVE"]').waitFor({ timeout: 15000 });
+  state[lang].activeEncounter = { patient, encounter };
 }
 async function admissionStep(page, lang, persona, { patient, encounter }, label, operation, fill) {
   const t = T[lang];
@@ -281,6 +278,7 @@ async function admissionStep(page, lang, persona, { patient, encounter }, label,
 async function M04admission(page, lang) {
   const t = T[lang];
   const { patient, encounter } = await provision(page, lang, "wardclerk");
+  await M04start(page, lang, { patient, encounter });
   await signIn(page, "wardmanager");
   const occupancy = awaitResponse(page, r => /\/api\/beds\/proxy\/occupancy$/.test(new URL(r.url()).pathname));
   await open(page, "M04-S04", lang);
@@ -303,10 +301,12 @@ async function M04admission(page, lang) {
   const grant = await clickAwaiting(page, t.grantWard, "/staff-grants");
   if (grant.status() !== 200 && grant.status() !== 409) throw new Error(`ward grant answered ${grant.status()}: ${(await grant.text()).slice(0, 200)}`);
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM ward_staff_grants WHERE ward_id='${wardId}' AND staff_id='${e2eId("WARD")}' AND privilege='ADMIT' AND revoked_at IS NULL`) !== "1") throw new Error("ward grant not in database");
-  await M04start(page, lang, { encounter });
   await admissionStep(page, lang, "clinician", { patient, encounter }, t.requestAdm, "encounter.request_admission", () => page.locator("#ad-reason").fill("SYNTHETIC admission request"));
   await admissionStep(page, lang, "admissionapprover", { patient, encounter }, t.approveAdm, "encounter.approve_admission");
-  await admissionStep(page, lang, "clinician", { patient, encounter }, t.proposeBed, "encounter.propose_bed", () => page.locator("#ad-bed").fill(bedId));
+  await admissionStep(page, lang, "clinician", { patient, encounter }, t.proposeBed, "encounter.propose_bed", async () => {
+    await page.locator("#ad-ward").selectOption(wardId);
+    await page.locator("#ad-bed").selectOption(bedId);
+  });
   state[lang].placement = { patient, encounter, bedCode };
 }
 // Role-denied state on a real screen: the ward manager has no encounter.worklist capability, so M04-S01 must say so and list nothing.
@@ -330,26 +330,32 @@ async function M03(page, lang) {
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM synqoria_triage_secure_cases_quarantine WHERE case_id='${b.caseId}'`) !== "1") throw new Error("triage case not in database");
 }
 async function M05(page, lang) {
-  if (!state[lang]?.placement) throw new Blocked("no active encounter from M04-admission in this run");
-  const t = T[lang], { patient, encounter } = state[lang].placement;
+  if (!state[lang]?.activeEncounter) throw new Blocked("no verified active encounter from M04 in this run");
+  const t = T[lang], { patient, encounter } = state[lang].activeEncounter;
   await signIn(page, "clinician");
-  await openToggled(page, "M05-S02", lang, t.toggle);
-  await page.getByLabel(t.patientUuid, { exact: true }).fill(patient);
-  await page.getByLabel(t.encounterUuid, { exact: true }).fill(encounter);
+  await openWithShellLanguage(page, "M05-S02", lang);
+  await page.locator("#note-patient").selectOption(patient);
+  await page.locator("#note-encounter").selectOption(encounter);
   const posted = awaitResponse(page, r => r.url().endsWith(`/${encounter}/commands`) && r.request().method() === "POST");
+  const readback = awaitResponse(page, r => new URL(r.url()).pathname.includes("/" + encounter + "/notes/") && r.request().method() === "GET");
   await page.getByRole("button", { name: t.startDraft }).click();
   const res = await posted;
   if (res.status() !== 200) throw new Error(`note.create_draft answered ${res.status()}: ${(await res.text()).slice(0, 200)}`);
   await page.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
+  const read = await readback, record = await read.json();
+  const createdId = res.request().postDataJSON().inputs.noteId;
+  if (read.status() !== 200 || record.patientId !== patient || record.encounterId !== encounter || record.data?.id !== createdId || record.data?.status !== "DRAFT") {
+    throw new Error("Created note was not read back as a draft in its original patient and encounter.");
+  }
   if (caseRow(patient, encounter) !== "1") throw new Error("case row not in database");
 }
 async function M06(page, lang) {
-  if (!state[lang]?.placement) throw new Blocked("no active encounter from M04-admission in this run");
-  const t = T[lang], { patient, encounter } = state[lang].placement, code = "SYNTHETIC-E2E";
+  if (!state[lang]?.activeEncounter) throw new Blocked("no verified active encounter from M04 in this run");
+  const t = T[lang], { patient, encounter } = state[lang].activeEncounter, code = "SYNTHETIC-E2E";
   await signIn(page, "clinician");
-  await openToggled(page, "M06-S01", lang, t.toggle);
-  await page.getByLabel(t.patientUuid, { exact: true }).fill(patient);
-  await page.getByLabel(t.encounterUuid, { exact: true }).fill(encounter);
+  await openWithShellLanguage(page, "M06-S01", lang);
+  await page.locator("#obs-patient").selectOption(patient);
+  await page.locator("#obs-encounter").selectOption(encounter);
   await page.getByRole("button", { name: t.loadEncounter }).click();
   await page.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
   await page.getByLabel(t.code, { exact: true }).fill(code);

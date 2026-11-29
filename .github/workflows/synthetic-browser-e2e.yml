@@ -58,6 +58,8 @@ jobs:
           E2E_WORKFLOW_EVIDENCE: ${{ github.workspace }}/e2e-workflow-evidence
         # Report-only until the shell and wiring PRs land: fail rows stay in the table and raise a warning, not a red check.
         run: |
+          SYNQORIA_E2E_RUNNING_SERVICES=$(docker compose -f deploy/synthetic/compose.yaml -f deploy/synthetic/compose.e2e.yaml --profile needs-governed-config ps --status running --services)
+          export SYNQORIA_E2E_RUNNING_SERVICES
           node tests/e2e_every_screen.cjs --report-only | tee every-screen.log
           echo "::warning title=Every-screen status::$(grep '^SUMMARY' every-screen.log)"
       - name: Run M28, M32 and M38 wired platform journeys
