@@ -21,6 +21,7 @@ function Inner(){
  const [lrej,setLrej]=useState<{id:string;version:number}|null>(null);const [lnote,setLnote]=useState("");
  const [failure,setFailure]=useState<Failure|null>(null);const [done,setDone]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const k1=useRef(newKey());const k2=useRef(newKey());
+ const capturePending=useRef(false);
  const att=useLoad<Page<any>>(s=>call("GET","attendance",{signal:s,query:{status:status||undefined,from:from||undefined,to:to||undefined,page,size:25}}),[status,from,to,page,done]);
  const leaves=useLoad<Page<any>>(s=>call("GET","leave-requests",{signal:s,query:{status:lstatus||undefined,page:lpage,size:25}}),[lstatus,lpage,done]);
  const policy=useLoad<any>(s=>call("GET","leave-policy",{signal:s}),[done]);
@@ -28,7 +29,7 @@ function Inner(){
  const balances=useLoad<any[]>(s=>UUID_RE.test(bal)?call("GET",`leave-balances/${bal}`,{signal:s}):Promise.resolve({ok:true,status:200,data:[]}),[bal]);
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:()=>void){
-  if(busy)return;setBusy(true);setFailure(null);setDone(null);
+  if(busy||capturePending.current)return;setBusy(true);setFailure(null);setDone(null);
   const r=await fn();setBusy(false);
   if(!r.ok){setFailure(r);return;}
   ok?.();
@@ -36,20 +37,47 @@ function Inner(){
  const iso=(local:string)=>new Date(local).toISOString();
  const capReason=!UUID_RE.test(cap.staff)||!cap.date||!cap.inn?t("disabled.input"):cap.out&&cap.out<=cap.inn?t("disabled.input"):null;
  const leaveReason=!UUID_RE.test(lv.staff)||!UUID_RE.test(lv.type)||!lv.from||!lv.to||lv.to<lv.from?t("disabled.input"):null;
- const pick=(x:any)=>{setCap(c=>({...c,staff:x.id}));setLv(c=>({...c,staff:x.id}));setBal(x.id);};
+ const pick=(x:any)=>{
+  if(busy||capturePending.current)return;
+  if(x.id!==cap.staff){k1.current=newKey();k2.current=newKey();}
+  setCap(c=>({...c,staff:x.id}));setLv(c=>({...c,staff:x.id}));setBal(x.id);
+ };
+ async function capture(){
+  if(busy||capturePending.current||capReason)return;
+  capturePending.current=true;setBusy(true);setFailure(null);setDone(null);
+  try{
+   const submitted={staffId:cap.staff,workDate:cap.date,clockIn:iso(cap.inn),clockOut:cap.out?iso(cap.out):null,source:"MANUAL",importRef:null};
+   const result=await call<Record<string,unknown>>("POST","attendance",{key:k1.current,body:submitted});
+   if(!result.ok){setFailure(result);return;}
+   const row=result.data;
+   const sameInstant=(value:unknown,expected:string)=>typeof value==="string"&&Number.isFinite(Date.parse(value))&&Date.parse(value)===Date.parse(expected);
+   // TimeService.capture returns the actual persisted row, including its submitted scope.
+   if(!row||typeof row!=="object"||typeof row.id!=="string"||!UUID_RE.test(row.id)
+    ||row.staffId!==submitted.staffId||row.workDate!==submitted.workDate
+    ||!sameInstant(row.clockIn,submitted.clockIn)
+    ||(submitted.clockOut===null?row.clockOut!==null:!sameInstant(row.clockOut,submitted.clockOut))
+    ||row.source!=="MANUAL"||row.status!=="CAPTURED"
+    ||typeof row.version!=="number"||!Number.isSafeInteger(row.version)||row.version<1){
+    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});return;
+   }
+   k1.current=newKey();setCap(current=>({...current,inn:"",out:""}));setDone(t("at.capture"));
+  }catch{
+   setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});
+  }finally{capturePending.current=false;setBusy(false);}
+ }
 
  return <>
   <div role="tablist" aria-label={t("at.title")} className={styles.tabs}>
    {([["attendance","at.tab.attendance"],["leave","at.tab.leave"],["balances","at.tab.balances"]] as const).map(([id,kk])=>
-    <button key={id} role="tab" id={`at-tab-${id}`} aria-selected={tab===id} aria-controls={`at-panel-${id}`} type="button" className={styles.tab} onClick={()=>setTab(id)}>{t(kk)}</button>)}
+    <button key={id} role="tab" id={`at-tab-${id}`} aria-selected={tab===id} aria-controls={`at-panel-${id}`} type="button" disabled={busy} className={styles.tab} onClick={()=>{if(!capturePending.current)setTab(id);}}>{t(kk)}</button>)}
   </div>
   <ActionError failure={failure} onReload={()=>{setFailure(null);att.reload();}}/>
   {done&&<Notice>{done}</Notice>}
 
   <section className={styles.panel} aria-label={t("common.staff")}>
-   <Field id="at-sq" label={t("common.staff")}><input id="at-sq" type="search" className={styles.input} maxLength={80} value={staffQ} onChange={e=>setStaffQ(e.target.value)}/></Field>
+   <Field id="at-sq" label={t("common.staff")}><input id="at-sq" disabled={busy} type="search" className={styles.input} maxLength={80} value={staffQ} onChange={e=>{if(!capturePending.current)setStaffQ(e.target.value);}}/></Field>
    {hits.data&&hits.data.items.length>0&&<ul className={styles.list} style={{marginTop:8}}>{hits.data.items.map((x:any)=><li key={x.id}>
-    <button type="button" className={styles.row} aria-pressed={cap.staff===x.id} onClick={()=>pick(x)}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
+    <button type="button" className={styles.row} disabled={busy} aria-pressed={cap.staff===x.id} onClick={()=>pick(x)}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
   </section>
 
   {tab==="attendance"&&<div className={styles.cols} role="tabpanel" id="at-panel-attendance" aria-labelledby="at-tab-attendance">
@@ -88,12 +116,12 @@ function Inner(){
    <section className={styles.panel} aria-label={t("at.capture")}>
     <h2>{t("at.capture")}</h2>
     <div className={styles.formGrid}>
-     <Field id="ca-d" label={t("common.date")}><input id="ca-d" type="date" className={styles.input} value={cap.date} onChange={e=>{setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field><span/>
-     <Field id="ca-i" label={t("at.in")}><input id="ca-i" type="datetime-local" className={styles.input} value={cap.inn} onChange={e=>{setCap({...cap,inn:e.target.value});k1.current=newKey();}}/></Field>
-     <Field id="ca-o" label={t("at.out")}><input id="ca-o" type="datetime-local" className={styles.input} value={cap.out} onChange={e=>{setCap({...cap,out:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="ca-d" label={t("common.date")}><input id="ca-d" disabled={busy} type="date" className={styles.input} value={cap.date} onChange={e=>{if(capturePending.current)return;setCap({...cap,date:e.target.value});k1.current=newKey();}}/></Field><span/>
+     <Field id="ca-i" label={t("at.in")}><input id="ca-i" disabled={busy} type="datetime-local" className={styles.input} value={cap.inn} onChange={e=>{if(capturePending.current)return;setCap({...cap,inn:e.target.value});k1.current=newKey();}}/></Field>
+     <Field id="ca-o" label={t("at.out")}><input id="ca-o" disabled={busy} type="datetime-local" className={styles.input} value={cap.out} onChange={e=>{if(capturePending.current)return;setCap({...cap,out:e.target.value});k1.current=newKey();}}/></Field>
     </div>
     <div className={styles.actions}><ActionButton label={t("at.capture")} reason={capReason} busy={busy}
-     onClick={()=>void run(()=>call("POST","attendance",{key:k1.current,body:{staffId:cap.staff,workDate:cap.date,clockIn:iso(cap.inn),clockOut:cap.out?iso(cap.out):null,source:"MANUAL",importRef:null}}),()=>{k1.current=newKey();setCap({...cap,inn:"",out:""});setDone(t("at.capture"));})}/></div>
+     onClick={()=>void capture()}/></div>
    </section>
   </div>}
 
