@@ -206,6 +206,7 @@ async function journey(page, lang, ctx) {
   await page.goForward(); await assertActive(page, "M05-S04", lang);
   await s04.locator('[data-clinical-status="ready"]').waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   ctx.note = noteId;
+  ctx.title = title;
   return `M04 encounter -> S02 draft+save -> S04 readback -> S05 -> S04 -> Back/Forward; note ${noteId.slice(0, 8)}`;
 }
 // 3b. Note review -> diagnoses for the same encounter (M05-S04 -> M05-S03): context carried, and the diagnosis read answered by the server.
@@ -239,8 +240,8 @@ async function selectNote(main, ctx) {
   await main.locator("#note-encounter").selectOption(ctx.encounter);
   await main.locator("#note-id").selectOption(ctx.note);
 }
-async function noteStatus(page, ctx, id) {
-  const path = "/api/clinical/longitudinal/" + [ctx.patient, ctx.encounter, "notes", id].map(encodeURIComponent).join("/");
+async function readStatus(page, ctx, ...segments) {
+  const path = "/api/clinical/longitudinal/" + [ctx.patient, ctx.encounter, ...segments].map(encodeURIComponent).join("/");
   return page.evaluate(async url => (await fetch(url, {credentials: "same-origin", cache: "no-store", redirect: "error"})).status, path);
 }
 async function refusals(browser, lang, ctx) {
@@ -252,24 +253,34 @@ async function refusals(browser, lang, ctx) {
     await signIn(other, "procurement");
     const route = WEB + "/workforce/clinical/M05-S04";
     await other.goto(route);
-    const denied = await noteStatus(other, ctx, ctx.note);
+    const denied = await readStatus(other, ctx, "notes", ctx.note);
     if (![403, 404].includes(denied)) throw new Error("other role note read returned " + denied);
-    if (await other.locator("#note-id").locator('option[value="' + ctx.note + '"]').count()) throw new Error("unauthorized note offered by picker");
-    await unauthorized.clearCookies();
-    const expired = await noteStatus(other, ctx, ctx.note);
-    if (expired !== 401) throw new Error("signed-out note read returned " + expired);
+    const deniedIndex = await readStatus(other, ctx, "note-index");
+    if (![403, 404].includes(deniedIndex)) throw new Error("other role note index returned " + deniedIndex);
+    if ((await other.locator("main").innerText()).includes(ctx.title)) throw new Error("unauthorized note title rendered");
     const page = await authorized.newPage();
     await signIn(page, "clinician");
     await page.goto(route);
     const main = page.locator('main[data-real-screen-id="M05-S04"]');
     await selectNote(main, ctx);
+    const load = main.getByRole("button", {name: /^(Load authorized record|Charger le dossier autorisé)$/});
     await authorized.setOffline(true);
-    await main.getByRole("button", {name: /^(Load authorized record|Charger le dossier autorisé)$/}).click();
+    await load.click();
     await main.locator('[data-clinical-status="unavailable"]').waitFor();
     await authorized.setOffline(false);
-    const unknown = await noteStatus(page, ctx, require("node:crypto").randomUUID());
+    const unknown = await readStatus(page, ctx, "notes", require("node:crypto").randomUUID());
     if (unknown !== 404) throw new Error("unknown note returned " + unknown);
-    return "verified role denial, expired session, offline feedback and unknown-note refusal";
+    await load.click();
+    await main.locator('[data-clinical-status="ready"]').waitFor();
+    if (await main.locator("#note-id").inputValue() !== ctx.note) throw new Error("authorized note missing before sign-out");
+    await authorized.clearCookies();
+    const signedOut = await readStatus(page, ctx, "notes", ctx.note);
+    if (signedOut !== 401) throw new Error("signed-out note read returned " + signedOut);
+    await load.click();
+    await main.locator('[data-clinical-status="login"]').waitFor();
+    if (await main.locator("#note-id").inputValue() || await main.locator("section[aria-label]").count()
+        || (await main.innerText()).includes(ctx.title)) throw new Error("private note still rendered after sign-out");
+    return "verified role and index denial, cleared open note after sign-out, offline feedback and unknown-note refusal";
   } finally {
     await unauthorized.close();
     await authorized.close();
@@ -331,6 +342,8 @@ async function keyboardMobile(browser, lang) {
   const summary = { module: "M05", head: process.env.GITHUB_SHA || null, run: process.env.GITHUB_RUN_ID || null, steps: results.length, passed: count("PASS"), failed: count("FAIL"), blocked: count("BLOCKED"), results };
   fs.writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   console.log(`SUMMARY passed=${summary.passed}/${summary.steps} failed=${summary.failed} blocked=${summary.blocked}`);
-  // BLOCKED cases are reported in summary.json and the PR; only a FAIL (navigation or refusal behaviour wrong) fails the lane.
-  process.exitCode = summary.failed ? 1 : 0;
+  // The synthetic diagnosis route has a separately documented integration dependency.
+  const unexpectedBlocks = results.filter(r => r.status === "BLOCKED" && (r.id !== "M05-S04-to-S03"
+    || !r.detail.startsWith("S03 reached with encounter carried; diagnosis read not served")));
+  process.exitCode = summary.failed || unexpectedBlocks.length ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(2); });
