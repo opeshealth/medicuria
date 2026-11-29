@@ -475,8 +475,8 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
    </div>
   </div>}
   <nav className={styles.links} aria-label={say("Mortuary navigation","Navigation de la morgue")}>
-   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
-   <Link href="/workforce" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
+   {screen!=="M27-S01"&&<Link href="/workforce/clinical/M27-S01#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce/clinical/M27-S01")}>{say("Back to the mortuary register","Retour au registre mortuaire")}</Link>}
+   <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{say("Back to your workspace","Retour à votre espace de travail")}</Link>
   </nav>
  </main>;
 }

@@ -65,7 +65,7 @@
 .areaNav a[aria-current="page"]{background:var(--subtle);font-weight:650;border-inline-start-color:var(--navy)}
 .areaNav a span{min-width:0;overflow-wrap:anywhere}
 /* These local peer links are fully retained by the visible complete task navigator above. */
-.content:has(>.taskNav) :global(nav[aria-label="Identity workstations"]),.content:has(>.taskNav) :global(nav[aria-label="Bed workstations"]){display:none}
+.content:has(>.taskNav) :global(nav[data-workspace-peer-navigation]){display:none}
 /* The workforce reading size is explicit so legacy module styles cannot shrink forms or navigation. */
 .shell :where(p,label,input,select,textarea,button,td,th,dt,dd,legend,small,code,summary,a){font-size:20px!important}
 .shell .content :where(main,section,form,fieldset,div,span,ul,ol,li,dl){font-size:20px!important}

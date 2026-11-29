@@ -140,3 +140,22 @@ test("the chooser retains every check destination after confirmed and active wor
  for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="/workforce/clinical/'+id+(id==="M13"?'-S03"':'-S01"')));
  assert.ok(menu.indexOf('href="/workforce/clinical/M13-S03"')<menu.indexOf('href="/workforce/clinical/M11-S01"'));assert.ok(menu.indexOf('href="/workforce/clinical/M11-S01"')<menu.indexOf('href="/workforce/clinical/M12-S01"'));
 });
+
+test("the full identity and bed task menus supersede their local subset in either language",()=>{
+ const cases=[
+  {id:"M01",file:"registry/RegistryWorkbench.tsx"},
+  {id:"M04",file:"beds/BedBoard.tsx"}
+ ];
+ for(const {id,file} of cases){
+  const module=catalog.groups.flatMap(group=>group.modules).find(entry=>entry.id===id);
+  const component=readFileSync(path.join(root,"apps/web/components",file),"utf8");
+  assert.match(component,/<nav[^>]*data-workspace-peer-navigation/);
+  for(const language of ["en","fr"]){
+   const html=render({language,route:"/workforce/clinical/"+id+"-S04",statuses:{[id]:"available"}});
+   const tasks=html.match(/<nav class="taskNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+   assert.ok(tasks, id+" "+language);
+   for(const screen of module.screens) assert.ok(tasks.includes('href="'+screen.route+'"'));
+  }
+ }
+ assert.ok(css.includes(".content:has(>.taskNav) :global(nav[data-workspace-peer-navigation]){display:none}"));
+});

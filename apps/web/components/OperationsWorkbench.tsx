@@ -456,7 +456,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
    <p className={styles.caption}>{t("wb.footer")}</p>
   </>}
   <nav className={styles.opsBack} aria-label={t("wb.operationsNavigation")}>
-   <Link href="/workforce" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t("wb.allModules")}</Link>
+   <Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t("wb.allModules")}</Link>
   </nav>
  {children}
  </main></OpsLangProvider>;

@@ -55,7 +55,7 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}
-  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t.allModules}</Link></nav>
+  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t.allModules}</Link></nav>
  </section>;
 }
 export function TemplateList({items,selected,onSelect,empty,title}:{items:Item[];selected:string|null;onSelect:(i:Item)=>void;empty:string;title:string}){

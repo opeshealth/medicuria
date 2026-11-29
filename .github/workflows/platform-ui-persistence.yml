@@ -64,6 +64,7 @@ on:
       - 'tests/operations_directory_navigation.test.mjs'
       - 'tests/operations_workspace_return.browser.mjs'
       - 'tests/operations_return_focus.browser.mjs'
+      - 'tests/operations_native_return_focus.browser.mjs'
       - 'tests/staff_workbench_navigation.browser.mjs'
       - 'tests/clinical_workstation_headings.browser.mjs'
       - 'tests/m01_s01_s03_web.test.mjs'
@@ -179,6 +180,7 @@ jobs:
           node tests/frame_task_bar_presentation.browser.mjs
           node tests/operations_workspace_return.browser.mjs
           node tests/operations_return_focus.browser.mjs
+          node tests/operations_native_return_focus.browser.mjs
           node tests/staff_workbench_navigation.browser.mjs
           node tests/clinical_workstation_headings.browser.mjs
           node tests/structured_staff_detail.browser.mjs

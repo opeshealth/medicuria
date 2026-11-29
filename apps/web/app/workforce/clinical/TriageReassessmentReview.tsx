@@ -2,8 +2,8 @@
 import {TriageCasePicker} from "../../../components/shared-pickers/pickers";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
-import Link from "next/link";
-import {ArrowLeft,CalendarClock,ChevronRight,History,LockKeyhole,RefreshCcw,ShieldAlert} from "lucide-react";
+import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
+import {CalendarClock,ChevronRight,History,LockKeyhole,RefreshCcw,ShieldAlert} from "lucide-react";
 import "./triage-review.css";
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/i;
@@ -63,8 +63,8 @@ export default function TriageReassessmentReview(){
  },[patientId,caseId]);
  return <main className="syn-audit" data-real-screen-id="M03-S04" lang={locale}>
   <a className="syn-audit-skip" href="#audit-content">Skip to history</a>
-  <nav className="syn-audit-crumb"><Link href="/workforce/clinical"><ArrowLeft size={16} aria-hidden="true"/>{t.back}</Link><span>/ M03-S04</span></nav>
-  <header className="syn-audit-header"><div><p className="syn-audit-kicker">M03-S04 · <History size={16} aria-hidden="true"/> {t.source}</p><h1>{t.title}</h1><p>{t.subtitle}</p></div>
+  <WorkspaceHomeLink lang={locale}/>
+  <header className="syn-audit-header"><div><p className="syn-audit-kicker"><History size={16} aria-hidden="true"/> {t.source}</p><h1>{t.title}</h1><p>{t.subtitle}</p></div>
    <div role="group" aria-label="Language" className="syn-audit-language"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>EN</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>FR</button></div>
   </header>
   <section id="audit-content" className="syn-audit-panel">
@@ -76,7 +76,7 @@ export default function TriageReassessmentReview(){
    </form>
    <div role="status" aria-live="polite" className="syn-audit-status" data-audit-status={phase}>{t[phase]}</div>
    {phase==="ready"&&<><div className="syn-audit-summary"><div><span>{t.facility}</span><strong>{facilityId}</strong></div><div><span>{t.current}</span><strong>{currentRevision??t.unknown}</strong></div><div><span>{t.total}</span><strong>{records.length}</strong></div></div>
-    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history} · M03-S04</caption><thead><tr><th scope="col">{t.revision}</th><th scope="col">{t.operation}</th><th scope="col">{t.occurred}</th><th scope="col">{t.digest}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td>{e.revision}</td><td>{e.operation.replaceAll("_"," ")}</td><td>{e.occurredAt}</td><td className="syn-audit-digest"><code>{e.digest}</code></td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
+    {records.length?<div className="syn-audit-scroll"><table><caption>{t.history}</caption><thead><tr><th scope="col">{t.revision}</th><th scope="col">{t.operation}</th><th scope="col">{t.occurred}</th><th scope="col">{t.digest}</th></tr></thead><tbody>{records.map(e=><tr key={e.revision}><td>{e.revision}</td><td>{e.operation.replaceAll("_"," ")}</td><td>{e.occurredAt}</td><td className="syn-audit-digest"><code>{e.digest}</code></td></tr>)}</tbody></table></div>:<p>{t.empty}</p>}
     {next!==null?<button type="button" className="syn-audit-next" onClick={()=>void read(next)}><ChevronRight size={16} aria-hidden="true"/>{t.more}</button>:<p className="syn-audit-meta">{t.complete}</p>}
    </>}
    <section className="syn-audit-locked" aria-label={t.locked}><ShieldAlert size={20} aria-hidden="true"/><div><h3>{t.locked}</h3><p>{t.explain}</p></div><LockKeyhole size={19} aria-hidden="true"/></section>
