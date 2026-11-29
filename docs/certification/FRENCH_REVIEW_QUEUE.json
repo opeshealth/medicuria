@@ -10082,6 +10082,78 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "wb.recordRetry",
+   "en": "Retry submitted request",
+   "fr": "Réessayer la requête soumise",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.recordUnconfirmed",
+   "en": "Request outcome not confirmed. Retry the submitted request to check it. {detail}",
+   "fr": "Résultat de la requête non confirmé. Réessayez la requête soumise pour le vérifier. {detail}",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.recordChanged",
+   "en": "An earlier request is not confirmed. Retry that request before submitting different changes.",
+   "fr": "Une requête antérieure n’est pas confirmée. Réessayez-la avant de soumettre d’autres modifications.",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.recordRefresh",
+   "en": "Request recorded, but the current list could not be reloaded. {detail}",
+   "fr": "Requête enregistrée, mais la liste actuelle n’a pas pu être rechargée. {detail}",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.recordRevision",
+   "en": "This record changed. Your unsent fields remain attached to the original revision.",
+   "fr": "Ce dossier a changé. Vos champs non enregistrés restent liés à la version d’origine.",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wb.recordDiscard",
+   "en": "Switch record? Unsent fields will be discarded. An unconfirmed submitted request is not cancelled.",
+   "fr": "Changer de dossier ? Les champs non enregistrés seront abandonnés. Une requête soumise non confirmée n’est pas annulée.",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
   }
  ]
 }

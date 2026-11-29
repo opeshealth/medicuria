@@ -36,6 +36,7 @@ on:
       - 'apps/web/components/OperationsWorkbench.tsx'
       - 'apps/web/components/MortuaryWorkbench.tsx'
       - 'tests/operations_workbench_editability.browser.mjs'
+      - 'tests/operations_record_write_persistence.browser.mjs'
       - 'apps/web/components/transport/**'
       - 'apps/web/app/workforce/mortuary/**'
       - 'apps/web/app/workforce/*/page.tsx'
@@ -177,6 +178,7 @@ jobs:
           node tests/m04_clinical_entry.browser.mjs
           node tests/m25_m27_presentation.browser.mjs
           node tests/operations_workbench_editability.browser.mjs
+          node tests/operations_record_write_persistence.browser.mjs
           node tests/frame_task_bar_presentation.browser.mjs
           node tests/operations_workspace_return.browser.mjs
           node tests/operations_return_focus.browser.mjs
