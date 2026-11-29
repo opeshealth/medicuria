@@ -105,6 +105,50 @@ final class M29HierarchyImpactPgTest {
   assertEquals("SUPERSEDED",old.status());assertTrue(old.rollbackAvailable());
   assertEquals(2,old.history().size());
  }
+ @Test void impactIncludesEveryDescendantBeyondTheBrowsePageInTheCurrentFacility(){
+  ready();var s=store();
+  var root=move(s,config(s,maker(),"ROOT",null,"v1"),"REVIEW",reviewer(),Map.of());
+  var branch=config(s,maker(),"BRANCH",root.id().toString(),"v1");
+  // An older version's UUID remains a valid parent reference. Publication outranks a newer draft.
+  var reviewed=move(s,branch,"REVIEW",reviewer(),Map.of());
+  evidence(reviewed.id(),"PUBLISH",reviewed.version());
+  move(s,reviewed,"PUBLISH",reviewer(),Map.of());
+  var branchDraft=config(s,maker(),"BRANCH","ELSEWHERE","v2");
+  var otherFacility=actor(fac2,A,"m29:create");
+  config(s,otherFacility,"FOREIGN-FACILITY","ROOT","v1");
+  var otherCell=new OperationWorkflow.Actor(A,UUID.randomUUID(),fac,Set.of("m29:create"));
+  config(s,otherCell,"FOREIGN-CELL","ROOT","v1");
+  int leaves=520;
+  admin().update("""
+   INSERT INTO synqoria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)
+   SELECT gen_random_uuid(),?,?,'M29','CONFIGURATION','DRAFT',1,?,?,
+    jsonb_build_object('title','Leaf ' || n,'locationRef','LEAF-' || n,'parentRef',CAST(? AS text))
+   FROM generate_series(1,?) n
+   """,CELL,fac,A,A,branchDraft.id().toString(),leaves);
+  assertTrue(service(s).hierarchy(maker()).truncated());
+  var before=service(s).impact(reviewer(),root.id());
+  var expected=new TreeSet<String>();expected.add("BRANCH");
+  for(int i=1;i<=leaves;i++)expected.add("LEAF-"+i);
+  assertEquals(List.copyOf(expected),before.descendantKeys());
+  assertTrue(before.publishBlockers().contains("impact_approval_missing"));
+  evidence(root.id(),"PUBLISH",root.version());
+  assertEquals("PUBLISHED",move(s,root,"PUBLISH",reviewer(),Map.of()).status());
+  assertEquals(before.descendantKeys(),service(s).impact(reviewer(),root.id()).descendantKeys());
+ }
+
+ @Test void impactExcludesCyclePeersButKeepsTheirSeparateChildBranches(){
+  ready();var s=store();
+  var a=config(s,maker(),"CYCLE-A","CYCLE-B","v1");
+  var b=config(s,maker(),"CYCLE-B","CYCLE-A","v1");
+  config(s,maker(),"A-LEAF","CYCLE-A","v1");
+  config(s,maker(),"B-LEAF","CYCLE-B","v1");
+  var loop=config(s,maker(),"SELF","SELF","v1");
+  config(s,maker(),"SELF-LEAF","SELF","v1");
+  assertEquals(List.of("A-LEAF"),service(s).impact(maker(),a.id()).descendantKeys());
+  assertEquals(List.of("B-LEAF"),service(s).impact(maker(),b.id()).descendantKeys());
+  assertEquals(List.of("SELF-LEAF"),service(s).impact(maker(),loop.id()).descendantKeys());
+ }
+
  @Test void impactDeniesOtherFacilityAndMissingPermission(){
   ready();var s=store();var item=config(s,maker(),uniq("SCOPED"),null,"v1");
   var denied=assertThrows(WorkflowViolation.class,()->service(s).impact(actor(fac2,B,"m29:read"),item.id()));
