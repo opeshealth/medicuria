@@ -144,10 +144,10 @@ async function encounterFromM04(page, lang) {
   const pr = await prov;
   if (pr.status() !== 200) throw new Blocked(`M04 provision answered ${pr.status()}`);
   const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
-  await signIn(page, "clinician");
+  await signIn(page, "wardmanager");
   const denied = await page.evaluate(async patientId =>
     (await fetch("/api/beds/proxy/encounter-worklist-patient/" + patientId, {cache: "no-store"})).status, patient);
-  if (denied !== 403) throw new Error("ungranted clinician worklist returned " + denied);
+  if (denied !== 403) throw new Error("ward manager without encounter.worklist received HTTP " + denied);
   await signIn(page, "chartclinician");
   await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
   await shellLang(page, lang);
