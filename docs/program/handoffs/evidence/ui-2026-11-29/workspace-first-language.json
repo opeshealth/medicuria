@@ -1422,5 +1422,76 @@
       "exit": 1,
       "condition": "The returning-profile setup wrote an old preference on a live login page, then navigation to the shared workstation aborted. The replacement starts with a real browser profile containing only the old display choice and visits the workstation directly."
     }
+  },
+  "currentWorkspacesFollowup": {
+    "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+    "testRevision": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+    "build": "ihF8W96iXCBrr9ss_LQ6m",
+    "rawSHA256": "67a8eb977b9b9356c121f80be40a98169865fbde59411842b8852d5660c749c1",
+    "browser": "158.0.8127.88",
+    "pageVisits": 24,
+    "canonicalHTMLResponses": 522,
+    "canonicalPerLanguage": {
+      "en": 261,
+      "fr": 261
+    },
+    "preferenceCases": {
+      "explicit": [
+        {
+          "path": "/login?lang=fr",
+          "expected": "fr",
+          "document": "fr",
+          "content": "fr",
+          "status": 200
+        },
+        {
+          "path": "/portal?lang=fr",
+          "expected": "fr",
+          "document": "fr",
+          "content": "fr",
+          "status": 200
+        },
+        {
+          "path": "/login?lang=unknown",
+          "expected": "en",
+          "document": "en",
+          "content": "en",
+          "status": 200
+        },
+        {
+          "path": "/login?lang=fr&lang=en",
+          "expected": "en",
+          "document": "en",
+          "content": "en",
+          "status": 200
+        }
+      ],
+      "unchangedAfterPrefetch": true,
+      "migrated": true,
+      "patientEntries": [
+        {
+          "query": "lang=fr&lang=en",
+          "expected": "en",
+          "status": 200,
+          "server": "en",
+          "loaded": "en",
+          "content": "en"
+        },
+        {
+          "query": "lang=fr",
+          "expected": "fr",
+          "status": 200,
+          "server": "fr",
+          "loaded": "fr",
+          "content": "fr"
+        }
+      ]
+    },
+    "headingFailures": [],
+    "canonicalFailures": [],
+    "clientErrors": [],
+    "writeRequests": [],
+    "nativeProcessExit": 0,
+    "scope": "Signed-out canonical language inventory and sampled initial/loaded headings. Positive staff journeys use separate tests."
   }
 }

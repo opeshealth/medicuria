@@ -1,0 +1,3958 @@
+{
+  "schemaVersion": "synqoria.operations-staff-header-desktop.v1",
+  "status": "ALL_27_CANONICAL_HEADERS_VERIFIED_IN_BOTH_LANGUAGES",
+  "scope": "READ_ONLY_INSTALLED_SYNTHETIC_PRESENTATION_NOT_WORKLIST_OR_SAVE_ACCEPTANCE",
+  "sourceFrozen": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+  "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+  "buildStart": "ihF8W96iXCBrr9ss_LQ6m",
+  "buildEnd": "ihF8W96iXCBrr9ss_LQ6m",
+  "startedAt": "2026-11-29T05:52:55.568Z",
+  "completedAt": "2026-11-29T06:00:18.977Z",
+  "strictTLS": true,
+  "maximumBrowserContexts": 1,
+  "clinicalWrites": 0,
+  "blockedMutations": 0,
+  "canonicalPages": 27,
+  "languageCases": 54,
+  "viewportByLanguage": {
+    "en": 1440,
+    "fr": 320
+  },
+  "enumeration": [
+    {
+      "module": "M21",
+      "screens": [
+        "M21-S01",
+        "M21-S02",
+        "M21-S03",
+        "M21-S04",
+        "M21-S05",
+        "M21-S06"
+      ]
+    },
+    {
+      "module": "M22",
+      "screens": [
+        "M22-S01",
+        "M22-S02",
+        "M22-S03",
+        "M22-S04",
+        "M22-S05"
+      ]
+    },
+    {
+      "module": "M23",
+      "screens": [
+        "M23-S01",
+        "M23-S02",
+        "M23-S03",
+        "M23-S04",
+        "M23-S05"
+      ]
+    },
+    {
+      "module": "M25",
+      "screens": [
+        "M25-S01",
+        "M25-S02",
+        "M25-S03",
+        "M25-S04",
+        "M25-S05"
+      ]
+    },
+    {
+      "module": "M29",
+      "screens": [
+        "M29-S02",
+        "M29-S03"
+      ]
+    },
+    {
+      "module": "M31",
+      "screens": [
+        "M31-S01",
+        "M31-S04",
+        "M31-S05",
+        "M31-S06"
+      ]
+    }
+  ],
+  "exclusions": [
+    "M37 dedicated notifications",
+    "M29-S01/M29-S04 dedicated hierarchy/impact",
+    "M31-S02/M31-S03 dedicated designer/preview"
+  ],
+  "summary": {
+    "documentHTTP200": 54,
+    "localizedCatalogHeadings": 54,
+    "correctHTMLAndMainLanguage": 54,
+    "onePrimarySidebar": 54,
+    "horizontalOverflowCases": 0,
+    "visibleTechnicalScreenCodesInHeader": 0,
+    "headerControlFont20pxObservations": 216,
+    "headerControlFontMismatches": 0,
+    "pageErrors": 0,
+    "issuedReadStatusCounts": {
+      "403": 118
+    }
+  },
+  "modules": [
+    {
+      "module": "M21",
+      "pages": 6,
+      "languageCases": 12,
+      "observedReadStatuses": {
+        "403": 20
+      },
+      "observedRefusalCodes": [
+        "workforce_shift_inactive"
+      ],
+      "permissionConclusion": "Denied issued reads remain denied; header HTML200 is not authorization."
+    },
+    {
+      "module": "M22",
+      "pages": 5,
+      "languageCases": 10,
+      "observedReadStatuses": {
+        "403": 20
+      },
+      "observedRefusalCodes": [
+        "workforce_shift_inactive"
+      ],
+      "permissionConclusion": "Denied issued reads remain denied; header HTML200 is not authorization."
+    },
+    {
+      "module": "M23",
+      "pages": 5,
+      "languageCases": 10,
+      "observedReadStatuses": {
+        "403": 36
+      },
+      "observedRefusalCodes": [
+        "workforce_shift_inactive"
+      ],
+      "permissionConclusion": "Denied issued reads remain denied; header HTML200 is not authorization."
+    },
+    {
+      "module": "M25",
+      "pages": 5,
+      "languageCases": 10,
+      "observedReadStatuses": {
+        "403": 26
+      },
+      "observedRefusalCodes": [],
+      "permissionConclusion": "Denied issued reads remain denied; header HTML200 is not authorization."
+    },
+    {
+      "module": "M29",
+      "pages": 2,
+      "languageCases": 4,
+      "observedReadStatuses": {
+        "403": 4
+      },
+      "observedRefusalCodes": [],
+      "permissionConclusion": "Denied issued reads remain denied; header HTML200 is not authorization."
+    },
+    {
+      "module": "M31",
+      "pages": 4,
+      "languageCases": 8,
+      "observedReadStatuses": {
+        "403": 12
+      },
+      "observedRefusalCodes": [
+        "service_access_denied"
+      ],
+      "permissionConclusion": "Denied issued reads remain denied; header HTML200 is not authorization."
+    }
+  ],
+  "accountTransitionLimits": {
+    "initialBetweenModuleStall": "First audit stopped after11saved English observations; no exact browser/account phase was recorded, so no app/auth cause inferred. Resumed from saved results with explicit stage/cleanup bounds.",
+    "recordedNormalChooserTimeouts": [
+      {
+        "module": "M29",
+        "language": "en",
+        "errorCategory": "TimeoutError"
+      },
+      {
+        "module": "M31",
+        "language": "en",
+        "errorCategory": "TimeoutError"
+      },
+      {
+        "module": "M29",
+        "language": "fr",
+        "errorCategory": "TimeoutError"
+      }
+    ],
+    "fallback": "Existing visible IT administrator card used for all12 M29/M31 header-only checks, expressly approved by integration lead. No grant changes; actual read refusals retained.",
+    "additionalInterruptedTransition": "After42completed ordinary-role cases, remaining normal-chooser attempts were stopped to avoid repeating waits; all completed observations retained.",
+    "unverified": "No reproducible normal-role-chooser product defect or auth response cause was established by these timeouts."
+  },
+  "runner": {
+    "path": "docs/program/handoffs/evidence/ui-2026-11-29/operations-staff-header-desktop.cjs",
+    "SHA256": "e39dd44e9c865e137857b6b0e0a4352cd5e380f8494ea04b0a5a07bdf43468ee",
+    "ordinaryCommand": "EXPECTED_BUILD=<published build> PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<native Chrome> node docs/program/handoffs/evidence/ui-2026-11-29/operations-staff-header-desktop.cjs <private output>",
+    "resume": "AUDIT_RESUME=1 with same output and frozen build skips already completed cases.",
+    "approvedHeaderOnlyFallback": "AUDIT_FALLBACK_PLATFORM=1 AUDIT_MODULES=M29,M31 AUDIT_RESUME=1 uses existing IT card; does not assert module permissions.",
+    "controls": "Only normal sign-in/role chooser controls clicked; canonical screens visited through GET. Refresh/logout/domain commands never clicked."
+  },
+  "sourceSHA256": [
+    {
+      "path": "apps/web/app/workforce/clinical/[screenId]/page.tsx",
+      "SHA256": "8f836c6a4ff239f7609a2e6f5c450c9b27a23eeec6d46859d4148bb43f12dee9"
+    },
+    {
+      "path": "apps/web/lib/operations-screen-catalog.json",
+      "SHA256": "a137695844a965c364b5034921819d05f5c9ed2c2586920781cfd9330759c551"
+    },
+    {
+      "path": "apps/web/lib/operations-screen-flows.json",
+      "SHA256": "2cc264381330e2a6b7458cb1d763c5d9019ff6a3f8865db836e6a813a8a608ff"
+    },
+    {
+      "path": "apps/web/components/OperationsWorkbench.tsx",
+      "SHA256": "580f2560c10e80f3ecd2d804f223d89ba8a57090515ac2452004893966d689c8"
+    }
+  ],
+  "rawEvidenceSHA256": {
+    "completed": "d55f212cbcae14170464141e9417e22df71aa433ea241dee00e14a0b2904a932",
+    "first11": "e26f649dda9d22aeafff260112f33b56ead2945228aa4a285e1276e39c64d02e",
+    "beforeFallback": "14f3e93d80c6e7378c3f85480ca691c6aece5fc60703666477bced60e158f988"
+  },
+  "headerCrops": [
+    {
+      "language": "en",
+      "viewportWidth": 1440,
+      "PNGDimensions": {
+        "width": 1140,
+        "height": 208
+      },
+      "SHA256": "e06d69970f9745c5637a2b5f9f4bf773b92916d67bdf119231a4d6c44594dbdb",
+      "scope": "Actual M22-S01 local header element only; manually visually inspected, no staff/patient/record particulars. Private TEMP location supplied separately to integration lead."
+    },
+    {
+      "language": "fr",
+      "viewportWidth": 320,
+      "PNGDimensions": {
+        "width": 320,
+        "height": 362
+      },
+      "SHA256": "93307eb3845ed49e6e7d6c46f98955a0fc9d197f660077860fc3e91f04ddd7e3",
+      "scope": "Actual M22-S01 local header element only; manually visually inspected, no staff/patient/record particulars. Private TEMP location supplied separately to integration lead."
+    }
+  ],
+  "observations": [
+    {
+      "id": "M21-S01",
+      "module": "M21",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S01",
+      "header": {
+        "heading": "Procurement requisitions",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S02",
+      "module": "M21",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S02",
+      "header": {
+        "heading": "Requisition editor",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S03",
+      "module": "M21",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S03",
+      "header": {
+        "heading": "Purchase approval",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S04",
+      "module": "M21",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S04",
+      "header": {
+        "heading": "Purchase order",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S05",
+      "module": "M21",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S05",
+      "header": {
+        "heading": "Goods receipt and invoice matching",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [
+        "shift"
+      ],
+      "completed": true
+    },
+    {
+      "id": "M21-S06",
+      "module": "M21",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S06",
+      "header": {
+        "heading": "Supplier directory and qualification",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S01",
+      "module": "M22",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S01",
+      "header": {
+        "heading": "Stores inventory",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headerScreenshotCaptured": true,
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [
+        "shift"
+      ],
+      "completed": true
+    },
+    {
+      "id": "M22-S02",
+      "module": "M22",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S02",
+      "header": {
+        "heading": "Stores receipt",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S03",
+      "module": "M22",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S03",
+      "header": {
+        "heading": "Stock request and issue",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S04",
+      "module": "M22",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S04",
+      "header": {
+        "heading": "Stock transfer and return",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S05",
+      "module": "M22",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S05",
+      "header": {
+        "heading": "Stock count and adjustment",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Verified count reconciliation required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S01",
+      "module": "M23",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S01",
+      "header": {
+        "heading": "Asset register",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S02",
+      "module": "M23",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S02",
+      "header": {
+        "heading": "Asset detail and commissioning",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S03",
+      "module": "M23",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/policies",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/planner/health",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S03",
+      "header": {
+        "heading": "Maintenance work orders",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S04",
+      "module": "M23",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S04",
+      "header": {
+        "heading": "Maintenance execution",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S05",
+      "module": "M23",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/inspections/pending",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S05",
+      "header": {
+        "heading": "Asset return to service or retirement",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Biomedical inspection mandatory. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S01",
+      "module": "M25",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S01",
+      "header": {
+        "heading": "Transport dispatch board",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Approved driver roster required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S02",
+      "module": "M25",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S02",
+      "header": {
+        "heading": "Transport request",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Clinical handover not included. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S03",
+      "module": "M25",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S03",
+      "header": {
+        "heading": "Dispatch assignment",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Approved driver roster required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S04",
+      "module": "M25",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S04",
+      "header": {
+        "heading": "Transport execution and handover",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Verified clinical handover required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S05",
+      "module": "M25",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S05",
+      "header": {
+        "heading": "Transport history and exceptions",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Transport safety review required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S01",
+      "module": "M21",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S01",
+      "header": {
+        "heading": "Demandes d’achat",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S02",
+      "module": "M21",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S02",
+      "header": {
+        "heading": "Édition de la demande",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S03",
+      "module": "M21",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S03",
+      "header": {
+        "heading": "Approbation d’achat",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S04",
+      "module": "M21",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S04",
+      "header": {
+        "heading": "Bon de commande",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S05",
+      "module": "M21",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S05",
+      "header": {
+        "heading": "Réception et rapprochement des factures",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M21-S06",
+      "module": "M21",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M21-S06",
+      "header": {
+        "heading": "Fournisseurs et qualification",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S01",
+      "module": "M22",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S01",
+      "header": {
+        "heading": "Inventaire des stocks",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headerScreenshotCaptured": true,
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [
+        "shift"
+      ],
+      "completed": true
+    },
+    {
+      "id": "M22-S02",
+      "module": "M22",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S02",
+      "header": {
+        "heading": "Réception en magasin",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S03",
+      "module": "M22",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S03",
+      "header": {
+        "heading": "Demande et sortie de stock",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S04",
+      "module": "M22",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S04",
+      "header": {
+        "heading": "Transfert et retour de stock",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M22-S05",
+      "module": "M22",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M22-S05",
+      "header": {
+        "heading": "Comptage et ajustement",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Rapprochement de comptage vérifié requis. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S01",
+      "module": "M23",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S01",
+      "header": {
+        "heading": "Registre des équipements",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S02",
+      "module": "M23",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S02",
+      "header": {
+        "heading": "Détails et mise en service",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S03",
+      "module": "M23",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M23/maintenance/planner/health",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/policies",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S03",
+      "header": {
+        "heading": "Ordres de maintenance",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S04",
+      "module": "M23",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S04",
+      "header": {
+        "heading": "Exécution de la maintenance",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M23-S05",
+      "module": "M23",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "path": "/api/operations/proxy/M23/maintenance/inspections/pending",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M23-S05",
+      "header": {
+        "heading": "Remise en service ou retrait",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Inspection biomédicale obligatoire. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S01",
+      "module": "M25",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S01",
+      "header": {
+        "heading": "Tableau de répartition",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Liste de conducteurs approuvée requise. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S02",
+      "module": "M25",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S02",
+      "header": {
+        "heading": "Demande de transport",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Transfert clinique non inclus. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S03",
+      "module": "M25",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S03",
+      "header": {
+        "heading": "Affectation et départ",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Liste de conducteurs approuvée requise. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S04",
+      "module": "M25",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S04",
+      "header": {
+        "heading": "Exécution et transfert de responsabilité",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Transfert clinique vérifié requis. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M25-S05",
+      "module": "M25",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M25-S05",
+      "header": {
+        "heading": "Historique et incidents",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Examen de sécurité du transport requis. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M29-S02",
+      "module": "M29",
+      "accountSelection": "it-admin",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M29-S02",
+      "header": {
+        "heading": "Location and service editor",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M29-S03",
+      "module": "M29",
+      "accountSelection": "it-admin",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M29-S03",
+      "header": {
+        "heading": "Service catalogue",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M31-S01",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S01",
+      "header": {
+        "heading": "Template catalogue",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Access is limited to staff assigned to this work area. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M31-S04",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S04",
+      "header": {
+        "heading": "Document workbench",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Consent scoped document required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M31-S05",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "service_access_denied"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S05",
+      "header": {
+        "heading": "Document signature and amendment",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Independent signature and storage required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [
+        "role"
+      ],
+      "completed": true
+    },
+    {
+      "id": "M31-S06",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "en",
+      "width": 1440,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S06",
+      "header": {
+        "heading": "Document archive and print",
+        "headingCount": 1,
+        "headingFont": "28px",
+        "copy": [
+          "Authorized archive print required. Your permissions and any required independent verification still apply."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Refresh",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Sign out",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "en",
+      "documentLanguage": "en",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M29-S02",
+      "module": "M29",
+      "accountSelection": "it-admin",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M29-S02",
+      "header": {
+        "heading": "Éditeur des lieux et services",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M29-S03",
+      "module": "M29",
+      "accountSelection": "it-admin",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M29-S03",
+      "header": {
+        "heading": "Catalogue des prestations",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M31-S01",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S01",
+      "header": {
+        "heading": "Catalogue des modèles",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "L’accès est réservé au personnel affecté à cet espace. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M31-S04",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "service_access_denied"
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S04",
+      "header": {
+        "heading": "Espace de travail documentaire",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Document limité au consentement requis. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [
+        "role"
+      ],
+      "completed": true
+    },
+    {
+      "id": "M31-S05",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S05",
+      "header": {
+        "heading": "Signature et modification",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Signature et stockage indépendants requis. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    },
+    {
+      "id": "M31-S06",
+      "module": "M31",
+      "accountSelection": "it-admin",
+      "language": "fr",
+      "width": 320,
+      "buildID": "ihF8W96iXCBrr9ss_LQ6m",
+      "reads": [
+        {
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        }
+      ],
+      "pageErrorCategories": [],
+      "documentStatus": 200,
+      "finalPath": "/workforce/clinical/M31-S06",
+      "header": {
+        "heading": "Archives et impression",
+        "headingCount": 1,
+        "headingFont": "21px",
+        "copy": [
+          "Impression d'archive autorisée requise. Vos droits et les vérifications indépendantes requises restent applicables."
+        ],
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "text": "EN",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "FR",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Actualiser",
+            "disabled": false,
+            "visible": true,
+            "font": "20px"
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Se déconnecter",
+            "disabled": true,
+            "visible": true,
+            "font": "20px"
+          }
+        ],
+        "technicalScreenCodeVisible": false,
+        "containsScreenId": false
+      },
+      "headingMatchesCatalog": true,
+      "mainLanguage": "fr",
+      "documentLanguage": "fr",
+      "overflow": false,
+      "primarySidebarCount": 1,
+      "refusalKinds": [],
+      "completed": true
+    }
+  ],
+  "limits": [
+    "All27 shared OperationsWorkbench headers were actually rendered in EN1440/FR320; other viewport/language combinations were not run here.",
+    "Read statuses are responses observed during each page visit, not a grant inventory or successful worklist guarantee. All observed118 API reads were403 and remain denied.",
+    "Direct canonical page loading verifies shared header rendering; prior separate staff-menu audit covers ordinary menu journeys.",
+    "M29/M31 presentation checks used approved existing IT-card fallback after normal chooser transition timeouts. Their primary native account journeys remain unverified by this run.",
+    "Only header crop images were captured and visually inspected; no clinical details or broad page screenshots retained.",
+    "No production readiness, clinical approval, persistence or operational acceptance claimed."
+  ],
+  "productionAcceptance": false,
+  "clinicalAcceptance": false
+}

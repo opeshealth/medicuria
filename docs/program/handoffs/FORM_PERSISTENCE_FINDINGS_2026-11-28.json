@@ -257,6 +257,46 @@
       "status": "One synthetic quarantined stationery item saved over the normal UI and survived navigation and full reload. Restricted PostgreSQL reads returned one item and one audit, outbox and completed command receipt. Each count was zero under the other hospital cell and the other facility.",
       "idempotencyReplayTested": false,
       "evidence": "evidence/ui-2026-11-29/additional-form-persistence.json"
+    },
+    "operationsRecordCreation": {
+      "verified": "One real quarantined stationery item, one original command, two submissions after a lost HTTP 201 confirmation, one stored row and one audit/outbox/completed receipt. Full reload and negative hospital-cell and facility reads verified in a disposable installation.",
+      "evidence": "evidence/ui-2026-11-29/m22-create-retry-persistence.json"
+    },
+    "documentTemplateEditing": {
+      "verified": "One nonclinical bilingual draft. A lost acknowledgment replayed the same version, a conflicting edit returned HTTP 409, and version 4 was visible after reload.",
+      "evidence": "evidence/ui-2026-11-29/template-edit-persistence.json"
+    },
+    "additionalDraftChecks": [
+      {
+        "workflow": "Pharmacy order selection and outstanding responses",
+        "controlledBrowserGroups": 19,
+        "evidence": "evidence/ui-2026-11-29/pharmacy-order-context.json"
+      },
+      {
+        "workflow": "HR manual attendance capture",
+        "controlledBrowserGroups": 12,
+        "evidence": "evidence/ui-2026-11-29/attendance-capture-context.json"
+      },
+      {
+        "workflow": "Operations selection and creation",
+        "controlledBrowserGroups": 24,
+        "evidence": "evidence/ui-2026-11-29/operations-command-forms.json"
+      }
+    ],
+    "remainingFormInventory": {
+      "source": "afd180416ecb63a2991a007bf86532e972661e11",
+      "writeCapableComponents": 89,
+      "syntacticFormsInThoseComponents": 157,
+      "verifiedEntireInventory": false,
+      "evidence": "evidence/ui-2026-11-29/remaining-form-inventory-afd18041.json"
+    },
+    "unverifiedTransitionAndMovementHandling": {
+      "observedSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "screen": "apps/web/components/OperationsWorkbench.tsx",
+      "finding": "Generic transitions and stock movements create a new command key on submission. They accept successful response bodies without confirming their identity and combine mutation acknowledgment with a later list refresh. A refresh can retain pending fields when the selected record version changes.",
+      "contract": "OperationsStore verifies the scoped command fingerprint. A replay returns a result at its matching aggregate version. Later advancement returns idempotency_result_superseded. The stock balance version and the aggregate item version have different meanings.",
+      "verifiedInThisReview": "Source inspection. No duplicate inventory posting was observed. The stock create replay and the template definition edit have separate positive evidence.",
+      "ownerNext": "Bind the draft to the original record revision and preserve the original command on a lost reply. Verify transition and stock receipts against their own contracts, including refresh failures and a superseded replay."
     }
   }
 }

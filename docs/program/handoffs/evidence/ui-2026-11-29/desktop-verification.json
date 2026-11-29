@@ -19,14 +19,27 @@
     "chrome": "158.0.8127.88",
     "publisher": "tools/watch-local-ui-preview.ps1",
     "continuousUpdates": true,
-    "buildId": "rIkfmkp9Knbg-Ju033Ef7",
+    "buildId": "ihF8W96iXCBrr9ss_LQ6m",
     "generatedPages": 1324,
-    "compileSeconds": 20.7,
-    "typecheckSeconds": 7.1,
-    "staticGenerationSeconds": 22.8,
+    "compileSeconds": 21.3,
+    "typecheckSeconds": 13.6,
+    "staticGenerationSeconds": 24.6,
     "loginHTTP": 200,
     "normalOperationsStartHTTP": 302,
-    "normalOperationsRedirectHost": "oidc-synthetic.test"
+    "normalOperationsRedirectHost": "oidc-synthetic.test",
+    "applicationSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+    "loginProbe": "Default Windows PowerShell HTTPS returned the role chooser in 538 ms.",
+    "certificateReadback": {
+      "subject": "web-synthetic.test",
+      "issuer": "SYNQORIA LOCAL TEST CA 2026-11-28",
+      "expiresUTCDate": "2027-02-26",
+      "dnsNameMatches": true,
+      "nativeBrowser": "The existing signed-in Chrome visits used ordinary trust validation.",
+      "windowsTlsClient": "System.Net.Security.SslStream negotiated TLS 1.2 with its default name and chain validation.",
+      "strictWindowsCurl": "Windows curl using Schannel exited 35 with CRYPT_E_NO_REVOCATION_CHECK before making an HTTP request.",
+      "certificateExtensions": "The served local-test leaf declares neither a CRL distribution point nor an authority-information access extension.",
+      "deploymentDependency": "The installation owner must provision its own hospital certificate chain and revocation service for clients requiring revocation checks. No client security setting or certificate was changed by these checks."
+    }
   },
   "localSuite": {
     "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs",
@@ -121,7 +134,16 @@
     "observationLanguageOnDesktop": "observation-locale-desktop.json",
     "finalDesktopApplicationTests": "final-publication-regressions.json",
     "sharedClinicalRouteRunner": "shared-clinical-route-runner.json",
-    "unsignedCanonicalRouteRunner": "shared-canonical-runner.json"
+    "unsignedCanonicalRouteRunner": "shared-canonical-runner.json",
+    "stockCreateRetry": "m22-create-retry-persistence.json",
+    "templateEdit": "template-edit-persistence.json",
+    "shellTablet": "shared-shell-tablet-accessibility.json",
+    "staffRoleObservations": "staff-role-navigation-observations.json",
+    "homeAndShift": "staff-dashboard-shift-followup.json",
+    "roleStarts": "role-workspace-starts.json",
+    "staffHeader": "operations-staff-header.json",
+    "staffHeaderInstalled": "operations-staff-header-desktop.json",
+    "latestLocalRegression": "workspace-operations-regressions.json"
   },
   "unresolved": [
     {
@@ -244,7 +266,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+  "latestUISource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -638,16 +660,16 @@
     "hospitalReleaseAuthorized": false
   },
   "currentPublishedApplication": {
-    "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
-    "localVerificationHead": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
-    "build": "MRO-wKpn6i0v4WTa-xBaY",
+    "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+    "localVerificationHead": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+    "build": "ihF8W96iXCBrr9ss_LQ6m",
     "desktop": "https://web-synthetic.test:13443/login",
     "firstResponseAndHydratedLanguage": {
       "pageVisits": 24,
       "canonicalHTMLResponses": 522,
       "languages": [
-        "en",
-        "fr"
+        "fr",
+        "en"
       ],
       "patientEntryCases": 2,
       "headingFailures": 0,
@@ -656,61 +678,154 @@
       "recordWrites": 0,
       "evidence": "workspace-first-language.json"
     },
-    "nurseAttendance": {
-      "normalAccountsObserved": 3,
-      "medicationRoundNurseWardTasksHTTP": 403,
-      "plannerWardTasksHTTP": 200,
-      "checkerWardTasksHTTP": 200,
-      "hrRosterAndAttendanceHTTP": 403,
-      "hospitalOnlySelfCheckIn": "Unverified; HR staff-selected capture requires a separate grant. The recognized nursing accounts have no verified self-attendance or hospital presence contract.",
-      "evidence": "nurse-shift-attendance-observations.json"
+    "workspaceVerification": {
+      "header": "operations-staff-header.json",
+      "installedHeaders": "operations-staff-header-desktop.json",
+      "startingTasks": "role-workspace-starts.json",
+      "twelveEarlierStaffRoles": "staff-role-navigation-observations.json",
+      "bilingualHomeAndShiftFollowup": "staff-dashboard-shift-followup.json",
+      "tabletKeyboardAndReflow": "shared-shell-tablet-accessibility.json",
+      "note": "Every linked runtime observation records its own source/build, authorization and sample. The worklist-positive gate is still red for procurement, stores and facilities."
     },
-    "positiveFormSaves": [
-      {
-        "module": "M21",
-        "type": "Synthetic procurement draft",
-        "evidence": "procurement-save-and-reload.json"
-      },
-      {
-        "module": "M22",
-        "type": "Quarantined synthetic stationery stock item",
-        "status": 201,
-        "version": 1,
-        "creates": 1,
-        "workflowChecks": 5,
-        "databaseGroups": 4,
-        "hospitalCellAndFacilityNegativeGroups": 2,
-        "fullReload": true,
-        "idempotencyReplayTested": false,
-        "evidence": "additional-form-persistence.json"
-      }
-    ],
-    "hostedApplicationCheck": {
-      "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224304564",
-      "job": 141225782083,
-      "executedSteps": 0,
-      "reason": "GitHub Actions budget"
+    "formVerification": {
+      "sourceInventory": "remaining-form-inventory-afd18041.json",
+      "testedDatabaseVersion": "18.6, isolated synthetic installations",
+      "procurement": "procurement-save-and-reload.json",
+      "stores": "m22-create-retry-persistence.json",
+      "templateDraft": "template-edit-persistence.json",
+      "pharmacySelectionControlled": "pharmacy-order-context.json",
+      "attendanceDraftControlled": "attendance-capture-context.json",
+      "genericCreateControlled": "operations-command-forms.json",
+      "allFormsVerified": false
     },
-    "hostedVerificationCheck": {
-      "source": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224684923",
-      "job": 141226968956,
-      "executedSteps": 0,
-      "reason": "GitHub Actions budget"
-    },
-    "productionAuthorized": false,
     "localRegression": {
-      "testRevision": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
-      "applicationRevision": "7eeb95652946cb9b017bea5c709d5def6da9abea",
-      "commands": 30,
+      "testRevision": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+      "applicationRevision": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "counts": {
+        "nodeFiles": 43,
+        "nodeCases": {
+          "tests": 292,
+          "pass": 292,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "standaloneBrowserPrograms": 29,
+        "standalonePassed": 29,
+        "failedCommands": 0
+      },
       "failedCommands": 0,
-      "duplicateAdjustedNodePasses": 260,
-      "standaloneBrowserPrograms": 25,
-      "sourceFilesCompared": 3166,
-      "typescriptExitCode": 0,
-      "evidence": "sealed-ui-regressions.json",
-      "priorEvidencedFailures": "frozen-ui-regressions.json"
+      "priorRun": "workspace-operations-first-regressions.json",
+      "evidence": "workspace-operations-regressions.json"
+    },
+    "hostedApplicationCheck": {
+      "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46230990903",
+      "job": 141246506769,
+      "executedSteps": 0,
+      "reason": "GitHub reported that the repository Actions budget prevented this job from starting."
+    },
+    "productionAuthorized": false
+  },
+  "earlierDesktopEnvironmentSnapshots": [
+    {
+      "login": "https://web-synthetic.test:13443/login",
+      "workforce": "https://web-synthetic.test:13443/workforce",
+      "environment": "Local synthetic desktop installation. Windows trusted HTTPS and existing normal OIDC account chooser.",
+      "nodeBuild": "26.13.0",
+      "nodeInExistingWebContainer": "24.22.2",
+      "next": "16.4.5",
+      "chrome": "158.0.8127.88",
+      "publisher": "tools/watch-local-ui-preview.ps1",
+      "continuousUpdates": true,
+      "buildId": "rIkfmkp9Knbg-Ju033Ef7",
+      "generatedPages": 1324,
+      "compileSeconds": 20.7,
+      "typecheckSeconds": 7.1,
+      "staticGenerationSeconds": 22.8,
+      "loginHTTP": 200,
+      "normalOperationsStartHTTP": 302,
+      "normalOperationsRedirectHost": "oidc-synthetic.test"
     }
-  }
+  ],
+  "historicalBehaviorCommitNote": "The behaviorCommit field identifies the earlier whole-platform layout baseline. See currentPublishedApplication for the latest separate app and execution revisions.",
+  "previousVerifiedPublications": [
+    {
+      "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "localVerificationHead": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+      "build": "MRO-wKpn6i0v4WTa-xBaY",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "nurseAttendance": {
+        "normalAccountsObserved": 3,
+        "medicationRoundNurseWardTasksHTTP": 403,
+        "plannerWardTasksHTTP": 200,
+        "checkerWardTasksHTTP": 200,
+        "hrRosterAndAttendanceHTTP": 403,
+        "hospitalOnlySelfCheckIn": "Unverified; HR staff-selected capture requires a separate grant. The recognized nursing accounts have no verified self-attendance or hospital presence contract.",
+        "evidence": "nurse-shift-attendance-observations.json"
+      },
+      "positiveFormSaves": [
+        {
+          "module": "M21",
+          "type": "Synthetic procurement draft",
+          "evidence": "procurement-save-and-reload.json"
+        },
+        {
+          "module": "M22",
+          "type": "Quarantined synthetic stationery stock item",
+          "status": 201,
+          "version": 1,
+          "creates": 1,
+          "workflowChecks": 5,
+          "databaseGroups": 4,
+          "hospitalCellAndFacilityNegativeGroups": 2,
+          "fullReload": true,
+          "idempotencyReplayTested": false,
+          "evidence": "additional-form-persistence.json"
+        }
+      ],
+      "hostedApplicationCheck": {
+        "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224304564",
+        "job": 141225782083,
+        "executedSteps": 0,
+        "reason": "GitHub Actions budget"
+      },
+      "hostedVerificationCheck": {
+        "source": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46224684923",
+        "job": 141226968956,
+        "executedSteps": 0,
+        "reason": "GitHub Actions budget"
+      },
+      "productionAuthorized": false,
+      "localRegression": {
+        "testRevision": "e0a824e9c0cfea2bfd3b7b1d19727c184b891ce4",
+        "applicationRevision": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+        "commands": 30,
+        "failedCommands": 0,
+        "duplicateAdjustedNodePasses": 260,
+        "standaloneBrowserPrograms": 25,
+        "sourceFilesCompared": 3166,
+        "typescriptExitCode": 0,
+        "evidence": "sealed-ui-regressions.json",
+        "priorEvidencedFailures": "frozen-ui-regressions.json"
+      }
+    }
+  ]
 }
