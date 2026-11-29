@@ -1,8 +1,9 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {defaultPreferences,decodePreferences,encodePreferences,formatTime,PREFERENCE_KEY} from "../../../lib/workforce-preferences.mjs";
 import type {UiPreferences} from "../../../lib/workforce-preferences.mjs";
+import {readShellLang,setShellLang,useShellLangSync} from "../../../lib/app-shell/lang-sync";
 import "./settings.css";
 function applyNonclinicalPreferences(p:UiPreferences){
  document.documentElement.lang=p.language;
@@ -18,30 +19,53 @@ export default function StaffPreferences(){
  const [p,setP]=useState<UiPreferences>(()=>defaultPreferences());
  const [message,setMessage]=useState(""),[mounted,setMounted]=useState(false);
  useEffect(()=>{
-  try{const value=decodePreferences(window.localStorage.getItem(PREFERENCE_KEY));setP(value);applyNonclinicalPreferences(value);}
+  try{
+   const stored=window.localStorage.getItem(PREFERENCE_KEY);
+   const value=decodePreferences(stored);
+   const shellLanguage=readShellLang();
+   const initial={...value,language:shellLanguage??value.language};
+   setP(initial);
+   applyNonclinicalPreferences(initial);
+   if(stored&&!shellLanguage)setShellLang(value.language);
+  }
   catch{/* Browser may disallow storage */}finally{setMounted(true);}
-  const onStorage=(e:StorageEvent)=>{if(e.key===PREFERENCE_KEY){const next=decodePreferences(e.newValue);setP(next);applyNonclinicalPreferences(next);}};
+  const onStorage=(e:StorageEvent)=>{
+   if(e.key===PREFERENCE_KEY){
+    const next=decodePreferences(e.newValue);
+    setP(next);
+    applyNonclinicalPreferences(next);
+   }else if(e.key==="synq_lang"&&(e.newValue==="en"||e.newValue==="fr")){
+    const language=e.newValue;
+    document.documentElement.lang=language;
+    setP(previous=>({...previous,language}));
+   }
+  };
   window.addEventListener("storage",onStorage);return()=>window.removeEventListener("storage",onStorage);
  },[]);
+ const applyShellLanguage=useCallback((language:UiPreferences["language"])=>{
+  setP(previous=>previous.language===language?previous:{...previous,language});
+ },[]);
+ useShellLangSync(applyShellLanguage);
  const t=copy[p.language];
  function update<K extends keyof UiPreferences>(name:K,value:UiPreferences[K]){setP(prev=>({...prev,[name]:value}));setMessage("");}
  function persist(next:UiPreferences){
   try{window.localStorage.setItem(PREFERENCE_KEY,encodePreferences(next));applyNonclinicalPreferences(next);setMessage(copy[next.language].saved);}
   catch{applyNonclinicalPreferences(next);setMessage(copy[next.language].error);}
+  setShellLang(next.language);
  }
  function reset(){const defaults=defaultPreferences();setP(defaults);persist(defaults);}
  return <main className="syn-settings" data-real-screen-id="G-S06" lang={p.language}>
-  <nav className="syn-settings-breadcrumb"><Link href="/workforce/clinical">{t.back}</Link><span>/</span><span>G-S06</span></nav>
+  <nav className="syn-settings-breadcrumb"><Link href="/workforce">{t.back}</Link><span>/</span><span>G-S06</span></nav>
   <header><p>G-S06 · SYNQORIA</p><h1>{t.title}</h1><p>{t.intro}</p></header>
   <form onSubmit={e=>{e.preventDefault();persist(p);}} className="syn-settings-form">
-   <label>{t.language}<select value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en">English</option><option value="fr">Français</option></select></label>
-   <label>{t.time}<select value={p.timeFormat} onChange={e=>update("timeFormat",e.target.value as UiPreferences["timeFormat"])}><option value="24h">24-hour</option><option value="12h">12-hour</option></select></label>
-   <label>{t.density}<select value={p.density} onChange={e=>update("density",e.target.value as UiPreferences["density"])}><option value="comfortable">{t.comfortable}</option><option value="compact">{t.compact}</option></select></label>
-   <label>{t.contrast}<select value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></label>
-   <label>{t.motion}<select value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></label>
+   <label>{t.language}<select aria-label={t.language} value={p.language} onChange={e=>update("language",e.target.value as UiPreferences["language"])}><option value="en" lang="en">English</option><option value="fr" lang="fr">Français</option></select></label>
+   <label>{t.time}<select aria-label={t.time} value={p.timeFormat} onChange={e=>update("timeFormat",e.target.value as UiPreferences["timeFormat"])}><option value="24h">{p.language==="fr"?"24 heures":"24-hour"}</option><option value="12h">{p.language==="fr"?"12 heures":"12-hour"}</option></select></label>
+   <label>{t.density}<select aria-label={t.density} value={p.density} onChange={e=>update("density",e.target.value as UiPreferences["density"])}><option value="comfortable">{t.comfortable}</option><option value="compact">{t.compact}</option></select></label>
+   <label>{t.contrast}<select aria-label={t.contrast} value={p.contrast} onChange={e=>update("contrast",e.target.value as UiPreferences["contrast"])}><option value="standard">{t.standard}</option><option value="high">{t.high}</option></select></label>
+   <label>{t.motion}<select aria-label={t.motion} value={p.motion} onChange={e=>update("motion",e.target.value as UiPreferences["motion"])}><option value="system">{t.system}</option><option value="reduced">{t.reduced}</option></select></label>
    <div className="syn-settings-actions"><button type="submit">{t.save}</button><button type="button" onClick={reset}>{t.reset}</button></div>
   </form>
-  <section className="syn-settings-note"><h2>{t.sample}</h2><p>{formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat)}</p><p>{t.privacy}</p></section>
+  <section className="syn-settings-note"><h2>{t.sample}</h2><p>{mounted?formatTime("2026-11-05T14:15:00.000Z",p.language,p.timeFormat):"—"}</p><p>{t.privacy}</p></section>
   {mounted&&<div role="status" aria-live="polite" className="syn-settings-status">{message||t.loaded}</div>}
  </main>;
 }

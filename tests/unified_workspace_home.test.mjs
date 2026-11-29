@@ -98,7 +98,7 @@ test("a new server context hides previous figures even when module flags and lab
 
 test("an allowed uncurated role receives navigation guidance without a false no-access claim",()=>{
  const html=render({M17:"available"});assert.match(html,/No suggested starting tasks/);assert.match(html,/work areas in the main navigation/);assert.doesNotMatch(html,/No work tools|Your role has no access|account may need access/);
- assert.match(html,/Your account determines what you can do/);assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,1);
+ assert.match(html,/Your account determines what you can do/);assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,0);
 });
 test("cashier start opens the canonical cashier screen rather than invoice review",()=>{
  const html=render({M19:"available"});const screens=catalog.groups.flatMap(g=>g.modules).flatMap(m=>m.screens),cashier=screens.find(s=>s.id==="M19-S04"),invoice=screens.find(s=>s.id==="M19-S03");
@@ -107,3 +107,15 @@ test("cashier start opens the canonical cashier screen rather than invoice revie
 test("an authorised medication administration nurse has a canonical starting task",()=>{
  const html=render({M09:"available"});assert.match(html,/Open medication rounds/);assert.match(html,/href="\/workforce\/clinical\/M09-S01"/);assert.doesNotMatch(html,/No suggested starting tasks/);
 });
+
+for(const [name,id,label] of [["pharmacist","M13","Open pharmacy work"],["nurse","M10","Open nursing tasks"],["laboratory","M11","Open laboratory work"]])test(name+" confirmed task wins over earlier unconfirmed starts without persona inference",()=>{
+ const html=render({M05:"check",M04:"check",M02:"check",M19:"check",[id]:"available"},{user:"Arbitrary label"});
+ assert.match(html,new RegExp(label));assert.doesNotMatch(html,/Open clinical care|Open the patient worklist|Plan appointments|Open cashier work|Access is decided when you open a task/);
+ assert.equal((html.match(/class="task"/g)||[]).length,1);
+});
+test("check-only starts remain usable and honestly labelled once",()=>{const html=render({M05:"check",M13:"check"});assert.match(html,/Open clinical care/);assert.match(html,/Open pharmacy work/);assert.equal((html.match(/Access is decided when you open a task/g)||[]).length,1);});
+test("platform recommendations prefer confirmed tasks while preserving boundary",()=>{const html=render({M39:"check",M40:"available",M13:"available"},{},"platform");assert.match(html,/Review service reliability/);assert.doesNotMatch(html,/Manage hospital cells|Open pharmacy work/);});
+
+test("confirmed specialist home suppresses unrelated check-only overview and recommendations",()=>{const html=render({M13:"available",M01:"check",M28:"check",M05:"check"});assert.match(html,/Open pharmacy work/);assert.doesNotMatch(html,/At a glance|Patient records|Hospital indicators|Open clinical care/);});
+test("clinical check-only home still authorizes its existing overview reads",()=>{const html=render({M01:"check",M28:"check",M05:"check"});assert.match(html,/At a glance|Patient records|Hospital indicators/);assert.match(html,/Open clinical care/);});
+test("confirmed platform users entering workforce home have an explicit platform destination",()=>{const html=render({M39:"available",M05:"check",M01:"check",M28:"check"});assert.match(html,/href="\/platform"/);assert.match(html,/Open platform workspace/);assert.doesNotMatch(html,/Open clinical care|At a glance|Manage hospital cells/);});

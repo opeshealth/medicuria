@@ -86,7 +86,7 @@ export function FailureView({failure,onRetry}:{failure:Failure;onRetry?:()=>void
  else if(failure.kind==="forbidden"){title="state.forbidden";hint="state.forbiddenHint";}
  else if(failure.kind==="notfound"){title="state.notFound";hint="state.emptyHint";}
  else if(failure.kind==="offline"){title="state.offline";hint="state.errorHint";}
- else if(failure.kind==="notconfigured"){title="state.notConfigured";hint="state.errorHint";}
+ else if(failure.kind==="notconfigured"){title="state.notConfigured";hint="state.notConfiguredHint";}
  return <div className={`${styles.banner} ${tone}`} role="alert">
   <strong>{t(title)}</strong><p>{t(hint)}</p>
   <div className={styles.actions}>

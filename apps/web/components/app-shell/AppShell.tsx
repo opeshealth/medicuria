@@ -155,8 +155,10 @@ const router=useRouter();
      {workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
       const active=currentArea?.id===group.id;
-      const entry=active?currentModule!:group.modules.find(module=>group.id==="clinical"&&module.id==="M05")??group.modules[0];
-      const destination=entry.screens[0].route;
+      const confirmed=group.modules.filter(module=>state.statuses[module.id]==="available");
+      const choices=confirmed.length?confirmed:group.modules;
+      const entry=active?currentModule!:choices.find(module=>group.id==="clinical"&&module.id==="M05")??choices[0];
+      const destination=(active?entry.screens.find(screen=>screen.id===activeScreenId):null)?.route??entry.screens[0].route;
       return <Link key={group.id} className={styles.areaLink} href={destination} onClick={event=>navigateIntent(event,destination)} aria-current={active?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{group[lang]}</span></Link>;
      })}
      {workAreas.length===0&&<p className={styles.navHint}>{t.noAreas}</p>}
@@ -167,7 +169,7 @@ const router=useRouter();
      <ol><li><Link href={home}>{t.home}</Link></li>{trail.map((c,i)=><li key={i}>{i===trail.length-1?<span aria-current="page">{c.label}</span>:c.href?<Link href={c.href}>{c.label}</Link>:<span>{c.label}</span>}</li>)}</ol>
     </nav>}
     {currentArea&&currentArea.modules.length>1&&<nav className={styles.areaNav} aria-label={lang==="fr"?"Espaces dans "+currentArea.fr:"Workspaces in "+currentArea.en}>
-     <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{currentArea.modules.map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;return <li key={module.id}><Link href={module.screens[0].route} onClick={event=>navigateIntent(event,module.screens[0].route)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
+     <details><summary>{lang==="fr"?"Changer d’espace : ":"Change workspace: "}{currentModule?.[lang]}<ChevronDown size={20} aria-hidden="true"/></summary><ul>{[...currentArea.modules].sort((a,b)=>Number(b.id===currentModule?.id)-Number(a.id===currentModule?.id)||Number(state.statuses[b.id]==="available")-Number(state.statuses[a.id]==="available")).map(module=>{const Icon=MODULE_ICONS[module.id]??LayoutGrid;return <li key={module.id}><Link href={module.screens[0].route} onClick={event=>navigateIntent(event,module.screens[0].route)} aria-current={currentModule?.id===module.id?"page":undefined}><Icon size={22} aria-hidden="true"/><span>{module[lang]}</span></Link></li>;})}</ul></details>
     </nav>}
     {currentModule&&!DOMAIN_TASK_NAV_MODULES.has(currentModule.id)&&<nav className={styles.taskNav} aria-label={t.tasks}>
      <details open={currentModule.screens.length<=7||undefined}><summary>{t.tasks}: {currentModule.screens.find(screen=>screen.id===activeScreenId)?.[lang]??currentModule[lang]}<ChevronDown size={20} aria-hidden="true"/></summary>

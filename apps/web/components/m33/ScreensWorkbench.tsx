@@ -203,11 +203,11 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   <nav className={styles.nav} aria-label="M33">
    {M33_NAV.map(n=><Link key={n.id} href={"/workforce/access-admin/"+n.id} aria-current={n.id===screen?"page":undefined}>{n.id} — {n[lang]}</Link>)}
   </nav>
-  <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
+  <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
   {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&<>
    {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
     <Link href="/workforce/access-admin/M33-S02">{t.open}</Link>

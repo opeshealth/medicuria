@@ -4,6 +4,7 @@ import {useShellLangSync} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import "./observation-governance.css";
+import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
 
 /** M06-S01 Observation capture. Writes only through the strict BFF; the backend decides admission, quarantine and escalation.
@@ -45,19 +46,24 @@ export default function ObservationCapture(){
  const [method,setMethod]=useState(""),[source,setSource]=useState<(typeof SOURCES)[number]>("MANUAL_ENTRY"),[detail,setDetail]=useState(""),[device,setDevice]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
  const [listCode,setListCode]=useState(""),[listed,setListed]=useState<Listed[]>([]),[listPhase,setListPhase]=useState<ListPhase>("idle"),[listMore,setListMore]=useState(false);
+ const handoffBoundary=useRef<string|null>(null);
+ const handoff=useRef<ObservationCaptureHandoff|null>(null),[seedLoad,setSeedLoad]=useState(false);
  const epoch=useRef(0),listEpoch=useRef(0),pending=useRef(false),activeScope=useRef("");
  const scope=patient+"/"+encounter;activeScope.current=scope;
  const [loadedFor,setLoadedFor]=useState("");
  const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");},[]);
- const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current)return;clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");},[clearPrivate]);
- const deny=useCallback((status:number)=>{clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
- useEffect(()=>()=>{epoch.current++;listEpoch.current++;},[]);
+ const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY");
+ const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?"))return;handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");},[clearPrivate,dirty,lang]);
+ const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
+ useEffect(()=>{handoff.current=takeObservationCaptureHandoff()??handoff.current;const seed=handoff.current;if(seed){handoffBoundary.current??=continuityBoundary();setPatient(seed.patient);setEncounter(seed.encounter);setSeedLoad(true);}return()=>{epoch.current++;listEpoch.current++;};},[]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?")){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[dirty,lang]);
  const loaded=loadedFor===scope&&revision!==null;
  const ids=uuid.test(patient)&&uuid.test(encounter);
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
  const busy=phase==="loading"||phase==="saving";
  const load=useCallback(async()=>{
   if(pending.current)return;
+  if(handoffBoundary.current&&handoffBoundary.current!==continuityBoundary()){deny(401);return;}
   if(!ids){setPhase("invalid");return;}
   const ticket=++epoch.current,requested=scope;setRevision(null);setLoadedFor("");setListed([]);listEpoch.current++;
   setPhase("loading");setMessage("");
@@ -68,11 +74,13 @@ export default function ObservationCapture(){
    if(r.status===403||r.status===404){deny(r.status);return;}
    if(r.status!==200){setPhase("unavailable");return;}
    const j=await r.json();
+   if(handoffBoundary.current&&handoffBoundary.current!==continuityBoundary()){deny(401);return;}
    if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)){setPhase("unavailable");return;}
    if(ticket!==epoch.current||activeScope.current!==requested)return;
-   setRevision(j.data.revision);setLoadedFor(requested);setPhase("ready");
+   handoff.current=null;handoffBoundary.current=null;setRevision(j.data.revision);setLoadedFor(requested);setPhase("ready");
   }catch{if(ticket===epoch.current&&activeScope.current===requested)setPhase("unavailable");}
  },[base,ids,patient,encounter,scope,deny]);
+ useEffect(()=>{if(seedLoad&&ids){setSeedLoad(false);void load();}},[seedLoad,ids,load]);
  const complete=ids&&loaded&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
  const submit=useCallback(async()=>{
   if(pending.current)return;

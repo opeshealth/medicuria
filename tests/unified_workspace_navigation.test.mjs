@@ -128,3 +128,14 @@ test("existing HR, analytics and billing task navigation is not duplicated by th
  for(const [file,marker] of [["apps/web/components/hr/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/analytics/ui.tsx",'<nav aria-label={t("nav.label")}'],["apps/web/components/m19/BillingWorkbench.tsx",'role="tablist"']])assert.ok(readFileSync(path.join(root,file),"utf8").includes(marker));
  assert.match(css,/\.crumbs\{[^}]*font-size:20px/);
 });
+
+test("workarea entry prefers confirmed destinations and retains active task context",()=>{
+ const cases=[{statuses:{M11:"check",M12:"check",M13:"available"},expected:"/workforce/clinical/M13-S01"},{statuses:{M05:"check",M10:"available"},expected:"/workforce/clinical/M10-S01"},{statuses:{M11:"available",M13:"check"},expected:"/workforce/clinical/M11-S01"}];
+ for(const item of cases){const rail=sidebar(render(item));assert.ok(rail.includes('href="'+item.expected+'"'),item.expected);}
+ const rail=sidebar(render({route:"/workforce/clinical/M13-S03",statuses:{M11:"available",M13:"check"}}));assert.match(rail,/<a(?=[^>]*href="\/workforce\/clinical\/M13-S03")(?=[^>]*aria-current="page")/);
+});
+test("the chooser retains every check destination after confirmed and active workspaces",()=>{
+ const html=render({route:"/workforce/clinical/M13-S03",statuses:{M11:"available",M12:"check",M13:"check"}});const menu=html.match(/<nav class="areaNav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];assert.ok(menu);
+ for(const id of ["M11","M12","M13"])assert.ok(menu.includes('href="/workforce/clinical/'+id+'-S01"'));
+ assert.ok(menu.indexOf('href="/workforce/clinical/M13-S01"')<menu.indexOf('href="/workforce/clinical/M11-S01"'));assert.ok(menu.indexOf('href="/workforce/clinical/M11-S01"')<menu.indexOf('href="/workforce/clinical/M12-S01"'));
+});

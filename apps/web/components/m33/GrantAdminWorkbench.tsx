@@ -120,11 +120,11 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
    {screens.map(s=><Link key={s.id} href={"/workforce/access-admin/"+s.id}
     aria-current={s.id===screen?"page":undefined}>{s.id} — {s[lang]}</Link>)}
   </nav>
-  <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
+  <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
   {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&screen==="M33-S03"&&<>
    <section className={styles.panel} aria-labelledby="newreq"><h2 id="newreq">{t.newRequest}</h2>
     <form onSubmit={e=>{e.preventDefault();void submit();}}>

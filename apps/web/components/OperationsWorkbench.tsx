@@ -1,7 +1,7 @@
 "use client";
 import {RefusalState} from "./app-shell/RefusalState";
 import {refusalKind} from "../lib/app-shell/module-status.mjs";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,useOpsLang,type TFn} from "./OpsLang";
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
@@ -133,8 +133,8 @@ function friendly(error:unknown,t:TFn,lang:Lang){
  if(error instanceof Error)return error.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(error.message,lang)||error.message.replaceAll("_"," "));
  return t("common.requestFailed");
 }
-type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string};
-export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputGroups}:Props){
+type Props={moduleId:string;screenId:string;name:string;nameFr:string;action:string;inputGroups:string;children?:ReactNode};
+export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputGroups,children}:Props){
  const definition=SHAPES[moduleId];
  const flow=screenFlows.flows[screenId as keyof typeof screenFlows.flows];
  const allowedTypes:string[]=flow.recordTypes;
@@ -280,7 +280,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   {state==="signin"&&<div className={styles.opsGate}>
    <h3>{t("wb.signinRequired")}</h3>
    <p>{t("wb.signinNote")}</p>
-   <a href="/api/operations/auth/start" className={styles.opsLink}>{t("wb.signinLink")}</a>
+   <a href="/login?workspace=operations" className={styles.opsLink}>{t("wb.signinLink")}</a>
   </div>}
   {state==="unavailable"&&<div role="alert"><RefusalState status={refusal.status} code={refusal.code}>{refusalKind(refusal.status,refusal.code)==="setup"&&<p><strong>{t("wb.unavailableTitle")}</strong> {t("wb.unavailableNote")}</p>}</RefusalState></div>}
   {state==="authorized"&&<>
@@ -423,5 +423,6 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,action,inputG
   <nav className={styles.opsBack} aria-label={t("wb.operationsNavigation")}>
    <Link href="/workforce/operations">{t("wb.allModules")}</Link>
   </nav>
+ {children}
  </main></OpsLangProvider>;
 }

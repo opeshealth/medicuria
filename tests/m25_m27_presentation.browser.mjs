@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {mkdtemp,readFile,writeFile,rm,mkdir} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const playwright=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core"),webpack=require("next/dist/compiled/webpack/webpack").webpack;
+const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-transport-mortuary-presentation-")),artifacts=path.join(temporary,"screenshots");await mkdir(artifacts);
+const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]})),reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
+let browser,assertions=0;const errors=[];
+try{
+ const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),navigation=path.join(temporary,"navigation.cjs"),entry=path.join(temporary,"entry.tsx");
+ await writeFile(loader,`const ts=require(${JSON.stringify(require.resolve("typescript"))});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
+ await writeFile(css,`module.exports=function(source){return "const style=document.createElement('style');style.textContent="+JSON.stringify(source)+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)});";};`);
+
+ // Only framework navigation is substituted; actual shell, home, status filtering, language synchronization and CSS are imported.
+ await writeFile(link,`const React=require(${JSON.stringify(reactRoot)});module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);event.preventDefault();}},children);});`);
+ await writeFile(navigation,'exports.usePathname=()=>window.location.pathname;exports.useRouter=()=>({refresh(){}});');
+ await writeFile(entry,`import React,{useState} from "react";import {createRoot} from "react-dom/client";import {OperationsWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/OperationsWorkbench.tsx"))};import {TransportBoardPanel} from ${JSON.stringify(path.join(root,"apps/web/components/transport/TransportBoardPanel.tsx"))};import {MortuaryWorkbench} from ${JSON.stringify(path.join(root,"apps/web/components/MortuaryWorkbench.tsx"))};import transportStyles from ${JSON.stringify(path.join(root,"apps/web/components/transport/transport-workspace.module.css"))};import ops from ${JSON.stringify(path.join(root,"apps/web/lib/operations-screen-catalog.json"))};import mortuary from ${JSON.stringify(path.join(root,"apps/web/lib/mortuary-screen-catalog.json"))};function Fixture(){const [id,setId]=useState(null);window.__screen=setId;if(!id)return <p>Fixture</p>;if(id.startsWith("M25")){const screen=ops.modules.find(m=>m.id==="M25").screens.find(s=>s.id===id);return <div className={transportStyles.workspace}><OperationsWorkbench key={id} moduleId="M25" screenId={id} name={screen.name} nameFr={screen.nameFr} action={screen.primaryAction} inputGroups={screen.dataInputGroups}><TransportBoardPanel screenId={id}/></OperationsWorkbench></div>;}const screen=mortuary.screens.find(s=>s.id===id);return <MortuaryWorkbench key={id} screenId={id} name={screen.name} nameFr={screen.nameFr} primaryAction={screen.primaryAction}/>;}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ browser=await playwright.chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:"chrome"})});
+ let denied=false,posts=0;
+ const ids=["M25","M27"].flatMap(id=>[1,2,3,4,5].map(n=>id+"-S0"+n));
+ for(const width of [320,1440])for(const lang of ["en","fr"]){
+  const context=await browser.newContext({viewport:{width,height:1100}});await context.addInitScript(lang=>localStorage.setItem("synq_lang",lang),lang);const page=await context.newPage();page.on("pageerror",error=>errors.push(error.message));
+  await page.route("https://fixture.invalid/**",async route=>{const request=route.request(),url=new URL(request.url());if(url.pathname.startsWith("/api/")){if(request.method()!=="GET"){posts++;await route.fulfill({status:403,contentType:"application/json",body:'{"error":"fixture_write_denied"}'});return;}let data=[];
+   if(denied){await route.fulfill({status:403,contentType:"application/json",body:'{"error":"capability_denied"}'});return;}
+   if(url.pathname.endsWith("/catalog"))data=[{id:"M25",steps:[]}];else if(url.pathname.endsWith("/transport/board"))data={gpsProvider:"NOT_CONFIGURED",trips:[],vehicles:[]};else if(url.pathname.endsWith("/cases/reports/summary"))data={generatedAt:"2026-11-29T00:00:00Z",totalCases:0,byState:{},occupiedBays:0,awaitingReleaseAuthorization:0,activeLegalHolds:0,oldestUnreleasedReceivedAt:null};
+   await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(data)});return;}
+   await route.fulfill({contentType:"text/html",body:'<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><style>html,body{margin:0;font-family:system-ui;font-size:20px}*{box-sizing:border-box}#root{padding:16px}</style></head><body><div id="root"></div></body></html>'});
+  });
+  await page.goto("https://fixture.invalid/");await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
+  for(const id of ids){await page.evaluate(id=>window.__screen(id),id);await page.locator(`main[lang="${lang}"]`).waitFor();await page.waitForTimeout(60);assert.equal(await page.locator("h1").count(),1);assert.equal(await page.locator("main").count(),1);assertions++;
+   const fonts=await page.locator("main").evaluate(main=>Array.from(main.querySelectorAll("a,button,input,select,textarea,label,span,p,small,dt,dd,th,td")).filter(element=>element.getClientRects().length&&getComputedStyle(element).visibility!=="hidden"&&element.textContent?.trim()||element instanceof HTMLInputElement).map(element=>({tag:element.tagName,size:getComputedStyle(element).fontSize,text:element.textContent?.slice(0,45)})).filter(row=>row.size!=="20px"));assert.deepEqual(fonts,[],id+" readable controls");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+" no page overflow");assertions++;
+   if(id==="M25-S03")assert.equal(await page.getByRole("heading",{name:lang==="fr"?"Réponse du conducteur à la répartition":"Driver dispatch response",exact:true}).count(),1);
+   if(id==="M25-S04")assert.equal(await page.getByRole("heading",{name:lang==="fr"?"Chronologie de la course":"Trip timeline",exact:true}).count(),1);
+   if(id==="M25-S05")assert.equal(await page.getByRole("heading",{name:lang==="fr"?"Exceptions de course":"Trip exceptions",exact:true}).count(),1);
+   if(id==="M25-S03"&&lang==="en"){await page.locator('.ops-lang button[lang="fr"]').first().click();await page.getByRole("heading",{name:"Réponse du conducteur à la répartition",exact:true}).waitFor();await page.locator('.ops-lang button[lang="en"]').first().click();await page.getByRole("heading",{name:"Driver dispatch response",exact:true}).waitFor();assertions++;}
+   if(["M25-S02","M27-S04"].includes(id)&&lang==="fr")await page.screenshot({path:path.join(artifacts,id+"-fr-"+width+".png"),fullPage:true});
+  }
+  denied=true;await page.evaluate(()=>window.__screen("M25-S02"));await page.getByRole("heading",{name:lang==="fr"?"Votre rôle n’a pas accès":"Your role does not have access",exact:true}).waitFor();assert.equal(await page.locator('form input').count(),0);assertions++;
+  await page.evaluate(()=>window.__screen("M27-S04"));await page.getByRole("heading",{name:lang==="fr"?"Accès indisponible":"Access not available",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:"AUTHORIZE_RELEASE",exact:true}).count(),0);assertions++;denied=false;
+  await context.close();
+ }
+ assert.equal(posts,0);assert.deepEqual(errors,[]);console.log(JSON.stringify({scope:"actual_React_StrictMode_M25_M27_existing_workstations",screenRenders:40,assertions,syntheticWrites:posts,artifactDirectory:artifacts,liveHospitalIntegration:false}));
+}finally{await browser?.close();await rm(path.join(temporary,"bundle.js"),{force:true});}

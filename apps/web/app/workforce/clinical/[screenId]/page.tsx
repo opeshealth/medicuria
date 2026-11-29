@@ -56,13 +56,14 @@ import {TriageCommandPanel} from "../../../../components/triage/TriageCommandPan
 import NoteWorkbench from "../../../../components/notes/NoteWorkbench";
 import ObservationCapture from "../../../../components/observations/ObservationCapture";
 import {PolicyReview,QuarantineQueue} from "../../../../components/observations/ObservationGovernance";
-import {ObservationCorrection,ObservationVerification} from "../../../../components/observations/ObservationLifecycle";
+import ObservationWorkspace from "../../../../components/observations/ObservationWorkspace";
 import type {NoteScreen} from "../../../../components/notes/NoteWorkbench";
 import {IntegrationWorkbench,type Screen as IntegrationScreen} from "../../../../components/integrations/IntegrationWorkbench";
 import opsCatalog from "../../../../lib/operations-screen-catalog.json";
 import mortuaryCatalog from "../../../../lib/mortuary-screen-catalog.json";
 import {OperationsWorkbench} from "../../../../components/OperationsWorkbench";
 import {TransportBoardPanel} from "../../../../components/transport/TransportBoardPanel";
+import transportStyles from "../../../../components/transport/transport-workspace.module.css";
 import {MaintenancePanel} from "../../../../components/maintenance/MaintenancePanel";
 import {MortuaryWorkbench} from "../../../../components/MortuaryWorkbench";
 import {TemplateDesigner} from "../../../../components/m31/TemplateDesigner";
@@ -193,10 +194,10 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
   const workbench=<OperationsWorkbench
    moduleId={operationsModule.id} screenId={opsScreen.id}
    name={opsScreen.name} nameFr={opsScreen.nameFr}
-   action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}/>;
+   action={opsScreen.primaryAction} inputGroups={opsScreen.dataInputGroups}>{operationsModule.id==="M25"&&<TransportBoardPanel screenId={opsScreen.id}/>}</OperationsWorkbench>;
   // M23 only: read-only preventive-maintenance views on the existing M23-S01/S03/S05 screens (no new route).
   // M25 only: read-only dispatch board / trip timeline on the existing M25-S01/S03/S04/S05 screens (no new route).
-  if(operationsModule.id==="M25")return <>{workbench}<TransportBoardPanel screenId={opsScreen.id}/></>;
+  if(operationsModule.id==="M25")return <div className={transportStyles.workspace}>{workbench}</div>;
   return operationsModule.id==="M23"?<>{workbench}<MaintenancePanel screenId={opsScreen.id}/></>:workbench;
  }
  if(screen.module==="M27"){
@@ -214,8 +215,8 @@ export default async function OperationalScreen({params}:{params:Promise<{screen
  if(operational.has(screenId)){
   // M06 governance panels coexist with the existing read workspace.
   if(screenId==="M06-S02")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><QuarantineQueue/></>;
-  if(screenId==="M06-S03")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationVerification/><PolicyReview/></>;
-  if(screenId==="M06-S05")return <><LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/><ObservationCorrection/></>;
+  if(screenId==="M06-S03")return <><ObservationWorkspace screenId="M06-S03"/><PolicyReview/></>;
+  if(screenId==="M06-S05")return <ObservationWorkspace screenId="M06-S05"/>;
   if(screenId==="M04-S02")return <EncounterOverview/>;
   if(longitudinal.has(screenId))return <LongitudinalReadWorkspace screenId={screenId as LongitudinalScreenId}/>;
   if(screenId==="G-S06")return <StaffPreferences/>;
