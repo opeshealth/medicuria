@@ -64,8 +64,23 @@ Backend revision `8b6c9a54cb6a23127912cabaad13debeb0d8548c` and client revision 
 | `python -m unittest -v tests.test_m24_gate_witness` | Six real HTTPS tests passed. The witness checked LAN peer address, poster enrollment and the attendant’s client certificate. |
 | `node --test packages/mobile-runtime/tests/attendance.test.mjs packages/mobile-runtime/tests/runtime.test.mjs` | 23 passed, zero skipped. Covered the two scan formats, grants and same-command retry after a lost reply. |
 | `node tests/hr_attendance_capture_persistence.browser.mjs` with Chrome | 21 assertion groups passed with controlled HTTP responses. Chrome decoded the generated poster and badge images, confirmed the employee’s staff ID, tested a lost reply, and checked the French attendant view at 320 px. |
-| Nursing, HR frontend and shell suites | Four nursing checks with browser execution enabled, 14 HR frontend checks and 37 shell/home checks passed. |
+| Nursing, HR frontend and shell suites | Four nursing checks with browser execution enabled, 15 HR frontend checks and 37 shell/home checks passed. The fifteenth HR check verifies refusal of the workforce cookie host even on a different port. |
 | `python tests/test_m24_openapi_contract.py` | 67 operations, 29 permissions. |
 | Staff mobile build | App TypeScript, Android prebuild and Android/iOS Expo bundle exports passed. Both platforms discovered the gate certificate module. Signed native builds and physical device tests remain open. |
 
 Print an enrolled gate poster with `node tools/m24_gate_poster.mjs <gate-uuid> <new-html-file>`. In the HR staff record, choose **Staff ID badge**, issue the badge for the active employee, and print it. The poster and badge contain different QR formats. Staff ID, entry or exit, and time appear on the confirmed receipt. Wi-Fi loss alone leaves an open entry on the record.
+
+
+## Desktop demo verification · 29 November 2026
+
+The desktop demo ran the M24 backend from `8b6c9a54`. Three synthetic staff records were activated through separate HR officer and approver sessions. Two synthetic identities received facility-scoped grants. The third employee has a printed badge and no login. Source revision `3c785579a085162ccef5f02f791a2496ab39e198` includes the browser’s dedicated-host check.
+
+| Demo identity | Staff ID | Confirmed workflow |
+| --- | --- | --- |
+| Attendance employee | `DEMO-GATE-EMP` | Signed in through the normal OIDC picker and scanned the posted QR for entry and exit. |
+| Gate attendant | `DEMO-GATE-ATT` | Signed in separately. The enrolled demo client certificate authenticated its scan of the phone-free employee’s badge for entry and exit. |
+| Phone-free employee | `DEMO-GATE-CARD` | HR issued the first badge from the employee’s record. Both assisted scans were attributed to this staff ID. |
+
+Chrome decoded generated QR images through a test camera. Requests reached the deployed web proxy, real TLS witness, HR service and PostgreSQL 18.6. Each of four crossings returned HTTP 200 at intent, witness and punch. A database read found the two closed visits, each linked to one `DEVICE` attendance record in `CAPTURED` state with matching clock-in and clock-out times. Each employee’s card and visit were synthetic. Physical cameras, printers, managed handsets and an actual hospital network still require site verification.
+
+The local launchers under `C:\synqoria\local-run\attendance-demo` open separate Chrome sessions for staff and attendants. The `print` subfolder holds the gate poster and the phone-free employee’s badge. These launchers resolve the dedicated demo gate hostname to loopback. The attendant launcher also presents the private demo client certificate. The desktop setup stores the certificate locally and leaves existing staff grants intact. The existing native demo client has a shared audience allowlist, so the demonstration used the workforce web app.
