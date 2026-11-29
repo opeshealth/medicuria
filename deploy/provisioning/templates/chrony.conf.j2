@@ -1,0 +1,7 @@
+# Site-approved hospital-local time sources. No public NTP fallback is added.
+driftfile /var/lib/chrony/chrony.drift
+rtcsync
+logdir /var/log/chrony
+{% for server in sedm_ntp_servers %}
+server {{ server }} iburst
+{% endfor %}

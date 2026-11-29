@@ -1,0 +1,217 @@
+name: Platform navigation and form save regression
+on:
+  pull_request:
+    paths:
+      - 'apps/web/app/globals.css'
+      - 'apps/web/app/layout.tsx'
+      - 'apps/web/proxy.ts'
+      - 'apps/web/lib/app-shell/display-language.ts'
+      - 'apps/web/lib/app-shell/request-language.ts'
+      - 'apps/web/lib/m05/clinical-workspace-entry.ts'
+      - 'tests/m04_clinical_entry*'
+      - 'tests/shared_navigation_usability*'
+      - 'tests/shared_shell_tablet_accessibility.browser.mjs'
+      - 'tests/m13_queue_context.browser.mjs'
+      - 'tests/workspace_initial_language*'
+      - 'deploy/synthetic/e2e/auth-navigation.mjs'
+      - 'deploy/synthetic/e2e/tls-edge.mjs'
+      - 'apps/web/app/portal/**'
+      - 'apps/web/components/m18/**'
+      - 'apps/web/app/workforce/clinical/StaffPreferences.tsx'
+      - 'apps/web/app/workforce/clinical/LongitudinalReadWorkspace.tsx'
+      - 'apps/web/lib/m05/observation-handoff.ts'
+      - 'tests/auth_navigation_recovery*'
+      - 'tests/gs06_preferences_hydration*'
+      - 'tests/m05_to_m06_handoff*'
+      - 'tests/m06_shared_context*'
+      - 'tests/m18_portal_navigation*'
+      - 'tests/m18_portal_draft_guard*'
+      - 'tests/portal_triage_locale*'
+      - 'tests/workspace_recommendations*'
+      - 'tests/structured_staff_detail*'
+      - 'apps/web/components/StructuredRecord.tsx'
+      - 'apps/web/components/structured-record.module.css'
+      - 'apps/web/components/ProcurementPanel.tsx'
+      - 'tests/m25_m27_presentation*'
+      - 'apps/web/components/OperationsWorkbench.tsx'
+      - 'apps/web/components/MortuaryWorkbench.tsx'
+      - 'tests/operations_workbench_editability.browser.mjs'
+      - 'tests/operations_record_write_persistence.browser.mjs'
+      - 'apps/web/components/transport/**'
+      - 'apps/web/app/workforce/mortuary/**'
+      - 'apps/web/app/workforce/*/page.tsx'
+      - 'apps/web/app/workforce/clinical/*/page.tsx'
+      - 'apps/web/app/workforce/clinical/*.tsx'
+      - 'apps/web/components/**/*.tsx'
+      - 'apps/web/components/app-shell/**'
+      - 'apps/web/components/shared-pickers/**'
+      - 'apps/web/components/notes/**'
+      - 'apps/web/components/registry/**'
+      - 'apps/web/components/diagnoses/**'
+      - 'apps/web/components/encounters/**'
+      - 'apps/web/components/nursing/**'
+      - 'apps/web/components/lab/**'
+      - 'apps/web/components/imaging/**'
+      - 'apps/web/components/pharmacy/**'
+      - 'apps/web/components/insurance/InsuranceWorkbench.tsx'
+      - 'apps/web/components/*/ui.tsx'
+      - 'apps/web/lib/*/i18n.ts'
+      - 'apps/web/lib/m29/hierarchy.ts'
+      - 'apps/web/lib/m31/template-designer.ts'
+      - 'apps/web/components/m29/M29ScreenFrame.tsx'
+      - 'apps/web/components/m31/TemplateFrame.tsx'
+      - 'apps/web/components/privacy/PrivacyWorkbench.tsx'
+      - 'tests/staff_entry_workflow_routes.test.mjs'
+      - 'tests/operations_directory_navigation.test.mjs'
+      - 'tests/operations_workspace_return.browser.mjs'
+      - 'tests/operations_return_focus.browser.mjs'
+      - 'tests/operations_native_return_focus.browser.mjs'
+      - 'tests/staff_workbench_navigation.browser.mjs'
+      - 'tests/clinical_workstation_headings.browser.mjs'
+      - 'tests/m01_s01_s03_web.test.mjs'
+      - 'apps/web/lib/app-shell/navigation-intent.ts'
+      - 'tests/frame_task_bar_presentation.browser.mjs'
+      - 'tests/m29_hierarchy_screens.test.mjs'
+      - 'apps/web/components/observations/**'
+      - 'apps/web/app/login/**'
+      - 'apps/web/components/hr/Employment.tsx'
+      - 'apps/web/components/hr/Attendance.tsx'
+      - 'apps/web/components/m31/TemplateDesigner.tsx'
+      - 'apps/web/lib/app-shell/lang-sync.ts'
+      - 'apps/web/lib/m05/note-editor-state.ts'
+      - 'apps/web/lib/m31/template-editor-state.ts'
+      - 'apps/web/app/workforce/clinical/SharedOps001Workspace.tsx'
+      - 'apps/web/app/workforce/clinical/ops001-workspace.css'
+      - 'apps/web/app/workforce/clinical/triage-review.css'
+      - 'apps/web/app/workforce/privacy/privacy.module.css'
+      - 'tests/*persistence*'
+      - 'tests/platform_shell_layout*'
+      - 'tests/unified_workspace*'
+      - 'tests/m04_encounter_workspace*'
+      - 'tests/m05_handoff_navigation*'
+      - 'tests/m06_context_isolation*'
+      - 'tests/shared_picker_scope.browser.mjs'
+      - 'tests/scoped_note_bed_pickers.browser.mjs'
+      - 'tests/m10_nurse_workspace*'
+      - 'tests/m11_lab_workspace*'
+      - 'tests/m12_report_context*'
+      - 'tests/m12_imaging_web.test.mjs'
+      - 'tests/m13_pharmacy_workspace*'
+      - 'tests/login_workspace_ui*'
+      - 'tools/audit_form_persistence.mjs'
+      - '.github/workflows/platform-ui-persistence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26'
+      - name: Install locked web dependencies
+        run: npm ci --workspace=apps/web --workspace=packages/ux-core --include-workspace-root --ignore-scripts --no-audit
+      - name: Existing command and navigation contracts plus save regressions
+        run: >-
+          node --test tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs
+          tests/canonical_261_route_registry.test.mjs tests/ops001_ui_source.test.cjs
+          tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs
+          tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs
+          tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs
+          tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs
+          tests/m31_template_editor_persistence.test.mjs
+          tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs
+          tests/m04_encounter_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs
+          tests/m13_pharmacy_workspace.test.mjs
+          tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs
+          tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs
+          tests/m18_portal_navigation.test.mjs
+          tests/m18_portal_page_docs.test.mjs tests/m18_patient_screens_frontend.test.mjs
+          tests/m12_imaging_web.test.mjs
+          tests/m04_clinical_entry.test.mjs tests/ops_lang_parity.test.mjs
+          tests/m07_allergies_web.test.mjs tests/m09_medication_web.test.mjs
+          tests/m10_nursing_web.test.mjs
+          tests/m23_no_duplicate_transitions.test.mjs tests/m24_hr_frontend.test.mjs
+          tests/staff_entry_workflow_routes.test.mjs tests/operations_directory_navigation.test.mjs
+          tests/m29_hierarchy_screens.test.mjs
+          tests/m01_s01_s03_web.test.mjs tests/m01_m04_web.test.mjs tests/m02_scheduling_web.test.mjs
+          tests/m03_connected_screens_web.test.mjs tests/m03_emergency_intake_web.test.mjs
+          tests/m04_encounter_screens_web.test.mjs tests/m17_specialty_web.test.mjs
+          tests/m15_blood_web.test.mjs tests/m18_portal_frontend.test.mjs
+      - name: Build actual web application
+        run: |
+          npm run build --workspace=packages/ux-core
+          npm exec --workspace=apps/web -- next build --webpack
+      - name: Install isolated browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ui-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.48.2
+      - name: Browser layout and form save behavior
+        env:
+          SYNQORIA_HR_BROWSER_TESTS: '1'
+          SYNQORIA_M10_BROWSER_TESTS: '1'
+          SYNQORIA_LOGIN_UI_BROWSER: '1'
+          PLAYWRIGHT_CORE_PATH: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
+          CHROME_PATH: /usr/bin/google-chrome
+          SYNQORIA_PLAYWRIGHT_CORE: ${{ runner.temp }}/ui-browser/node_modules/playwright-core
+          SYNQORIA_CHROME_EXECUTABLE: /usr/bin/google-chrome
+          SYNQORIA_UI_ARTIFACT_DIR: ${{ runner.temp }}/platform-ui-results
+        run: |
+          node tests/platform_shell_layout.browser.mjs
+          node tests/m05_note_editor_persistence.browser.mjs
+          node tests/m05_handoff_navigation.browser.mjs
+          node tests/m06_context_isolation.browser.mjs
+          node tests/shared_picker_scope.browser.mjs
+          node tests/scoped_note_bed_pickers.browser.mjs
+          node tests/m05_to_m06_handoff.browser.mjs
+          node tests/m06_shared_context.browser.mjs
+          node tests/gs06_preferences_hydration.browser.mjs
+          node tests/m18_portal_navigation.browser.mjs
+          node tests/m18_portal_draft_guard.browser.mjs
+          node tests/portal_triage_locale.browser.mjs
+          node tests/workspace_recommendations.browser.mjs
+          node tests/shared_navigation_usability.browser.mjs
+          node tests/shared_shell_tablet_accessibility.browser.mjs
+          node tests/m04_clinical_entry.browser.mjs
+          node tests/m25_m27_presentation.browser.mjs
+          node tests/operations_workbench_editability.browser.mjs
+          node tests/operations_record_write_persistence.browser.mjs
+          node tests/frame_task_bar_presentation.browser.mjs
+          node tests/operations_workspace_return.browser.mjs
+          node tests/operations_return_focus.browser.mjs
+          node tests/operations_native_return_focus.browser.mjs
+          node tests/staff_workbench_navigation.browser.mjs
+          node tests/clinical_workstation_headings.browser.mjs
+          node tests/structured_staff_detail.browser.mjs
+          node tests/m31_template_editor_persistence.browser.mjs
+          node tests/m01_attribute_editor_persistence.browser.mjs
+          node tests/m05_diagnosis_editor_persistence.browser.mjs
+          node --test tests/hr_employment_persistence.test.mjs
+          node tests/hr_attendance_capture_persistence.browser.mjs
+          node --test tests/m10_nurse_workspace_navigation.test.mjs
+          node --test tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs
+          node tests/m04_encounter_workspace_navigation.browser.mjs
+          node tests/m04_encounter_overview_context.browser.mjs
+          node tests/m11_lab_workspace_navigation.browser.mjs
+          node tests/m12_report_context.browser.mjs
+          node tests/m13_pharmacy_workspace.browser.mjs
+          node tests/m13_queue_context.browser.mjs
+          node node_modules/next/dist/bin/next start apps/web -H 127.0.0.1 -p 3218 > "$RUNNER_TEMP/workspace-language-next.log" 2>&1 &
+          workspace_pid=$!
+          trap 'kill "$workspace_pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 30 --retry-connrefused --retry-max-time 60 -o /dev/null http://127.0.0.1:3218/login
+          E2E_WEB_ORIGIN=http://127.0.0.1:3218 E2E_LANGUAGE_RESULTS="$SYNQORIA_UI_ARTIFACT_DIR/initial-language.json" node tests/workspace_initial_language.browser.cjs --all-routes
+      - name: Inventory editable source without claiming runtime verification
+        run: node tools/audit_form_persistence.mjs "$RUNNER_TEMP/form-source-inventory.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: platform-ui-engineering-evidence
+          path: |
+            ${{ runner.temp }}/platform-ui-results
+            ${{ runner.temp }}/form-source-inventory.json
+      - name: Evidence boundary
+        run: echo 'Controlled API fixtures and unauthenticated layout only. Real PostgreSQL/workflow integration and independent acceptance remain separate requirements.'

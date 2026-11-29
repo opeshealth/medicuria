@@ -2,7 +2,7 @@
 export type Lang = "en" | "fr";
 
 const en = {
- "app.title": "Reliability, backup and recovery", "app.subtitle": "M40 · Reliability",
+ "app.title": "Reliability, backup and recovery", "app.subtitle": "Reliability",
  "nav.label": "Reliability workstations", "nav.health": "Service health and capacity", "nav.incidents": "Incident workspace", "nav.backups": "Backup catalogue and verification",
  "nav.recovery": "Recovery plan and execution", "nav.validation": "Recovery validation and reopening", "nav.telemetry": "Telemetry explorer", "lang.label": "Language", "skip": "Skip to content",
  "hub.title": "Reliability, backup and recovery", "hub.intro": "What is healthy, what is broken, which backups can really be restored, and what must be true before a cell reopens. Unknown is shown as unknown.", "hub.open": "Open",
@@ -95,7 +95,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
- "app.title": "Fiabilité, sauvegarde et reprise", "app.subtitle": "M40 · Fiabilité",
+ "app.title": "Fiabilité, sauvegarde et reprise", "app.subtitle": "Fiabilité",
  "nav.label": "Postes de fiabilité", "nav.health": "Santé et capacité des services", "nav.incidents": "Espace incidents", "nav.backups": "Catalogue et vérification des sauvegardes",
  "nav.recovery": "Plan et exécution de reprise", "nav.validation": "Validation et réouverture", "nav.telemetry": "Explorateur de télémétrie", "lang.label": "Langue", "skip": "Passer au contenu",
  "hub.title": "Fiabilité, sauvegarde et reprise", "hub.intro": "Ce qui est sain, ce qui est en panne, quelles sauvegardes sont réellement restaurables et ce qui doit être vrai avant la réouverture d’une cellule. L’inconnu est affiché comme inconnu.", "hub.open": "Ouvrir",

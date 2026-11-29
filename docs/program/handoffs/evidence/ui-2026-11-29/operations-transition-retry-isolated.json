@@ -1,0 +1,309 @@
+{
+  "date": "2026-11-29",
+  "status": "PASS_16_REAL_JAVA_PG_CONTRACT_BROWSER_PERSISTENCE_NOT_VERIFIED",
+  "baselineApplicationCommit": "04ce43272308f9b2f93bc99f1427c281c001f621",
+  "webBuild": "UydKKuzkpzWl9tVYEPMgc",
+  "fixtureProject": "synqoria-transition-retry-d5b86c6ccf",
+  "scope": "Ordinary existing procurement role, anonymous stationery requisition create/line/SUBMIT only, no approvals/orders/payments/evidence or stock mutations",
+  "browserLaunched": false,
+  "formRequests": 0,
+  "unknownFormOutcomes": 0,
+  "desktopChanged": false,
+  "trust": {
+    "freshProfileOnly": true,
+    "customPublicCA": 1,
+    "machineTrustChanged": false,
+    "privateKeysCopied": false,
+    "tlsBypass": false
+  },
+  "baselineSourceFindings": [
+    {
+      "path": "apps/web/components/OperationsWorkbench.tsx",
+      "lines": [
+        408,
+        410,
+        428,
+        431
+      ],
+      "finding": "Generic transition and movement submit creates a new commandId every time; operation acknowledgement and subsequent refresh are combined."
+    },
+    {
+      "path": "services/operations-core/src/main/java/org/synqoria/operations/OperationsStore.java",
+      "lines": [
+        87,
+        145,
+        192,
+        193,
+        362,
+        365
+      ],
+      "finding": "Actor/key/request fingerprint replay returns current item only at expectedVersion+1; superseded result is409. Stock replay returns balance after same aggregate revision check, not historical snapshot."
+    },
+    {
+      "path": "services/operations-core/src/main/java/org/synqoria/operations/ProcurementGuards.java",
+      "line": 54,
+      "finding": "SUBMIT requires at least one ordinary line reconciling declared amount; optional absent governed code fields accepted while no active set. No supplier qualification checked until ORDER; no ORDER planned."
+    },
+    {
+      "path": "services/operations-core/src/main/java/org/synqoria/operations/domain/ModuleCatalog.java",
+      "line": 19,
+      "finding": "New-key repeated SUBMIT after state becomes SUBMITTED throws transition_denied before stale-version validation; OperationsErrors maps that existing code to403. Planned baseline assertions expect403, not an invented409."
+    }
+  ],
+  "stockPositiveProofLimit": "RECEIVE needs separately issued stock_receipt and releasing QUARANTINED stock needs stock_qc; neither will be fabricated or issued in this verification.",
+  "preparation": {
+    "configurationValidated": true,
+    "freshProjectNetworksVolumes": true,
+    "canonicalDbInit": "Exit0; observed all reported tables_without_force_rls=0",
+    "seed": "Unchanged canonical seed once, exit0:62workforce grants/4authority fixtures. No manual permissions/proofs added.",
+    "browserRunnerSyntaxCheck": 0,
+    "runner": "docs/program/handoffs/evidence/ui-2026-11-29/operations-transition-retry-isolated.cjs",
+    "runnerSha256": "2a44720b3cbd44751df5b35acbd29bcdf0c812b646189d50c97cae0eafb86d5b"
+  },
+  "desktopHealth": [
+    {
+      "status": 200,
+      "milliseconds": 343,
+      "phase": "before fixture"
+    },
+    {
+      "status": 200,
+      "milliseconds": 542,
+      "phase": "initialization"
+    },
+    {
+      "status": 200,
+      "milliseconds": 10386,
+      "phase": "migration/startup"
+    },
+    {
+      "status": 200,
+      "milliseconds": 11902,
+      "phase": "startup"
+    },
+    {
+      "status": 200,
+      "milliseconds": 6181,
+      "phase": "owned stop pending, before app pause completion"
+    }
+  ],
+  "resourceSafety": {
+    "finalDesktopProbe": {
+      "status": 200,
+      "milliseconds": 541,
+      "transport": "Unmodified .NET HttpClient, normal system certificate validation"
+    },
+    "precedingSafetyTrigger": {
+      "status": "timeout",
+      "milliseconds": 15054,
+      "finalBrowserNotStarted": true
+    },
+    "action": "Stopped and removed only own exact label-verified disposable project and stopped/deleted only own validated native TEMP data/profile/credential paths; no restarts remain."
+  },
+  "limits": [
+    "Actual16-group Java25/PG18.6 contract passed; it is not normal HTTP authentication or visible browser save proof.",
+    "Original browser issued1createPOST503, definitively uncommitted; no successful line/transition/lostHTTPresponse or stale UI proof from this pass.",
+    "Final UI browser never launched due normal desktop availability failure;0finalformPOSTs.",
+    "Stock positive movement remains unverified because required independent receipt/QC evidence was not issued.",
+    "No module completion, operational acceptance, clinical authorization or all-forms persistence claim."
+  ],
+  "databaseBaseline": {
+    "serverVersion": "18.6 (Debian 18.6-1.pgdg13+2)",
+    "m21Items": 0,
+    "m21Audit": 0,
+    "m21Outbox": 0,
+    "role": "synqoria_operations_runtime",
+    "superuser": false,
+    "bypassRls": false,
+    "ownsItems": false,
+    "rls": true,
+    "forceRls": true,
+    "mode": "Actual restricted login for role metadata; admin read-only aggregate for empty project baseline. No clinical record read/write."
+  },
+  "browserBaseline": {
+    "attempts": [
+      {
+        "kind": "cold_full_load_timeout",
+        "checks": 0,
+        "posts": 0
+      },
+      {
+        "kind": "normal_oidc_form_cold_timeout",
+        "checks": 2,
+        "posts": 0
+      },
+      {
+        "kind": "normal_callback_full_load_timeout",
+        "checks": 1,
+        "posts": 0
+      },
+      {
+        "kind": "ordinary_create503",
+        "checks": 1,
+        "posts": 1,
+        "httpStatus": 503,
+        "code": "NOT_CAPTURED_INITIAL_HELPER_ASSERTED_STATUS_FIRST",
+        "unknownOutcome": false
+      }
+    ],
+    "readOnlyDiagnosis": {
+      "catalog": 200,
+      "items": 200,
+      "assets": 25,
+      "assetFailures": 0,
+      "pageErrors": 0,
+      "hydrated": true,
+      "createForms": 1,
+      "mutations": 0
+    },
+    "reconciliation": {
+      "m21Items": 0,
+      "m21Audit": 0,
+      "m21Outbox": 0,
+      "exactCommandReceipts": 0,
+      "runtimeTransactions": 0
+    },
+    "allBrowsersClosed": true,
+    "exact503Code": "UNAVAILABLE: original helper asserted503 status before recording response body",
+    "exact503Duration": "NOT_MEASURED",
+    "specificCause": "Not established. Domain reads200 and hydrated controls verified separately; service logs showed noOOM. BFF source has9s upstream deadline, but this does not prove which503 path occurred.",
+    "reconciliationSql": {
+      "parameter": "command is the exact UUID-validated first browser POST commandId in private journal; no value published",
+      "sql": "SELECT json_build_object('m21Items',(SELECT count(*) FROM synqoria_operations.items WHERE module_id='M21'),'m21Audit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE module_id='M21'),'m21Outbox',(SELECT count(*) FROM synqoria_operations.outbox WHERE module_id='M21'),'exactCommandReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id=:command::uuid),'runtimeTransactions',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND usename='synqoria_operations_runtime' AND xact_start IS NOT NULL));",
+      "mode": "Read-only admin aggregate in own original disposable DB after stopping all writers; all5measured counts0."
+    }
+  },
+  "contract": {
+    "kind": "ACTUAL_JAVA25_STORE_POSTGRES18_6_NO_HTTP_AUTH_OR_BROWSER_CLAIM",
+    "java": "25.0.5+8",
+    "postgres": "18.6",
+    "migrationsApplied": 56,
+    "memory": {
+      "javaMaxHeap": "96m",
+      "postgresSharedBuffers": "32MB",
+      "maxConnections": 12
+    },
+    "canonicalActor": "Exact active read/create/submit grant metadata from unchanged original isolated seed, copied with original identifiers/permissions/times; no broader permission.",
+    "result": {
+      "originalKeyReplay": true,
+      "checks": 16,
+      "negativeScopes": [
+        {
+          "items": 0,
+          "audit": 0,
+          "outbox": 0,
+          "receipts": 0
+        },
+        {
+          "items": 0,
+          "audit": 0,
+          "outbox": 0,
+          "receipts": 0
+        }
+      ],
+      "httpAuthVerified": false,
+      "finalVersion": 2,
+      "browserVerified": false,
+      "counts": {
+        "items": 1,
+        "audit": 3,
+        "outbox": 3,
+        "receipts": 2,
+        "submits": 1,
+        "rejected_receipts": 0
+      },
+      "posture": {
+        "role": "synqoria_operations_runtime",
+        "rolsuper": false,
+        "rolbypassrls": false,
+        "rolinherit": false,
+        "owner": false,
+        "rls": true,
+        "force_rls": true
+      },
+      "finalState": "SUBMITTED"
+    },
+    "nativePostgresStopped": true,
+    "sourceArtifact": {
+      "image": "sha256:61edf4bec55fae6c0e3090fd79b60dde2b575697cd13b4e229164fc1e4e63de9",
+      "jarSha256": "b9c078ee19113f1ed03568cfa02350f162073d138046a9febb2223286e000784",
+      "scope": "Actual OperationsStore/ProcurementService and dependencies extracted from measured private service image; source context does not independently certify image provenance."
+    },
+    "limitations": [
+      "Discarded method return models caller receipt loss; no HTTP response loss was executed successfully in this contract lane.",
+      "Does not prove normal issuer authorization or browser save/reload; those are separately recorded.",
+      "No superseded-result branch tested because advancing this submitted request further would require approval, which was prohibited.",
+      "Stock movement positive proof remains blocked on independently issued stock receipt/QC; no proof fabricated."
+    ],
+    "reproduction": {
+      "prepareJavaSource": "import java.nio.file.*;\nimport java.sql.*;\nimport java.util.*;\nimport java.security.SecureRandom;\npublic class PrepareContractDatabase {\n public static void main(String[] args) throws Exception {\n  Path folder=Path.of(args[0]), repo=Path.of(args[1]);\n  String password=Files.readString(folder.resolve(\"owner-password\")).trim();\n  String root=\"jdbc:postgresql://127.0.0.1:25433/\";\n  try(Connection c=DriverManager.getConnection(root+\"postgres\",\"fixture_owner\",password);Statement s=c.createStatement()){\n   s.execute(Files.readString(folder.resolve(\"runtime-role.sql\")));\n   byte[] random=new byte[24];new SecureRandom().nextBytes(random);\n   s.execute(\"CREATE ROLE synqoria_operations_evidence_issuer LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '\"+HexFormat.of().formatHex(random)+\"'\");\n   s.execute(\"CREATE DATABASE operations_contract_test\");\n  }\n  int count=0;\n  try(Connection c=DriverManager.getConnection(root+\"operations_contract_test\",\"fixture_owner\",password);Statement s=c.createStatement()){\n   for(String dir:List.of(\"migration\",\"runtime-authority\")){\n    try(var files=Files.list(repo.resolve(\"services/operations-core/db/\"+dir))){\n     for(Path file:files.filter(p->p.getFileName().toString().matches(\"[VR][0-9].*\\\\.sql\")).sorted().toList()){\n      try{s.execute(Files.readString(file));count++;}catch(SQLException e){System.out.println(\"FAILED_FILE=\"+file.getFileName()+\" SQLSTATE=\"+e.getSQLState());throw e;}\n     }\n    }\n   }\n  }\n  System.out.println(\"MIGRATIONS_APPLIED=\"+count);\n }\n}\r\n",
+      "probeJavaSource": "package org.synqoria.operations;\nimport java.nio.file.*;\nimport java.sql.*;\nimport java.time.OffsetDateTime;\nimport java.util.*;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.jdbc.datasource.DriverManagerDataSource;\nimport org.springframework.jdbc.datasource.DataSourceTransactionManager;\nimport org.synqoria.operations.domain.*;\nimport tools.jackson.databind.json.JsonMapper;\npublic class ContractProbe {\n static int checks;\n static void require(boolean value,String label){if(!value)throw new AssertionError(label);checks++;System.out.println(\"PASS \"+label);}\n static void denied(Runnable action,String code){try{action.run();throw new AssertionError(\"expected \"+code);}catch(WorkflowViolation e){require(code.equals(e.getMessage()),\"refused_\"+code);}}\n public static void main(String[] args)throws Exception{\n  Path folder=Path.of(args[0]);JsonMapper json=JsonMapper.builder().build();\n  Map<String,Object> grant=json.readValue(Files.readString(folder.resolve(\"canonical-grant.json\")),Map.class);\n  UUID actorId=UUID.fromString((String)grant.get(\"actor_id\")),cell=UUID.fromString((String)grant.get(\"cell_id\")),facility=UUID.fromString((String)grant.get(\"facility_id\"));\n  Set<String> permissions=new HashSet<>((List<String>)grant.get(\"permissions\"));\n  require(permissions.equals(Set.of(\"m21:read\",\"m21:create\",\"m21:submit\")),\"unchanged_canonical_permission_set\");\n  String url=\"jdbc:postgresql://127.0.0.1:25433/operations_contract_test\";\n  try(Connection owner=DriverManager.getConnection(url,\"fixture_owner\",Files.readString(folder.resolve(\"owner-password\")).trim())){\n   try(PreparedStatement s=owner.prepareStatement(\"INSERT INTO synqoria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) VALUES(?,?,?,?,?,true,?,?,?,?,?)\")){\n    s.setObject(1,cell);s.setObject(2,facility);s.setObject(3,actorId);s.setLong(4,((Number)grant.get(\"grant_revision\")).longValue());s.setArray(5,owner.createArrayOf(\"text\",permissions.toArray()));\n    s.setObject(6,OffsetDateTime.parse((String)grant.get(\"shift_from\")));s.setObject(7,OffsetDateTime.parse((String)grant.get(\"shift_until\")));s.setObject(8,OffsetDateTime.parse((String)grant.get(\"valid_until\")));s.setObject(9,UUID.fromString((String)grant.get(\"approved_by\")));s.setString(10,(String)grant.get(\"source_ref\"));s.executeUpdate();\n   }\n  }\n  var ds=new DriverManagerDataSource(url,\"synqoria_operations_runtime\",Files.readString(folder.resolve(\"runtime-password\")).trim());\n  var jdbc=new JdbcTemplate(ds);var store=new OperationsStore(jdbc,json,new DataSourceTransactionManager(ds),\"synqoria_operations_runtime\");\n  var actor=new OperationWorkflow.Actor(actorId,cell,facility,permissions);\n  Map<String,Object> posture=jdbc.queryForMap(\"SELECT current_user AS role,rolsuper,rolbypassrls,rolinherit,c.relowner=r.oid AS owner,c.relrowsecurity AS rls,c.relforcerowsecurity AS force_rls FROM pg_roles r JOIN pg_class c ON c.oid='synqoria_operations.items'::regclass WHERE r.rolname=current_user\");\n  require(Boolean.FALSE.equals(posture.get(\"rolsuper\"))&&Boolean.FALSE.equals(posture.get(\"rolbypassrls\"))&&Boolean.FALSE.equals(posture.get(\"rolinherit\"))&&Boolean.FALSE.equals(posture.get(\"owner\"))&&Boolean.TRUE.equals(posture.get(\"rls\"))&&Boolean.TRUE.equals(posture.get(\"force_rls\")),\"actual_restricted_nonowner_force_rls\");\n  UUID createKey=UUID.randomUUID();var create=new OperationsApi.NewItem(\"REQUISITION\",Map.of(\"title\",\"SYNTHETIC OFFICE CONTRACT REQUEST\",\"supplierRef\",UUID.randomUUID().toString(),\"amountMinor\",1,\"currency\",\"XAF\",\"costCentre\",\"SYNTHETIC_OFFICE\",\"description\",\"SYNTHETIC initial draft\"),createKey);\n  var draft=store.create(actor,\"M21\",create);require(draft.version()==1&&draft.status().equals(\"DRAFT\"),\"real_create_committed_v1\");\n  require(store.create(actor,\"M21\",create).id().equals(draft.id()),\"original_create_key_returns_one_item\");\n  UUID invalidKey=UUID.randomUUID();denied(()->store.transition(actor,\"M21\",draft.id(),new OperationsApi.TransitionItem(\"SUBMIT\",1,Map.of(),invalidKey)),\"order_lines_required\");\n  require(store.one(actor,\"M21\",draft.id()).version()==1,\"failed_guard_rolls_back_aggregate\");\n  require(store.scoped(actor,()->jdbc.queryForObject(\"SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id=?\",Long.class,invalidKey))==0,\"failed_guard_rolls_back_receipt\");\n  var procurement=new ProcurementService(store,jdbc);procurement.recordLines(actor,draft.id(),new ProcurementService.LinesRequest(List.of(new ProcurementService.LineInput(1,\"SYNTHETIC office paper\",1,1)),UUID.randomUUID()));\n  UUID submitKey=UUID.randomUUID();var submit=new OperationsApi.TransitionItem(\"SUBMIT\",1,Map.of(\"description\",\"SYNTHETIC committed v2\"),submitKey);\n  // Deliberately discard the first return value, modelling a caller losing the receipt after commit.\n  store.transition(actor,\"M21\",draft.id(),submit);\n  var read=store.one(actor,\"M21\",draft.id());require(read.version()==2&&read.status().equals(\"SUBMITTED\"),\"real_transition_survives_discarded_receipt\");\n  var replay=store.transition(actor,\"M21\",draft.id(),submit);require(replay.version()==2&&replay.id().equals(draft.id()),\"original_transition_key_replays_v2\");\n  UUID freshKey=UUID.randomUUID();denied(()->store.transition(actor,\"M21\",draft.id(),new OperationsApi.TransitionItem(\"SUBMIT\",1,submit.fields(),freshKey)),\"transition_denied\");\n  UUID staleKey=UUID.randomUUID();denied(()->store.transition(actor,\"M21\",draft.id(),new OperationsApi.TransitionItem(\"SUBMIT\",1,Map.of(\"description\",\"SYNTHETIC stale draft\"),staleKey)),\"transition_denied\");\n  denied(()->store.transition(actor,\"M21\",draft.id(),new OperationsApi.TransitionItem(\"SUBMIT\",1,Map.of(\"description\",\"SYNTHETIC changed payload\"),submitKey)),\"idempotency_collision\");\n  var freshStore=new OperationsStore(new JdbcTemplate(ds),json,new DataSourceTransactionManager(ds),\"synqoria_operations_runtime\");\n  var persisted=freshStore.one(actor,\"M21\",draft.id());require(persisted.version()==2&&\"SYNTHETIC committed v2\".equals(persisted.fields().get(\"description\")),\"new_store_reloads_only_committed_fields\");\n  Map<String,Object> counts=store.scoped(actor,()->jdbc.queryForMap(\"SELECT (SELECT count(*) FROM synqoria_operations.items WHERE id=?) AS items,(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=?) AS audit,(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=?) AS outbox,(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=?) AS receipts,(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=? AND action='SUBMIT') AS submits,(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id IN (?,?)) AS rejected_receipts\",draft.id(),draft.id(),draft.id(),draft.id(),draft.id(),freshKey,staleKey));\n  require(((Number)counts.get(\"items\")).longValue()==1&&((Number)counts.get(\"audit\")).longValue()==3&&((Number)counts.get(\"outbox\")).longValue()==3&&((Number)counts.get(\"receipts\")).longValue()==2&&((Number)counts.get(\"submits\")).longValue()==1&&((Number)counts.get(\"rejected_receipts\")).longValue()==0,\"one_item_three_events_two_receipts_no_duplicate_submit\");\n  List<Map<String,Object>> negative=new ArrayList<>();for(boolean wrongCell:List.of(true,false)){\n   var wrong=new OperationWorkflow.Actor(actorId,wrongCell?UUID.randomUUID():cell,wrongCell?facility:UUID.randomUUID(),permissions);\n   var zero=store.scoped(wrong,()->jdbc.queryForMap(\"SELECT (SELECT count(*) FROM synqoria_operations.items WHERE id=?) AS items,(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=?) AS audit,(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=?) AS outbox,(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=?) AS receipts\",draft.id(),draft.id(),draft.id(),draft.id()));\n   require(zero.values().stream().allMatch(v->((Number)v).longValue()==0),wrongCell?\"wrong_cell_force_rls_zero\":\"wrong_facility_force_rls_zero\");negative.add(zero);\n  }\n  Files.writeString(folder.resolve(\"contract-result.json\"),json.writeValueAsString(Map.of(\"checks\",checks,\"counts\",counts,\"posture\",posture,\"negativeScopes\",negative,\"finalVersion\",2,\"finalState\",\"SUBMITTED\",\"originalKeyReplay\",true,\"httpAuthVerified\",false,\"browserVerified\",false)));\n  Files.writeString(folder.resolve(\"private-contract-item.json\"),json.writeValueAsString(Map.of(\"id\",draft.id().toString(),\"cell\",cell.toString(),\"facility\",facility.toString())));\n  System.out.println(\"FINAL_CONTRACT_CHECKS=\"+checks);\n }\n}\r\n",
+      "prepareSha256": "0fbd04846ff096a71883675cb086cafbada256c9456092e4cae5c183df3a6688",
+      "probeSha256": "76d248e267d83134c9741380832617142b0584124b9a6757ec3b32adb80a585b",
+      "commands": [
+        "Create uniquely named TEMP PG18.6 using fresh private owner/runtime passwords; never tools/pg/data.",
+        "initdb --auth=scram-sha-256 --pwfile=<own private owner file> --encoding=UTF8 --locale=C -D <own native TEMP data>",
+        "pg_ctl -D <own native TEMP data> -l <own native TEMP log> -o \"-h 127.0.0.1 -p <free loopback port> -c shared_buffers=32MB -c max_connections=12 -c timezone=UTC\" -w start",
+        "Copy public app.jar from exact measured own service image, extract with JDK25 jar; preserve image/JAR fingerprints.",
+        "java --class-path BOOT-INF/lib/postgresql-42.7.14.jar PrepareContractDatabase.java <own native folder> <canonical repo>",
+        "javac -cp \"BOOT-INF/classes;BOOT-INF/lib/*\" -d verifier-classes ContractProbe.java",
+        "java -Xmx96m -cp \"verifier-classes;BOOT-INF/classes;BOOT-INF/lib/*\" org.synqoria.operations.ContractProbe <own native folder>",
+        "pg_ctl -D <own native TEMP data> -m fast -w stop"
+      ],
+      "credentials": "Generated private files not committed. runtime-role.sql provisions only canonical restricted DB login; source canonical-grant.json comes from existing unchanged isolated seed, never manufacture permissions.",
+      "initialVerifierCorrection": "Compile-only get()→actual one() API correction before any test DB command; no failed run data to duplicate."
+    }
+  },
+  "finalUi": {
+    "requestedSource": "d892f235",
+    "requestedBuild": "veAhqVaJUEk0rktg7qQDa",
+    "privateSnapshotConfigPrepared": true,
+    "privateRuntimeBuildVerified": false,
+    "browserLaunched": false,
+    "formPosts": 0,
+    "reason": "Normal desktop login exceeded15s while private stack resumed; startup interrupted and private resources removed. No final UI save/replay result claimed."
+  },
+  "orchestrationCorrections": {
+    "resume": "Compose start unexpectedly traversed completed dependencies: secrets-init .done no-op; db-init stopped on existing-role error. Orchestrator canceled, then exact docker-start runtime names used; seed never replayed. Existing grant count62 and empty business tables reconciled before mutation.",
+    "scratchFailures": "One psql-client ENOENT and one Java helper method compile error occurred before any new native test command; replaced by actual JDBC schema runner and correct one() store read API. They are not reported as test passes."
+  },
+  "cleanup": {
+    "ownershipVerified": {
+      "project": "synqoria-transition-retry-d5b86c6ccf",
+      "stoppedContainers": 7,
+      "postgresExit": 0,
+      "anonymousDataVolumeExclusive": true
+    },
+    "dockerComposeDownVolumesExit": 0,
+    "remainingContainers": 0,
+    "remainingNamedVolumes": 0,
+    "remainingNetworks": 0,
+    "anonymousDataRemoved": true,
+    "nativePostgresStopExit": 0,
+    "nativePgListenerCount": 0,
+    "nativePgDataRemoved": true,
+    "nativePrivatePasswordFilesRemoved": true,
+    "privateBrowserProfileRemoved": true,
+    "allBrowsersClosed": true,
+    "allBuildJavaProcessesCompleted": true,
+    "originalDesktopResourcesChanged": false,
+    "privatePublicScriptsAndSanitizedResultsRetained": true,
+    "repeatRequiresFreshFixture": true
+  },
+  "publishableReproductionInputs": {
+    "browserRunner": "operations-transition-retry-isolated.cjs",
+    "guard": "SYNQORIA_TRANSITION_GO=OWN-DISPOSABLE-M21-SUBMIT-ONLY; unique own TEMP project matching synqoria-transition-retry-[a-f0-9]{10}; private loopback21443/21444 only",
+    "canonicalSetupReferences": [
+      "deploy/synthetic/compose.yaml",
+      "deploy/synthetic/compose.e2e.yaml",
+      "deploy/synthetic/init/secrets.sh",
+      "deploy/synthetic/init/db-init.sh",
+      "deploy/synthetic/init/seed.sh",
+      "docs/program/handoffs/evidence/ui-2026-11-29/additional-form-persistence.json#disposableEnvironmentReproduction",
+      "docs/program/handoffs/evidence/ui-2026-11-29/m22-create-retry-persistence.json"
+    ],
+    "fixtureProjection": "Retain only secrets-init/postgres/db-init/seed/issuer/operations/web/TLS edge in unique project with fresh secrets/authority/data volumes; immutable published .next read-only. Exact docker-start existing runtime names after first setup, never Compose dependency traversal. No original desktop volume/environment/session or added permissions.",
+    "nativeSource": "Both exact Java source strings/hashes and commands embedded under contract.reproduction; real JAR fingerprint under contract.sourceArtifact.",
+    "security": "No credentials, tokens, private keys or record/actor identifiers in this published evidence. Live hospital/desktop records never written."
+  }
+}

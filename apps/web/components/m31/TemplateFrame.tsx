@@ -1,6 +1,7 @@
 "use client";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import Link from "next/link";
+import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
@@ -36,12 +37,12 @@ export function useTemplates(){
  useEffect(()=>{load();},[load]);
  return {state,notice,setNotice,items,load};
 }
-export function useLocale(){const [locale,setLocale]=useState<Locale>("en");useShellLangSync(setLocale);return {locale,setLocale,t:STRINGS[locale] as Strings};}
+export function useLocale(){const [locale,setLocale]=useShellLanguage();return {locale,setLocale,t:STRINGS[locale] as Strings};}
 type Props={screenId:string;name:string;nameFr:string;locale:Locale;setLocale:(l:Locale)=>void;t:Strings;state:LoadState;notice:string;onRefresh:()=>void;children:ReactNode};
 export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,notice,onRefresh,children}:Props){
- return <section className={styles.opsWorkbench} aria-labelledby="m31-heading" lang={locale}>
+ return <section className={styles.opsWorkbench} aria-labelledby="m31-heading" lang={locale} data-module-id="M31" data-screen-id={screenId}>
   <div className={styles.opsHeader}>
-   <div><p className={styles.eyebrow}>M31 · {screenId}</p><h1 id="m31-heading">{locale==="fr"?nameFr:name}</h1></div>
+   <div><h1 id="m31-heading">{locale==="fr"?nameFr:name}</h1></div>
    <div className={styles.opsToolbar}>
     <label className={styles.opsField}><span>EN / FR</span>
      <select value={locale} onChange={e=>setLocale(e.target.value as Locale)} aria-label="Language / Langue">
@@ -50,11 +51,11 @@ export function TemplateFrame({screenId,name,nameFr,locale,setLocale,t,state,not
    </div>
   </div>
   <div role="status" aria-live="polite">{notice&&<p className={styles.opsAlert}>{notice}</p>}{state==="loading"&&<p>{t.loading}</p>}</div>
-  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/api/operations/auth/start" className={styles.opsLink}>{t.signinLink}</a></div>}
+  {state==="signin"&&<div className={styles.opsGate}><h2>{t.signin}</h2><a href="/login?workspace=operations" className={styles.opsLink}>{t.signinLink}</a></div>}
   {state==="forbidden"&&<div className={styles.opsGate}><h2>{t.forbidden}</h2></div>}
   {state==="unavailable"&&<div className={styles.opsGate}><h2>{t.unavailable}</h2></div>}
   {state==="authorized"&&children}
-  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce/operations">{t.allModules}</Link></nav>
+  <nav className={styles.opsBack} aria-label={t.opsNav}><Link href="/workforce#app-content" onClick={event=>workspaceNavigationIntent(event,"/workforce")}>{t.allModules}</Link></nav>
  </section>;
 }
 export function TemplateList({items,selected,onSelect,empty,title}:{items:Item[];selected:string|null;onSelect:(i:Item)=>void;empty:string;title:string}){

@@ -1,0 +1,28 @@
+{
+  "applicationCommit": "1ae44f2036e4d15492946b544543b970d1e164b0",
+  "baseline": "afd180416ecb63a2991a007bf86532e972661e11",
+  "environment": "Windows, real React StrictMode and Chrome with controlled synthetic pharmacy responses",
+  "screens": ["M13-S01", "M13-S02", "M13-S03", "M13-S04", "M13-S05"],
+  "observedBefore": [
+    "Selecting a second order left an actionable release link for the first order.",
+    "Changing the order left the first order's entered product in the second order's form.",
+    "An earlier captured reload could display dispensing details for the previous selection.",
+    "Changing the dispensing reference left the previous reference's discrepancy evidence in the input."
+  ],
+  "verifiedAfter": [
+    "A different order clears order-bound drafts, dispensing rows and onward actions. Changing only the case of the same UUID preserves the draft.",
+    "Only rows matching the selected order supply a review link. Old requests, requests returning after navigation and obsolete reload callbacks cannot replace the current result.",
+    "Access denials clear the results and the action links.",
+    "Changing the dispensing reference clears handover recipient, checks and acknowledgement. The handover button follows the newly loaded record.",
+    "Changing the exception or dispensing reference clears the previous evidence."
+  ],
+  "commands": [
+    {"command": "node tests/m13_queue_context.browser.mjs", "assertionGroupsPassed": 19, "clinicalWrites": 0, "exit": 0},
+    {"command": "node tests/m13_pharmacy_workspace.browser.mjs", "assertionsPassed": 13, "exit": 0},
+    {"command": "node --test tests/m13_pharmacy_workspace.test.mjs", "testsPassed": 13, "failures": 0, "skipped": 0, "exit": 0}
+  ],
+  "applicationFile": "apps/web/components/pharmacy/PharmacyWorkbench.tsx",
+  "applicationFileSHA256OnTestHost": "86e0c05fd70453b8dd00218ee5f13322cee8c24ba2ca677f5b2b90885e9da89c",
+  "contextTestFileSHA256OnTestHost": "435cb012f419e6ca740476f6925a52b48a85d16fb81df162c73ed19ab07297c3",
+  "evidenceBoundary": "These checks establish browser selection and draft behavior. Dispensing, authorization, clinical outcomes and hospital release require separate integration and independent review."
+}

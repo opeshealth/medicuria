@@ -4,6 +4,7 @@ import "./catalog.css";
 type Screen={id:string;module:string;name:string;layout:string;data_input_groups:string;primary_action:string};
 const screens=registry.screen_register as Screen[];
 const modules=Array.from(new Set(screens.map(s=>s.module)));
+export const dynamic = "force-static";
 export default function Catalog(){
  return <main className="syn-catalog">
   <header className="syn-catalog-head"><div><p className="syn-kicker">SYNQORIA · UI design system</p><h1>Clinical interface catalogue</h1><p>261 canonical screen previews across 40 modules and 12 shared screens. Design-only routes; clinical actions remain locked.</p></div><span className="syn-chip">No live patient data</span></header>

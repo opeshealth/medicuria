@@ -1,0 +1,67 @@
+{
+  "schema": "synqoria.sedm.infrastructure-evidence.v1",
+  "productionReady": false,
+  "implemented": [
+    {
+      "requirement": "Five named deployment profile candidates with explicit topology minima and limitations",
+      "source": "deploy/profiles/profiles.json",
+      "verification": "Local JSON and policy assertions"
+    },
+    {
+      "requirement": "Bounded offline package integrity verification and refusal of malformed or tampered manifests",
+      "source": "deploy/provisioning/validate_local_packages.py",
+      "verification": "Seven local Python tests including negative cases"
+    },
+    {
+      "requirement": "Idempotent explicitly authorized host baseline using exact local package pins",
+      "source": "deploy/provisioning/site.yml",
+      "verification": "Ansible syntax-check in a pinned disposable controller passed; no target host provisioning execution"
+    },
+    {
+      "requirement": "Read-only bounded HTTPS Redfish system inventory adapter",
+      "source": "deploy/installer/redfish_inventory.py",
+      "verification": "Five local Python tests with controlled responses and security-negative input cases"
+    }
+  ],
+  "partiallyImplemented": [
+    "Ubuntu 24.04 host provisioning passed Ansible syntax-check and awaits target check-mode and idempotency/reboot tests on a disposable Linux VM",
+    "Read-only standard Redfish fields await real HPE, Dell, Lenovo and supported VM or enterprise server qualification",
+    "HA and restoration sequences are documented but require approved provider adapters and actual failure/restore evidence",
+    "Local monitoring data contract awaits site-approved pinned exporter, Prometheus, Grafana and OTel compatibility matrix"
+  ],
+  "remainingBlockers": [
+    "Pinned, reviewed, signed OS and infrastructure package bundle with all transitive dependencies",
+    "Qualified host firewall, storage, DNS and local time topology",
+    "Live Kubernetes and CNI, ingress, TLS and External Secrets Operator integration",
+    "Production local OIDC and managed KMS/HSM provider with custody and recovery approval",
+    "Approved PostgreSQL HA, coordination, fencing and redundant endpoint providers",
+    "Independent encrypted backup storage, policy and isolated restoration evidence",
+    "Real internet-egress-blocked installation and normal workflow verification",
+    "Hospital security, operational, clinical and release authorization"
+  ],
+  "executedTests": [
+    {
+      "command": "python -m unittest discover -s deploy/provisioning/tests -v",
+      "environment": "Windows, Python 3.12, temporary synthetic package content, no host mutation",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "command": "python -m unittest discover -s deploy/installer/tests -v",
+      "environment": "Windows, Python 3.12, controlled Redfish document fixtures, no live hardware",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "notExecuted": [
+    "Ansible syntax-check and Linux host changes",
+    "Live Redfish vendor hardware validation",
+    "Database HA, fencing, network-partition, RPO or RTO tests",
+    "Actual backup restoration or offline host installation"
+  ],
+  "executedEvidence": "docs/deployment-manager/operations/evidence.json"
+}

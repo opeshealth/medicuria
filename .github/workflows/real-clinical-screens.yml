@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'apps/web/app/globals.css'
+      - 'apps/web/components/shared-pickers/**'
       - 'tests/real_clinical_screen_browser.mjs'
       - 'tests/real_clinical_screen_runtime.test.mjs'
       - 'apps/web/app/api/clinical/**'
@@ -16,6 +18,8 @@ on:
       - '.github/workflows/real-clinical-screens.yml'
   pull_request:
     paths:
+      - 'apps/web/app/globals.css'
+      - 'apps/web/components/shared-pickers/**'
       - 'tests/real_clinical_screen_browser.mjs'
       - 'tests/real_clinical_screen_runtime.test.mjs'
       - 'apps/web/app/api/clinical/**'

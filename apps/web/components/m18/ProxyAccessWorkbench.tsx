@@ -1,7 +1,7 @@
 "use client";
 
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import {call,code,uuid,type GrantRow} from "../../lib/m18/client";
 import styles from "./m18.module.css";
@@ -47,7 +47,7 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;onC
   <input value={value} type={type} required onChange={e=>onChange(e.target.value)} spellCheck={false} autoComplete="off"/></label>;
 }
 export function ProxyAccessWorkbench(){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
  const [rows,setRows]=useState<GrantRow[]>([]);
@@ -96,9 +96,9 @@ export function ProxyAccessWorkbench(){
   }else void run(path,{expectedVersion:selected.version});
  };
  const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
- return <section className={styles.workbench} aria-label={t.title} lang={lang}>
+ return <section className={styles.workbench} aria-label={t.title} lang={lang} data-screen-id={t.screen}>
   <div className={styles.header}>
-   <div><p className={styles.eyebrow}>SYNQORIA / M18 / {t.screen}</p><h1>{t.title}</h1></div>
+   <div><h1>{t.title}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option></select></label>

@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,uuid,SCREENS} from "../../lib/m33/client";
@@ -92,7 +92,7 @@ const iso=(v:string)=>new Date(v).toISOString();
 const codes=(v:string)=>v.split(",").map(x=>x.trim()).filter(Boolean);
 
 export function ScreensWorkbench({screen}:{screen:ScreensId}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=T[lang];
  const [state,setState]=useState<State>("loading");
  const [notice,setNotice]=useState("");
@@ -195,19 +195,19 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const btn=(l:string,fn:()=>void)=><button type="button" disabled={busy} onClick={fn}>{l}</button>;
  return <main className={styles.root}>
   <header className={styles.head}>
-   <div><p className={styles.eyebrow}>SYNQORIA · M33 · {screen}{screen==="M33-S07"?" · G-S09":""}</p><h1>{t.title}: {label[lang]}</h1></div>
+   <div><h1 data-module-id="M33" data-screen-id={screen} data-shared-screen-id={screen==="M33-S07"?"G-S09":undefined}>{t.title}: {label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label>
   </header>
   <p className={styles.notice}>{t.note}</p>
-  <nav className={styles.nav} aria-label="M33">
-   {M33_NAV.map(n=><Link key={n.id} href={"/workforce/access-admin/"+n.id} aria-current={n.id===screen?"page":undefined}>{n.id} — {n[lang]}</Link>)}
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
+   {M33_NAV.map(n=><Link data-screen-id={n.id} key={n.id} href={"/workforce/access-admin/"+n.id} aria-current={n.id===screen?"page":undefined}>{n[lang]}</Link>)}
   </nav>
-  <div role="status" aria-live="polite" className={styles.status}>{notice}</div>
+  <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>
   {state==="loading"&&<p>{t.loading}</p>}
-  {state==="signin"&&<p><a href="/api/auth/oidc/start">{t.signIn}</a></p>}
+  {state==="signin"&&<p><a href="/workforce/clinical/G-S01">{t.signIn}</a></p>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
-  {state==="error"&&<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>}
+  {state==="error"&&(/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?<div role="alert"><RefusalState kind="setup"/><button type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>:<p role="alert">{t.failed} <button type="button" onClick={()=>void refresh()}>{t.refresh}</button></p>)}
   {state==="ready"&&<>
    {screen==="M33-S01"&&<section className={styles.panel} aria-labelledby="h1"><h2 id="h1">{t.accounts}</h2>
     <Link href="/workforce/access-admin/M33-S02">{t.open}</Link>

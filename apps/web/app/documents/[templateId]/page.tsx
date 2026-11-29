@@ -5,6 +5,7 @@ import {resolveTemplate} from "../document-runtime.mjs";
 import {DocumentRenderer} from "../DocumentRenderer";
 import type {DocumentTemplate} from "../DocumentRenderer";
 
+export const dynamic = "force-static";
 export function generateStaticParams(){return documentCatalog.templates.map(t=>({templateId:t.id}));}
 export function generateMetadata({params}: {params:Promise<{templateId:string}>}){
  return params.then(({templateId})=>({title:"SYNQORIA document preview · "+templateId,robots:{index:false,follow:false}}));

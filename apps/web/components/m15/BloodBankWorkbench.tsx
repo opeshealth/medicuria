@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus} from "../../lib/m15/client";
@@ -94,7 +94,7 @@ function parseResults(text:string){
  return rows.length>0&&rows.length<=64&&rows.every(r=>ref.test(r.testCode)&&ref.test(r.resultCode))?rows:null;
 }
 export function BloodBankWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=d[lang];
+ const [lang,setLang]=useShellLanguage();const t=d[lang];
  const [form,setForm]=useState<Form>(initial);
  const [units,setUnits]=useState<Unit[]>([]);
  const [policy,setPolicy]=useState<PolicyStatus|null>(null);
@@ -159,12 +159,12 @@ export function BloodBankWorkbench({screen}:{screen:Screen}){
  const sel=selected;
  const res=sel?.reservation;
  const blocked=policy?[policy.storageLocations===0&&t.storageRules,policy.screeningRules===0&&t.screeningRules,policy.compatibilityRules===0&&t.compatRules].filter(Boolean) as string[]:[];
- return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M15 · {screen}</p><h1>{current[lang]}</h1></div>
+ return <section className={styles.root} data-workstation-state={state}>
+  <div className={styles.head}><div><h1 data-screen-id={screen}>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang} onChange={e=>setLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="Blood bank workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/blood-bank/"+s.id} aria-current={s.id===screen?"page":undefined}>{s.id} - {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Postes de la banque de sang":"Blood bank workstations"}>{screens.map(s=>
+   <Link key={s.id} href={"/workforce/blood-bank/"+s.id} data-screen-id={s.id} aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}</nav>
   {state==="loading"&&<p role="status">{t.loading}</p>}
   {state==="signin"&&<div role="alert"><RefusalState kind="signin"/></div>}
   {state==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}

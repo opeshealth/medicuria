@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-28",
+  "baseMainSHA": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "scope": "Read-only audit of existing forms. Findings are not clinical acceptance or proof of an executed patient-data incident.",
+  "clinicalTestsExecuted": false,
+  "clinicalWritesExecuted": false,
+  "findings": [
+    {
+      "id": "M06-CONTEXT-BINDING",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        47,
+        64,
+        82,
+        116,
+        117,
+        124,
+        138
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Patient/encounter pickers retain revision, observation inputs and rendered observation list; submit checks only current identifier validity and non-null old revision.",
+      "existingEndpoint": "POST /api/clinical/longitudinal/{patient}/{encounter}/observation-commands",
+      "implication": "An old encounter draft/revision can be submitted under the new selected context; backend may refuse revision mismatch, but the client does not bind draft or loaded revision to its original context.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M06-PENDING-EDIT-LOSS",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        79,
+        95,
+        116,
+        117,
+        125,
+        127
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Inputs and pickers remain enabled during submission; completed submission clears value unconditionally.",
+      "existingEndpoint": "POST /api/clinical/longitudinal/{patient}/{encounter}/observation-commands",
+      "implication": "Typing during an awaited write can lose the newly typed value when the older request completes.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M06-DENIAL-SCRUB",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        56,
+        57,
+        83,
+        84,
+        124,
+        138
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Authentication/authorization denial sets phase but does not clear revision, entry buffers or existing list; rendering uses revision!==null.",
+      "existingEndpoint": "GET summary; POST observation-commands; GET observations",
+      "implication": "Previously loaded sensitive values can remain visible after an authority denial.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M06-UNCERTAIN-RETRY",
+      "priority": "P1",
+      "module": "M06",
+      "path": "apps/web/components/observations/ObservationCapture.tsx",
+      "lines": [
+        69,
+        82,
+        85,
+        95
+      ],
+      "currentFileSHA256": "ac8e64e0f8ba77471c06615ba40dacc0c3562fe8aeee301a54284f457d5dd3f0",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Each submit allocates a new observationId and each step a new commandId.",
+      "existingEndpoint": "POST /api/clinical/longitudinal/{patient}/{encounter}/observation-commands",
+      "implication": "An uncertain acknowledgement or partially completed multi-command workflow cannot reuse the exact original command identity; actual duplicate persistence was not executed or asserted.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M12-REPORT-CONTEXT",
+      "priority": "P1",
+      "module": "M12",
+      "path": "apps/web/components/imaging/ImagingWorkbench.tsx",
+      "lines": [
+        87,
+        91,
+        135,
+        137,
+        139,
+        206,
+        217,
+        224
+      ],
+      "currentFileSHA256": "59674a81ea3cd36acf56dcda9632ef5fede01097d9dd9a41af238df7c7517200",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Opening another request changes detail/request ID but retains findings, impression, comparison and amendment inputs; draft reads those same retained fields.",
+      "existingEndpoint": "POST /api/imaging/proxy/requests/{requestId}/reports",
+      "implication": "Unsaved report text can be carried to a different accession and submitted against its new request ID without a discard guard.",
+      "status": "unresolved_owner_handoff"
+    },
+    {
+      "id": "M12-STALE-READ",
+      "priority": "P1",
+      "module": "M12",
+      "path": "apps/web/components/imaging/ImagingWorkbench.tsx",
+      "lines": [
+        87,
+        89,
+        91
+      ],
+      "currentFileSHA256": "59674a81ea3cd36acf56dcda9632ef5fede01097d9dd9a41af238df7c7517200",
+      "ownership": "owned_elsewhere; source changes require an explicit owner lease",
+      "evidenceScope": "source_proven_control_flow; no executed clinical tests or clinical writes",
+      "summary": "Request detail reads have no epoch/scope check; any successful delayed response installs detail.",
+      "existingEndpoint": "GET /api/imaging/proxy/requests/{requestId}",
+      "implication": "Out-of-order detail reads can restore the prior request context. This is a source control-flow finding, not a reproduced clinical event.",
+      "status": "unresolved_owner_handoff"
+    }
+  ],
+  "remainingM05Gaps": [
+    {
+      "id": "M05-DISCARD-CHOICE",
+      "status": "unresolved",
+      "detail": "Existing native confirmation offers discard/cancel; save/discard/cancel triad remains unavailable. Field-specific server-save buttons are available."
+    },
+    {
+      "id": "M05-HISTORY-NAVIGATION",
+      "status": "unverified_gap",
+      "detail": "Note editor outside-shell anchor navigation is guarded; browser Back/Forward navigation is not intercepted."
+    },
+    {
+      "id": "M05-DIAGNOSIS-SHELL-NAVIGATION",
+      "status": "unresolved",
+      "detail": "Diagnosis editor has dirty guards for context, selection, Load, beforeunload and task links, but no global shell-anchor guard."
+    },
+    {
+      "id": "M05-REOPENED-AMENDMENT",
+      "status": "external_contract_review",
+      "detail": "Reopened amendment draft editing depends on missing parent/reference DTO contract; session-only amendId does not restore on reload. No fabricated browser PHI storage was introduced."
+    },
+    {
+      "id": "M05-LINEAGE-SCOPE-ENVELOPE",
+      "status": "backend_dependency",
+      "detail": "Diagnosis lineage DTO contains diagnoses only. The client binds actions to selected authorized picker context, but cannot independently validate patient/encounter association from that response."
+    },
+    {
+      "id": "M05-LIVE-INTEGRATION",
+      "status": "unverified",
+      "detail": "Real React/Chrome fixture tests use controlled synthetic APIs. They do not establish live PostgreSQL/hospital integration or production acceptance."
+    }
+  ],
+  "verificationFollowup": {
+    "date": "2026-11-29",
+    "scope": "The original six source findings and dates are retained above. The checks below exercised the repaired interfaces with synthetic responses.",
+    "observations": {
+      "findings": [
+        "M06-CONTEXT-BINDING",
+        "M06-PENDING-EDIT-LOSS",
+        "M06-DENIAL-SCRUB",
+        "M06-UNCERTAIN-RETRY"
+      ],
+      "source": "08ff5c932f0d4b5d51b7b150a54fc23e49524f72",
+      "browser": "tests/m06_context_isolation.browser.mjs",
+      "groups": 12,
+      "requests": 13,
+      "result": "The selected record, pending values and original command receipts are bound to the original context. Denials clear sensitive data. Controlled retries after lost acknowledgements preserve identity, original expected revision and command order.",
+      "separateDatabaseTests": "evidence/ui-2026-11-29/observation-database-regressions.json"
+    },
+    "imaging": {
+      "findings": [
+        "M12-REPORT-CONTEXT",
+        "M12-STALE-READ"
+      ],
+      "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
+      "browser": "tests/m12_report_context.browser.mjs",
+      "groups": 14,
+      "requests": 2,
+      "result": "The imaging report editor binds its draft and detail to the chosen request. Switching with unsaved text offers keep or discard in English and French. A pending command locks editing. Late responses and access denials cannot restore an earlier draft. The original failure was reproduced in Chrome. The corrected editor passed 14 controlled browser groups and six existing contract tests at c9fabd22573422cf438ca0b7569db2aea7758236. The live imaging gate and independent Issue #71 review remain pending."
+    },
+    "noteIntegrationAttempt": "evidence/ui-2026-11-29/m05-isolated-note-attempt.json",
+    "clinicalAcceptance": false,
+    "diagnosisAndNoteNavigation": {
+      "finding": "M05-DIAGNOSIS-SHELL-NAVIGATION",
+      "source": "bcae19688b984054ae526324469f53c27895e4e1",
+      "before": "A next-task or sidebar-style client navigation could unmount the diagnosis editor with unsent inputs, including while saving.",
+      "after": "The two existing editors use the same leave guard. It keeps the current editor on cancel, blocks leaving while saving, and allows an intentional discard. Keyboard Enter, native refresh, same-document links and new-tab behavior were exercised.",
+      "commands": [
+        "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+        "node tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "browserGroups": {
+        "diagnosis": 22,
+        "note": 43
+      },
+      "boundaries": "Back/Forward within client-side navigation and reopening a linked amendment across sessions are separate open issues. Clinical data is never persisted in browser storage by this new guard."
+    },
+    "backAndForward": {
+      "finding": "M05-HISTORY-NAVIGATION",
+      "source": "9738e5f278b6492eef30c7f8a59f2b573f196591",
+      "before": "The existing diagnosis form could lose an unsent edit on browser Back within the application. An isolated checkout of the previous application revision reproduced the failure in Chrome.",
+      "after": "Both existing editors retain edits when the user cancels a supported same-document Back or Forward action. A pending save blocks that traversal. Hash-only navigation remains usable.",
+      "commands": [
+        "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+        "node tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "controlledChromeGroups": {
+        "diagnosis": 28,
+        "note": 43
+      },
+      "limits": "The test covers Chrome's cancellable same-document navigation and native reload. Other browser engines, linked amendment reload and a continuous positive clinical note save remain open."
+    },
+    "sharedRecordSelection": {
+      "source": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+      "finding": "A patient switch briefly displayed the previous patient details and encounters. Late callbacks could report old rows.",
+      "evidence": "The previous implementation failed the real React StrictMode before-paint check. Eleven controlled Chrome groups passed on the fix. On the desktop, four normal doctor/nurse journeys passed 48 checks of selection, clearing, unavailability and return navigation.",
+      "desktop": "evidence/ui-2026-11-29/desktop-picker-smoke.json"
+    },
+    "noteIntegrationFollowup": "evidence/ui-2026-11-29/m05-isolated-note-followup.json",
+    "wardAndNoteSelection": {
+      "source": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+      "before": "A previous ward’s bed label and a previous encounter’s note title were visible in the first render after changing context. Both defects reproduced individually on the previous source.",
+      "after": "The two scoped pickers clear old results in the render that changes context. Failed and out-of-order reads keep the previous labels out of the new selection. Direct valid selections remain available after a matching response.",
+      "command": "node tests/scoped_note_bed_pickers.browser.mjs",
+      "controlledChromeGroups": 16,
+      "evidence": "evidence/ui-2026-11-29/final-regression-rollup.json"
+    },
+    "bedServiceState": {
+      "source": "7d76f63533987d36410df93943b74d609d634941",
+      "before": "A controlled Chrome test on 2e47ec5f showed an unknown service status offered as a free bed.",
+      "verified": "The updated picker checks the two service states from the existing schema and requires a null assignment for availability. The full focused 20-group Chrome suite passed. This test made zero clinical writes.",
+      "command": "node tests/scoped_note_bed_pickers.browser.mjs"
+    },
+    "clinicalWorkspaceEntry": {
+      "source": "72fa1b25e3b1aa51b3218f3acb93a95089148761",
+      "publishedBuild": "-MZN8abCWHHhINyF94d8t",
+      "evidence": "evidence/ui-2026-11-29/clinician-entry-workflows.json",
+      "result": "The normal encounter-to-workspace action requires a loaded verified patient and encounter. Its receiving workspace checks both again. Twenty-one controlled browser groups passed. The installed doctor's filtered encounter lookup returned HTTP 400 before a note could be saved."
+    },
+    "stockFormSave": {
+      "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+      "build": "MRO-wKpn6i0v4WTa-xBaY",
+      "screen": "M22-S01",
+      "status": "One synthetic quarantined stationery item saved over the normal UI and survived navigation and full reload. Restricted PostgreSQL reads returned one item and one audit, outbox and completed command receipt. Each count was zero under the other hospital cell and the other facility.",
+      "idempotencyReplayTested": false,
+      "evidence": "evidence/ui-2026-11-29/additional-form-persistence.json"
+    },
+    "operationsRecordCreation": {
+      "verified": "One real quarantined stationery item, one original command, two submissions after a lost HTTP 201 confirmation, one stored row and one audit/outbox/completed receipt. Full reload and negative hospital-cell and facility reads verified in a disposable installation.",
+      "evidence": "evidence/ui-2026-11-29/m22-create-retry-persistence.json"
+    },
+    "documentTemplateEditing": {
+      "verified": "One nonclinical bilingual draft. A lost acknowledgment replayed the same version, a conflicting edit returned HTTP 409, and version 4 was visible after reload.",
+      "evidence": "evidence/ui-2026-11-29/template-edit-persistence.json"
+    },
+    "additionalDraftChecks": [
+      {
+        "workflow": "Pharmacy order selection and outstanding responses",
+        "controlledBrowserGroups": 19,
+        "evidence": "evidence/ui-2026-11-29/pharmacy-order-context.json"
+      },
+      {
+        "workflow": "HR manual attendance capture",
+        "controlledBrowserGroups": 12,
+        "evidence": "evidence/ui-2026-11-29/attendance-capture-context.json"
+      },
+      {
+        "workflow": "Operations selection and creation",
+        "controlledBrowserGroups": 24,
+        "evidence": "evidence/ui-2026-11-29/operations-command-forms.json"
+      }
+    ],
+    "remainingFormInventory": {
+      "source": "afd180416ecb63a2991a007bf86532e972661e11",
+      "writeCapableComponents": 89,
+      "syntacticFormsInThoseComponents": 157,
+      "verifiedEntireInventory": false,
+      "evidence": "evidence/ui-2026-11-29/remaining-form-inventory-afd18041.json"
+    },
+    "unverifiedTransitionAndMovementHandling": {
+      "observedSource": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "screen": "apps/web/components/OperationsWorkbench.tsx",
+      "finding": "Generic transitions and stock movements create a new command key on submission. They accept successful response bodies without confirming their identity and combine mutation acknowledgment with a later list refresh. A refresh can retain pending fields when the selected record version changes.",
+      "contract": "OperationsStore verifies the scoped command fingerprint. A replay returns a result at its matching aggregate version. Later advancement returns idempotency_result_superseded. The stock balance version and the aggregate item version have different meanings.",
+      "verifiedInThisReview": "Source inspection. No duplicate inventory posting was observed. The stock create replay and the template definition edit have separate positive evidence.",
+      "ownerNext": "Bind the draft to the original record revision and preserve the original command on a lost reply. Verify transition and stock receipts against their own contracts, including refresh failures and a superseded replay."
+    },
+    "operationsRecordCommandVerification": {
+      "application": "d892f23596ff782577031b31a55fcf35e8457ff8",
+      "verificationHead": "775fe79978e4ef0b47beb4b71fbba2c766997dfe",
+      "sharedWorkbench": "apps/web/components/OperationsWorkbench.tsx",
+      "before": "The controlled stock fixture recorded one posting after the lost reply. Its retry sent a different command. A transition receipt for another record could display success.",
+      "after": "The checked-in browser test passed 62 assertion groups for the original command, scoped readback, draft revision, refusal, refresh and session changes.",
+      "browserEvidence": "evidence/ui-2026-11-29/operations-record-commands.json",
+      "databaseEvidence": "evidence/ui-2026-11-29/operations-transition-retry-isolated.json",
+      "databaseScope": "The direct Java 25 service-store exercise passed 16 PostgreSQL 18.6 checks with a non-owner role and forced RLS. A single requisition reached SUBMITTED at revision 2 and the original command replayed. The earlier isolated browser create returned 503 and committed zero records.",
+      "stockMovement": "A positive governed stock receipt or quality release requires the existing independent authority.",
+      "allFormSavesVerified": false
+    }
+  }
+}

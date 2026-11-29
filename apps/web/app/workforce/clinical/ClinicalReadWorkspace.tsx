@@ -1,8 +1,8 @@
 "use client";
 import {PatientPicker,TriageCasePicker} from "../../../components/shared-pickers/pickers";
-import {useShellLangSync} from "../../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
-import Link from "next/link";
+import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import "./clinical-read.css";
 export type LiveScreenId="G-S03"|"G-S10"|"M01-S01"|"M01-S03"|"M03-S03";
 type Status="idle"|"loading"|"ready"|"unauthenticated"|"not-disclosed"|"unavailable"|"invalid";
@@ -26,7 +26,7 @@ const messages={
 
 export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}){
  const info=definitions[screenId];
- const [lang,setLang]=useState<"en"|"fr">("en"),t=messages[lang];useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),t=messages[lang];
  const [patientId,setPatientId]=useState(""),[caseId,setCaseId]=useState("");
  const [status,setStatus]=useState<Status>("idle");
  const [data,setData]=useState<Facility|Patient|Triage|Health|null>(null);
@@ -73,8 +73,8 @@ export default function ClinicalReadWorkspace({screenId}:{screenId:LiveScreenId}
  }
  return <main className="syn-live-workspace" lang={lang} data-real-screen-id={screenId}>
   <a className="syn-live-skip" href="#syn-live-content">Skip to main content</a>
-  <nav className="syn-live-breadcrumb" aria-label="Breadcrumb"><Link href="/workforce/clinical">{t.back}</Link><span>/</span><strong>{screenId}</strong></nav>
-  <header className="syn-live-header"><p className="syn-live-kicker">{t.title} · {screenId}</p><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></header>
+  <WorkspaceHomeLink lang={lang}/>
+  <header className="syn-live-header"><h1>{lang==="fr"?info.fr:info.en}</h1><p>{lang==="fr"?info.limitsFr:info.limitsEn}</p><div className="syn-live-languages"><button type="button" aria-pressed={lang==="en"} onClick={()=>setLang("en")}>English</button><button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang("fr")}>Français</button></div></header>
   <section id="syn-live-content" className="syn-live-panel"><h2>{t.source}</h2><p>{t.noInput}</p>
    {(info.mode==="patient"||info.mode==="triage")&&<form onSubmit={e=>{e.preventDefault();void run();}} className="syn-live-form">
     {info.mode==="patient"&&<PatientPicker id="cr-patient" lang={lang} value={patientId} onChange={setPatientId}/>}

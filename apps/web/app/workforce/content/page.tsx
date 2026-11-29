@@ -1,2 +1,5 @@
-import {Hub} from "../../../components/content/Hub";
-export default function Page(){return <Hub/>;}
+import { redirect } from "next/navigation";
+
+export default function Page() {
+  redirect("/workforce/clinical/M30-S01");
+}

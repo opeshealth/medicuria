@@ -1,7 +1,10 @@
 import type {Metadata} from "next";
 import Link from "next/link";
 import {DEMO_ROLES,demoLoginEnabled} from "../../lib/demo-login.mjs";
-import {parseLocale} from "../../lib/m18/documents";
+import {opsConfig,opsDiscovery} from "../../lib/operations-auth";
+import {requestLanguage} from "../../lib/app-shell/request-language";
+import {LoginLanguagePreference} from "./LoginLanguagePreference";
+import {Ambulance,Archive,ArrowRight,BedDouble,Boxes,BriefcaseBusiness,ChevronDown,ClipboardCheck,FlaskConical,History,Pill,ScanLine,Settings,ShoppingCart,Stethoscope,UserRound,Users,Utensils,Wallet,Wrench,type LucideIcon} from "lucide-react";
 import styles from "./login.module.css";
 
 export const dynamic="force-dynamic";
@@ -9,39 +12,66 @@ export const metadata:Metadata={title:"Sign in · SYNQORIA",robots:{index:false,
 
 const TEXT={
  en:{tagline:"Africa medical intelligence synchronized",heading:"Sign in",intro:"Use your hospital account to open your workspace.",signIn:"Sign in",
-  other:"Français",otherLabel:"Passer en français",banner:"Demo environment, synthetic data only",demo:"Demo logins",demoIntro:"Choose a role to sign in as a synthetic user with that role's permissions only.",as:"Sign in as",error:"That demo sign-in could not be completed. Please try again."},
+  other:"Français",otherLabel:"Passer en français",banner:"Demo environment, synthetic data only",more:"More accounts",workAccounts:"Work accounts",demo:"Explore your workspace",demoIntro:"Choose a role to sign in as a synthetic user with that role's permissions only.",as:"Sign in as",error:"Sign-in could not be completed. Please start again.",unavailable:"The sign-in service is unavailable. Check again to continue.",retry:"Check again"},
  fr:{tagline:"L'intelligence médicale africaine synchronisée",heading:"Connexion",intro:"Utilisez votre compte hospitalier pour ouvrir votre espace de travail.",signIn:"Se connecter",
-  other:"English",otherLabel:"Switch to English",banner:"Environnement de démonstration, données synthétiques uniquement",demo:"Connexions de démonstration",demoIntro:"Choisissez un rôle pour vous connecter en tant qu'utilisateur synthétique avec les seules permissions de ce rôle.",as:"Se connecter en tant que",error:"Cette connexion de démonstration n'a pas abouti. Veuillez réessayer."}
+  other:"English",otherLabel:"Switch to English",banner:"Environnement de démonstration, données synthétiques uniquement",more:"Autres comptes",workAccounts:"Comptes de travail",demo:"Découvrez votre espace",demoIntro:"Choisissez un rôle pour vous connecter en tant qu'utilisateur synthétique avec les seules permissions de ce rôle.",as:"Se connecter en tant que",error:"La connexion n’a pas abouti. Veuillez recommencer.",unavailable:"Le service de connexion est indisponible. Vérifiez sa disponibilité pour continuer.",retry:"Vérifier de nouveau"}
 } as const;
 
-export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[]}>}){
- const params=await searchParams,locale=parseLocale(params.lang),t=TEXT[locale];
+const FEATURED=["doctor","nurse","pharmacist","lab-technician","accountant","it-admin"];
+const ICONS:Record<string,LucideIcon>={
+ doctor:Stethoscope,nurse:ClipboardCheck,patient:UserRound,pharmacist:Pill,"lab-technician":FlaskConical,
+ radiographer:ScanLine,receptionist:Users,"ward-manager":BedDouble,accountant:Wallet,"hr-manager":BriefcaseBusiness,
+ procurement:ShoppingCart,stores:Boxes,facilities:Wrench,driver:Ambulance,dietitian:Utensils,
+ mortuary:Archive,"it-admin":Settings,auditor:History
+};
+
+export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[]}>}){
+ const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
  const demo=demoLoginEnabled(process.env);
- return <main className={styles.page} lang={locale}>
+ const operations=params.workspace==="operations";
+ // Workspaces requiring P03 link directly to G-S01. A mixed installation keeps its
+ // existing operations login; a staff-only installation uses its verified entry.
+ const verifiedStaff=!operations&&!process.env.SYNQORIA_OPS_OIDC_ISSUER&&Boolean(process.env.SYNQORIA_OIDC_ISSUER);
+ const loginUrl=(language:"en"|"fr")=>"/login?lang="+language+(operations?"&workspace=operations":"");
+ let available=verifiedStaff;
+ if(!verifiedStaff){
+  try{await opsDiscovery(opsConfig());available=true;}catch{/* Show the retry control if the configured issuer cannot be verified. */}
+ }
+ const featured=FEATURED.map(id=>DEMO_ROLES.find(role=>role.id===id)).filter((role):role is (typeof DEMO_ROLES)[number]=>!!role);
+ const others=DEMO_ROLES.filter(role=>!FEATURED.includes(role.id));
+ const account=(role:(typeof DEMO_ROLES)[number])=>{
+  const Icon=ICONS[role.id]??UserRound;
+  return <li key={role.id}><form method="post" action="/api/operations/auth/demo-start">
+   <input type="hidden" name="role" value={role.id}/>
+   <button type="submit" disabled={!available} className={styles.role} data-demo-role={role.id} aria-label={t.as+" "+role[locale]}><Icon size={26} aria-hidden="true"/><span>{role[locale]}</span><ArrowRight size={22} aria-hidden="true"/></button>
+  </form></li>;
+ };
+ return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
+  <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
   {demo&&<p className={styles.banner} role="note" data-testid="demo-banner">{t.banner}</p>}
   <section className={styles.card} aria-labelledby="login-h">
    <div className={styles.top}>
     <p className={styles.brand}>SYNQORIA</p>
-    <Link className={styles.lang} href={"/login?lang="+(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
+    <Link className={styles.lang} href={loginUrl(locale==="fr"?"en":"fr")} hrefLang={locale==="fr"?"en":"fr"} aria-label={t.otherLabel}>{t.other}</Link>
    </div>
    <p className={styles.tagline}>{t.tagline}</p>
    <h1 id="login-h">{t.heading}</h1>
    <p>{t.intro}</p>
-   {params.error&&<p className={styles.error} role="alert">{t.error}</p>}
-   {/* A plain anchor: this route redirects the whole page to the identity provider. */}
-   <a className={styles.primary} href="/api/operations/auth/start">{t.signIn}</a>
+   {!available?<><p className={styles.error} role="alert">{t.unavailable}</p>
+    <a className={styles.primary} href={loginUrl(locale)}>{t.retry}</a></>:<>
+    {params.error&&<p className={styles.error} role="alert">{t.error}</p>}
+    <a className={styles.primary} href={verifiedStaff?"/workforce/clinical/G-S01":"/api/operations/auth/start"}>{t.signIn}<ArrowRight size={22} aria-hidden="true"/></a>
+   </>}
   </section>
   {demo&&<section className={styles.card} aria-labelledby="demo-h" data-testid="demo-panel">
    <h2 id="demo-h">{t.demo}</h2>
    <p>{t.demoIntro}</p>
-   <ul className={styles.roles}>
-    {DEMO_ROLES.map(role=><li key={role.id}>
-     <form method="post" action="/api/operations/auth/demo-start">
-      <input type="hidden" name="role" value={role.id}/>
-      <button type="submit" className={styles.role} data-demo-role={role.id} aria-label={t.as+" "+role[locale]}>{role[locale]}</button>
-     </form>
-    </li>)}
-   </ul>
+   <h3 className={styles.subheading}>{t.workAccounts}</h3>
+   <ul className={styles.roles}>{featured.map(account)}</ul>
+   <details className={styles.more}>
+    <summary><span>{t.more}</span><ChevronDown size={22} aria-hidden="true"/></summary>
+    <ul className={styles.roles}>{others.map(account)}</ul>
+   </details>
   </section>}
  </main>;
 }

@@ -1,0 +1,388 @@
+{
+  "scope": "Actual synthetic desktop; normal role cards and ordinary OIDC in fresh browser contexts",
+  "started": "2026-11-29T01:13:57.921Z",
+  "strictHTTPS": true,
+  "certificateBypass": false,
+  "userBrowserCookiesReused": false,
+  "clinicalWritesPerformed": false,
+  "productionAcceptance": false,
+  "results": [
+    {
+      "role": "doctor",
+      "apiRefusals": [],
+      "clientErrors": [],
+      "workflow": {
+        "trigger": "visible Workspace home link",
+        "target": "/workforce/clinical",
+        "redirectedTo": "/workforce",
+        "actualPath": "/workforce",
+        "view": {
+          "mainPresent": true,
+          "heading": "Your workspace",
+          "visibleControls": 7,
+          "dataRows": 0,
+          "iframeCount": 0,
+          "rawJsonDocument": false,
+          "layoutOverflow": false
+        }
+      },
+      "loginFingerprint": {
+        "title": "Sign in · SYNQORIA",
+        "scripts": [
+          "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+          "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+        ]
+      },
+      "landingPath": "/workforce/clinical/M05-S01",
+      "landing": {
+        "mainPresent": true,
+        "heading": "Clinical workspace",
+        "headingsCount": 2,
+        "visibleControls": 10,
+        "enabledButtons": 4,
+        "dataRows": 0,
+        "iframeCount": 0,
+        "rawJsonDocument": false,
+        "permissionRefusal": false,
+        "serviceUnavailable": false,
+        "layoutOverflow": false
+      },
+      "status": "observed",
+      "contextReadLimitation": "No clinical summary was loaded or note action invoked. An earlier bounded selection check found no encounter among up to five visible synthetic patient choices; not a global assertion that no encounters exist.",
+      "rightPanelAssessment": "Workspace-home navigation and final workspace panel render. Clinical context read/note journey remains unverified."
+    },
+    {
+      "role": "nurse",
+      "apiRefusals": [],
+      "clientErrors": [],
+      "workflow": {
+        "trigger": "visible in-page workflow link",
+        "label": "Bedside dose verification",
+        "target": "/workforce/clinical/M09-S02",
+        "actualPath": "/workforce/clinical/M09-S02",
+        "view": {
+          "mainPresent": true,
+          "heading": "M09-S02 · Bedside dose verification",
+          "headingsCount": 2,
+          "visibleControls": 22,
+          "enabledButtons": 1,
+          "dataRows": 0,
+          "iframeCount": 0,
+          "rawJsonDocument": false,
+          "permissionRefusal": false,
+          "serviceUnavailable": false,
+          "layoutOverflow": false
+        }
+      },
+      "loginFingerprint": {
+        "title": "Sign in · SYNQORIA",
+        "scripts": [
+          "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "/_next/static/chunks/5587-a8dc538170243aab.js",
+          "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "/_next/static/chunks/app/login/page-6b74d445b4753214.js",
+          "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+          "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+        ]
+      },
+      "landingPath": "/workforce/clinical/M09-S01",
+      "landing": {
+        "mainPresent": true,
+        "heading": "M09-S01 · Medication administration record",
+        "headingsCount": 1,
+        "visibleControls": 8,
+        "enabledButtons": 1,
+        "dataRows": 0,
+        "iframeCount": 0,
+        "rawJsonDocument": false,
+        "permissionRefusal": false,
+        "serviceUnavailable": false,
+        "layoutOverflow": false
+      },
+      "status": "observed",
+      "rightPanelAssessment": "Bedside verification panel and controls render; no patient context or dose verification performed."
+    },
+    {
+      "role": "pharmacist",
+      "apiRefusals": [],
+      "clientErrors": [],
+      "workflow": {
+        "trigger": "visible in-page workflow link",
+        "label": "Review stock",
+        "target": "/workforce/clinical/M13-S06",
+        "actualPath": "/workforce/clinical/M13-S06",
+        "view": {
+          "mainPresent": true,
+          "heading": "Medication stock and expiry",
+          "headingsCount": 1,
+          "visibleControls": 1,
+          "enabledButtons": 0,
+          "dataRows": 0,
+          "iframeCount": 0,
+          "rawJsonDocument": false,
+          "permissionRefusal": false,
+          "serviceUnavailable": false,
+          "layoutOverflow": false
+        }
+      },
+      "loginFingerprint": {
+        "title": "Sign in · SYNQORIA",
+        "scripts": [
+          "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+          "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+        ]
+      },
+      "landingPath": "/workforce/clinical/M13-S01",
+      "landing": {
+        "mainPresent": true,
+        "heading": "Dispensing queue",
+        "headingsCount": 1,
+        "visibleControls": 4,
+        "enabledButtons": 1,
+        "dataRows": 0,
+        "iframeCount": 0,
+        "rawJsonDocument": false,
+        "permissionRefusal": false,
+        "serviceUnavailable": false,
+        "layoutOverflow": false
+      },
+      "status": "observed",
+      "rightPanelAssessment": "Stock/expiry panel renders with no rows; no stock/dispense action performed."
+    },
+    {
+      "role": "lab-technician",
+      "apiRefusals": [],
+      "clientErrors": [],
+      "workflow": {
+        "trigger": "visible in-page workflow link",
+        "label": "Open laboratory request",
+        "target": "/workforce/clinical/M11-S02",
+        "actualPath": "/workforce/clinical/M11-S02",
+        "view": {
+          "mainPresent": true,
+          "heading": "Laboratory request",
+          "headingsCount": 2,
+          "visibleControls": 8,
+          "enabledButtons": 1,
+          "dataRows": 0,
+          "iframeCount": 0,
+          "rawJsonDocument": false,
+          "permissionRefusal": false,
+          "serviceUnavailable": false,
+          "layoutOverflow": false
+        }
+      },
+      "loginFingerprint": {
+        "title": "Sign in · SYNQORIA",
+        "scripts": [
+          "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+          "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+        ]
+      },
+      "landingPath": "/workforce/clinical/M11-S01",
+      "landing": {
+        "mainPresent": true,
+        "heading": "Laboratory orders",
+        "headingsCount": 1,
+        "visibleControls": 4,
+        "enabledButtons": 1,
+        "dataRows": 0,
+        "iframeCount": 0,
+        "rawJsonDocument": false,
+        "permissionRefusal": false,
+        "serviceUnavailable": false,
+        "layoutOverflow": false
+      },
+      "status": "observed",
+      "rightPanelAssessment": "Laboratory request panel and controls render; no order or specimen write performed."
+    },
+    {
+      "role": "accountant",
+      "apiRefusals": [
+        {
+          "method": "GET",
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 403,
+          "code": "workforce_shift_inactive"
+        },
+        {
+          "method": "GET",
+          "path": "/api/m19/proxy/config/currencies",
+          "status": 403,
+          "code": "workforce_shift_inactive"
+        },
+        {
+          "method": "GET",
+          "path": "/api/m19/proxy/accounts",
+          "status": 403,
+          "code": "workforce_shift_inactive"
+        },
+        {
+          "method": "GET",
+          "path": "/api/m19/proxy/accounts",
+          "status": 403,
+          "code": "workforce_shift_inactive"
+        }
+      ],
+      "clientErrors": [],
+      "workflow": {
+        "trigger": "visible read-only refresh button",
+        "label": "Refresh",
+        "target": "/workforce/revenue/billing",
+        "actualPath": "/workforce/revenue/billing",
+        "view": {
+          "mainPresent": true,
+          "heading": "Open billing account",
+          "headingsCount": 2,
+          "visibleControls": 10,
+          "enabledButtons": 9,
+          "dataRows": 0,
+          "iframeCount": 0,
+          "rawJsonDocument": false,
+          "permissionRefusal": true,
+          "serviceUnavailable": true,
+          "layoutOverflow": false
+        }
+      },
+      "loginFingerprint": {
+        "title": "Sign in · SYNQORIA",
+        "scripts": [
+          "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "/_next/static/chunks/5587-a8dc538170243aab.js",
+          "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "/_next/static/chunks/app/login/page-6b74d445b4753214.js",
+          "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+          "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+        ]
+      },
+      "landingPath": "/workforce/revenue/billing",
+      "landing": {
+        "mainPresent": true,
+        "heading": "Open billing account",
+        "headingsCount": 2,
+        "visibleControls": 10,
+        "enabledButtons": 9,
+        "dataRows": 0,
+        "iframeCount": 0,
+        "rawJsonDocument": false,
+        "permissionRefusal": true,
+        "serviceUnavailable": true,
+        "layoutOverflow": false
+      },
+      "status": "observed",
+      "rightPanelAssessment": "Sign-in/navigation render, but billing data is unusable under current synthetic workforce shift: HTTP403 workforce_shift_inactive."
+    },
+    {
+      "role": "it-admin",
+      "apiRefusals": [],
+      "clientErrors": [],
+      "workflow": {
+        "trigger": "visible in-page workflow link",
+        "label": "Open",
+        "target": "/workforce/reliability/health",
+        "actualPath": "/workforce/reliability/health",
+        "view": {
+          "mainPresent": true,
+          "heading": "Services",
+          "headingsCount": 1,
+          "visibleControls": 1,
+          "enabledButtons": 1,
+          "dataRows": 0,
+          "iframeCount": 0,
+          "rawJsonDocument": false,
+          "permissionRefusal": false,
+          "serviceUnavailable": false,
+          "layoutOverflow": false
+        }
+      },
+      "loginFingerprint": {
+        "title": "Sign in · SYNQORIA",
+        "scripts": [
+          "/_next/static/chunks/1968-6dc16a1a5a57df2a.js",
+          "/_next/static/chunks/5587-a8dc538170243aab.js",
+          "/_next/static/chunks/87c73c54-6890e5aad4d9e16a.js",
+          "/_next/static/chunks/app/login/page-6b74d445b4753214.js",
+          "/_next/static/chunks/main-app-2b1e10ff0cf1bc9a.js",
+          "/_next/static/chunks/polyfills-42372ed130431b0a.js",
+          "/_next/static/chunks/webpack-d1d463764ab6d650.js"
+        ]
+      },
+      "landingPath": "/workforce/reliability",
+      "landing": {
+        "mainPresent": true,
+        "heading": "Service health and capacity",
+        "headingsCount": 7,
+        "visibleControls": 7,
+        "enabledButtons": 0,
+        "dataRows": 0,
+        "iframeCount": 0,
+        "rawJsonDocument": false,
+        "permissionRefusal": false,
+        "serviceUnavailable": false,
+        "layoutOverflow": false
+      },
+      "status": "observed",
+      "rightPanelAssessment": "Service health panel, Services heading and refresh control render; empty service table, no operational change performed."
+    }
+  ],
+  "browser": "158.0.8127.88",
+  "finished": "2026-11-29T01:15:08.520Z",
+  "certificateContext": {
+    "hostUserApprovedExecution": "All six role journeys used normal host-user Chrome trust, no ignoreHTTPSErrors or certificate bypass flags.",
+    "restrictedExecutionPreflight": "Separate restricted-process preflight failed ERR_CERT_AUTHORITY_INVALID; actual host-user execution succeeded.",
+    "publicCaSubject": "CN=SYNQORIA LOCAL TEST CA 2026-11-28",
+    "publicCaCertificateThumbprintSha1": "CAAAEA0E7B6CA8A700663588BAABC23D544FBD28",
+    "matchesTlsRepairEvidence": true,
+    "windowsHttpHeadLogin": {
+      "status": 200,
+      "certificateValidation": "Default Windows host-user trust, no custom callback/bypass"
+    },
+    "customCaImported": false,
+    "windowsOrBrowserTrustChanged": false
+  },
+  "runningWebBuild": {
+    "imageId": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+    "nextBuildId": "rIkfmkp9Knbg-Ju033Ef7",
+    "note": "Captured after journeys; per-entry login chunk fingerprints also retained. No source deployment performed by this audit."
+  },
+  "method": [
+    "One fresh BrowserContext for every featured role; no reuse of user cookies or browser profile.",
+    "Click existing visible featured role card, complete existing normal OIDC redirect/chooser when presented; no credential, bearer, or session injection.",
+    "Use exact visible workflow href and wait for destination; follow redirects to a visible final main heading before evaluating panel.",
+    "Clinical selections, if attempted, were read-only and identifiers/content were never recorded. No record, dose, specimen, dispensing, financial or administrative write action invoked."
+  ],
+  "limitations": [
+    "One representative visible navigation/control per role, not exhaustive workflows, clinical clearance or production acceptance.",
+    "Zero displayed data rows can be a valid empty/context-not-selected state; does not establish populated workflow correctness.",
+    "Nurse bedside controls were not used to verify a dose; laboratory request controls were not submitted; no medication was dispensed.",
+    "Accountant sign-in succeeds but billing read APIs deny workforce_shift_inactive; billing data use is blocked.",
+    "Doctor final tested transition is Workspace home to /workforce; patient/encounter summary and clinical note continuation are not verified.",
+    "Initial short timing probes were replaced by exact-destination waits to avoid confusing unfinished Next client transitions with application defects."
+  ],
+  "summary": {
+    "featuredRoleSignInsObserved": 6,
+    "visibleRelevantActionsObserved": 6,
+    "iframeOrRawJsonIssueObserved": false,
+    "accountantDataBlocked": true,
+    "noClinicalWriteActionInvoked": true
+  },
+  "temporaryHarnessSha256": "5b021d233978c92067546f976adbb6e315184f3af5c750a738fb597673d7be59",
+  "temporaryHarnessRemoved": true,
+  "isolatedBrowserContextsClosed": true,
+  "accountantFollowup": {
+    "result": "The initial 403 is retained in the dated journey above. Following the user's scoped renewal, the normal Accountant card and billing Refresh succeeded. Accounts and currency configuration returned HTTP 200.",
+    "evidence": "accountant-shift-renewal.json",
+    "expiresUTC": "2026-11-29T09:52:55.459235+00:00"
+  }
+}

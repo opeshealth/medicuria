@@ -1,0 +1,520 @@
+{
+  "qualification": "real_next_and_chrome_unauthenticated_layout_only",
+  "clinicalAcceptance": false,
+  "routeWidthLanguageChecks": 56,
+  "homeWidthLanguageChecks": 16,
+  "scenarios": [
+    {
+      "id": "G-S01",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S01",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S02",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S04",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S05",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S07",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S08",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "id": "G-S09",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    }
+  ],
+  "homeScenarios": [
+    {
+      "home": "/workforce",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "en",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "fr",
+      "width": 320,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "en",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "fr",
+      "width": 768,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "en",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "fr",
+      "width": 1024,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "en",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/workforce",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    },
+    {
+      "home": "/platform",
+      "language": "fr",
+      "width": 1440,
+      "overflow": 0,
+      "passed": true
+    }
+  ],
+  "textScaling": {
+    "percent": 200,
+    "overflow": 0
+  },
+  "workingTree": "work/codex-platform-ui-2026-11-28",
+  "artifactDirectory": "C:\\Users\\FLEXNE~1\\AppData\\Local\\Temp\\synqoria-platform-shell-KjOiY3"
+}

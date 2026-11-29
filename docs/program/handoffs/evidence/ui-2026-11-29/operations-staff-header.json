@@ -1,0 +1,398 @@
+{
+  "schemaVersion": "synqoria.operations-staff-header.v1",
+  "date": "2026-11-29",
+  "scope": "Presentation-only existing OperationsWorkbench header; controlled real React/Chrome fixture, no live services/auth/records",
+  "baseHead": "ebb790ff2e128738d9c42fa05370d40521063c66",
+  "source": {
+    "apps/web/components/OperationsWorkbench.tsx": {
+      "workingTreeSha256": "580f2560c10e80f3ecd2d804f223d89ba8a57090515ac2452004893966d689c8",
+      "normalizedLfSha256": "580f2560c10e80f3ecd2d804f223d89ba8a57090515ac2452004893966d689c8"
+    },
+    "tests/operations_workbench_editability.browser.mjs": {
+      "workingTreeSha256": "35602f765b87332077b8efbe155b75b74c94a14267f05832f123905f0f90f168",
+      "normalizedLfSha256": "35602f765b87332077b8efbe155b75b74c94a14267f05832f123905f0f90f168"
+    },
+    "apps/web/lib/ops-lang/i18n.ts": {
+      "workingTreeSha256": "da1787fbb3a313a32e76a554889472fbf3740035e57551a26c166703eb0c9109",
+      "normalizedLfSha256": "da1787fbb3a313a32e76a554889472fbf3740035e57551a26c166703eb0c9109"
+    },
+    "docs/certification/FRENCH_REVIEW_QUEUE.json": {
+      "workingTreeSha256": "aff08fa68da2ed2ec2bec75d16b11d315587bb721d335a76c1cd89693b5a1fb5",
+      "normalizedLfSha256": "e8c2ca0444b05883276b1f51b41ee0e1ec2b6025f253460046c39bb8441ae4a8"
+    }
+  },
+  "baseline": {
+    "componentWorkingTreeSha256": "62b7aacb083916034b1396468791f8ba2242b9a8e96ff0a16b2d98e99874e454",
+    "command": "SYNQORIA_OPERATIONS_HEADER_BASELINE=1 SYNQORIA_OPERATIONS_HEADER_OUTPUT=<private-temp>/baseline.json node tests/operations_workbench_editability.browser.mjs",
+    "exitCode": 1,
+    "expectedFailure": "EXPECTED_BASELINE_VISIBLE_TECHNICAL_AND_DUPLICATE_HEADER",
+    "cases": [
+      {
+        "width": 320,
+        "language": "en",
+        "title": "Stores inventory",
+        "oppositeLanguageVisible": true,
+        "screenMetadataVisible": true,
+        "registryCaptionVisible": true,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": null,
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Refresh",
+            "disabled": false
+          },
+          {
+            "text": "Sign out",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      },
+      {
+        "width": 320,
+        "language": "fr",
+        "title": "Inventaire des stocks",
+        "oppositeLanguageVisible": true,
+        "screenMetadataVisible": true,
+        "registryCaptionVisible": true,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": "fr",
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Actualiser",
+            "disabled": false
+          },
+          {
+            "text": "Se déconnecter",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      },
+      {
+        "width": 1440,
+        "language": "en",
+        "title": "Stores inventory",
+        "oppositeLanguageVisible": true,
+        "screenMetadataVisible": true,
+        "registryCaptionVisible": true,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": null,
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Refresh",
+            "disabled": false
+          },
+          {
+            "text": "Sign out",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      },
+      {
+        "width": 1440,
+        "language": "fr",
+        "title": "Inventaire des stocks",
+        "oppositeLanguageVisible": true,
+        "screenMetadataVisible": true,
+        "registryCaptionVisible": true,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": "fr",
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Actualiser",
+            "disabled": false
+          },
+          {
+            "text": "Se déconnecter",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      }
+    ],
+    "syntheticPostsBeforeExit": 0,
+    "priorCopyFindings": [
+      "Ordinary visible module/screen IDs, opposite-language subtitle and canonical metadata caption in all four states.",
+      "French header interpolated English primaryAction/input groups, and the opposite English subtitle inherited French language."
+    ]
+  },
+  "change": [
+    "One selected-language h1, explicitly marked en/fr.",
+    "Module/screen IDs retained only as data attributes; no visible registry caption or opposite-language subtitle.",
+    "Existing route props and every header control preserved.",
+    "Actual localized safety requirement retained and capitalized as a short sentence; common staff access and independent-check guidance humanized.",
+    "Only unused wb.canonical removed from EN/FR and its exact review entry; two changed guidance entries remain pending."
+  ],
+  "final": {
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=C:/synqoria/node_modules/playwright-core CHROME_PATH=<installed Chrome> SYNQORIA_OPERATIONS_HEADER_OUTPUT=<private-temp>/after.json node tests/operations_workbench_editability.browser.mjs",
+    "browserExitCode": 0,
+    "assertionGroups": 34,
+    "syntheticPosts": 30,
+    "headerLocaleWidthGroups": 4,
+    "specificRequirementGroups": 6,
+    "preservedRequirements": [
+      "Biomedical inspection",
+      "Approved driver roster",
+      "Consent-scoped document"
+    ],
+    "allExistingInteractionGroupsRetained": 24,
+    "cases": [
+      {
+        "width": 320,
+        "language": "en",
+        "title": "Stores inventory",
+        "oppositeLanguageVisible": false,
+        "screenMetadataVisible": false,
+        "registryCaptionVisible": false,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": "en",
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Refresh",
+            "disabled": false
+          },
+          {
+            "text": "Sign out",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      },
+      {
+        "width": 320,
+        "language": "fr",
+        "title": "Inventaire des stocks",
+        "oppositeLanguageVisible": false,
+        "screenMetadataVisible": false,
+        "registryCaptionVisible": false,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": "fr",
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Actualiser",
+            "disabled": false
+          },
+          {
+            "text": "Se déconnecter",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      },
+      {
+        "width": 1440,
+        "language": "en",
+        "title": "Stores inventory",
+        "oppositeLanguageVisible": false,
+        "screenMetadataVisible": false,
+        "registryCaptionVisible": false,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": "en",
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Refresh",
+            "disabled": false
+          },
+          {
+            "text": "Sign out",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      },
+      {
+        "width": 1440,
+        "language": "fr",
+        "title": "Inventaire des stocks",
+        "oppositeLanguageVisible": false,
+        "screenMetadataVisible": false,
+        "registryCaptionVisible": false,
+        "safetyVisible": true,
+        "headingCount": 1,
+        "headingLanguage": "fr",
+        "controls": [
+          {
+            "text": "EN",
+            "disabled": false
+          },
+          {
+            "text": "FR",
+            "disabled": false
+          },
+          {
+            "text": "Actualiser",
+            "disabled": false
+          },
+          {
+            "text": "Se déconnecter",
+            "disabled": false
+          }
+        ],
+        "overflow": false
+      }
+    ],
+    "headerControlsBeforeAfterIdentical": true,
+    "contractsCommand": "node --test tests/ops_lang_parity.test.mjs tests/operations_screen_catalog.test.mjs",
+    "contracts": {
+      "tests": 14,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0
+    },
+    "diffCheckExitCode": 0
+  },
+  "translationReview": {
+    "removedUnusedKey": "wb.canonical",
+    "touchedPendingKeys": [
+      "gate.scoped_staff",
+      "wb.workflowGate"
+    ],
+    "reviewed": false,
+    "otherEntriesAndReviewFlagsUnchanged": true
+  },
+  "screenshots": {
+    "scope": "Header crops from isolated controlled fixture using actual component, Operations CSS and language CSS. No outer AppShell/global theme screenshot or installed deployment assertion.",
+    "imagesCommitted": false,
+    "count": 8,
+    "files": [
+      {
+        "phase": "baseline",
+        "width": 320,
+        "language": "en",
+        "privateArtifact": "baseline-320-en.png",
+        "sha256": "b98bdb89f10340cd0342cf1f7508f550848561deb44baedeeca2eeefa0968116"
+      },
+      {
+        "phase": "baseline",
+        "width": 320,
+        "language": "fr",
+        "privateArtifact": "baseline-320-fr.png",
+        "sha256": "a9e38dd2021ecda598d4a9a7bba0e376ed172da1d0f9c9bcf301e4b19bc58368"
+      },
+      {
+        "phase": "baseline",
+        "width": 1440,
+        "language": "en",
+        "privateArtifact": "baseline-1440-en.png",
+        "sha256": "270603cc8136ad21ea685aedba0465749d11229c4828ea3aa5dcde8674523a2e"
+      },
+      {
+        "phase": "baseline",
+        "width": 1440,
+        "language": "fr",
+        "privateArtifact": "baseline-1440-fr.png",
+        "sha256": "7a0ae0ed7907369add2c0a1ff47b96b055de8e10e6a39b9f26ed06cf150c7c43"
+      },
+      {
+        "phase": "after",
+        "width": 320,
+        "language": "en",
+        "privateArtifact": "after-320-en.png",
+        "sha256": "3c4394da45c597cdfa5fc7627d2462a46c35ad1482851cd944c9c4753602f496"
+      },
+      {
+        "phase": "after",
+        "width": 320,
+        "language": "fr",
+        "privateArtifact": "after-320-fr.png",
+        "sha256": "cee738458cf42cb5ab3a96f474ae36900c040c8d1cdcc5b596bfd2b3bef04df9"
+      },
+      {
+        "phase": "after",
+        "width": 1440,
+        "language": "en",
+        "privateArtifact": "after-1440-en.png",
+        "sha256": "6ae80435463e41855d87645290afc1af8631c8b6fca5d4c4d7a5eaedb1164617"
+      },
+      {
+        "phase": "after",
+        "width": 1440,
+        "language": "fr",
+        "privateArtifact": "after-1440-fr.png",
+        "sha256": "e263c0593ef59025d0221b6ee8f1611c2f247a8726becf014fd0f468a7aa2827"
+      }
+    ],
+    "desktopExample": "after-1440-en.png",
+    "narrowExample": "after-320-fr.png",
+    "visualReview": "Executor inspected final desktop English and narrow French captures; controls wrap without clipping."
+  },
+  "environment": {
+    "node": "v26.13.0",
+    "chromeFileVersion": "158.0.8127.88",
+    "playwrightCore": "1.48.2",
+    "react": "19.3.1",
+    "browserClosed": true
+  },
+  "limitations": [
+    "Controlled presentation regressions do not prove real persistence, backend authority, full-platform accessibility or deployment acceptance.",
+    "No full Next build or exact-head CI executed in this lane; coordinator owns integration verification.",
+    "French wording remains pending independent review."
+  ],
+  "productionAccepted": false
+}

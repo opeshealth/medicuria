@@ -1,0 +1,105 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {mkdtemp,mkdir,readFile,writeFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const require=createRequire(path.join(root,"package.json"));
+const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||"playwright-core");
+const webpack=require("next/dist/compiled/webpack/webpack").webpack;
+const temporary=await mkdtemp(path.join(tmpdir(),"synqoria-shell-tablet-"));
+const reactRoot=path.dirname(require.resolve("react/package.json",{paths:[path.join(root,"apps/web")]}));
+const reactDomRoot=path.dirname(require.resolve("react-dom/package.json",{paths:[path.join(root,"apps/web")]}));
+const scenarios=[];let context,assertionGroups=0;
+try{
+ const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),navigation=path.join(temporary,"navigation.cjs"),entry=path.join(temporary,"entry.tsx");
+ await writeFile(loader,'const ts=require('+JSON.stringify(require.resolve("typescript"))+');module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};');
+ await writeFile(css,'module.exports=function(source){return "const style=document.createElement(\'style\');style.textContent="+JSON.stringify(source)+";document.head.append(style);export default new Proxy({}, {get:(_,key)=>String(key)});";};');
+ await writeFile(link,'const React=require('+JSON.stringify(reactRoot)+');module.exports=React.forwardRef(function Link({children,onClick,...props},ref){return React.createElement("a",{...props,ref,onClick:event=>{onClick?.(event);if(event.defaultPrevented)return;event.preventDefault();if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;window.__route(props.href);}},children);});');
+ await writeFile(navigation,'exports.usePathname=()=>location.pathname;exports.useRouter=()=>({refresh(){}});');
+ await writeFile(entry,[
+  'import React,{useState} from "react";import{createRoot}from"react-dom/client";',
+  'import{AppShell}from '+JSON.stringify(path.join(root,"apps/web/components/app-shell/AppShell.tsx"))+';',
+  'function Fixture(){',
+  'const[route,setRoute]=useState(location.pathname);',
+  'window.__route=href=>{history.pushState({},"",href);setRoute(href);window.dispatchEvent(new Event("synqoria:navigation-change"));};',
+  'return <AppShell shell="workforce" state={{signedIn:true,identityReady:true,user:"Synthetic staff",facility:"Synthetic facility",statuses:{M01:"check",M04:"check",M05:"check",M06:"check",M09:"check",M10:"check",M11:"check",M12:"check",M13:"available",M19:"check",M20:"check",M28:"check"}}}><h1>Existing task</h1><button id="primary-action" style={{minHeight:44,padding:8}}>Existing primary action</button></AppShell>;',
+  '}createRoot(document.getElementById("root")).render(<React.StrictMode><Fixture/></React.StrictMode>);'
+ ].join("\n"));
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".mjs",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot,"next/link$":link,"next/navigation$":navigation}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+
+ // Chromium page zoom in disposable profiles; no CSS text-size or pinch emulation.
+ // Empty partition key: https://chromium.googlesource.com/chromium/src/+/ee29dd0c3875d017f69f0be001756602b8b8f1e9/chrome/browser/ui/zoom/chrome_zoom_level_prefs.cc
+ for(const zoom of [1,2]){
+  const profile=path.join(temporary,"profile-"+zoom);await mkdir(path.join(profile,"Default"),{recursive:true});
+  await writeFile(path.join(profile,"Default","Preferences"),JSON.stringify({partition:{default_zoom_level:{x:Math.log(zoom)/Math.log(1.2)}}}));
+  context=await chromium.launchPersistentContext(profile,{headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe",viewport:null,locale:"en-US",args:["--window-size=1040,1000"]});
+  const page=context.pages()[0],errors=[];page.on("pageerror",error=>errors.push(error.name));
+  await page.route("https://tablet-shell.fixture/**",route=>{
+   assert.equal(route.request().method(),"GET","no domain writes in this fixture");
+   return route.fulfill({contentType:"text/html",body:'<!doctype html><html><meta charset="utf-8"><style>html,body{margin:0;font-family:system-ui}*{box-sizing:border-box}:root{--canvas:#f7f5f0;--surface:#fff;--text:#172b4d;--navy:#073656;--muted:#475569;--border:#cbd2d5;--focus:#1664d4;--subtle:#f1f4f6;--action:#1664d4}</style><div id="root"></div></html>'});
+  });
+  await page.goto("https://tablet-shell.fixture/workforce/clinical/M05-S01");
+  await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
+  const cdp=await context.newCDPSession(page),{windowId}=await cdp.send("Browser.getWindowForTarget");
+  const setLayoutSize=async(width,height)=>{
+   const border=await page.evaluate(()=>({x:outerWidth-innerWidth*devicePixelRatio,y:outerHeight-innerHeight*devicePixelRatio}));
+   await cdp.send("Browser.setWindowBounds",{windowId,bounds:{width:Math.round(width*zoom+border.x),height:Math.round(height*zoom+border.y)}});
+   await page.waitForFunction(({width,height})=>Math.abs(innerWidth-width)<=1&&Math.abs(innerHeight-height)<=1,{width,height});
+  };
+  const menu=page.locator('header button[aria-controls="app-sidebar"]'),sidebar=page.locator("#app-sidebar"),links=sidebar.locator("nav a");
+  for(const nominalWidth of [768,1024])for(const language of ["en","fr"]){
+   const width=nominalWidth/zoom,height=900/zoom;
+   await setLayoutSize(width,height);await page.evaluate(()=>window.__route("/workforce/clinical/M05-S01"));
+   await page.locator("header").getByRole("button",{name:new RegExp("^"+language.toUpperCase()+", ")}).click();
+   await page.locator('.shell[lang="'+language+'"]').waitFor();
+   await page.waitForFunction(()=>document.querySelector('header button[aria-controls="app-sidebar"]')?.getAttribute("aria-expanded")==="false");
+   assert.equal(await menu.isVisible(),true);
+   const metrics=await page.evaluate(()=>({layoutWidth:innerWidth,layoutHeight:innerHeight,devicePixelRatio,visualScale:visualViewport.scale,menuFontSize:getComputedStyle(document.querySelector('header button[aria-controls="app-sidebar"]')).fontSize}));
+   assert.equal(metrics.devicePixelRatio,zoom,"native browser zoom is actually applied");
+   assert.equal(metrics.visualScale,1,"this is not pinch/page-scale emulation");
+   assert.equal(metrics.menuFontSize,"20px","native 200% zoom retains the20CSSpx base");assertionGroups++;
+   await menu.focus();await menu.press("Enter");
+   await page.waitForFunction(()=>document.querySelector('header button[aria-controls="app-sidebar"]')?.getAttribute("aria-expanded")==="true");
+   assert.equal(await links.first().evaluate(e=>e===document.activeElement),true);
+   await links.last().focus();await page.keyboard.press("Tab");
+   assert.equal(await links.first().evaluate(e=>e===document.activeElement),true,"tablet drawer contains keyboard traversal");
+   await page.keyboard.press("Shift+Tab");assert.equal(await links.last().evaluate(e=>e===document.activeElement),true);
+   assert.equal(await links.last().evaluate(e=>{const r=e.getBoundingClientRect();return r.bottom<=innerHeight+1&&r.top>=0;}),true,"last menu action scrolls into view at native200% zoom");assertionGroups++;
+   // Regression: entering desktop mode removes the old, now-invisible modal focus trap.
+   await setLayoutSize(1440,height);
+   await page.waitForFunction(()=>document.querySelector('header button[aria-controls="app-sidebar"]')?.getAttribute("aria-expanded")==="false");
+   assert.equal(await menu.isVisible(),false);
+   await links.last().focus();await page.keyboard.press("Tab");
+   assert.equal(await page.evaluate(()=>!!document.activeElement?.closest("#app-sidebar")),false,"desktop Tab reaches the breadcrumb/task area");
+   assert.equal(await page.evaluate(()=>!!document.activeElement?.closest("nav.crumbs")),true);assertionGroups++;
+   const workspaces=page.locator("nav.areaNav details");
+   if(await workspaces.getAttribute("open")!==null)await workspaces.locator("summary").click();
+   await workspaces.locator("summary").focus();await workspaces.locator("summary").press("Enter");
+   assert.ok(await workspaces.locator("a").count()>1,"all existing related workspaces stay available");
+   await workspaces.locator("summary").press("Tab");assert.equal(await workspaces.locator("a").first().evaluate(e=>e===document.activeElement),true);
+   const task=page.locator("nav.taskNav a").nth(1);await task.focus();await task.press("Enter");
+   await page.waitForFunction(()=>document.activeElement?.id==="app-content");await page.keyboard.press("Tab");
+   assert.equal(await page.locator("#primary-action").evaluate(e=>e===document.activeElement),true,"primary action follows content focus");assert.equal(await page.locator("#primary-action").evaluate(e=>{const r=e.getBoundingClientRect(),header=document.querySelector("header").getBoundingClientRect();return r.top>=header.bottom-1&&r.bottom<=innerHeight+1;}),true,"focused primary action is not hidden under the sticky header");assertionGroups++;
+   // Reflow back to tablet never leaves focus on a rail that has just become hidden.
+   await links.last().focus();await setLayoutSize(width,height);
+   await page.waitForFunction(()=>document.activeElement===document.querySelector('header button[aria-controls="app-sidebar"]'));
+   assert.equal(await menu.getAttribute("aria-expanded"),"false");
+   await menu.press("Enter");await page.waitForFunction(()=>document.querySelector('header button[aria-controls="app-sidebar"]')?.getAttribute("aria-expanded")==="true");
+   await page.keyboard.press("Escape");assert.equal(await menu.evaluate(e=>e===document.activeElement),true);
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false);assertionGroups++;
+   await setLayoutSize(1440,height);
+   await page.waitForFunction(()=>document.activeElement===document.querySelector("#app-sidebar nav a"));
+   await page.locator("#primary-action").focus();await setLayoutSize(width,height);
+   assert.equal(await page.locator("#primary-action").evaluate(e=>e===document.activeElement),true,"reflow never steals visible content focus");assertionGroups++;
+   scenarios.push({nominalWidthAt100Percent:nominalWidth,language,nativeZoomPercent:zoom*100,...metrics,overflow,drawerAndDesktopKeyboardPassed:true});
+  }
+  assert.deepEqual(errors,[]);await context.close();context=null;
+ }
+ console.log(JSON.stringify({assertionGroups,scenarios,clinicalWrites:0,liveHospitalIntegration:false}));
+}finally{
+ await context?.close();
+ if(!temporary.startsWith(path.join(tmpdir(),"synqoria-shell-tablet-")))throw Error("unsafe_fixture_path");
+ await rm(temporary,{recursive:true,force:true,maxRetries:5,retryDelay:100});
+}

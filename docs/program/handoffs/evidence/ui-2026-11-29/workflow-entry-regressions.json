@@ -1,0 +1,770 @@
+{
+  "schemaVersion": "synqoria.workflow-entry.regression.v1",
+  "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+  "installedBuild": "3Pose_HWeWRG4HEHHRCBM",
+  "buildManifestSeal": {
+    "host": {
+      "BUILD_ID": "ce98bde191b43a1adcdcfdd3910e9d3c4e127933c1825834b053733e9b51ccc3",
+      "build-manifest.json": "2af2ce0fdf99868e6599f41b877ba9734c534f279639d15e4bfedc9e3ecb2737",
+      "app-path-routes-manifest.json": "36c580e5389f162fb5c0344dcefb85ac8c0b67aa8649e0b94bde4b7ea51caa1c",
+      "prerender-manifest.json": "79e1b6e8a40bf65f27e222c55cde3ca666bf3f1c0b50438786ba282751d345af",
+      "required-server-files.json": "579e660a881b2a1423ef7390655c5f980f427a2662158f172bbc0cd1ed34aa97",
+      "server/app-paths-manifest.json": "0b9fd3e9f600c5a06ddeff6643119deb84856d7129feb5c6be681a283d9c53d3"
+    },
+    "mounted": {
+      "BUILD_ID": "ce98bde191b43a1adcdcfdd3910e9d3c4e127933c1825834b053733e9b51ccc3",
+      "build-manifest.json": "2af2ce0fdf99868e6599f41b877ba9734c534f279639d15e4bfedc9e3ecb2737",
+      "app-path-routes-manifest.json": "36c580e5389f162fb5c0344dcefb85ac8c0b67aa8649e0b94bde4b7ea51caa1c",
+      "prerender-manifest.json": "79e1b6e8a40bf65f27e222c55cde3ca666bf3f1c0b50438786ba282751d345af",
+      "required-server-files.json": "579e660a881b2a1423ef7390655c5f980f427a2662158f172bbc0cd1ed34aa97",
+      "server/app-paths-manifest.json": "0b9fd3e9f600c5a06ddeff6643119deb84856d7129feb5c6be681a283d9c53d3"
+    },
+    "sha256": "8be88f62242163f2170cfa2f0f2e07005517fd3d521a022ffd57bab33938d0fe"
+  },
+  "sourceSeal": {
+    "inputs": 1419,
+    "sha256": "bbf23f10b2dcc875865ed6895915040929daea56cf34d0041564a2aafbf64fce"
+  },
+  "startedUTC": "2026-11-29T06:23:09.324135+00:00",
+  "environment": {
+    "node": "v26.13.0",
+    "browserDriver": "1.48.2",
+    "browser": "Chrome on Windows",
+    "browserCasesEnabled": [
+      "SYNQORIA_HR_BROWSER_TESTS",
+      "SYNQORIA_M10_BROWSER_TESTS",
+      "SYNQORIA_LOGIN_UI_BROWSER"
+    ],
+    "actualBrowserVersionsReportedByFixtures": [
+      "158.0.8127.88"
+    ]
+  },
+  "results": [
+    {
+      "kind": "node",
+      "command": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "tests/app_shell_web.test.mjs",
+        "tests/navigation_contract_p03.test.mjs",
+        "tests/canonical_261_route_registry.test.mjs",
+        "tests/ops001_ui_source.test.cjs",
+        "tests/nav_m05_task_navigation.test.mjs",
+        "tests/m05_note_commands_web.test.mjs",
+        "tests/m05_diagnoses_web.test.mjs",
+        "tests/m05_note_rendering_security.test.mjs",
+        "tests/m31_template_designer.test.mjs",
+        "tests/platform_shell_layout.test.mjs",
+        "tests/m05_note_editor_persistence.test.mjs",
+        "tests/hr_employment_persistence.test.mjs",
+        "tests/m31_template_editor_persistence.test.mjs",
+        "tests/unified_workspace_navigation.test.mjs",
+        "tests/unified_workspace_home.test.mjs",
+        "tests/m04_encounter_workspace_navigation.test.mjs",
+        "tests/m11_lab_workspace_navigation.test.mjs",
+        "tests/m13_pharmacy_workspace.test.mjs",
+        "tests/m06_lifecycle_web.test.mjs",
+        "tests/m06_governance_web.test.mjs",
+        "tests/auth_navigation_recovery.test.mjs",
+        "tests/m05_to_m06_handoff.test.mjs",
+        "tests/m18_portal_navigation.test.mjs",
+        "tests/m18_portal_page_docs.test.mjs",
+        "tests/m18_patient_screens_frontend.test.mjs",
+        "tests/m12_imaging_web.test.mjs",
+        "tests/m04_clinical_entry.test.mjs",
+        "tests/ops_lang_parity.test.mjs",
+        "tests/m07_allergies_web.test.mjs",
+        "tests/m09_medication_web.test.mjs",
+        "tests/m10_nursing_web.test.mjs",
+        "tests/m20_insurance_web.test.mjs",
+        "tests/m33_screens_frontend.test.mjs",
+        "tests/m28_analytics_frontend.test.mjs",
+        "tests/m33_grant_admin_frontend.test.mjs",
+        "tests/m10_nurse_workspace_navigation.test.mjs",
+        "tests/demo_login.test.mjs",
+        "tests/login_workspace_ui.test.mjs",
+        "tests/m23_no_duplicate_transitions.test.mjs",
+        "tests/m23_detail_screens.test.mjs",
+        "tests/ops_proxy_extension_slots.test.mjs",
+        "tests/operations_screen_catalog.test.mjs",
+        "tests/m24_hr_frontend.test.mjs",
+        "tests/staff_entry_workflow_routes.test.mjs",
+        "tests/operations_directory_navigation.test.mjs",
+        "tests/m29_hierarchy_screens.test.mjs",
+        "tests/m26_nutrition_frontend.test.mjs",
+        "tests/m30_content_frontend.test.mjs",
+        "tests/m38_offline_frontend.test.mjs",
+        "tests/m39_fleet_frontend.test.mjs",
+        "tests/m40_reliability_frontend.test.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 49.38,
+      "stdoutSha256": "c6d2581dde40240a5f52bf11886a101a9b69c740e44e4a0bb2d5119745741ba0",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "counts": {
+        "tests": 363,
+        "pass": 363,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/platform_shell_layout.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 38.98,
+      "stdoutSha256": "3da02c1241acc63618165b342dd2d28a8e4d81d13b50289ea029d57541e91b38",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "passed": true,
+          "routeWidthLanguageChecks": 56,
+          "homeWidthLanguageChecks": 16
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m05_note_editor_persistence.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 20.2,
+      "stdoutSha256": "79d028e5384d432f90e79a309663db4cc62f08218151fa52d74c64c04436de92",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 44,
+          "dialogs": 27,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m05_handoff_navigation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 11.49,
+      "stdoutSha256": "3cbcb774f577d5b8a04df8327b7198cac8a4f188e3211ce807f602dc2b22d63f",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 6,
+          "modifiedClickCases": 7,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m06_context_isolation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 10.84,
+      "stdoutSha256": "a2bd64effd9fbf4c957b176d1cd8cb4bd73a237f4b42f50ac1975769c9f59ce9",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 12,
+          "syntheticCommands": 13,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/shared_picker_scope.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 6.59,
+      "stdoutSha256": "251c83db1504410ba055f9aebe9be8a554d659a43a0757e4dddf71245976b51e",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 11,
+          "clinicalWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/scoped_note_bed_pickers.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 7.23,
+      "stdoutSha256": "d75faf2c7f82cef20637147f15295746d46f1ba288c6bb28157659b57192177a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 20,
+          "clinicalWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m05_to_m06_handoff.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 10.49,
+      "stdoutSha256": "3cfd2facea689a138bc5ad55b9c53d04b6d5b5514eaf412176214b2d9dce16c7",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 9,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m06_shared_context.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 12.66,
+      "stdoutSha256": "74905d1e0d630f8ce3257dce1099b131d477c3b714848cd121bc06c640b4d2e2",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 23,
+          "syntheticCommands": 1,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/gs06_preferences_hydration.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 10.53,
+      "stdoutSha256": "a8ecbfc201b30cc5f79845a54145bde3694b4be88b467e14488410dcab8546e3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 12,
+          "storageBlockedCase": true,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m18_portal_navigation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 8.42,
+      "stdoutSha256": "760096b1727ffc8e865f99a633464e10cb7544d89464120396228a8b9a890c8c",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "groups": 8,
+          "livePatientIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m18_portal_draft_guard.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 9.33,
+      "stdoutSha256": "f8c3778d03a1a6fde7569481b69c35967132a4f945eaf45e82d862ff330d20d1",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 24,
+          "syntheticPOSTs": 7,
+          "livePatientIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/portal_triage_locale.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 8.69,
+      "stdoutSha256": "38313eca22d985b45fa48481a1e1778f758e3754ac63619bcc3b580376d908e1",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 18,
+          "clinicalCommands": 0,
+          "livePatientIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/workspace_recommendations.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 28.69,
+      "stdoutSha256": "e83c58b875926ea57c0f2b44b27bacb4d899783124a644b9ce1a19960ddbd447",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "scenarios": 28,
+          "assertions": 184,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/shared_navigation_usability.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 61.33,
+      "stdoutSha256": "b0adb4811aa8c74e34f9ed5af439e23cb029398109b92f117a5ce4473fb04f5a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "roleWidthLanguageScenarios": 24,
+          "assertions": 284,
+          "clinicalWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/shared_shell_tablet_accessibility.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 10.52,
+      "stdoutSha256": "4cafaf9dc611115fd40fddd2873def77bd2a14f5b0f03d79a49a7a6ff0257404",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 48,
+          "clinicalWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m04_clinical_entry.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 12.28,
+      "stdoutSha256": "5201168fc487f1ce0e82318a06c82b04552e78c15af3611e83aa12b5375dfd83",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 21,
+          "strictMode": true,
+          "controlledSyntheticResponses": true,
+          "clinicalWrites": 0,
+          "liveClinicalAcceptance": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m25_m27_presentation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 17.3,
+      "stdoutSha256": "102f38ff985081c850ca1ea6fb0b92a2d1166f3ad07aae7696441e7e09b2a12e",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "screenRenders": 40,
+          "assertions": 118,
+          "syntheticWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/operations_workbench_editability.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 11.56,
+      "stdoutSha256": "f64cd5797020f8c989f8838a9961b2dfb789106284b0d6e3a0124ddc06ae7b00",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 34,
+          "syntheticPOSTs": 30,
+          "livePersistenceOrAuthority": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/frame_task_bar_presentation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 15.55,
+      "stdoutSha256": "7511553a7fa5acb541f10e0a56027720c0c0fca19fe348e04e8c05ea95a46c5b",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "taskStates": 38,
+          "assertionGroups": 153,
+          "liveServiceOrAuthority": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/operations_workspace_return.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 36.01,
+      "stdoutSha256": "b0f42eb6b56bc07a9366beb1750b3e6f924340efe0f7236baa364a8dc9e4c6ab",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "renders": 40,
+          "assertionGroups": 176,
+          "syntheticCommands": 0,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/structured_staff_detail.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 11.84,
+      "stdoutSha256": "6f7dbf24544926e2e853c74dbab53546d0c5d54ba9a646c5529b6cc9df4f1809",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 24,
+          "databaseOrSaveVerification": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m31_template_editor_persistence.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 15.44,
+      "stdoutSha256": "bff8e942f74f7a2ed6568bdbdb0a5474691d79473be5d1f0105cb7c0351e23e5",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 11,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m01_attribute_editor_persistence.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 10.52,
+      "stdoutSha256": "84ab636f7b8cbdb64c035d3c698fc5b6bff040976134e575f7a1485605c86196",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 13,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m05_diagnosis_editor_persistence.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 21.03,
+      "stdoutSha256": "6cc73a4ac4ccdfb7909ee5643d6022fb3a82a0a6169f6ce21c16e0ee8225298a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 29,
+          "dialogs": 15,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/hr_attendance_capture_persistence.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 5.83,
+      "stdoutSha256": "13b9374e62b8d9b609bcdc40ed49b13ab40d012924c52c476577fb5d157eec52",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 12,
+          "syntheticCommands": 10,
+          "liveWrites": false,
+          "liveHospitalIntegration": false,
+          "reactErrors": 0
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m04_encounter_workspace_navigation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 5.91,
+      "stdoutSha256": "4c059cd4d2e28abaf92a3bab31f93385f73961e171d3febd75f940cb19ebe4d3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 9,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m04_encounter_overview_context.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 8.42,
+      "stdoutSha256": "31dfaddd39bb835b22375d5405cc63ecf3a82a5f0eb63cc6769cc8cae4f95120",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 16,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m11_lab_workspace_navigation.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 11.06,
+      "stdoutSha256": "68ea822d7bca9ad3b1574a49143aa9f765a62d920fe8bc66136e3b6139116d7e",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 13,
+          "liveHospitalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m12_report_context.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 7.77,
+      "stdoutSha256": "1b575352a3b83d88bea0f33dc343759743af3fe805adc861757cd5c3f31a9752",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 14,
+          "syntheticPOSTs": 2,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m13_pharmacy_workspace.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 5.75,
+      "stdoutSha256": "8b1ec22c550406a85651b445b8b7a0a7a09a236ce2986b3526b6bd47c126763a",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertions": 13,
+          "syntheticPOSTs": 1,
+          "liveClinicalIntegration": false
+        }
+      ]
+    },
+    {
+      "kind": "browser",
+      "command": [
+        "node",
+        "tests/m13_queue_context.browser.mjs"
+      ],
+      "exitCode": 0,
+      "seconds": 12.2,
+      "stdoutSha256": "f6540811d9bc0f49e4f6537d1dcb6f5f44cb71e9f8e5c127725dd6af2c90ff5d",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "summary": [
+        {
+          "assertionGroups": 19,
+          "clinicalWrites": 0,
+          "liveClinicalIntegration": false
+        }
+      ]
+    }
+  ],
+  "finishedUTC": "2026-11-29T06:31:43.378431+00:00",
+  "headAtEnd": "30389c4e816aba26c7a4af34099f168f2f639978",
+  "installedBuildAtEnd": "3Pose_HWeWRG4HEHHRCBM",
+  "hostBuildAtEnd": "3Pose_HWeWRG4HEHHRCBM",
+  "sourceSealAtEnd": {
+    "inputs": 1419,
+    "sha256": "bbf23f10b2dcc875865ed6895915040929daea56cf34d0041564a2aafbf64fce"
+  },
+  "buildManifestSealAtEnd": {
+    "host": {
+      "BUILD_ID": "ce98bde191b43a1adcdcfdd3910e9d3c4e127933c1825834b053733e9b51ccc3",
+      "build-manifest.json": "2af2ce0fdf99868e6599f41b877ba9734c534f279639d15e4bfedc9e3ecb2737",
+      "app-path-routes-manifest.json": "36c580e5389f162fb5c0344dcefb85ac8c0b67aa8649e0b94bde4b7ea51caa1c",
+      "prerender-manifest.json": "79e1b6e8a40bf65f27e222c55cde3ca666bf3f1c0b50438786ba282751d345af",
+      "required-server-files.json": "579e660a881b2a1423ef7390655c5f980f427a2662158f172bbc0cd1ed34aa97",
+      "server/app-paths-manifest.json": "0b9fd3e9f600c5a06ddeff6643119deb84856d7129feb5c6be681a283d9c53d3"
+    },
+    "mounted": {
+      "BUILD_ID": "ce98bde191b43a1adcdcfdd3910e9d3c4e127933c1825834b053733e9b51ccc3",
+      "build-manifest.json": "2af2ce0fdf99868e6599f41b877ba9734c534f279639d15e4bfedc9e3ecb2737",
+      "app-path-routes-manifest.json": "36c580e5389f162fb5c0344dcefb85ac8c0b67aa8649e0b94bde4b7ea51caa1c",
+      "prerender-manifest.json": "79e1b6e8a40bf65f27e222c55cde3ca666bf3f1c0b50438786ba282751d345af",
+      "required-server-files.json": "579e660a881b2a1423ef7390655c5f980f427a2662158f172bbc0cd1ed34aa97",
+      "server/app-paths-manifest.json": "0b9fd3e9f600c5a06ddeff6643119deb84856d7129feb5c6be681a283d9c53d3"
+    },
+    "sha256": "8be88f62242163f2170cfa2f0f2e07005517fd3d521a022ffd57bab33938d0fe"
+  },
+  "knownScope": "One sequential run of the installed web build and existing React/Chrome controlled programs. Service-backed saves, production identity and clinical clearance have separate evidence.",
+  "counts": {
+    "nodeFiles": 51,
+    "nodeCases": {
+      "tests": 363,
+      "pass": 363,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "standaloneBrowserPrograms": 31,
+    "standalonePassed": 31,
+    "failedCommands": 0
+  },
+  "executionOutcome": {
+    "runnerExitCode": 0,
+    "commands": 32,
+    "failedPrograms": [],
+    "sequentialStandaloneExecution": true
+  },
+  "verificationIntegrity": {
+    "unchangedGitHead": true,
+    "trackedExecutableSourceHashesBeforeAfterMatch": true,
+    "sealedTrackedInputs": 1419,
+    "hostAndMountedBuildIdsBeforeAfterMatch": true,
+    "sixHostAndMountedCompiledManifestHashesBeforeAfterMatch": true,
+    "publicationRequiredAfterUTC": "2026-11-29T06:19:00Z",
+    "hostBuildIdMtimeUTC": "2026-11-29T06:21:06.625462+00:00"
+  },
+  "ciCoverage": {
+    "requiredNodeFilesIncludingOptIns": 39,
+    "executedUniqueNodeFiles": 51,
+    "supplementaryNodeFiles": [
+      "tests/m20_insurance_web.test.mjs",
+      "tests/m23_detail_screens.test.mjs",
+      "tests/m26_nutrition_frontend.test.mjs",
+      "tests/m28_analytics_frontend.test.mjs",
+      "tests/m30_content_frontend.test.mjs",
+      "tests/m33_grant_admin_frontend.test.mjs",
+      "tests/m33_screens_frontend.test.mjs",
+      "tests/m38_offline_frontend.test.mjs",
+      "tests/m39_fleet_frontend.test.mjs",
+      "tests/m40_reliability_frontend.test.mjs",
+      "tests/operations_screen_catalog.test.mjs",
+      "tests/ops_proxy_extension_slots.test.mjs"
+    ],
+    "requiredStandaloneMjsPrograms": 31,
+    "executedStandaloneMjsPrograms": 31,
+    "omittedRequiredNodeFiles": [],
+    "omittedRequiredStandaloneMjsPrograms": [],
+    "separateInstalledAllRouteLanguageAuditOwner": "integration lead; not counted in this artifact"
+  },
+  "priorEvidence": [
+    {
+      "artifact": "docs/program/handoffs/evidence/ui-2026-11-29/workspace-operations-first-regressions.json",
+      "sha256": "f2591655745b3807f128f7675d08a8ac6725ee66f1021b058912e574b4d261be",
+      "preservedUnchanged": true
+    },
+    {
+      "artifact": "docs/program/handoffs/evidence/ui-2026-11-29/workspace-operations-regressions.json",
+      "sha256": "c00d8721f44efe1265d9d57710d61b8cf1d4f210f54dfb306da8c3a27baf72f6",
+      "preservedUnchanged": true
+    }
+  ],
+  "limitations": [
+    "363 Node cases across 51 unique files and 31 standalone browser programs are separate measurements; assertion groups are not summed or treated as requirement coverage.",
+    "Standalone programs use controlled synthetic APIs or an unauthenticated local Next process. Actual service/PostgreSQL saves, strict HTTPS/OIDC and installed role/all-route audits have separate evidence.",
+    "No desktop patient or clinical records, roles, grants, services or deployment changed. Docker was used only for public build ID and compiled-manifest hash readbacks.",
+    "Source hash scopes are the tracked apps/web, packages/ux-core, tests, tools, contracts, workflow and root package files. Compiled fingerprints cover the six explicitly listed manifest files; this is not a hermetic rebuild or production/clinical acceptance."
+  ]
+}

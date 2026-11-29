@@ -70,6 +70,8 @@ test("M31 document print: French text is written with its accents (no unaccented
  assert.ok(fr.length>200,"the French text was found");
  for(const wrong of ["evenement","derniere","signee","precedentes","enregistree","details","schema","Verifier","numero","Reessayez","Reessayer","annule"])assert.ok(!new RegExp("(^|[^\\p{L}])"+wrong+"([^\\p{L}]|$)","u").test(fr),"unaccented French word: "+wrong);
  for(const right of ["événement","dernière","signée","précédentes","enregistrée","détails","Réessayez","Réessayer"])assert.ok(fr.includes(right),"accented French present: "+right);
+});
+
 test("the M31 back link and its menu label are localized, one language at a time",()=>{
  for(const l of ["en","fr"]){
   assert.ok(lib.STRINGS[l].opsNav&&lib.STRINGS[l].allModules,l+" defines both labels");
@@ -78,6 +80,6 @@ test("the M31 back link and its menu label are localized, one language at a time
  assert.notEqual(lib.STRINGS.en.opsNav,lib.STRINGS.fr.opsNav);
  assert.notEqual(lib.STRINGS.en.allModules,lib.STRINGS.fr.allModules);
  const frame=readFileSync(resolve("apps/web/components/m31/TemplateFrame.tsx"),"utf8");
- assert.match(frame,/<nav className=\{styles\.opsBack\} aria-label=\{t\.opsNav\}><Link href="\/workforce\/operations">\{t\.allModules\}<\/Link><\/nav>/,"the frame uses the localized strings");
+ assert.match(frame,/<nav className=\{styles\.opsBack\} aria-label=\{t\.opsNav\}><Link href="\/workforce#app-content" onClick=\{event=>workspaceNavigationIntent\(event,"\/workforce"\)\}>\{t\.allModules\}<\/Link><\/nav>/,"the frame uses the localized strings");
  assert.ok(!frame.includes("All seven modules / Tous les modules"),"no hard-coded bilingual label");
 });

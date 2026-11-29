@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "synqoria.isolated-m22-create-retry.v1",
+  "date": "2026-11-29",
+  "status": "PASS_REAL_VISIBLE_CREATE_CONFIRMED_REPLAY_RELOAD_AND_SCOPED_DATABASE",
+  "scope": "Single anonymous quarantined stationery item, normal original storesclerk permissions, private isolated fixture only",
+  "application": {
+    "commit": "710d80ed29ecb1e061e3008ee20e4876588408cd",
+    "build": "hWPfGtlqyVY5SVJa_GHFa",
+    "verifiedBy": "Actual running private container read its BUILD_ID before browser execution",
+    "snapshotMountedReadOnly": true,
+    "worktreeHeadAtEvidence": "55247a3b8306915e22b1294be64627bf1947289b",
+    "desktopPublicationNote": "Desktop independently refreshed for a small error-message repair; this proof stayed on immutable hWPf."
+  },
+  "source": {
+    "test": "tests/m22_isolated_persistence_20261129.cjs",
+    "executedSha256": "4162898d50b6b47d6c6cd8ff5954b9cbe19259cd17de7bdd848d68dd8465f63e",
+    "normalizedGitLfSha256": "4162898d50b6b47d6c6cd8ff5954b9cbe19259cd17de7bdd848d68dd8465f63e",
+    "lineEndings": "Final executed verifier uses LF",
+    "syntaxCheck": {
+      "command": "node --check tests/m22_isolated_persistence_20261129.cjs",
+      "exitCode": 0
+    },
+    "command": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> SYNQORIA_ISOLATED_FORM_DIR=<own fixture> SYNQORIA_M22_RETRY_PROOF=1 SYNQORIA_ISOLATED_FORM_GO=OWN-DISPOSABLE-M22-CREATE-RETRY-ONLY node tests/m22_isolated_persistence_20261129.cjs",
+    "defaultMode": "Ordinary-create mode remains separately guarded. Its current refactored source was syntax-checked, not independently rerun without the opt-in flag. Prior basic create proof retains its own immutable hashes in additional-form-persistence.json."
+  },
+  "environment": {
+    "project": "synqoria-m31-edit-7998472f7f",
+    "fixtureHistory": "Reused only own stopped synthetic M31 test database; no seed, migration, roster or grant replay during M22 followup",
+    "m22BaselineCount": 0,
+    "actualSelect1ReadinessRequired": true,
+    "postgres": "18.6",
+    "java": "25.0.5",
+    "springBoot": "4.1.2",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "chrome": "158.0.8127.88",
+    "playwrightCore": "1.56.1",
+    "hostNode": "v26.13.0",
+    "role": "existing storesclerk",
+    "sourcePermission": "deploy/synthetic/init/secrets.sh original m22:read,m22:create grants; unchanged canonical initial fixture seed",
+    "permissionsAdded": false,
+    "privateProfileTrust": "Only own fresh fixture public CA in Default/ServerCertificate; normal TLS, no Windows trust changes or ignore flags",
+    "backendImageSource": "Same retained operations/PG/issuer containers and service images measured in template-edit-persistence.json; no backend rebuild or changes."
+  },
+  "historicalInitialAttempt": {
+    "exitCode": 1,
+    "executedSourceSha256": "4162898d50b6b47d6c6cd8ff5954b9cbe19259cd17de7bdd848d68dd8465f63e",
+    "passedGroups": [
+      "strict HTTPS login",
+      "normal existing storesclerk authorization-code sign-in"
+    ],
+    "M22MutationAttempts": 0,
+    "failure": "Canonical title form did not render within30seconds; exact cause not established.",
+    "privateBrowserClosed": true
+  },
+  "readOnlyDiagnosis": {
+    "scope": "Same ordinary authorized session; all M22 mutations blocked",
+    "visibleForm": true,
+    "enabledTitleInput": true,
+    "catalogRead": 200,
+    "itemsRead": 200,
+    "reorderRead": 200,
+    "expiryRead": 200,
+    "legacyMetadataRead": 401,
+    "metadataNote": "Limited verified-session metadata endpoint was not used to authorize M22. No grants/auth changes were made.",
+    "privateBrowserClosed": true,
+    "recovery": "Repeated unchanged browser proof after canonical form/read availability confirmed; earlier mutation count0, so no uncertain submission repeated."
+  },
+  "successfulBrowser": {
+    "exitCode": 0,
+    "workflowGroupCount": 7,
+    "workflowGroups": [
+      "strict HTTPS login",
+      "normal existing storesclerk authorization-code sign-in",
+      "lost receipt retains unchanged input and does not display false success",
+      "normal authorized GET proves exactly one committed item before retry",
+      "ordinary unchanged UI retry returns original item version1 with exact original commandId",
+      "leave and return preserves saved record",
+      "full reload reads exactly one quarantined stationery item"
+    ],
+    "M22PostAttempts": 2,
+    "uniqueCommandIds": 1,
+    "realLostReceiptStatus": 201,
+    "realLostReceiptVersion": 1,
+    "commitVerifiedByNormalAuthorizedGetBeforeRetry": true,
+    "retryStatus": 201,
+    "sameOriginalItemId": true,
+    "sameVersion": 1,
+    "exactPayloadAndOriginalCommandIdReused": true,
+    "finalState": "QUARANTINED",
+    "stockClass": "STATIONERY",
+    "leaveAndReturnVerified": true,
+    "fullReloadVerified": true,
+    "matchingTitleItemsAfterReload": 1,
+    "privateBrowserClosed": true
+  },
+  "database": {
+    "exitCode": 0,
+    "actualRestrictedTcpLogin": true,
+    "queryMode": "BEGIN READ ONLY; transaction-local hospital cell/facility; ROLLBACK",
+    "groupCount": 4,
+    "groups": [
+      {
+        "currentRole": "synqoria_operations_runtime",
+        "superuser": false,
+        "bypassRls": false,
+        "ownsItems": false,
+        "rls": true,
+        "forceRls": true
+      },
+      {
+        "scope": "authorized",
+        "items": 1,
+        "status": "QUARANTINED",
+        "version": 1,
+        "stationery": true,
+        "auditEvents": 1,
+        "auditVersion": 1,
+        "outboxEvents": 1,
+        "outboxVersion": 1,
+        "idempotencyReceipts": 1
+      },
+      {
+        "scope": "wrong-cell",
+        "items": 0,
+        "auditEvents": 0,
+        "outboxEvents": 0,
+        "idempotencyReceipts": 0
+      },
+      {
+        "scope": "wrong-facility",
+        "items": 0,
+        "auditEvents": 0,
+        "outboxEvents": 0,
+        "idempotencyReceipts": 0
+      }
+    ],
+    "createEvents": {
+      "createAudit": 1,
+      "createOutbox": 1
+    },
+    "negativeScopes": 2,
+    "meaning": "One item/audit/outbox/completedreceipt at version1 after two identical UI submissions; wrong cell/facility see no record or associated evidence."
+  },
+  "databaseReproducibility": {
+    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsItems',c.relowner=r.oid,'rls',c.relrowsecurity,'forceRls',c.relforcerowsecurity) FROM pg_roles r JOIN pg_class c ON c.oid='synqoria_operations.items'::regclass WHERE r.rolname=current_user;\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',count(*),'status',max(status),'version',max(version),'stationery',bool_and(fields->>'stockClass'='STATIONERY'),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'auditVersion',(SELECT max(item_version) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'outboxVersion',(SELECT max(event_version) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version=1)) FROM synqoria_operations.items WHERE id=:'item'::uuid;\nSELECT set_config('synqoria.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'idempotencyReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n",
+    "executedSqlSha256": "0f04517d77e6b5f5e28d72fe0ceacccfc79c324a2c01b586e270741cb04bce0c",
+    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"synqoria_operations_runtime\" {print $3}' /run/synqoria/role_passwords)\"\nexec psql -h 127.0.0.1 -U synqoria_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -f /tmp/verify-m22.sql\n",
+    "credentialHandling": "Reads runtime password inside own generated private PG volume only; never printed or copied to evidence.",
+    "parameters": {
+      "item": "Validated UUID from saved receipt.id",
+      "cell": "Validated receipt.cell UUID",
+      "facility": "Validated receipt.facility UUID"
+    },
+    "command": "Own private PG: sh /tmp/verify-m22.sh <item> <cell> <facility>",
+    "additionalAdminRead": "SELECT count(*) of CREATE audit and CREATE outbox for exact synthetic receipt item UUID; each1. No production/global totals.",
+    "reference": "Same exact SQL as additional-form-persistence.json/databaseReproducibility; private fixture must be newly provisioned for a repeat."
+  },
+  "desktopMonitoring": {
+    "normalTrustedWindowsDotNetClient": true,
+    "deadlineMs": 15000,
+    "persistentOutageThresholdSeconds": 60,
+    "samples": 36,
+    "http200": 34,
+    "http502": 2,
+    "readTimeouts": 0,
+    "maximumSuccessfulMs": 10823,
+    "maxConsecutiveUnavailableSeconds": 10,
+    "persistentOutage": false,
+    "interpretation": "Observed brief502 responses during expected independent desktop refresh, followed by normal200 within window.",
+    "postCleanup": {
+      "milliseconds": 492,
+      "httpStatus": 200
+    }
+  },
+  "cleanup": {
+    "command": "docker compose -p synqoria-m31-edit-7998472f7f -f <exact own private compose.json> down --volumes --remove-orphans",
+    "exitCode": 0,
+    "ownershipVerifiedBeforeDeletion": {
+      "composeContainerLabels": 7,
+      "namedVolumeLabels": 2,
+      "exclusivePgDataVolumeAttachments": 1
+    },
+    "privatePostgresCleanExit": 0,
+    "privatePostgresShutdown": "pg_ctl -m fast -w -t45; confirmed container exit0 before deletion",
+    "profilePathCheck": "Resolved absolute path remains under exact own TEMP fixture directory; leaf chrome-profile-m22-retry; not a reparse point; Remove-Item -LiteralPath only.",
+    "result": {
+      "projectNamedVolumesRemaining": 0,
+      "projectNetworksRemaining": 0,
+      "exclusiveDataVolumesRemaining": 0,
+      "projectContainersRemaining": 0,
+      "profileExists": false
+    },
+    "privateBrowserClosed": true,
+    "privateMonitorClosed": true,
+    "m31RetainedResourcesNowAlsoRemoved": true,
+    "desktopContainerOrVolumeModified": false,
+    "hostTrustModified": false
+  },
+  "reproductionReferences": {
+    "fixtureCreation": "template-edit-persistence.json/reproductionReferences and additional-form-persistence.json/disposableEnvironmentReproduction",
+    "webFollowup": "Keep own existing grants/DB; mount exact new hWPf snapshot ROOT read-only; do not replay seed; require actual SELECT1 and empty M22 baseline before browser.",
+    "freshTrust": "New Chrome retry profile with same own fixture public CA only; no cookie/session/key copying between role profiles.",
+    "faultInjection": "Chrome CDP Fetch Response-stage captures full actual201 body after service commit, then failRequest; normal GET independently verifies persisted item before ordinary UI retry. No mocked service response.",
+    "priorM31Proof": "template-edit-persistence.json remains unchanged; its resources were retained then removed only after this separate followup."
+  },
+  "limitations": [
+    "One quarantined nonclinical stationery workflow only; no release, issue, dispensing, approval or clinical action.",
+    "Outbox row creation verified; consumer delivery/recovery not exercised.",
+    "No wrong-role browser mutation attempted; wrong-cell/facility isolation exercised through actual restricted database login.",
+    "This does not prove every generic OperationsWorkbench module,89write-capable components, all forms, or module production acceptance."
+  ],
+  "independentReviewer": null,
+  "productionAccepted": false
+}

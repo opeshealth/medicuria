@@ -2,7 +2,7 @@
 export type Lang = "en" | "fr";
 
 const en = {
- "app.title": "Human resources and payroll", "app.subtitle": "M24 · Staffing and payroll",
+ "app.title": "Human resources and payroll", "app.subtitle": "Staffing and payroll",
  "nav.label": "HR and payroll workstations", "nav.directory": "Staff directory", "nav.employment": "Employment record", "nav.roster": "Staff roster",
  "nav.attendance": "Attendance and leave", "nav.preparation": "Payroll preparation", "nav.approval": "Payroll approval and payments",
  "lang.label": "Language", "skip": "Skip to content",
@@ -116,7 +116,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
- "app.title": "Ressources humaines et paie", "app.subtitle": "M24 · Personnel et paie",
+ "app.title": "Ressources humaines et paie", "app.subtitle": "Personnel et paie",
  "nav.label": "Postes RH et paie", "nav.directory": "Annuaire du personnel", "nav.employment": "Dossier d’emploi", "nav.roster": "Planning du personnel",
  "nav.attendance": "Présence et congés", "nav.preparation": "Préparation de la paie", "nav.approval": "Approbation de la paie et paiements",
  "lang.label": "Langue", "skip": "Passer au contenu",

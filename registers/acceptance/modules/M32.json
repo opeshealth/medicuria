@@ -171,12 +171,12 @@
     {
       "id": "M32-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "proposed â†’ verified â†’ active â†’ expired/revoked/superseded; purpose, subject and recipient scope",
+      "description": "proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 349,
-      "sourceVerbatim": "| M32 | Consent, privacy and disclosure governance | Privacy / core policy module | A | proposed â†’ verified â†’ active â†’ expired/revoked/superseded; purpose, subject and recipient scope |",
+      "sourceVerbatim": "| M32 | Consent, privacy and disclosure governance | Privacy / core policy module | A | proposed → verified → active → expired/revoked/superseded; purpose, subject and recipient scope |",
       "specificationId": "M32-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -337,12 +337,12 @@
     {
       "id": "M32-FLOW-W13",
       "type": "cross_module_journey",
-      "description": "Privacy disclosure | normal: M32-S01/S02/S03 â†’ M32-S04 â†’ M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
+      "description": "Privacy disclosure | normal: M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | exceptions: Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1117,
-      "sourceVerbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 â†’ M32-S04 â†’ M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |",
+      "sourceVerbatim": "| W13 Privacy disclosure | M32-S01/S02/S03 → M32-S04 → M31-S06 or scoped export | Restricted scope, revoked authority or missing evidence returns for review; access and export audit recorded |",
       "specificationId": "M32-FLOW-W13",
       "sourceDerived": true
     },
@@ -525,6 +525,11 @@
     "2026-11-09 unified app shell (feat/unified-app-shell): this module's screens are reachable from one persistent workforce/platform shell (lib/app-shell/catalog.json, generated from the canonical registers), with status from real gate/session signals and shared RefusalState copy for off/role/setup/unreachable. Navigation convenience only: allow-lists, CSRF, gates, RLS and permissions are unchanged and servers still enforce. Headless Chrome walk on the local synthetic stack only; no hosted evidence and no status change. Status remains unverified.",
     "2026-11-09 deploy/production Helm chart, migrator image and Spring ENTRYPOINT change (service.env now optional; clinical-core adds Dockerfile.production): rendered with helm lint/template and kubeconform, migrations run as non-superuser roles on disposable PostgreSQL 18.6. Never deployed to a cluster; no KMS adapter or external input exists. Status stays unverified; no production, clinical or security acceptance is claimed.",
     "2026-11-10 (engineering evidence only, no requirement claimed verified): both M32 sign-in prompts (PrivacyWorkbench and GovernancePanels) linked to /api/operations/auth/login, a route that does not exist (404); one was labelled with the logout text. They now link to /api/operations/auth/start, the route the app shell uses, labelled with the localized sign-in text. Source-contract test in tests/m32_privacy_frontend.test.mjs (fails without the fix, passes with it). Not browser-verified: the sign-in round trip back to the M32 screen has not been exercised in a browser; the shared sign-in route takes no return path.",
-    "2026-11-09 wiring: V004 adds EXPIRED and SUPERSEDED directive states, S02 evidence, interpreter and withdrawal references, and re-evaluation: revocation or expiry moves AUTHORIZED disclosures to REVIEW_REQUIRED in the same transaction. POST directives/expire-due uses the existing m32:directive_revoke permission. A superseded directive leaves its disclosures in place because the same consent continues. Real PostgreSQL 18.6, restricted role. Statuses remain unverified."
+    "2026-11-09 wiring: V004 adds EXPIRED and SUPERSEDED directive states, S02 evidence, interpreter and withdrawal references, and re-evaluation: revocation or expiry moves AUTHORIZED disclosures to REVIEW_REQUIRED in the same transaction. POST directives/expire-due uses the existing m32:directive_revoke permission. A superseded directive leaves its disclosures in place because the same consent continues. Real PostgreSQL 18.6, restricted role. Statuses remain unverified.",
+    "2026-11-28 platform UI build correction: print form selector scoped beneath existing local .root to satisfy CSS Modules purity; no privacy workflow or API changes. All acceptance statuses remain unverified.",
+    "2026-11-29 UI engineering at 02e5da1def89923998eda255d91045dd8afcfb26. The existing sign-in action on this workspace now opens the operations sign-in page with a retry option when identity discovery is unavailable. See docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json. Independent acceptance remains pending.",
+    "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 5 registered M32 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
+    "2026-11-29, application 30389c4e816aba26c7a4af34099f168f2f639978. The installed staff entrance reached its registered first task in both languages. The report identifies normal card and presentation-only sessions, destination reads and access refusals separately. See docs/program/handoffs/evidence/ui-2026-11-29/staff-entry-workflow-routes-desktop.json.",
+    "2026-11-29 installed desktop application 04ce43272308f9b2f93bc99f1427c281c001f621, build UydKKuzkpzWl9tVYEPMgc. Chrome opened all 5 registered M32 screens in English at 1440px and French at 320px. Each measured page had one visible page title, the requested document language and no horizontal overflow. Staff-facing headings and navigation labels were free of module and screen codes. All measured reading and form controls were at least 20px. These signed-out and access-gated page measurements are recorded in docs/program/handoffs/evidence/ui-2026-11-29/workstation-labels-final.json."
   ]
 }

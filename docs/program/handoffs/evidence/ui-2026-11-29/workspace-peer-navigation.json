@@ -1,0 +1,354 @@
+{
+  "startedAt": "2026-11-29T07:05:13.966Z",
+  "expectedBuild": "JuO72l0JP37_lIuHHD5SZ",
+  "strictTLS": true,
+  "maximumContexts": 1,
+  "blockedDomainMutations": 0,
+  "clinicalWrites": 0,
+  "cases": [
+    {
+      "module": "M01",
+      "target": "/workforce/clinical/M01-S04",
+      "card": "receptionist",
+      "persona": "registrar",
+      "lang": "en",
+      "width": 1440,
+      "documentStatus": 200,
+      "navigators": [
+        {
+          "label": "Tasks in this work area",
+          "className": "app-shell_taskNav__hDHjl",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M01-S01",
+              "label": "Patient search",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S02",
+              "label": "New patient registration",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S03",
+              "label": "Patient identity profile",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S04",
+              "label": "Demographic correction",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S05",
+              "label": "Duplicate identity review",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S06",
+              "label": "Merge approval and lineage",
+              "visible": true
+            }
+          ]
+        },
+        {
+          "label": "Patient identity",
+          "className": "referrals_nav__NSNrM",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M01-S02",
+              "label": "New patient registration",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S04",
+              "label": "Demographic correction",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S05",
+              "label": "Duplicate identity review",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S06",
+              "label": "Merge approval and lineage",
+              "visible": true
+            }
+          ]
+        }
+      ],
+      "registeredTaskCount": 6,
+      "reachableRegisteredTasks": 6,
+      "duplicateVisiblePaths": [
+        "/workforce/clinical/M01-S02",
+        "/workforce/clinical/M01-S04",
+        "/workforce/clinical/M01-S05",
+        "/workforce/clinical/M01-S06"
+      ],
+      "documentLanguage": "en",
+      "completed": true
+    },
+    {
+      "module": "M04",
+      "target": "/workforce/clinical/M04-S04",
+      "card": "ward-manager",
+      "persona": "wardmanager",
+      "lang": "en",
+      "width": 1440,
+      "documentStatus": 200,
+      "navigators": [
+        {
+          "label": "Tasks in this work area",
+          "className": "app-shell_taskNav__hDHjl",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M04-S01",
+              "label": "Encounter worklist",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S02",
+              "label": "Encounter overview",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S03",
+              "label": "Admission assessment",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S04",
+              "label": "Bed board",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S05",
+              "label": "Transfer coordination",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S06",
+              "label": "Discharge planning",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S07",
+              "label": "Discharge authorization",
+              "visible": true
+            }
+          ]
+        },
+        {
+          "label": "Bed management",
+          "className": "referrals_nav__NSNrM",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M04-S04",
+              "label": "Bed board",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S05",
+              "label": "Transfer coordination",
+              "visible": true
+            }
+          ]
+        }
+      ],
+      "registeredTaskCount": 7,
+      "reachableRegisteredTasks": 7,
+      "duplicateVisiblePaths": [
+        "/workforce/clinical/M04-S04",
+        "/workforce/clinical/M04-S05"
+      ],
+      "documentLanguage": "en",
+      "completed": true
+    },
+    {
+      "module": "M01",
+      "target": "/workforce/clinical/M01-S04",
+      "card": "receptionist",
+      "persona": "registrar",
+      "lang": "fr",
+      "width": 320,
+      "documentStatus": 200,
+      "navigators": [
+        {
+          "label": "Tâches de cet espace",
+          "className": "app-shell_taskNav__hDHjl",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M01-S01",
+              "label": "Recherche de patient",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S02",
+              "label": "Nouvel enregistrement de patient",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S03",
+              "label": "Profil d’identité du patient",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S04",
+              "label": "Correction démographique",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S05",
+              "label": "Revue des identités en double",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S06",
+              "label": "Approbation de fusion et lignage",
+              "visible": true
+            }
+          ]
+        },
+        {
+          "label": "Identité des patients",
+          "className": "referrals_nav__NSNrM",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M01-S02",
+              "label": "Enregistrement d'un nouveau patient",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S04",
+              "label": "Correction démographique",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S05",
+              "label": "Examen des doublons d'identité",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M01-S06",
+              "label": "Approbation de fusion et historique",
+              "visible": true
+            }
+          ]
+        }
+      ],
+      "registeredTaskCount": 6,
+      "reachableRegisteredTasks": 6,
+      "duplicateVisiblePaths": [
+        "/workforce/clinical/M01-S02",
+        "/workforce/clinical/M01-S04",
+        "/workforce/clinical/M01-S05",
+        "/workforce/clinical/M01-S06"
+      ],
+      "documentLanguage": "fr",
+      "completed": true
+    },
+    {
+      "module": "M04",
+      "target": "/workforce/clinical/M04-S04",
+      "card": "ward-manager",
+      "persona": "wardmanager",
+      "lang": "fr",
+      "width": 320,
+      "documentStatus": 200,
+      "navigators": [
+        {
+          "label": "Tâches de cet espace",
+          "className": "app-shell_taskNav__hDHjl",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M04-S01",
+              "label": "Liste des séjours",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S02",
+              "label": "Vue d’ensemble du séjour",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S03",
+              "label": "Évaluation d’admission",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S04",
+              "label": "Tableau des lits",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S05",
+              "label": "Coordination des transferts",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S06",
+              "label": "Planification de la sortie",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S07",
+              "label": "Autorisation de sortie",
+              "visible": true
+            }
+          ]
+        },
+        {
+          "label": "Gestion des lits",
+          "className": "referrals_nav__NSNrM",
+          "visible": true,
+          "links": [
+            {
+              "path": "/workforce/clinical/M04-S04",
+              "label": "Tableau des lits",
+              "visible": true
+            },
+            {
+              "path": "/workforce/clinical/M04-S05",
+              "label": "Coordination des transferts",
+              "visible": true
+            }
+          ]
+        }
+      ],
+      "registeredTaskCount": 7,
+      "reachableRegisteredTasks": 7,
+      "duplicateVisiblePaths": [
+        "/workforce/clinical/M04-S04",
+        "/workforce/clinical/M04-S05"
+      ],
+      "documentLanguage": "fr",
+      "completed": true
+    }
+  ],
+  "limits": [
+    "Ordinary visible OIDC cards, GET-only workspaces. No credentials, identifiers, record payloads or session material retained.",
+    "Original unavailable persona and prior accountant shift refusals remain in staff-entry-workflow-routes-desktop.json and staff-dashboard-shift-followup.json; this run does not erase them.",
+    "IT account checks privacy/analytics presentation using its unchanged permissions; no domain access presumed."
+  ],
+  "buildStart": "JuO72l0JP37_lIuHHD5SZ",
+  "browserVersion": "158.0.8127.88",
+  "buildEnd": "JuO72l0JP37_lIuHHD5SZ",
+  "completedAt": "2026-11-29T07:05:25.676Z",
+  "finalInterpretation": {
+    "phase": "Before CSS/native marker correction",
+    "sourceCommit": "2e6ba90c33f7193e66d08582149cd58792b4d2ed",
+    "browserClosed": true,
+    "buildStable": true,
+    "completed": 4,
+    "conclusion": "Both full shell and overlapping native subset are visible EN1440/FR320. M01 duplicates4 with all6 registered tasks reachable; M04 duplicates2 with all7 tasks reachable. Ordinary role access unchanged; no clinical content retained.",
+    "runnerSha256": "2a7b9494adc588d157464e5bcadb891debf99de3333c646a3ce58c2f014071e2"
+  }
+}

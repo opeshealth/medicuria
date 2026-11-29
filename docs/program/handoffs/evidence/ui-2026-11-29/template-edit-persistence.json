@@ -1,0 +1,360 @@
+{
+  "schemaVersion": "synqoria.isolated-template-edit-persistence.v1",
+  "date": "2026-11-29",
+  "status": "PASS_SAME_DRAFT_UPDATE_RELOAD_CONFIRMED_REPLAY_CONFLICT_AND_RLS",
+  "scope": "One anonymous nonclinical office template in a separately generated disposable synthetic installation; not module or all-form acceptance",
+  "application": {
+    "commit": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+    "build": "MRO-wKpn6i0v4WTa-xBaY",
+    "snapshot": "Verified immutable published Next build root mounted read-only",
+    "worktreeHeadAtEvidence": "710d80ed29ecb1e061e3008ee20e4876588408cd",
+    "note": "Desktop presentation continued republishing independently; this proof uses the named MRO fixture snapshot."
+  },
+  "environment": {
+    "project": "synqoria-m31-edit-7998472f7f",
+    "postgres": "18.6 (Debian18.6-1.pgdg13+2), actual startup log",
+    "java": "25.0.5",
+    "springBoot": "4.1.2",
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "hostNode": "v26.13.0",
+    "chrome": "158.0.8127.88",
+    "playwrightCore": "1.56.1",
+    "images": {
+      "webImage": "sha256:42223702bc2a2b54ecb9ddfafa2658de1ccfaa68850f8eabd981429b3b5ffda5",
+      "operationsImage": "sha256:61edf4bec55fae6c0e3090fd79b60dde2b575697cd13b4e229164fc1e4e63de9",
+      "issuerImage": "sha256:fc22722da2c6f76b65a07e69f99eba5734bf15a12f1fdd6b4148b2a8ecd6b4b1",
+      "postgresImage": "sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
+    },
+    "role": "Existing canonical docauthor, only existing m31:read/m31:create used",
+    "grantSource": "deploy/synthetic/init/personas.catalog:105 and unchanged canonical fresh seed",
+    "grantsAdded": false,
+    "desktopDatabaseTouched": false,
+    "desktopRosterChanged": false,
+    "backendImageLimitation": "Actual cached service image recorded; no claim of rebuilding the backend jar at application commit."
+  },
+  "source": {
+    "browser": "tests/m31_isolated_definition_edit_20261129.cjs",
+    "executedSha256": "a0b8cbf228a4cf50188d2c58d87b10ca698b96d52ddb29864004400c97dbc55b",
+    "normalizedGitLfSha256": "b7382dc9129612c5e7bbfe64c683310420dfe8f86332e394319bec2dc5722175",
+    "lineEndings": "The executed verifier used LF. The tracked file omits its final extra blank line. Appending one LF byte to the tracked LF content reproduces the executed SHA-256.",
+    "syntacticCheck": "node --check tests/m31_isolated_definition_edit_20261129.cjs exit0",
+    "browserCommand": "PLAYWRIGHT_CORE_PATH=<pinned1.56.1package> SYNQORIA_ISOLATED_FORM_DIR=<owned private fixture directory> SYNQORIA_ISOLATED_FORM_GO=OWN-DISPOSABLE-M31-DRAFT-ONLY node tests/m31_isolated_definition_edit_20261129.cjs",
+    "sourceContracts": [
+      "TemplateDesigner.tsx127 createDRAFT;143 saveDefinition expectedVersion+stablecommandId;148 readback",
+      "M31TemplateApi.java23-30 existing GET/POSTdefinition",
+      "OperationsStore.java226-258 DRAFT-only save, immutable rows, authoritative workforce, transaction and idempotency",
+      "V073__m31_template_definitions.sql SELECT/INSERT-only runtime, immutable trigger and FORCE RLS"
+    ]
+  },
+  "historicalAttempts": [
+    {
+      "name": "initial normal create/save with deliberately lost receipt",
+      "exitCode": 1,
+      "executedSha256": "c94e3967a9e044d81a6d5a54588e2b5cfdff99c5cbe8675aa7eb61ef2a2e90a9",
+      "passedGroups": [
+        "normal strict HTTPS login",
+        "existing docauthor normal authorization-code sign-in",
+        "anonymous nonclinical template created DRAFT version1",
+        "lost receipt retains unfinished editor"
+      ],
+      "passedGroupCount": 4,
+      "M31PostAttempts": 2,
+      "createHttpStatus": 201,
+      "committedLostReceipt": {
+        "httpStatus": 200,
+        "version": 2
+      },
+      "failure": "Verifier called native fetch Response.status() instead of numeric Response.status; product save succeeded.",
+      "browserClosed": true,
+      "readOnlyReconciliation": {
+        "items": 1,
+        "status": "DRAFT",
+        "version": 2,
+        "definitionRows": 1,
+        "maxDefinitionVersion": 2,
+        "auditEvents": 2,
+        "outboxEvents": 2,
+        "receipts": 2
+      }
+    },
+    {
+      "name": "resume direct read before canonical UI entry",
+      "exitCode": 1,
+      "executedSha256": "ea22f0c39dd11451494acfb3e9d564f76e5a791360aaa25e5220f5438c4e18bb",
+      "passedGroupCount": 2,
+      "M31MutationAttempts": 0,
+      "failure": "Existing draft list read was denied before normal canonical UI entry; HTTP status was not captured in that attempt. Corrected verifier to enter canonical page first; no auth or grant changes.",
+      "browserClosed": true
+    }
+  ],
+  "successfulContinuation": {
+    "exitCode": 0,
+    "existingDraftStartVersion": 2,
+    "createdNewItem": false,
+    "workflowGroups": [
+      "normal strict HTTPS login",
+      "existing docauthor normal authorization-code sign-in",
+      "same previously committed anonymous DRAFT resumed at version2",
+      "lost receipt retains unfinished editor",
+      "independent authorized GET proves definition version3 committed before retry",
+      "ordinary UI retry reuses exact payload and original commandId, returns version3",
+      "full reload reads saved version3 definition",
+      "existing definition edited and saved DRAFT version4",
+      "stale expectedVersion3 refused409 and local unfinished edit retained",
+      "stale save did not replace committed version4",
+      "final reload retains updated bilingual definition"
+    ],
+    "workflowGroupCount": 11,
+    "lostReceiptHttpStatus": 200,
+    "lostReceiptVersion": 3,
+    "serverGetBeforeRetryVersion": 3,
+    "exactOriginalPayloadAndCommandIdReused": true,
+    "retryReturnedVersion": 3,
+    "ordinarySecondEditVersion": 4,
+    "staleExpectedVersion": 3,
+    "conflictHttpStatus": 409,
+    "conflictError": "stale_version",
+    "localUnsavedConflictEditRetained": true,
+    "finalReloadBilingualValuesRetained": true,
+    "M31PostAttempts": 4,
+    "uniqueCommandIds": 3,
+    "privateBrowserClosed": true
+  },
+  "combinedObservedScope": {
+    "createdItems": 1,
+    "totalM31MutationPostAttempts": 6,
+    "uniqueAttemptedCommandIds": 5,
+    "committedCommandReceipts": 4,
+    "deliberatelyLostSuccessfulReceipts": 2,
+    "oneConfirmedUiReplay": true,
+    "immutableDefinitionVersions": [
+      2,
+      3,
+      4
+    ],
+    "finalState": "DRAFT",
+    "finalVersion": 4,
+    "published": false,
+    "approved": false,
+    "signed": false,
+    "printed": false,
+    "clinicalBindingUsed": false
+  },
+  "database": {
+    "command": "Own PG container: sh /tmp/verify-m31.sh <item> <cell> <facility> <serverDigest> <retryCommandId> <conflictCommandId> <finalVersion4>",
+    "exitCode": 0,
+    "groupCount": 4,
+    "groups": [
+      {
+        "currentRole": "synqoria_operations_runtime",
+        "superuser": false,
+        "bypassRls": false,
+        "ownsCheckedTables": 0,
+        "checkedTablesWithoutForceRls": 0,
+        "canUpdateDefinitionRows": false
+      },
+      {
+        "scope": "authorized",
+        "items": 1,
+        "itemVersion": 4,
+        "status": "DRAFT",
+        "definitionRows": 3,
+        "definitionVersions": [
+          2,
+          3,
+          4
+        ],
+        "latestEnglishLabel": "Office shelf",
+        "latestDigestMatchesReceipt": true,
+        "auditEvents": 4,
+        "createAudit": 1,
+        "saveAudit": 3,
+        "outboxEvents": 4,
+        "completedReceipts": 4,
+        "retriedCommandRows": 1,
+        "failedConflictCommandRows": 0
+      },
+      {
+        "scope": "wrong-cell",
+        "items": 0,
+        "definitions": 0,
+        "audit": 0,
+        "outbox": 0,
+        "receipts": 0
+      },
+      {
+        "scope": "wrong-facility",
+        "items": 0,
+        "definitions": 0,
+        "audit": 0,
+        "outbox": 0,
+        "receipts": 0
+      }
+    ],
+    "readOnlyTransaction": true,
+    "actualRestrictedTcpLogin": true,
+    "negativeScopes": 2,
+    "replayResult": "One row for retried command; no extra immutable definition/version/audit/outbox",
+    "conflictResult": "Zero persisted command rows for refused stale command; no extra committed version"
+  },
+  "databaseReproducibility": {
+    "sqlSha256": "3e74541ae8315d39fcc64eccb719f42078b27042bd1095678d63ece663ffbc3f",
+    "exactSql": "\\set ON_ERROR_STOP on\nBEGIN READ ONLY;\nSELECT json_build_object('currentRole',current_user,'superuser',r.rolsuper,'bypassRls',r.rolbypassrls,'ownsCheckedTables',(SELECT count(*) FROM pg_class WHERE oid IN ('synqoria_operations.items'::regclass,'synqoria_operations.template_definitions'::regclass) AND relowner=r.oid),'checkedTablesWithoutForceRls',(SELECT count(*) FROM pg_class WHERE oid IN ('synqoria_operations.items'::regclass,'synqoria_operations.template_definitions'::regclass) AND NOT(relrowsecurity AND relforcerowsecurity)),'canUpdateDefinitionRows',has_table_privilege(current_user,'synqoria_operations.template_definitions','UPDATE')) FROM pg_roles r WHERE r.rolname=current_user;\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility',:'facility',true) AS scope \\gset\nSELECT json_build_object('scope','authorized','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'itemVersion',(SELECT version FROM synqoria_operations.items WHERE id=:'item'::uuid),'status',(SELECT status FROM synqoria_operations.items WHERE id=:'item'::uuid),'definitionRows',(SELECT count(*) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'definitionVersions',(SELECT json_agg(definition_version ORDER BY definition_version) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'latestEnglishLabel',(SELECT definition->'sections'->0->'fields'->0->'label'->>'en' FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid AND definition_version=:'final_version'::bigint),'latestDigestMatchesReceipt',(SELECT content_digest=:'digest' FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid AND definition_version=:'final_version'::bigint),'auditEvents',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'createAudit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid AND action='CREATE'),'saveAudit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid AND action='SAVE_DEFINITION'),'outboxEvents',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'completedReceipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid AND result_version IS NOT NULL),'retriedCommandRows',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id=:'retry'::uuid),'failedConflictCommandRows',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE command_id=:'conflict'::uuid));\nSELECT set_config('synqoria.cell','00000000-0000-4000-8000-000000000099',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-cell','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'definitions',(SELECT count(*) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'audit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outbox',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'receipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nSELECT set_config('synqoria.cell',:'cell',true) AS scope \\gset\nSELECT set_config('synqoria.facility','00000000-0000-4000-8000-000000000098',true) AS scope \\gset\nSELECT json_build_object('scope','wrong-facility','items',(SELECT count(*) FROM synqoria_operations.items WHERE id=:'item'::uuid),'definitions',(SELECT count(*) FROM synqoria_operations.template_definitions WHERE item_id=:'item'::uuid),'audit',(SELECT count(*) FROM synqoria_operations.audit_events WHERE item_id=:'item'::uuid),'outbox',(SELECT count(*) FROM synqoria_operations.outbox WHERE item_id=:'item'::uuid),'receipts',(SELECT count(*) FROM synqoria_operations.command_idempotency WHERE item_id=:'item'::uuid));\nROLLBACK;\r\n\r\n",
+    "runtimeLoginScriptLf": "#!/bin/sh\nset -eu\nexport PGPASSWORD=\"$(awk '$2==\"synqoria_operations_runtime\" {print $3}' /run/synqoria/role_passwords)\"\nexec psql -h 127.0.0.1 -U synqoria_operations_runtime -d operations_synthetic_test -Atq -v item=\"$1\" -v cell=\"$2\" -v facility=\"$3\" -v digest=\"$4\" -v retry=\"$5\" -v conflict=\"$6\" -v final_version=\"$7\" -f /tmp/verify-m31.sql\n\n",
+    "credentialHandling": "Script reads only own generated runtime password inside own PG container; never printed or copied outside its generated volume.",
+    "parameters": {
+      "item": "Validated UUID from known synthetic item receipt/subject.id",
+      "cell": "Validated subject.cell UUID",
+      "facility": "Validated subject.facility UUID",
+      "digest": "Validated64hex finalDefinition.contentDigest from actual server readback",
+      "retry": "Validated UUID from lostReceipt.payload.commandId, same on UI retry",
+      "conflict": "Validated UUID from pageB stale request payload.commandId",
+      "final_version": "Integer4 for measured same-item continuation"
+    },
+    "repeat": "Write exactSql to private PG /tmp/verify-m31.sql; write runtimeLoginScriptLf to /tmp/verify-m31.sh; execute with actual receipt parameters only in a newly prepared disposable fixture. SELECTs and transaction-local scope only; ROLLBACK."
+  },
+  "desktopMonitoring": {
+    "trustedWindowsDotNetHttpClient": true,
+    "tlsOverride": false,
+    "firstPublicationPauses": "Two earlier5second monitors observed502/timeouts during parent-confirmed desktop container replacements; private browsers had not opened. Initialization was paused safely.",
+    "recoveryReads": [
+      {
+        "status": 200,
+        "ms": 1582
+      },
+      {
+        "status": 200,
+        "ms": 63
+      }
+    ],
+    "awareDeadlineMs": 15000,
+    "persistentUnavailableThresholdSeconds": 60,
+    "observations": 48,
+    "http200": 47,
+    "transientFailures": 1,
+    "maxSuccessfulMs": 12202,
+    "persistentOutageThresholdReached": false,
+    "afterPrivateStop": {
+      "status": 200,
+      "ms": 291
+    }
+  },
+  "initializationRecovery": {
+    "canonicalDbInitExit": 0,
+    "canonicalSeedSuccessfulRuns": 1,
+    "canonicalSeedReported": {
+      "workforceGrants": 62,
+      "authorityEvidence": 4
+    },
+    "seedConnectionFailure": "First seed process could not connect while own PG was still recovering; no command executed. Actual SELECT1 readiness and workforce_grants0 verified before first successful canonical seed.",
+    "postgresOomObserved": false,
+    "policyChanges": false
+  },
+  "cleanup": {
+    "browserClosed": true,
+    "authenticatedPrivateProfileDeleted": true,
+    "privateWebStopped": true,
+    "privateOperationsStopped": true,
+    "privateIssuerStopped": true,
+    "privateTlsEdgeStopped": true,
+    "privatePostgresStopped": true,
+    "postgresCleanExit": 0,
+    "postgresShutdown": "pg_ctl -m fast -w -t45; server checkpoint completed and container exit0. Docker exec ended when its parent container stopped.",
+    "privateProxyTermination": "Private TLS-edge needed bounded stop; container exit137. It holds no persistent domain data.",
+    "volumes": "Retained only exact own project volumes by parent instruction for the separately authorized later M22 retry-fix proof; no extra browser/service restart without parent coordination.",
+    "desktopResourcesModified": false
+  },
+  "reproductionReferences": {
+    "canonical": [
+      "deploy/synthetic/compose.yaml",
+      "deploy/synthetic/compose.e2e.yaml",
+      "deploy/synthetic/init/secrets.sh",
+      "deploy/synthetic/init/db-init.sh",
+      "deploy/synthetic/init/seed.sh",
+      "deploy/synthetic/oidc-issuer/Dockerfile",
+      "services/operations-core/db/migration/V073__m31_template_definitions.sql"
+    ],
+    "samePreparationMethod": "additional-form-persistence.json/disposableEnvironmentReproduction; generate NEW project/secrets/DB, use existing docauthor instead of storesclerk",
+    "profileTrust": "Fresh Chrome Default/ServerCertificate containing only fresh fixture public CA, CertificateMetadata trust_type3, no machine trust or certificate bypass flags.",
+    "initialAndResume": "A fresh fixture runs the create branch. Measured recovery writes private m31-resume-state.json with known synthetic id/title/version2 after read-only reconciliation; final verifier confirms server item/version before editing. No private values are committed."
+  },
+  "assertionCommand": {
+    "command": "node <private-temp>/assert-final-results.cjs <own private fixture directory>",
+    "exitCode": 0,
+    "reported": {
+      "finalBrowserGroups": 11,
+      "databaseGroups": 4,
+      "negativeDatabaseScopes": 2,
+      "totalCreatedItems": 1,
+      "totalM31PostAttempts": 6,
+      "committedCommands": 4,
+      "immutableDefinitions": 3
+    }
+  },
+  "preparationSnapshot": {
+    "schemaVersion": "synqoria.isolated-template-edit-persistence.v1",
+    "status": "PREPARED_NOT_EXECUTED_WAITING_GO",
+    "inventorySource": "remaining-form-inventory-afd18041.json",
+    "baseline": "afd180416ecb63a2991a007bf86532e972661e11",
+    "approvedAppCommit": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+    "approvedBuild": "MRO-wKpn6i0v4WTa-xBaY",
+    "module": "M31",
+    "screen": "M31-S02",
+    "role": "docauthor",
+    "existingPermissions": "Canonical personas.catalog105 m31:read,m31:create,m31:amend,m31:retire,m31:print,m31:sign; test uses only read/create, no permissions added",
+    "project": "synqoria-m31-edit-7998472f7f",
+    "servicesStarted": false,
+    "browserLaunched": false,
+    "plannedBrowserTest": "tests/m31_isolated_definition_edit_20261129.cjs",
+    "preparedTemporaryProbeSha256": "3098f363d8d088e4289ec68b027339398d990e0984f49f793c381ec5e38e2fcc",
+    "sourceContracts": [
+      "TemplateDesigner.tsx127 createDRAFT;143 saveDefinition expectedVersion+stablecommandId;148 readback",
+      "M31TemplateApi.java23-30 existing GET/POSTdefinition",
+      "OperationsStore.java226-258 DRAFT-only save, immutable rows, authoritative workforce, transaction and idempotency",
+      "V073__m31_template_definitions.sql SELECT/INSERT-only runtime, immutable trigger and FORCE RLS"
+    ],
+    "plannedWorkflow": [
+      "Ordinary visible OIDC docauthor sign-in with newly generated fixture public CA in fresh host Chrome profile.",
+      "Create anonymous nonclinical office stationery template DRAFTversion1.",
+      "Fill valid bilingual section and field labels, save existing definition: real response-stage200version2 captured, deliberately fail delivery only after full real service response.",
+      "Independent normal authorized GET must show committed definitionVersion2 before retry; unchanged UI Save must reuse exact original commandId/payload/expectedVersion1 and receiveversion2.",
+      "Reload, open same record; second ordinary edit savesversion3; second stale tab expectedVersion2 must receive409stale_version and retain local input.",
+      "Read back current definition3 and reload again. No publish, approve, sign, print or clinical binding.",
+      "Actual restricted PostgreSQL login verifies definitionversions2/3, itemDRAFT3, audit/outbox/receipts3, retrycommand exactly1, failedconflict command0, wrongcell/facility all0."
+    ],
+    "sourceSyntaxCheck": {
+      "command": "node --check <private-temp>/m31-edit-probe.cjs",
+      "exit": 0
+    },
+    "productionAccepted": false,
+    "runtimeResults": "None; preparation does not prove save/compatibility/retry.",
+    "existingVerificationReferences": [
+      {
+        "path": "tests/m31_template_editor_persistence.browser.mjs",
+        "scope": "Existing React/Chrome controlled HTTP client behavior; not live service/DB integration",
+        "runThisPass": false
+      },
+      {
+        "path": "services/operations-core/src/test/java/org/synqoria/operations/M31TemplateDesignerPgTest.java:85-107",
+        "scope": "Existing same-command replay, collision, stale version and concurrent-writer assertions; source inspected, not executed in this pass",
+        "runThisPass": false
+      }
+    ],
+    "expectedM31CommandPostAttempts": 5,
+    "expectedUniqueM31CommandIds": 4,
+    "expectedCommittedCommandReceipts": 3,
+    "expectedImmutableDefinitionVersions": [
+      2,
+      3
+    ]
+  },
+  "limitations": [
+    "Only one nonclinical DRAFT template workflow; no publishing/approval/signature/print or clinical functionality exercised.",
+    "Final source resume branch executed after two preserved verifier failures. Fresh-create branch in final source was not independently rerun; original creation phase is separately evidenced.",
+    "No claim that89write-capable components,157syntactic forms, all forms, or M31 as a whole are production accepted.",
+    "Institutional/clinical acceptance and independent review remain separate."
+  ],
+  "independentReviewer": null,
+  "productionAccepted": false
+}

@@ -1,0 +1,5 @@
+.workspace{font-size:20px;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+/* Scoped to M25: existing operations modules keep their own presentation. */
+.workspace :is(p,a,button,input,select,textarea,label,span,small,dt,dd,th,td,summary,legend){font-size:20px!important;line-height:1.5}
+.workspace :is(button,input,select,textarea){font-family:inherit;min-height:44px}
+.workspace :is(h3,h4){font-size:20px}

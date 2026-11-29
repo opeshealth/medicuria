@@ -2,7 +2,7 @@
 export type Lang = "en" | "fr";
 
 const en = {
- "app.title": "Offline synchronization and ownership", "app.subtitle": "M38 · Offline sync",
+ "app.title": "Offline synchronization and ownership", "app.subtitle": "Offline sync",
  "nav.label": "Offline synchronization workstations", "nav.status": "Synchronization status", "nav.queue": "Pending changes queue", "nav.conflicts": "Conflict review",
  "nav.transfers": "Ownership transfers", "nav.history": "Reconciliation history", "lang.label": "Language", "skip": "Skip to content",
  "hub.title": "Offline synchronization and ownership reconciliation",
@@ -187,7 +187,7 @@ export type Key = keyof typeof en;
 
 
 const fr: Record<Key, string> = {
- "app.title": "Synchronisation hors ligne et propriété", "app.subtitle": "M38 · Synchro hors ligne",
+ "app.title": "Synchronisation hors ligne et propriété", "app.subtitle": "Synchro hors ligne",
  "nav.label": "Postes de synchronisation hors ligne", "nav.status": "État de la synchronisation", "nav.queue": "File des changements en attente", "nav.conflicts": "Revue des conflits",
  "nav.transfers": "Transferts de propriété", "nav.history": "Historique de réconciliation", "lang.label": "Langue", "skip": "Passer au contenu",
  "hub.title": "Synchronisation hors ligne et réconciliation de propriété",

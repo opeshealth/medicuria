@@ -1,0 +1,162 @@
+name: SEDM engineering verification and unsigned candidates
+
+on:
+  push:
+    branches: [main, 'work/codex-sedm-*']
+    paths:
+      - 'tools/deployment-manager/**'
+      - 'apps/deployment-manager/**'
+      - 'deploy/**'
+      - 'docs/deployment-manager/**'
+      - '.github/workflows/sedm-ci.yml'
+  pull_request:
+    paths:
+      - 'tools/deployment-manager/**'
+      - 'apps/deployment-manager/**'
+      - 'deploy/**'
+      - 'docs/deployment-manager/**'
+      - '.github/workflows/sedm-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sedm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: tools/deployment-manager/go.sum
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Go tests and vet
+        working-directory: tools/deployment-manager
+        run: |
+          go test -count=1 -v ./...
+          go vet ./...
+      - name: Go race detector on Linux
+        if: runner.os == 'Linux'
+        working-directory: tools/deployment-manager
+        run: go test -race -count=1 ./...
+      - name: Real disposable PostgreSQL observer with verified TLS on Linux
+        if: runner.os == 'Linux'
+        working-directory: tools/deployment-manager
+        env:
+          CGO_ENABLED: '0'
+          SEDM_DATABASE_DOCKER_TEST: '1'
+        run: |
+          mkdir -p bin
+          go test -c -o bin/sedm-db-linux.test ./internal/sedm
+          go test ./internal/sedm -run '^TestDatabaseObserverDisposableTLSPostgreSQL$' -count=1 -v
+      - name: Source inventory and packaging contracts
+        run: |
+          python -m unittest discover -s tools/deployment-manager/tests -p test_inventory.py -v
+          python -m unittest discover -s tools/deployment-manager/packaging -p test_assemble.py -v
+          python -m unittest discover -s deploy/provisioning/tests -v
+          python -m unittest discover -s deploy/installer/tests -v
+
+  infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install pinned syntax-validation tools
+        run: python -m pip install 'PyYAML==6.0.3' 'ansible-core==2.19.3'
+      - name: Verify supplier-pinned Helm and existing chart
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://get.helm.sh/helm-v3.22.1-linux-amd64.tar.gz -o "$RUNNER_TEMP/helm.tar.gz"
+          echo '896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea  '"$RUNNER_TEMP/helm.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/helm.tar.gz" -C "$RUNNER_TEMP"
+          python deploy/production/tests/sedm_chart_smoke.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+          python deploy/production/tests/sedm_kms_files.py --helm "$RUNNER_TEMP/linux-amd64/helm"
+      - name: Ansible syntax only, no target host mutation
+        run: ansible-playbook -i localhost, deploy/provisioning/site.yml --syntax-check
+      - name: Existing clinical KMS SPI and managed-transit HTTPS contracts
+        run: |
+          python -m unittest discover -s tools/deployment-manager/tests -p test_security_requirements.py -v
+          python -m unittest discover -s tools/deployment-manager/kms-adapter/tests -p test_transit_adapter.py -v
+          python tools/deployment-manager/kms-adapter/tests/projected_secret_docker.py --execute-disposable
+      - name: Disposable PostgreSQL 18.6 restricted roles, FORCE RLS and migration ledger
+        run: python deploy/production/tests/sedm_migrator_pg18.py --execute-disposable
+      - name: Existing isolated physical backup and WAL point-in-time recovery exercise
+        run: bash tools/m40_disposable_postgres18_pitr.sh
+
+  ui-and-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: tools/deployment-manager/go.sum
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install standalone locked UI dependencies
+        working-directory: apps/deployment-manager
+        run: npm ci --ignore-scripts --workspaces=false
+      - name: UI unit, localization and API contracts
+        working-directory: apps/deployment-manager
+        run: npm test
+      - name: Build actual management UI
+        working-directory: apps/deployment-manager
+        run: npm run build
+      - name: Build portable Linux CLI without embedded build paths
+        working-directory: tools/deployment-manager
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p bin
+          go build -trimpath -ldflags='-s -w -buildid=' -o bin/synqoriactl ./cmd/synqoriactl
+      - name: Install bounded browser harness dependencies
+        working-directory: apps/deployment-manager
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --workspaces=false playwright-core@1.58.0
+          npx --yes --package=playwright@1.58.0 playwright install --with-deps chromium
+          echo "SEDM_BROWSER_EXECUTABLE=$(node -e 'process.stdout.write(require("playwright-core").chromium.executablePath())')" >> "$GITHUB_ENV"
+      - name: Real Go HTTP server and Chromium with synthetic hospital configuration
+        run: node apps/deployment-manager/tests/go-server.browser.mjs
+      - name: Assemble unsigned engineering candidate and actual dependency SBOM
+        run: |
+          python tools/deployment-manager/packaging/assemble.py --root . \
+            --binary tools/deployment-manager/bin/synqoriactl --ui-dist apps/deployment-manager/dist \
+            --output "$RUNNER_TEMP/sedm-candidate" --release "engineering-${GITHUB_SHA}"
+      - name: Upload unsigned engineering candidate, never production authorization
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sedm-unsigned-engineering-${{ github.sha }}
+          path: ${{ runner.temp }}/sedm-candidate
+          if-no-files-found: error
+      - name: Upload real UI diagnostic screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sedm-ui-evidence-${{ github.sha }}
+          path: apps/deployment-manager/test-results/go-server
+          if-no-files-found: warn

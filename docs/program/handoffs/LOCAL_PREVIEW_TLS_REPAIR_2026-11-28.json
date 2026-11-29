@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "synqoria.local-preview-tls-repair.v1",
+  "date": "2026-11-28",
+  "scope": "Existing local synthetic preview only; no institutional deployment or production acceptance",
+  "previewOrigin": "https://web-synthetic.test:13443",
+  "rootCause": {
+    "before": "Web-container OIDC discovery failed with CERT_HAS_EXPIRED while TCP-based health checks remained green",
+    "source": "apps/web/lib/operations-auth.ts opsDiscovery strict HTTPS fetch; auth routes map failure to operations_identity_unavailable",
+    "databaseInitialization": "Existing db-init is not idempotent and failed on an already-existing role; it must not be rerun to repair TLS"
+  },
+  "repair": {
+    "executedBy": "Coordinating agent on the authorized existing synqoria-local preview",
+    "replacementFileCount": 21,
+    "replacedKinds": ["issuer TLS PKCS12", "edge TLS PKCS12", "web public CA PEM", "18 JVM truststores"],
+    "existingPasswordsPreserved": true,
+    "nonTlsCredentialDigestUnchanged": true,
+    "credentialEvidence": "Coordinator reported exact renewal result: TLS_RENEWED files=21 credentials_unchanged=true",
+    "tlsBackupLocation": "/secrets/.tls-renewal-20261128T220857-c95f2caf-2104-4330-8ccd-5f5368c56fa4",
+    "secretVolume": "synqoria-local_secrets",
+    "databaseVolumesResetOrReseeded": false,
+    "jwtSigningKeysRotated": false,
+    "windowsTrustScope": "CurrentUser Root only",
+    "caSubject": "CN=SYNQORIA LOCAL TEST CA 2026-11-28",
+    "caCertificateSha256": "88C39C0EC594CF5C14256F4EC412D508123831906089F50DA837BF8072072180",
+    "caCertificateThumbprintSha1": "CAAAEA0E7B6CA8A700663588BAABC23D544FBD28",
+    "caNotBeforeUtc": "2026-11-28T22:09:01Z",
+    "caNotAfterUtc": "2027-11-28T22:09:01Z",
+    "leafValidityDays": 90
+  },
+  "issuerPortForward": {
+    "container": "synqoria-local-oidc-browser-443",
+    "hostBinding": "127.0.0.1:443",
+    "containerListener": 8444,
+    "upstream": "synqoria-local-oidc-issuer-1:443",
+    "transport": "Raw TCP forwarding preserves end-to-end TLS; no TLS interception or certificate bypass",
+    "readOnlyRootFilesystem": true,
+    "allCapabilitiesDropped": true,
+    "noNewPrivileges": true,
+    "scriptMountReadOnly": true,
+    "secretVolumeMounted": false,
+    "network": "synqoria-local_edge"
+  },
+  "observedChecks": [
+    {"check": "Web-container fetch of issuer discovery", "result": "PASS", "httpStatus": 200, "issuer": "https://oidc-synthetic.test", "nodeTlsVerificationDisabled": false, "observer": "Review agent, live read-only check"},
+    {"check": "Windows HttpClient GET /login", "result": "PASS", "httpStatus": 200, "certificateValidation": "Default, without custom certificate callback or bypass", "observer": "Review agent, CurrentUser account with installed local CA"},
+    {"check": "Normal in-app browser OIDC persona flow", "result": "PASS_REPORTED_BY_COORDINATOR", "persona": "Synthetic registration clerk", "outcome": "Authenticated workforce view after normal authorization-code/PKCE flow; French and drawer controls worked", "certificateBypass": false},
+    {"check": "Existing clinical-core, operations-core and hr-payroll-core after coordinator restart", "result": "PASS", "state": "running and healthy; OOMKilled false", "observer": "Review agent, read-only Docker inspect"},
+    {"check": "Database metadata", "result": "PASS", "details": "Three corresponding synthetic databases exist; runtime roles can log in and are not BYPASSRLS. No patient rows were read."}
+  ],
+  "limitations": [
+    "This local synthetic issuer and test CA are not production identity or key custody.",
+    "The certificate chain is private and has no public revocation distribution service; Windows curl revocation behavior is not claimed as passing default verification.",
+    "Browser observations cover the currently deployed older local web image. New unified navigation and home changes require separate build, image replacement and browser evidence.",
+    "Other stopped domain services are not declared healthy or deployed by this repair.",
+    "Engineering and clinical acceptance remain separate; no module or whole-platform acceptance is granted here."
+  ],
+  "rollback": "Coordinator can restore only the backed-up TLS files with their original ownership and modes, restore the previous public CA file and targeted CurrentUser trust entry, then restart affected TLS consumers. Do not run fresh, secrets-init, db-init, migrations or reseeding.",
+  "containsCredentialsOrPrivateKeys": false
+}

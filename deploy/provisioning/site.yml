@@ -1,0 +1,180 @@
+---
+- name: Apply an explicitly authorized SYNQORIA host baseline
+  hosts: synqoria
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  vars:
+    sedm_apply_host_changes: false
+    sedm_manage_ssh: false
+    sedm_manage_hostname: false
+    sedm_manage_time: false
+    sedm_manage_kernel: false
+    sedm_baseline_directories:
+      - /etc/synqoria
+      - /var/lib/synqoria
+      - /var/log/synqoria
+  pre_tasks:
+    - name: Validate supported operating system and approved immutable inputs
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == 'Ubuntu'
+          - ansible_distribution_version == '24.04'
+          - ansible_architecture == 'x86_64'
+          - sedm_approval_reference is defined
+          - sedm_approval_reference | length >= 8
+          - sedm_package_directory is defined
+          - sedm_package_directory is match('^/[A-Za-z0-9_./-]+$')
+          - sedm_packages is defined
+          - sedm_packages | length > 0
+          - sedm_signed_bundle_verified | default(false) | bool
+          - sedm_apply_host_changes | bool or ansible_check_mode
+        fail_msg: Host changes require a reviewed plan, approval reference and a verified local package bundle. Check mode may inspect the plan.
+    - name: Validate each exact package pin and local file reference
+      ansible.builtin.assert:
+        that:
+          - item.name is match('^[a-z0-9][a-z0-9+.-]+$')
+          - item.version is match('^[A-Za-z0-9.+:~_-]+$')
+          - item.file is match('^[A-Za-z0-9][A-Za-z0-9+._~%-]*[.]deb$')
+          - item.sha256 is match('^[a-f0-9]{64}$')
+      loop: '{{ sedm_packages }}'
+      loop_control:
+        label: '{{ item.name }}'
+    - name: Inspect local packages without changing the host
+      ansible.builtin.stat:
+        path: '{{ sedm_package_directory }}/{{ item.file }}'
+        checksum_algorithm: sha256
+        follow: false
+      loop: '{{ sedm_packages }}'
+      register: sedm_package_files
+    - name: Refuse missing, symlinked or corrupted packages before any installation
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.isreg
+          - not (item.stat.islnk | default(false))
+          - item.stat.checksum == item.item.sha256
+        fail_msg: Local package integrity verification failed.
+      loop: '{{ sedm_package_files.results }}'
+      loop_control:
+        label: '{{ item.item.name }}'
+  tasks:
+    - name: Install only approved packages from the local bundle in dependency order
+      ansible.builtin.include_tasks: tasks/package.yml
+      loop: '{{ sedm_packages }}'
+      loop_control:
+        loop_var: sedm_package
+        label: '{{ sedm_package.name }}'
+    - name: Create the dedicated service group
+      ansible.builtin.group:
+        name: synqoria
+        system: true
+        state: present
+    - name: Create a locked service account without an interactive shell
+      ansible.builtin.user:
+        name: synqoria
+        group: synqoria
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+        password_lock: true
+    - name: Prepare application directories without formatting or mounting disks
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        owner: synqoria
+        group: synqoria
+        mode: '0750'
+      loop: '{{ sedm_baseline_directories }}'
+    - name: Validate an explicitly authorized hostname
+      ansible.builtin.assert:
+        that:
+          - sedm_hostname is defined
+          - sedm_hostname is match('^[a-z0-9][a-z0-9.-]{0,251}[a-z0-9]$')
+      when: sedm_manage_hostname | bool
+    - name: Set an explicitly approved hostname
+      ansible.builtin.hostname:
+        name: '{{ sedm_hostname }}'
+      when: sedm_manage_hostname | bool
+    - name: Verify an alternative administrative access path before SSH changes
+      ansible.builtin.assert:
+        that:
+          - sedm_console_access_verified | default(false) | bool
+          - sedm_authorized_key_login_verified | default(false) | bool
+          - sedm_ssh_approval_reference | default('') | length >= 8
+      when: sedm_manage_ssh | bool
+    - name: Install the separately approved SSH hardening drop-in
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/40-synqoria.conf
+        content: |
+          PermitRootLogin no
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PubkeyAuthentication yes
+          X11Forwarding no
+          AllowAgentForwarding no
+          AllowTcpForwarding no
+          PermitTunnel no
+          MaxAuthTries 3
+        owner: root
+        group: root
+        mode: '0600'
+        backup: true
+        validate: '/usr/sbin/sshd -t -f %s'
+      when: sedm_manage_ssh | bool
+      notify: Validate and reload SSH
+    - name: Validate local time server configuration
+      ansible.builtin.assert:
+        that:
+          - sedm_ntp_servers is defined
+          - sedm_ntp_servers | length > 0
+          - sedm_ntp_servers | select('match', '^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$') | list | length == sedm_ntp_servers | length
+      when: sedm_manage_time | bool
+    - name: Configure approved local time servers
+      ansible.builtin.template:
+        src: templates/chrony.conf.j2
+        dest: /etc/chrony/chrony.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      when: sedm_manage_time | bool
+      notify: Restart chrony
+    - name: Prepare separately approved Kubernetes kernel forwarding setting
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/60-synqoria.conf
+        content: |
+          # Applied only after explicit host baseline approval.
+          net.ipv4.ip_forward = 1
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      when: sedm_manage_kernel | bool
+      notify: Apply approved forwarding setting
+    - name: Write a nonsensitive provisioning receipt
+      ansible.builtin.copy:
+        dest: /var/lib/synqoria/provisioning-receipt.json
+        content: '{{ {"approvalReference": sedm_approval_reference, "packageNames": sedm_packages | map(attribute="name") | list, "productionAuthorized": false} | to_nice_json }}'
+        owner: root
+        group: synqoria
+        mode: '0640'
+  handlers:
+    - name: Validate and reload SSH
+      ansible.builtin.command:
+        argv: [/usr/sbin/sshd, -t]
+      changed_when: false
+    - name: Reload SSH
+      listen: Validate and reload SSH
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
+    - name: Restart chrony
+      ansible.builtin.systemd_service:
+        name: chrony
+        enabled: true
+        state: restarted
+    - name: Apply approved forwarding setting
+      ansible.builtin.command:
+        argv: [/usr/sbin/sysctl, --load=/etc/sysctl.d/60-synqoria.conf]

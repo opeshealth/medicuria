@@ -146,9 +146,11 @@ test("quarantine re-entry BFF: only the case revision from the browser, capabili
 });
 test("M06-S03 and M06-S05 mount the lifecycle panels on the existing canonical routes, EN/FR, live region, no scope or thresholds",()=>{
  const page=readFileSync("apps/web/app/workforce/clinical/[screenId]/page.tsx","utf8");
- assert.ok(page.includes('screenId==="M06-S03"')&&page.includes("<ObservationVerification/>")&&page.includes("<PolicyReview/>"));
- assert.ok(page.includes('screenId==="M06-S05"')&&page.includes("<ObservationCorrection/>"));
+ assert.ok(page.includes('screenId==="M06-S03"')&&page.includes('<ObservationWorkspace screenId="M06-S03"/>')&&page.includes("<PolicyReview/>"));
+ assert.ok(page.includes('screenId==="M06-S05"')&&page.includes('<ObservationWorkspace screenId="M06-S05"/>'));
  assert.ok(!/app\/workforce\/clinical\/M06/.test(page),"no duplicate screen route");
+ const workspace=readFileSync("apps/web/components/observations/ObservationWorkspace.tsx","utf8");
+ assert.ok(workspace.includes("<ObservationVerification {...pane}/>")&&workspace.includes("<ObservationCorrection {...pane}/>"));
  const src=readFileSync("apps/web/components/observations/ObservationLifecycle.tsx","utf8");
  for(const m of ['aria-live="polite"','role="status"',"Français","lang={lang}","crypto.randomUUID()","expectedRevision:rev","observation-lifecycle","data-real-screen-id=\"M06-S03\"","data-real-screen-id=\"M06-S05\""])assert.ok(src.includes(m),m);
  assert.ok(!/tenantId|facilityId|actorId|localStorage|sessionStorage|authorId|verifierId/.test(src));

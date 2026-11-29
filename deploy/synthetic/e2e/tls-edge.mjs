@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import https from "node:https";
 import http from "node:http";
+import { writeAuthNavigationError } from "./auth-navigation.mjs";
 
 const routes = {
   "web-synthetic.test": { host: "web", port: 3000 },
@@ -35,10 +36,18 @@ const listener = (port) => https.createServer(
     if (!route) { res.statusCode = 421; res.end(); return; }
     const headers = { ...req.headers, "x-forwarded-proto": "https", "x-forwarded-host": hostHeader };
     const proxy = http.request({ host: route.host, port: route.port, method: req.method, path: req.url, headers }, (up) => {
+      if (writeAuthNavigationError(req, res, up.statusCode || 502, up.headers)) {
+        up.resume();
+        return;
+      }
       res.writeHead(up.statusCode || 502, up.headers);
       up.pipe(res);
     });
-    proxy.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    proxy.on("error", () => {
+      if (!res.headersSent && writeAuthNavigationError(req, res, 502)) return;
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    });
     req.pipe(proxy);
   },
 );

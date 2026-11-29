@@ -1,14 +1,15 @@
 "use client";
 import {EncounterPicker,PatientPicker} from "../shared-pickers/pickers";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useState} from "react";
-import Link from "next/link";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {WorkspaceHomeLink} from "../app-shell/WorkspaceHomeLink";
 import "./observation-governance.css";
+import {observationSessionBoundary as continuityBoundary,takeObservationCaptureHandoff,type ObservationCaptureHandoff} from "../../lib/m05/observation-handoff";
 import {csrfHeader} from "../../lib/clinical-bff";
 
 /** M06-S01 Observation capture. Writes only through the strict BFF; the backend decides admission, quarantine and escalation.
  * No clinical threshold, unit list or default policy exists in this component. */
-type Phase="idle"|"loading"|"ready"|"saving"|"done"|"login"|"denied"|"held"|"refused"|"unavailable"|"invalid";
+type Phase="idle"|"loading"|"ready"|"saving"|"done"|"login"|"denied"|"held"|"refused"|"unavailable"|"invalid"|"uncertain"|"partial";
 type Kind="numeric"|"text"|"categorical";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
 const SOURCES=["MANUAL_ENTRY","PATIENT_REPORTED","DEVICE_VERIFIED"] as const;
@@ -19,8 +20,9 @@ const t={
   submit:"Record observation",idle:"No encounter loaded",loading:"Loading",ready:"Encounter loaded. A second person verifies before the value is relied on.",saving:"Submitting",
   done:"Observation recorded and sent for verification at revision",login:"Staff authentication required",denied:"Not found, or your role is not permitted",
   held:"Not recorded: the value was held for second-person review or the record changed. Reload before retrying.",refused:"The server refused this observation. Nothing was recorded.",
-  unavailable:"Clinical source is not connected or returned an invalid record. Nothing was saved.",invalid:"Enter valid identifiers and complete every required field",
-  partial:"Recorded, but a follow-up step did not complete. The observation stays unverified. Step:",
+  unavailable:"The clinical record could not be loaded.",invalid:"Enter valid identifiers and complete every required field",
+  uncertain:"The service has not confirmed the last step. Retry this submission to check its receipt and continue.",retry:"Retry this submission",
+  partial:"The observation was recorded. A later step was declined. Review the recorded observation before continuing.",
   listTitle:"Recorded observations",listCode:"Code to list",listShow:"Show recorded observations",listNeed:"Enter the code to list.",listIdle:"No list requested.",listEmpty:"No observation recorded for this code.",listMore:"More rows exist; the first page is shown. Open M06-S04 for the full series.",status:"Status",
   note:"The server decides admission, plausibility and quarantine from reviewed policies. Nothing here is clinical approval.",lang:"Français"},
  fr:{title:"Saisie d’observation",patient:"UUID du patient",encounter:"UUID de la consultation",load:"Charger la consultation",clear:"Effacer le contexte patient",code:"Code d’observation",
@@ -29,99 +31,143 @@ const t={
   submit:"Enregistrer l’observation",idle:"Aucune consultation chargée",loading:"Chargement",ready:"Consultation chargée. Une seconde personne vérifie avant que la valeur soit utilisée.",saving:"Envoi",
   done:"Observation enregistrée et envoyée en vérification à la révision",login:"Authentification du personnel requise",denied:"Introuvable, ou votre rôle n’est pas autorisé",
   held:"Non enregistrée : la valeur est retenue pour revue par une seconde personne ou le dossier a changé. Rechargez avant de réessayer.",refused:"Le serveur a refusé cette observation. Rien n’a été enregistré.",
-  unavailable:"Source clinique non connectée ou dossier invalide. Rien n’a été enregistré.",invalid:"Saisir des identifiants valides et tous les champs requis",
-  partial:"Enregistrée, mais une étape de suivi n’a pas abouti. L’observation reste non vérifiée. Étape :",
+  unavailable:"Le dossier clinique n’a pas pu être chargé.",invalid:"Saisir des identifiants valides et tous les champs requis",
+  uncertain:"Le service n’a pas confirmé la dernière étape. Réessayez cet envoi pour vérifier son accusé de réception et continuer.",retry:"Réessayer cet envoi",
+  partial:"L’observation a été enregistrée. Une étape suivante a été refusée. Consultez l’observation enregistrée avant de continuer.",
   listTitle:"Observations enregistrées",listCode:"Code à afficher",listShow:"Afficher les observations enregistrées",listNeed:"Saisissez le code à afficher.",listIdle:"Aucune liste demandée.",listEmpty:"Aucune observation enregistrée pour ce code.",listMore:"D’autres lignes existent ; la première page est affichée. Ouvrez M06-S04 pour la série complète.",status:"Statut",
   note:"Le serveur décide de l’admission, de la plausibilité et de la mise en quarantaine selon des politiques révisées. Aucune approbation clinique ici.",lang:"English"}
 };
 type Step={operation:string;inputs:Record<string,string>};
+type CaptureAttempt={scope:string;boundary:string|null;next:number;commands:(Step&{commandId:string;expectedRevision:number})[]};
 type Listed={id:string;code:string;value:string;unit:string;measuredAt:string;status:string};
 type ListPhase="idle"|"loading"|"ready"|"login"|"denied"|"unavailable";
 export default function ObservationCapture(){
- const [lang,setLang]=useState<"en"|"fr">("en"),x=t[lang];useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage(),x=t[lang];
  const [patient,setPatient]=useState(""),[encounter,setEncounter]=useState("");
  const [revision,setRevision]=useState<number|null>(null);
  const [code,setCode]=useState(""),[kind,setKind]=useState<Kind>("numeric"),[value,setValue]=useState(""),[unit,setUnit]=useState(""),[at,setAt]=useState("");
  const [method,setMethod]=useState(""),[source,setSource]=useState<(typeof SOURCES)[number]>("MANUAL_ENTRY"),[detail,setDetail]=useState(""),[device,setDevice]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
  const [listCode,setListCode]=useState(""),[listed,setListed]=useState<Listed[]>([]),[listPhase,setListPhase]=useState<ListPhase>("idle"),[listMore,setListMore]=useState(false);
+ const handoffBoundary=useRef<string|null>(null);
+ const handoff=useRef<ObservationCaptureHandoff|null>(null),[seedLoad,setSeedLoad]=useState(false);
+ const epoch=useRef(0),listEpoch=useRef(0),pending=useRef(false),activeScope=useRef("");
+ const attempt=useRef<CaptureAttempt|null>(null);
+ const scope=patient+"/"+encounter;activeScope.current=scope;
+ const [loadedFor,setLoadedFor]=useState("");
+ const clearPrivate=useCallback(()=>{epoch.current++;listEpoch.current++;attempt.current=null;setRevision(null);setLoadedFor("");setCode("");setKind("numeric");setValue("");setUnit("");setAt("");setMethod("");setSource("MANUAL_ENTRY");setDetail("");setDevice("");setListCode("");setListed([]);setListPhase("idle");setListMore(false);setMessage("");},[]);
+ const dirty=!!(code||value||unit||at||method||detail||device||kind!=="numeric"||source!=="MANUAL_ENTRY");
+ const changeContext=useCallback((nextPatient:string,nextEncounter:string)=>{if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?"))return;handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current=nextPatient+"/"+nextEncounter;setPatient(nextPatient);setEncounter(nextEncounter);setPhase("idle");},[clearPrivate,dirty,lang]);
+ const deny=useCallback((status:number)=>{handoff.current=null;handoffBoundary.current=null;setSeedLoad(false);clearPrivate();activeScope.current="/";setPatient("");setEncounter("");setPhase(status===401?"login":"denied");},[clearPrivate]);
+ useEffect(()=>{handoff.current=takeObservationCaptureHandoff()??handoff.current;const seed=handoff.current;if(seed){handoffBoundary.current??=continuityBoundary();setPatient(seed.patient);setEncounter(seed.encounter);setSeedLoad(true);}return()=>{epoch.current++;listEpoch.current++;};},[]);
+ useEffect(()=>{const unload=(event:BeforeUnloadEvent)=>{if(dirty||pending.current){event.preventDefault();event.returnValue="";}};const navigate=(event:MouseEvent)=>{if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const anchor=(event.target as Element|null)?.closest?.("a[href]");if(!(anchor instanceof HTMLAnchorElement)||anchor.hasAttribute("download")||anchor.target&&anchor.target!=="_self")return;const next=new URL(anchor.href,location.href);if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search&&next.hash)return;if(pending.current||dirty&&!window.confirm(lang==="fr"?"Abandonner les modifications non enregistrées ?":"Discard unsaved changes?")){event.preventDefault();event.stopImmediatePropagation();}};window.addEventListener("beforeunload",unload);document.addEventListener("click",navigate,true);return()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",navigate,true);};},[dirty,lang]);
+ const loaded=loadedFor===scope&&revision!==null;
  const ids=uuid.test(patient)&&uuid.test(encounter);
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
  const busy=phase==="loading"||phase==="saving";
  const load=useCallback(async()=>{
+  if(pending.current)return;
+  const session=continuityBoundary();
+  if((handoffBoundary.current&&handoffBoundary.current!==session)||(attempt.current&&attempt.current.boundary!==session)){deny(401);return;}
   if(!ids){setPhase("invalid");return;}
+  const ticket=++epoch.current,requested=scope;setRevision(null);setLoadedFor("");setListed([]);listEpoch.current++;
   setPhase("loading");setMessage("");
   try{
    const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error"});
-   if(r.status===401){setPhase("login");return;}
-   if(r.status===403||r.status===404){setPhase("denied");return;}
+   if(ticket!==epoch.current||activeScope.current!==requested)return;
+   if(r.status===401){deny(r.status);return;}
+   if(r.status===403||r.status===404){deny(r.status);return;}
    if(r.status!==200){setPhase("unavailable");return;}
    const j=await r.json();
+   if((handoffBoundary.current||attempt.current)&&session!==continuityBoundary()){deny(401);return;}
    if(j.patientId!==patient||j.encounterId!==encounter||!Number.isSafeInteger(j.data?.revision)){setPhase("unavailable");return;}
-   setRevision(j.data.revision);setPhase("ready");
-  }catch{setPhase("unavailable");}
- },[base,ids,patient,encounter]);
- const complete=ids&&revision!==null&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
+   if(ticket!==epoch.current||activeScope.current!==requested)return;
+   handoff.current=null;handoffBoundary.current=null;setRevision(j.data.revision);setLoadedFor(requested);setPhase(attempt.current?"uncertain":"ready");
+  }catch{if(ticket===epoch.current&&activeScope.current===requested)setPhase("unavailable");}
+ },[base,ids,patient,encounter,scope,deny]);
+ useEffect(()=>{if(seedLoad&&ids){setSeedLoad(false);void load();}},[seedLoad,ids,load]);
+ const complete=ids&&loaded&&code.trim()&&value.trim()&&unit.trim()&&at&&(source!=="DEVICE_VERIFIED"||device.trim());
  const submit=useCallback(async()=>{
-  if(!complete||revision===null){setPhase("invalid");return;}
+  if(pending.current)return;
+  if(!complete||revision===null||loadedFor!==scope||activeScope.current!==scope){setPhase("invalid");return;}
   const measured=new Date(at);
   if(!Number.isFinite(measured.getTime())){setPhase("invalid");return;}
-  const observationId=crypto.randomUUID();
-  const op=kind==="numeric"?"observation.capture_numeric":kind==="text"?"observation.capture_text":"observation.capture_categorical";
-  const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measured.toISOString()}}];
-  if(source==="DEVICE_VERIFIED")steps.push({operation:"observation.attach_device",inputs:{observationId,device:device.trim()}});
-  steps.push({operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}});
-  if(method.trim())steps.push({operation:"observation.record_context",inputs:{observationId,context:method.trim()}});
-  steps.push({operation:"observation.request_verification",inputs:{observationId}});
-  setPhase("saving");setMessage("");
-  let rev=revision;
-  for(let i=0;i<steps.length;i++){
-   try{
+  if(!attempt.current){
+   const observationId=crypto.randomUUID();
+   const op=kind==="numeric"?"observation.capture_numeric":kind==="text"?"observation.capture_text":"observation.capture_categorical";
+   const steps:Step[]=[{operation:op,inputs:{observationId,code:code.trim(),unit:unit.trim(),value:value.trim(),measuredAt:measured.toISOString()}}];
+   if(source==="DEVICE_VERIFIED")steps.push({operation:"observation.attach_device",inputs:{observationId,device:device.trim()}});
+   steps.push({operation:"observation.attach_source",inputs:{observationId,source:detail.trim()?source+":"+detail.trim():source}});
+   if(method.trim())steps.push({operation:"observation.record_context",inputs:{observationId,context:method.trim()}});
+   steps.push({operation:"observation.request_verification",inputs:{observationId}});
+   // Each accepted action advances the encounter by one revision. Replays must use the original request.
+   const commands=steps.map((step,index)=>({...step,commandId:crypto.randomUUID(),expectedRevision:revision+index}));
+   attempt.current={scope,boundary:continuityBoundary(),next:0,commands};
+  }
+  const draft=attempt.current,ticket=epoch.current;
+  if(draft.scope!==scope||draft.boundary!==continuityBoundary()){deny(401);return;}
+  const current=()=>attempt.current===draft&&epoch.current===ticket&&activeScope.current===scope;
+  pending.current=true;setPhase("saving");setMessage("");
+  try{
+   while(draft.next<draft.commands.length){
+    if(!current())return;
+    if(draft.boundary!==continuityBoundary()){deny(401);return;}
+    const command=draft.commands[draft.next];
     const r=await fetch(base+"/observation-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-     body:JSON.stringify({commandId:crypto.randomUUID(),expectedRevision:rev,operation:steps[i].operation,inputs:steps[i].inputs})});
-    if(r.status===401){setPhase("login");return;}
-    if(r.status===403||r.status===404){setPhase("denied");return;}
-    if(r.status!==200){
-     const first=i===0;
-     if(!first){setPhase("unavailable");setMessage(x.partial+" "+steps[i].operation);setRevision(rev);return;}
-     setPhase(r.status===409?"held":r.status===422?"refused":"unavailable");return;
+     body:JSON.stringify(command)});
+    if(!current())return;
+    if([401,403,404].includes(r.status)){deny(r.status);return;}
+    if(r.status===400||r.status===409||r.status===422){
+     attempt.current=null;
+     if(draft.next>0){setValue("");setListCode(code.trim());setPhase("partial");}
+     else setPhase(r.status===409?"held":"refused");
+     return;
     }
+    if(r.status!==200){setPhase("uncertain");return;}
     const j=await r.json();
-    if(!Number.isSafeInteger(j.revision)||j.revision<1){setPhase("unavailable");return;}
-    rev=j.revision;
-   }catch{setPhase("unavailable");if(i>0)setMessage(x.partial+" "+steps[i].operation);return;}
-  }
-  setRevision(rev);setValue("");setPhase("done");setMessage(String(rev));
- },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,x.partial]);
+    if(!current())return;
+    if(draft.boundary!==continuityBoundary()){deny(401);return;}
+    if(!Number.isSafeInteger(j.revision)||j.revision!==command.expectedRevision+1){setPhase("uncertain");return;}
+    draft.next++;setRevision(j.revision);
+   }
+   attempt.current=null;setValue("");setPhase("done");setMessage(String(draft.commands[draft.commands.length-1].expectedRevision+1));
+  }catch{if(current())setPhase("uncertain");}
+  finally{pending.current=false;}
+ },[complete,revision,at,kind,code,unit,value,source,device,detail,method,base,loadedFor,scope,deny]);
  const list=useCallback(async()=>{
+  if(pending.current||!loaded)return;const ticket=++listEpoch.current,requested=scope;
   setListPhase("loading");setListed([]);setListMore(false);
   try{
    const r=await fetch(base+"/observations?code="+encodeURIComponent(listCode.trim()),{credentials:"same-origin",cache:"no-store",redirect:"error"});
-   if(r.status===401){setListPhase("login");return;}
-   if(r.status===403||r.status===404){setListPhase("denied");return;}
+   if(ticket!==listEpoch.current||activeScope.current!==requested)return;
+   if(r.status===401){deny(r.status);return;}
+   if(r.status===403||r.status===404){deny(r.status);return;}
    if(r.status!==200){setListPhase("unavailable");return;}
    const j=await r.json();
    if(!Array.isArray(j.data?.observations)){setListPhase("unavailable");return;}
+   if(ticket!==listEpoch.current||activeScope.current!==requested)return;
    setListed(j.data.observations);setListMore(Boolean(j.data.nextCursor));setListPhase("ready");
-  }catch{setListPhase("unavailable");}
- },[base,listCode]);
+  }catch{if(ticket===listEpoch.current&&activeScope.current===requested)setListPhase("unavailable");}
+ },[base,listCode,loaded,scope,deny]);
  const status=phase==="done"?x.done+" "+message:phase==="ready"?x.ready:x[phase];
  return <main className="syn-m06" lang={lang} data-real-screen-id="M06-S01">
-  <nav><Link href="/workforce/clinical">←</Link> <strong>M06-S01</strong></nav>
+  <WorkspaceHomeLink lang={lang}/>
   <header><h1>{x.title}</h1>
    <button type="button" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}>{x.lang}</button></header>
   <p role="note">{x.note}</p>
+  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
   <form noValidate onSubmit={e=>{e.preventDefault();void load();}}>
-   <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>{setPatient(id);setEncounter("");}}/>
-   <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={setEncounter}/>
+   <PatientPicker id="obs-patient" lang={lang} value={patient} onChange={id=>changeContext(id,"")}/>
+   <EncounterPicker id="obs-encounter" lang={lang} patient={patient} value={encounter} onChange={id=>changeContext(patient,id)}/>
    <div className="syn-m06-actions">
     <button type="submit" disabled={busy}>{x.load}</button>
-    <button type="button" onClick={()=>{setPatient("");setEncounter("");setRevision(null);setValue("");setPhase("idle");setMessage("");}}>{x.clear}</button>
+    <button type="button" onClick={()=>changeContext("","")}>{x.clear}</button>
    </div>
   </form>
   <div role="status" aria-live="polite" data-clinical-status={phase}>{status}{phase!=="done"&&message&&<span> {message}</span>}</div>
-  {revision!==null&&<form noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
+  {loaded&&<form noValidate onSubmit={e=>{e.preventDefault();void submit();}} aria-label={x.title}>
+   <fieldset disabled={attempt.current!==null} style={{border:0,padding:0,margin:0,minWidth:0,display:"contents"}}>
    <label>{x.code}<input value={code} maxLength={128} onChange={e=>setCode(e.target.value)} autoComplete="off"/></label>
    <label>{x.kind}<select value={kind} onChange={e=>setKind(e.target.value as Kind)}>
     <option value="numeric">{x.numeric}</option><option value="text">{x.text}</option><option value="categorical">{x.categorical}</option></select></label>
@@ -133,14 +179,16 @@ export default function ObservationCapture(){
     {SOURCES.map(s=><option key={s} value={s}>{x[s]}</option>)}</select></label>
    {source==="DEVICE_VERIFIED"&&<label>{x.device}<input value={device} maxLength={128} onChange={e=>setDevice(e.target.value)} autoComplete="off"/></label>}
    <label>{x.detail}<input value={detail} maxLength={100} onChange={e=>setDetail(e.target.value)} autoComplete="off"/></label>
-   <button type="submit" disabled={busy||!complete}>{x.submit}</button>
+   </fieldset>
+   <button type="submit" disabled={busy||!complete}>{attempt.current?x.retry:x.submit}</button>
   </form>}
-  {revision!==null&&<section aria-label={x.listTitle}><h2>{x.listTitle}</h2>
+  {loaded&&<section aria-label={x.listTitle}><h2>{x.listTitle}</h2>
    <label>{x.listCode}<input id="ob-list-code" value={listCode} maxLength={128} onChange={e=>setListCode(e.target.value)} autoComplete="off"/></label>
    <div className="syn-m06-actions"><button type="button" disabled={listPhase==="loading"||!listCode.trim()} aria-describedby={listCode.trim()?undefined:"ob-list-need"} onClick={()=>void list()}>{x.listShow}</button>{!listCode.trim()&&<small id="ob-list-need"> {x.listNeed}</small>}</div>
    <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="idle"?x.listIdle:listPhase==="ready"?(listed.length?listMore?x.listMore:"":x.listEmpty):x[listPhase]}</div>
    {listed.length>0&&<table><thead><tr><th>{x.code}</th><th>{x.value}</th><th>{x.unit}</th><th>{x.at}</th><th>{x.status}</th></tr></thead>
     <tbody>{listed.map(o=><tr key={o.id} data-observation-id={o.id}><td>{o.code}</td><td>{o.value}</td><td>{o.unit}</td><td>{o.measuredAt}</td><td>{o.status}</td></tr>)}</tbody></table>}
   </section>}
+  </fieldset>
  </main>;
 }

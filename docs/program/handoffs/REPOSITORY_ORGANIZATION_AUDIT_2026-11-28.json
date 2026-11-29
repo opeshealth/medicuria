@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-28",
+  "assessment": "NOT_DEPLOYMENT_READY; read-only repository organization review only",
+  "headSHA": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "originMainSHA": "215ba422aeb5a4d447d33738c3e06004d33f5bfd",
+  "scope": {
+    "sourceEdits": false,
+    "moves": false,
+    "deletions": false,
+    "secretsOrActualEnvContentsRead": false,
+    "deploymentsExecuted": false,
+    "duplicatePayloadsProven": false
+  },
+  "layout": {
+    "apps": [
+      "web",
+      "staff-mobile",
+      "patient-mobile"
+    ],
+    "servicesDirectories": 24,
+    "packages": [
+      "mobile-runtime",
+      "offline-device-sdk",
+      "ux-core"
+    ],
+    "deploymentLanes": [
+      "deploy/production",
+      "deploy/synthetic"
+    ],
+    "supportDirectories": [
+      "contracts",
+      "registers",
+      "docs",
+      "tests",
+      "tools",
+      "evidence",
+      "preview",
+      "demo data",
+      "wiring guide"
+    ],
+    "trackedRootHistoricalStatusDocuments": 10
+  },
+  "findings": [
+    {
+      "id": "IGNORE-PYTHON-CACHE",
+      "priority": "P2",
+      "paths": [
+        ".gitignore",
+        "tools/__pycache__/verify_module_acceptance.cpython-312.pyc"
+      ],
+      "evidence": "git status lists untracked tools/__pycache__; .gitignore has no __pycache__/ or *.py[cod] patterns.",
+      "recommendation": "Add narrow Python cache ignore patterns; leave active workers cache files untouched.",
+      "risks": "Do not delete active generated files or hide tracked acceptance evidence.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "TRACKED-TS-BUILD-CACHE",
+      "priority": "P2",
+      "paths": [
+        "apps/web/tsconfig.tsbuildinfo",
+        ".gitignore"
+      ],
+      "evidence": "git ls-files confirms tsconfig.tsbuildinfo is tracked; .gitignore has no *.tsbuildinfo rule.",
+      "recommendation": "After owner review, ignore future TypeScript incremental cache and explicitly untrack only this generated cache in a dedicated reviewed change.",
+      "risks": "A gitignore rule alone does not untrack existing content; preserve source tsconfig, next-env.d.ts and current active build.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "SYNTHETIC-COMPOSE-DUPLICATE-KEY",
+      "priority": "P1",
+      "paths": [
+        "deploy/synthetic/compose.yaml:462",
+        "deploy/synthetic/compose.yaml:463"
+      ],
+      "evidence": "Two adjacent SYNQORIA_PHARMACY_API_ORIGIN keys point to http://pharmacy-core:8096 and http://pharmacy-core:8104.",
+      "recommendation": "Deployment owner must reconcile the actual pharmacy listener/contract then remove the duplicate mapping and run compose config --quiet.",
+      "risks": "Do not pick a port by appearance; shared infrastructure ownership and integration contract must be respected. This is a synthetic lane defect, not proof production chart is deployable.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "ROOT-DISCOVERY",
+      "priority": "P2",
+      "paths": [
+        "README.md",
+        "SYNQORIA_STATUS_v0.52.0.md",
+        "SYNQORIA_STATUS_v0.63.0.md",
+        "docs/program/STATUS.md",
+        "deploy/production/README.md"
+      ],
+      "evidence": "README introduction still describes v0.62.0 source slices; ten root historical SYNQORIA_STATUS documents coexist with program status.",
+      "recommendation": "Add a concise current repository map and deploy entry links to existing README after root review; preserve historical status files and link to archives rather than moving them immediately.",
+      "risks": "Historical checkpoint tooling and referenced evidence use these exact paths; a stale README must not be replaced with a deployment-ready claim.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "PRESERVE-DEPLOY-LANES",
+      "priority": "P1",
+      "paths": [
+        "deploy/production/",
+        "deploy/synthetic/",
+        "deploy/synthetic/e2e/"
+      ],
+      "evidence": "Production Helm/chart/migration-image assets and synthetic compose/issuer/e2e assets are already distinct. Production README explicitly says not deployed and records missing real inputs.",
+      "recommendation": "Keep these lanes; add a deploy-level index pointing to existing production REQUIRED_INPUTS and synthetic procedures rather than inventing another deployment tree.",
+      "risks": "Synthetic personas, generated authority and fixtures must never be advertised as production identity or hospital data.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "PRESERVE-BUILD-CONTEXTS",
+      "priority": "P1",
+      "paths": [
+        "apps/web/Dockerfile",
+        "apps/web/Dockerfile.dockerignore",
+        "deploy/production/images/migrator/Dockerfile",
+        "deploy/production/images/migrator/Dockerfile.dockerignore",
+        "deploy/synthetic/compose.yaml"
+      ],
+      "evidence": "Web and migrator Dockerfiles require repository-root contexts; nutrition/referrals compose builds require services context. COPY paths include apps/web, registers, packages and services/*/db.",
+      "recommendation": "No directory renames or moves. Reuse existing image builds and chart checker; any future folder reorganization must update and verify all COPY/context references atomically.",
+      "risks": "Moving services, migrations, packages or deploy assets can silently omit migrations or break image builds; preserve all 40 modules/261 screens.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "PRESERVE-REFERENCED-ARTIFACTS",
+      "priority": "P2",
+      "paths": [
+        "preview/",
+        "demo data/",
+        "wiring guide/",
+        "evidence/",
+        "docs/archive/"
+      ],
+      "evidence": "preview/*.html are directly read by browser tests; wiring guide paths are called by its workflow; demo data paths trigger synthetic-browser workflow; evidence contains tracked test logs.",
+      "recommendation": "Classify these as referenced tests, synthetic data or historical evidence in the repository map. Do not treat repeated-looking artifacts or logs as disposable without reference/hash review.",
+      "risks": "No exact duplicate payload claim was established; no zip, secret, demo dataset or evidence content was inspected/deleted.",
+      "actionTaken": "none; root review required before changes"
+    },
+    {
+      "id": "ACTIVE-WORK-PRESERVATION",
+      "priority": "P1",
+      "paths": [
+        "apps/web/",
+        "registers/acceptance/",
+        "tests/",
+        ".github/workflows/platform-ui-persistence.yml",
+        "tools/audit_form_persistence.mjs"
+      ],
+      "evidence": "git status shows active modified and untracked UI, acceptance, browser regression and workflow files.",
+      "recommendation": "Root should stage reviewed explicit paths and keep all worker source frozen during final checks. Generated-output cleanup must be deferred until active build completes.",
+      "risks": "Do not blanket clean/reset/untrack unknown files; next-env.d.ts is an expected Next generated type entry used by typechecking, not established disposable junk.",
+      "actionTaken": "none; root review required before changes"
+    }
+  ],
+  "reuseExistingVerification": [
+    "tools/check_duplicate_migration_versions.py",
+    "tools/audit_postgres_migrations.py",
+    "tools/verify_module_acceptance.py",
+    "tools/verify_spec_extraction.py",
+    "deploy/production/tests/check_chart.py",
+    "deploy/production/README.md validation commands",
+    ".github/workflows/wiring-guide-v3.yml existing structure audit"
+  ],
+  "preservationRequirements": [
+    "40 canonical modules",
+    "261 canonical screens",
+    "all SQL migrations and ordered manifests",
+    "existing image build contexts and COPY paths",
+    "active parallel worker changes",
+    "historical acceptance and human evidence"
+  ],
+  "notVerified": [
+    "real on-premise environment, identity issuer, KMS, secret store and database connectivity",
+    "production chart runtime/upgrade/restore behavior",
+    "repository-wide artifact hash duplication",
+    "whole-platform form persistence and clinical acceptance"
+  ],
+  "implementedOrganizationDelta": {
+    "paths": [
+      ".gitignore",
+      "README.md",
+      "deploy/README.md",
+      "apps/web/tsconfig.tsbuildinfo (index only; local file preserved)"
+    ],
+    "changes": [
+      "Added __pycache__/, *.py[cod], *.tsbuildinfo ignore patterns",
+      "Prepended existing-path repository guide without removing historical README content",
+      "Added deploy index linking existing production/synthetic lanes",
+      "Untracked only generated TypeScript incremental cache; no local deletion"
+    ],
+    "verification": [
+      "rg found no explicit tsconfig.tsbuildinfo dependency in tools, tests, workflows, root/web package scripts or web tsconfig",
+      "Local cache exists and SHA256 unchanged immediately after git rm --cached",
+      "No SQL, authentication, compose, module source or folder paths changed",
+      "git check-ignore confirms both Python cache and TypeScript incremental cache ignored",
+      "git diff --check passed for changed documentation and ignore rules",
+      "22 new index link targets exist"
+    ],
+    "deploymentReadiness": "NOT_DEPLOYMENT_READY; organization only"
+  }
+}

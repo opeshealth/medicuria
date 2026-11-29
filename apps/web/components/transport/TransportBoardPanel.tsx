@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
+import {RefusalState} from "../app-shell/RefusalState";
 import {TransportActionsPanel} from "./TransportActionsPanel";
 import {codeLabel,useLabels,useT} from "../OpsLang";
 import type {Key} from "../../lib/ops-lang/i18n";
@@ -29,7 +30,11 @@ const uuid=/^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-
 const base="/api/operations/proxy/M25/transport/";
 async function get<T>(path:string):Promise<T>{
  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
- if(res.status===401||res.status===403)throw Object.assign(new Error("denied"),{denied:true});
+ if(res.status===401||res.status===403){
+  let code:string|undefined;
+  try{const body=await res.json();if(typeof body?.error==="string")code=body.error;}catch{/* Preserve the existing generic refusal for non-JSON responses. */}
+  throw Object.assign(new Error("denied"),{denied:true,status:res.status,code});
+ }
  if(!res.ok)throw new Error("unavailable");
  return await res.json() as T;
 }
@@ -40,9 +45,10 @@ function when(value:unknown){
  const date=new Date(value);
  return Number.isNaN(date.getTime())?"—":date.toISOString().replace("T"," ").slice(0,16)+" UTC";
 }
-function Gate({phase}:{phase:Phase}){
+function Gate({phase,failure}:{phase:Phase;failure:{status?:number;code?:string}|null}){
  const {t}=useT();const L=useLabels(L_K);
  if(phase==="loading")return <p role="status">{L.loading}</p>;
+ if(phase==="denied"&&failure?.status===403&&failure.code==="workforce_shift_inactive")return <div role="alert"><RefusalState status={failure.status} code={failure.code}/></div>;
  if(phase==="denied")return <p role="alert">{L.denied}</p>;
  if(phase==="unavailable")return <p role="alert">{L.unavailable}</p>;
  return null;
@@ -50,22 +56,23 @@ function Gate({phase}:{phase:Phase}){
 function useRead<T>(path:string|null){
  const [phase,setPhase]=useState<Phase>("loading");
  const [data,setData]=useState<T|null>(null);
+ const [failure,setFailure]=useState<{status?:number;code?:string}|null>(null);
  const [tick,setTick]=useState(0);
  useEffect(()=>{
   if(path===null){setData(null);return;}
-  let current=true;setPhase("loading");
+  let current=true;setPhase("loading");setFailure(null);
   get<T>(path).then(v=>{if(current){setData(v);setPhase("ready");}})
-   .catch(e=>{if(current){setData(null);setPhase((e as {denied?:boolean}).denied?"denied":"unavailable");}});
+   .catch(e=>{if(current){setData(null);setFailure({status:(e as {status?:number}).status,code:(e as {code?:string}).code});setPhase((e as {denied?:boolean}).denied?"denied":"unavailable");}});
   return ()=>{current=false;};
  },[path,tick]);
- return {phase,data,reload:useCallback(()=>setTick(n=>n+1),[])};
+ return {phase,data,failure,reload:useCallback(()=>setTick(n=>n+1),[])};
 }
 function BoardView(){
  const {t}=useT();const L=useLabels(L_K);const FRESH=useLabels(FRESH_K);
- const {phase,data,reload}=useRead<Board>("board?limit=50&staleAfterMinutes=15");
+ const {phase,data,failure,reload}=useRead<Board>("board?limit=50&staleAfterMinutes=15");
  return <section className={styles.opsPanel} aria-labelledby="m25-board-h">
   <div className={styles.opsHeader}><h3 id="m25-board-h">{L.board}</h3><button type="button" onClick={reload}>{L.refresh}</button></div>
-  <Gate phase={phase}/>
+  <Gate phase={phase} failure={failure}/>
   {phase==="ready"&&data&&<>
    <p role="note"><strong>{L.gps}:</strong> {data.gpsProvider==="NOT_CONFIGURED"?L.gpsOff:text(data.gpsProvider)}</p>
    <h4>{L.trips}</h4>
@@ -94,7 +101,7 @@ function TimelineView(){
  const {t}=useT();const L=useLabels(L_K);
  const [input,setInput]=useState("");
  const [trip,setTrip]=useState<string|null>(null);
- const {phase,data,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
+ const {phase,data,failure,reload}=useRead<Row[]>(trip===null?null:"trips/"+trip+"/timeline?limit=200");
  const valid=uuid.test(input.trim());
  return <section className={styles.opsPanel} aria-labelledby="m25-timeline-h">
   <div className={styles.opsHeader}><h3 id="m25-timeline-h">{L.timeline}</h3></div>
@@ -104,7 +111,7 @@ function TimelineView(){
    <button type="submit" disabled={!valid}>{L.show}</button>{trip!==null&&<button type="button" onClick={reload}>{L.refresh}</button>}
   </form>
   <p role="note">{L.patientProofs}</p>
-  {trip!==null&&<Gate phase={phase}/>}
+  {trip!==null&&<Gate phase={phase} failure={failure}/>}
   {trip!==null&&phase==="ready"&&data&&(data.length===0?<p>{L.noEvents}</p>:
    <div className={styles.opsTableWrap} role="region" aria-label={L.timeline} tabIndex={0}>
     <table className={styles.opsTable}>

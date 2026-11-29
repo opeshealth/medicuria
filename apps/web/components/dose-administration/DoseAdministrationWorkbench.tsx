@@ -1,11 +1,11 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isRefusalCode} from "../../lib/app-shell/module-status.mjs";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
-import {useCallback,useEffect,useState} from "react";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useCallback,useState} from "react";
 import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
-import {dict,detectLang,errorText,type Lang,type Key} from "./dose-administration-i18n";
+import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 
 /**
@@ -32,12 +32,11 @@ function Choice({id,text,value,set,options,render,empty}:{id:string;text:string;
 }
 
 export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationScreen}){
- const [lang,setLang]=useState<Lang>("en");useShellLangSync(setLang);const t=useCallback((k:Key)=>dict[lang][k],[lang]);
+ const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
- useEffect(()=>{let s:string|null=null;try{s=localStorage.getItem("synq_lang");}catch{}setLang(detectLang(s,navigator.language));},[]);
- const changeLang=(l:Lang)=>{setLang(l);try{localStorage.setItem("synq_lang",l);}catch{}};
+ const changeLang=(l:Lang)=>{setLang(l);};
  const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){
@@ -75,7 +74,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const doseFields=<><Field id="m09-pat" text={t("patient")} value={f.patient} set={up("patient")}/><Field id="m09-dose" text={t("dose")} value={f.dose} set={up("dose")}/><Field id="m09-ov" text={t("orderVersion")} value={f.orderVersion} set={up("orderVersion")}/></>;
  const heading=SCREENS.find(s=>s.id===screen)!;
  return <main className={styles.page} lang={lang} data-real-screen-id={screen}>
-  <h1>{screen} · {t(heading.key)}</h1>
+  <h1>{t(heading.key)}</h1>
   <div className={styles.actions}><label className={styles.field} htmlFor="m09-lang">{t("language")}<select id="m09-lang" value={lang} onChange={e=>changeLang(e.target.value as Lang)}><option value="en">English</option><option value="fr">Français</option></select></label></div>
   <nav className={styles.nav} aria-label={t("navLabel")}>{SCREENS.map(s=><a key={s.id} href={"/workforce/clinical/"+s.id} aria-current={s.id===screen?"page":undefined}>{t(s.key)}</a>)}</nav>
   <p role="note" className={styles.muted}>{t("banner")}</p>

@@ -108,7 +108,7 @@ test("T16 EN/FR parity, refusal codes translated, and the five screens are label
  assert.equal(errorText("en","something_unknown"),"something unknown");assert.equal(detectLang(null,"fr-CM"),"fr");assert.equal(detectLang("en","fr"),"en");
  const src=read("apps/web/components/dose-administration/DoseAdministrationWorkbench.tsx");
  for(const id of ["M09-S01","M09-S02","M09-S03","M09-S04","M09-S05"])assert.ok(src.includes('"'+id+'"'),id);
- for(const token of ['aria-live="polite"','role="status"','role="alert"','role="note"','htmlFor={id}','synq_lang','aria-current','scope="col"',"<caption","data-dose-status"])assert.ok(src.includes(token),token);
+ for(const token of ['aria-live="polite"','role="status"','role="alert"','role="note"','htmlFor={id}','useShellLanguage()','aria-current','scope="col"',"<caption","data-dose-status"])assert.ok(src.includes(token),token);
  assert.ok(!src.includes("dangerouslySetInnerHTML"));
  assert.ok(!/text-overflow|truncate|line-clamp/.test(src));
  const empty=/const EMPTY=\{([^}]*)\}/.exec(src)[1];

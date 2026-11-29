@@ -1,0 +1,166 @@
+{
+  "sourceCommit": "63d6341f4be9b974e356dec7438f1ec49afd4256",
+  "headAfter": "63d6341f4be9b974e356dec7438f1ec49afd4256",
+  "sourceWorktreeComparison": {
+    "beforeExitCode": 0,
+    "afterExitCode": 0,
+    "protectedPaths": [
+      "apps",
+      "packages",
+      "tests",
+      "tools",
+      ".github/workflows/platform-ui-persistence.yml",
+      "package.json",
+      "package-lock.json"
+    ],
+    "untrackedProtectedSourcePaths": []
+  },
+  "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs tests/m12_imaging_web.test.mjs tests/m18_portal_page_docs.test.mjs",
+  "testFiles": 33,
+  "environment": {
+    "node": "26.13.0",
+    "chrome": "158.0.8127.88",
+    "playwrightCore": "1.48.2",
+    "embeddedBrowserSwitches": [
+      "SYNQORIA_HR_BROWSER_TESTS=1",
+      "SYNQORIA_M10_BROWSER_TESTS=1",
+      "SYNQORIA_LOGIN_UI_BROWSER=1"
+    ],
+    "bothDriverEnvironmentVariantsSet": true,
+    "freshTemporaryArtifacts": true,
+    "testConcurrency": 3
+  },
+  "exitCode": 0,
+  "counts": {
+    "tests": 223,
+    "suites": 0,
+    "pass": 223,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "duration_ms": 14284.5469
+  },
+  "elapsedSeconds": 14.375,
+  "outputSHA256": "2773231d731563c5d4ea2f331150050d944118ac3958dd92791d224e39c4e652",
+  "filteredResults": [
+    "✔ actual SSR login HTML remains readable in Chrome EN/FR320/768/1440 (3919.1057ms)",
+    "✔ real React nurse workflow carries context, protects drafts, returns to worklist and fails closed (8589.0737ms)",
+    "ℹ tests 223",
+    "ℹ suites 0",
+    "ℹ pass 223",
+    "ℹ fail 0",
+    "ℹ cancelled 0",
+    "ℹ skipped 0",
+    "ℹ todo 0",
+    "ℹ duration_ms 14284.5469"
+  ],
+  "failures": [],
+  "scope": "Frontend contracts plus three embedded real Chrome suites with controlled synthetic fixtures; no user demo writes, no clinical/database/release acceptance",
+  "executedAt": "2026-11-29T01:44:06.088292+00:00",
+  "applicationSourceCommit": "c9fabd22573422cf438ca0b7569db2aea7758236",
+  "applicationSourceUnchangedAtFollowup": true,
+  "originalRun": {
+    "sourceCommit": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "headAfter": "c9fabd22573422cf438ca0b7569db2aea7758236",
+    "sourceWorktreeComparison": {
+      "command": "git diff --quiet c9fabd22573422cf438ca0b7569db2aea7758236 -- apps packages tests tools .github/workflows/platform-ui-persistence.yml package.json package-lock.json",
+      "beforeExitCode": 0,
+      "afterExitCode": 0,
+      "changedPathsOutsideProtectedSource": [
+        "docs/program/SYNQORIA_MULTI_CHAT_HANDOFF.md",
+        "docs/program/handoffs/UNIFIED_WORKFLOW_UI_2026-11-28.json",
+        "registers/acceptance/modules/M04.json",
+        "registers/acceptance/modules/M05.json",
+        "registers/acceptance/modules/M06.json",
+        "registers/acceptance/modules/M16.json",
+        "registers/acceptance/modules/M18.json",
+        "registers/acceptance/modules/M20.json",
+        "registers/acceptance/modules/M21.json",
+        "registers/acceptance/modules/M22.json",
+        "registers/acceptance/modules/M23.json",
+        "registers/acceptance/modules/M24.json",
+        "registers/acceptance/modules/M25.json",
+        "registers/acceptance/modules/M26.json",
+        "registers/acceptance/modules/M27.json",
+        "registers/acceptance/modules/M28.json",
+        "registers/acceptance/modules/M29.json",
+        "registers/acceptance/modules/M30.json",
+        "registers/acceptance/modules/M31.json",
+        "registers/acceptance/modules/M32.json",
+        "registers/acceptance/modules/M33.json",
+        "registers/acceptance/modules/M34.json",
+        "registers/acceptance/modules/M38.json",
+        "registers/acceptance/modules/M39.json",
+        "registers/acceptance/modules/M40.json",
+        "registers/acceptance/platform.json",
+        "registers/acceptance/shared-screens.json"
+      ],
+      "untrackedProtectedSourcePaths": []
+    },
+    "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs tests/m12_imaging_web.test.mjs tests/m18_portal_page_docs.test.mjs",
+    "testFiles": 33,
+    "environment": {
+      "node": "26.13.0",
+      "chrome": "158.0.8127.88",
+      "playwrightCore": "1.48.2",
+      "embeddedBrowserSwitches": [
+        "SYNQORIA_HR_BROWSER_TESTS=1",
+        "SYNQORIA_M10_BROWSER_TESTS=1",
+        "SYNQORIA_LOGIN_UI_BROWSER=1"
+      ],
+      "bothDriverEnvironmentVariantsSet": true,
+      "freshTemporaryArtifacts": true,
+      "testConcurrency": 3
+    },
+    "exitCode": 1,
+    "counts": {
+      "tests": 223,
+      "suites": 0,
+      "pass": 222,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 15251.9795
+    },
+    "elapsedSeconds": 15.343,
+    "outputSHA256": "9f81a9b58a418c000ae74053d5b9647a774d207eb7235d25cf90727304cec2f5",
+    "filteredResults": [
+      "✔ a browser identity outage has a private, localized recovery page and retains HTTP 503 (1.7985ms)",
+      "✔ employment actions retain canonical APIs and require a matching ready employee (1.136ms)",
+      "✔ employment source compiles without JSX errors and preserves EN/FR labels (330.4424ms)",
+      "✔ employment pending writes retain input and serialize retries (1.429ms)",
+      "{\"loginUiChecks\":6,\"artifactDirectory\":\"[local-path]",
+      "✔ actual SSR login HTML remains readable in Chrome EN/FR320/768/1440 (5053.9318ms)",
+      "✔ quarantine re-entry BFF: only the case revision from the browser, capability gated, strict upstream shape (7.9326ms)",
+      "✔ real React nurse workflow carries context, protects drafts, returns to worklist and fails closed (8711.4651ms)",
+      "✔ dispensing reference handoffs validate, expire and are consumed once without browser storage (0.8143ms)",
+      "✔ proxy allow-list admits only documented browser routes and never ingestion or administration (1.1478ms)",
+      "✔ honesty rules: CSV only, no ingestion from the browser, hidden states explained (4.1351ms)",
+      "ℹ tests 223",
+      "ℹ suites 0",
+      "ℹ pass 222",
+      "ℹ fail 1",
+      "ℹ cancelled 0",
+      "ℹ skipped 0",
+      "ℹ todo 0",
+      "ℹ duration_ms 15251.9795"
+    ],
+    "failures": [
+      "✖ portal language navigation preserves the current non-sensitive task (13.7119ms)",
+      "✖ failing tests:",
+      "✖ portal language navigation preserves the current non-sensitive task (13.7119ms)"
+    ],
+    "scope": "Frontend contracts plus three embedded real Chrome suites with controlled synthetic fixtures; no user demo writes, no clinical/database/release acceptance",
+    "executedAt": "2026-11-29T01:41:41.773438+00:00",
+    "failureDetails": {
+      "test": "tests/navigation_contract_p03.test.mjs",
+      "line": 79,
+      "assertion": "gate.includes(\"PatientPortalLocaleLink\")",
+      "cause": "Source-location assertion still targets server Gate; existing locale-link and initialLocale props moved into PatientPortalEntry with approved localized presentation",
+      "followingStaleAssertion": "gate.includes(\"initialLocale={locale}\")",
+      "productFailureEstablished": false
+    }
+  }
+}

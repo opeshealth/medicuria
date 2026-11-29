@@ -1,6 +1,6 @@
 "use client";
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
@@ -70,7 +70,7 @@ function Field({label,value,onChange}:{label:string;value:string;onChange:(v:str
   spellCheck={false} value={value} onChange={e=>onChange(e.target.value)}/></label>;
 }
 export function IntegrationWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);const t=languages[lang];
+ const [lang,setLang]=useShellLanguage();const t=languages[lang];
  const [fields,setFields]=useState<Fields>(initial);
  const [rows,setRows]=useState<Row[]>([]);
  const [messageRows,setMessageRows]=useState<Row[]>([]);
@@ -144,15 +144,15 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   void run(table+"/"+selected.id+"/"+command,payload);
  };
  return <section className={styles.root}>
-  <div className={styles.head}><div><p className={styles.eyebrow}>SYNQORIA · M35 · {screen}</p>
-   <h1>{current[lang]}</h1></div>
+  <div className={styles.head}><div>
+   <h1 data-module-id="M35" data-screen-id={screen}>{current[lang]}</h1></div>
    <label className={styles.lang}>{t.language}<select value={lang}
     onChange={e=>setLang(e.target.value as Locale)}>
     <option value="en">English</option><option value="fr">Français</option></select></label></div>
   <p className={styles.warning}>{t.warning}</p>
-  <nav className={styles.nav} aria-label="Integration management workstations">{screens.map(s=>
-   <Link key={s.id} href={"/workforce/clinical/"+s.id}
-    aria-current={screen===s.id?"page":undefined}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches d’intégration":"Integration tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id}
+    aria-current={screen===s.id?"page":undefined}>{s[lang]}</Link>)}</nav>
   <div className={styles.head}><h2>{t.work}</h2>
    <button disabled={busy} type="button" onClick={()=>void refresh()}>{t.refresh}</button></div>
   {state==="loading"&&<p role="status">{t.loading}</p>}

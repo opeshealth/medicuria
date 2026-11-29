@@ -2,7 +2,7 @@
 export type Lang = "en" | "fr";
 
 const en = {
- "app.title": "Operations and business intelligence", "app.subtitle": "M28 · Analytics",
+ "app.title": "Operations and business intelligence", "app.subtitle": "Analytics",
  "nav.label": "Analytics workstations", "nav.dashboard": "Operations dashboard", "nav.clinical": "Clinical service analytics", "nav.financial": "Financial analytics",
  "nav.reports": "Report catalogue", "nav.exports": "Exports and history", "lang.label": "Language", "skip": "Skip to content",
  "hub.title": "Operations and business intelligence",
@@ -19,6 +19,7 @@ const en = {
  "state.signIn": "Sign in with hospital identity", "state.forbidden": "You are not authorized for this action or record.",
  "state.forbiddenHint": "Your role does not include this permission. Ask your supervisor if you need access.",
  "state.notFound": "This record does not exist or is outside your hospital and facility.", "state.notConfigured": "The analytics service is not configured for this environment.",
+ "state.notConfiguredHint": "Ask your deployment administrator to complete analytics setup. Try again after they confirm the service is available.",
  "disabled.status": "Not available in the current status ({status}).", "disabled.select": "Select a record first.", "disabled.offline": "Unavailable while offline.",
  "disabled.input": "Complete the required fields first.",
  "err.generic": "The action was refused ({code}).", "err.permission_denied": "You do not have permission for this action.",
@@ -119,7 +120,7 @@ export type Key = keyof typeof en;
 
 
 const fr: Record<Key, string> = {
- "app.title": "Exploitation et intelligence décisionnelle", "app.subtitle": "M28 · Analytique",
+ "app.title": "Exploitation et intelligence décisionnelle", "app.subtitle": "Analytique",
  "nav.label": "Postes d’analytique", "nav.dashboard": "Tableau de bord opérationnel", "nav.clinical": "Analytique des services cliniques", "nav.financial": "Analytique financière",
  "nav.reports": "Catalogue de rapports", "nav.exports": "Exports et historique", "lang.label": "Langue", "skip": "Passer au contenu",
  "hub.title": "Exploitation et intelligence décisionnelle",
@@ -136,6 +137,7 @@ const fr: Record<Key, string> = {
  "state.signIn": "Se connecter avec l’identité hospitalière", "state.forbidden": "Vous n’êtes pas autorisé pour cette action ou cet enregistrement.",
  "state.forbiddenHint": "Votre rôle n’inclut pas cette autorisation. Demandez l’accès à votre responsable.",
  "state.notFound": "Cet enregistrement n’existe pas ou est hors de votre hôpital et de votre établissement.", "state.notConfigured": "Le service d’analytique n’est pas configuré pour cet environnement.",
+ "state.notConfiguredHint": "Demandez à l’administrateur du déploiement de terminer la configuration de l’analytique. Réessayez après confirmation de la disponibilité du service.",
  "disabled.status": "Indisponible dans l’état actuel ({status}).", "disabled.select": "Sélectionnez d’abord un enregistrement.", "disabled.offline": "Indisponible hors ligne.",
  "disabled.input": "Renseignez d’abord les champs obligatoires.",
  "err.generic": "L’action a été refusée ({code}).", "err.permission_denied": "Vous n’avez pas l’autorisation pour cette action.",

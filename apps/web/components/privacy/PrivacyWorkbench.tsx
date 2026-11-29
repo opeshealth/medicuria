@@ -1,7 +1,7 @@
 "use client";
 
 import {RefusalState} from "../app-shell/RefusalState";
-import {useShellLangSync} from "../../lib/app-shell/lang-sync";
+import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useState} from "react";
 import Link from "next/link";
 import {call,code,uuid,type RecordRow} from "../../lib/privacy/client";
@@ -33,7 +33,7 @@ const dict={
   loading:"Loading scoped records",notConfigured:"The privacy service is unavailable or not configured.",
   forbidden:"You are not permitted to view or update these records.",
   signIn:"Sign in using your hospital account",success:"The server accepted the action.",
-  warning:"Consent must be verified by an independent authority. This module does not release clinical records.",
+  warning:"Consent must be verified by an independent authority. This module does not release clinical records. Institutional legal acceptance remains outstanding.",
   selected:"Selected record",noSelection:"Select a record before applying a decision.",
   data:"Current hospital and facility records",date:"Created",authorization:"Consent authorization only",
   noClinical:"An approved disclosure request does not itself export patient records.",
@@ -55,7 +55,7 @@ const dict={
   loading:"Chargement des enregistrements autorisés",notConfigured:"Le service de confidentialité est indisponible ou non configuré.",
   forbidden:"Vous n'êtes pas autorisé à consulter ou modifier ces dossiers.",
   signIn:"Connexion avec le compte hospitalier",success:"L'action a été acceptée par le serveur.",
-  warning:"Tout consentement doit être vérifié par une autorité indépendante. Ce module ne divulgue pas de données cliniques.",
+  warning:"Tout consentement doit être vérifié par une autorité indépendante. Ce module ne divulgue pas de données cliniques. La validation juridique institutionnelle reste en attente.",
   selected:"Enregistrement sélectionné",noSelection:"Sélectionnez un enregistrement avant toute décision.",
   data:"Enregistrements actuels de cet hôpital et établissement",date:"Créé le",authorization:"Autorisation de consentement uniquement",
   noClinical:"Une divulgation approuvée ne transfère aucune donnée patient.",
@@ -95,7 +95,7 @@ function Field({label,value,onChange,type="text",required=true}:{label:string;va
    spellCheck={false} autoComplete="off"/></label>;
 }
 export function PrivacyWorkbench({screen}:{screen:Screen}){
- const [lang,setLang]=useState<Locale>("en");useShellLangSync(setLang);
+ const [lang,setLang]=useShellLanguage();
  const t=dict[lang];
  const [form,setForm]=useState<Form>(blank);
  const [rows,setRows]=useState<RecordRow[]>([]);
@@ -180,8 +180,8 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
  const label=screens.find(x=>x.id===screen)!;
  const chrome=<>
   <div className={styles.header}>
-   <div><p className={styles.eyebrow}>SYNQORIA / M32 / {screen}</p>
-    <h1>{label[lang]}</h1></div>
+   <div>
+    <h1 data-module-id="M32" data-screen-id={screen}>{label[lang]}</h1></div>
    <label className={styles.lang}>{t.language}
     <select value={lang} onChange={e=>setLang(e.target.value as Locale)}>
      <option value="en">English</option><option value="fr">Français</option>
@@ -189,9 +189,9 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
    </label>
   </div>
   <p className={styles.safety} role="note">{t.warning}</p>
-  <nav className={styles.nav} aria-label="M32 privacy screens">{screens.map(s=>
-   <Link key={s.id} aria-current={screen===s.id?"page":undefined}
-    href={"/workforce/privacy/"+s.id}>{s.id} — {s[lang]}</Link>)}</nav>
+  <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de confidentialité":"Privacy tasks"}>{screens.map(s=>
+   <Link data-screen-id={s.id} key={s.id} aria-current={screen===s.id?"page":undefined}
+    href={"/workforce/clinical/"+s.id}>{s[lang]}</Link>)}</nav>
   {screen==="M32-S05"&&<GovernanceTabs view={view} onChange={setView} lang={lang}/>}
  </>;
  if(screen==="M32-S05"&&view!=="cases"){
@@ -213,7 +213,7 @@ export function PrivacyWorkbench({screen}:{screen:Screen}){
   <div className={styles.bar}><h2>{t.data}</h2>
    <button type="button" onClick={()=>void refresh()} disabled={busy}>{t.refresh}</button></div>
   {status==="loading"&&<p role="status">{t.loading}</p>}
-  {status==="signin"&&<p role="alert"><a href="/api/operations/auth/start">{t.signIn}</a></p>}
+  {status==="signin"&&<p role="alert"><a href="/login?workspace=operations">{t.signIn}</a></p>}
   {status==="forbidden"&&<div role="alert"><RefusalState kind="role"/></div>}
   {status==="error"&&<p role="alert">{t.notConfigured} ({message})</p>}
   {status==="ready"&&<>

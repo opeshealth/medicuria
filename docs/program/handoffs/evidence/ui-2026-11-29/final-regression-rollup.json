@@ -1,0 +1,1278 @@
+{
+  "scope": "Controlled synthetic UI regression only; no local-save/database/real patient or clinical acceptance claim",
+  "sourceCommit": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+  "headAtStart": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+  "sourceComparison": {
+    "protectedPaths": [
+      "apps",
+      "packages",
+      "tests",
+      "tools",
+      ".github/workflows/platform-ui-persistence.yml",
+      "package.json",
+      "package-lock.json"
+    ],
+    "beforeTrackedDiffExit": 0,
+    "afterTrackedDiffExit": 0,
+    "untrackedProtectedPaths": []
+  },
+  "environment": {
+    "node": "v26.13.0",
+    "react": "19.3.1",
+    "chrome": "158.0.8127.88",
+    "playwrightCore": "1.48.2",
+    "threeEmbeddedChromeSwitchesEnabled": true,
+    "bothDriverEnvironmentVariantsSet": true,
+    "freshTemporaryArtifacts": true,
+    "integratedConcurrency": 3,
+    "standaloneLaunches": "serial"
+  },
+  "startedAt": "2026-11-29T02:32:50.940900+00:00",
+  "status": "PASS",
+  "historicalRun": {
+    "scope": "Controlled synthetic UI regressions; no user demo/database/local-save or clinical acceptance claim",
+    "productSourceCommit": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+    "headAtStart": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+    "sourceManifestBeforeSHA256": "73d57c648d4cebd4f16ad5d407491e67f1e19675a0c822c6b1833684b67a13f0",
+    "sourcePathCount": 1417,
+    "sourceExclusions": [
+      "tests/shared_picker_scope.browser.mjs (run last after separate freeze)",
+      "workflow (command list recorded explicitly)"
+    ],
+    "environment": {
+      "node": "v26.13.0",
+      "react": "19.3.1",
+      "chrome": "158.0.8127.88",
+      "playwrightCore": "1.48.2",
+      "threeEmbeddedChromeSwitchesEnabled": true,
+      "bothDriverEnvironmentVariantsSet": true,
+      "freshTemporaryArtifacts": true,
+      "integratedConcurrency": 3,
+      "standaloneLaunches": "serial"
+    },
+    "startedAt": "2026-11-29T02:25:10.661281+00:00",
+    "results": [
+      {
+        "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs tests/m12_imaging_web.test.mjs tests/m18_portal_page_docs.test.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 16.25,
+        "counts": {
+          "tests": 223,
+          "suites": 0,
+          "pass": 223,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0,
+          "duration_ms": 16121.446
+        },
+        "summaries": [
+          {
+            "loginUiChecks": 6,
+            "qualification": "actual_page_SSR_real_Chrome_no_auth_requests_or_session"
+          },
+          {}
+        ],
+        "outputSHA256": "5b96f541d43f137251909774b3c490b77074a72965c9843d77c1cda4a85460d8",
+        "failures": []
+      },
+      {
+        "command": "node tests/platform_shell_layout.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 27.656,
+        "counts": {},
+        "summaries": [
+          {
+            "passed": true,
+            "routeWidthLanguageChecks": 56,
+            "homeWidthLanguageChecks": 16
+          }
+        ],
+        "outputSHA256": "ec636f3c5ce51e3c78b278cdb0e2940b3d9443c3ab8374dc45aac3a9551545bf",
+        "failures": []
+      },
+      {
+        "command": "node tests/m05_note_editor_persistence.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 14.985,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 43,
+            "dialogs": 27,
+            "reactVersion": "19.3.1",
+            "sourceSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "868cd09758c413c3336a2139f93ebd89136301f7ccb1d855b7fdbdd01f9a5a5f",
+        "failures": []
+      },
+      {
+        "command": "node tests/m05_handoff_navigation.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 3.25,
+        "counts": {},
+        "summaries": [
+          {
+            "qualification": "actual_React_development_StrictMode_real_Chrome_actual_M05_context_functions_controlled_HTTP",
+            "assertionGroups": 6,
+            "modifiedClickCases": 7,
+            "liveClinicalIntegration": false,
+            "sourceSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19"
+          }
+        ],
+        "outputSHA256": "883ce6fcee9e322f98ff1b92f9f76f615b208d279bfc1c5d2f9bf8e999d23b0b",
+        "failures": []
+      },
+      {
+        "command": "node tests/m06_context_isolation.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 5.093,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_API_real_React_Chrome_M06_context_only",
+            "assertions": 12,
+            "syntheticCommands": 13,
+            "liveClinicalIntegration": false
+          }
+        ],
+        "outputSHA256": "6acb8e54c6650c96427d655b42e6dee28d1f6cce11a218b3595e25edecdb2e68",
+        "failures": []
+      },
+      {
+        "command": "node tests/m05_to_m06_handoff.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 5.407,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_sender_real_react_strictmode_chrome",
+            "transport": "self_signed_loopback_fixture_no_tls_qualification",
+            "assertions": 9,
+            "sourceSHA256": "d9a2d0d4fec468c27e31b49ac55f399df9521960519e70849c41ba86a3e6f11b",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "cbe7ba74cc488db6a6cabc0a251bf3d2dc2bdc41066585cdc6ea62ef632ffbc8",
+        "failures": []
+      },
+      {
+        "command": "node tests/m06_shared_context.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 6.781,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_API_real_React_StrictMode_Chrome_M06_shared_context_and_M05_receiver",
+            "assertions": 13,
+            "syntheticCommands": 1,
+            "liveClinicalIntegration": false
+          }
+        ],
+        "outputSHA256": "1d72b870ece3ddfff8be6eb68b8bae9bd9e6ae1adcee43320439a614912ec4c4",
+        "failures": []
+      },
+      {
+        "command": "node tests/gs06_preferences_hydration.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 5.765,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "actual_React_SSR_UTC_and_StrictMode_Chrome_hydration",
+            "assertions": 12,
+            "timezones": [
+              "UTC",
+              "Africa/Douala",
+              "America/New_York"
+            ],
+            "storageBlockedCase": true,
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "d23dce6270bfddaed9fbc019d2847484be01f04f79325af0658c2d470dc095a5",
+        "failures": []
+      },
+      {
+        "command": "node tests/m18_portal_navigation.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 4.219,
+        "counts": {},
+        "summaries": [
+          {
+            "groups": 8,
+            "widths": [
+              320,
+              1440
+            ],
+            "locales": [
+              "en",
+              "fr"
+            ],
+            "scope": "isolated_real_react_chrome_presentation",
+            "livePatientIntegration": false
+          }
+        ],
+        "outputSHA256": "24cdcce3a3606d2a017adad450499aa1017b027a4e6b6e45b5812acaf3fdff8d",
+        "failures": []
+      },
+      {
+        "command": "node tests/m18_portal_draft_guard.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 5.766,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "actual_React_StrictMode_patient_portal_memory_draft_guards",
+            "assertions": 24,
+            "syntheticPOSTs": 7,
+            "livePatientIntegration": false
+          }
+        ],
+        "outputSHA256": "d4323b5df8f691eb0b320f996b3cd5b5d5a8a08d8878b2968b3d3487da0c8d99",
+        "failures": []
+      },
+      {
+        "command": "node tests/portal_triage_locale.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 6.844,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "actual_React_portal_triage_and_login_language_navigation",
+            "assertions": 16,
+            "clinicalCommands": 0,
+            "livePatientIntegration": false
+          }
+        ],
+        "outputSHA256": "a3ab3bc3d5ed62fed4c4f7cb95f427df8b86f07688cbf0f442f1f1996530a66c",
+        "failures": []
+      },
+      {
+        "command": "node tests/workspace_recommendations.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 25.546,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "actual_React_StrictMode_workspace_recommendations",
+            "scenarios": 24,
+            "assertions": 160,
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "07f5589a1914bbf67f52c93f93f77e43ab5bc65332a1859053d9e680d698470a",
+        "failures": []
+      },
+      {
+        "command": "node tests/m25_m27_presentation.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 11.313,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "actual_React_StrictMode_M25_M27_existing_workstations",
+            "screenRenders": 40,
+            "assertions": 90,
+            "syntheticWrites": 0,
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "2569e9df8ddaaf4629f5ea4d33f3080edbd493e77249c933b27cfd7fb8748937",
+        "failures": []
+      },
+      {
+        "command": "node tests/structured_staff_detail.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 4.297,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "real_React_Chrome_synthetic_response_presentation_only",
+            "assertions": 24,
+            "widths": [
+              320,
+              1440
+            ],
+            "languages": [
+              "en",
+              "fr"
+            ],
+            "databaseOrSaveVerification": false
+          }
+        ],
+        "outputSHA256": "248b81583867e33f387b88ae63c6bf7cdf2908c71fb5af3b685b09beea6f1a03",
+        "failures": []
+      },
+      {
+        "command": "node tests/m31_template_editor_persistence.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 4.906,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 11,
+            "reactVersion": "19.3.1",
+            "sourceSHA256": "dd3f88ad0ca139053afbd50571338c905d575427b686060ea59f4ed50cb68cc9",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "ad5b58fef649265fa65cd778d00e9fa9c13dae563a9c0fe7861ea41c691db78a",
+        "failures": []
+      },
+      {
+        "command": "node tests/m01_attribute_editor_persistence.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 7.016,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 13,
+            "reactVersion": "19.3.1",
+            "sourceSHA256": "d8869ab714856a27653ee8147f92ab7c2dece007bbcf7261d0c185ad74212843",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "84f694b912f3e4c2aeb8f43eb0d41990bbaa0b69c19ab682e3b123d2ea980872",
+        "failures": []
+      },
+      {
+        "command": "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 22.797,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 28,
+            "dialogs": 15,
+            "sourceSHA256": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "d1bf1e8927442cf710b5d63fd40f6e813a9ca900d3ff8ee20b0e8a395bb93ee5",
+        "failures": []
+      },
+      {
+        "command": "node tests/m04_encounter_workspace_navigation.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 6.5,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 9,
+            "sourceSHA256": "7617451c1df7cd67e17624f87a95201ba9f46ce5d2c5a3f1cf2b6f56b83b1ee9",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "9d94679440cf9ae8ded3a53e5dc214dca4c09dc6a5e6e88cc7edefe7ad9ed5b4",
+        "failures": []
+      },
+      {
+        "command": "node tests/m04_encounter_overview_context.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 6.844,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 16,
+            "sourceSHA256": "c30a5b812331d4942a74127db14cd45af8cc66da8da90225ff22226cee551d6c",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "f4d53a83c9b21287da9c4e23e34f25ed15d1ca4a2385a26e4eb64a26da5337d1",
+        "failures": []
+      },
+      {
+        "command": "node tests/m11_lab_workspace_navigation.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 5.734,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_api_fixture_real_react_chrome",
+            "assertions": 13,
+            "sourceSHA256": "1b60247fc3c681cb3fea3a9847d9b972f4fcc0b939d3c7b1110fa453fee23ca7",
+            "liveHospitalIntegration": false
+          }
+        ],
+        "outputSHA256": "c945ebaddcf9e21c651c7a99c4956589b32228b613da7e3187cdf602eddf5e95",
+        "failures": []
+      },
+      {
+        "command": "node tests/m12_report_context.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 5.797,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "actual_React_StrictMode_M12_request_report_context",
+            "assertions": 14,
+            "syntheticPOSTs": 2,
+            "liveClinicalIntegration": false
+          }
+        ],
+        "outputSHA256": "3f45e9f49f5eccaa4aa72c9ab22e06591500329c4cb05beeeb3b62ab1cb94491",
+        "failures": []
+      },
+      {
+        "command": "node tests/m13_pharmacy_workspace.browser.mjs",
+        "exitCode": 0,
+        "elapsedSeconds": 4.406,
+        "counts": {},
+        "summaries": [
+          {
+            "scope": "synthetic_API_fixture_real_React_Chrome_no_clinical_DB",
+            "assertions": 13,
+            "syntheticPOSTs": 1,
+            "sourceSHA256": "71e75a5a0eeaf48864ed1a6341dc07f7246f28f29680b78a0fa5f2faa3f5c5b0",
+            "liveClinicalIntegration": false
+          }
+        ],
+        "outputSHA256": "7b5d17c84149b6463b5584581a8c21e5d170e7f41a2da3c731a130044cfb71ee",
+        "failures": []
+      }
+    ],
+    "status": "EXISTING_PROGRAMS_PASS_SOURCE_DRIFT_REQUIRES_FINAL_PICKER_VERIFICATION",
+    "existingProgramsFinishedAt": "2026-11-29T02:28:37.851308+00:00",
+    "existingSourceComparison": {
+      "immutableCommit": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+      "normalizedPathCount": 1417,
+      "beforeAgainstCommitMismatchPaths": [],
+      "afterAgainstBeforeMismatchPaths": [
+        "apps/web/components/shared-pickers/pickers.tsx"
+      ],
+      "headAtExistingSuiteFinish": "8438115989690be856272deca863a84a73630699"
+    },
+    "existingSummary": {
+      "integratedTests": {
+        "tests": 223,
+        "suites": 0,
+        "pass": 223,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 16121.446
+      },
+      "standaloneProgramsPassed": 21,
+      "standaloneProgramsFailed": 0,
+      "measuredElapsedSecondsAcrossCommands": 207.172
+    },
+    "sourceFileHashes": {
+      "apps/web/components/shared-pickers/pickers.tsx": {
+        "commitBlobSHA256": "acf63c3035b1e51dc191a0c18f0340f63b09c8cab8e8dc72faf877040ccba145",
+        "workingFileSHA256": "d00e8c520c352bd79a82ff218f6c6ede565f19df4d731f92d369e136b2429893",
+        "equalAfterLineEndingNormalization": false
+      },
+      "apps/web/components/notes/use-unsaved-navigation.ts": {
+        "commitBlobSHA256": "32202810585287c3935f3ac62b27311b2ffe7f64b8b717d1cc38a857b94d62b3",
+        "workingFileSHA256": "32202810585287c3935f3ac62b27311b2ffe7f64b8b717d1cc38a857b94d62b3",
+        "equalAfterLineEndingNormalization": true
+      },
+      "apps/web/components/notes/NoteWorkbench.tsx": {
+        "commitBlobSHA256": "9718e6176df2a625d60565b312e075884be7c201180c96d8aff6467d89e12f8a",
+        "workingFileSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+        "equalAfterLineEndingNormalization": true
+      },
+      "apps/web/components/diagnoses/DiagnosisWorkbench.tsx": {
+        "commitBlobSHA256": "575d73dc3c602977ff4b7727f7c99f9a593a20e98ba1b61634d21241fb405123",
+        "workingFileSHA256": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/platform_shell_layout.browser.mjs": {
+        "commitBlobSHA256": "cb3fc0b1e7affa879e82e0e9329791ce9b691e4d35acb03a1b4a25aa57fe7d5a",
+        "workingFileSHA256": "75e4616ce5a68164bc23313a153a981d96f457f5f2934a1c36743e64668e1a63",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m05_note_editor_persistence.browser.mjs": {
+        "commitBlobSHA256": "1275df4dd7fa1e4b7fe2796952a802652db2ea1b1e26713c8009f7c025c75fda",
+        "workingFileSHA256": "148fb99f433f45c100b10c0d1f207fca7210c462ea21e32c46761504d96974d0",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m05_handoff_navigation.browser.mjs": {
+        "commitBlobSHA256": "ab559f854b0a3147a46642cbbaa1b5acc950302ea86ea4ce41c483c4c05775de",
+        "workingFileSHA256": "20cfb51c6b06336bee18004a1faba9b3c79c4bf5a559921221f9fec8ec036daf",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m06_context_isolation.browser.mjs": {
+        "commitBlobSHA256": "d135ce58d108fe11f7a12ed0965c552b86adb0be2fe2e3989221016314d56e8a",
+        "workingFileSHA256": "856ad3cd3eb180a88cdca3fa2660dff5c2d7fa53c6cb2f249155c664d9b8e29d",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m05_to_m06_handoff.browser.mjs": {
+        "commitBlobSHA256": "d6b8c082de39c27654a6d745118009db5ed00fe05ff6606da88de8adbcb08cf2",
+        "workingFileSHA256": "b04ea0e255a005f5a480fc20567f11452b75c8a2224313242daaa162d272d228",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m06_shared_context.browser.mjs": {
+        "commitBlobSHA256": "21f7e19cc93d577385aa17b711766f3a8d6b8aea651d285dfca49f556a3717ba",
+        "workingFileSHA256": "a303a1777d9495ff1024dd7f9a8d3c94e61069f7866f2fc7ca3df6cbd353cce9",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/gs06_preferences_hydration.browser.mjs": {
+        "commitBlobSHA256": "7074e65ba312f3a3dc07dcf59c32b3652b8708959950842cc23063757c82b89b",
+        "workingFileSHA256": "5332eefe9b18e16db10b034bb8794351eceaeb601c170240937a90e5e7d87b30",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m18_portal_navigation.browser.mjs": {
+        "commitBlobSHA256": "9a29a7b58a0eb67f9f5cb885372796dae7c0ef157b8ff1492b4fe6a6097a079b",
+        "workingFileSHA256": "4799b4b131c236a49837c6bb62b86bc68743963fc630a345d63b439101ccc6cf",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m18_portal_draft_guard.browser.mjs": {
+        "commitBlobSHA256": "0d23080fbd88f127659a16e839509d9756a1213ad46a23103fd864030ccd1a0c",
+        "workingFileSHA256": "9c42fcb7212492fc48cf32c4d87589b8834a0ffb3ad9c223a4eaf034e284cbb5",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/portal_triage_locale.browser.mjs": {
+        "commitBlobSHA256": "7122919dd9c8cabaef7ce4c2e28a80767414e43a6c79da42f529e7499b1fcd6d",
+        "workingFileSHA256": "58a1225dca9b815c333029e03a9098edc1f675a25416c375984481a97d2e23cb",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/workspace_recommendations.browser.mjs": {
+        "commitBlobSHA256": "b403a83f7ddccd1572c31a5ee0878a6df0e142e877c6ea43169a72b913aae061",
+        "workingFileSHA256": "5959ed6156e25a0196650464eb8d640215aea92ba86f1b5a609c7393214f7084",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m25_m27_presentation.browser.mjs": {
+        "commitBlobSHA256": "87e3f5b98b1e973faccc1a8f73233bdab4a3ab809deebfb186dcf1a3affe24aa",
+        "workingFileSHA256": "13a332c537e633455972a57dd01b1b979c7b2ed57f1196823c9c823e4b4c3a9f",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/structured_staff_detail.browser.mjs": {
+        "commitBlobSHA256": "22b28e455f6a9d93f4d0ed7c98ffd1be3240b933fa5ee555a066506fd031ca5b",
+        "workingFileSHA256": "288e33cea27794e27ba232b705d7f35fd81b8d0e9f3112cc923b496daaac74dc",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m31_template_editor_persistence.browser.mjs": {
+        "commitBlobSHA256": "6953bf8b685e6d9b77b03fbf33a3366cde1aa21ca5099a106c81cd41d9b69993",
+        "workingFileSHA256": "41ff05c1bc6c3dfeaf14b3ed261dffb5d91457d03a9fb4806f9eb9c1ee262d67",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m01_attribute_editor_persistence.browser.mjs": {
+        "commitBlobSHA256": "cf36af9b22d5210b5ac055d4f2a3cc490ac0b16a391571772cfc59e291fc624c",
+        "workingFileSHA256": "cf36af9b22d5210b5ac055d4f2a3cc490ac0b16a391571772cfc59e291fc624c",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m05_diagnosis_editor_persistence.browser.mjs": {
+        "commitBlobSHA256": "0ba6942da5bd151d65b76ea5f91c52c062eaeef3ea96e0644b3c8b37674feb15",
+        "workingFileSHA256": "d6888b6f48e37216e15c3057ebca2d40e95451d1154dc4b2921cc34dd6fa71a3",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m04_encounter_workspace_navigation.browser.mjs": {
+        "commitBlobSHA256": "99615b6b2707531a97621597391a21b3eaa279a1a79476549327120d3cee9cf7",
+        "workingFileSHA256": "41ee5d5fb178ff9756fe581d42cb57d82115b687a0433987a9666d51cbf9e312",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m04_encounter_overview_context.browser.mjs": {
+        "commitBlobSHA256": "5cfdf8630436a9085e1d1be1137411dd978d93295f0f911b1a6de4f1efd7149c",
+        "workingFileSHA256": "5cfdf8630436a9085e1d1be1137411dd978d93295f0f911b1a6de4f1efd7149c",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m11_lab_workspace_navigation.browser.mjs": {
+        "commitBlobSHA256": "fe8cce7324c100da4e2363645fd9eefef32890e8cb076580438ddc94b5b9b206",
+        "workingFileSHA256": "ff3705fc7b0cb4e45ee09b6a12d174910173d2ea0813aaf0690fff42d55da884",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m12_report_context.browser.mjs": {
+        "commitBlobSHA256": "cdcfa74bbd224b1b753875bf71ae30bc27ef622cc01bcd4650774565a8bbcce1",
+        "workingFileSHA256": "72f695038e616a54e04cd179294703ebe080cc54dc475ef2040ebd40cf644654",
+        "equalAfterLineEndingNormalization": true
+      },
+      "tests/m13_pharmacy_workspace.browser.mjs": {
+        "commitBlobSHA256": "ac82795c6f47e9007c79345a52009c48f69a2ef5bcc46e71d7aa7c4536c18908",
+        "workingFileSHA256": "258f56786dc3debeb5abf98ffc8d2e815e228f658010b898da51afb08c3032ae",
+        "equalAfterLineEndingNormalization": true
+      }
+    },
+    "sourceQualification": "Initial1417-path source snapshot matched4931; pickers.tsx changed by end-of-run comparison. Results must not be represented as a single immutable4931 or latest-head run. Final fixture and affected source checks pending."
+  },
+  "results": [
+    {
+      "command": "node --test --test-concurrency=3 tests/app_shell_web.test.mjs tests/navigation_contract_p03.test.mjs tests/canonical_261_route_registry.test.mjs tests/nav_m05_task_navigation.test.mjs tests/m05_note_commands_web.test.mjs tests/m05_diagnoses_web.test.mjs tests/m05_note_rendering_security.test.mjs tests/m31_template_designer.test.mjs tests/platform_shell_layout.test.mjs tests/m05_note_editor_persistence.test.mjs tests/hr_employment_persistence.test.mjs tests/m31_template_editor_persistence.test.mjs tests/unified_workspace_navigation.test.mjs tests/unified_workspace_home.test.mjs tests/m04_encounter_workspace_navigation.test.mjs tests/m10_nurse_workspace_navigation.test.mjs tests/m11_lab_workspace_navigation.test.mjs tests/m13_pharmacy_workspace.test.mjs tests/m06_lifecycle_web.test.mjs tests/m06_governance_web.test.mjs tests/auth_navigation_recovery.test.mjs tests/m05_to_m06_handoff.test.mjs tests/m18_portal_navigation.test.mjs tests/m18_patient_screens_frontend.test.mjs tests/demo_login.test.mjs tests/login_workspace_ui.test.mjs tests/m20_insurance_web.test.mjs tests/m33_screens_frontend.test.mjs tests/ops001_ui_source.test.cjs tests/m28_analytics_frontend.test.mjs tests/m33_grant_admin_frontend.test.mjs tests/m12_imaging_web.test.mjs tests/m18_portal_page_docs.test.mjs",
+      "startedAt": "2026-11-29T02:32:52.550828+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 28.859,
+      "counts": {
+        "tests": 223,
+        "suites": 0,
+        "pass": 223,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0,
+        "duration_ms": 28747.5765
+      },
+      "summaries": [
+        {
+          "loginUiChecks": 6,
+          "qualification": "actual_page_SSR_real_Chrome_no_auth_requests_or_session"
+        },
+        {}
+      ],
+      "outputSHA256": "9950d02d8e437728bea471694862c61106e40028ecce4804ced291f92707a30d",
+      "failures": []
+    },
+    {
+      "command": "node tests/platform_shell_layout.browser.mjs",
+      "startedAt": "2026-11-29T02:33:21.413201+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 40.344,
+      "counts": {},
+      "summaries": [
+        {
+          "passed": true,
+          "routeWidthLanguageChecks": 56,
+          "homeWidthLanguageChecks": 16
+        }
+      ],
+      "outputSHA256": "7d5b3086bf92c4255248323cda3f82b52fb0d64df3f93766e045adca25a92767",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_note_editor_persistence.browser.mjs",
+      "startedAt": "2026-11-29T02:34:01.757643+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 22.375,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 43,
+          "dialogs": 27,
+          "reactVersion": "19.3.1",
+          "sourceSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "868cd09758c413c3336a2139f93ebd89136301f7ccb1d855b7fdbdd01f9a5a5f",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_handoff_navigation.browser.mjs",
+      "startedAt": "2026-11-29T02:34:24.149236+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 15.078,
+      "counts": {},
+      "summaries": [
+        {
+          "qualification": "actual_React_development_StrictMode_real_Chrome_actual_M05_context_functions_controlled_HTTP",
+          "assertionGroups": 6,
+          "modifiedClickCases": 7,
+          "liveClinicalIntegration": false,
+          "sourceSHA256": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19"
+        }
+      ],
+      "outputSHA256": "883ce6fcee9e322f98ff1b92f9f76f615b208d279bfc1c5d2f9bf8e999d23b0b",
+      "failures": []
+    },
+    {
+      "command": "node tests/m06_context_isolation.browser.mjs",
+      "startedAt": "2026-11-29T02:34:39.239206+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 17.531,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_API_real_React_Chrome_M06_context_only",
+          "assertions": 12,
+          "syntheticCommands": 13,
+          "liveClinicalIntegration": false
+        }
+      ],
+      "outputSHA256": "6acb8e54c6650c96427d655b42e6dee28d1f6cce11a218b3595e25edecdb2e68",
+      "failures": []
+    },
+    {
+      "command": "node tests/shared_picker_scope.browser.mjs",
+      "startedAt": "2026-11-29T02:34:56.783876+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 6.734,
+      "counts": {},
+      "summaries": [
+        {
+          "assertionGroups": 11,
+          "cases": [
+            "initial matching patient and encounter",
+            "context switch immediately clears old detail and encounters",
+            "matching replacement responses populate the new context",
+            "completed stale responses cannot repopulate or notify",
+            "403 refusal clears encounter choices and patient detail",
+            "401 refusal completes before the next scenario",
+            "404 refusal completes before the next scenario",
+            "wrong-patient response is rejected",
+            "completed responses after unmount cannot notify",
+            "French labels survive remount and refreshed requests",
+            "no browser runtime errors"
+          ],
+          "react": "real-development-StrictMode",
+          "browser": "158.0.8127.88",
+          "clinicalWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "d86dd8f470e2eaa37249f96d5a6fe2cb324244118988a178321509fd7787ed13",
+      "failures": []
+    },
+    {
+      "command": "node tests/scoped_note_bed_pickers.browser.mjs",
+      "startedAt": "2026-11-29T02:35:03.527205+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 8.157,
+      "counts": {},
+      "summaries": [
+        {
+          "assertionGroups": 16,
+          "browser": "158.0.8127.88",
+          "reactMode": "development StrictMode",
+          "clinicalWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "7f4d3dad573cf176346a4b8a89e2ff04676a3da3996d2652c4a79dead5c79b6d",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_to_m06_handoff.browser.mjs",
+      "startedAt": "2026-11-29T02:35:11.689093+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 9.422,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_sender_real_react_strictmode_chrome",
+          "transport": "self_signed_loopback_fixture_no_tls_qualification",
+          "assertions": 9,
+          "sourceSHA256": "d9a2d0d4fec468c27e31b49ac55f399df9521960519e70849c41ba86a3e6f11b",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "cbe7ba74cc488db6a6cabc0a251bf3d2dc2bdc41066585cdc6ea62ef632ffbc8",
+      "failures": []
+    },
+    {
+      "command": "node tests/m06_shared_context.browser.mjs",
+      "startedAt": "2026-11-29T02:35:21.114539+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 11.297,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_API_real_React_StrictMode_Chrome_M06_shared_context_and_M05_receiver",
+          "assertions": 13,
+          "syntheticCommands": 1,
+          "liveClinicalIntegration": false
+        }
+      ],
+      "outputSHA256": "1d72b870ece3ddfff8be6eb68b8bae9bd9e6ae1adcee43320439a614912ec4c4",
+      "failures": []
+    },
+    {
+      "command": "node tests/gs06_preferences_hydration.browser.mjs",
+      "startedAt": "2026-11-29T02:35:32.419169+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 9.5,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_SSR_UTC_and_StrictMode_Chrome_hydration",
+          "assertions": 12,
+          "timezones": [
+            "UTC",
+            "Africa/Douala",
+            "America/New_York"
+          ],
+          "storageBlockedCase": true,
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "d23dce6270bfddaed9fbc019d2847484be01f04f79325af0658c2d470dc095a5",
+      "failures": []
+    },
+    {
+      "command": "node tests/m18_portal_navigation.browser.mjs",
+      "startedAt": "2026-11-29T02:35:41.914728+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 5.641,
+      "counts": {},
+      "summaries": [
+        {
+          "groups": 8,
+          "widths": [
+            320,
+            1440
+          ],
+          "locales": [
+            "en",
+            "fr"
+          ],
+          "scope": "isolated_real_react_chrome_presentation",
+          "livePatientIntegration": false
+        }
+      ],
+      "outputSHA256": "24cdcce3a3606d2a017adad450499aa1017b027a4e6b6e45b5812acaf3fdff8d",
+      "failures": []
+    },
+    {
+      "command": "node tests/m18_portal_draft_guard.browser.mjs",
+      "startedAt": "2026-11-29T02:35:47.563742+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 9.125,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_StrictMode_patient_portal_memory_draft_guards",
+          "assertions": 24,
+          "syntheticPOSTs": 7,
+          "livePatientIntegration": false
+        }
+      ],
+      "outputSHA256": "d4323b5df8f691eb0b320f996b3cd5b5d5a8a08d8878b2968b3d3487da0c8d99",
+      "failures": []
+    },
+    {
+      "command": "node tests/portal_triage_locale.browser.mjs",
+      "startedAt": "2026-11-29T02:35:56.694381+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 20.688,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_portal_triage_and_login_language_navigation",
+          "assertions": 16,
+          "clinicalCommands": 0,
+          "livePatientIntegration": false
+        }
+      ],
+      "outputSHA256": "a3ab3bc3d5ed62fed4c4f7cb95f427df8b86f07688cbf0f442f1f1996530a66c",
+      "failures": []
+    },
+    {
+      "command": "node tests/workspace_recommendations.browser.mjs",
+      "startedAt": "2026-11-29T02:36:17.391511+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 43.219,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_StrictMode_workspace_recommendations",
+          "scenarios": 24,
+          "assertions": 160,
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "b9f1a0f17649aaa7f28c87f17a044f2b89c8d91f3ea44201f03352092e41eb11",
+      "failures": []
+    },
+    {
+      "command": "node tests/m25_m27_presentation.browser.mjs",
+      "startedAt": "2026-11-29T02:37:00.617033+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 17.156,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_StrictMode_M25_M27_existing_workstations",
+          "screenRenders": 40,
+          "assertions": 90,
+          "syntheticWrites": 0,
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "596bc82a382383e8f41bab922b6279ab6bbdaecde264f4bac398eca719f4f5e5",
+      "failures": []
+    },
+    {
+      "command": "node tests/structured_staff_detail.browser.mjs",
+      "startedAt": "2026-11-29T02:37:17.773661+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 6.016,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "real_React_Chrome_synthetic_response_presentation_only",
+          "assertions": 24,
+          "widths": [
+            320,
+            1440
+          ],
+          "languages": [
+            "en",
+            "fr"
+          ],
+          "databaseOrSaveVerification": false
+        }
+      ],
+      "outputSHA256": "248b81583867e33f387b88ae63c6bf7cdf2908c71fb5af3b685b09beea6f1a03",
+      "failures": []
+    },
+    {
+      "command": "node tests/m31_template_editor_persistence.browser.mjs",
+      "startedAt": "2026-11-29T02:37:23.798644+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 6.843,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 11,
+          "reactVersion": "19.3.1",
+          "sourceSHA256": "dd3f88ad0ca139053afbd50571338c905d575427b686060ea59f4ed50cb68cc9",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "ad5b58fef649265fa65cd778d00e9fa9c13dae563a9c0fe7861ea41c691db78a",
+      "failures": []
+    },
+    {
+      "command": "node tests/m01_attribute_editor_persistence.browser.mjs",
+      "startedAt": "2026-11-29T02:37:30.649827+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 9.563,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 13,
+          "reactVersion": "19.3.1",
+          "sourceSHA256": "d8869ab714856a27653ee8147f92ab7c2dece007bbcf7261d0c185ad74212843",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "84f694b912f3e4c2aeb8f43eb0d41990bbaa0b69c19ab682e3b123d2ea980872",
+      "failures": []
+    },
+    {
+      "command": "node tests/m05_diagnosis_editor_persistence.browser.mjs",
+      "startedAt": "2026-11-29T02:37:40.209883+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 20.297,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 28,
+          "dialogs": 15,
+          "sourceSHA256": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "d1bf1e8927442cf710b5d63fd40f6e813a9ca900d3ff8ee20b0e8a395bb93ee5",
+      "failures": []
+    },
+    {
+      "command": "node tests/m04_encounter_workspace_navigation.browser.mjs",
+      "startedAt": "2026-11-29T02:38:00.507041+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 9.359,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 9,
+          "sourceSHA256": "7617451c1df7cd67e17624f87a95201ba9f46ce5d2c5a3f1cf2b6f56b83b1ee9",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "9d94679440cf9ae8ded3a53e5dc214dca4c09dc6a5e6e88cc7edefe7ad9ed5b4",
+      "failures": []
+    },
+    {
+      "command": "node tests/m04_encounter_overview_context.browser.mjs",
+      "startedAt": "2026-11-29T02:38:09.879921+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 9.765,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 16,
+          "sourceSHA256": "c30a5b812331d4942a74127db14cd45af8cc66da8da90225ff22226cee551d6c",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "f4d53a83c9b21287da9c4e23e34f25ed15d1ca4a2385a26e4eb64a26da5337d1",
+      "failures": []
+    },
+    {
+      "command": "node tests/m11_lab_workspace_navigation.browser.mjs",
+      "startedAt": "2026-11-29T02:38:19.654082+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 8.719,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_api_fixture_real_react_chrome",
+          "assertions": 13,
+          "sourceSHA256": "1b60247fc3c681cb3fea3a9847d9b972f4fcc0b939d3c7b1110fa453fee23ca7",
+          "liveHospitalIntegration": false
+        }
+      ],
+      "outputSHA256": "c945ebaddcf9e21c651c7a99c4956589b32228b613da7e3187cdf602eddf5e95",
+      "failures": []
+    },
+    {
+      "command": "node tests/m12_report_context.browser.mjs",
+      "startedAt": "2026-11-29T02:38:28.366360+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 7.641,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "actual_React_StrictMode_M12_request_report_context",
+          "assertions": 14,
+          "syntheticPOSTs": 2,
+          "liveClinicalIntegration": false
+        }
+      ],
+      "outputSHA256": "3f45e9f49f5eccaa4aa72c9ab22e06591500329c4cb05beeeb3b62ab1cb94491",
+      "failures": []
+    },
+    {
+      "command": "node tests/m13_pharmacy_workspace.browser.mjs",
+      "startedAt": "2026-11-29T02:38:36.009793+00:00",
+      "exitCode": 0,
+      "elapsedSeconds": 5.625,
+      "counts": {},
+      "summaries": [
+        {
+          "scope": "synthetic_API_fixture_real_React_Chrome_no_clinical_DB",
+          "assertions": 13,
+          "syntheticPOSTs": 1,
+          "sourceSHA256": "71e75a5a0eeaf48864ed1a6341dc07f7246f28f29680b78a0fa5f2faa3f5c5b0",
+          "liveClinicalIntegration": false
+        }
+      ],
+      "outputSHA256": "7b5d17c84149b6463b5584581a8c21e5d170e7f41a2da3c731a130044cfb71ee",
+      "failures": []
+    }
+  ],
+  "sourceFileHashes": {
+    "apps/web/components/shared-pickers/pickers.tsx": {
+      "commitBlobSHA256": "d00e8c520c352bd79a82ff218f6c6ede565f19df4d731f92d369e136b2429893",
+      "workingFileSHA256Before": "d00e8c520c352bd79a82ff218f6c6ede565f19df4d731f92d369e136b2429893",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "d00e8c520c352bd79a82ff218f6c6ede565f19df4d731f92d369e136b2429893",
+      "normalizedEqualAfter": true
+    },
+    "apps/web/components/notes/use-unsaved-navigation.ts": {
+      "commitBlobSHA256": "32202810585287c3935f3ac62b27311b2ffe7f64b8b717d1cc38a857b94d62b3",
+      "workingFileSHA256Before": "32202810585287c3935f3ac62b27311b2ffe7f64b8b717d1cc38a857b94d62b3",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "32202810585287c3935f3ac62b27311b2ffe7f64b8b717d1cc38a857b94d62b3",
+      "normalizedEqualAfter": true
+    },
+    "apps/web/components/notes/NoteWorkbench.tsx": {
+      "commitBlobSHA256": "9718e6176df2a625d60565b312e075884be7c201180c96d8aff6467d89e12f8a",
+      "workingFileSHA256Before": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "1fb9932bda28d140bb033fc4646735c7b53d106bbdf173c39a5497e6cbf8bb19",
+      "normalizedEqualAfter": true
+    },
+    "apps/web/components/diagnoses/DiagnosisWorkbench.tsx": {
+      "commitBlobSHA256": "575d73dc3c602977ff4b7727f7c99f9a593a20e98ba1b61634d21241fb405123",
+      "workingFileSHA256Before": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "453d0ec3d71aa8d2781b6c3731112643ff2f00da4db61b70d2a387b13ba97ecf",
+      "normalizedEqualAfter": true
+    },
+    "tests/platform_shell_layout.browser.mjs": {
+      "commitBlobSHA256": "cb3fc0b1e7affa879e82e0e9329791ce9b691e4d35acb03a1b4a25aa57fe7d5a",
+      "workingFileSHA256Before": "75e4616ce5a68164bc23313a153a981d96f457f5f2934a1c36743e64668e1a63",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "75e4616ce5a68164bc23313a153a981d96f457f5f2934a1c36743e64668e1a63",
+      "normalizedEqualAfter": true
+    },
+    "tests/m05_note_editor_persistence.browser.mjs": {
+      "commitBlobSHA256": "3e773dd9a09a81c0b0e3aab678fd4f55196caaf505681ba0e696845d0774dfc6",
+      "workingFileSHA256Before": "b89d12f0f4b5822dc65d8a324a0c052cbfc68a8aec88c363756f7a3d7255e4a3",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "b89d12f0f4b5822dc65d8a324a0c052cbfc68a8aec88c363756f7a3d7255e4a3",
+      "normalizedEqualAfter": true
+    },
+    "tests/m05_handoff_navigation.browser.mjs": {
+      "commitBlobSHA256": "2505a68eb108127dfedafa373cb43f5c9566ed6e0fbfca226867c901a8f1d9a6",
+      "workingFileSHA256Before": "81b48eb6e81dff0d8c521f93a66759ae5f63fad426ec64c3f7fa04cc30fea92f",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "81b48eb6e81dff0d8c521f93a66759ae5f63fad426ec64c3f7fa04cc30fea92f",
+      "normalizedEqualAfter": true
+    },
+    "tests/m06_context_isolation.browser.mjs": {
+      "commitBlobSHA256": "d135ce58d108fe11f7a12ed0965c552b86adb0be2fe2e3989221016314d56e8a",
+      "workingFileSHA256Before": "856ad3cd3eb180a88cdca3fa2660dff5c2d7fa53c6cb2f249155c664d9b8e29d",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "856ad3cd3eb180a88cdca3fa2660dff5c2d7fa53c6cb2f249155c664d9b8e29d",
+      "normalizedEqualAfter": true
+    },
+    "tests/shared_picker_scope.browser.mjs": {
+      "commitBlobSHA256": "58c8fe7a9fa36f9e83557a1e7c9e136ff893ea2ccadf4313ff84efe8319efa79",
+      "workingFileSHA256Before": "c2b4a595e209083abc109694c9174768962b26fc2340f7a9ea4e04f2921567d6",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "c2b4a595e209083abc109694c9174768962b26fc2340f7a9ea4e04f2921567d6",
+      "normalizedEqualAfter": true
+    },
+    "tests/scoped_note_bed_pickers.browser.mjs": {
+      "commitBlobSHA256": "96350169cd50ff082ba17118d208fcbcebfc0e64a03fd8ff63faa6e6a2e2d7a5",
+      "workingFileSHA256Before": "0dc136f495d8dece3c4fda971b2d69a76c08c28aa978bb96af297402e26368d9",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "0dc136f495d8dece3c4fda971b2d69a76c08c28aa978bb96af297402e26368d9",
+      "normalizedEqualAfter": true
+    },
+    "tests/m05_to_m06_handoff.browser.mjs": {
+      "commitBlobSHA256": "d6b8c082de39c27654a6d745118009db5ed00fe05ff6606da88de8adbcb08cf2",
+      "workingFileSHA256Before": "b04ea0e255a005f5a480fc20567f11452b75c8a2224313242daaa162d272d228",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "b04ea0e255a005f5a480fc20567f11452b75c8a2224313242daaa162d272d228",
+      "normalizedEqualAfter": true
+    },
+    "tests/m06_shared_context.browser.mjs": {
+      "commitBlobSHA256": "21f7e19cc93d577385aa17b711766f3a8d6b8aea651d285dfca49f556a3717ba",
+      "workingFileSHA256Before": "a303a1777d9495ff1024dd7f9a8d3c94e61069f7866f2fc7ca3df6cbd353cce9",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "a303a1777d9495ff1024dd7f9a8d3c94e61069f7866f2fc7ca3df6cbd353cce9",
+      "normalizedEqualAfter": true
+    },
+    "tests/gs06_preferences_hydration.browser.mjs": {
+      "commitBlobSHA256": "7074e65ba312f3a3dc07dcf59c32b3652b8708959950842cc23063757c82b89b",
+      "workingFileSHA256Before": "5332eefe9b18e16db10b034bb8794351eceaeb601c170240937a90e5e7d87b30",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "5332eefe9b18e16db10b034bb8794351eceaeb601c170240937a90e5e7d87b30",
+      "normalizedEqualAfter": true
+    },
+    "tests/m18_portal_navigation.browser.mjs": {
+      "commitBlobSHA256": "9a29a7b58a0eb67f9f5cb885372796dae7c0ef157b8ff1492b4fe6a6097a079b",
+      "workingFileSHA256Before": "4799b4b131c236a49837c6bb62b86bc68743963fc630a345d63b439101ccc6cf",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "4799b4b131c236a49837c6bb62b86bc68743963fc630a345d63b439101ccc6cf",
+      "normalizedEqualAfter": true
+    },
+    "tests/m18_portal_draft_guard.browser.mjs": {
+      "commitBlobSHA256": "0d23080fbd88f127659a16e839509d9756a1213ad46a23103fd864030ccd1a0c",
+      "workingFileSHA256Before": "9c42fcb7212492fc48cf32c4d87589b8834a0ffb3ad9c223a4eaf034e284cbb5",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "9c42fcb7212492fc48cf32c4d87589b8834a0ffb3ad9c223a4eaf034e284cbb5",
+      "normalizedEqualAfter": true
+    },
+    "tests/portal_triage_locale.browser.mjs": {
+      "commitBlobSHA256": "7122919dd9c8cabaef7ce4c2e28a80767414e43a6c79da42f529e7499b1fcd6d",
+      "workingFileSHA256Before": "58a1225dca9b815c333029e03a9098edc1f675a25416c375984481a97d2e23cb",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "58a1225dca9b815c333029e03a9098edc1f675a25416c375984481a97d2e23cb",
+      "normalizedEqualAfter": true
+    },
+    "tests/workspace_recommendations.browser.mjs": {
+      "commitBlobSHA256": "b403a83f7ddccd1572c31a5ee0878a6df0e142e877c6ea43169a72b913aae061",
+      "workingFileSHA256Before": "5959ed6156e25a0196650464eb8d640215aea92ba86f1b5a609c7393214f7084",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "5959ed6156e25a0196650464eb8d640215aea92ba86f1b5a609c7393214f7084",
+      "normalizedEqualAfter": true
+    },
+    "tests/m25_m27_presentation.browser.mjs": {
+      "commitBlobSHA256": "87e3f5b98b1e973faccc1a8f73233bdab4a3ab809deebfb186dcf1a3affe24aa",
+      "workingFileSHA256Before": "13a332c537e633455972a57dd01b1b979c7b2ed57f1196823c9c823e4b4c3a9f",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "13a332c537e633455972a57dd01b1b979c7b2ed57f1196823c9c823e4b4c3a9f",
+      "normalizedEqualAfter": true
+    },
+    "tests/structured_staff_detail.browser.mjs": {
+      "commitBlobSHA256": "22b28e455f6a9d93f4d0ed7c98ffd1be3240b933fa5ee555a066506fd031ca5b",
+      "workingFileSHA256Before": "288e33cea27794e27ba232b705d7f35fd81b8d0e9f3112cc923b496daaac74dc",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "288e33cea27794e27ba232b705d7f35fd81b8d0e9f3112cc923b496daaac74dc",
+      "normalizedEqualAfter": true
+    },
+    "tests/m31_template_editor_persistence.browser.mjs": {
+      "commitBlobSHA256": "6953bf8b685e6d9b77b03fbf33a3366cde1aa21ca5099a106c81cd41d9b69993",
+      "workingFileSHA256Before": "41ff05c1bc6c3dfeaf14b3ed261dffb5d91457d03a9fb4806f9eb9c1ee262d67",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "41ff05c1bc6c3dfeaf14b3ed261dffb5d91457d03a9fb4806f9eb9c1ee262d67",
+      "normalizedEqualAfter": true
+    },
+    "tests/m01_attribute_editor_persistence.browser.mjs": {
+      "commitBlobSHA256": "cf36af9b22d5210b5ac055d4f2a3cc490ac0b16a391571772cfc59e291fc624c",
+      "workingFileSHA256Before": "cf36af9b22d5210b5ac055d4f2a3cc490ac0b16a391571772cfc59e291fc624c",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "cf36af9b22d5210b5ac055d4f2a3cc490ac0b16a391571772cfc59e291fc624c",
+      "normalizedEqualAfter": true
+    },
+    "tests/m05_diagnosis_editor_persistence.browser.mjs": {
+      "commitBlobSHA256": "0ba6942da5bd151d65b76ea5f91c52c062eaeef3ea96e0644b3c8b37674feb15",
+      "workingFileSHA256Before": "d6888b6f48e37216e15c3057ebca2d40e95451d1154dc4b2921cc34dd6fa71a3",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "d6888b6f48e37216e15c3057ebca2d40e95451d1154dc4b2921cc34dd6fa71a3",
+      "normalizedEqualAfter": true
+    },
+    "tests/m04_encounter_workspace_navigation.browser.mjs": {
+      "commitBlobSHA256": "99615b6b2707531a97621597391a21b3eaa279a1a79476549327120d3cee9cf7",
+      "workingFileSHA256Before": "41ee5d5fb178ff9756fe581d42cb57d82115b687a0433987a9666d51cbf9e312",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "41ee5d5fb178ff9756fe581d42cb57d82115b687a0433987a9666d51cbf9e312",
+      "normalizedEqualAfter": true
+    },
+    "tests/m04_encounter_overview_context.browser.mjs": {
+      "commitBlobSHA256": "5cfdf8630436a9085e1d1be1137411dd978d93295f0f911b1a6de4f1efd7149c",
+      "workingFileSHA256Before": "5cfdf8630436a9085e1d1be1137411dd978d93295f0f911b1a6de4f1efd7149c",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "5cfdf8630436a9085e1d1be1137411dd978d93295f0f911b1a6de4f1efd7149c",
+      "normalizedEqualAfter": true
+    },
+    "tests/m11_lab_workspace_navigation.browser.mjs": {
+      "commitBlobSHA256": "fe8cce7324c100da4e2363645fd9eefef32890e8cb076580438ddc94b5b9b206",
+      "workingFileSHA256Before": "ff3705fc7b0cb4e45ee09b6a12d174910173d2ea0813aaf0690fff42d55da884",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "ff3705fc7b0cb4e45ee09b6a12d174910173d2ea0813aaf0690fff42d55da884",
+      "normalizedEqualAfter": true
+    },
+    "tests/m12_report_context.browser.mjs": {
+      "commitBlobSHA256": "cdcfa74bbd224b1b753875bf71ae30bc27ef622cc01bcd4650774565a8bbcce1",
+      "workingFileSHA256Before": "72f695038e616a54e04cd179294703ebe080cc54dc475ef2040ebd40cf644654",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "72f695038e616a54e04cd179294703ebe080cc54dc475ef2040ebd40cf644654",
+      "normalizedEqualAfter": true
+    },
+    "tests/m13_pharmacy_workspace.browser.mjs": {
+      "commitBlobSHA256": "ac82795c6f47e9007c79345a52009c48f69a2ef5bcc46e71d7aa7c4536c18908",
+      "workingFileSHA256Before": "258f56786dc3debeb5abf98ffc8d2e815e228f658010b898da51afb08c3032ae",
+      "normalizedEqualBefore": true,
+      "workingFileSHA256After": "258f56786dc3debeb5abf98ffc8d2e815e228f658010b898da51afb08c3032ae",
+      "normalizedEqualAfter": true
+    }
+  },
+  "headAtFinish": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+  "summary": {
+    "integratedTests": {
+      "tests": 223,
+      "suites": 0,
+      "pass": 223,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 28747.5765
+    },
+    "standaloneProgramsPassed": 23,
+    "standaloneProgramsFailed": 0,
+    "totalCommands": 24,
+    "measuredElapsedSecondsAcrossCommands": 348.954
+  },
+  "finishedAt": "2026-11-29T02:38:44.167058+00:00",
+  "compiledShellBuild": {
+    "existingCompiledBuildUsedByShellTest": true,
+    "verifierRebuiltApplication": false,
+    "buildID": "KhqnC25OnXV1Brwu2q1Vq",
+    "buildIDFileSHA256": "27133ca26747999800c9ee0c69f39a9ba80864e123adf78641ebaf995c16df04",
+    "buildIDFileSHA256After": "27133ca26747999800c9ee0c69f39a9ba80864e123adf78641ebaf995c16df04",
+    "identityUnchangedDuringRun": true
+  },
+  "standaloneSkipReporting": "Standalone programs report assertion/group counts and process exit; no per-test skip counter is emitted. Integrated Node suite reports0skips.",
+  "finalSummary": "223integratedtests passed with0failures/0skips; all23standaloneprograms exited0; exact source checks passed before and after",
+  "sourceQualification": "All27 recorded source/test blobs matched2e47 before and after CRLF normalization; tracked apps/packages/tests/tools/workflow/manifests unchanged against target. Historical mixed-head run remains separate."
+}

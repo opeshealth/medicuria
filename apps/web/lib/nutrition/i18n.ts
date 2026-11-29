@@ -3,7 +3,7 @@ export type Lang = "en" | "fr";
 
 const en = {
  "app.title": "Catering and dietary orders",
- "app.subtitle": "M26 · Nutrition operations",
+ "app.subtitle": "Nutrition operations",
  "nav.label": "Dietary workstations",
  "nav.worklist": "Dietary worklist",
  "nav.orders": "Dietary orders",
@@ -280,7 +280,7 @@ export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
  "app.title": "Restauration et régimes alimentaires",
- "app.subtitle": "M26 · Opérations de nutrition",
+ "app.subtitle": "Opérations de nutrition",
  "nav.label": "Postes de travail diététiques",
  "nav.worklist": "Liste des patients",
  "nav.orders": "Prescriptions diététiques",

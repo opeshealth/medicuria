@@ -1,0 +1,312 @@
+{
+  "scope": "Installed workforce home navigation and corresponding issued domain reads. Real normal sign-ins over trusted desktop HTTPS. No workforce authorization changes or business record writes.",
+  "runner": "tests/workspace_role_starts.browser.cjs",
+  "command": "node tests/workspace_role_starts.browser.cjs",
+  "browser": "158.0.8127.88",
+  "cases": "Five existing role cards. English at 1440px and French at 320px.",
+  "before": {
+    "source": "7eeb95652946cb9b017bea5c709d5def6da9abea",
+    "build": "MRO-wKpn6i0v4WTa-xBaY",
+    "rawSHA256": "8247c61f6b96dd1c03ad24f638c1b9ce1057a63ae1d66674066b3a780680848b",
+    "missingPrimaryStarts": [
+      {
+        "role": "procurement",
+        "language": "en"
+      },
+      {
+        "role": "stores",
+        "language": "en"
+      },
+      {
+        "role": "facilities",
+        "language": "en"
+      },
+      {
+        "role": "dietitian",
+        "language": "en"
+      },
+      {
+        "role": "procurement",
+        "language": "fr"
+      },
+      {
+        "role": "stores",
+        "language": "fr"
+      },
+      {
+        "role": "facilities",
+        "language": "fr"
+      },
+      {
+        "role": "dietitian",
+        "language": "fr"
+      }
+    ],
+    "doctorTasksBeforeOverview": [
+      false,
+      false
+    ]
+  },
+  "intermediate": {
+    "source": "710d80ed29ecb1e061e3008ee20e4876588408cd",
+    "build": "hWPfGtlqyVY5SVJa_GHFa",
+    "rawSHA256": "2e68ec04ae2a58a23281503e18502cc843dee92c555dd0bbb504cf5e55f2c46c",
+    "reached": 10
+  },
+  "verified": {
+    "source": "d1f70918f880730b178e835cae139edc418eec2e",
+    "build": "0feZxYhA1vvK0YxYBoISw",
+    "rawSHA256": "0b2dbb8fa2fe3001737c6cf5a05d2bf339ca47b5835be227c9096d1a4373393d",
+    "observedFileLastWrittenUTC": "2026-11-29T05:40:06.918556+00:00",
+    "navigationCasesPassed": 10,
+    "actualAuthorizedWorklistReads": 2,
+    "actualInactiveShiftRefusals": 6,
+    "roleWorklistAcceptanceCommandExit": 1,
+    "result": "All ten navigation and localization cases passed. The positive worklist condition failed for procurement, stores and facilities in both languages. The installed service returned HTTP 403 for an inactive shift in all six cases. Doctor chart navigation was exercised without a positive chart read or note save.",
+    "cases": [
+      {
+        "role": "procurement",
+        "screen": "M21-S01",
+        "expectedLanguage": "en",
+        "width": 1440,
+        "status": 200,
+        "language": "en",
+        "primary": [
+          "/workforce/clinical/M21-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 403,
+        "worklistError": "workforce_shift_inactive",
+        "refusalPanel": {
+          "kind": "shift",
+          "language": "en",
+          "title": "No active shift for this workspace"
+        }
+      },
+      {
+        "role": "stores",
+        "screen": "M22-S01",
+        "expectedLanguage": "en",
+        "width": 1440,
+        "status": 200,
+        "language": "en",
+        "primary": [
+          "/workforce/clinical/M22-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 403,
+        "worklistError": "workforce_shift_inactive",
+        "refusalPanel": {
+          "kind": "shift",
+          "language": "en",
+          "title": "No active shift for this workspace"
+        }
+      },
+      {
+        "role": "facilities",
+        "screen": "M23-S01",
+        "expectedLanguage": "en",
+        "width": 1440,
+        "status": 200,
+        "language": "en",
+        "primary": [
+          "/workforce/clinical/M23-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 403,
+        "worklistError": "workforce_shift_inactive",
+        "refusalPanel": {
+          "kind": "shift",
+          "language": "en",
+          "title": "No active shift for this workspace"
+        }
+      },
+      {
+        "role": "dietitian",
+        "screen": "M26-S01",
+        "expectedLanguage": "en",
+        "width": 1440,
+        "status": 200,
+        "language": "en",
+        "primary": [
+          "/workforce/clinical/M26-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 200,
+        "worklistError": null,
+        "refusalPanel": null
+      },
+      {
+        "role": "doctor",
+        "screen": "M05-S01",
+        "expectedLanguage": "en",
+        "width": 1440,
+        "status": 200,
+        "language": "en",
+        "primary": [
+          "/workforce/clinical/M05-S01",
+          "/workforce/clinical/M04-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": true,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": null,
+        "worklistError": null,
+        "refusalPanel": null
+      },
+      {
+        "role": "procurement",
+        "screen": "M21-S01",
+        "expectedLanguage": "fr",
+        "width": 320,
+        "status": 200,
+        "language": "fr",
+        "primary": [
+          "/workforce/clinical/M21-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 403,
+        "worklistError": "workforce_shift_inactive",
+        "refusalPanel": {
+          "kind": "shift",
+          "language": "fr",
+          "title": "Aucune période de travail active pour cet espace"
+        }
+      },
+      {
+        "role": "stores",
+        "screen": "M22-S01",
+        "expectedLanguage": "fr",
+        "width": 320,
+        "status": 200,
+        "language": "fr",
+        "primary": [
+          "/workforce/clinical/M22-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 403,
+        "worklistError": "workforce_shift_inactive",
+        "refusalPanel": {
+          "kind": "shift",
+          "language": "fr",
+          "title": "Aucune période de travail active pour cet espace"
+        }
+      },
+      {
+        "role": "facilities",
+        "screen": "M23-S01",
+        "expectedLanguage": "fr",
+        "width": 320,
+        "status": 200,
+        "language": "fr",
+        "primary": [
+          "/workforce/clinical/M23-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 403,
+        "worklistError": "workforce_shift_inactive",
+        "refusalPanel": {
+          "kind": "shift",
+          "language": "fr",
+          "title": "Aucune période de travail active pour cet espace"
+        }
+      },
+      {
+        "role": "dietitian",
+        "screen": "M26-S01",
+        "expectedLanguage": "fr",
+        "width": 320,
+        "status": 200,
+        "language": "fr",
+        "primary": [
+          "/workforce/clinical/M26-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": false,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": 200,
+        "worklistError": null,
+        "refusalPanel": null
+      },
+      {
+        "role": "doctor",
+        "screen": "M05-S01",
+        "expectedLanguage": "fr",
+        "width": 320,
+        "status": 200,
+        "language": "fr",
+        "primary": [
+          "/workforce/clinical/M05-S01",
+          "/workforce/clinical/M04-S01"
+        ],
+        "startAvailable": true,
+        "fontPx": "20px",
+        "overviewPresent": true,
+        "tasksBeforeOverview": true,
+        "fits": true,
+        "clicked": true,
+        "worklistStatus": null,
+        "worklistError": null,
+        "refusalPanel": null
+      }
+    ],
+    "clientErrors": [],
+    "blockedWrites": []
+  },
+  "acceptance": false,
+  "finalInstalledRepeat": {
+    "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+    "build": "ihF8W96iXCBrr9ss_LQ6m",
+    "rawSHA256": "0b2dbb8fa2fe3001737c6cf5a05d2bf339ca47b5835be227c9096d1a4373393d",
+    "observedFileLastWrittenUTC": "2026-11-29T05:54:50.281808+00:00",
+    "allTenCaseObservationsIdenticalToVerifiedRun": true,
+    "cases": 10,
+    "navigationPasses": 10,
+    "positiveWorklistReads": 2,
+    "inactiveShiftRefusals": 6,
+    "positiveWorklistGateExit": 1,
+    "clientErrors": 0,
+    "writes": 0
+  }
+}
