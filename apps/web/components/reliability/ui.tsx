@@ -12,14 +12,14 @@ type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boo
 const RlContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
 export function useRl(){return useContext(RlContext);}
 
-const NAV:{href:string;task:string;key:Key;id:string}[]=[
- {href:"/workforce/clinical/M40-S01",task:"health",key:"nav.health",id:"M40-S01"},
- {href:"/workforce/clinical/M40-S02",task:"incidents",key:"nav.incidents",id:"M40-S02"},
- {href:"/workforce/clinical/M40-S03",task:"backups",key:"nav.backups",id:"M40-S03"},
- {href:"/workforce/clinical/M40-S04",task:"recovery",key:"nav.recovery",id:"M40-S04"},
- {href:"/workforce/clinical/M40-S05",task:"validation",key:"nav.validation",id:"M40-S05"},
- {href:"/workforce/clinical/M40-S06",task:"telemetry",key:"nav.telemetry",id:"M40-S06"},
- {href:"/workforce/reliability/posture",task:"posture",key:"nav.posture",id:"M40-S07"}
+const NAV:{href:string;slug:string;key:Key;id:string}[]=[
+ {href:"/workforce/clinical/M40-S01",slug:"health",key:"nav.health",id:"M40-S01"},
+ {href:"/workforce/clinical/M40-S02",slug:"incidents",key:"nav.incidents",id:"M40-S02"},
+ {href:"/workforce/clinical/M40-S03",slug:"backups",key:"nav.backups",id:"M40-S03"},
+ {href:"/workforce/clinical/M40-S04",slug:"recovery",key:"nav.recovery",id:"M40-S04"},
+ {href:"/workforce/clinical/M40-S05",slug:"validation",key:"nav.validation",id:"M40-S05"},
+ {href:"/workforce/clinical/M40-S06",slug:"telemetry",key:"nav.telemetry",id:"M40-S06"},
+ {href:"/workforce/reliability/posture",slug:"posture",key:"nav.posture",id:"M40-S07"}
 ];
 export {NAV};
 
@@ -43,7 +43,7 @@ export function RlFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.task===active)?.id}>{t("app.subtitle")}</p>
+      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.slug===active)?.id}>{t("app.subtitle")}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -56,7 +56,7 @@ export function RlFrame({active,title,intro,children}:{active:string;title:Key;i
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.task===active?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.slug===active?"page":undefined}>
        {t(n.key)}</Link></li>)}
      </ul>
     </nav>
