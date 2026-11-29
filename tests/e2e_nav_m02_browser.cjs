@@ -7,6 +7,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
+const {revealAccount} = require("../deploy/synthetic/e2e/reveal-account.cjs");
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || "playwright-core");
 const WEB_PORT = process.env.SYNQORIA_SYNTHETIC_WEB_PORT || "13443";
 const OIDC_PORT = process.env.SYNQORIA_SYNTHETIC_OIDC_PORT || "13444";
@@ -61,8 +62,8 @@ const awaitResponse = (page, match) => { const p = page.waitForResponse(match, {
 async function signIn(page, persona) {
   await page.goto(WEB + "/api/operations/auth/start", { waitUntil: "domcontentloaded" });
   const button = page.locator(`button[data-persona="${persona}"]`);
-  await button.waitFor({ timeout: 10000 });
-  await Promise.all([page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname.startsWith("/api/operations/auth/callback"), { timeout: 30000 }).catch(() => {}), button.click()]);
+  await revealAccount(page, button);
+  await Promise.all([page.waitForURL(u => u.origin === WEB && u.pathname.startsWith("/workforce"), {timeout:30000}), button.click()]);
   await page.waitForLoadState("domcontentloaded");
   if (!page.url().includes("/workforce")) throw new Blocked("sign-in did not reach the workforce area");
 }
@@ -95,16 +96,17 @@ const uniq = Date.now().toString(36);
 const ctxState = {};
 
 async function navigation(page, lang, screen) {
-  const t = T[lang];
-  await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
-  if (lang === "fr") { await page.locator("header button", { hasText: /^FR$/ }).first().click(); await page.waitForTimeout(300); }
-  const group = page.locator("#app-sidebar section").filter({ has: page.locator("h2", { hasText: t.group }) }).first();
-  await group.waitFor({ timeout: 15000 });
-  const mod = group.locator("details").filter({ has: page.locator("summary", { hasText: t.module }) }).first();
-  await mod.waitFor({ timeout: 10000 });
-  if (!(await mod.getAttribute("open"))) await mod.locator("summary").click();
-  await Promise.all([page.waitForURL(u => u.pathname === `/workforce/clinical/${screen}`, { timeout: 20000 }),
-    mod.locator(`a[href="/workforce/clinical/${screen}"]`).click()]);
+  await page.goto(WEB + "/workforce", {waitUntil:"domcontentloaded"});
+  const entry="/workforce/clinical/M02-S01";
+  const link=page.locator('#app-content a[href="'+entry+'"]').first();
+  await link.waitFor({state:"attached"});
+  const disclosure=link.locator("xpath=ancestor::details[not(@open)][1]");
+  if(await disclosure.count())await disclosure.locator(":scope > summary").click();
+  await Promise.all([page.waitForURL(u=>u.pathname===entry),link.click()]);
+  if(screen!=="M02-S01"){
+    const route="/workforce/clinical/"+screen;
+    await Promise.all([page.waitForURL(u=>u.pathname===route),page.locator('main nav a[href="'+route+'"]').click()]);
+  }
   await setLang(page, lang);
   await expectH1(page, lang, screen);
   await singleActive(page, screen);
@@ -147,6 +149,14 @@ async function registerPatient(page, lang) {
 }
 
 // S05 -> S02 -> S03 -> S01: resource, slot, open-slot hand-off, booking, detail with context carried, confirm, return.
+async function verifyProof(page,lang,purpose,proof,patient){
+  await page.getByLabel(T[lang].proof).fill(proof);
+  const selected=awaitResponse(page,r=>new URL(r.url()).pathname==="/api/scheduling/proxy/patient-selection"&&r.request().method()==="POST");
+  await page.getByRole("button",{name:lang==="fr"?"Vérifier le patient":"Verify patient",exact:true}).click();
+  const response=await selected;
+  if(response?.status()!==200||(await response.json()).patientRef!==patient)throw new Error("independent proof did not verify the expected patient");
+  await page.waitForFunction(([selector,id])=>document.querySelector(selector)?.textContent.includes(id),[purpose==="BOOK"?"#bk-patient":"#wl-patient",patient]);
+}
 async function journey(page, lang) {
   const t = T[lang], code = `SYN_NAV_${lang}_${uniq}`.toUpperCase();
   const patient = await registerPatient(page, lang);
@@ -176,8 +186,7 @@ async function journey(page, lang) {
   if (page.url().includes(slotId)) throw new Error("record identifier leaked into the URL");
   const proof = newUuid();
   sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
-  await page.getByLabel(t.subject).first().fill(patient);
-  await page.getByLabel(t.proof).first().fill(proof);
+  await verifyProof(page,lang,"BOOK",proof,patient);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.book }).click();
   const br = await booked; if (![200, 201].includes(br?.status())) throw new Error(`booking ${br?.status()}`);
@@ -193,7 +202,7 @@ async function journey(page, lang) {
   const status = sql("scheduling_synthetic_test", `SELECT status FROM synqoria_schedule.appointments WHERE id='${appointmentId}'`);
   if (status !== "CONFIRMED") throw new Error(`appointment status read back ${status}`);
   await Promise.all([page.waitForURL(u => u.pathname.endsWith("M02-S01"), { timeout: 15000 }), page.getByRole("link", { name: t.back }).click()]);
-  ctxState[lang] = { resourceId, slotId, appointmentId };
+  ctxState[lang] = { resourceId, slotId, appointmentId, proof, patient };
 }
 async function waitlistContext(page, lang) {
   const t = T[lang];
@@ -201,8 +210,16 @@ async function waitlistContext(page, lang) {
   await signIn(page, "scheduler");
   await open(page, "M02-S04", lang);
   await liveRecords(page);
-  await page.getByLabel(t.resource).first().waitFor({ timeout: 10000 });
-  throw new NotVerified("waitlist write needs a persona with m02 waitlist permissions; the synthetic scheduler persona has none, so offer/accept/reschedule are not exercised");
+  const {resourceId,proof,patient}=ctxState[lang];
+  await verifyProof(page,lang,"WAITLIST",proof,patient);
+  await page.getByLabel(t.resource).first().fill(resourceId);
+  const saved=awaitResponse(page,r=>new URL(r.url()).pathname==="/api/scheduling/proxy/waitlist"&&r.request().method()==="POST");
+  await page.getByRole("button",{name:t.createWait,exact:true}).click();
+  const response=await saved;
+  if(response?.status()!==201)throw new Error("waitlist save was not confirmed: "+response?.status());
+  const {id}=await response.json();
+  if(sql("scheduling_synthetic_test", "SELECT count(*) FROM synqoria_schedule.waitlist WHERE id='"+id+"' AND resource_id='"+resourceId+"' AND patient_ref='"+patient+"' AND status='WAITING'")!=="1")
+    throw new Error("waitlist entry was not read back in the scheduling database");
 }
 async function denied(page, lang, screen) {
   await signIn(page, "dietitian");
@@ -217,13 +234,13 @@ async function expired(page, lang, screen) {
   await open(page, screen, lang); await liveRecords(page);
   await page.context().clearCookies();
   await page.locator("main").getByRole("button", { name: T[lang].refresh }).click();
-  await page.locator("main [role=alert] a[href='/api/operations/auth/start']").waitFor({ timeout: 15000 });
+  await page.locator("main [role=alert] a[href='/login']").waitFor({ timeout: 15000 });
 }
 async function offlineDirty(page, lang) {
   const t = T[lang];
   await signIn(page, "scheduler");
   await open(page, "M02-S02", lang); await liveRecords(page);
-  await page.getByLabel(t.subject).first().fill(newUuid());
+  await page.getByLabel(t.proof).first().fill(newUuid());
   let asked = false;
   page.once("dialog", d => { asked = true; void d.dismiss(); });
   await page.locator('main nav a[href="/workforce/clinical/M02-S01"]').click();
