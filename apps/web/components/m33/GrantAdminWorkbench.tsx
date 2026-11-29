@@ -117,7 +117,7 @@ export function GrantAdminWorkbench({screen}:{screen:Screen}){
   </header>
   <p className={styles.notice}>{t.note}</p>
   <nav className={styles.nav} aria-label={lang==="fr"?"Tâches de gestion des accès":"Access management tasks"}>
-   {screens.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/access-admin/"+s.id}
+   {M33_NAV.map(s=><Link data-screen-id={s.id} key={s.id} href={"/workforce/clinical/"+s.id}
     aria-current={s.id===screen?"page":undefined}>{s[lang]}</Link>)}
   </nav>
   <div role="status" aria-live="polite" className={styles.status}>{/^(m33_not_configured|grant_admin_not_configured|identity_not_configured)$/.test(notice)?"":notice}</div>

@@ -19,7 +19,7 @@ const ROLES = { doctor: "clinician", nurse: "marnurse", patient: "patient", phar
 const HOME = { doctor: "/workforce/clinical/M05-S01", nurse: "/workforce/clinical/M09-S01", patient: "/portal/patient", pharmacist: "/workforce/clinical/M13-S01", "lab-technician": "/workforce/clinical/M11-S01",
   radiographer: "/workforce/clinical/M12-S01", receptionist: "/workforce/clinical/M01-S01", "ward-manager": "/workforce/clinical/M04-S01", accountant: "/workforce/revenue/billing", "hr-manager": "/workforce/clinical/M24-S01",
   procurement: "/workforce/operations/M21", stores: "/workforce/operations/M22", facilities: "/workforce/operations/M23", driver: "/workforce/operations/M25", dietitian: "/workforce/clinical/M26-S01",
-  mortuary: "/workforce/clinical/M27-S01", "it-admin": "/workforce/reliability/health", auditor: "/workforce/clinical/M34-S01" };
+  mortuary: "/workforce/clinical/M27-S01", "it-admin": "/workforce/clinical/M40-S01", auditor: "/workforce/clinical/M34-S01" };
 
 const personaFile = execFileSync("docker", ["compose", "-f", "deploy/synthetic/compose.yaml", "-f", "deploy/synthetic/compose.e2e.yaml", "exec", "-T", "oidc-issuer", "cat", "/run/synqoria/personas.txt"], { encoding: "utf8" });
 const subs = Object.fromEntries(personaFile.trim().split("\n").map(l => { const f = l.split("|"); return [f[0], f[2]]; }));

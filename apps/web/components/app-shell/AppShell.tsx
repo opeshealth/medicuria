@@ -18,7 +18,7 @@ const T={
 } as const;
 
 // These workstations already render a complete task navigator. Preserve it once in the workspace.
-const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M34","M35","M36","M37","M38","M39","M40"]);
+const DOMAIN_TASK_NAV_MODULES=new Set(["M02","M07","M08","M09","M10","M15","M16","M19","M20","M24","M26","M28","M30","M32","M33","M34","M35","M36","M37","M38","M39","M40"]);
 const AREA_ICONS:Record<string,typeof Home>={"patient-access":Users,clinical:Stethoscope,diagnostics:FlaskConical,support:Truck,revenue:Wallet,workforce:Users,platform:Settings,analytics:BarChart3};
 
 // One transient, non-sensitive path survives workforce/platform layout remounts.
@@ -138,7 +138,7 @@ const router=useRouter();
   const url=new URL(currentHref,"https://synqoria.invalid");
   if(url.searchParams.has("screen")||url.hash)return null;
   // Existing module landing hubs use the unique parent of their registered task routes.
-  const hubs=catalog.groups.flatMap(group=>group.modules).filter(module=>module.screens.length>0&&module.screens.every(screen=>new URL(screen.route,"https://synqoria.invalid").pathname.replace(/\/[^/]+$/,"")===url.pathname));
+  const hubs=catalog.groups.flatMap(group=>group.modules).filter(module=>module.screens.length>0&&module.screens.every(screen=>new URL("legacyRoute" in screen && typeof screen.legacyRoute==="string"?screen.legacyRoute:screen.route,"https://synqoria.invalid").pathname.replace(/\/[^/]+$/,"")===url.pathname));
   return hubs.length===1?hubs[0].screens[0].id:null;
  },[currentHref]);
  useEffect(()=>{

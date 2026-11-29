@@ -332,7 +332,12 @@ def main():
 
     def entry(screen):
         sid = screen["id"]
-        return {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": ROUTES.get(sid, f"/workforce/clinical/{sid}")}
+        canonical = f"/workforce/clinical/{sid}"
+        entry = {"id": sid, "en": screen["name"], "fr": french(sid, ops_fr), "route": ROUTES.get(sid, canonical)}
+        if screen["module"] in {"M33", "M38", "M39", "M40"}:
+            entry["legacyRoute"] = entry["route"]
+            entry["route"] = canonical
+        return entry
 
     catalog = {
         "shared": {"en": "Workspace", "fr": "Espace de travail",

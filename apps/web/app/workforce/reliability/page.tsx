@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function Page() {
-  redirect("/workforce/reliability/health");
+  redirect("/workforce/clinical/M40-S01");
 }

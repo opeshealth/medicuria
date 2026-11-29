@@ -12,13 +12,13 @@ type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boo
 const FlContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
 export function useFl(){return useContext(FlContext);}
 
-const NAV:{href:string;key:Key;id:string}[]=[
- {href:"/workforce/fleet/fleet",key:"nav.fleet",id:"M39-S01"},
- {href:"/workforce/fleet/provisioning",key:"nav.provisioning",id:"M39-S02"},
- {href:"/workforce/fleet/qualification",key:"nav.qualification",id:"M39-S03"},
- {href:"/workforce/fleet/releases",key:"nav.releases",id:"M39-S04"},
- {href:"/workforce/fleet/migration",key:"nav.migration",id:"M39-S05"},
- {href:"/workforce/fleet/configuration",key:"nav.config",id:"M39-S06"}
+const NAV:{href:string;task:string;key:Key;id:string}[]=[
+ {href:"/workforce/clinical/M39-S01",task:"fleet",key:"nav.fleet",id:"M39-S01"},
+ {href:"/workforce/clinical/M39-S02",task:"provisioning",key:"nav.provisioning",id:"M39-S02"},
+ {href:"/workforce/clinical/M39-S03",task:"qualification",key:"nav.qualification",id:"M39-S03"},
+ {href:"/workforce/clinical/M39-S04",task:"releases",key:"nav.releases",id:"M39-S04"},
+ {href:"/workforce/clinical/M39-S05",task:"migration",key:"nav.migration",id:"M39-S05"},
+ {href:"/workforce/fleet/configuration",task:"configuration",key:"nav.config",id:"M39-S06"}
 ];
 export {NAV};
 
@@ -42,7 +42,7 @@ export function FlFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.href.endsWith(active))?.id}>{t("app.subtitle")}</p>
+      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.task===active)?.id}>{t("app.subtitle")}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -55,7 +55,7 @@ export function FlFrame({active,title,intro,children}:{active:string;title:Key;i
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.href.endsWith(active)?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.task===active?"page":undefined}>
        {t(n.key)}</Link></li>)}
      </ul>
     </nav>

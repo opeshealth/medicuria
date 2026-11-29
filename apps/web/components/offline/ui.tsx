@@ -12,12 +12,12 @@ type Ctx={lang:Lang;t:(k:Key,v?:Record<string,string|number>)=>string;online:boo
 const OfContext=createContext<Ctx>({lang:"en",t:(k,v)=>translate("en",k,v),online:true});
 export function useOf(){return useContext(OfContext);}
 
-const NAV:{href:string;key:Key;id:string}[]=[
- {href:"/workforce/offline/status",key:"nav.status",id:"M38-S01"},
- {href:"/workforce/offline/queue",key:"nav.queue",id:"M38-S02"},
- {href:"/workforce/offline/conflicts",key:"nav.conflicts",id:"M38-S03"},
- {href:"/workforce/offline/transfers",key:"nav.transfers",id:"M38-S04"},
- {href:"/workforce/offline/history",key:"nav.history",id:"M38-S05"}
+const NAV:{href:string;task:string;key:Key;id:string}[]=[
+ {href:"/workforce/clinical/M38-S01",task:"status",key:"nav.status",id:"M38-S01"},
+ {href:"/workforce/clinical/M38-S02",task:"queue",key:"nav.queue",id:"M38-S02"},
+ {href:"/workforce/clinical/M38-S03",task:"conflicts",key:"nav.conflicts",id:"M38-S03"},
+ {href:"/workforce/clinical/M38-S04",task:"transfers",key:"nav.transfers",id:"M38-S04"},
+ {href:"/workforce/clinical/M38-S05",task:"history",key:"nav.history",id:"M38-S05"}
 ];
 export {NAV};
 
@@ -41,7 +41,7 @@ export function OfFrame({active,title,intro,children}:{active:string;title:Key;i
    <div className={styles.shell}>
     <header className={styles.header}>
      <div className={styles.headerText}>
-      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.href.endsWith(active))?.id}>{t("app.subtitle")}</p>
+      <p className={styles.eyebrow} data-screen-id={NAV.find(n=>n.task===active)?.id}>{t("app.subtitle")}</p>
       <h1 className={styles.title}>{t(title)}</h1>
       <p className={styles.intro}>{t(intro)}</p>
      </div>
@@ -54,7 +54,7 @@ export function OfFrame({active,title,intro,children}:{active:string;title:Key;i
     </header>
     <nav aria-label={t("nav.label")}>
      <ul className={styles.nav}>
-      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.href.endsWith(active)?"page":undefined}>
+      {NAV.map(n=><li key={n.href}><Link href={n.href} data-screen-id={n.id} aria-current={n.task===active?"page":undefined}>
        {t(n.key)}</Link></li>)}
      </ul>
     </nav>

@@ -69,7 +69,7 @@ const journeys = [
  }],
  ["M38-S01 offline contract", "contractauthor", async page => {
   const operation = "synthetic.op_" + token;
-  await fromSidebar(page, "/workforce/offline/status");
+  await fromSidebar(page, "/workforce/clinical/M38-S01");
   await page.locator("#ad-op").fill(operation);
   await page.locator("#ad-rt").fill("note");
   await page.locator("#ad-dm").fill("synthetic-domain");
