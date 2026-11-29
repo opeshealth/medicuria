@@ -142,7 +142,12 @@ async function readWorklist(page, lang) {
 // Exercise the receiver with a random, nonexistent order. A producing worklist order cannot be supplied without a real order.
 async function handOff(page, lang) {
   const order = crypto.randomUUID();
-  await page.goto(WEB + "/workforce/clinical/M08-S01", { waitUntil: "domcontentloaded" });
+  // Mounting any M08 task consumes a hand-off. Wait for S01's mount-triggered read
+  // before preparing the synthetic receiver input, as a real worklist selection would.
+  const worklist = awaitResponse(page, r => new URL(r.url()).pathname === "/api/medication/proxy/worklist");
+  await page.goto(WEB + taskRoute("M08-S01"), {waitUntil: "domcontentloaded"});
+  const source = await worklist;
+  if (source.status() !== (profile === "dark" ? 503 : 200)) throw new Error("unexpected source worklist " + source.status());
   await page.evaluate(o => sessionStorage.setItem("synqoria.m08.taskContext", JSON.stringify({ order: o, at: Date.now() })), order);
   const detail = awaitResponse(page, r => new URL(r.url()).pathname === `/api/medication/proxy/detail/${order}`);
   await page.goto(WEB + taskRoute("M08-S05"), {waitUntil: "domcontentloaded"});
@@ -160,10 +165,13 @@ async function handOff(page, lang) {
   const legacy = crypto.randomUUID();
   await page.goto(WEB + `/workforce/clinical/M08-S06?order=${legacy}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => !location.search, null, { timeout: 10000 });
-  if ((await page.locator("#md-order").inputValue()) !== legacy) throw new Error("legacy order link not honoured");
+  await page.waitForFunction(expected => document.querySelector("#md-order")?.value === expected, legacy);
   await assertActive(page, "M08-S06", lang);
   await page.reload({ waitUntil: "domcontentloaded" });
-  if ((await page.locator("#md-order").inputValue()) !== "") throw new Error("identifier survived a refresh");
+  await page.locator('main[data-screen-id="M08-S06"] #md-order').waitFor();
+  await page.locator('main[data-screen-id="M08-S06"]').getByRole("button", {name: lang === "fr" ? "Charger" : "Load", exact: true}).click();
+  await page.getByRole("alert").filter({hasText: lang === "fr" ? "Introuvable" : "Not found"}).waitFor();
+  if (await page.locator("#md-order").inputValue()) throw new Error("identifier survived a refresh");
   return "one-use receiver rechecked the opaque order with its BFF; legacy ?order= scrubbed and not restored on refresh";
 }
 async function dirtyGuard(page, lang) {
