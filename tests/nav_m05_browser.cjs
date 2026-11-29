@@ -137,14 +137,16 @@ async function encounterFromM04(page, lang) {
   if (!patient) throw new Blocked("no seeded synthetic patient");
   await signIn(page, "wardclerk");
   await page.goto(WEB + "/workforce/clinical/M04-S01", { waitUntil: "domcontentloaded" });
+  await shellLang(page, lang);
   await page.locator("#wl-patient").selectOption(patient);
   const prov = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/provision") && r.request().method() === "POST");
-  await page.getByRole("button", { name: /Provision encounter|Provisionner la consultation/ }).click();
+  await page.getByRole("button", { name: lang === "fr" ? "Créer la consultation" : "Create encounter", exact: true }).click();
   const pr = await prov;
   if (pr.status() !== 200) throw new Blocked(`M04 provision answered ${pr.status()}`);
   const encounter = await page.locator("[data-provisioned-encounter]").getAttribute("data-provisioned-encounter", { timeout: 10000 });
   await signIn(page, "clinician");
   await page.goto(WEB + "/workforce/clinical/M04-S02", { waitUntil: "domcontentloaded" });
+  await shellLang(page, lang);
   const panel = page.locator("section:has(#es-patient)");
   await panel.locator("#es-patient").selectOption(patient);
   await panel.locator("#es-encounter").selectOption(encounter);
