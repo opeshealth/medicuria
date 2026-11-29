@@ -60,6 +60,6 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | `web/oidc-client-secret`, `web/oidc-flow-key`, `web/staff-cookie-key`, `web/staff-token-wrap-key`, `web/identity-audit-pepper`, `web/identity-replay-dsn`, `web/identity-session-dsn`, `web/identity-audit-dsn`, `web/identity-db-ca-pem`, `web/oidc-jwks-json`, `web/role-policy-json` | When `web.identity.enabled` |
 | `<worker>/config-json`, `<worker>/db-password` | When a worker is enabled |
 
-## Optional service images
+## Service images missing on main
 
-The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled in the [chart values](chart/synqoria/values.yaml). To commission one, build and scan its image, supply its immutable repository digest and configure the service-specific authority or source-reader grants.
+`insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay` have no Dockerfile on `main` (PRs #418 and #419 add some). Each stays disabled here until an image exists.

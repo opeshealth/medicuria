@@ -17,6 +17,8 @@ The Helm chart defines the services, web tier, migration jobs and network polici
 | web | `docker build -f apps/web/Dockerfile .` |
 | migrator | `docker build -f deploy/production/images/migrator/Dockerfile .` |
 
+The repository includes Dockerfiles for `insurance-core`, `specialty-core`, `analytics-feed` and `audit-relay`. Each defaults to disabled. Commissioning an optional image requires its scanned digest and the corresponding service authority or source-reader grants. [Chart defaults](chart/synqoria/values.yaml)
+
 The Spring `ENTRYPOINT` sources `/run/synqoria/service.env` only when that file exists, so `deploy/synthetic` keeps working and production takes its settings from the pod environment.
 
 ## Posture
