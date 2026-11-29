@@ -89,6 +89,12 @@ final class NursingFixture {
   return "{\"title\":\""+title+"\",\"goals\":[{\"description\":\"synthetic goal\"}],\"activities\":[{\"description\":\"synthetic activity\",\"frequencyText\":\"synthetic\"}]}";
  }
  static Map<String,Object> contentMap(String title){return NursingJson.parseObject(content(title).getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+ static ShiftAuthority.Feed publishedFeed(Instant generated, ShiftAuthority.Shift... shifts){
+  var rows=Arrays.stream(shifts).map(shift->Map.of("actor_id",shift.actorId().toString(),"shift_id",shift.shiftId().toString(),
+   "starts_at",shift.startsAt().toString(),"ends_at",shift.endsAt().toString())).toList();
+  String body=NursingJson.canonical(Map.of("source",ShiftAuthority.Feed.SOURCE,"carriesPermissions",false,"generatedAt",generated.toString(),"shifts",rows));
+  return new ShiftAuthority.Feed(()->body,Clock.fixed(generated,ZoneOffset.UTC),ShiftAuthority.Feed.DEFAULT_MAX_AGE);
+ }
  static void refused(String code,Runnable r){var e=org.junit.jupiter.api.Assertions.assertThrows(NursingDb.Refused.class,r::run);org.junit.jupiter.api.Assertions.assertEquals(code,e.code());}
  NursingDb.Coding cat(String code){return new NursingDb.Coding(SYS,code,"Synthetic "+code);}
 }

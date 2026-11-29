@@ -11,7 +11,7 @@ import java.util.function.Supplier;
  * consumed exactly as the M25 operations-core ShiftAuthorityFeed does: source M24_PUBLISHED_ROSTER, "carriesPermissions":false, a generation time
  * that is neither stale nor from the future, bounded rows. The feed can only NARROW authority (an actor absent from it is not on shift); it
  * never grants anything. Fail closed: if the feed cannot be obtained or validated, {@link #covering} throws Refused("shift_authority_unavailable")
- * and the calling command is refused. The feed carries M24 staff ids; they are assumed to be the same identifiers as the verified bearer's actor id.
+ * and the calling command is refused. M24 publishes each employee's user reference as actor_id. Distinct covering shifts leave the clinical assignment ambiguous.
  * The production fetcher (an authenticated service call to M24) is an integration-lead wiring item; none is shipped here.
  */
 public interface ShiftAuthority {
@@ -59,7 +59,13 @@ public interface ShiftAuthority {
    String text;
    try{text=body.get();}catch(RuntimeException e){throw bad();}
    List<Shift> shifts=parse(text,clock.instant(),maxAge);
-   return shifts.stream().filter(s->s.actorId().equals(actor)&&!at.isBefore(s.startsAt())&&at.isBefore(s.endsAt())).findFirst();
+   Shift covering=null;
+   for(Shift shift:shifts){
+    if(!shift.actorId().equals(actor)||at.isBefore(shift.startsAt())||!at.isBefore(shift.endsAt()))continue;
+    if(covering!=null&&!covering.equals(shift))throw bad();
+    covering=shift;
+   }
+   return Optional.ofNullable(covering);
   }
  }
 }

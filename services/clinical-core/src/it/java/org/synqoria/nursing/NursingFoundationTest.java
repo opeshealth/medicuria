@@ -43,6 +43,29 @@ final class NursingFoundationTest {
  private static String feed(String source,boolean carries,Instant generated,String shifts){
   return "{\"source\":\""+source+"\",\"carriesPermissions\":"+carries+",\"generatedAt\":\""+generated+"\",\"shifts\":"+shifts+"}";
  }
+ @Test void overlappingAssignmentsAreAmbiguousInEitherFeedOrder(){
+  Instant now=Instant.parse("2030-01-01T10:00:00Z");
+  UUID nurse=UUID.randomUUID();
+  var first=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),now.minusSeconds(60),now.plusSeconds(60));
+  var overlapping=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),now,now.plusSeconds(120));
+  for(var roster:List.of(NursingFixture.publishedFeed(now,first,overlapping),NursingFixture.publishedFeed(now,overlapping,first))){
+   NursingFixture.refused("shift_authority_unavailable",()->roster.covering(nurse,now));
+  }
+  var conflictingCopy=new ShiftAuthority.Shift(nurse,first.shiftId(),now,first.endsAt());
+  NursingFixture.refused("shift_authority_unavailable",()->NursingFixture.publishedFeed(now,first,conflictingCopy).covering(nurse,now));
+ }
+ @Test void adjacentShiftsHaveOneOwnerAtTheBoundary(){
+  Instant change=Instant.parse("2030-01-01T12:00:00Z");
+  UUID nurse=UUID.randomUUID();
+  var outgoing=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),change.minusSeconds(60),change);
+  var incoming=new ShiftAuthority.Shift(nurse,UUID.randomUUID(),change,change.plusSeconds(60));
+  var colleague=new ShiftAuthority.Shift(UUID.randomUUID(),UUID.randomUUID(),outgoing.startsAt(),incoming.endsAt());
+  var roster=NursingFixture.publishedFeed(change,incoming,colleague,outgoing,incoming);
+  assertEquals(outgoing,roster.covering(nurse,change.minusNanos(1)).orElseThrow());
+  assertEquals(incoming,roster.covering(nurse,change).orElseThrow());
+  assertEquals(colleague,roster.covering(colleague.actorId(),change).orElseThrow());
+  assertTrue(roster.covering(nurse,incoming.endsAt()).isEmpty());
+ }
  @Test void theShiftFeedIsConsumedFailClosed(){
   Instant now=Instant.parse("2030-01-01T10:00:00Z");UUID actor=UUID.randomUUID(),shift=UUID.randomUUID();
   String row="[{\"actor_id\":\""+actor+"\",\"shift_id\":\""+shift+"\",\"starts_at\":\"2030-01-01T07:00:00Z\",\"ends_at\":\"2030-01-01T15:00:00Z\"}]";
