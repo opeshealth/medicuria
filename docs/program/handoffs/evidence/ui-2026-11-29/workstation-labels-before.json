@@ -1,0 +1,1508 @@
+{
+  "application": "30389c4e816aba26c7a4af34099f168f2f639978",
+  "build": "3Pose_HWeWRG4HEHHRCBM",
+  "browser": "158.0.8127.88",
+  "startedUTC": "2026-11-29T06:28:57.283Z",
+  "scope": "One registered entrance for each module plus thirteen shared or alternate tasks. Publicly rendered headings and navigation only.",
+  "writesAttempted": 0,
+  "cases": [
+    {
+      "screen": "M01-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M01-S01"
+      ],
+      "taskLinkCodes": [
+        "M01-S01"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M02-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M02",
+        "M02-S01"
+      ],
+      "taskLinkCodes": [
+        "M02-S01",
+        "M02-S02",
+        "M02-S03",
+        "M02-S04",
+        "M02-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M03-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M03-S01"
+      ],
+      "taskLinkCodes": [
+        "M03-S01"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M16-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M16",
+        "M16-S01"
+      ],
+      "taskLinkCodes": [
+        "M16-S01",
+        "M16-S02",
+        "M16-S03",
+        "M16-S04",
+        "M16-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M18-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M04-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M05-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M06-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [
+        "M06-S01"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M07-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M07",
+        "M07-S01"
+      ],
+      "taskLinkCodes": [
+        "M07-S01",
+        "M07-S02",
+        "M07-S03",
+        "M07-S04",
+        "M07-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M08-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M08",
+        "M08-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [
+        "M08"
+      ],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M09-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M09-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M10-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M14-S01",
+      "language": "en",
+      "error": "TimeoutError"
+    },
+    {
+      "screen": "M17-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M17",
+        "M17-S01"
+      ],
+      "taskLinkCodes": [
+        "M17-S01",
+        "M17-S02",
+        "M17-S03",
+        "M17-S04"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M11-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M12-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M12",
+        "M12-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M13-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M15-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M15",
+        "M15-S01"
+      ],
+      "taskLinkCodes": [
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M36-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M36",
+        "M36-S01"
+      ],
+      "taskLinkCodes": [
+        "M36-S01",
+        "M36-S02",
+        "M36-S03",
+        "M36-S04",
+        "M36-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M21-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M22-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M23-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M25-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M26-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M27-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M37-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M37",
+        "M37-S01"
+      ],
+      "taskLinkCodes": [
+        "M37-S01",
+        "M37-S02",
+        "M37-S03",
+        "M37-S04"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M19-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M19"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M20-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M20",
+        "M20-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M24-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M33-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M33",
+        "M33-S01"
+      ],
+      "taskLinkCodes": [
+        "M33-S01",
+        "M33-S02",
+        "M33-S03",
+        "M33-S04",
+        "M33-S05",
+        "M33-S06",
+        "M33-S07"
+      ],
+      "navigationLabelCodes": [
+        "M33"
+      ],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M28-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M29-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M30-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M31-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M32-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M32",
+        "M32-S01"
+      ],
+      "taskLinkCodes": [
+        "M32-S01",
+        "M32-S02",
+        "M32-S03",
+        "M32-S04",
+        "M32-S05"
+      ],
+      "navigationLabelCodes": [
+        "M32"
+      ],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M34-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M34",
+        "M34-S01"
+      ],
+      "taskLinkCodes": [
+        "M34-S01",
+        "M34-S02",
+        "M34-S03",
+        "M34-S04",
+        "M34-S05"
+      ],
+      "navigationLabelCodes": [
+        "M34"
+      ],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M35-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M35",
+        "M35-S01"
+      ],
+      "taskLinkCodes": [
+        "M35-S01",
+        "M35-S02",
+        "M35-S03",
+        "M35-S04",
+        "M35-S05",
+        "M35-S06"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M38-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M39-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M40-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "G-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "G-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "G-S06",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M03-S02",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M03",
+        "M03-S02"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M04-S03",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M05-S03",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M05",
+        "M05-S03"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M06-S03",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [
+        "M06-S03"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M08-S02",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M08",
+        "M08-S02"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [
+        "M08"
+      ],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M12-S05",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M12",
+        "M12-S05"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M17-P01-S01",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M17",
+        "M17-P01-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M27-S03",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M29-S03",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M31-S02",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M33-S07",
+      "language": "en",
+      "status": 200,
+      "documentLanguage": "en",
+      "headingCodes": [
+        "M33",
+        "M33-S07",
+        "G-S09"
+      ],
+      "taskLinkCodes": [
+        "M33-S01",
+        "M33-S02",
+        "M33-S03",
+        "M33-S04",
+        "M33-S05",
+        "M33-S06",
+        "M33-S07"
+      ],
+      "navigationLabelCodes": [
+        "M33"
+      ],
+      "pageWidth": 1440,
+      "viewportWidth": 1440
+    },
+    {
+      "screen": "M01-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M01-S01"
+      ],
+      "taskLinkCodes": [
+        "M01-S01"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M02-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M02",
+        "M02-S01"
+      ],
+      "taskLinkCodes": [
+        "M02-S01",
+        "M02-S02",
+        "M02-S03",
+        "M02-S04",
+        "M02-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M03-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M03-S01"
+      ],
+      "taskLinkCodes": [
+        "M03-S01"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M16-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M16",
+        "M16-S01"
+      ],
+      "taskLinkCodes": [
+        "M16-S01",
+        "M16-S02",
+        "M16-S03",
+        "M16-S04",
+        "M16-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M18-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M04-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M05-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M06-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [
+        "M06-S01"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M07-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M07",
+        "M07-S01"
+      ],
+      "taskLinkCodes": [
+        "M07-S01",
+        "M07-S02",
+        "M07-S03",
+        "M07-S04",
+        "M07-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M08-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M08",
+        "M08-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [
+        "M08"
+      ],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M09-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M09-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M10-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M14-S01",
+      "language": "fr",
+      "error": "TimeoutError"
+    },
+    {
+      "screen": "M17-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M17",
+        "M17-S01"
+      ],
+      "taskLinkCodes": [
+        "M17-S01",
+        "M17-S02",
+        "M17-S03",
+        "M17-S04"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M11-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M12-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M12",
+        "M12-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M13-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M15-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M15",
+        "M15-S01"
+      ],
+      "taskLinkCodes": [
+        "M15-S01",
+        "M15-S02",
+        "M15-S03",
+        "M15-S04",
+        "M15-S05",
+        "M15-S06"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M36-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M36",
+        "M36-S01"
+      ],
+      "taskLinkCodes": [
+        "M36-S01",
+        "M36-S02",
+        "M36-S03",
+        "M36-S04",
+        "M36-S05"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M21-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M22-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M23-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M25-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M26-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M27-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M37-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M37",
+        "M37-S01"
+      ],
+      "taskLinkCodes": [
+        "M37-S01",
+        "M37-S02",
+        "M37-S03",
+        "M37-S04"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M19-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M19"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M20-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M20",
+        "M20-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M24-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M33-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M33",
+        "M33-S01"
+      ],
+      "taskLinkCodes": [
+        "M33-S01",
+        "M33-S02",
+        "M33-S03",
+        "M33-S04",
+        "M33-S05",
+        "M33-S06",
+        "M33-S07"
+      ],
+      "navigationLabelCodes": [
+        "M33"
+      ],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M28-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M29-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M30-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M31-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M32-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M32",
+        "M32-S01"
+      ],
+      "taskLinkCodes": [
+        "M32-S01",
+        "M32-S02",
+        "M32-S03",
+        "M32-S04",
+        "M32-S05"
+      ],
+      "navigationLabelCodes": [
+        "M32"
+      ],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M34-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M34",
+        "M34-S01"
+      ],
+      "taskLinkCodes": [
+        "M34-S01",
+        "M34-S02",
+        "M34-S03",
+        "M34-S04",
+        "M34-S05"
+      ],
+      "navigationLabelCodes": [
+        "M34"
+      ],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M35-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M35",
+        "M35-S01"
+      ],
+      "taskLinkCodes": [
+        "M35-S01",
+        "M35-S02",
+        "M35-S03",
+        "M35-S04",
+        "M35-S05",
+        "M35-S06"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M38-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M39-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M40-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "G-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "G-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "G-S06",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M03-S02",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M03",
+        "M03-S02"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M04-S03",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M05-S03",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M05",
+        "M05-S03"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M06-S03",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [
+        "M06-S03"
+      ],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M08-S02",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M08",
+        "M08-S02"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [
+        "M08"
+      ],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M12-S05",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M12",
+        "M12-S05"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M17-P01-S01",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M17",
+        "M17-P01-S01"
+      ],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M27-S03",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M29-S03",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M31-S02",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [],
+      "taskLinkCodes": [],
+      "navigationLabelCodes": [],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    },
+    {
+      "screen": "M33-S07",
+      "language": "fr",
+      "status": 200,
+      "documentLanguage": "fr",
+      "headingCodes": [
+        "M33",
+        "M33-S07",
+        "G-S09"
+      ],
+      "taskLinkCodes": [
+        "M33-S01",
+        "M33-S02",
+        "M33-S03",
+        "M33-S04",
+        "M33-S05",
+        "M33-S06",
+        "M33-S07"
+      ],
+      "navigationLabelCodes": [
+        "M33"
+      ],
+      "pageWidth": 320,
+      "viewportWidth": 320
+    }
+  ],
+  "buildAtEnd": "3Pose_HWeWRG4HEHHRCBM",
+  "finishedUTC": "2026-11-29T06:30:16.733Z",
+  "summary": {
+    "completed": 104,
+    "withHeadingCodes": 50,
+    "withTaskLinkCodes": 32,
+    "withNavigationLabelCodes": 12,
+    "languageMismatches": 2,
+    "overflows": 0
+  }
+}

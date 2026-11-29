@@ -1,0 +1,4754 @@
+{
+  "schemaVersion": "synqoria.operations-directory-navigation.v1",
+  "status": "RETURN_FOCUS_REPAIR_SOURCE_FROZEN_INSTALLED_POSITIVE_PENDING",
+  "sourceBase": "038d10cf",
+  "repositoryHeadAtEvidence": "038d10cf69271d971b52aac096e0a82cf2f9cb29",
+  "scope": "Existing UI entry redirects/header/footer labels only; no auth/backend/domain commands",
+  "baseline": {
+    "installedBuildID": "ihF8W96iXCBrr9ss_LQ6m",
+    "strictTLS": true,
+    "browserContextsSerial": true,
+    "writes": 0,
+    "blockedMutations": 0,
+    "operationsDirectory": {
+      "ordinaryEntry": "Normal Stores card -> existing M22 footer -> /workforce/operations",
+      "screenLinks": 35,
+      "moduleBadges": 7,
+      "forms": 0,
+      "inputsSelectsTextareas": 0,
+      "buttons": "English/French locale only"
+    },
+    "mortuaryDirectory": {
+      "ordinaryEntries": [
+        "Normal Mortuary card landing",
+        "Canonical M27 register -> existing footer",
+        "Operations directory -> Mortuary link"
+      ],
+      "screenLinks": 5,
+      "screenBadges": 5,
+      "forms": 0,
+      "inputsSelectsTextareas": 0,
+      "buttons": "English/French locale only"
+    },
+    "directoryObservations": [
+      {
+        "type": "operations",
+        "language": "en",
+        "entry": "Normal Stores card -> existing M22 footer",
+        "path": "/workforce/operations",
+        "documentLanguage": "en",
+        "mainLanguage": "en",
+        "screenLinks": [
+          "/workforce/operations/M21/M21-S01",
+          "/workforce/operations/M21/M21-S02",
+          "/workforce/operations/M21/M21-S03",
+          "/workforce/operations/M21/M21-S04",
+          "/workforce/operations/M21/M21-S05",
+          "/workforce/operations/M21/M21-S06",
+          "/workforce/operations/M22/M22-S01",
+          "/workforce/operations/M22/M22-S02",
+          "/workforce/operations/M22/M22-S03",
+          "/workforce/operations/M22/M22-S04",
+          "/workforce/operations/M22/M22-S05",
+          "/workforce/operations/M23/M23-S01",
+          "/workforce/operations/M23/M23-S02",
+          "/workforce/operations/M23/M23-S03",
+          "/workforce/operations/M23/M23-S04",
+          "/workforce/operations/M23/M23-S05",
+          "/workforce/operations/M25/M25-S01",
+          "/workforce/operations/M25/M25-S02",
+          "/workforce/operations/M25/M25-S03",
+          "/workforce/operations/M25/M25-S04",
+          "/workforce/operations/M25/M25-S05",
+          "/workforce/operations/M29/M29-S01",
+          "/workforce/operations/M29/M29-S02",
+          "/workforce/operations/M29/M29-S03",
+          "/workforce/operations/M29/M29-S04",
+          "/workforce/operations/M31/M31-S01",
+          "/workforce/operations/M31/M31-S02",
+          "/workforce/operations/M31/M31-S03",
+          "/workforce/operations/M31/M31-S04",
+          "/workforce/operations/M31/M31-S05",
+          "/workforce/operations/M31/M31-S06",
+          "/workforce/operations/M37/M37-S01",
+          "/workforce/operations/M37/M37-S02",
+          "/workforce/operations/M37/M37-S03",
+          "/workforce/operations/M37/M37-S04"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 7,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "en",
+        "entry": "Operations directory Mortuary link",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "en",
+        "mainLanguage": "en",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "en",
+        "entry": "Canonical M27-S01 existing footer",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "en",
+        "mainLanguage": "en",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "operations",
+        "language": "fr",
+        "entry": "Normal Stores card -> existing M22 footer",
+        "path": "/workforce/operations",
+        "documentLanguage": "fr",
+        "mainLanguage": "fr",
+        "screenLinks": [
+          "/workforce/operations/M21/M21-S01",
+          "/workforce/operations/M21/M21-S02",
+          "/workforce/operations/M21/M21-S03",
+          "/workforce/operations/M21/M21-S04",
+          "/workforce/operations/M21/M21-S05",
+          "/workforce/operations/M21/M21-S06",
+          "/workforce/operations/M22/M22-S01",
+          "/workforce/operations/M22/M22-S02",
+          "/workforce/operations/M22/M22-S03",
+          "/workforce/operations/M22/M22-S04",
+          "/workforce/operations/M22/M22-S05",
+          "/workforce/operations/M23/M23-S01",
+          "/workforce/operations/M23/M23-S02",
+          "/workforce/operations/M23/M23-S03",
+          "/workforce/operations/M23/M23-S04",
+          "/workforce/operations/M23/M23-S05",
+          "/workforce/operations/M25/M25-S01",
+          "/workforce/operations/M25/M25-S02",
+          "/workforce/operations/M25/M25-S03",
+          "/workforce/operations/M25/M25-S04",
+          "/workforce/operations/M25/M25-S05",
+          "/workforce/operations/M29/M29-S01",
+          "/workforce/operations/M29/M29-S02",
+          "/workforce/operations/M29/M29-S03",
+          "/workforce/operations/M29/M29-S04",
+          "/workforce/operations/M31/M31-S01",
+          "/workforce/operations/M31/M31-S02",
+          "/workforce/operations/M31/M31-S03",
+          "/workforce/operations/M31/M31-S04",
+          "/workforce/operations/M31/M31-S05",
+          "/workforce/operations/M31/M31-S06",
+          "/workforce/operations/M37/M37-S01",
+          "/workforce/operations/M37/M37-S02",
+          "/workforce/operations/M37/M37-S03",
+          "/workforce/operations/M37/M37-S04"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 7,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "fr",
+        "entry": "Operations directory Mortuary link",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "fr",
+        "mainLanguage": "fr",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "fr",
+        "entry": "Canonical M27-S01 existing footer",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "fr",
+        "mainLanguage": "fr",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "en",
+        "entry": "Normal Mortuary card landing",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "en",
+        "mainLanguage": "en",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "en",
+        "entry": "Normal Mortuary card -> canonical register -> existing footer",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "en",
+        "mainLanguage": "en",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "fr",
+        "entry": "Normal Mortuary card landing",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "fr",
+        "mainLanguage": "fr",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      },
+      {
+        "type": "mortuary",
+        "language": "fr",
+        "entry": "Normal Mortuary card -> canonical register -> existing footer",
+        "path": "/workforce/mortuary",
+        "documentLanguage": "fr",
+        "mainLanguage": "fr",
+        "screenLinks": [
+          "/workforce/operations/M27/M27-S01",
+          "/workforce/operations/M27/M27-S02",
+          "/workforce/operations/M27/M27-S03",
+          "/workforce/operations/M27/M27-S04",
+          "/workforce/operations/M27/M27-S05"
+        ],
+        "navigationOnly": true,
+        "forms": 0,
+        "inputControls": 0,
+        "buttons": [
+          {
+            "language": "en",
+            "type": "button"
+          },
+          {
+            "language": "fr",
+            "type": "button"
+          }
+        ],
+        "technicalModuleIDCount": 5,
+        "overflow": false
+      }
+    ],
+    "legacyDeepLinks": {
+      "distinctPairs": 40,
+      "languageCases": 80,
+      "canonicalHTTP200": 80,
+      "correctSavedLanguage": 80,
+      "observations": [
+        {
+          "id": "M21-S01",
+          "module": "M21",
+          "language": "en",
+          "legacy": "/workforce/operations/M21/M21-S01",
+          "expectedCanonical": "/workforce/clinical/M21-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S02",
+          "module": "M21",
+          "language": "en",
+          "legacy": "/workforce/operations/M21/M21-S02",
+          "expectedCanonical": "/workforce/clinical/M21-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S03",
+          "module": "M21",
+          "language": "en",
+          "legacy": "/workforce/operations/M21/M21-S03",
+          "expectedCanonical": "/workforce/clinical/M21-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S04",
+          "module": "M21",
+          "language": "en",
+          "legacy": "/workforce/operations/M21/M21-S04",
+          "expectedCanonical": "/workforce/clinical/M21-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S05",
+          "module": "M21",
+          "language": "en",
+          "legacy": "/workforce/operations/M21/M21-S05",
+          "expectedCanonical": "/workforce/clinical/M21-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S05",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S06",
+          "module": "M21",
+          "language": "en",
+          "legacy": "/workforce/operations/M21/M21-S06",
+          "expectedCanonical": "/workforce/clinical/M21-S06",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S06",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S06",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S01",
+          "module": "M22",
+          "language": "en",
+          "legacy": "/workforce/operations/M22/M22-S01",
+          "expectedCanonical": "/workforce/clinical/M22-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S02",
+          "module": "M22",
+          "language": "en",
+          "legacy": "/workforce/operations/M22/M22-S02",
+          "expectedCanonical": "/workforce/clinical/M22-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S03",
+          "module": "M22",
+          "language": "en",
+          "legacy": "/workforce/operations/M22/M22-S03",
+          "expectedCanonical": "/workforce/clinical/M22-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S04",
+          "module": "M22",
+          "language": "en",
+          "legacy": "/workforce/operations/M22/M22-S04",
+          "expectedCanonical": "/workforce/clinical/M22-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S05",
+          "module": "M22",
+          "language": "en",
+          "legacy": "/workforce/operations/M22/M22-S05",
+          "expectedCanonical": "/workforce/clinical/M22-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S05",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S01",
+          "module": "M23",
+          "language": "en",
+          "legacy": "/workforce/operations/M23/M23-S01",
+          "expectedCanonical": "/workforce/clinical/M23-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S02",
+          "module": "M23",
+          "language": "en",
+          "legacy": "/workforce/operations/M23/M23-S02",
+          "expectedCanonical": "/workforce/clinical/M23-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S03",
+          "module": "M23",
+          "language": "en",
+          "legacy": "/workforce/operations/M23/M23-S03",
+          "expectedCanonical": "/workforce/clinical/M23-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S04",
+          "module": "M23",
+          "language": "en",
+          "legacy": "/workforce/operations/M23/M23-S04",
+          "expectedCanonical": "/workforce/clinical/M23-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S05",
+          "module": "M23",
+          "language": "en",
+          "legacy": "/workforce/operations/M23/M23-S05",
+          "expectedCanonical": "/workforce/clinical/M23-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S05",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S01",
+          "module": "M25",
+          "language": "en",
+          "legacy": "/workforce/operations/M25/M25-S01",
+          "expectedCanonical": "/workforce/clinical/M25-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S02",
+          "module": "M25",
+          "language": "en",
+          "legacy": "/workforce/operations/M25/M25-S02",
+          "expectedCanonical": "/workforce/clinical/M25-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S03",
+          "module": "M25",
+          "language": "en",
+          "legacy": "/workforce/operations/M25/M25-S03",
+          "expectedCanonical": "/workforce/clinical/M25-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S04",
+          "module": "M25",
+          "language": "en",
+          "legacy": "/workforce/operations/M25/M25-S04",
+          "expectedCanonical": "/workforce/clinical/M25-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S05",
+          "module": "M25",
+          "language": "en",
+          "legacy": "/workforce/operations/M25/M25-S05",
+          "expectedCanonical": "/workforce/clinical/M25-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S05",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S01",
+          "module": "M29",
+          "language": "en",
+          "legacy": "/workforce/operations/M29/M29-S01",
+          "expectedCanonical": "/workforce/clinical/M29-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S02",
+          "module": "M29",
+          "language": "en",
+          "legacy": "/workforce/operations/M29/M29-S02",
+          "expectedCanonical": "/workforce/clinical/M29-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S03",
+          "module": "M29",
+          "language": "en",
+          "legacy": "/workforce/operations/M29/M29-S03",
+          "expectedCanonical": "/workforce/clinical/M29-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S04",
+          "module": "M29",
+          "language": "en",
+          "legacy": "/workforce/operations/M29/M29-S04",
+          "expectedCanonical": "/workforce/clinical/M29-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S01",
+          "module": "M31",
+          "language": "en",
+          "legacy": "/workforce/operations/M31/M31-S01",
+          "expectedCanonical": "/workforce/clinical/M31-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S02",
+          "module": "M31",
+          "language": "en",
+          "legacy": "/workforce/operations/M31/M31-S02",
+          "expectedCanonical": "/workforce/clinical/M31-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S03",
+          "module": "M31",
+          "language": "en",
+          "legacy": "/workforce/operations/M31/M31-S03",
+          "expectedCanonical": "/workforce/clinical/M31-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S04",
+          "module": "M31",
+          "language": "en",
+          "legacy": "/workforce/operations/M31/M31-S04",
+          "expectedCanonical": "/workforce/clinical/M31-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S05",
+          "module": "M31",
+          "language": "en",
+          "legacy": "/workforce/operations/M31/M31-S05",
+          "expectedCanonical": "/workforce/clinical/M31-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S05",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S06",
+          "module": "M31",
+          "language": "en",
+          "legacy": "/workforce/operations/M31/M31-S06",
+          "expectedCanonical": "/workforce/clinical/M31-S06",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S06",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S06",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S01",
+          "module": "M37",
+          "language": "en",
+          "legacy": "/workforce/operations/M37/M37-S01",
+          "expectedCanonical": "/workforce/clinical/M37-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S02",
+          "module": "M37",
+          "language": "en",
+          "legacy": "/workforce/operations/M37/M37-S02",
+          "expectedCanonical": "/workforce/clinical/M37-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S03",
+          "module": "M37",
+          "language": "en",
+          "legacy": "/workforce/operations/M37/M37-S03",
+          "expectedCanonical": "/workforce/clinical/M37-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S04",
+          "module": "M37",
+          "language": "en",
+          "legacy": "/workforce/operations/M37/M37-S04",
+          "expectedCanonical": "/workforce/clinical/M37-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S01",
+          "module": "M27",
+          "language": "en",
+          "legacy": "/workforce/operations/M27/M27-S01",
+          "expectedCanonical": "/workforce/clinical/M27-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S01",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S02",
+          "module": "M27",
+          "language": "en",
+          "legacy": "/workforce/operations/M27/M27-S02",
+          "expectedCanonical": "/workforce/clinical/M27-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S02",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S03",
+          "module": "M27",
+          "language": "en",
+          "legacy": "/workforce/operations/M27/M27-S03",
+          "expectedCanonical": "/workforce/clinical/M27-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S03",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S04",
+          "module": "M27",
+          "language": "en",
+          "legacy": "/workforce/operations/M27/M27-S04",
+          "expectedCanonical": "/workforce/clinical/M27-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S04",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S05",
+          "module": "M27",
+          "language": "en",
+          "legacy": "/workforce/operations/M27/M27-S05",
+          "expectedCanonical": "/workforce/clinical/M27-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S05",
+          "documentLanguage": "en",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S01",
+          "module": "M21",
+          "language": "fr",
+          "legacy": "/workforce/operations/M21/M21-S01",
+          "expectedCanonical": "/workforce/clinical/M21-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S02",
+          "module": "M21",
+          "language": "fr",
+          "legacy": "/workforce/operations/M21/M21-S02",
+          "expectedCanonical": "/workforce/clinical/M21-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S03",
+          "module": "M21",
+          "language": "fr",
+          "legacy": "/workforce/operations/M21/M21-S03",
+          "expectedCanonical": "/workforce/clinical/M21-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S04",
+          "module": "M21",
+          "language": "fr",
+          "legacy": "/workforce/operations/M21/M21-S04",
+          "expectedCanonical": "/workforce/clinical/M21-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S05",
+          "module": "M21",
+          "language": "fr",
+          "legacy": "/workforce/operations/M21/M21-S05",
+          "expectedCanonical": "/workforce/clinical/M21-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S05",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M21-S06",
+          "module": "M21",
+          "language": "fr",
+          "legacy": "/workforce/operations/M21/M21-S06",
+          "expectedCanonical": "/workforce/clinical/M21-S06",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S06",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M21/M21-S06",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S01",
+          "module": "M22",
+          "language": "fr",
+          "legacy": "/workforce/operations/M22/M22-S01",
+          "expectedCanonical": "/workforce/clinical/M22-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S02",
+          "module": "M22",
+          "language": "fr",
+          "legacy": "/workforce/operations/M22/M22-S02",
+          "expectedCanonical": "/workforce/clinical/M22-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S03",
+          "module": "M22",
+          "language": "fr",
+          "legacy": "/workforce/operations/M22/M22-S03",
+          "expectedCanonical": "/workforce/clinical/M22-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S04",
+          "module": "M22",
+          "language": "fr",
+          "legacy": "/workforce/operations/M22/M22-S04",
+          "expectedCanonical": "/workforce/clinical/M22-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M22-S05",
+          "module": "M22",
+          "language": "fr",
+          "legacy": "/workforce/operations/M22/M22-S05",
+          "expectedCanonical": "/workforce/clinical/M22-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S05",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M22/M22-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S01",
+          "module": "M23",
+          "language": "fr",
+          "legacy": "/workforce/operations/M23/M23-S01",
+          "expectedCanonical": "/workforce/clinical/M23-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S02",
+          "module": "M23",
+          "language": "fr",
+          "legacy": "/workforce/operations/M23/M23-S02",
+          "expectedCanonical": "/workforce/clinical/M23-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S03",
+          "module": "M23",
+          "language": "fr",
+          "legacy": "/workforce/operations/M23/M23-S03",
+          "expectedCanonical": "/workforce/clinical/M23-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S04",
+          "module": "M23",
+          "language": "fr",
+          "legacy": "/workforce/operations/M23/M23-S04",
+          "expectedCanonical": "/workforce/clinical/M23-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M23-S05",
+          "module": "M23",
+          "language": "fr",
+          "legacy": "/workforce/operations/M23/M23-S05",
+          "expectedCanonical": "/workforce/clinical/M23-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S05",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M23/M23-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S01",
+          "module": "M25",
+          "language": "fr",
+          "legacy": "/workforce/operations/M25/M25-S01",
+          "expectedCanonical": "/workforce/clinical/M25-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S02",
+          "module": "M25",
+          "language": "fr",
+          "legacy": "/workforce/operations/M25/M25-S02",
+          "expectedCanonical": "/workforce/clinical/M25-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S03",
+          "module": "M25",
+          "language": "fr",
+          "legacy": "/workforce/operations/M25/M25-S03",
+          "expectedCanonical": "/workforce/clinical/M25-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S04",
+          "module": "M25",
+          "language": "fr",
+          "legacy": "/workforce/operations/M25/M25-S04",
+          "expectedCanonical": "/workforce/clinical/M25-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M25-S05",
+          "module": "M25",
+          "language": "fr",
+          "legacy": "/workforce/operations/M25/M25-S05",
+          "expectedCanonical": "/workforce/clinical/M25-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S05",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M25/M25-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S01",
+          "module": "M29",
+          "language": "fr",
+          "legacy": "/workforce/operations/M29/M29-S01",
+          "expectedCanonical": "/workforce/clinical/M29-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S02",
+          "module": "M29",
+          "language": "fr",
+          "legacy": "/workforce/operations/M29/M29-S02",
+          "expectedCanonical": "/workforce/clinical/M29-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S03",
+          "module": "M29",
+          "language": "fr",
+          "legacy": "/workforce/operations/M29/M29-S03",
+          "expectedCanonical": "/workforce/clinical/M29-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M29-S04",
+          "module": "M29",
+          "language": "fr",
+          "legacy": "/workforce/operations/M29/M29-S04",
+          "expectedCanonical": "/workforce/clinical/M29-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M29/M29-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S01",
+          "module": "M31",
+          "language": "fr",
+          "legacy": "/workforce/operations/M31/M31-S01",
+          "expectedCanonical": "/workforce/clinical/M31-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S02",
+          "module": "M31",
+          "language": "fr",
+          "legacy": "/workforce/operations/M31/M31-S02",
+          "expectedCanonical": "/workforce/clinical/M31-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S03",
+          "module": "M31",
+          "language": "fr",
+          "legacy": "/workforce/operations/M31/M31-S03",
+          "expectedCanonical": "/workforce/clinical/M31-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S04",
+          "module": "M31",
+          "language": "fr",
+          "legacy": "/workforce/operations/M31/M31-S04",
+          "expectedCanonical": "/workforce/clinical/M31-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S05",
+          "module": "M31",
+          "language": "fr",
+          "legacy": "/workforce/operations/M31/M31-S05",
+          "expectedCanonical": "/workforce/clinical/M31-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S05",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M31-S06",
+          "module": "M31",
+          "language": "fr",
+          "legacy": "/workforce/operations/M31/M31-S06",
+          "expectedCanonical": "/workforce/clinical/M31-S06",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S06",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M31/M31-S06",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S01",
+          "module": "M37",
+          "language": "fr",
+          "legacy": "/workforce/operations/M37/M37-S01",
+          "expectedCanonical": "/workforce/clinical/M37-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S02",
+          "module": "M37",
+          "language": "fr",
+          "legacy": "/workforce/operations/M37/M37-S02",
+          "expectedCanonical": "/workforce/clinical/M37-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S03",
+          "module": "M37",
+          "language": "fr",
+          "legacy": "/workforce/operations/M37/M37-S03",
+          "expectedCanonical": "/workforce/clinical/M37-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M37-S04",
+          "module": "M37",
+          "language": "fr",
+          "legacy": "/workforce/operations/M37/M37-S04",
+          "expectedCanonical": "/workforce/clinical/M37-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M37/M37-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S01",
+          "module": "M27",
+          "language": "fr",
+          "legacy": "/workforce/operations/M27/M27-S01",
+          "expectedCanonical": "/workforce/clinical/M27-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S01",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S01",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S02",
+          "module": "M27",
+          "language": "fr",
+          "legacy": "/workforce/operations/M27/M27-S02",
+          "expectedCanonical": "/workforce/clinical/M27-S02",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S02",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S02",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S03",
+          "module": "M27",
+          "language": "fr",
+          "legacy": "/workforce/operations/M27/M27-S03",
+          "expectedCanonical": "/workforce/clinical/M27-S03",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S03",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S03",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S04",
+          "module": "M27",
+          "language": "fr",
+          "legacy": "/workforce/operations/M27/M27-S04",
+          "expectedCanonical": "/workforce/clinical/M27-S04",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S04",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S04",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        },
+        {
+          "id": "M27-S05",
+          "module": "M27",
+          "language": "fr",
+          "legacy": "/workforce/operations/M27/M27-S05",
+          "expectedCanonical": "/workforce/clinical/M27-S05",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S05",
+          "documentLanguage": "fr",
+          "redirects": [
+            {
+              "path": "/workforce/operations/M27/M27-S05",
+              "status": 307
+            }
+          ],
+          "canonicalReached": true
+        }
+      ]
+    },
+    "moduleAliasObservations": [
+      {
+        "module": "M21",
+        "language": "en",
+        "path": "/workforce/operations/M21",
+        "expectedFirstScreen": "M21-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M21",
+        "visibleScreenMarkers": [
+          "M21-S01"
+        ],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M22",
+        "language": "en",
+        "path": "/workforce/operations/M22",
+        "expectedFirstScreen": "M22-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M22",
+        "visibleScreenMarkers": [
+          "M22-S01"
+        ],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M23",
+        "language": "en",
+        "path": "/workforce/operations/M23",
+        "expectedFirstScreen": "M23-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M23",
+        "visibleScreenMarkers": [
+          "M23-S01"
+        ],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M25",
+        "language": "en",
+        "path": "/workforce/operations/M25",
+        "expectedFirstScreen": "M25-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M25",
+        "visibleScreenMarkers": [
+          "M25-S01"
+        ],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M29",
+        "language": "en",
+        "path": "/workforce/operations/M29",
+        "expectedFirstScreen": "M29-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M29",
+        "visibleScreenMarkers": [],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M31",
+        "language": "en",
+        "path": "/workforce/operations/M31",
+        "expectedFirstScreen": "M31-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M31",
+        "visibleScreenMarkers": [
+          "M31-S01"
+        ],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M37",
+        "language": "en",
+        "path": "/workforce/operations/M37",
+        "expectedFirstScreen": "M37-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M37",
+        "visibleScreenMarkers": [],
+        "documentLanguage": "en"
+      },
+      {
+        "module": "M21",
+        "language": "fr",
+        "path": "/workforce/operations/M21",
+        "expectedFirstScreen": "M21-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M21",
+        "visibleScreenMarkers": [
+          "M21-S01"
+        ],
+        "documentLanguage": "fr"
+      },
+      {
+        "module": "M22",
+        "language": "fr",
+        "path": "/workforce/operations/M22",
+        "expectedFirstScreen": "M22-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M22",
+        "visibleScreenMarkers": [
+          "M22-S01"
+        ],
+        "documentLanguage": "fr"
+      },
+      {
+        "module": "M23",
+        "language": "fr",
+        "path": "/workforce/operations/M23",
+        "expectedFirstScreen": "M23-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M23",
+        "visibleScreenMarkers": [
+          "M23-S01"
+        ],
+        "documentLanguage": "fr"
+      },
+      {
+        "module": "M25",
+        "language": "fr",
+        "path": "/workforce/operations/M25",
+        "expectedFirstScreen": "M25-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M25",
+        "visibleScreenMarkers": [
+          "M25-S01"
+        ],
+        "documentLanguage": "fr"
+      },
+      {
+        "module": "M29",
+        "language": "fr",
+        "path": "/workforce/operations/M29",
+        "expectedFirstScreen": "M29-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M29",
+        "visibleScreenMarkers": [],
+        "documentLanguage": "fr"
+      },
+      {
+        "module": "M31",
+        "language": "fr",
+        "path": "/workforce/operations/M31",
+        "expectedFirstScreen": "M31-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M31",
+        "visibleScreenMarkers": [
+          "M31-S01"
+        ],
+        "documentLanguage": "fr"
+      },
+      {
+        "module": "M37",
+        "language": "fr",
+        "path": "/workforce/operations/M37",
+        "expectedFirstScreen": "M37-S01",
+        "documentStatus": 200,
+        "finalPath": "/workforce/operations/M37",
+        "visibleScreenMarkers": [],
+        "documentLanguage": "fr"
+      }
+    ],
+    "bookmarkObservations": [
+      {
+        "language": "en",
+        "initialPublicURL": "/workforce/operations/M22/M22-S01?lang=en#workbench-heading",
+        "finalPath": "/workforce/clinical/M22-S01",
+        "retainedPublicQuery": "",
+        "retainedFragment": "#workbench-heading",
+        "documentLanguage": "en",
+        "scope": "Previously chosen normal login language; query override in a fresh unsigned browser not claimed."
+      },
+      {
+        "language": "fr",
+        "initialPublicURL": "/workforce/operations/M22/M22-S01?lang=fr#workbench-heading",
+        "finalPath": "/workforce/clinical/M22-S01",
+        "retainedPublicQuery": "",
+        "retainedFragment": "#workbench-heading",
+        "documentLanguage": "fr",
+        "scope": "Previously chosen normal login language; query override in a fresh unsigned browser not claimed."
+      }
+    ],
+    "rawEvidenceSHA256": {
+      "routeSweep": "ab9a5885a71cfc0e12af421cd674da9ba0eccef271ea91e7ddf9e273aa982bb7",
+      "nativeMortuary": "82351ad316eb6771e1c7e34ac2dfd91fffe04843647ee415b1238f5e113fa43e"
+    }
+  },
+  "candidate": {
+    "redirects": {
+      "/workforce/operations": "/workforce",
+      "/workforce/mortuary": "/workforce/clinical/M27-S01"
+    },
+    "backLinks": "Existing shared operations and dedicated M29/M31 frames return to /workforce with Back to your workspace / Retour à votre espace de travail. M27 keeps canonical register return on S02-S05 and workspace return on all five.",
+    "headers": "Visible developer IDs removed from M27/M29/M31 dedicated headers; data-screen-id/module-id retained. M27 duplicate brand removed.",
+    "M27FrenchSubtitles": {
+      "M27-S01": "Ouvrir le dossier de garde",
+      "M27-S02": "Enregistrer l’admission",
+      "M27-S03": "Enregistrer le transfert de garde",
+      "M27-S04": "Autoriser la remise",
+      "M27-S05": "Confirmer la remise"
+    },
+    "M27EnglishSubtitles": "Existing primaryAction values unchanged on all five screens.",
+    "safety": "Primary action controls, fail-closed checks, approvals, data fields and commands untouched. All40legacy redirects and all7in-place module alias renderers preserved.",
+    "translationReview": "Only wb.allModules review-queue EN/FR text synchronized; reviewed:false preserved. No clinical/linguistic acceptance inferred.",
+    "sourceSHA256": [
+      {
+        "path": "apps/web/app/workforce/operations/page.tsx",
+        "SHA256": "c010999860c10cdf5892269fe5678d6712e3a67d0a006bfd7678bfe9f56173a3"
+      },
+      {
+        "path": "apps/web/app/workforce/mortuary/page.tsx",
+        "SHA256": "9837f517202d7e7fb6b67869e773f53cc0999d1068b93aa17aeee842301bd7ee"
+      },
+      {
+        "path": "apps/web/components/OperationsWorkbench.tsx",
+        "SHA256": "5dac71553664f3abb46d8468cf9a7ef22eb946c2abea8d155be43fda5d4d8379"
+      },
+      {
+        "path": "apps/web/components/MortuaryWorkbench.tsx",
+        "SHA256": "2705c4dee704db9dc91cf3aeb876789d5a6bff417458a1f3c9383b530a7e6e3f"
+      },
+      {
+        "path": "apps/web/components/m29/M29ScreenFrame.tsx",
+        "SHA256": "92530d070eb48233482d6ee24aefa90371814ce534bcdc856fe98a06d59e7d6f"
+      },
+      {
+        "path": "apps/web/components/m31/TemplateFrame.tsx",
+        "SHA256": "93c1f833264e9b651eff0fab553c94f0ace9f170b8618ca06b2152bd1c650ac9"
+      },
+      {
+        "path": "apps/web/lib/m29/hierarchy.ts",
+        "SHA256": "d7ade37fbdda2a9f3abc7ea5c5135522f3e2f767bb3d72c791b1f24493811545"
+      },
+      {
+        "path": "apps/web/lib/m31/template-designer.ts",
+        "SHA256": "77a371cb5b46225e666566452ef573bbcdfdc2c7699750f8071cab120c96f339"
+      },
+      {
+        "path": "apps/web/lib/ops-lang/i18n.ts",
+        "SHA256": "c622fec8e75ed02d20142b25c52523fc11e1a94c9ef7c728c797798c700f8c5a"
+      },
+      {
+        "path": "docs/certification/FRENCH_REVIEW_QUEUE.json",
+        "SHA256": "ce8130d594531b3ac8963baded99eccea91d9fad266d35fd1f3be2089c67a1d6"
+      }
+    ],
+    "testSHA256": [
+      {
+        "path": "tests/operations_directory_navigation.test.mjs",
+        "SHA256": "780bf9a995d7c27cbf6c905ef20aad1b934e9893b2fe87f443cb04e25e7ee96e"
+      },
+      {
+        "path": "tests/operations_workspace_return.browser.mjs",
+        "SHA256": "eaad9e9edee9505240b816f4e94a669428cf65d6eb2d1dca5b2b3592234705d4"
+      },
+      {
+        "path": "tests/m29_hierarchy_screens.test.mjs",
+        "SHA256": "b59fc9429fe2343e917218145e171f893495e98d4d5380ac3fc2102c5e5bf8c6"
+      },
+      {
+        "path": "tests/m31_template_designer.test.mjs",
+        "SHA256": "597adc139c3ddc1096f60367e8d05c86b27c12ddbc024a8fd4138046355974ca"
+      }
+    ],
+    "unchangedSourceSHA256": [
+      {
+        "path": "apps/web/app/workforce/operations/[module]/[screen]/page.tsx",
+        "SHA256": "ade6703f75a55fba6eeb28d583eb21085fc918e534ed1862f348d74d829c329a"
+      },
+      {
+        "path": "apps/web/app/workforce/operations/[module]/page.tsx",
+        "SHA256": "baf30a567763cbb1b9aa946b47030ad5573f676b56ccac558850d168d8e38d1b"
+      },
+      {
+        "path": "apps/web/lib/operations-screen-catalog.json",
+        "SHA256": "a137695844a965c364b5034921819d05f5c9ed2c2586920781cfd9330759c551"
+      },
+      {
+        "path": "apps/web/lib/mortuary-screen-catalog.json",
+        "SHA256": "bafd8b59f2226bee65270f02f912e2ddbf6c3167bf22c9ffcc1fb37da07d0aa8"
+      },
+      {
+        "path": "apps/web/lib/operations-screen-flows.json",
+        "SHA256": "2cc264381330e2a6b7458cb1d763c5d9019ff6a3f8865db836e6a813a8a608ff"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "command": "node --test tests/operations_directory_navigation.test.mjs tests/m29_hierarchy_screens.test.mjs tests/m31_template_designer.test.mjs tests/m25_dispatch_board_frontend.test.mjs tests/m27_issue338_contract.test.mjs tests/ops_lang_parity.test.mjs",
+      "tests": 42,
+      "passed": 41,
+      "failed": 1,
+      "skipped": 0,
+      "remainingFailure": {
+        "test": "root routes export a specific title",
+        "file": "apps/web/app/workforce/nutrition/page.tsx",
+        "reason": "Existing redirect wrapper lacks metadata expected by the legacy parity test; outside this lease, reported to integration lead."
+      },
+      "routeTestDetails": "Actual route exports invoked with Next redirect/notFound boundaries; all40valid deep links, two invalid pairs and seven first-screen render aliases checked."
+    },
+    {
+      "command": "PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<native Chrome> node tests/operations_workspace_return.browser.mjs",
+      "result": "PASS",
+      "actualReact": "development StrictMode",
+      "renders": 40,
+      "assertionGroups": 176,
+      "languages": [
+        "en",
+        "fr"
+      ],
+      "widths": [
+        320,
+        1440
+      ],
+      "domainCommands": 0,
+      "scope": "Existing workbench components and frames with controlled GET responses; framework Link adapted only. Retained child action/refresh behavior is presentation-fixture evidence, not live clinical command verification. All five FR subtitles and unchanged English catalog subtitles asserted."
+    },
+    {
+      "command": "Targeted TypeScript createProgram using app tsconfig, modified route/frame roots plus dependencies, noEmit:true incremental:false",
+      "result": "PASS",
+      "diagnostics": 0
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    },
+    {
+      "stage": "postpublication30389c4e",
+      "command": "node --test --test-reporter=dot tests/operations_directory_navigation.test.mjs tests/m29_hierarchy_screens.test.mjs tests/m31_template_designer.test.mjs tests/m25_dispatch_board_frontend.test.mjs tests/m27_issue338_contract.test.mjs tests/ops_lang_parity.test.mjs",
+      "tests": 42,
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "note": "Previously reported unrelated nutrition metadata mismatch resolved by integration lead at this published head. Earlier41/42 result retained as history."
+    }
+  ],
+  "earlierCompatibilityCheck": {
+    "command": "node tests/m25_m27_presentation.browser.mjs",
+    "screenRenders": 40,
+    "assertions": 118,
+    "writes": 0,
+    "result": "PASS before final M27 subtitle-only change; final176-group fixture covers updated subtitles."
+  },
+  "intermediateTestCorrections": [
+    "New route fixture initially left JSX uncompiled for the alias export; corrected JSX compilation, then all23 route/M29/M31 checks passed.",
+    "New browser fixture initially named a JSX Link stub .js outside its TS loader; corrected fixture extension to .tsx, then156 groups passed; final subtitle assertions increased passing count to176.",
+    "Initial language parity run found wb.allModules review-queue drift; exact approved entry updated and queue assertion passes. The unrelated nutrition metadata failure remains explicitly reported."
+  ],
+  "installedAfter": {
+    "sourceFrozen": "30389c4e816aba26c7a4af34099f168f2f639978",
+    "buildID": "3Pose_HWeWRG4HEHHRCBM",
+    "buildStart": "3Pose_HWeWRG4HEHHRCBM",
+    "buildEnd": "3Pose_HWeWRG4HEHHRCBM",
+    "strictTLS": true,
+    "maximumBrowserContexts": 1,
+    "clinicalWrites": 0,
+    "blockedMutations": 0,
+    "startedAt": "2026-11-29T06:24:25.333Z",
+    "completedAt": "2026-11-29T06:27:45.736Z",
+    "baselinePreservedCanonicalJSONSHA256": "b5b0e0b095bc72db3400e29d068065b335bf812b472eb35d2a71bf9ed66e9bf6",
+    "summary": {
+      "legacyDeepLinkLanguageCases": 80,
+      "legacyExactCanonicalHTTP200": 80,
+      "functionalModuleAliasLanguageCases": 14,
+      "moduleAliasHTTP200InPlace": 14,
+      "retiredDirectoryEntryLanguageCases": 4,
+      "directoryLoops": 0,
+      "nativeMortuaryCardCanonicalLandings": 2,
+      "mortuaryTaskLanguageCases": 10,
+      "mortuaryExactSubtitlesAndGenuineRefusals": 10,
+      "keyboardTaskTransitionsFocusingWorkspaceContent": 8,
+      "dedicatedHeaderLanguageCasesWithoutDeveloperIDs": 8,
+      "keyboardFooterReturnsReachedCorrectDestinations": 14,
+      "immediateFooterFocusBODY": 14,
+      "boundedFocusFollowupsStillBODY": 4,
+      "pageErrors": 0,
+      "observedReadStatusCounts": {
+        "403": 168
+      },
+      "observedRefusalCodes": [
+        "service_access_denied",
+        "workforce_shift_inactive"
+      ]
+    },
+    "runner": {
+      "path": "docs/program/handoffs/evidence/ui-2026-11-29/operations-directory-navigation.cjs",
+      "SHA256": "40b19221ae75b87d61384b7f5c94e4f866c6099f7a237d921a3552240590a2ed",
+      "command": "EXPECTED_BUILD=<published build> PLAYWRIGHT_CORE_PATH=<native installed driver> CHROME_PATH=<native Chrome> node docs/program/handoffs/evidence/ui-2026-11-29/operations-directory-navigation.cjs <private output>"
+    },
+    "focusRunner": {
+      "path": "docs/program/handoffs/evidence/ui-2026-11-29/operations-directory-focus-readback.cjs",
+      "SHA256": "4139082e23621735b4b86e1501fd03b9205e2c411e78ba20143f8a3154651629",
+      "scope": "Independent serial normal Stores and Mortuary sessions; wait up to1500ms for workspace-content focus after actual keyboard footer navigation."
+    },
+    "rawEvidenceSHA256": {
+      "broad": "8e2eaa9aa990b73146b878f9c2214c8067b85528f172bdfe5e59dfd8985574d2",
+      "boundedFocus": "4f3c33c86524149b55a0e326ec07473e792edcb9dc8f99fdd8efb80362973f06"
+    },
+    "observations": {
+      "schemaVersion": "synqoria.operations-directory-navigation.postpublication.v1",
+      "startedAt": "2026-11-29T06:24:25.333Z",
+      "sourceHeadAtStart": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "buildStart": "3Pose_HWeWRG4HEHHRCBM",
+      "strictTLS": true,
+      "maximumBrowserContexts": 1,
+      "clinicalWrites": 0,
+      "blockedMutations": 0,
+      "deepLinks": [
+        {
+          "module": "M21",
+          "id": "M21-S01",
+          "legacy": "/workforce/operations/M21/M21-S01",
+          "canonical": "/workforce/clinical/M21-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S02",
+          "legacy": "/workforce/operations/M21/M21-S02",
+          "canonical": "/workforce/clinical/M21-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S03",
+          "legacy": "/workforce/operations/M21/M21-S03",
+          "canonical": "/workforce/clinical/M21-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S04",
+          "legacy": "/workforce/operations/M21/M21-S04",
+          "canonical": "/workforce/clinical/M21-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S05",
+          "legacy": "/workforce/operations/M21/M21-S05",
+          "canonical": "/workforce/clinical/M21-S05",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S05",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S06",
+          "legacy": "/workforce/operations/M21/M21-S06",
+          "canonical": "/workforce/clinical/M21-S06",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S06",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S01",
+          "legacy": "/workforce/operations/M22/M22-S01",
+          "canonical": "/workforce/clinical/M22-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S02",
+          "legacy": "/workforce/operations/M22/M22-S02",
+          "canonical": "/workforce/clinical/M22-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S03",
+          "legacy": "/workforce/operations/M22/M22-S03",
+          "canonical": "/workforce/clinical/M22-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S04",
+          "legacy": "/workforce/operations/M22/M22-S04",
+          "canonical": "/workforce/clinical/M22-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S05",
+          "legacy": "/workforce/operations/M22/M22-S05",
+          "canonical": "/workforce/clinical/M22-S05",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S05",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S01",
+          "legacy": "/workforce/operations/M23/M23-S01",
+          "canonical": "/workforce/clinical/M23-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S02",
+          "legacy": "/workforce/operations/M23/M23-S02",
+          "canonical": "/workforce/clinical/M23-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S03",
+          "legacy": "/workforce/operations/M23/M23-S03",
+          "canonical": "/workforce/clinical/M23-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S04",
+          "legacy": "/workforce/operations/M23/M23-S04",
+          "canonical": "/workforce/clinical/M23-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S05",
+          "legacy": "/workforce/operations/M23/M23-S05",
+          "canonical": "/workforce/clinical/M23-S05",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S05",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S01",
+          "legacy": "/workforce/operations/M25/M25-S01",
+          "canonical": "/workforce/clinical/M25-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S02",
+          "legacy": "/workforce/operations/M25/M25-S02",
+          "canonical": "/workforce/clinical/M25-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S03",
+          "legacy": "/workforce/operations/M25/M25-S03",
+          "canonical": "/workforce/clinical/M25-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S04",
+          "legacy": "/workforce/operations/M25/M25-S04",
+          "canonical": "/workforce/clinical/M25-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S05",
+          "legacy": "/workforce/operations/M25/M25-S05",
+          "canonical": "/workforce/clinical/M25-S05",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S05",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S01",
+          "legacy": "/workforce/operations/M29/M29-S01",
+          "canonical": "/workforce/clinical/M29-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S02",
+          "legacy": "/workforce/operations/M29/M29-S02",
+          "canonical": "/workforce/clinical/M29-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S03",
+          "legacy": "/workforce/operations/M29/M29-S03",
+          "canonical": "/workforce/clinical/M29-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S04",
+          "legacy": "/workforce/operations/M29/M29-S04",
+          "canonical": "/workforce/clinical/M29-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S01",
+          "legacy": "/workforce/operations/M31/M31-S01",
+          "canonical": "/workforce/clinical/M31-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S02",
+          "legacy": "/workforce/operations/M31/M31-S02",
+          "canonical": "/workforce/clinical/M31-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S03",
+          "legacy": "/workforce/operations/M31/M31-S03",
+          "canonical": "/workforce/clinical/M31-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S04",
+          "legacy": "/workforce/operations/M31/M31-S04",
+          "canonical": "/workforce/clinical/M31-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S05",
+          "legacy": "/workforce/operations/M31/M31-S05",
+          "canonical": "/workforce/clinical/M31-S05",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S05",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S06",
+          "legacy": "/workforce/operations/M31/M31-S06",
+          "canonical": "/workforce/clinical/M31-S06",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S06",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S01",
+          "legacy": "/workforce/operations/M37/M37-S01",
+          "canonical": "/workforce/clinical/M37-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S02",
+          "legacy": "/workforce/operations/M37/M37-S02",
+          "canonical": "/workforce/clinical/M37-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S03",
+          "legacy": "/workforce/operations/M37/M37-S03",
+          "canonical": "/workforce/clinical/M37-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S04",
+          "legacy": "/workforce/operations/M37/M37-S04",
+          "canonical": "/workforce/clinical/M37-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S01",
+          "legacy": "/workforce/operations/M27/M27-S01",
+          "canonical": "/workforce/clinical/M27-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S01",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S02",
+          "legacy": "/workforce/operations/M27/M27-S02",
+          "canonical": "/workforce/clinical/M27-S02",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S02",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S03",
+          "legacy": "/workforce/operations/M27/M27-S03",
+          "canonical": "/workforce/clinical/M27-S03",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S03",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S04",
+          "legacy": "/workforce/operations/M27/M27-S04",
+          "canonical": "/workforce/clinical/M27-S04",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S04",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S05",
+          "legacy": "/workforce/operations/M27/M27-S05",
+          "canonical": "/workforce/clinical/M27-S05",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S05",
+          "documentLanguage": "en",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S01",
+          "legacy": "/workforce/operations/M21/M21-S01",
+          "canonical": "/workforce/clinical/M21-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S02",
+          "legacy": "/workforce/operations/M21/M21-S02",
+          "canonical": "/workforce/clinical/M21-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S03",
+          "legacy": "/workforce/operations/M21/M21-S03",
+          "canonical": "/workforce/clinical/M21-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S04",
+          "legacy": "/workforce/operations/M21/M21-S04",
+          "canonical": "/workforce/clinical/M21-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S05",
+          "legacy": "/workforce/operations/M21/M21-S05",
+          "canonical": "/workforce/clinical/M21-S05",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S05",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M21",
+          "id": "M21-S06",
+          "legacy": "/workforce/operations/M21/M21-S06",
+          "canonical": "/workforce/clinical/M21-S06",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M21-S06",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S01",
+          "legacy": "/workforce/operations/M22/M22-S01",
+          "canonical": "/workforce/clinical/M22-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S02",
+          "legacy": "/workforce/operations/M22/M22-S02",
+          "canonical": "/workforce/clinical/M22-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S03",
+          "legacy": "/workforce/operations/M22/M22-S03",
+          "canonical": "/workforce/clinical/M22-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S04",
+          "legacy": "/workforce/operations/M22/M22-S04",
+          "canonical": "/workforce/clinical/M22-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M22",
+          "id": "M22-S05",
+          "legacy": "/workforce/operations/M22/M22-S05",
+          "canonical": "/workforce/clinical/M22-S05",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M22-S05",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S01",
+          "legacy": "/workforce/operations/M23/M23-S01",
+          "canonical": "/workforce/clinical/M23-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S02",
+          "legacy": "/workforce/operations/M23/M23-S02",
+          "canonical": "/workforce/clinical/M23-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S03",
+          "legacy": "/workforce/operations/M23/M23-S03",
+          "canonical": "/workforce/clinical/M23-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S04",
+          "legacy": "/workforce/operations/M23/M23-S04",
+          "canonical": "/workforce/clinical/M23-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M23",
+          "id": "M23-S05",
+          "legacy": "/workforce/operations/M23/M23-S05",
+          "canonical": "/workforce/clinical/M23-S05",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M23-S05",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S01",
+          "legacy": "/workforce/operations/M25/M25-S01",
+          "canonical": "/workforce/clinical/M25-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S02",
+          "legacy": "/workforce/operations/M25/M25-S02",
+          "canonical": "/workforce/clinical/M25-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S03",
+          "legacy": "/workforce/operations/M25/M25-S03",
+          "canonical": "/workforce/clinical/M25-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S04",
+          "legacy": "/workforce/operations/M25/M25-S04",
+          "canonical": "/workforce/clinical/M25-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M25",
+          "id": "M25-S05",
+          "legacy": "/workforce/operations/M25/M25-S05",
+          "canonical": "/workforce/clinical/M25-S05",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M25-S05",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S01",
+          "legacy": "/workforce/operations/M29/M29-S01",
+          "canonical": "/workforce/clinical/M29-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S02",
+          "legacy": "/workforce/operations/M29/M29-S02",
+          "canonical": "/workforce/clinical/M29-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S03",
+          "legacy": "/workforce/operations/M29/M29-S03",
+          "canonical": "/workforce/clinical/M29-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M29",
+          "id": "M29-S04",
+          "legacy": "/workforce/operations/M29/M29-S04",
+          "canonical": "/workforce/clinical/M29-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M29-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S01",
+          "legacy": "/workforce/operations/M31/M31-S01",
+          "canonical": "/workforce/clinical/M31-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S02",
+          "legacy": "/workforce/operations/M31/M31-S02",
+          "canonical": "/workforce/clinical/M31-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S03",
+          "legacy": "/workforce/operations/M31/M31-S03",
+          "canonical": "/workforce/clinical/M31-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S04",
+          "legacy": "/workforce/operations/M31/M31-S04",
+          "canonical": "/workforce/clinical/M31-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S05",
+          "legacy": "/workforce/operations/M31/M31-S05",
+          "canonical": "/workforce/clinical/M31-S05",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S05",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M31",
+          "id": "M31-S06",
+          "legacy": "/workforce/operations/M31/M31-S06",
+          "canonical": "/workforce/clinical/M31-S06",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M31-S06",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S01",
+          "legacy": "/workforce/operations/M37/M37-S01",
+          "canonical": "/workforce/clinical/M37-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S02",
+          "legacy": "/workforce/operations/M37/M37-S02",
+          "canonical": "/workforce/clinical/M37-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S03",
+          "legacy": "/workforce/operations/M37/M37-S03",
+          "canonical": "/workforce/clinical/M37-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M37",
+          "id": "M37-S04",
+          "legacy": "/workforce/operations/M37/M37-S04",
+          "canonical": "/workforce/clinical/M37-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M37-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S01",
+          "legacy": "/workforce/operations/M27/M27-S01",
+          "canonical": "/workforce/clinical/M27-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S01",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S02",
+          "legacy": "/workforce/operations/M27/M27-S02",
+          "canonical": "/workforce/clinical/M27-S02",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S02",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S03",
+          "legacy": "/workforce/operations/M27/M27-S03",
+          "canonical": "/workforce/clinical/M27-S03",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S03",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S04",
+          "legacy": "/workforce/operations/M27/M27-S04",
+          "canonical": "/workforce/clinical/M27-S04",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S04",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        },
+        {
+          "module": "M27",
+          "id": "M27-S05",
+          "legacy": "/workforce/operations/M27/M27-S05",
+          "canonical": "/workforce/clinical/M27-S05",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S05",
+          "documentLanguage": "fr",
+          "canonicalReached": true
+        }
+      ],
+      "moduleAliases": [
+        {
+          "module": "M21",
+          "language": "en",
+          "path": "/workforce/operations/M21",
+          "expectedFirstScreen": "M21-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M21",
+          "visibleScreenMarkers": [
+            "M21-S01"
+          ],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M22",
+          "language": "en",
+          "path": "/workforce/operations/M22",
+          "expectedFirstScreen": "M22-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M22",
+          "visibleScreenMarkers": [
+            "M22-S01"
+          ],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M23",
+          "language": "en",
+          "path": "/workforce/operations/M23",
+          "expectedFirstScreen": "M23-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M23",
+          "visibleScreenMarkers": [
+            "M23-S01"
+          ],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M25",
+          "language": "en",
+          "path": "/workforce/operations/M25",
+          "expectedFirstScreen": "M25-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M25",
+          "visibleScreenMarkers": [
+            "M25-S01"
+          ],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M29",
+          "language": "en",
+          "path": "/workforce/operations/M29",
+          "expectedFirstScreen": "M29-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M29",
+          "visibleScreenMarkers": [
+            "M29-S01"
+          ],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M31",
+          "language": "en",
+          "path": "/workforce/operations/M31",
+          "expectedFirstScreen": "M31-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M31",
+          "visibleScreenMarkers": [
+            "M31-S01"
+          ],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M37",
+          "language": "en",
+          "path": "/workforce/operations/M37",
+          "expectedFirstScreen": "M37-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M37",
+          "visibleScreenMarkers": [],
+          "documentLanguage": "en"
+        },
+        {
+          "module": "M21",
+          "language": "fr",
+          "path": "/workforce/operations/M21",
+          "expectedFirstScreen": "M21-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M21",
+          "visibleScreenMarkers": [
+            "M21-S01"
+          ],
+          "documentLanguage": "fr"
+        },
+        {
+          "module": "M22",
+          "language": "fr",
+          "path": "/workforce/operations/M22",
+          "expectedFirstScreen": "M22-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M22",
+          "visibleScreenMarkers": [
+            "M22-S01"
+          ],
+          "documentLanguage": "fr"
+        },
+        {
+          "module": "M23",
+          "language": "fr",
+          "path": "/workforce/operations/M23",
+          "expectedFirstScreen": "M23-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M23",
+          "visibleScreenMarkers": [
+            "M23-S01"
+          ],
+          "documentLanguage": "fr"
+        },
+        {
+          "module": "M25",
+          "language": "fr",
+          "path": "/workforce/operations/M25",
+          "expectedFirstScreen": "M25-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M25",
+          "visibleScreenMarkers": [
+            "M25-S01"
+          ],
+          "documentLanguage": "fr"
+        },
+        {
+          "module": "M29",
+          "language": "fr",
+          "path": "/workforce/operations/M29",
+          "expectedFirstScreen": "M29-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M29",
+          "visibleScreenMarkers": [
+            "M29-S01"
+          ],
+          "documentLanguage": "fr"
+        },
+        {
+          "module": "M31",
+          "language": "fr",
+          "path": "/workforce/operations/M31",
+          "expectedFirstScreen": "M31-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M31",
+          "visibleScreenMarkers": [
+            "M31-S01"
+          ],
+          "documentLanguage": "fr"
+        },
+        {
+          "module": "M37",
+          "language": "fr",
+          "path": "/workforce/operations/M37",
+          "expectedFirstScreen": "M37-S01",
+          "documentStatus": 200,
+          "finalPath": "/workforce/operations/M37",
+          "visibleScreenMarkers": [],
+          "documentLanguage": "fr"
+        }
+      ],
+      "returns": [
+        {
+          "from": "Ordinary Stores first workstation footer",
+          "language": "en",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M27-S05 canonical register return",
+          "language": "en",
+          "path": "/workforce/clinical/M27-S01",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY"
+        },
+        {
+          "from": "Mortuary register footer",
+          "language": "en",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M29-S01 dedicated frame footer",
+          "language": "en",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M29-S04 dedicated frame footer",
+          "language": "en",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M31-S02 dedicated frame footer",
+          "language": "en",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M31-S03 dedicated frame footer",
+          "language": "en",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "Ordinary Stores first workstation footer",
+          "language": "fr",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M27-S05 canonical register return",
+          "language": "fr",
+          "path": "/workforce/clinical/M27-S01",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY"
+        },
+        {
+          "from": "Mortuary register footer",
+          "language": "fr",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M29-S01 dedicated frame footer",
+          "language": "fr",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M29-S04 dedicated frame footer",
+          "language": "fr",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M31-S02 dedicated frame footer",
+          "language": "fr",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        },
+        {
+          "from": "M31-S03 dedicated frame footer",
+          "language": "fr",
+          "path": "/workforce",
+          "activation": "keyboard Enter",
+          "focusAfter": "BODY",
+          "overflow": false
+        }
+      ],
+      "directoryEntries": [
+        {
+          "entry": "/workforce/operations",
+          "target": "/workforce",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce",
+          "legacyDirectoryScreenLinks": 0
+        },
+        {
+          "entry": "/workforce/mortuary",
+          "target": "/workforce/clinical/M27-S01",
+          "language": "en",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S01",
+          "legacyDirectoryScreenLinks": 0
+        },
+        {
+          "entry": "/workforce/operations",
+          "target": "/workforce",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce",
+          "legacyDirectoryScreenLinks": 0
+        },
+        {
+          "entry": "/workforce/mortuary",
+          "target": "/workforce/clinical/M27-S01",
+          "language": "fr",
+          "documentStatus": 200,
+          "finalPath": "/workforce/clinical/M27-S01",
+          "legacyDirectoryScreenLinks": 0
+        }
+      ],
+      "bookmarks": [
+        {
+          "language": "en",
+          "initialPublicURL": "/workforce/operations/M22/M22-S01?lang=en#workbench-heading",
+          "finalPath": "/workforce/clinical/M22-S01",
+          "retainedPublicQuery": "",
+          "retainedFragment": "#workbench-heading",
+          "documentLanguage": "en"
+        },
+        {
+          "language": "fr",
+          "initialPublicURL": "/workforce/operations/M22/M22-S01?lang=fr#workbench-heading",
+          "finalPath": "/workforce/clinical/M22-S01",
+          "retainedPublicQuery": "",
+          "retainedFragment": "#workbench-heading",
+          "documentLanguage": "fr"
+        }
+      ],
+      "mortuaryTasks": [
+        {
+          "id": "M27-S01",
+          "language": "en",
+          "canonicalReached": true,
+          "activation": "normal card callback",
+          "focusAfter": "BODY",
+          "subtitle": "Open custody record",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 0,
+          "overflow": false
+        },
+        {
+          "id": "M27-S02",
+          "language": "en",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Record intake",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S03",
+          "language": "en",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Record custody transfer",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S04",
+          "language": "en",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Authorize release",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S05",
+          "language": "en",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Confirm release",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S01",
+          "language": "fr",
+          "canonicalReached": true,
+          "activation": "normal card callback",
+          "focusAfter": "BODY",
+          "subtitle": "Ouvrir le dossier de garde",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 0,
+          "overflow": false
+        },
+        {
+          "id": "M27-S02",
+          "language": "fr",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Enregistrer l’admission",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S03",
+          "language": "fr",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Enregistrer le transfert de garde",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S04",
+          "language": "fr",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Autoriser la remise",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        },
+        {
+          "id": "M27-S05",
+          "language": "fr",
+          "canonicalReached": true,
+          "activation": "keyboard task link",
+          "focusAfter": "workspace-content",
+          "subtitle": "Confirmer la remise",
+          "headerHasDeveloperID": false,
+          "shiftRefusal": true,
+          "formInputCount": 0,
+          "registerReturnLinks": 1,
+          "overflow": false
+        }
+      ],
+      "dedicatedHeaders": [
+        {
+          "id": "M29-S01",
+          "language": "en",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M29-S04",
+          "language": "en",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M31-S02",
+          "language": "en",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M31-S03",
+          "language": "en",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M29-S01",
+          "language": "fr",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M29-S04",
+          "language": "fr",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M31-S02",
+          "language": "fr",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        },
+        {
+          "id": "M31-S03",
+          "language": "fr",
+          "account": "existing IT card presentation-only fallback",
+          "headerHasDeveloperID": false,
+          "primaryRefreshPresent": 1
+        }
+      ],
+      "reads": [
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/maintenance/planner/health",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/maintenance/policies",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/maintenance/inspections/pending",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M25/transport/exceptions",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M29/hierarchy",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/connectors/M37/queue",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/connectors/M37/queue",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/connectors/M37/settings",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/connectors/M37/queue",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "en",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "mortuary",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "en",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M21/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M22/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/maintenance/calendar",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/maintenance/planner/health",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/maintenance/policies",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M23/maintenance/inspections/pending",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/transport/board",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/transport/exceptions",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M25/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M29/hierarchy",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/catalog",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/connectors/M37/queue",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/connectors/M37/queue",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/connectors/M37/settings",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/connectors/M37/queue",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "stores",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403
+        },
+        {
+          "role": "mortuary",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "mortuary",
+          "language": "fr",
+          "path": "/api/operations/proxy/M27/cases",
+          "status": 403,
+          "refusalCode": "workforce_shift_inactive"
+        },
+        {
+          "role": "it-admin",
+          "language": "fr",
+          "path": "/api/operations/proxy/M29/hierarchy",
+          "status": 403,
+          "refusalCode": "service_access_denied"
+        },
+        {
+          "role": "it-admin",
+          "language": "fr",
+          "path": "/api/operations/proxy/M29/items",
+          "status": 403
+        },
+        {
+          "role": "it-admin",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403
+        },
+        {
+          "role": "it-admin",
+          "language": "fr",
+          "path": "/api/operations/proxy/M31/items",
+          "status": 403,
+          "refusalCode": "service_access_denied"
+        }
+      ],
+      "pageErrors": [],
+      "mortuaryCard": {
+        "en": {
+          "landedCanonicalRegister": true,
+          "path": "/workforce/clinical/M27-S01"
+        },
+        "fr": {
+          "landedCanonicalRegister": true,
+          "path": "/workforce/clinical/M27-S01"
+        }
+      },
+      "buildEnd": "3Pose_HWeWRG4HEHHRCBM",
+      "sourceHeadAtFinish": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "completedAt": "2026-11-29T06:26:28.406Z"
+    },
+    "boundedFocusObservations": [
+      {
+        "label": "Stores footer -> workforce home",
+        "language": "en",
+        "focusWaitMilliseconds": 1517,
+        "workspaceFocusReached": false,
+        "focusAfterBound": "BODY"
+      },
+      {
+        "label": "M27 footer -> canonical register",
+        "language": "en",
+        "focusWaitMilliseconds": 1511,
+        "workspaceFocusReached": false,
+        "focusAfterBound": "BODY"
+      },
+      {
+        "label": "Stores footer -> workforce home",
+        "language": "fr",
+        "focusWaitMilliseconds": 1550,
+        "workspaceFocusReached": false,
+        "focusAfterBound": "BODY"
+      },
+      {
+        "label": "M27 footer -> canonical register",
+        "language": "fr",
+        "focusWaitMilliseconds": 1505,
+        "workspaceFocusReached": false,
+        "focusAfterBound": "BODY"
+      }
+    ],
+    "interpretation": [
+      "Directory loops are retired while all registered legacy deep links and all seven first-screen-render module aliases remain usable.",
+      "Native Mortuary task navigation preserves exact localized task descriptions and actual inactive-shift refusal without exposing form inputs. No shift/grant changed.",
+      "Keyboard task navigation focuses workspace-content. Footer links reach the intended route but lose focus to BODY; independent delayed readback confirms this remains after1500ms.",
+      "M29/M31 dedicated-frame readbacks use the existing IT card only as previously approved presentation fallback. API refusal states remain actual; no native-module permission or primary-action success is inferred.",
+      "Saved locale and public bookmark fragment behavior matches baseline; existing query removal is preserved.",
+      "No app/test/service source changed in this installed verification; only docs runner/evidence added."
+    ]
+  },
+  "pending": [
+    "Combined publication and ordinary signed-in positive footer focus follow-up; original30389 BODY-focus measurements remain preserved."
+  ],
+  "limits": [
+    "Baseline installed observations belong to ihF8 build and must not be relabeled as postcandidate observations.",
+    "Saved locale and fragment behavior was actually observed on baseline; query lang was removed by existing legacy redirect, and unsigned fresh-browser query override was not claimed.",
+    "Source presence, synthetic UI fixtures and route boundary tests do not prove authorization, persistence or hospital production acceptance."
+  ],
+  "productionAcceptance": false,
+  "clinicalAcceptance": false,
+  "historicalCandidatePending": [
+    "Integration lead publication and installed normal EN/FR redirect/back-link readback on the final compiled build.",
+    "Integration lead resolves unrelated nutrition metadata/parity mismatch and owns combined demo-login landing expectations."
+  ],
+  "focusRepairCandidate": {
+    "scope": "Reuse existing shell navigation intent on existing operations/M27/M29/M31 return links. No AppShell/focus-manager, auth or domain changes.",
+    "helper": "ModuleHome ordinary-click helper extracted unchanged to workspaceNavigationIntent; starting cards import the same helper.",
+    "changedSourceSHA256": [
+      {
+        "path": "apps/web/components/app-shell/ModuleHome.tsx",
+        "SHA256": "51fbc13ab51cabdf9adeaf9c1943d6ab74f1257b9a900420d8355a5b03429857"
+      },
+      {
+        "path": "apps/web/components/OperationsWorkbench.tsx",
+        "SHA256": "9c7c92c3485a8c854571b322c55af38334dbcfd256111784572c73619121a65b"
+      },
+      {
+        "path": "apps/web/components/MortuaryWorkbench.tsx",
+        "SHA256": "c08410f8ab6d1d53820e44ff7d1dd7254fc6e50937a9abeec57317ddd65c8dc6"
+      },
+      {
+        "path": "apps/web/components/m29/M29ScreenFrame.tsx",
+        "SHA256": "6b6d6dcc29f1a6db871dcb21caa0872bec95cd03815d10ce2f77bdd36e7c50af"
+      },
+      {
+        "path": "apps/web/components/m31/TemplateFrame.tsx",
+        "SHA256": "020f6495288eb395f507f471efe360022548d26cbf62e9ec2fc69d928cf7daa0"
+      },
+      {
+        "path": "apps/web/lib/app-shell/navigation-intent.ts",
+        "SHA256": "6c500059e05a9f41bb94686643eaa1fb0ebdc05722bc660d149440f2a61a3dfc"
+      },
+      {
+        "path": "tests/operations_return_focus.browser.mjs",
+        "SHA256": "3101b2b446eaec12c482051fc4fc07810f8bf83acc949dcb6271b874aa15a835"
+      },
+      {
+        "path": "tests/m29_hierarchy_screens.test.mjs",
+        "SHA256": "d3074eb691451c1b1d256a6b5656e57c7bd4adc2df80e261e1c8410ad3bd0659"
+      },
+      {
+        "path": "tests/m31_template_designer.test.mjs",
+        "SHA256": "8123982d695239fe3a953cee1d46bb16c4a80921203834e99c09c4e39406fcfc"
+      }
+    ],
+    "checks": [
+      {
+        "command": "PLAYWRIGHT_CORE_PATH=<installed driver> CHROME_PATH=<native Chrome> node tests/operations_return_focus.browser.mjs",
+        "result": "PASS",
+        "actualReact": "development StrictMode with actual AppShell and return components",
+        "returnCases": 14,
+        "assertionGroups": 131,
+        "languages": [
+          "en",
+          "fr"
+        ],
+        "domainCommands": 0,
+        "guards": [
+          "capture-phase defaultPrevented/dirty veto retains input and focus",
+          "Ctrl/Cmd/Shift/Alt/middle clicks",
+          "target _blank and download",
+          "same-path/query/hash changes",
+          "stale/mismatched intent cannot focus a later route",
+          "existing starting-card focus after extraction"
+        ]
+      },
+      {
+        "command": "node --test --test-reporter=dot tests/unified_workspace_home.test.mjs tests/unified_workspace_navigation.test.mjs tests/operations_directory_navigation.test.mjs tests/m29_hierarchy_screens.test.mjs tests/m31_template_designer.test.mjs tests/ops_lang_parity.test.mjs",
+        "result": "PASS",
+        "tests": 74,
+        "failed": 0,
+        "skipped": 0,
+        "exitCode": 0
+      },
+      {
+        "command": "Targeted TypeScript program with modified roots and dependencies",
+        "result": "PASS",
+        "diagnostics": 0
+      },
+      {
+        "command": "git diff --check on leased paths",
+        "result": "PASS"
+      }
+    ],
+    "installedAfter": null,
+    "limit": "Controlled real-component positive focus is distinct from ordinary signed-in desktop readback; no positive installed claim until integration lead publishes the combined target."
+  }
+}

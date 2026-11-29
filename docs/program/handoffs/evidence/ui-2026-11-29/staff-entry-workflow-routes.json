@@ -1,0 +1,201 @@
+{
+  "date": "2026-11-29",
+  "scope": "Nine legacy staff entry pages now redirect to existing registered first tasks. Source-level verification only; no installed browser, database, domain actions, permissions or role mapping changed.",
+  "entries": [
+    {
+      "entry": "/workforce/analytics",
+      "module": "M28",
+      "target": "/workforce/clinical/M28-S01",
+      "registeredTaskRoutes": 5,
+      "additionalNativeTools": []
+    },
+    {
+      "entry": "/workforce/content",
+      "module": "M30",
+      "target": "/workforce/clinical/M30-S01",
+      "registeredTaskRoutes": 5,
+      "additionalNativeTools": []
+    },
+    {
+      "entry": "/workforce/fleet",
+      "module": "M39",
+      "target": "/workforce/fleet/fleet",
+      "registeredTaskRoutes": 5,
+      "additionalNativeTools": [
+        "/workforce/fleet/configuration"
+      ]
+    },
+    {
+      "entry": "/workforce/hr",
+      "module": "M24",
+      "target": "/workforce/clinical/M24-S01",
+      "registeredTaskRoutes": 6,
+      "additionalNativeTools": []
+    },
+    {
+      "entry": "/workforce/nutrition",
+      "module": "M26",
+      "target": "/workforce/clinical/M26-S01",
+      "registeredTaskRoutes": 4,
+      "additionalNativeTools": []
+    },
+    {
+      "entry": "/workforce/offline",
+      "module": "M38",
+      "target": "/workforce/offline/status",
+      "registeredTaskRoutes": 5,
+      "additionalNativeTools": []
+    },
+    {
+      "entry": "/workforce/reliability",
+      "module": "M40",
+      "target": "/workforce/reliability/health",
+      "registeredTaskRoutes": 6,
+      "additionalNativeTools": [
+        "/workforce/reliability/posture"
+      ]
+    },
+    {
+      "entry": "/workforce/audit",
+      "module": "M34",
+      "target": "/workforce/clinical/M34-S01",
+      "registeredTaskRoutes": 5,
+      "additionalNativeTools": []
+    },
+    {
+      "entry": "/workforce/privacy",
+      "module": "M32",
+      "target": "/workforce/clinical/M32-S01",
+      "registeredTaskRoutes": 5,
+      "additionalNativeTools": []
+    }
+  ],
+  "census": {
+    "confirmedOtherDirectories": [
+      "/workforce/operations",
+      "/workforce/mortuary"
+    ],
+    "ordinaryBacklinks": [
+      "OperationsWorkbench -> /workforce/operations",
+      "m31/TemplateFrame -> /workforce/operations",
+      "m29/M29ScreenFrame -> /workforce/operations",
+      "MortuaryWorkbench -> /workforce/mortuary and /workforce/operations"
+    ],
+    "syntheticRoleHomeDirectories": [
+      "hrmanager -> hr",
+      "dietitian -> nutrition",
+      "itadmin -> reliability",
+      "auditor -> audit"
+    ],
+    "additionalNineLiteralBacklinksFound": false,
+    "shell": "AppShell crumbs point to found.route; workspace links use canonical registered tasks. Legacy parent matching may highlight first task even when old directory was rendered.",
+    "notDirectories": [
+      "ModuleHome authorized real-data overview and curated task starts",
+      "HR Directory actual staff search/registration",
+      "nutrition Worklist actual scoped diet/order records",
+      "analytics Analytics actual scoped aggregate queries",
+      "Fleet real tenant/cell worklist",
+      "content Terminology governed terminology search",
+      "reliability Health actual service data",
+      "offline StatusBoard actual synchronization data",
+      "revenue billing actual BillingWorkbench"
+    ],
+    "deliberateReferenceTools": [
+      "documents blank template catalogue",
+      "hospital-documents unissued reference library",
+      "ui/catalog explicit design/prototype catalogue",
+      "ui/printables blank printable previews"
+    ],
+    "inactiveReference": "CanonicalRouteDirectory has no active TSX importer; clinical root redirects to /workforce"
+  },
+  "preserved": [
+    "All registered destination tasks",
+    "M39 configuration native task link",
+    "M40 posture native task link",
+    "Audit independent authority/metadata warning already in destination",
+    "Privacy independent consent/no clinical release warning plus EN/FR institutional legal acceptance notice"
+  ],
+  "tests": {
+    "command": "node --test tests/staff_entry_workflow_routes.test.mjs",
+    "tests": 11,
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "diffCheckExit": 0,
+    "limits": "Source contracts verify destinations, retained task registry, native extension links and safety text. Runtime/browser verification belongs to integration worker; no module acceptance implied."
+  },
+  "files": [
+    {
+      "path": "apps/web/app/workforce/analytics/page.tsx",
+      "sha256": "86d4fe6c45be4ca1d673c0a3af16a59ec5e9cdb85e86982429f1bc275e1e65a5",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/content/page.tsx",
+      "sha256": "9fea83d9a1d87c687722ba7730542c1c3e1ded8421c3c23b09290482417d7b1f",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/fleet/page.tsx",
+      "sha256": "a4d84a94e6fbbe0a7e33b290330ddb5e0c5a3e7251a9e1608beed5d461c4cbd3",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/hr/page.tsx",
+      "sha256": "78ff73e9b9ac7945ed1a55a43300a4ad2473dbdaf0af4022cca9353e5720befa",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/nutrition/page.tsx",
+      "sha256": "b55b169eac6f8d3dc70a9b94c5fb3b615b48f849569e08acd8328cfda6a905c7",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/offline/page.tsx",
+      "sha256": "44fad9c05b33550f62263d968d3184ff4bd18830f2b054347e07fd4c0230dacb",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/reliability/page.tsx",
+      "sha256": "ea3d8b066bdfa367d3741ec13fac8baf260c9a7b8ddf0341cc2b40154c379741",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/audit/page.tsx",
+      "sha256": "b34bebf66d591f75ac5e34e230d1fd45423fc08bce7f493d86eba185ff87336d",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/app/workforce/privacy/page.tsx",
+      "sha256": "0d1dfe093b168e468930bf0461a28a3b4cedfe1a1bd56ddb96fceb35be4370eb",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "apps/web/components/privacy/PrivacyWorkbench.tsx",
+      "sha256": "34706cd3ee0bac43180c185b3d86b93a88b53c4afc82b966da8ee040cce34666",
+      "hashNormalization": "UTF-8 LF"
+    },
+    {
+      "path": "tests/staff_entry_workflow_routes.test.mjs",
+      "sha256": "cf7fe29caf610e22f8b56a033561bea0fc1e43dfe7ae7debfee756114c5cbc72",
+      "hashNormalization": "UTF-8 LF"
+    }
+  ],
+  "baselineSourceHead": "038d10cf69271d971b52aac096e0a82cf2f9cb29",
+  "totals": {
+    "registeredTaskRoutes": 46,
+    "additionalNativeTools": 2,
+    "preservedDestinations": 48
+  },
+  "implementationCommit": "30389c4e816aba26c7a4af34099f168f2f639978",
+  "installedFollowup": {
+    "artifact": "staff-entry-workflow-routes-desktop.json",
+    "build": "3Pose_HWeWRG4HEHHRCBM",
+    "completedCases": 18,
+    "followedDestinations": 96,
+    "strictVisibilityGroupsPassed": 16,
+    "remainingCurrentTaskVisibilityGroups": 2,
+    "roleCardLandings": 8,
+    "domainAcceptance": false
+  }
+}

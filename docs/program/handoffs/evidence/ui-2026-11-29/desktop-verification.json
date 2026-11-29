@@ -660,9 +660,9 @@
     "hospitalReleaseAuthorized": false
   },
   "currentPublishedApplication": {
-    "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
-    "localVerificationHead": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
-    "build": "ihF8W96iXCBrr9ss_LQ6m",
+    "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+    "localVerificationHead": "30389c4e816aba26c7a4af34099f168f2f639978",
+    "build": "3Pose_HWeWRG4HEHHRCBM",
     "desktop": "https://web-synthetic.test:13443/login",
     "firstResponseAndHydratedLanguage": {
       "pageVisits": 24,
@@ -678,14 +678,69 @@
       "recordWrites": 0,
       "evidence": "workspace-first-language.json"
     },
-    "workspaceVerification": {
-      "header": "operations-staff-header.json",
-      "installedHeaders": "operations-staff-header-desktop.json",
-      "startingTasks": "role-workspace-starts.json",
-      "twelveEarlierStaffRoles": "staff-role-navigation-observations.json",
-      "bilingualHomeAndShiftFollowup": "staff-dashboard-shift-followup.json",
-      "tabletKeyboardAndReflow": "shared-shell-tablet-accessibility.json",
-      "note": "Every linked runtime observation records its own source/build, authorization and sample. The worklist-positive gate is still red for procurement, stores and facilities."
+    "normalEntries": {
+      "legacyEntrancesChanged": 11,
+      "staffEntryDocuments": {
+        "cases": 18,
+        "completed": 18,
+        "navigationPassed": 16,
+        "cardLandingsPassed": 8
+      },
+      "taskDestinationsReached": 96,
+      "registeredTasksAcrossNineEntries": 46,
+      "additionalExistingTools": 2,
+      "operationsAndMortuary": {
+        "legacyDeepLinkLanguageCases": 80,
+        "legacyExactCanonicalHTTP200": 80,
+        "functionalModuleAliasLanguageCases": 14,
+        "moduleAliasHTTP200InPlace": 14,
+        "retiredDirectoryEntryLanguageCases": 4,
+        "directoryLoops": 0,
+        "nativeMortuaryCardCanonicalLandings": 2,
+        "mortuaryTaskLanguageCases": 10,
+        "mortuaryExactSubtitlesAndGenuineRefusals": 10,
+        "keyboardTaskTransitionsFocusingWorkspaceContent": 8,
+        "dedicatedHeaderLanguageCasesWithoutDeveloperIDs": 8,
+        "keyboardFooterReturnsReachedCorrectDestinations": 14,
+        "immediateFooterFocusBODY": 14,
+        "boundedFocusFollowupsStillBODY": 4,
+        "pageErrors": 0,
+        "observedReadStatusCounts": {
+          "403": 168
+        },
+        "observedRefusalCodes": [
+          "service_access_denied",
+          "workforce_shift_inactive"
+        ]
+      },
+      "evidence": [
+        "staff-entry-workflow-routes-desktop.json",
+        "operations-directory-navigation.json"
+      ],
+      "limits": "Five named synthetic issuer personas were absent from the installed selector. An existing IT card tested those destinations at its own permission level. The positive entry navigation assertion passed 16 of 18 groups. Two French 320px groups failed a visible current-task-link check. All 96 followed task and tool URLs reached the correct page."
+    },
+    "preliminaryLabelAudit": {
+      "candidate": "workstation-labels-before.json",
+      "scope": "One registered entry per module plus 13 extra tasks in English desktop and French narrow layouts. Two surgical entry observations timed out waiting for h1. On 104 other visits, 50 showed developer codes in the heading area and 32 in task links. Counts overlap."
+    },
+    "localRegression": {
+      "testRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "applicationRevision": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "counts": {
+        "nodeFiles": 51,
+        "nodeCases": {
+          "tests": 363,
+          "pass": 363,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "standaloneBrowserPrograms": 31,
+        "standalonePassed": 31,
+        "failedCommands": 0
+      },
+      "evidence": "workflow-entry-regressions.json"
     },
     "formVerification": {
       "sourceInventory": "remaining-form-inventory-afd18041.json",
@@ -698,33 +753,12 @@
       "genericCreateControlled": "operations-command-forms.json",
       "allFormsVerified": false
     },
-    "localRegression": {
-      "testRevision": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
-      "applicationRevision": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
-      "counts": {
-        "nodeFiles": 43,
-        "nodeCases": {
-          "tests": 292,
-          "pass": 292,
-          "fail": 0,
-          "cancelled": 0,
-          "skipped": 0,
-          "todo": 0
-        },
-        "standaloneBrowserPrograms": 29,
-        "standalonePassed": 29,
-        "failedCommands": 0
-      },
-      "failedCommands": 0,
-      "priorRun": "workspace-operations-first-regressions.json",
-      "evidence": "workspace-operations-regressions.json"
-    },
     "hostedApplicationCheck": {
-      "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
-      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46230990903",
-      "job": 141246506769,
+      "source": "30389c4e816aba26c7a4af34099f168f2f639978",
+      "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46233059741",
+      "job": 141252949704,
       "executedSteps": 0,
-      "reason": "GitHub reported that the repository Actions budget prevented this job from starting."
+      "reason": "GitHub reported that the Actions budget prevented this job from starting."
     },
     "productionAuthorized": false
   },
@@ -826,6 +860,75 @@
         "evidence": "sealed-ui-regressions.json",
         "priorEvidencedFailures": "frozen-ui-regressions.json"
       }
+    },
+    {
+      "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+      "localVerificationHead": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+      "build": "ihF8W96iXCBrr9ss_LQ6m",
+      "desktop": "https://web-synthetic.test:13443/login",
+      "firstResponseAndHydratedLanguage": {
+        "pageVisits": 24,
+        "canonicalHTMLResponses": 522,
+        "languages": [
+          "fr",
+          "en"
+        ],
+        "patientEntryCases": 2,
+        "headingFailures": 0,
+        "routeFailures": 0,
+        "javascriptErrors": 0,
+        "recordWrites": 0,
+        "evidence": "workspace-first-language.json"
+      },
+      "workspaceVerification": {
+        "header": "operations-staff-header.json",
+        "installedHeaders": "operations-staff-header-desktop.json",
+        "startingTasks": "role-workspace-starts.json",
+        "twelveEarlierStaffRoles": "staff-role-navigation-observations.json",
+        "bilingualHomeAndShiftFollowup": "staff-dashboard-shift-followup.json",
+        "tabletKeyboardAndReflow": "shared-shell-tablet-accessibility.json",
+        "note": "Every linked runtime observation records its own source/build, authorization and sample. The worklist-positive gate is still red for procurement, stores and facilities."
+      },
+      "formVerification": {
+        "sourceInventory": "remaining-form-inventory-afd18041.json",
+        "testedDatabaseVersion": "18.6, isolated synthetic installations",
+        "procurement": "procurement-save-and-reload.json",
+        "stores": "m22-create-retry-persistence.json",
+        "templateDraft": "template-edit-persistence.json",
+        "pharmacySelectionControlled": "pharmacy-order-context.json",
+        "attendanceDraftControlled": "attendance-capture-context.json",
+        "genericCreateControlled": "operations-command-forms.json",
+        "allFormsVerified": false
+      },
+      "localRegression": {
+        "testRevision": "612eb8b31ab02ed2102dd240083b6e7cdbe6e3ce",
+        "applicationRevision": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+        "counts": {
+          "nodeFiles": 43,
+          "nodeCases": {
+            "tests": 292,
+            "pass": 292,
+            "fail": 0,
+            "cancelled": 0,
+            "skipped": 0,
+            "todo": 0
+          },
+          "standaloneBrowserPrograms": 29,
+          "standalonePassed": 29,
+          "failedCommands": 0
+        },
+        "failedCommands": 0,
+        "priorRun": "workspace-operations-first-regressions.json",
+        "evidence": "workspace-operations-regressions.json"
+      },
+      "hostedApplicationCheck": {
+        "source": "297e5d2b1fe3e239e6067c619bd431629bd768d3",
+        "run": "https://github.com/exerateanalytical/synqoria/actions/runs/46230990903",
+        "job": 141246506769,
+        "executedSteps": 0,
+        "reason": "GitHub reported that the repository Actions budget prevented this job from starting."
+      },
+      "productionAuthorized": false
     }
   ]
 }
