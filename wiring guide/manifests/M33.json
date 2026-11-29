@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M33-S01",
-      "route": "/workforce/access-admin/M33-S01",
+      "route": "/workforce/clinical/M33-S01",
       "name": "Workforce accounts",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M33-S02",
-      "route": "/workforce/access-admin/M33-S02",
+      "route": "/workforce/clinical/M33-S02",
       "name": "Account onboarding and verification",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M33-S03",
-      "route": "/workforce/access-admin/M33-S03",
+      "route": "/workforce/clinical/M33-S03",
       "name": "Role and permission policy",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M33-S04",
-      "route": "/workforce/access-admin/M33-S04",
+      "route": "/workforce/clinical/M33-S04",
       "name": "Clinical privilege review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M33-S05",
-      "route": "/workforce/access-admin/M33-S05",
+      "route": "/workforce/clinical/M33-S05",
       "name": "Access reviews and revocation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M33-S06",
-      "route": "/workforce/access-admin/M33-S06",
+      "route": "/workforce/clinical/M33-S06",
       "name": "Sessions and authentication security",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M33-S07",
-      "route": "/workforce/access-admin/M33-S07",
+      "route": "/workforce/clinical/M33-S07",
       "name": "Emergency access review",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,

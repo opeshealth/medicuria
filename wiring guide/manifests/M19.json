@@ -12,7 +12,7 @@
   "screens": [
     {
       "id": "M19-S01",
-      "route": "/workforce/revenue/billing#S01",
+      "route": "/workforce/revenue/billing?screen=M19-S01",
       "name": "Billing account",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -58,7 +58,7 @@
     },
     {
       "id": "M19-S02",
-      "route": "/workforce/revenue/billing#S02",
+      "route": "/workforce/revenue/billing?screen=M19-S02",
       "name": "Charge capture",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -104,7 +104,7 @@
     },
     {
       "id": "M19-S03",
-      "route": "/workforce/revenue/billing#S03",
+      "route": "/workforce/revenue/billing?screen=M19-S03",
       "name": "Invoice review and issue",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -150,7 +150,7 @@
     },
     {
       "id": "M19-S04",
-      "route": "/workforce/revenue/billing#S04",
+      "route": "/workforce/revenue/billing?screen=M19-S04",
       "name": "Cashier payment",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -196,7 +196,7 @@
     },
     {
       "id": "M19-S05",
-      "route": "/workforce/revenue/billing#S05",
+      "route": "/workforce/revenue/billing?screen=M19-S05",
       "name": "Payment receipt",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -242,7 +242,7 @@
     },
     {
       "id": "M19-S06",
-      "route": "/workforce/revenue/billing#S06",
+      "route": "/workforce/revenue/billing?screen=M19-S06",
       "name": "Refund and reversal",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
@@ -288,7 +288,7 @@
     },
     {
       "id": "M19-S07",
-      "route": "/workforce/revenue/billing#S07",
+      "route": "/workforce/revenue/billing?screen=M19-S07",
       "name": "Cashier shift reconciliation",
       "sourcePageCandidates": [],
       "actionInventoryReviewed": false,
