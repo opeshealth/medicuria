@@ -83,11 +83,11 @@ async function readPreferenceCases(browser, page) {
     patientEntries.push({query, expected, status: response.status(), server, loaded: await page.locator("html").getAttribute("lang"),
       content: await page.locator("main").getAttribute("lang")});
   }
-  const legacy = await browser.newContext({locale: "en-US"});
+  const legacy = await browser.newContext({locale: "en-US", storageState: {
+    cookies: [], origins: [{origin: origin.origin, localStorage: [{name: "synq_lang", value: "fr"}]}]
+  }});
   try {
     const oldPage = await legacy.newPage();
-    await oldPage.goto(new URL("/login", origin).href);
-    await oldPage.evaluate(() => localStorage.setItem("synq_lang", "fr"));
     await oldPage.goto(new URL("/workforce/clinical/G-S01", origin).href);
     await oldPage.waitForFunction(() => document.documentElement.lang === "fr");
     const markup = await (await oldPage.reload()).text();
