@@ -135,7 +135,22 @@ test("check-only starts remain usable and honestly labelled once",()=>{const htm
 test("platform recommendations prefer confirmed tasks while preserving boundary",()=>{const html=render({M39:"check",M40:"available",M13:"available"},{},"platform");assert.match(html,/Review service reliability/);assert.doesNotMatch(primaryMarkup(html),/Manage hospital cells/);assert.doesNotMatch(html,/Open pharmacy work/);});
 
 test("confirmed specialist home suppresses unrelated check-only overview and recommendations",()=>{const html=render({M13:"available",M01:"check",M28:"check",M05:"check"});assert.match(html,/Open pharmacy work/);assert.doesNotMatch(html,/At a glance|Patient records|Hospital indicators/);assert.doesNotMatch(primaryMarkup(html),/Open clinical care/);});
-test("clinical check-only home still authorizes its existing overview reads",()=>{const html=render({M01:"check",M28:"check",M05:"check"});assert.match(html,/At a glance|Patient records|Hospital indicators/);assert.match(html,/Open clinical care/);});
+test("clinical homes keep unconfirmed reports in the chooser without requesting indicators",()=>{
+ const html=render({M01:"check",M28:"check",M05:"check"});
+ assert.match(html,/Patient records/);
+ assert.match(primaryMarkup(html),/Open clinical care/);
+ assert.doesNotMatch(primaryMarkup(html),/Review hospital analytics|Hospital indicators/);
+ assert.match(html,/<details class="moreStarts"[\s\S]*?Review hospital analytics[\s\S]*?<\/details>/);
+ const reportsOnly=render({M28:"check"});
+ assert.match(primaryMarkup(reportsOnly),/Review hospital analytics/);
+ assert.doesNotMatch(reportsOnly,/Hospital indicators/);
+});
+test("confirmed reporting access enables the analytics overview and its primary task",()=>{
+ const html=render({M01:"check",M28:"available"});
+ assert.match(primaryMarkup(html),/Review hospital analytics/);
+ assert.match(html,/Hospital indicators/);
+ assert.doesNotMatch(html,/Patient records/);
+});
 test("confirmed platform users entering workforce home have an explicit platform destination",()=>{const html=render({M39:"available",M05:"check",M01:"check",M28:"check"});assert.match(html,/href="\/platform"/);assert.match(html,/Open platform workspace/);assert.doesNotMatch(primaryMarkup(html),/Open clinical care/);assert.doesNotMatch(html,/At a glance|Manage hospital cells/);});
 
 test("omitted curated starts remain keyboard-discoverable without inventing role permissions",()=>{

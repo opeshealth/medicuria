@@ -2,6 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useState} from "react";
 import Link from "next/link";
+import {RefusalState} from "./app-shell/RefusalState";
 import styles from "../app/workforce/mortuary/mortuary.module.css";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 import {hasKey,lookup} from "../lib/ops-lang/i18n";
@@ -134,6 +135,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const screen=screenId as Screen;
  const {lang:language,change:setLanguage}=useOpsLang();
  const [state,setState]=useState<State>("loading");
+ const [readRefusal,setReadRefusal]=useState<{status?:number;code?:string}>({});
  const [records,setRecords]=useState<CaseView[]>([]);
  const [selectedId,setSelectedId]=useState("");
  const [custody,setCustody]=useState<Custody[]>([]);
@@ -160,6 +162,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
   request<CaseView[]>("cases?limit=100")
    .then(data=>{if(alive){setRecords(data);setState("authorized");}})
    .catch(err=>{if(alive){
+    setReadRefusal({status:(err as {status?:number}).status,code:err instanceof Error?err.message:undefined});
     setState((err as {status?:number}).status===401?"signin":
       (err as {status?:number}).status===403?"forbidden":"unavailable");
     setNotice(message(err));
@@ -279,7 +282,7 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
      disabled={busy} className={styles.quiet}>{say("Refresh","Actualiser")}</button>
    </div>
   </header>
-  {notice&&<p role="alert" className={styles.notice}>{notice}</p>}
+  {notice&&!(state==="forbidden"&&readRefusal.code==="workforce_shift_inactive")&&<p role="alert" className={styles.notice}>{notice}</p>}
   {state==="loading"&&<p role="status">{say("Verifying hospital identity and loading records…",
    "Vérification des autorisations et chargement…")}</p>}
   {state==="signin"&&<section className={styles.gate}>
@@ -290,9 +293,10 @@ export function MortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
     {say("Sign in with hospital identity","Se connecter avec l'identité institutionnelle")}</a>
   </section>}
   {(state==="unavailable"||state==="forbidden")&&<section className={styles.gate}>
+   {state==="forbidden"&&readRefusal.code==="workforce_shift_inactive"?<RefusalState status={readRefusal.status} code={readRefusal.code}/>:<>
    <h2>{say("Access not available","Accès indisponible")}</h2>
    <p>{say("Hospital identity, roster revision, shift, operational grants and registry evidence must be configured and verified.",
-    "L'identité, les habilitations, les gardes et les justificatifs institutionnels doivent être vérifiés.")}</p>
+    "L'identité, les habilitations, les gardes et les justificatifs institutionnels doivent être vérifiés.")}</p></> }
   </section>}
   {state==="authorized"&&<div className={styles.columns}>
    <section className={styles.panel} aria-label="Authorized mortuary register">

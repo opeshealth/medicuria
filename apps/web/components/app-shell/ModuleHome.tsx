@@ -81,9 +81,10 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
  // Prefer confirmed starts; unconfirmed destinations remain in the workspace chooser.
  const hasConfirmed=screens.some(screen=>state.statuses[screen.id.split("-")[0]]==="available");
  const showPlatform=scope==="workforce"&&allowed&&catalog.groups.filter(group=>group.id==="platform").some(group=>group.modules.some(module=>!["M28","M31"].includes(module.id)&&state.statuses[module.id]==="available"));
- const overviewVisible=(id:string)=>state.statuses[id]==="available"||!hasConfirmed&&isNavigableStatus(state.statuses[id]);
+ const showRegistry=state.statuses.M01==="available"||!hasConfirmed&&isNavigableStatus(state.statuses.M01);
+ const showAnalytics=state.statuses.M28==="available";
  const confirmed=candidates.filter(task=>state.statuses[task.id.split("-")[0]]==="available");
- const suggested=hasConfirmed?confirmed:candidates;
+ const suggested=hasConfirmed?confirmed:candidates.filter(task=>task.id!=="M28-S01"||candidates.length===1);
  // Keep this a short starting point. Domain worklists remain the place to find records.
  const tasks=scope==="platform"?suggested.slice(0,6):(["care","coordination","operations"] as const).flatMap(group=>suggested.filter(task=>task.group===group).slice(0,2));
  const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id));
@@ -110,6 +111,6 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
      </details>}
     </section>
     <aside className={styles.aside} aria-label={t.support}><section className={styles.support}><h2>{t.support}</h2>{shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}{shared("G-S06")&&<Link href={shared("G-S06")!} onClick={event=>startingTaskIntent(event,shared("G-S06")!)}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}</section><section className={styles.privacy}><ShieldCheck aria-hidden="true" strokeWidth={1.6}/><h2>{t.privacy}</h2><p>{t.privacyBody}</p></section></aside>
-   </div>{scope==="workforce"&&<WorkspaceOverview context={state} lang={lang} registry={overviewVisible("M01")} analytics={overviewVisible("M28")}/>}</>}
+   </div>{scope==="workforce"&&<WorkspaceOverview context={state} lang={lang} registry={showRegistry} analytics={showAnalytics}/>}</>}
  </main>;
 }
