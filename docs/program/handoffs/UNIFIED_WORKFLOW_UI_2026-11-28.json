@@ -694,7 +694,7 @@
     "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   },
   "currentDesktopVerification": {
-    "uiSource": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+    "uiSource": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
     "installedBuild": "rIkfmkp9Knbg-Ju033Ef7",
     "pullRequest": "https://github.com/exerateanalytical/synqoria/pull/473",
     "execution": "docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json",
@@ -704,8 +704,8 @@
     "installedBuildQualification": "The recorded 261-page sweep and its build precede later fixes to encounter locking, patient language, observation retries and imaging drafts. Follow-up checks identify their own build.",
     "installedFollowupBuild": "-7STEMIvGPksSWgeKwpw2",
     "installedFollowup": "20 pages at 320px and 1440px, all documents in French, 18 additional hydrated French-copy checks across triage and the eight patient routes.",
-    "sourceSuite": "223 passed on test revision 63d6341f4be9b974e356dec7438f1ec49afd4256, plus 21 standalone Chrome commands on the frozen application source.",
-    "mostRecentPublishedBuild": "F3zc4Rrqbl3uiFzlJJP0p",
+    "sourceSuite": "223 integrated tests passed with zero skips. All 23 standalone Chromium programs passed. The source files matched 2e47ec5f before and after. See final-regression-rollup.json.",
+    "mostRecentPublishedBuild": "KhqnC25OnXV1Brwu2q1Vq",
     "accountantFollowup": "Normal Accountant sign-in, currency settings and account-list refresh returned HTTP 200 after the user approved an eight-hour renewal on the existing demo roster.",
     "englishFrozenSweep": "261 English pages and 522 width measurements on bcae1968. See english-desktop-screen-audit.json.",
     "menuJourneys": "Four primary roles, two languages and two widths. All 296 checks across 16 normal navigation journeys passed. Eight further language continuity cases passed 104 checks.",

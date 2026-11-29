@@ -229,6 +229,14 @@
       "evidence": "The previous implementation failed the real React StrictMode before-paint check. Eleven controlled Chrome groups passed on the fix. On the desktop, four normal doctor/nurse journeys passed 48 checks of selection, clearing, unavailability and return navigation.",
       "desktop": "evidence/ui-2026-11-29/desktop-picker-smoke.json"
     },
-    "noteIntegrationFollowup": "evidence/ui-2026-11-29/m05-isolated-note-followup.json"
+    "noteIntegrationFollowup": "evidence/ui-2026-11-29/m05-isolated-note-followup.json",
+    "wardAndNoteSelection": {
+      "source": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+      "before": "A previous ward’s bed label and a previous encounter’s note title were visible in the first render after changing context. Both defects reproduced individually on the previous source.",
+      "after": "The two scoped pickers clear old results in the render that changes context. Failed and out-of-order reads keep the previous labels out of the new selection. Direct valid selections remain available after a matching response.",
+      "command": "node tests/scoped_note_bed_pickers.browser.mjs",
+      "controlledChromeGroups": 16,
+      "evidence": "evidence/ui-2026-11-29/final-regression-rollup.json"
+    }
   }
 }

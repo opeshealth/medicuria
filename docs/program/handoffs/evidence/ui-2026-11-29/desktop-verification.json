@@ -115,7 +115,8 @@
     "workAreaAndTaskClicks": "role-menu-clicks.json",
     "accessibilityAndContrast": "accessibility-desktop.json",
     "doctorNoteFollowup": "m05-isolated-note-followup.json",
-    "sharedPickerDesktop": "desktop-picker-smoke.json"
+    "sharedPickerDesktop": "desktop-picker-smoke.json",
+    "finalApplicationRegression": "final-regression-rollup.json"
   },
   "unresolved": [
     {
@@ -238,7 +239,7 @@
     "existingNodeTestsPassed": 10,
     "frozenAuditLangExceptions": 9
   },
-  "latestUISource": "4931f20babb81ef678895eef8f2d7702f41c12d8",
+  "latestUISource": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
   "scopeOfFrozenSweep": "All 261 canonical pages were measured on the build identified in desktop.buildId. Later localized changes are recorded separately.",
   "imagingEditor": {
     "source": "c9fabd22573422cf438ca0b7569db2aea7758236",
@@ -310,9 +311,9 @@
     "hospitalReleaseAuthorized": false
   },
   "hostedAppRevision": {
-    "commit": "4931f20babb81ef678895eef8f2d7702f41c12d8",
-    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46215566819",
-    "job": 141198759194,
+    "commit": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+    "url": "https://github.com/exerateanalytical/synqoria/actions/runs/46216217730",
+    "job": 141200820609,
     "stepsExecuted": 0,
     "reportedConclusion": "failure",
     "annotation": "The job was not started because an Actions budget is preventing further use."
@@ -408,5 +409,32 @@
       "scope": "The first frame of a patient switch hides the former patient's details and encounter choices. Late responses, wrong-patient rows and refused lists cannot restore them. The installed desktop had one selectable patient, and its encounter read returned 400. A two-patient switch was exercised in the controlled browser fixture."
     },
     "hospitalReleaseAuthorized": false
+  },
+  "finalApplication": {
+    "applicationCommit": "2e47ec5f1b48a63475f896d33cb30f14e34f4a93",
+    "desktopBuild": "KhqnC25OnXV1Brwu2q1Vq",
+    "published": true,
+    "verifiedAgainstRunningWebContainer": true,
+    "regressionSuite": {
+      "integrated": {
+        "passed": 223,
+        "failed": 0,
+        "skipped": 0
+      },
+      "standaloneChromiumPrograms": {
+        "passed": 23,
+        "failed": 0
+      },
+      "commands": 24,
+      "measuredSeconds": 348.954,
+      "evidence": "final-regression-rollup.json"
+    },
+    "newSelectorCases": {
+      "patientAndEncounter": 11,
+      "bedAndNote": 16,
+      "behavior": "Changing the patient, encounter or ward immediately clears labels from the previous context. A delayed, refused or malformed read cannot restore them. Both suites use actual React/Chrome with controlled, synthetic HTTP."
+    },
+    "clinicalGates": "The visible doctor workflow still requires the patient-scoped encounter lookup and approved identity. A continuous procurement save and readback has its own database evidence.",
+    "releaseAuthorized": false
   }
 }
