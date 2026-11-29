@@ -81,10 +81,24 @@ test("a valid request is forwarded with only the whitelisted body and the staff 
   const x=await writeEmergencyIntake(req(good()),{env,fetcher:upstream([],json(bad,201))});
   assert.equal(x.status,503,JSON.stringify(bad));
  }
- for(const [up,want] of [[401,401],[403,404],[404,404],[409,503],[500,503]]){
+ for(const [up,want] of [[400,400],[401,401],[403,404],[404,404],[409,503],[422,422],[500,503]]){
   const x=await writeEmergencyIntake(req(good()),{env,fetcher:upstream([],json({code:"x"},up))});
   assert.equal(x.status,want,String(up));
  }
+});
+test("emergency arrival accepts unknown identity without finance and forwards only consistent birth information",async()=>{
+ const calls=[];
+ const response=await writeEmergencyIntake(req(good()),{env,fetcher:upstream(calls)});
+ assert.equal(response.status,200);
+ assert.equal(calls.filter(c=>c.init.method==="POST").length,1);
+ assert.equal(calls.some(c=>/billing|invoices|payments|insurance/.test(c.url)),false);
+ for(const fields of [{birthInformation:"KNOWN"},{birthInformation:"ESTIMATED_AGE"},{estimatedAgeYears:0},{dateOfBirth:"2000-01-01"},{birthInformation:"ESTIMATED_AGE",estimatedAgeYears:5,dateOfBirth:"2020-01-01"},{birthInformation:"KNOWN",dateOfBirth:"2023-02-29"},{paymentStatus:"paid"},{emergencyBypass:true}]){
+  const writes=[];
+  assert.equal((await writeEmergencyIntake(req(good(fields)),{env,fetcher:upstream(writes)})).status,400);
+  assert.deepEqual(writes,[]);
+ }
+ assert.ok(parseEmergencyIntake(good({birthInformation:"KNOWN",dateOfBirth:"2024-02-29"})));
+ assert.ok(parseEmergencyIntake(good({birthInformation:"ESTIMATED_AGE",estimatedAgeYears:0})));
 });
 test("the route file is POST-only and the M03-S02 screen is wired without hardcoded acuity or an enabled encounter button",()=>{
  const route=read("apps/web/app/api/clinical/triage/emergency-intake/route.ts");

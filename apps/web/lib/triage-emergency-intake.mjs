@@ -33,13 +33,17 @@ export function parseEmergencyIntake(v){
   out.legalName=v.legalName;
  }
  if("dateOfBirth" in v&&v.dateOfBirth!==null){
-  if(typeof v.dateOfBirth!=="string"||!/^\d{4}-\d\d-\d\d$/.test(v.dateOfBirth)||!Number.isFinite(Date.parse(v.dateOfBirth+"T00:00:00Z")))return null;
+  if(typeof v.dateOfBirth!=="string"||!/^\d{4}-\d\d-\d\d$/.test(v.dateOfBirth))return null;
+  const day=new Date(v.dateOfBirth+"T00:00:00Z");
+  if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==v.dateOfBirth)return null;
   out.dateOfBirth=v.dateOfBirth;
  }
  if("estimatedAgeYears" in v&&v.estimatedAgeYears!==null){
   if(!Number.isSafeInteger(v.estimatedAgeYears)||v.estimatedAgeYears<0||v.estimatedAgeYears>130)return null;
   out.estimatedAgeYears=v.estimatedAgeYears;
  }
+ if((v.birthInformation==="KNOWN")!==("dateOfBirth" in out))return null;
+ if((v.birthInformation==="ESTIMATED_AGE")!==("estimatedAgeYears" in out))return null;
  return Object.freeze(out);
 }
 export async function writeEmergencyIntake(request,options={}){
@@ -60,7 +64,8 @@ export async function writeEmergencyIntake(request,options={}){
  if(!cmd)return reject(400,"invalid_request");
  const scope=await admission(request,{...options,capability:"triage:emergency-intake",additionalCapabilities:["triage:intake","patient:register"]});
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,"/api/v1/triage/emergency-intake",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,acceptStatus:[200,201]});
+ const r=await safeFetch(scope.origin,"/api/v1/triage/emergency-intake",scope.staff.bearer,scope.fetcher,{method:"POST",body:cmd,maxBytes:2048,acceptStatus:[200,201],passthroughStatuses:[400,422]});
+ if(r.status===400||r.status===422)return reject(r.status,"invalid_request");
  if(r.status!==200)return reject(r.status===401?401:r.status===404?404:503,"emergency_intake_unavailable");
  const b=r.body;
  if(Object.keys(b).sort().join(",")!=="caseId,eventDigest,identityStatus,patientId,replay,revision,stage"||!validUuid(b.patientId)||!validUuid(b.caseId)||

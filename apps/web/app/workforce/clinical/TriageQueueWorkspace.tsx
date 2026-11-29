@@ -1,6 +1,7 @@
 "use client";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
+import Link from "next/link";
 import {WorkspaceHomeLink} from "../../../components/app-shell/WorkspaceHomeLink";
 import "./clinical-read.css";
 import {csrfHeader} from "../../../lib/clinical-bff";
@@ -75,6 +76,7 @@ export default function TriageQueueWorkspace({screenId="M03-S01",initialView="FA
  return <main className="syn-live-workspace" data-real-screen-id={screenId} lang={locale}>
   <WorkspaceHomeLink lang={locale}/>
   <header className="syn-live-header"><h1>{fixedView?t.handoverTitle:t.title}</h1><p>{fixedView?t.handoverSubtitle:t.subtitle}</p><div className="syn-live-languages"><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div></header>
+  {screenId==="M03-S01"&&<p><Link href="/workforce/clinical/M03-S02">{locale==="fr"?"Ouvrir une admission en urgence":"Open emergency intake"}</Link></p>}
   <section className="syn-live-panel"><h2>{fixedView?t.handoverTitle:t.title}</h2><form className="syn-live-form" onSubmit={e=>{e.preventDefault();void load();}} noValidate>
    {fixedView?<p className="syn-live-fixed-view">{t.view}: <strong>{view.replaceAll("_"," ")}</strong></p>:<label>{t.view}<select value={view} onChange={e=>setView(e.target.value as View)}>{views.map(v=><option key={v} value={v}>{v.replaceAll("_"," ")}</option>)}</select></label>}
    {stationNeeded&&<label>{t.station}<input type="text" maxLength={36} autoComplete="off" spellCheck={false} value={station} onChange={e=>setStation(e.target.value.trim().toLowerCase())}/></label>}

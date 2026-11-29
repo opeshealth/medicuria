@@ -10178,6 +10178,72 @@
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
    "reviewed": false
+  },
+  {
+   "key": "m03.emergencyIntake.firstLook",
+   "en": "Staff can begin the emergency pathway before registration or payment. Use this form to record the arrival.",
+   "fr": "Le personnel peut engager la prise en charge urgente avant l’enregistrement ou le paiement. Ce formulaire sert à consigner l’arrivée.",
+   "source": [
+    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "m03.emergencyIntake.retry",
+   "en": "Retry the original registration",
+   "fr": "Renvoyer la demande initiale",
+   "source": [
+    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "m03.emergencyIntake.next",
+   "en": "Register a different patient",
+   "fr": "Enregistrer un autre patient",
+   "source": [
+    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "m03.emergencyIntake.reconcile",
+   "en": "Check the previous arrival with the intake team before entering that person again.",
+   "fr": "Vérifiez l’arrivée précédente auprès de l’équipe d’accueil avant de réinscrire cette personne.",
+   "source": [
+    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "m03.emergencyIntake.e503",
+   "en": "Registration is unconfirmed. Retry the original request to finish this arrival.",
+   "fr": "L’enregistrement reste à confirmer. Renvoyez la demande initiale pour terminer l’enregistrement de cette arrivée.",
+   "source": [
+    "apps/web/components/triage/EmergencyIntakeWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
+  },
+  {
+   "key": "m03.queue.emergencyIntake",
+   "en": "Open emergency intake",
+   "fr": "Ouvrir une admission en urgence",
+   "source": [
+    "apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": true,
+   "reviewed": false
   }
  ]
 }
