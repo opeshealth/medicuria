@@ -408,14 +408,15 @@ printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
   printf ']}'
 } > "$OUT/audit-relay/relay.json"
 
-# analytics-feed: a stable analytics source id per registered source; the sidecar refreshes the facility bearer file. Sources are registered through M28, not here.
-mkdir -p "$OUT/analytics-feed" "$OUT/feed-token"
+# The analytics worker obtains its own short-lived facility credential from the synthetic HTTPS issuer.
+mkdir -p "$OUT/analytics-feed"
+printf '%s' "$ANALYTICS_FEED_SECRET" > "$OUT/analytics-feed/client_secret"
 pw_for analytics_feed_synthetic_test > "$OUT/analytics-feed/db_password"
 printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
 {
   printf '{"scopes":[{"cell":"%s","facility":"%s"}],"analyticsBaseUrl":"http://analytics-core:8098",' "$CELL" "$FACILITY"
   printf '"feedDatabase":{"jdbcUrl":"jdbc:postgresql://postgres:5432/analytics_feed_synthetic_test","username":"synqoria_analytics_feed_runtime","passwordFile":"/run/synqoria/db_password"},'
-  printf '"token":{"bearerFile":"/feed-token/{facility}"},"sources":['
+  printf '"token":{"endpoint":"%s/token","clientId":"synqoria-synthetic-analytics-feed","clientSecretFile":"/run/synqoria/client_secret","audience":"synqoria-synthetic-analytics"},"sources":[' "$ISSUER"
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
     database=$(db_for_schema "${pair#*|}")
@@ -424,13 +425,6 @@ printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
   done
   printf ']}'
 } > "$OUT/analytics-feed/feed.json"
-printf 'synqoria-synthetic-analytics-feed' > "$OUT/feed-token/client_id"
-printf '%s' "$ANALYTICS_FEED_SECRET" > "$OUT/feed-token/client_secret"
-printf 'synqoria-synthetic-analytics' > "$OUT/feed-token/audience"
-printf '%s' "$FACILITY" > "$OUT/feed-token/facility"
-printf '%s/token' "$ISSUER" > "$OUT/feed-token/token_endpoint"
-cp "$TMP/ca.pem" "$OUT/feed-token/ca.pem"
-
 # M13 feed relay: idles while the gate is closed; this config applies only once the module is authorized.
 mkdir -p "$OUT/m13-feed-relay"
 printf 'export JAVA_OPTS='"'"'%s -Djavax.net.ssl.trustStore=/run/synqoria/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=%s'"'"'\n' "$JAVA_OPTS_COMMON" "$TRUST_PASS" > "$OUT/m13-feed-relay/service.env"
@@ -494,7 +488,5 @@ rm -rf "$TMP"
 chown -R 10001:10001 "$OUT"
 chown -R 999:999 "$OUT/db" "$OUT/seed"
 chown -R 1000:1000 "$OUT/web" "$OUT/tls-edge"
-# feed-token runs as root with all capabilities dropped, so it can read only files root owns.
-chown -R 0:0 "$OUT/feed-token"
 touch "$OUT/.done"
 echo "throwaway secrets generated"
