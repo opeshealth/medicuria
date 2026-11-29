@@ -12,7 +12,7 @@ TIMEOUT=${SYNQORIA_SYNTHETIC_TIMEOUT:-600}
 CORE=(oidc-issuer clinical-core analytics-core audit-core cell-lifecycle-core clinical-content-core integration-management-core
       offline-sync-core operations-core portal-core privacy-core referrals-core reliability-core scheduling-core web insurance-core specialty-core)
 # Workers have no port and no healthcheck: they must simply stay running.
-WORKERS=(audit-relay analytics-feed feed-token)
+WORKERS=(audit-relay analytics-feed)
 fail=0
 report() { printf '%-30s %s\n' "$1" "$2"; }
 

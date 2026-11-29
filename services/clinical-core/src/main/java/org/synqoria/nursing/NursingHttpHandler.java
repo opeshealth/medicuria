@@ -23,6 +23,7 @@ import org.synqoria.security.TrustedAccessContext;
  */
 public final class NursingHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
+ @FunctionalInterface public interface ScopedShifts { ShiftAuthority forActor(TrustedAccessContext caller); }
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final String B="/api/v1/clinical/nursing";
  private record Route(String method,Pattern pattern,String kind){}
@@ -39,9 +40,13 @@ public final class NursingHttpHandler implements HttpHandler {
   r("POST","/tasks/("+U+")/verify","task.verify"),r("POST","/tasks/("+U+")/cancel","task.cancel"),
   r("GET","/encounters/("+U+")/handovers","ho.list"),r("POST","/encounters/("+U+")/handovers","ho.submit"),r("GET","/my-handovers","ho.inbox"),r("GET","/handovers/("+U+")","ho.get"),
   r("POST","/handovers/("+U+")/acknowledge","ho.ack"),r("POST","/handovers/("+U+")/reject","ho.reject"),r("POST","/handovers/("+U+")/withdraw","ho.withdraw"));
- private final BearerAdmission bearer;private final ScopedConnections connections;private final ShiftAuthority shifts;private final NursingModuleGate gate;private final Clock clock;
+ private final BearerAdmission bearer;private final ScopedConnections connections;private final ScopedShifts scopedShifts;private final NursingModuleGate gate;private final Clock clock;
  public NursingHttpHandler(BearerAdmission bearer,ScopedConnections connections,ShiftAuthority shifts,NursingModuleGate gate,Clock clock){
-  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.shifts=Objects.requireNonNull(shifts);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
+  this(bearer,connections,caller->shifts,gate,clock);
+  Objects.requireNonNull(shifts);
+ }
+ public NursingHttpHandler(BearerAdmission bearer,ScopedConnections connections,ScopedShifts shifts,NursingModuleGate gate,Clock clock){
+  this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.scopedShifts=Objects.requireNonNull(shifts);this.gate=Objects.requireNonNull(gate);this.clock=Objects.requireNonNull(clock);
  }
 
  private static UUID uuid(Object v){if(!(v instanceof String s)||!s.matches(U))throw new IllegalArgumentException("uuid");return UUID.fromString(s);}
@@ -121,6 +126,7 @@ public final class NursingHttpHandler implements HttpHandler {
    String ref=authRef.get();
    var conn=connections.forActor(a);var beds=new BedOccupancyJdbc(conn);var ctx=new NursingContext.Placement(beds);
    try{
+    ShiftAuthority shifts=scopedShifts.forActor(a);
     UUID id=m.groupCount()>=1&&m.group(1)!=null&&m.group(1).matches(U)?UUID.fromString(m.group(1)):null;
     switch(kind){
      // ---- governed policy ----

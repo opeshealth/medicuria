@@ -47,6 +47,20 @@ The CycloneDX 1.6 SBOM identifies actual compiled Go dependencies and installed 
 
 The checksum file covers the copied payload and manifest. The manifest records file hashes, sizes and executable intent. Identical input bytes and metadata produce identical manifest/checksum bytes. This contract has automated fixture tests. Reproducibility of separate complete upstream application builds remains independently testable.
 
+## Include an offline OS package set
+
+Supply `--os-packages /staging/approved-debs --os-package-manifest /secure/site/packages.json` to the assembler when the release authority has selected the OS packages. The same arguments are available in the synthetic signing and import exercise. Use the existing provisioning manifest, with each approved file name, package name, version and SHA-256 in dependency order. The release operator supplies the complete set and its supplier provenance.
+
+The assembler stages the listed files in `payload/offline/os-packages/` and preserves the exact manifest bytes as `manifest.json`. It checks the source and the copied package hashes before publishing the candidate. The payload's software bill of materials records each declared Debian package name, version and hash. `RELEASE_STATUS.json` records the manifest digest and count.
+
+After importing the bundle with the approved public key, verify the restored bytes using the existing provisioning verifier:
+
+```sh
+python3 deploy/provisioning/validate_local_packages.py /staging/imported/offline/os-packages /staging/imported/offline/os-packages/manifest.json
+```
+
+The host playbook separately checks package identity and installed versions. Hardware, dependency completeness and disconnected installation require a target rehearsal.
+
 ## Explicit signing
 
 An authority may supply an existing Ed25519 PKCS8 private key to the existing `synqoriactl offline bundle build` adapter through the assembler. No key is generated or embedded.

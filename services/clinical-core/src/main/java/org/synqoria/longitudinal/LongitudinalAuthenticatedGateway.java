@@ -58,7 +58,7 @@ public final class LongitudinalAuthenticatedGateway {
   private Result observationCommand(TrustedAccessContext identity,Scope scope,Actor actor,Command command,String operation,
                                     Map<String,String> inputs,Instant now,boolean reviewedRelease){
     try{
-      return ObservationActions.run(core,scope,actor,command,operation,inputs,in->{
+      return ObservationActions.run(core,scope,actor,command,operation,inputs,guard,in->{
         var d=guard.evaluate(scope.tenant(),scope.facility(),operation,in,now,reviewedRelease);
         switch(d.outcome()){
           case ADMIT -> {}

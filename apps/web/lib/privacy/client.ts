@@ -25,9 +25,9 @@ export async function call<T>(method:"GET"|"POST",route:string,opts?:{
   const response=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body||{}):undefined});
   let data:unknown;
-  try{data=await response.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
+  try{data=await response.json();}catch{return {ok:false,status:response.ok?503:response.status,code:"invalid_response"};}
   if(response.ok)return {ok:true,status:response.status,data:data as T};
-  const e=data as {error?:unknown};
+  const e=data as {error?:unknown}|null;
   return {ok:false,status:response.status,
    code:typeof e?.error==="string"?e.error:"privacy_unavailable"};
  }catch{return {ok:false,status:0,code:"privacy_unavailable"};}
