@@ -74,6 +74,7 @@ jobs:
           for p in oidc_replay_state_candidate.sql oidc_replay_roles_rls_v1.sql staff_sessions_v1.sql staff_session_janitor_v1.sql staff_security_audit_v1.sql identity_runtime_login_principals_v1.sql; do
             docker exec -i synqoria-p03-pg psql -U postgres -d synqoria_ci -v ON_ERROR_STOP=1 < "services/identity/db/$p"
           done
+          cat tests/fixtures/m33_p03_test_owner.sql services/identity/db/m33_screens_v1.sql services/identity/db/m33_p03_session_registry_v1.sql | docker exec -i synqoria-p03-pg psql -U postgres -d synqoria_ci -v ON_ERROR_STOP=1
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -v ON_ERROR_STOP=1 -c "ALTER ROLE synqoria_oidc_replay_login WITH PASSWORD 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -v ON_ERROR_STOP=1 -c "ALTER ROLE synqoria_staff_session_login WITH PASSWORD 'yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'"
           docker exec synqoria-p03-pg psql -U postgres -d synqoria_ci -v ON_ERROR_STOP=1 -c "ALTER ROLE synqoria_identity_audit_login WITH PASSWORD 'zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'"

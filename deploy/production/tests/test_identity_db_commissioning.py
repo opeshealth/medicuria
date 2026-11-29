@@ -83,6 +83,7 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         for name in SCRIPTS:
             cls.sql((SCHEMA / name).read_text(encoding="utf-8"))
         cls.sql("""
+            CREATE ROLE synqoria_identity_m33_screens_runtime NOLOGIN NOINHERIT;
             CREATE ROLE fixture_m33_owner NOLOGIN NOINHERIT;
             ALTER SCHEMA synqoria_identity OWNER TO fixture_m33_owner;
             CREATE ROLE synqoria_identity_admin_runtime NOLOGIN NOINHERIT;
@@ -91,7 +92,7 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
             GRANT synqoria_identity_grant_feed_reader TO private_test_roster_login
                 WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
         """)
-        for name in ("workforce_grant_admin_v1.sql", "workforce_grant_feed_reader_v1.sql"):
+        for name in ("workforce_grant_admin_v1.sql", "workforce_grant_feed_reader_v1.sql", "m33_screens_v1.sql", "m33_p03_session_registry_v1.sql"):
             cls.sql("SET ROLE fixture_m33_owner;\n" + (SCHEMA / name).read_text(encoding="utf-8"))
         for user, password in cls.secrets.items():
             cls.sql(f"ALTER ROLE {user} PASSWORD '{password}'")
@@ -137,6 +138,12 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         role = "synqoria_staff_session_runtime"
         with self.change(f"REVOKE DELETE ON {table} FROM {role}", f"GRANT DELETE ON {table} TO {role}"):
             self.assertEqual(self.probe()["session"], ["relation_grants"])
+
+    def test_missing_session_registry_authority(self):
+        op = "synqoria_identity.m33_active_p03(text,uuid,uuid)"
+        role = "synqoria_staff_session_runtime"
+        with self.change(f"REVOKE EXECUTE ON FUNCTION {op} FROM {role}", f"GRANT EXECUTE ON FUNCTION {op} TO {role}"):
+            self.assertEqual(self.probe()["session"], ["session_registry_functions"])
 
     def test_missing_feed_select(self):
         table = "synqoria_identity.workforce_grants_feed"

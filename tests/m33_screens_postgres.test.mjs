@@ -7,8 +7,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {spawnSync} from "node:child_process";
-import {randomUUID} from "node:crypto";
+import {randomUUID,randomBytes} from "node:crypto";
 import pg from "pg";
+import {createPostgresStaffSessionStore} from "../apps/web/lib/postgres-staff-session-store.mjs";
 import {handleScreens,resolveAdminIdentity} from "../apps/web/lib/m33/screens-http.mjs";
 import {createScreensService} from "../apps/web/lib/m33/screens-service.mjs";
 if(process.env.SYNQORIA_POSTGRES_INTEGRATION!=="1")throw Error("Requires disposable PostgreSQL integration DB");
@@ -44,7 +45,8 @@ test("setup: both scripts applied twice as non-superuser owner; forced RLS; noth
  END $$;
  CREATE SCHEMA IF NOT EXISTS synqoria_identity; ALTER SCHEMA synqoria_identity OWNER TO synqoria_identity_m33_screens_owner;
  GRANT synqoria_identity_m33_screens_runtime,synqoria_identity_break_glass_runtime TO m33s_test_login WITH INHERIT FALSE,SET TRUE;`);
- for(const f of ["services/identity/db/break_glass_v1.sql","services/identity/db/break_glass_audit_reader_v1.sql","services/identity/db/m33_screens_v1.sql"]){
+ run(file("services/identity/db/staff_sessions_v1.sql"));
+ for(const f of ["services/identity/db/break_glass_v1.sql","services/identity/db/break_glass_audit_reader_v1.sql","services/identity/db/m33_screens_v1.sql","services/identity/db/m33_p03_session_registry_v1.sql"]){
   run(owner+"\n"+file(f));run(owner+"\n"+file(f));
  }
  assert.equal(run(`SELECT count(*) FROM pg_class WHERE relnamespace='synqoria_identity'::regnamespace AND relname IN
@@ -157,6 +159,11 @@ test("S06 sessions: registry list, reason mandatory, authority, idempotent revok
   ('${s2}','${cell}','${fac2}','${nurse}',NULL,now(),now(),now()+interval '5 minutes',NULL,NULL,NULL);`);
  const list=(await call(id(sessAdm),"GET",["sessions"])).body.items;
  assert.equal(list.length,1);assert.equal(list[0].active,true);assert.equal(list[0].session_ref,s1);
+ assert.equal((await call(id(nobody),"GET",["sessions"])).status,403);
+ const limitTo=`SET ROLE synqoria_identity_m33_screens_runtime;SET synqoria.cell='${cell}'; SET synqoria.actor='${sessAdm}';`;
+ assert.equal(run(limitTo+`SELECT count(*) FROM synqoria_identity.staff_session_registry`),"0");
+ assert.equal(run(limitTo+`SET synqoria.facility='${fac}';SELECT count(*) FROM synqoria_identity.staff_session_registry`),"1");
+ assert.equal(run(limitTo+`SET synqoria.facility='${fac2}';SELECT count(*) FROM synqoria_identity.staff_session_registry`),"0");
  const rv=["sessions",s1,"revoke"];
  assert.equal((await call(id(nobody),"POST",rv,{body:{reason:"compromised laptop"}})).body.error,"authority_denied");
  assert.equal((await call(id(sessAdm),"POST",rv,{body:{reason:"x"}})).status,422);
@@ -172,6 +179,39 @@ test("S06 sessions: registry list, reason mandatory, authority, idempotent revok
  const after=(await call(id(sessAdm),"GET",["sessions"])).body.items[0];
  assert.equal(after.active,false);assert.equal(after.revoke_reason,"compromised laptop");
  assert.match(run(owner+`UPDATE synqoria_identity.staff_session_registry SET revoked_at=NULL,revoked_by=NULL,revoke_reason=NULL WHERE session_ref='${s1}'`,{fail:true}),/REVOCATION_FINAL|check/i);
+});
+
+test("M33 session administration revokes the selected live P03 ticket across connections and restarts",async()=>{
+ run(`CREATE ROLE m33_p03_ticket_login LOGIN PASSWORD '${PW}' NOINHERIT NOSUPERUSER NOBYPASSRLS;
+ GRANT synqoria_staff_session_runtime TO m33_p03_ticket_login WITH INHERIT FALSE,SET TRUE;`);
+ const tickets=new pg.Pool({...cfg,user:"m33_p03_ticket_login",password:PW,max:3,options:"-c role=synqoria_staff_session_runtime"});
+ try{
+  const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex"),SYNQORIA_CELL_ID:cell,SYNQORIA_EXPECTED_FACILITY_ID:fac};
+  const store=overrides=>createPostgresStaffSessionStore(tickets,{env:{...env,...overrides}});
+  const now=Date.now(),actor=randomUUID();
+  const record={actorId:actor,tenantId:randomUUID(),facilityId:fac,shiftId:randomUUID(),subject:"synthetic-staff",
+   role:"nurse",revision:1,capabilities:["patient:view"],bearer:"test.only.fixture",issuedAt:now,expiresAt:now+240000};
+  const sessionRows=async()=>(await call(id(sessAdm),"GET",["sessions"])).body.items.filter(row=>row.actor_id===actor);
+  const first=await store().issue(record),[firstRow]=await sessionRows();
+  const sibling=await store().issue(record);
+  assert.equal((await sessionRows()).length,2);assert.equal(firstRow.authenticator,"P03_OIDC");
+  assert.equal((await store().read(first)).actorId,actor);
+  assert.equal(await store({SYNQORIA_CELL_ID:randomUUID()}).read(first),null);
+  assert.equal(await store({SYNQORIA_EXPECTED_FACILITY_ID:fac2}).read(first),null);
+  const action=["sessions",firstRow.session_ref,"revoke"],body={reason:"Synthetic administrator decision"};
+  assert.equal((await call(id(nobody),"POST",action,{body})).status,403);
+  assert.ok(await store().read(first));
+  assert.equal((await call(id(sessAdm),"POST",action,{body})).status,200);
+  assert.equal((await call(id(sessAdm),"POST",action,{body})).status,200);
+  assert.deepEqual(await Promise.all([store().read(first),store().read(first)]),[null,null]);
+  assert.equal((await store().read(sibling)).actorId,actor);
+  assert.equal(await store({SYNQORIA_EXPECTED_FACILITY_ID:fac2}).revoke(sibling),false);
+  assert.equal(await store().revoke(sibling),true);
+  assert.equal(await store().read(sibling),null);
+  assert.ok((await sessionRows()).every(row=>row.active===false));
+  assert.equal(run(`SELECT count(*) FROM synqoria_identity.m33_screens_audit WHERE kind='SESSION_REVOKED' AND subject_ref='${firstRow.session_ref}'`),"1");
+  await assert.rejects(tickets.query("SELECT actor_id FROM synqoria_identity.staff_session_registry"),/permission denied/i);
+ }finally{await tickets.end();}
 });
 
 test("S07/G-S09 break-glass: request needs acknowledgement+eligible perms; review by different reviewer after end; final",async()=>{

@@ -6,11 +6,12 @@ import {reauthorizeClinicalStaffRequest,revokeStaffRequestSession,readOpaqueTick
 import {STAFF_TICKET_COOKIE} from "../apps/web/lib/opaque-staff-session.mjs";
 import {createPostgresStaffSessionStore,SESSION_INSERT_SQL,SESSION_READ_SQL,
  SESSION_REVOKE_SQL} from "../apps/web/lib/postgres-staff-session-store.mjs";
-const env={SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const now=Date.parse("2026-11-05T21:50:00Z"),nowSec=Math.floor(now/1000);
 const issuer="https://auth.synqoria.org/realms/hospital",clientId="synqoria-staff";
 const actor="11111111-1111-4111-8111-111111111111",tenant="22222222-2222-4222-8222-222222222222",
  facility="33333333-3333-4333-8333-333333333333",shift="44444444-4444-4444-8444-444444444444";
+const env={SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",SYNQORIA_EXPECTED_FACILITY_ID:facility,
+ SYNQORIA_STAFF_TOKEN_WRAP_KEY:randomBytes(32).toString("hex")};
 const record={
  actorId:actor,tenantId:tenant,facilityId:facility,shiftId:shift,
  role:"nurse",subject:"staff-identity-001",revision:17,

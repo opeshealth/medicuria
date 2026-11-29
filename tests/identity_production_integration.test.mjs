@@ -73,6 +73,7 @@ const env={
  SYNQORIA_IDENTITY_AUDIT_PEPPER:"c".repeat(64),
  SYNQORIA_OIDC_API_AUDIENCE:"synqoria-clinical-core",
  SYNQORIA_EXPECTED_TENANT_ID:tenant,
+ SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",
  SYNQORIA_EXPECTED_FACILITY_ID:facility,
  SYNQORIA_ROLE_POLICY_JSON:JSON.stringify({tenantId:tenant,version:1,roles:{
   nurse:readGrants}}),

@@ -24,6 +24,7 @@ const env={
  SYNQORIA_STAFF_TOKEN_WRAP_KEY:"b".repeat(64),
  SYNQORIA_IDENTITY_AUDIT_PEPPER:"c".repeat(64),
  SYNQORIA_OIDC_API_AUDIENCE:"synqoria-clinical-core",
+ SYNQORIA_CELL_ID:"55555555-5555-4555-8555-555555555555",
  SYNQORIA_EXPECTED_TENANT_ID:tenant,SYNQORIA_EXPECTED_FACILITY_ID:facility,
  SYNQORIA_OIDC_JWKS_JSON:JSON.stringify({keys:[
   {...publicKey.export({format:"jwk"}),kid:"signing-key",alg:"RS256",use:"sig"}

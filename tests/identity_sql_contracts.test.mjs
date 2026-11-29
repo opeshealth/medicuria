@@ -72,38 +72,49 @@ test("B0131 OIDC state consume requires one canonical single-use state digest",(
   no(R,OIDC_REPLAY_CONSUME_SQL,args);
 });
 test("B0132 staff session inserts accept SHA-256 lowercase digest, never raw ticket",()=>{
- pass(S,SESSION_INSERT_SQL,[digest,sealed,epoch]);
+ pass(S,SESSION_INSERT_SQL,[digest,sealed,epoch,uuid,uuid,uuid]);
  for(const d of ["x".repeat(43),digest.toUpperCase(),"f".repeat(63),null])
-  no(S,SESSION_INSERT_SQL,[d,sealed,epoch]);
+  no(S,SESSION_INSERT_SQL,[d,sealed,epoch,uuid,uuid,uuid]);
 });
 test("B0133 session ciphertext has canonical AEAD v1 IV, encrypted body and tag",()=>{
- pass(S,SESSION_INSERT_SQL,[digest,sealed,epoch]);
+ pass(S,SESSION_INSERT_SQL,[digest,sealed,epoch,uuid,uuid,uuid]);
  for(const bad of ["plain-bearer","v2."+iv+"."+ctext+"."+tag,
   "v1."+iv+"."+ctext+"."+"a",
   "v1."+Buffer.alloc(8).toString("base64url")+"."+ctext+"."+tag,
   sealed+"=",sealed+".extra"])
-  no(S,SESSION_INSERT_SQL,[digest,bad,epoch]);
+  no(S,SESSION_INSERT_SQL,[digest,bad,epoch,uuid,uuid,uuid]);
 });
 test("B0134 reject unbounded ciphertext and noncanonical base64 encodings",()=>{
  const huge=Buffer.alloc(17000,1).toString("base64url");
- no(S,SESSION_INSERT_SQL,[digest,"v1."+iv+"."+huge+"."+tag,epoch]);
- no(S,SESSION_INSERT_SQL,[digest,"v1."+iv+"."+ctext+"==."+tag,epoch]);
- no(S,SESSION_INSERT_SQL,[digest,"v1."+iv+"."+"=".repeat(20)+"."+tag,epoch]);
+ no(S,SESSION_INSERT_SQL,[digest,"v1."+iv+"."+huge+"."+tag,epoch,uuid,uuid,uuid]);
+ no(S,SESSION_INSERT_SQL,[digest,"v1."+iv+"."+ctext+"==."+tag,epoch,uuid,uuid,uuid]);
+ no(S,SESSION_INSERT_SQL,[digest,"v1."+iv+"."+"=".repeat(20)+"."+tag,epoch,uuid,uuid,uuid]);
 });
 test("B0135 staff session expiry must be finite absolute millisecond epoch integer",()=>{
  for(const bad of [0,-1,1.5,epoch+0.5,""+epoch,Infinity,null,4102444800001])
-  no(S,SESSION_INSERT_SQL,[digest,sealed,bad]);
- pass(S,SESSION_INSERT_SQL,[digest,sealed,epoch]);
+  no(S,SESSION_INSERT_SQL,[digest,sealed,bad,uuid,uuid,uuid]);
+ pass(S,SESSION_INSERT_SQL,[digest,sealed,epoch,uuid,uuid,uuid]);
 });
-test("B0136 session read accepts precisely one server-derived SHA256 ticket digest",()=>{
- pass(S,SESSION_READ_SQL,[digest]);
+test("B0136 session read requires the server-derived SHA256 ticket digest, cell and facility",()=>{
+ pass(S,SESSION_READ_SQL,[digest,uuid,uuid]);
  for(const bad of [[],[digest,digest],[digest.toUpperCase()],[null],[uuid]])
   no(S,SESSION_READ_SQL,bad);
 });
-test("B0137 session revoke has same digest-only input, never browser ticket",()=>{
- pass(S,SESSION_REVOKE_SQL,[digest]);
+test("B0137 session revoke has same scoped digest input, never browser ticket",()=>{
+ pass(S,SESSION_REVOKE_SQL,[digest,uuid,uuid]);
  for(const bad of [[],[digest,uuid],[uuid],["ticket"+digest]])
   no(S,SESSION_REVOKE_SQL,bad);
+});
+test("staff-session SQL rejects missing and malformed registry scopes or actor",()=>{
+ for(const bad of [null,"",digest,"not-a-uuid"]){
+  for(const i of [3,4,5]){
+   const args=[digest,sealed,epoch,uuid,uuid,uuid];args[i]=bad;
+   no(S,SESSION_INSERT_SQL,args);
+  }
+  for(const sql of [SESSION_READ_SQL,SESSION_REVOKE_SQL]){
+   no(S,sql,[digest,bad,uuid]);no(S,sql,[digest,uuid,bad]);no(S,sql,[digest]);
+  }
+ }
 });
 test("B0138 audit event ID and correlation ID require syntactically valid UUIDs",()=>{
  pass(A,IDENTITY_AUDIT_INSERT_SQL,goodAudit());
@@ -166,9 +177,9 @@ test("B0145 exact SQL byte identity denies comments, trailing semicolons and whi
 test("B0146 cross-role valid SQL operations still cannot be dispatched",()=>{
  no(S,OIDC_REPLAY_RESERVE_SQL,[state,1000]);
  no(A,OIDC_REPLAY_CONSUME_SQL,[state]);
- no(R,SESSION_READ_SQL,[digest]);
- no(R,SESSION_INSERT_SQL,[digest,sealed,epoch]);
- no(A,SESSION_REVOKE_SQL,[digest]);
+ no(R,SESSION_READ_SQL,[digest,uuid,uuid]);
+ no(R,SESSION_INSERT_SQL,[digest,sealed,epoch,uuid,uuid,uuid]);
+ no(A,SESSION_REVOKE_SQL,[digest,uuid,uuid]);
  no(S,IDENTITY_AUDIT_INSERT_SQL,goodAudit());
 });
 test("B0147 an invalid array/prototype or oversized parameter bundle never opens DB",async()=>{
@@ -181,7 +192,7 @@ test("B0147 an invalid array/prototype or oversized parameter bundle never opens
  const pool={async connect(){connects++;throw Error("should never connect");}};
  const client=createConnectionAttestedSqlClient(pool,R,"synqoria_oidc_replay_login");
  for(const [sql,args] of [["SELECT current_database()",[]],
-   [SESSION_READ_SQL,[digest]],[OIDC_REPLAY_RESERVE_SQL,[state,"300"]]])
+   [SESSION_READ_SQL,[digest,uuid,uuid]],[OIDC_REPLAY_RESERVE_SQL,[state,"300"]]])
   await assert.rejects(()=>client.query(sql,args),IdentityAttestedQueryError);
  assert.equal(connects,0);
 });
