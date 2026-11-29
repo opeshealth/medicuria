@@ -41,6 +41,8 @@ synqoriactl acceptance status --json
 
 The initial implementation executes only the fixed Helm/kubectl installation steps. Command families that need unimplemented recovery, node-management or provider adapters return an explicit error. They never substitute a successful no-op. The status register identifies these gaps.
 
+Check expected audit sources against active worker configuration and scoped runtime status before commissioning a relay. [Audit relay source coverage](operations/AUDIT_RELAY_COVERAGE.md)
+
 ## Approval and trust
 
 The private state directory holds `release-trust.pub`, an independently supplied Ed25519 PKIX PEM public key, and `approval-authority.json`, containing the separate approving actor and PKIX PEM public key. Approval files are named `<operation-id>.approval`. They bind the operation ID, immutable plan digest, configuration fingerprint, independent approver and expiry of at most one hour.
