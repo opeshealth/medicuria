@@ -597,8 +597,8 @@ final class LabPgIntegrationTest {
   assertTrue(absentQueues.worklist(absent).isEmpty());
   var noRead = new TrustedAccessContext(fx.tenant, fx.fac, tech, Set.of(), Set.of(allowed.patient()));
   var denied = new LabOrderService(fx.kernel(noRead));
-  assertEquals("forbidden", refusal(() -> denied.listOrders(noRead, null, null)));
-  assertEquals("forbidden", refusal(() -> denied.worklist(noRead)));
+  assertEquals("permission_denied", refusal(() -> denied.listOrders(noRead, null, null)));
+  assertEquals("permission_denied", refusal(() -> denied.worklist(noRead)));
  }
 
  @Test void worklistAndOrderQueueReflectTheDerivedStatuses() throws Exception {
