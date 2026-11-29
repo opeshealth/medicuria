@@ -60,6 +60,7 @@ test("direct operations sign-in failures render a private recovery document in b
       assert.match(response.headers.get("cache-control"), /no-store/);
       assert.equal(response.headers.get("set-cookie"), null);
       const body = await response.text();
+      if (lang === "fr") assert.match(body, /Réessayez dans un instant/);
       assert.match(body, /href="\/login\?/);
       assert.doesNotMatch(body, /private-state|operations_identity_unavailable|staff\.hospital\.internal/);
     }

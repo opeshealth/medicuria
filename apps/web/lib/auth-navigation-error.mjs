@@ -19,12 +19,12 @@ const copy = {
   },
   fr: {
     unavailable: "Service de connexion indisponible",
-    unavailableHint: "RÃ©essayez dans un instant. Si le problÃ¨me persiste, contactez lâ€™assistance de votre Ã©tablissement.",
-    denied: "Demande de connexion refusÃ©e",
-    deniedHint: "Revenez Ã  la page de connexion pour recommencer depuis ce poste.",
+    unavailableHint: "Réessayez dans un instant. Si le problème persiste, contactez l’assistance de votre établissement.",
+    denied: "Demande de connexion refusée",
+    deniedHint: "Revenez à la page de connexion pour recommencer depuis ce poste.",
     expired: "Recommencez la connexion",
-    expiredHint: "Cette demande de connexion nâ€™a pas abouti. Ouvrez la page de connexion pour recommencer.",
-    back: "Retour Ã  la connexion",
+    expiredHint: "Cette demande de connexion n’a pas abouti. Ouvrez la page de connexion pour recommencer.",
+    back: "Retour à la connexion",
   },
 };
 const css = `*{box-sizing:border-box}html{color-scheme:light;font:20px/1.55 system-ui,sans-serif;color:#172b4d;background:#f7f5f0}body{margin:0;padding:clamp(16px,6vw,80px)}main{max-width:36rem;margin:4vh auto;padding:clamp(20px,5vw,48px);background:white;border:1px solid #dedcd5;border-radius:10px}h1{font-size:clamp(28px,5vw,40px);line-height:1.15;color:#073656}p{overflow-wrap:anywhere}a{display:inline-block;min-height:48px;padding:10px 0;color:#0b4aa2;text-underline-offset:3px}a:focus-visible{outline:3px solid #1664d4;outline-offset:4px}`;
@@ -60,7 +60,7 @@ export function authNavigationError(path, requestHeaders, status) {
     : destination;
   const body = `<!doctype html><html lang="${lang}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${labels[message]} Â· SYNQORIA</title><style>${css}</style></head>
+<title>${labels[message]} · SYNQORIA</title><style>${css}</style></head>
 <body><main><strong>SYNQORIA</strong><h1>${labels[message]}</h1>
 <p>${labels[message + "Hint"]}</p><a href="${retry}">${labels.back}</a></main></body></html>`;
   const headers = {
