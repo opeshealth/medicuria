@@ -43,11 +43,13 @@ function LockedAction({label,reason="Requires verified authorization and server 
 function Empty({kind}:{kind:string}){return <section className="syn-specific-empty" role="status"><strong>No authorized {kind} loaded</strong><p>Data remains unavailable until current tenant, facility, actor and record access are established. No sample patient values or financial figures are invented.</p></section>}
 function TabBar({spec,active,onChange,children}:{spec:SpecificScreenSpec;active:number;onChange:(n:number)=>void;children:ReactNode}){
  const refs=useRef<(HTMLButtonElement|null)[]>([]),base=useId().replace(/:/g,"");
+ const [interactive,setInteractive]=useState(false);
+ useEffect(()=>{setInteractive(true);},[]);
  function onKey(e:KeyboardEvent<HTMLButtonElement>,i:number){
   let n=i;if(e.key==="ArrowRight")n=(i+1)%spec.tabs.length;else if(e.key==="ArrowLeft")n=(i+spec.tabs.length-1)%spec.tabs.length;else if(e.key==="Home")n=0;else if(e.key==="End")n=spec.tabs.length-1;else return;
   e.preventDefault();onChange(n);refs.current[n]?.focus();
  }
- return <div><div role="tablist" aria-label={spec.title+" sections"} className="syn-specific-tabs">{spec.tabs.map((name,i)=><button key={i} type="button" id={base+"-tab-"+i} aria-controls={base+"-panel"} role="tab" aria-selected={active===i} tabIndex={active===i?0:-1} onClick={()=>onChange(i)} onKeyDown={e=>onKey(e,i)} ref={node=>{refs.current[i]=node;}}>{name}</button>)}</div><div role="tabpanel" tabIndex={0} aria-labelledby={base+"-tab-"+active} id={base+"-panel"} className="syn-specific-tabpanel">{children}</div></div>;
+ return <div><div role="tablist" aria-label={spec.title+" sections"} className="syn-specific-tabs">{spec.tabs.map((name,i)=><button key={i} type="button" id={base+"-tab-"+i} aria-controls={base+"-panel"} role="tab" disabled={!interactive} aria-selected={active===i} tabIndex={active===i?0:-1} onClick={()=>onChange(i)} onKeyDown={e=>onKey(e,i)} ref={node=>{refs.current[i]=node;}}>{name}</button>)}</div><div role="tabpanel" tabIndex={0} aria-labelledby={base+"-tab-"+active} id={base+"-panel"} className="syn-specific-tabpanel">{children}</div></div>;
 }
 function PreviewField({field,value,onChange}:{field:SpecificField;value:string;onChange:(v:string)=>void}){
  const id=useId().replace(/:/g,"");
