@@ -7,7 +7,11 @@ private struct WitnessFailure: Error {}
 
 private final class ManagedIdentity: NSObject, URLSessionTaskDelegate {
   let identity: SecIdentity
-  init(fingerprint: String) throws {
+  let host: String
+  let port: Int
+  init(fingerprint: String, host: String, port: Int) throws {
+    self.host = host
+    self.port = port
     let query: [String: Any] = [kSecClass as String: kSecClassIdentity, kSecReturnRef as String: true,
                                  kSecMatchLimit as String: kSecMatchLimitAll]
     var items: CFTypeRef?
@@ -24,7 +28,9 @@ private final class ManagedIdentity: NSObject, URLSessionTaskDelegate {
   func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
                   completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
     if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate {
-      guard challenge.previousFailureCount == 0 else { completionHandler(.cancelAuthenticationChallenge, nil); return }
+      let space = challenge.protectionSpace
+      guard challenge.previousFailureCount == 0, space.proxyType == nil, space.host.lowercased() == host.lowercased(),
+            space.port == port else { completionHandler(.cancelAuthenticationChallenge, nil); return }
       completionHandler(.useCredential, URLCredential(identity: identity, certificates: nil, persistence: .forSession))
     } else {
       completionHandler(.performDefaultHandling, nil)
@@ -42,11 +48,11 @@ public class GateWitnessModule: Module {
     AsyncFunction("attest") { (origin: String, challenge: String) async throws -> String in
       let settings = UserDefaults.standard.dictionary(forKey: "com.apple.configuration.managed")
       guard settings?["SynqoriaGateOrigin"] as? String == origin,
-            let endpoint = URLComponents(string: origin), endpoint.scheme == "https", endpoint.host != nil,
+            let endpoint = URLComponents(string: origin), endpoint.scheme == "https", let host = endpoint.host,
             endpoint.user == nil, endpoint.password == nil, endpoint.path.isEmpty, endpoint.query == nil, endpoint.fragment == nil,
             let url = URL(string: origin + "/attest"), let fingerprint = settings?["SynqoriaGateIdentitySHA256"] as? String,
             challenge.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else { throw WitnessFailure() }
-      let delegate = try ManagedIdentity(fingerprint: fingerprint)
+      let delegate = try ManagedIdentity(fingerprint: fingerprint, host: host, port: endpoint.port ?? 443)
       let config = URLSessionConfiguration.ephemeral
       config.httpShouldSetCookies = false
       config.urlCredentialStorage = nil

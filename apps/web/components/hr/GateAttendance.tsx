@@ -24,7 +24,7 @@ const labels={
 };
 type Direction="IN"|"OUT";
 type Pending={scan:string;direction:Direction;key:string;proof?:string};
-type Receipt={visitId:string;at:string;direction:Direction;gate:string;commandId:string};
+type Receipt={visitId:string;at:string;direction:Direction;gate:string;commandId:string;staffNumber:string};
 
 export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;kind?:ScanType;next?:Direction;onRecorded?:()=>void}){
  const t=labels[lang];
@@ -50,9 +50,9 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded}:{lang:Lang;ki
    const r=await call<Receipt>("POST","gate/punch",{key:action.key,body:{...body,proof:action.proof}});
    if(!mounted.current)return;
    if(r.ok&&r.data?.commandId===action.key&&r.data.direction===action.direction&&UUID_RE.test(r.data.visitId)&&
-    typeof r.data.gate==="string"&&r.data.gate.length>0&&Number.isFinite(Date.parse(r.data.at))){
+    typeof r.data.gate==="string"&&r.data.gate.length>0&&typeof r.data.staffNumber==="string"&&r.data.staffNumber.length>0&&Number.isFinite(Date.parse(r.data.at))){
     pending.current=null;
-    setMessage([action.direction==="IN"?t.entered:t.exited,r.data.gate,new Date(r.data.at).toLocaleString(lang)].join(" · "));
+    setMessage([action.direction==="IN"?t.entered:t.exited,(lang==="fr"?"Matricule ":"Staff ID ")+r.data.staffNumber,new Date(r.data.at).toLocaleString(lang)].join(" · "));
     onRecorded?.();return;
    }
    if(!r.ok&&r.code==="gate_proof_denied"){delete action.proof;setMessage(t.verify);return;}

@@ -1,0 +1,4 @@
+<resources>
+  <string name="synqoria_gate_origin">Origine HTTPS du poste de garde</string>
+  <string name="synqoria_gate_alias">Alias du certificat client du poste de garde</string>
+</resources>

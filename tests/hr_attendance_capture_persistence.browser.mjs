@@ -42,7 +42,7 @@ try{
   if(endpoint==="gate/punch"){
    gatePosts.push({body:req.postDataJSON(),key:req.headers()["idempotency-key"]});
    if(gatePosts.length===1){await route.abort("failed");return;}
-   await route.fulfill({json:{visitId:ID,commandId:req.headers()["idempotency-key"],direction:req.postDataJSON().direction,gate:"NORTH",at:"2026-11-29T08:00:00Z"}});return;
+   await route.fulfill({json:{visitId:ID,commandId:req.headers()["idempotency-key"],staffNumber:"STAFF01",direction:req.postDataJSON().direction,gate:"NORTH",at:"2026-11-29T08:00:00Z"}});return;
   }
   if(req.method()==="GET"){
    const items=endpoint==="staff"?[{id:A,familyName:"Alpha",givenName:"Fixture",staffNumber:"A"},{id:B,familyName:"Beta",givenName:"Fixture",staffNumber:"B"}]:[];
@@ -90,7 +90,7 @@ try{
   await page.getByText("The result is unconfirmed. Retry this crossing.").waitFor();
   assert.equal(await page.evaluate(()=>window.fixtureStream.getTracks()[0].readyState),"ended");
   await page.getByRole("button",{name:"Retry this crossing"}).click();
-  await page.getByText(/Check-in recorded/).waitFor();
+  await page.getByText(/Check-in recorded.*Staff ID STAFF01/).waitFor();
   assert.deepEqual(gatePosts[0],gatePosts[1]);
   assert.deepEqual(gatePosts[0].body,{scan:badge,direction:"IN",proof:"SYNTHETIC_GATE_PROOF"});
   assert.deepEqual(witnessPosts,["a".repeat(64)]);
