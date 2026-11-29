@@ -50,3 +50,20 @@ Inject `SYNQORIA_GATE_STORE_PASSWORD` through the service manager's secret facil
 | Lost device or replaced poster | Remove the handset's fingerprint or retired poster UUID from configuration and restart the listener. Revoke the handset's certificates and access according to hospital policy. Verify the old item fails and its enrolled replacement succeeds. |
 
 Record the HR build revision, handset model and app version, network used, gate, test operator, result and review date. A fixed printed QR can be photographed. The self-service evidence shows a valid posted code was submitted from an admitted network. Its ability to locate the person depends on the network boundary and how the hospital supervises the gate. Attendance reports the last recorded crossing. Continuous physical presence requires separate evidence.
+
+
+## Engineering evidence
+
+Backend revision `8b6c9a54cb6a23127912cabaad13debeb0d8548c` and client revision `ac05e92337a4e0651407a52e95d730c3fc24fb12` are on [PR #478](https://github.com/exerateanalytical/synqoria/pull/478). All test people and certificates were synthetic.
+
+| Exercise | Observed result |
+| --- | --- |
+| Java 25, Maven `verify`, isolated PostgreSQL 18.6 with `SYNQORIA_HR_PG_TEST=1` | 53 passed, 0 failed, 0 errors, 0 skipped. Includes 32 database tests, six signed HTTP tests and 15 domain tests. Employee self-entry and assisted exit produced one completed visit. Concurrent assisted and self entry committed once. |
+| `python -m unittest -v tests.test_m24_gate_witness` | Six real HTTPS tests passed. The witness checked LAN peer address, poster enrollment and the attendant’s client certificate. |
+| `node --test packages/mobile-runtime/tests/attendance.test.mjs packages/mobile-runtime/tests/runtime.test.mjs` | 23 passed, zero skipped. Covered the two scan formats, grants and same-command retry after a lost reply. |
+| `node tests/hr_attendance_capture_persistence.browser.mjs` with Chrome | 21 assertion groups passed with controlled HTTP responses. Chrome decoded the generated poster and badge images, confirmed the employee’s staff ID, tested a lost reply, and checked the French attendant view at 320 px. |
+| Nursing, HR frontend and shell suites | Four nursing checks with browser execution enabled, 14 HR frontend checks and 37 shell/home checks passed. |
+| `python tests/test_m24_openapi_contract.py` | 67 operations, 29 permissions. |
+| Staff mobile build | App TypeScript, Android prebuild and Android/iOS Expo bundle exports passed. Both platforms discovered the gate certificate module. Signed native builds and physical device tests remain open. |
+
+Print an enrolled gate poster with `node tools/m24_gate_poster.mjs <gate-uuid> <new-html-file>`. In the HR staff record, choose **Staff ID badge**, issue the badge for the active employee, and print it. The poster and badge contain different QR formats. Staff ID, entry or exit, and time appear on the confirmed receipt. Wi-Fi loss alone leaves an open entry on the record.
