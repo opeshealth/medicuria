@@ -249,7 +249,19 @@ async function M04start(page, lang, { patient, encounter }) {
   await signIn(page, "clinician");
   await openWithShellLanguage(page, "M04-S02", lang);
   const overview = page.locator('main[data-real-screen-id="M04-S02"]');
+  const pickerRead = awaitResponse(page, r => new URL(r.url()).pathname === "/api/beds/proxy/encounter-worklist-patient/" + patient && r.request().method() === "GET");
   await overview.locator("#lr-patient").selectOption(patient);
+  const picker = await pickerRead;
+  if (picker.status() !== 200) throw new Error("Clinician encounter selection returned HTTP " + picker.status());
+  const {items} = await picker.json();
+  if (!Array.isArray(items) || !items.some(row => row.encounterId === encounter) || items.some(row => row.patientId !== patient))
+    throw new Error("The clinician worklist did not match the assigned patient and provisioned encounter");
+  const outsideAssignment = state[lang]?.patient;
+  if (outsideAssignment && outsideAssignment !== patient) {
+    const refused = await page.request.get(WEB + "/api/beds/proxy/encounter-worklist-patient/" + outsideAssignment);
+    if (refused.status() !== 200 || (await refused.json()).items?.length !== 0)
+      throw new Error("The clinician worklist did not return the required empty result outside the assigned patient scope");
+  }
   await overview.locator("#lr-encounter").selectOption(encounter);
   await overview.getByRole("button", { name: lang === "fr" ? "Charger le dossier autorisé" : "Load authorized record", exact: true }).click();
   await overview.locator('[data-clinical-status="ready"]').waitFor({ timeout: 15000 });
