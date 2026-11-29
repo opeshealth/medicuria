@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:41:52+00:00",
-  "mainShaInspected": "4e75b4823050dd3a20f62276769df2ade26cec4a",
+  "generatedAtUtc": "2026-11-29T17:43:02+00:00",
+  "mainShaInspected": "c36810c90675f24d757db5c295fb2df4eeeaa267",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 8
+    "openPrs": 7
   },
   "activeWork": {
     "claude": {
@@ -271,14 +271,6 @@
       "title": "Route the synthetic worker grants to their owning databases",
       "head": "1243543314f3d077e6f7e90578e3e92b4ae3cfd1",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 498,
-      "title": "Run all Playwright 1.56.1 browser checks on supported Ubuntu runners",
-      "head": "bd157125109d3469d7f918d6f17a60c3e582e13d",
-      "branch": "codex/hosted-playwright-browser-runners-2026-11-29",
       "base": "main",
       "draft": false
     },
