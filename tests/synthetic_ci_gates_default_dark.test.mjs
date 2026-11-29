@@ -43,10 +43,15 @@ test("production configuration never enables a gated module or supplies a govern
 });
 
 test("only the CI e2e overlay opens the gates, always with the not-authorized reference, and labels the governed values SYNTHETIC-DEMO",()=>{
- const e2e=read("deploy/synthetic/compose.e2e.yaml");
+ const e2e=read("deploy/synthetic/compose.e2e.yaml").replaceAll("\r\n","\n");
  const hits=walk("deploy").concat(walk("services").filter(p=>p.includes("/src/main/"))).filter(p=>read(p).includes(CI_REF));
  assert.deepEqual(hits.sort(),["deploy/synthetic/compose.e2e.yaml","deploy/synthetic/e2e/up-e2e.sh"]);
- for(const [,m,ref] of e2e.matchAll(/SYNQORIA_(M\d\d)_AUTHORIZATION_REF: (\S+)/g))assert.equal(ref,CI_REF,m);
+ for(const [,m,ref] of e2e.matchAll(/SYNQORIA_(M\d\d)_AUTHORIZATION_REF: (\S+)/g)){
+  const key="SYNQORIA_"+m+"_AUTHORIZATION_REF";
+  if(ref==="${"+key+":-}"){
+   assert.ok(e2e.includes("SYNQORIA_"+m+"_ENABLED: ${SYNQORIA_"+m+"_ENABLED:-}\n      "+key+": "+ref),m+" passthrough must default both controls to empty");
+  } else assert.equal(ref,CI_REF,m);
+ }
  for(const m of GATED)assert.match(e2e,new RegExp(`SYNQORIA_${m}_ENABLED: "true"\\r?\\n\\s+SYNQORIA_${m}_AUTHORIZATION_REF: ${CI_REF}`),m);
  for(const k of GOVERNED)assert.match(e2e,new RegExp(k+': "\\d+" # SYNTHETIC-DEMO, not real policy'),k);
  // The CI reference satisfies only the format check, so the gate opens on the synthetic stack alone.
