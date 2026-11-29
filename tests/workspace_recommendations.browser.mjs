@@ -30,6 +30,22 @@ try{
   await page.goto("https://fixture.invalid/");await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
   await page.evaluate(scenario=>window.__render({...scenario,home:true,route:scenario.scope==="platform"?"/platform":"/workforce",key:"home"}),scenario);await page.locator(`[data-shell-home="${scenario.scope}"][lang="${lang}"]`).waitFor();
   const tasks=page.locator('[data-shell-home] a.task:not(details a)');assert.deepEqual(await tasks.evaluateAll(nodes=>nodes.map(node=>node.getAttribute("href"))),scenario.ids.map(route));assertions++;
+  const workspace=page.locator("[data-shell-home]");
+  const taskArea=await workspace.locator('section[aria-labelledby="workspace-tasks"]').boundingBox();
+  const resources=await workspace.locator("aside").boundingBox();
+  const overview=workspace.locator('section[aria-labelledby="workspace-overview"]');
+  assert.ok(taskArea && resources && resources.y >= taskArea.y + taskArea.height - 1);
+  if (await overview.count()) {
+   const facts=await overview.boundingBox();
+   assert.ok(facts && resources.y >= facts.y + facts.height - 1);
+   if (width === 1440) {
+    assert.ok(facts.x >= taskArea.x + taskArea.width - 1);
+    assert.ok(Math.abs(facts.y - taskArea.y) <= 1);
+   } else {
+    assert.ok(facts.y >= taskArea.y + taskArea.height - 1);
+   }
+  }
+  assertions++;
   if(["pharmacy","platform-workforce"].includes(scenario.name)){await page.waitForTimeout(40);assert.equal(requests.length,0);assert.equal(await page.locator(".overview").count(),0);assertions++;}
   if(["check-only","analytics"].includes(scenario.name)){
    const confirmed=scenario.name==="analytics";

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {workspaceNavigationIntent as startingTaskIntent} from "../../lib/app-shell/navigation-intent";
-import {ArrowRight,ClipboardList,CalendarDays,Stethoscope,Users,Wallet,Activity,ShieldCheck,Inbox,Settings2,FileText,Truck,FlaskConical,Pill,ArrowRightLeft} from "lucide-react";
+import {ArrowRight,CalendarDays,ClipboardList,FileText,ListFilter,Settings2,ShieldCheck} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {MODULE_ICONS} from "./module-icons.mjs";
 import catalog from "../../lib/app-shell/catalog.json";
@@ -17,30 +17,30 @@ type Lang="en"|"fr";
 type TaskGroup="care"|"coordination"|"operations"|"platform";
 type StartingTask={id:string;group:TaskGroup;en:string;fr:string;icon:LucideIcon;detailEn?:string;detailFr?:string;confirmedOnly?:boolean};
 const T={
- en:{title:"Your workspace",intro:"Choose a starting task. Your account determines what you can do.",greeting:"Welcome",start:"Start a task",moreStarts:"More starting tasks",continue:"Choose where to begin",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",guidance:"Work with the right context",guidanceBody:"Open a task, select the patient or record, and confirm the context before making a change.",support:"Need a hand?",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
- fr:{title:"Votre espace de travail",intro:"Choisissez une tâche pour commencer. Votre compte détermine les actions autorisées.",greeting:"Bienvenue",start:"Commencer une tâche",moreStarts:"Autres tâches de départ",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Besoin d’aide ?",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
+ en:{title:"Your workspace",start:"Start a task",moreStarts:"More starting tasks",care:"Patient care",coordination:"Care coordination",operations:"Hospital operations",platform:"Platform operations",platformAction:"Open platform workspace",setup:"Hospital sign-in needs to be configured",setupBody:"Your administrator must connect the hospital identity provider before this workspace can be used.",signin:"Sign in to your workspace",signinBody:"Use your hospital account to open your work tools.",signInAction:"Sign in",empty:"No suggested starting tasks",emptyBody:"Use the work areas in the main navigation to find your tools. Suggested tasks do not cover every available workspace.",check:"Access is decided when you open a task.",support:"Workspace help",help:"Help and safe navigation",preferences:"Workspace preferences",privacy:"Keep patient information private",privacyBody:"Use your own hospital account and sign out when you leave a shared workstation."},
+ fr:{title:"Votre espace de travail",start:"Commencer une tâche",moreStarts:"Autres tâches de départ",continue:"Choisissez par où commencer",care:"Soins aux patients",coordination:"Coordination des soins",operations:"Activités de l’hôpital",platform:"Administration de la plateforme",platformAction:"Ouvrir l’espace plateforme",setup:"La connexion hospitalière doit être configurée",setupBody:"Votre administrateur doit connecter le fournisseur d’identité hospitalier avant l’utilisation de cet espace.",signin:"Connectez-vous à votre espace",signinBody:"Utilisez votre compte hospitalier pour accéder à vos outils de travail.",signInAction:"Se connecter",empty:"Aucune tâche de départ suggérée",emptyBody:"Utilisez les espaces de travail de la navigation principale pour retrouver vos outils. Les suggestions ne couvrent pas tous les espaces disponibles.",check:"L’accès est décidé à l’ouverture de la tâche.",guidance:"Travaillez dans le bon contexte",guidanceBody:"Ouvrez une tâche, sélectionnez le patient ou le dossier et vérifiez le contexte avant toute modification.",support:"Aide de l’espace de travail",help:"Aide et navigation sûre",preferences:"Préférences de travail",privacy:"Protégez les informations des patients",privacyBody:"Utilisez votre propre compte hospitalier et déconnectez-vous en quittant un poste partagé."}
 } as const;
 const TASKS:readonly StartingTask[]=[
- {id:"M05-S01",group:"care",icon:Stethoscope,en:"Open clinical care",fr:"Ouvrir l’espace de soins cliniques",detailEn:"Continue clinical notes and diagnoses for an encounter.",detailFr:"Poursuivez les notes cliniques et les diagnostics d’une consultation."},
- {id:"M04-S01",group:"care",icon:Stethoscope,en:"Open the patient worklist",fr:"Ouvrir la liste des patients",detailEn:"Find an encounter and continue care.",detailFr:"Retrouvez une consultation et poursuivez les soins."},
- {id:"M03-S01",group:"care",icon:Activity,en:"Review the triage queue",fr:"Consulter la file de triage",detailEn:"Open the emergency care workspace.",detailFr:"Ouvrez l’espace de soins d’urgence."},
- {id:"M10-S01",group:"care",icon:ClipboardList,en:"Open nursing tasks",fr:"Ouvrir les tâches infirmières",detailEn:"Review ward care and handovers.",detailFr:"Consultez les soins du service et les transmissions."},
- {id:"M09-S01",group:"care",icon:ClipboardList,en:"Open medication rounds",fr:"Ouvrir la tournée des médicaments",detailEn:"Review authorised medication administration tasks.",detailFr:"Consultez les tâches autorisées d’administration des médicaments."},
- {id:"M01-S01",group:"care",icon:Users,en:"Find a patient record",fr:"Rechercher un dossier patient",detailEn:"Start with the correct patient identity.",detailFr:"Commencez avec la bonne identité patient."},
- {id:"M11-S01",group:"care",icon:FlaskConical,en:"Open laboratory work",fr:"Ouvrir le travail du laboratoire",detailEn:"Continue the laboratory workflow.",detailFr:"Poursuivez le parcours du laboratoire."},
- {id:"M13-S01",group:"care",icon:Pill,en:"Open pharmacy work",fr:"Ouvrir le travail de pharmacie",detailEn:"Continue medication supply tasks.",detailFr:"Poursuivez les tâches de dispensation."},
+ {id:"M05-S01",group:"care",icon:FileText,en:"Review the patient chart",fr:"Consulter le dossier clinique",detailEn:"Choose a patient and encounter to review notes and diagnoses.",detailFr:"Sélectionnez le patient et le séjour pour consulter les notes et les diagnostics."},
+ {id:"M04-S01",group:"care",icon:ListFilter,en:"Find an encounter",fr:"Rechercher un séjour",detailEn:"Find a visit or admission in the encounter worklist.",detailFr:"Recherchez une consultation ou une hospitalisation dans la liste des séjours."},
+ {id:"M03-S01",group:"care",icon:MODULE_ICONS.M03,en:"Review the triage queue",fr:"Consulter la file de triage",detailEn:"Open the emergency care workspace.",detailFr:"Ouvrez l’espace de soins d’urgence."},
+ {id:"M10-S01",group:"care",icon:ClipboardList,en:"Review ward nursing tasks",fr:"Consulter les tâches infirmières du service",detailEn:"Open the ward worklist for care plans and handovers.",detailFr:"Retrouvez les plans de soins et les transmissions dans la liste du service."},
+ {id:"M09-S01",group:"care",icon:MODULE_ICONS.M09,en:"Review medication administration",fr:"Consulter le registre d’administration",detailEn:"Open the medication record to review scheduled doses.",detailFr:"Consultez les doses prévues dans le registre des médicaments."},
+ {id:"M01-S01",group:"care",icon:MODULE_ICONS.M01,en:"Find a patient record",fr:"Rechercher un dossier patient",detailEn:"Start with the correct patient identity.",detailFr:"Commencez avec la bonne identité patient."},
+ {id:"M11-S01",group:"care",icon:MODULE_ICONS.M11,en:"Review laboratory orders",fr:"Consulter les demandes de laboratoire",detailEn:"Open a laboratory request to review its tests and specimen requirements.",detailFr:"Ouvrez une demande pour consulter les analyses et les prélèvements requis."},
+ {id:"M13-S01",group:"care",icon:MODULE_ICONS.M13,en:"Open the dispensing queue",fr:"Ouvrir la file de dispensation",detailEn:"Select a prescription for dispensing review.",detailFr:"Sélectionnez une prescription à vérifier avant la dispensation."},
  {id:"M02-S01",group:"coordination",icon:CalendarDays,en:"Plan appointments",fr:"Planifier les rendez-vous",detailEn:"Open scheduling and availability.",detailFr:"Consultez la planification et les disponibilités."},
- {id:"M16-S01",group:"coordination",icon:ArrowRightLeft,en:"Review referrals",fr:"Consulter les orientations",detailEn:"Continue referrals and transfers.",detailFr:"Poursuivez les orientations et les transferts."},
- {id:"M37-S01",group:"coordination",icon:Inbox,en:"Open your messages",fr:"Ouvrir vos messages",detailEn:"Read notifications and required acknowledgements.",detailFr:"Consultez les notifications et les accusés requis."},
- {id:"M25-S01",group:"coordination",icon:Truck,en:"Coordinate transport",fr:"Coordonner les transports",detailEn:"Open transport dispatch.",detailFr:"Ouvrez la régulation des transports."},
- {id:"M19-S04",group:"operations",icon:Wallet,en:"Open cashier work",fr:"Ouvrir le travail de caisse",detailEn:"Continue authorised billing tasks.",detailFr:"Poursuivez les opérations de facturation autorisées."},
- {id:"M24-S03",group:"operations",icon:CalendarDays,en:"Review staff rosters",fr:"Consulter les plannings du personnel",detailEn:"Open staffing and reviewed schedules.",detailFr:"Consultez les effectifs et les plannings validés."},
- {id:"M28-S01",group:"operations",icon:Activity,en:"Review hospital analytics",fr:"Consulter les analyses de l’hôpital",detailEn:"Open authorised reports and indicators.",detailFr:"Consultez les rapports et les indicateurs autorisés."},
+ {id:"M16-S01",group:"coordination",icon:MODULE_ICONS.M16,en:"Review referrals",fr:"Consulter les orientations",detailEn:"Continue referrals and transfers.",detailFr:"Poursuivez les orientations et les transferts."},
+ {id:"M37-S01",group:"coordination",icon:MODULE_ICONS.M37,en:"Open your messages",fr:"Ouvrir vos messages",detailEn:"Read notifications and required acknowledgements.",detailFr:"Consultez les notifications et les accusés requis."},
+ {id:"M25-S01",group:"coordination",icon:MODULE_ICONS.M25,en:"Coordinate transport",fr:"Coordonner les transports",detailEn:"Open transport dispatch.",detailFr:"Ouvrez la régulation des transports."},
+ {id:"M19-S04",group:"operations",icon:MODULE_ICONS.M19,en:"Open cashier payments",fr:"Ouvrir les paiements en caisse",detailEn:"Review an invoice and its outstanding amount.",detailFr:"Consultez une facture et le montant à régler."},
+ {id:"M24-S03",group:"operations",icon:CalendarDays,en:"View the staff roster",fr:"Consulter le planning du personnel",detailEn:"Review scheduled staff shifts.",detailFr:"Consultez les horaires de travail planifiés."},
+ {id:"M28-S01",group:"operations",icon:MODULE_ICONS.M28,en:"Review hospital analytics",fr:"Consulter les analyses de l’hôpital",detailEn:"Open authorised reports and indicators.",detailFr:"Consultez les rapports et les indicateurs autorisés."},
  {id:"M31-S01",group:"operations",icon:FileText,en:"Open hospital documents",fr:"Ouvrir les documents hospitaliers",detailEn:"Find approved document tools.",detailFr:"Retrouvez les outils documentaires approuvés."},
- {id:"M39-S01",group:"platform",icon:Settings2,en:"Manage hospital cells",fr:"Gérer les cellules hospitalières",detailEn:"Open deployment and lifecycle operations.",detailFr:"Ouvrez les opérations de déploiement et de cycle de vie."},
- {id:"M40-S01",group:"platform",icon:Activity,en:"Review service reliability",fr:"Consulter la fiabilité des services",detailEn:"Open monitoring and recovery tools.",detailFr:"Ouvrez les outils de supervision et de reprise."},
- {id:"M34-S01",group:"platform",icon:ShieldCheck,en:"Review the audit trail",fr:"Consulter la piste d’audit",detailEn:"Open authorised audit investigations.",detailFr:"Ouvrez les recherches d’audit autorisées."},
- {id:"M35-S01",group:"platform",icon:Settings2,en:"Review integrations",fr:"Consulter les intégrations",detailEn:"Open connected-system operations.",detailFr:"Ouvrez les opérations des systèmes connectés."}
+ {id:"M39-S01",group:"platform",icon:MODULE_ICONS.M39,en:"Manage hospital cells",fr:"Gérer les cellules hospitalières",detailEn:"Open deployment and lifecycle operations.",detailFr:"Ouvrez les opérations de déploiement et de cycle de vie."},
+ {id:"M40-S01",group:"platform",icon:MODULE_ICONS.M40,en:"Review service reliability",fr:"Consulter la fiabilité des services",detailEn:"Open monitoring and recovery tools.",detailFr:"Ouvrez les outils de supervision et de reprise."},
+ {id:"M34-S01",group:"platform",icon:MODULE_ICONS.M34,en:"Review the audit trail",fr:"Consulter la piste d’audit",detailEn:"Open authorised audit investigations.",detailFr:"Ouvrez les recherches d’audit autorisées."},
+ {id:"M35-S01",group:"platform",icon:MODULE_ICONS.M35,en:"Review integrations",fr:"Consulter les intégrations",detailEn:"Open connected-system operations.",detailFr:"Ouvrez les opérations des systèmes connectés."}
 ];
 
 const screens=catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens));
@@ -67,7 +67,7 @@ function TaskLink({task,lang}:{task:StartingTask;lang:Lang}){
 
 /** Curated task starts, never a module directory or a source of invented workload data.
  * ShellState is a server-derived visibility hint; each destination re-authorizes its request. */
-export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:ShellState}){
+export function ModuleHome({scope,state,workArea}:{scope:"workforce"|"platform";state:ShellState;workArea?:string}){
  const [lang]=useShellLanguage();const t=T[lang];
  const allowed=state.identityReady&&state.signedIn;
  const candidates=allowed?startingTasks.filter(task=>{
@@ -78,23 +78,28 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
  // Prefer confirmed starts; unconfirmed destinations remain in the workspace chooser.
  const hasConfirmed=screens.some(screen=>state.statuses[screen.id.split("-")[0]]==="available");
  const showPlatform=scope==="workforce"&&allowed&&catalog.groups.filter(group=>group.id==="platform").some(group=>group.modules.some(module=>!["M28","M31"].includes(module.id)&&state.statuses[module.id]==="available"));
- const showRegistry=state.statuses.M01==="available"||!hasConfirmed&&isNavigableStatus(state.statuses.M01);
- const showAnalytics=state.statuses.M28==="available";
  const confirmed=candidates.filter(task=>state.statuses[task.id.split("-")[0]]==="available");
  const suggested=hasConfirmed?confirmed:candidates.filter(task=>task.id!=="M28-S01"||candidates.length===1);
+ // The originating work area can order existing links. Only server status determines eligibility.
+ const preferredStart=scope==="workforce"?suggested.find(task=>task.id.split("-")[0]===workArea):undefined;
+ const starts=preferredStart?[preferredStart,...suggested.filter(task=>task!==preferredStart)]:suggested;
+ const patientStart=!preferredStart||["M01-S01","M04-S01","M05-S01"].includes(preferredStart.id);
+ const showRegistry=state.statuses.M01==="available"||!hasConfirmed&&patientStart&&isNavigableStatus(state.statuses.M01);
+ const showAnalytics=state.statuses.M28==="available";
+ const showOverview=scope==="workforce"&&(showRegistry||showAnalytics);
  // Keep this a short starting point. Domain worklists remain the place to find records.
- const tasks=scope==="platform"?suggested.slice(0,6):(["care","coordination","operations"] as const).flatMap(group=>suggested.filter(task=>task.group===group).slice(0,2));
+ const tasks=preferredStart&&!hasConfirmed?[preferredStart]:scope==="platform"?starts.slice(0,6):
+  (["care","coordination","operations"] as const).flatMap(group=>starts.filter(task=>task.group===group).slice(0,2));
  const moreTasks=candidates.filter(candidate=>!tasks.some(task=>task.id===candidate.id));
  const groups=scope==="platform"?["platform"] as const:["care","coordination","operations"] as const;
  const shared=(id:string)=>catalog.shared.screens.find(screen=>screen.id===id)?.route;
  return <main className={styles.workspace} lang={lang} data-shell-home={scope}>
   <header className={styles.heading}>
-   {allowed&&state.user&&<p className={styles.welcome}>{t.greeting}, {state.user}</p>}
-   <h1>{t.title}</h1><p className={styles.intro}>{t.intro}</p>
+   <h1>{t.title}</h1>
   </header>
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h2>{t.setup}</h2><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h2>{t.signin}</h2><p>{t.signinBody}</p><a className={styles.signin} href="/login">{t.signInAction}<ArrowRight aria-hidden="true"/></a></div></section>
-   :<><div className={styles.layout}>
+   :<><div className={styles.layout} data-overview={showOverview||undefined}>
     <section className={styles.tasks} aria-labelledby="workspace-tasks"><div className={styles.sectionHeading}><h2 id="workspace-tasks">{t.start}</h2>{tasks.length>0&&!confirmed.length&&<p className={styles.description}>{t.check}</p>}</div>
      {showPlatform&&<p className={styles.platformStart}><Link className={styles.signin} href="/platform" onClick={event=>startingTaskIntent(event,"/platform")}><Settings2 aria-hidden="true"/>{t.platformAction}<ArrowRight aria-hidden="true"/></Link></p>}
      {tasks.length===0?(showPlatform?null:<div className={styles.empty} role="status"><h3>{t.empty}</h3><p>{t.emptyBody}</p></div>):groups.map(group=>{
@@ -107,7 +112,18 @@ export function ModuleHome({scope,state}:{scope:"workforce"|"platform";state:She
       <ul className={styles.taskList}>{moreTasks.map(task=><TaskLink key={task.id} task={task} lang={lang}/>)}</ul>
      </details>}
     </section>
-    <aside className={styles.aside} aria-label={t.support}><section className={styles.support}><h2>{t.support}</h2>{shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}{shared("G-S06")&&<Link href={shared("G-S06")!} onClick={event=>startingTaskIntent(event,shared("G-S06")!)}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}</section><section className={styles.privacy}><ShieldCheck aria-hidden="true" strokeWidth={1.6}/><h2>{t.privacy}</h2><p>{t.privacyBody}</p></section></aside>
-   </div>{scope==="workforce"&&<WorkspaceOverview context={state} lang={lang} registry={showRegistry} analytics={showAnalytics}/>}</>}
+    {showOverview&&<WorkspaceOverview context={state} lang={lang} registry={showRegistry} analytics={showAnalytics}/>}
+   </div>
+   <aside className={styles.aside} aria-label={t.support}>
+    <section className={styles.support}>
+     <h2>{t.support}</h2>
+     {shared("G-S11")&&<Link href={shared("G-S11")!} onClick={event=>startingTaskIntent(event,shared("G-S11")!)}>{t.help}<ArrowRight aria-hidden="true"/></Link>}
+     {shared("G-S06")&&<Link href={shared("G-S06")!} onClick={event=>startingTaskIntent(event,shared("G-S06")!)}>{t.preferences}<ArrowRight aria-hidden="true"/></Link>}
+    </section>
+    <section className={styles.privacy}>
+     <ShieldCheck aria-hidden="true" strokeWidth={1.6}/>
+     <h2>{t.privacy}</h2><p>{t.privacyBody}</p>
+    </section>
+   </aside></>}
  </main>;
 }

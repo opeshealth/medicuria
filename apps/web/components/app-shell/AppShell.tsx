@@ -164,7 +164,10 @@ const router=useRouter();
  const workAreas=groups.map(group=>({...group,modules:group.modules.filter(module=>isNavigableStatus(state.statuses[module.id])).map(module=>({...module,screens:module.screens.filter(screen=>shell!=="workforce"||!screen.route.startsWith("/portal/"))})).filter(module=>module.screens.length>0)})).filter(group=>group.modules.length>0);
  const currentModule=workAreas.flatMap(group=>group.modules).find(module=>module.screens.some(screen=>screen.id===activeScreenId));
  const currentArea=workAreas.find(group=>group.modules.some(module=>module.id===currentModule?.id));
- const home=shell==="platform"?"/platform":"/workforce";
+ const homePath=shell==="platform"?"/platform":"/workforce";
+ const home=shell==="workforce"&&state.identityReady&&state.signedIn&&currentModule?
+  `/workforce?area=${currentModule.id}#app-content`:homePath;
+ const workforceHome=shell==="workforce"?home:"/workforce";
  const signOut=async()=>{
   setSignOutError(false);
   try{
@@ -179,7 +182,7 @@ const router=useRouter();
    <button ref={menuButton} type="button" className={styles.menu} aria-expanded={open} aria-controls="app-sidebar" onClick={()=>setOpen(v=>!v)}>{open?t.closeMenu:t.menu}</button>
    <Link className={styles.brand} href={home} onClick={event=>navigateIntent(event,home)}>SYNQORIA</Link>
    <nav className={styles.spaces} aria-label={lang==="fr"?"Espaces":"Spaces"}>
-    <Link href="/workforce" onClick={event=>navigateIntent(event,"/workforce")} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
+    <Link href={workforceHome} onClick={event=>navigateIntent(event,workforceHome)} aria-current={shell==="workforce"?"page":undefined}>{t.workforce}</Link>
     <Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}>{t.platform}</Link>
    </nav>
    <p className={styles.who}>
@@ -200,7 +203,7 @@ const router=useRouter();
    {open&&<div className={styles.backdrop} onClick={()=>{setOpen(false);menuButton.current?.focus();}} aria-hidden="true"/>}
    <aside id="app-sidebar" className={styles.sidebar} data-open={open||undefined} aria-label={t.nav}>
     <nav aria-label={t.nav}>
-     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} aria-current={pathname===home?"page":undefined}><Home size={24} aria-hidden="true"/><span>{t.home}</span></Link>
+     <Link ref={firstLink} className={styles.homeLink} href={home} onClick={event=>navigateIntent(event,home)} aria-current={pathname===homePath?"page":undefined}><Home size={24} aria-hidden="true"/><span>{t.home}</span></Link>
      {workAreas.map(group=>{
       const Icon=AREA_ICONS[group.id]??LayoutGrid;
       const active=currentArea?.id===group.id;

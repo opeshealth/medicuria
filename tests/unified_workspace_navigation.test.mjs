@@ -30,6 +30,19 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
  return renderToStaticMarkup(React.createElement(module.exports.AppShell,{shell,state:{signedIn:true,identityReady:true,user:"Synthetic reviewer",facility:"Synthetic facility",statuses}},React.createElement("h1",null,"Existing workspace")));
 }
 function sidebar(html){return html.match(/<aside[^>]*>([\s\S]*?)<\/aside>/)?.[1]||"";}
+test("Home returns with only the current navigable work area",()=>{
+ for(const id of ["M05","M09","M11","M13"]){
+  const route="/workforce/clinical/"+id+"-S01";
+  const rail=sidebar(render({route,statuses:{[id]:"check"}}));
+  assert.ok(rail.includes('href="/workforce?area='+id+'#app-content"'));
+  const denied=sidebar(render({route,statuses:{[id]:"role"}}));
+  assert.ok(denied.includes('href="/workforce"'));
+  assert.ok(!denied.includes("?area="));
+ }
+ const platform=sidebar(render({route:"/workforce/reliability/health",shell:"platform",statuses:{M40:"available"}}));
+ assert.ok(platform.includes('href="/platform"'));
+ assert.ok(!platform.includes("?area="));
+});
 test("the sidebar contains primary work areas while existing module choices remain in the right workspace",()=>{
  const statuses=Object.fromEntries(catalog.groups.flatMap(g=>g.modules).map(m=>[m.id,"available"]));
  const rail=sidebar(render({statuses}));
