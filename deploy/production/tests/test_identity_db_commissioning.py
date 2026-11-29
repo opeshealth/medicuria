@@ -44,6 +44,7 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         cls.addClassCleanup(private.cleanup)
         cls.work = Path(private.name)
         data = cls.work / "cluster"
+        cls.primary = data
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PG")}
         cls.env = {**env, "PGSERVICEFILE": str(cls.work / "services.conf"),
                    "PGPASSFILE": str(cls.work / "passfile")}
@@ -61,6 +62,7 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
+        cls.primary_port = port
         with (data / "postgresql.conf").open("a") as cfg:
             cfg.write(f"\nlisten_addresses='127.0.0.1'\nport={port}\nssl=on\nunix_socket_directories=''\n")
         cls.run_tool(["pg_ctl", "-D", str(data), "-l", str(cls.work / "postgres.log"), "-w", "start"])
@@ -188,6 +190,38 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
             self.assertEqual(results["same_database"], ["unverified_or_different"])
         finally:
             self.service_file.write_text(self.baseline)
+
+    def test_four_aliases_on_one_physical_standby(self):
+        # A cold filesystem copy of this disposable server is a real physical replica.
+        # Restart the primary before the standby so physical replication can stream normally.
+        replica = self.work / "replica"
+        self.run_tool(["pg_ctl", "-D", str(self.primary), "-m", "fast", "-w", "stop"])
+        try:
+            shutil.copytree(self.primary, replica)
+        finally:
+            self.run_tool(["pg_ctl", "-D", str(self.primary), "-l", str(self.work / "postgres.log"), "-w", "start"])
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            replica_port = listener.getsockname()[1]
+        (replica / "standby.signal").touch()
+        with (replica / "postgresql.conf").open("a") as cfg:
+            cfg.write(f"\nport={replica_port}\nprimary_conninfo='service=fixture_admin'\n")
+        self.run_tool(["pg_ctl", "-D", str(replica), "-l", str(self.work / "replica.log"), "-w", "start"])
+        self.addCleanup(self.run_tool, ["pg_ctl", "-D", str(replica), "-m", "fast", "-w", "stop"])
+        first, runtimes = self.baseline.split("[" + self.private_aliases[0] + "]")
+        passfile = self.work / "passfile"
+        passwords = passfile.read_text()
+        try:
+            self.service_file.write_text(first + "[" + self.private_aliases[0] + "]" +
+                                         runtimes.replace(f"port={self.primary_port}\n", f"port={replica_port}\n"))
+            passfile.write_text(passwords + passwords.replace(f":{self.primary_port}:", f":{replica_port}:"))
+            results = self.probe()
+            self.assertEqual(results["same_database"], ["passed"])
+            for lane in LOGINS:
+                self.assertEqual(results[lane], ["primary_required"])
+        finally:
+            self.service_file.write_text(self.baseline)
+            passfile.write_text(passwords)
 
     def test_invalid_aliases_are_redacted(self):
         results = self.probe(args=self.private_aliases[:3] + [self.private_aliases[0], CELL])

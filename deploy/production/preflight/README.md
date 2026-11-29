@@ -17,6 +17,7 @@ Real aliases must begin with a lower-case letter and use only lower-case letters
 | `invalid_arguments` | Four distinct aliases in the required order and a lower-case UUID. |
 | `connection_role_or_query_unavailable` | Client installation, network, trusted CA/hostname, credential, SET-role membership and access to required relations. Connection diagnostics stay on the operator host. |
 | `database_version_or_transport` | Exact PostgreSQL 18.6 server, TLS 1.2/1.3 and a read-only transaction. |
+| `primary_required` | The connected server is in recovery. Resolve the approved primary through the site’s failover and routing procedure. |
 | `principal_or_membership`, `role_verification` | Dedicated login and expected restricted capability role, SET-only membership, and schema/database create permissions. |
 | `relation_grants` | Table and column grants on the three P03 runtime tables and two M33 feed relations. Check both login and effective role and remove unexpected grants through the DBA's change process. |
 | `web_policies`, `feed_policy` | FORCE RLS, expected policy predicates and the security-invoker workforce feed. Compare with the existing identity SQL. |

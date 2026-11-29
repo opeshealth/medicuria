@@ -45,6 +45,7 @@ const transport = `
     AND current_setting('transaction_read_only')='on'
     AND ssl AND version IN ('TLSv1.2','TLSv1.3')
     AND cipher !~* '(NULL|EXPORT|RC4|MD5|3DES|DES)' AS safe,
+    NOT pg_is_in_recovery() AS primary,
     json_build_array(current_database(),d.oid,inet_server_addr(),inet_server_port(),extract(epoch FROM pg_postmaster_start_time())) AS backend
   FROM pg_stat_ssl JOIN pg_database d ON d.datname=current_database()
   WHERE pid=pg_backend_pid()`;
@@ -162,6 +163,7 @@ async function preflight(args) {
       const [connection] = data.connection;
       const [link] = data.transport;
       if (data.transport.length !== 1 || link?.safe !== true) findings.push("database_version_or_transport");
+      if (link?.primary !== true) findings.push("primary_required");
       if (link?.backend) backends.add(JSON.stringify(link.backend));
       if (data.connection.length !== 1 || !restricted(lane, connection) || data.authority[0]?.safe !== true) {
         findings.push("principal_or_membership");
