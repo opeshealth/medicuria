@@ -101,8 +101,11 @@ try{
    await page.evaluate(value=>window.__scenario(value),{language,route:"/workforce",home:true,statuses});
    await page.locator(`[data-shell-home][lang="${language}"]`).waitFor();
    const more=page.locator("details.moreStarts");await more.locator("summary").waitFor();
-   assert.equal(await more.getAttribute("open"),null);assert.equal(await more.locator("a.task").count(),3);
-   assert.equal(await page.locator('[data-shell-home] a.task:not(details a)').count(),3);
+   assert.equal(await more.getAttribute("open"),null);
+   const taskHrefs=links=>links.evaluateAll(nodes=>nodes.map(link=>link.getAttribute("href")));
+   const primary=page.locator('[data-shell-home] a.task:not(details a)');
+   assert.deepEqual(await taskHrefs(primary),["M05-S01","M04-S01"].map(id=>screen(id).route));
+   assert.deepEqual(await taskHrefs(more.locator("a.task")),["M10-S01","M09-S01","M01-S01","M28-S01"].map(id=>screen(id).route));
    const summary=more.locator("summary");await summary.focus();await summary.press("Enter");
    await more.locator('a[href="/workforce/clinical/M09-S01"]').waitFor();
    assert.ok((await more.innerText()).includes(language==="fr"?"L’accès est décidé à l’ouverture de la tâche.":"Access is decided when you open a task."));
