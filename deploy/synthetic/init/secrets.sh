@@ -401,7 +401,8 @@ printf '%s' "$AUDIT_READER_PW" > "$OUT/audit-relay/reader_password"
   printf '"signing":{"keyId":"synthetic-audit-relay-1","privateKeyFile":"/run/synqoria/signing.pk8"},"auditBaseUrl":"http://audit-core:8097","sources":['
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"service": *"\([^"]*\)".*/\1|\2/p' /services/audit-relay/config/sources.json); do
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_audit_relay_reader","passwordFile":"/run/synqoria/reader_password"}' "$sep" "${pair%|*}" "$(db_for_service "${pair#*|}")"
+    database=$(db_for_service "${pair#*|}")
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_audit_relay_reader","passwordFile":"/run/synqoria/reader_password"}' "$sep" "${pair%|*}" "$database"
     sep=,
   done
   printf ']}'
@@ -417,7 +418,8 @@ printf '%s' "$FEED_READER_PW" > "$OUT/analytics-feed/reader_password"
   printf '"token":{"bearerFile":"/feed-token/{facility}"},"sources":['
   sep=
   for pair in $(sed -n 's/.*"key": *"\([^"]*\)".*"table": *"\([^".]*\)\..*/\1|\2/p' /services/analytics-feed/config/feed-sources.json); do
-    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_analytics_feed_reader","passwordFile":"/run/synqoria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$(db_for_schema "${pair#*|}")" "$(uuid)"
+    database=$(db_for_schema "${pair#*|}")
+    printf '%s{"key":"%s","jdbcUrl":"jdbc:postgresql://postgres:5432/%s","username":"synqoria_analytics_feed_reader","passwordFile":"/run/synqoria/reader_password","analyticsSourceId":"%s"}' "$sep" "${pair%|*}" "$database" "$(uuid)"
     sep=,
   done
   printf ']}'
