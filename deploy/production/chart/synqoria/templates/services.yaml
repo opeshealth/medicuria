@@ -104,7 +104,7 @@ spec:
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: trust
-          secret: {secretName: {{ include "synqoria.name" $root }}-trust}
+          secret: {{- include "synqoria.jvmTrustVolume" (dict "root" $root "optionsFile" true) | nindent 12 }}
         - name: tmp
           emptyDir: {sizeLimit: 256Mi}
 ---

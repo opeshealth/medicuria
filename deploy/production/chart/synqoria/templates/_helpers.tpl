@@ -127,6 +127,19 @@ jdbc:postgresql://{{ required "database.host is required" $d.host }}:{{ $d.port 
 {{ include "synqoria.jvmBase" . }} -Djavax.net.ssl.trustStorePassword=$(SYNQORIA_TRUSTSTORE_PASSWORD)
 {{- end -}}
 
+{{/* Explicit keys prevent a partial Secret from mounting an absent store and triggering JSSE's default-CA fallback. */}}
+{{- define "synqoria.jvmTrustVolume" -}}
+secretName: {{ include "synqoria.name" .root }}-trust
+optional: false
+items:
+  - {key: truststore.p12, path: truststore.p12}
+  - {key: db-ca.pem, path: db-ca.pem}
+  - {key: truststore-password, path: truststore-password}
+  {{- if .optionsFile }}
+  - {key: jvm-trust.options, path: jvm-trust.options}
+  {{- end }}
+{{- end -}}
+
 {{/* Legacy image entrypoints split JAVA_OPTS. Only fixed arguments cross that boundary. */}}
 {{- define "synqoria.javaFileOpts" -}}
 {{ include "synqoria.jvmBase" . }} @/run/synqoria/trust/jvm-trust.options

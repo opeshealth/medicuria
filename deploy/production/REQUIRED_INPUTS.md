@@ -49,7 +49,7 @@ The migrator role needs the BYPASSRLS attribute, because FORCE RLS binds owners.
 | --- | --- |
 | `shared/db-admin-password` | Provision job only |
 | `shared/db-ca-pem` | Database CA, all workloads and jobs |
-| `shared/truststore-p12` (base64), `shared/truststore-password` | JVM trust store containing the issuer and edge CAs. The operator projects the existing password into a quoted Java argument file in the read-only trust mount. Use a nonempty UTF-8 password without NUL and restart the JVM workloads after rotation. |
+| `shared/truststore-p12` (base64), `shared/truststore-password` | JVM trust store containing the issuer and edge CAs. The operator projects the existing password into a quoted Java argument file in the read-only trust mount. The trust volume requires named keys for the PKCS12, CA and startup inputs. ESO refuses an empty store, an empty CA and an empty or NUL-containing password. Supply the approved UTF-8 password and restart the JVM workloads after rotation. |
 | `shared/edge-tls-crt`, `shared/edge-tls-key` | Edge certificate |
 | `<service>/db-password` | Each enabled service, clinical-core and worker runtime role |
 | `<service>/migrator-password` | Each migrator role |
