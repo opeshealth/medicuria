@@ -77,6 +77,7 @@ export function loadTrustedStaffIdentityConfig(env){
     !hex.test(env.SYNQORIA_STAFF_TOKEN_WRAP_KEY)||
     !hex.test(env.SYNQORIA_IDENTITY_AUDIT_PEPPER)||
     !client.test(env.SYNQORIA_OIDC_API_AUDIENCE)||
+    typeof env.SYNQORIA_CELL_ID!=="string"||!uuid.test(env.SYNQORIA_CELL_ID)||
     typeof env.SYNQORIA_EXPECTED_TENANT_ID!=="string"||!uuid.test(env.SYNQORIA_EXPECTED_TENANT_ID)||
     typeof env.SYNQORIA_EXPECTED_FACILITY_ID!=="string"||!uuid.test(env.SYNQORIA_EXPECTED_FACILITY_ID))deny();
  return Object.freeze({

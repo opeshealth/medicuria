@@ -94,11 +94,15 @@ export function createScreensService({pool}){
     [id,identity.cell,identity.facility,identity.adminId,approve,note??null]);
    return {status:r.rows[0].s};
   }),
-  listSessions:identity=>S(identity,async c=>(await c.query(
+  listSessions:identity=>S(identity,async c=>{
+   await c.query("SELECT synqoria_identity.m33s_authority($1,$2,$3,'SESSION_REVOKE'),set_config('synqoria.actor',$3::uuid::text,true)",
+    [identity.cell,identity.facility,identity.adminId]);
+   return (await c.query(
    `SELECT session_ref,actor_id,authenticator,created_at,last_activity_at,expires_at,revoked_at,revoked_by,revoke_reason,
-     (revoked_at IS NULL AND expires_at>clock_timestamp()) AS active
+     (revoked_at IS NULL AND signed_out_at IS NULL AND expires_at>clock_timestamp()) AS active
      FROM synqoria_identity.staff_session_registry WHERE facility_id=$1 ORDER BY last_activity_at DESC LIMIT 200`,
-   [identity.facility])).rows.map(x=>dates(x,["created_at","last_activity_at","expires_at","revoked_at"]))),
+   [identity.facility])).rows.map(x=>dates(x,["created_at","last_activity_at","expires_at","revoked_at"]));
+  }),
   revokeSession:(identity,id,reason)=>S(identity,async c=>{
    await c.query("SELECT synqoria_identity.revoke_staff_session($1,$2,$3,$4,$5)",[id,identity.cell,identity.facility,identity.adminId,reason]);
    return {revoked:true};

@@ -72,11 +72,11 @@ const manifest=Object.freeze([
  Object.freeze({id:"replay-consume",role:replay,sql:OIDC_REPLAY_CONSUME_SQL,
   check:p=>p.length===1&&string(p[0],STATE)}),
  Object.freeze({id:"session-insert",role:session,sql:SESSION_INSERT_SQL,
-  check:p=>p.length===3&&string(p[0],SHA)&&sealed(p[1])&&millisecond(p[2])}),
+  check:p=>p.length===6&&string(p[0],SHA)&&sealed(p[1])&&millisecond(p[2])&&p.slice(3).every(v=>string(v,UUID))}),
  Object.freeze({id:"session-read",role:session,sql:SESSION_READ_SQL,
-  check:p=>p.length===1&&string(p[0],SHA)}),
+  check:p=>p.length===3&&string(p[0],SHA)&&string(p[1],UUID)&&string(p[2],UUID)}),
  Object.freeze({id:"session-revoke",role:session,sql:SESSION_REVOKE_SQL,
-  check:p=>p.length===1&&string(p[0],SHA)}),
+  check:p=>p.length===3&&string(p[0],SHA)&&string(p[1],UUID)&&string(p[2],UUID)}),
  Object.freeze({id:"audit-append",role:audit,sql:IDENTITY_AUDIT_INSERT_SQL,
   check:auditParams})
 ]);
