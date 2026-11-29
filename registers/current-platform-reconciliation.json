@@ -1,7 +1,7 @@
 {
   "schemaVersion": "synqoria.reconciliation.v1",
-  "generatedAtUtc": "2026-11-29T17:33:32+00:00",
-  "mainShaInspected": "23de47f4c9df3384792a02623bcbea156d2de110",
+  "generatedAtUtc": "2026-11-29T17:40:44+00:00",
+  "mainShaInspected": "3368e91b9a6c1ddd28e40e7952d65ae0e402234d",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -229,7 +229,7 @@
     {
       "number": 477,
       "title": "Document the desktop demo, deployment manager and hospital release status",
-      "head": "8dc421450519ef9ad24c8758470f8e3d9ec5729e",
+      "head": "7b62172dc4028892c604a203497069db442b6af3",
       "branch": "codex/docs-deployment-readiness-2026-11-29",
       "base": "main",
       "draft": false
@@ -237,16 +237,8 @@
     {
       "number": 478,
       "title": "M24 workforce attendance using gate posters and staff ID badges",
-      "head": "a36b1a10e9522158ce5638e43473fd6e415de283",
+      "head": "4305ac1e71a49d82f838a9ef2015e25c8365c56f",
       "branch": "codex/m24-staff-self-service-2026-11-29",
-      "base": "main",
-      "draft": false
-    },
-    {
-      "number": 479,
-      "title": "M10: Bind nursing tasks and handovers to the current M24 published roster",
-      "head": "c219641d0a5244bfe1dddb6c7f8f6ea326101487",
-      "branch": "codex/m10-ambiguous-roster-2026-11-29",
       "base": "main",
       "draft": false
     },
@@ -277,7 +269,7 @@
     {
       "number": 488,
       "title": "Fix production worker credentials and gated service image startup",
-      "head": "1d704b6ab379b49fae0ef3fbffe2842839d0ca21",
+      "head": "14ebb2ecf071c96544ca0cf02f9010703932c291",
       "branch": "codex/production-worker-startup-2026-11-29",
       "base": "main",
       "draft": false
@@ -285,7 +277,7 @@
     {
       "number": 496,
       "title": "Route the synthetic worker grants to their owning databases",
-      "head": "509b787e7f3d1c3291587d68cad3345bd5e866ed",
+      "head": "1243543314f3d077e6f7e90578e3e92b4ae3cfd1",
       "branch": "codex/synthetic-worker-source-database-2026-11-29",
       "base": "main",
       "draft": false
@@ -295,6 +287,14 @@
       "title": "Run all Playwright 1.56.1 browser checks on supported Ubuntu runners",
       "head": "bd157125109d3469d7f918d6f17a60c3e582e13d",
       "branch": "codex/hosted-playwright-browser-runners-2026-11-29",
+      "base": "main",
+      "draft": false
+    },
+    {
+      "number": 499,
+      "title": "Exercise the clinical note journey through the unified staff shell",
+      "head": "8d5f0257dc922c7567569e3c27e598a04028e8aa",
+      "branch": "codex/m05-clinical-navigation-evidence",
       "base": "main",
       "draft": false
     }
