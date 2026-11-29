@@ -5,6 +5,7 @@ Put initdb, pg_ctl, psql, openssl and node on PATH. Never uses an existing clust
 import contextlib
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -36,7 +37,8 @@ class IdentityDatabaseCommissioning(unittest.TestCase):
         for name in ("initdb", "pg_ctl", "psql", "openssl", "node"):
             if not shutil.which(name):
                 raise RuntimeError("Required private test executable missing: " + name)
-        if "18.6" != subprocess.check_output(["initdb", "--version"], text=True).split()[-1]:
+        version = subprocess.check_output(["initdb", "--version"], text=True).strip()
+        if not re.fullmatch(r"initdb \(PostgreSQL\) 18\.6(?: \([^)]+\))?", version):
             raise RuntimeError("Private server binaries must be PostgreSQL 18.6")
         private = tempfile.TemporaryDirectory(prefix="identity-preflight-")
         cls.addClassCleanup(private.cleanup)
