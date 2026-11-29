@@ -27,6 +27,7 @@ on:
       - 'apps/web/app/workforce/mortuary/**'
       - 'apps/web/app/workforce/clinical/*/page.tsx'
       - 'apps/web/components/app-shell/**'
+      - 'apps/web/components/shared-pickers/**'
       - 'apps/web/components/notes/**'
       - 'apps/web/components/registry/**'
       - 'apps/web/components/diagnoses/**'
@@ -53,6 +54,8 @@ on:
       - 'tests/m04_encounter_workspace*'
       - 'tests/m05_handoff_navigation*'
       - 'tests/m06_context_isolation*'
+      - 'tests/shared_picker_scope.browser.mjs'
+      - 'tests/scoped_note_bed_pickers.browser.mjs'
       - 'tests/m10_nurse_workspace*'
       - 'tests/m11_lab_workspace*'
       - 'tests/m12_report_context*'
@@ -115,6 +118,8 @@ jobs:
           node tests/m05_note_editor_persistence.browser.mjs
           node tests/m05_handoff_navigation.browser.mjs
           node tests/m06_context_isolation.browser.mjs
+          node tests/shared_picker_scope.browser.mjs
+          node tests/scoped_note_bed_pickers.browser.mjs
           node tests/m05_to_m06_handoff.browser.mjs
           node tests/m06_shared_context.browser.mjs
           node tests/gs06_preferences_hydration.browser.mjs

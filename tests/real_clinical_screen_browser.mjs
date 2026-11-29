@@ -41,7 +41,10 @@ try{
    const mock=(glob,body)=>page.route(glob,r=>r.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)}));
    await mock("**/api/registry/proxy/page*",{items:[{patientId:patient,identityStatus:"PROVISIONAL",revision:1}],nextAfter:null});
    await mock("**/api/beds/proxy/encounter-worklist-patient/*",{items:[{patientId:patient,encounterId:caseId,stage:"ACTIVE",revision:1,startedAt:null,updatedAt:"2026-11-09T10:00:00Z"}],nextAfter:null});
-   await mock("**/note-index",{data:{notes:[{id:"66666666-6666-4666-8666-666666666666",noteId:"66666666-6666-4666-8666-666666666666",status:"SIGNED",state:"SIGNED"}]}});
+   await mock("**/note-index",{
+    resource:"note-index",patientId:patient,encounterId:caseId,
+    data:{notes:[{id:"66666666-6666-4666-8666-666666666666",status:"SIGNED",title:"Synthetic note",confidential:false}],nextId:null}
+   });
    if(screen==="M03-S03"||screen==="M03-S04")await mock("**/api/clinical/triage/facility-queue*",{items:[{patientId:patient,caseId,stage:"WAITING",revision:1,station:null,assignee:null,arrivedAt:"2026-11-09T10:00:00Z",paused:false,safetyHold:false,manualEscalation:false}],truncated:false});
    try{
     const response=await page.goto(base+"/workforce/clinical/"+screen,{waitUntil:"domcontentloaded"});

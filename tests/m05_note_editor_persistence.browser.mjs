@@ -43,7 +43,10 @@ try{
    if(url.pathname.startsWith("/api/registry/proxy/read/")){reply(res,200,{legalName:"SYNTHETIC PATIENT",dateOfBirth:null});return;}
    if(url.pathname.startsWith("/api/beds/proxy/encounter-worklist-patient/")){reply(res,200,{items:[{patientId:P,encounterId:E,stage:"ACTIVE",revision:fixture.revision,startedAt:null,updatedAt:"2026-11-28T00:00:00Z"}]});return;}
    const base=`/api/clinical/longitudinal/${P}/${E}`;
-   if(url.pathname===base+"/note-index"){reply(res,200,{data:{notes:[...fixture.notes.values()]}});return;}
+   if(url.pathname===base+"/note-index"){
+    const notes=[...fixture.notes.values()].map(({id,status,title,confidential})=>({id,status,title,confidential}));
+    reply(res,200,{resource:"note-index",patientId:P,encounterId:E,data:{notes,nextId:null}});return;
+   }
    if(req.method==="GET"&&(url.pathname===base+"/summary"||url.pathname.startsWith(base+"/notes/"))){
     const hold=fixture.readHold;if(hold)await hold.promise;
     if(url.pathname.endsWith("/summary")){if(fixture.summaryReadStatus){const status=fixture.summaryReadStatus;fixture.summaryReadStatus=0;reply(res,status,{error:"synthetic_summary_failure"});return;}reply(res,200,{patientId:P,encounterId:E,data:{revision:fixture.revision}});return;}
