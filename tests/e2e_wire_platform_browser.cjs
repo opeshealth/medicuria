@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SYNTHETIC-DATA ONLY: real-browser journeys for M28, M32 and M38 against deploy/synthetic (compose.yaml + compose.e2e.yaml with SYNQORIA_E2E_BFF_BACKENDS=1).
-// Each journey signs in as a persona holding only the permissions that screen needs, opens the screen from the sidebar, saves, reloads and checks the record is still shown.
+// Each journey signs in as a persona holding only the permissions that screen needs, navigates through its workspace and task links, saves, reloads and checks the record is still shown.
 // No acceptance, clinical or security claim is made. Exit code is non-zero if any journey fails.
 // Env: PLAYWRIGHT_CORE_PATH, CHROME_PATH, SYNQORIA_SYNTHETIC_WEB_PORT (13443), SYNQORIA_SYNTHETIC_OIDC_PORT (13444), E2E_OUT
 const path = require("node:path");
@@ -23,13 +23,20 @@ async function signIn(page, persona) {
   await page.waitForURL(u => u.pathname.startsWith("/workforce") || u.pathname === "/", { timeout: 30000 });
   await page.goto(WEB + "/workforce", { waitUntil: "domcontentloaded" });
 }
-/** Opens the screen by its sidebar link: the module group is expanded the way a user would, then the link is clicked. */
-async function fromSidebar(page, route) {
-  const link = page.locator(`aside a[href="${route}"], nav a[href="${route}"]`).first();
+async function followWorkspaceLink(page, scope, route) {
+  const link = scope.locator(`a[href="${route}"]`).first();
   await link.waitFor({ state: "attached", timeout: 20000 });
-  await link.evaluate(el => { const d = el.closest("details"); if (d) d.open = true; });
-  await link.click();
-  await page.waitForURL(u => u.pathname === route, { timeout: 30000 });
+  const disclosure = link.locator("xpath=ancestor::details[not(@open)][1]");
+  if (await disclosure.count()) await disclosure.locator(":scope > summary").click();
+  await Promise.all([
+    page.waitForURL(u => u.origin === WEB && u.pathname === route, { timeout: 30000 }),
+    link.click(),
+  ]);
+}
+async function fromWorkspace(page, entry, task, platform = false) {
+  if (platform) await followWorkspaceLink(page, page.locator("header nav"), "/platform");
+  await followWorkspaceLink(page, page.locator("#app-content"), entry);
+  if (task !== entry) await followWorkspaceLink(page, page.locator("#app-content nav"), task);
 }
 async function savedAfterReload(page, text) {
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -39,7 +46,7 @@ async function savedAfterReload(page, text) {
 const journeys = [
  ["M28-S04 report definition", "reportdesigner", async page => {
   const key = "synthetic.report_" + token;
-  await fromSidebar(page, "/workforce/clinical/M28-S04");
+  await fromWorkspace(page, "/workforce/clinical/M28-S01", "/workforce/clinical/M28-S04");
   await page.locator("#gv-rk").fill(key);
   await page.locator("#gv-re").fill("Synthetic report " + token);
   await page.locator("#gv-rf").fill("Rapport synthétique " + token);
@@ -52,7 +59,7 @@ const journeys = [
  }],
  ["M32-S02 consent directive", "privacyclerk", async page => {
   const subject = crypto.randomUUID();
-  await fromSidebar(page, "/workforce/clinical/M32-S02");
+  await fromWorkspace(page, "/workforce/clinical/M32-S01", "/workforce/clinical/M32-S02", true);
   await page.getByLabel("Verified subject UUID").fill(subject);
   await page.getByLabel("Purpose code").fill("CARE");
   await page.getByLabel("Recipient code").fill("HOSPITAL");
@@ -71,7 +78,7 @@ const journeys = [
  }],
  ["M38-S01 offline contract", "contractauthor", async page => {
   const operation = "synthetic.op_" + token;
-  await fromSidebar(page, "/workforce/offline/status");
+  await fromWorkspace(page, "/workforce/offline/status", "/workforce/offline/status", true);
   await page.locator("#ad-op").fill(operation);
   await page.locator("#ad-rt").fill("note");
   await page.locator("#ad-dm").fill("synthetic-domain");
@@ -92,7 +99,7 @@ const journeys = [
   const page = await ctx.newPage();
   try { await signIn(page, persona); await run(page); console.log(`PASS ${name}`); }
   catch (e) {
-   failed++; console.log(`FAIL ${name} at ${page.url()}: ${String(e.message).slice(0, 400)}`);
+   failed++; console.log(`FAIL ${name} at ${new URL(page.url()).pathname}: ${String(e.message).slice(0, 400)}`);
    await page.screenshot({ path: path.join(OUT, name.split(" ")[0] + ".png"), fullPage: true }).catch(() => {});
   }
   await ctx.close();

@@ -31,11 +31,11 @@ const T = {
   en: { register: "Register provisional patient", cleared: "I have reviewed possible duplicates and none matches", name: "Legal name", language: "Language", registered: "Registered", birth: "Birth information",
     addResource: "Register resource", resourceCode: "Resource code", resourceType: "Resource type", publish: "Publish availability", book: "Book appointment", subject: "Verified patient UUID", proof: "Independent patient proof UUID", slot: "Available slot UUID", resource: "Resource UUID", done: "Action accepted by the service", wardsTitle: "Wards and occupancy", create: "Create record", refresh: "Refresh",
     intakeSubmit: "Register provisional patient and open triage case", assign: "Place encounter in this bed", recordConsent: "Record consent evidence", patientUuid: "Patient UUID", encounterUuid: "Encounter UUID", startDraft: "Start new draft", loadEncounter: "Load encounter", code: "Observation code", kind: "Value type", value: "Value", unit: "Unit", at: "Measurement time", recordObservation: "Record observation", toggle: "Français",
-    provisionBtn: "Provision encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations", langButton: "EN" },
+    provisionBtn: "Create encounter", loadEnc: "Load encounter", checkin: "Check in", activate: "Activate encounter", requestAdm: "Request admission", approveAdm: "Approve admission", proposeBed: "Propose bed", createBed: "Create bed", grantWard: "Grant ward privilege", showList: "Show recorded observations", langButton: "EN" },
   fr: { register: "Enregistrer un patient provisoire", cleared: "J'ai vérifié les doublons possibles et aucun ne correspond", name: "Nom légal", language: "Langue", registered: "Enregistré", birth: "Information de naissance",
     addResource: "Ajouter une ressource", resourceCode: "Code de ressource", resourceType: "Type de ressource", publish: "Publier la disponibilité", book: "Réserver le rendez-vous", subject: "UUID du patient vérifié", proof: "UUID de preuve d'identité indépendante", slot: "UUID du créneau disponible", resource: "UUID de la ressource", done: "Action acceptée par le service", wardsTitle: "Services et occupation", create: "Créer", refresh: "Actualiser",
     intakeSubmit: "Enregistrer le patient provisoire et ouvrir le dossier de triage", assign: "Placer le séjour dans ce lit", recordConsent: "Enregistrer la preuve de consentement", patientUuid: "UUID du patient", encounterUuid: "UUID de la consultation", startDraft: "Commencer une ébauche", loadEncounter: "Charger la consultation", code: "Code d’observation", kind: "Type de valeur", value: "Valeur", unit: "Unité", at: "Heure de mesure", recordObservation: "Enregistrer l’observation", toggle: "Français",
-    provisionBtn: "Provisionner la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées", langButton: "FR" },
+    provisionBtn: "Créer la consultation", loadEnc: "Charger la consultation", checkin: "Enregistrer l'arrivée", activate: "Activer la consultation", requestAdm: "Demander l'admission", approveAdm: "Approuver l'admission", proposeBed: "Proposer le lit", createBed: "Créer le lit", grantWard: "Accorder le droit sur le service", showList: "Afficher les observations enregistrées", langButton: "FR" },
 };
 
 class Blocked extends Error {}
@@ -95,7 +95,7 @@ async function M01(page, lang) {
   await page.getByText(t.registered).first().waitFor({ timeout: 10000 });
   const n = sql("clinical_synthetic_test", `SELECT count(*) FROM patient_master_index WHERE patient_id='${id}'`);
   if (n !== "1") throw new Error(`patient ${id} not found in patient_master_index (count=${n})`);
-  state[lang] = { patient: id };
+  state[lang] = { patient: id, patientName: name };
 }
 
 async function M02(page, lang) {
@@ -125,8 +125,20 @@ async function M02(page, lang) {
   // M02 requires independently issued identity evidence. Issuing it is outside M02; the runner seeds a synthetic proof row as the stack's admin, like the other synthetic seeds.
   const proof = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
   sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
+  const list = awaitResponse(page, r => new URL(r.url()).pathname === "/api/registry/proxy/page" && r.request().method() === "GET");
   await open(page, "M02-S02", lang);
-  await page.getByLabel(t.subject).first().fill(state[lang].patient);
+  const listed = await list;
+  const picker = page.locator('[data-patient-picker="bk-patient"]');
+  const patient = state[lang].patient;
+  const inList = listed.ok() && (await listed.json()).items.some(row => row.patientId === patient);
+  if (!inList) {
+    await picker.locator("#bk-patient-name").fill(state[lang].patientName);
+    const search = awaitResponse(page, r => new URL(r.url()).pathname === "/api/registry/proxy/search" && r.request().method() === "POST");
+    await picker.getByRole("button").click();
+    const found = await search;
+    if (!found.ok()) throw new Error(`booking patient picker: registry/page GET ${listed.status()}, registry/search POST ${found.status()}`);
+  }
+  await picker.locator("#bk-patient").selectOption(patient);
   await page.getByLabel(t.proof).first().fill(proof);
   await page.getByLabel(t.slot).first().fill(slotId);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
