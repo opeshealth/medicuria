@@ -7,7 +7,7 @@ analytics-core: {prefix: ANALYTICS, port: 8098, db: analytics, role: synqoria_an
 audit-core: {prefix: AUDIT, port: 8097, db: audit, role: synqoria_audit_runtime}
 cell-lifecycle-core: {prefix: FLEET, port: 8100, db: fleet, role: synqoria_fleet_runtime, zone: true, secrets: {SYNQORIA_FLEET_ROUTING_KEY: routing-key}}
 clinical-content-core: {prefix: CONTENT, port: 8096, db: content, role: synqoria_content_runtime, zone: true}
-hr-payroll-core: {prefix: HR, port: 8097, db: hr, role: synqoria_hr_runtime, zone: true, governed: {SYNQORIA_HR_MIN_REST_HOURS: minRestHours}}
+hr-payroll-core: {prefix: HR, port: 8103, db: hr, role: synqoria_hr_runtime, zone: true, governed: {SYNQORIA_HR_MIN_REST_HOURS: minRestHours}}
 insurance-core: {prefix: INSURANCE, port: 8120, db: insurance, role: synqoria_insurance_runtime, gates: [M20]}
 integration-management-core: {prefix: INTEGRATION_MANAGEMENT, port: 8135, db: integration, role: synqoria_integration_runtime}
 nutrition-core: {prefix: NUTRITION, port: 8095, db: nutrition, role: synqoria_nutrition_runtime, zone: true, governed: {SYNQORIA_NUTRITION_ALLERGY_MAX_AGE_HOURS: allergyMaxAgeHours, SYNQORIA_NUTRITION_MEAL_WINDOW_MINUTES: mealWindowMinutes}}
@@ -83,13 +83,16 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  refreshInterval: {{ $s.refreshInterval | quote }}
+  refreshInterval: {{ default $s.refreshInterval .refreshInterval | quote }}
   secretStoreRef:
     kind: {{ $s.kind }}
     name: {{ required "secretStore.name is required" $s.name }}
   target:
     name: {{ .name }}
     creationPolicy: Owner
+    {{- with .deletionPolicy }}
+    deletionPolicy: {{ . }}
+    {{- end }}
     {{- with .type }}
     template:
       type: {{ . }}

@@ -45,3 +45,5 @@ python3 tests/check_chart.py /tmp/out.yaml
 - The identity database has no ordered migration manifest (`services/identity/db`, marked for DBA review), so the jobs do not apply it. Until a DBA has, clinical-core refuses to start (`roster_unavailable`) and staff login stays 503.
 - audit-relay source-reader grants (`RelayMain source-authority`) and analytics-feed readers are generated per source and applied by an operator.
 - Spring readiness shows the security chain is live, not that the database is reachable; those services ship no actuator.
+
+Nursing shift-roster commissioning, site custody and rotation are documented in [M10 published roster](M10_PUBLISHED_ROSTER.md).
