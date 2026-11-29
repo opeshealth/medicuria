@@ -1,6 +1,6 @@
 # Pure private fixtures. Does not dot-source the publisher entry point or execute Docker/services.
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
-$folder=$PSScriptRoot;$candidate=Join-Path $folder 'watch-local-ui-preview.ps1'
+$folder=$PSScriptRoot;$candidate=Join-Path $folder 'watch-local-ui-preview-volume.ps1'
 $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($candidate,[ref]$tokens,[ref]$errors)
 if($errors.Count){throw 'Candidate PowerShell parse failure'}
 $testMutex='Local\SynqoriaPreviewFixture'+[guid]::NewGuid().ToString('N')
@@ -11,6 +11,7 @@ $fixture=Join-Path $folder ('ps-fixtures-'+[guid]::NewGuid().ToString('N'));New-
 $RunRoot=$fixture;$RepositoryRoot=$fixture;$buildRoot=Join-Path $fixture 'preview-builds';$manifestRoot=Join-Path $fixture 'preview-manifests';$nextSource=Join-Path $fixture '.next';$tsconfig=Join-Path $fixture 'tsconfig.json';$OverlayFile=Join-Path $fixture 'overlay.json';$volumeHelper=Join-Path $folder 'preview-volume-helper.cjs';$WebContainer='fixture-web';$PreviewUri=[uri]'https://fixture.invalid/workforce';$watchRoots=@();$RepublishBuildId='Fz_fixture'
 New-Item -ItemType Directory -Path $buildRoot|Out-Null;[IO.File]::WriteAllText($tsconfig,'{"compilerOptions":{"jsx":"preserve"},"include":[]}')
 $script:pass=0
+$script:dockerOutcomeUnknown=$false
 function Check([bool]$Value,[string]$Label){if(!$Value){throw ('FAIL '+$Label)};$script:pass++;Write-Host ('PASS '+$Label)}
 function Rejected([scriptblock]$Action){try{$null=&$Action;return $false}catch{return $true}}
 function Base-Overlay{
@@ -52,9 +53,18 @@ try{
  Check ($script:assetCalls -eq 2) 'representative JavaScript and CSS bytes/types/hash checked'
  foreach($mode in @('status','hash','mime')){$script:assetMode=$mode;Check (Rejected {Verify-PublicAssets $assetClient $assetManifest}) ('public asset '+$mode+' mismatch fails verification')}
  # Publication dependencies below are pure local mocks. No Docker command or external process can run.
+ $expected=@{Data=@{buildId='Fz_fixture';digest=('b'*64);entries=@('one','two')}}
+ $receipt=@{buildId='Fz_fixture';digest=('b'*64);entries=2}
+ Assert-VerificationReceipt ($receipt|ConvertTo-Json) $expected
+ foreach($field in 'digest','buildId','entries'){
+  $wrong=$receipt.Clone();$wrong[$field]=if($field -eq 'entries'){1}else{'different'}
+  Check (Rejected {Assert-VerificationReceipt ($wrong|ConvertTo-Json) $expected}) ('rejects mismatched Linux receipt '+$field)
+ }
+ $writable=@{mounts=@(@{Destination='/app/apps/web/.next';RW=$true})}
+ Check (Rejected {Current-Backing (Base-Overlay) $writable}) 'writable previous snapshot is refused'
  $script:Calls=[Collections.Generic.List[string]]::new();$script:FailHealth=$false;$script:FailStage=$false;$script:PreviewChecks=0
  function Compose-Arguments{return ,@('compose','--project-name','fixture-project','-f',$OverlayFile)}
- function Read-Docker([string[]]$Arguments){if($Arguments -contains '{{.Image}}'){return ('sha256:'+('a'*64))};if($Arguments -contains '{{.Config.User}}'){return '10001:10001'};return 'fixture-project'}
+ function Get-PreviewState{return @{project='fixture-project';image=('sha256:'+('a'*64));user='10001:10001'}}
  function Current-Backing($Overlay){return @{BuildId='Fz_fixture';Manifest=@{Data=@{buildId='Fz_fixture';digest=('b'*64);entries=@()}}}}
  function Source-Fingerprint{return 'stable'}
  function Invoke-Checked([string]$Command,[string[]]$Arguments){$script:Calls.Add($Command+' '+($Arguments -join ' '))}
@@ -79,6 +89,15 @@ try{
  $script:FailStage=$true;$script:FailHealth=$false;$script:PreviewChecks=0;$script:Calls.Clear();[IO.File]::WriteAllBytes($OverlayFile,$raw)
  Check (Rejected {Publish-Preview 'stable'}) 'partial staging fails before overlay change'
  Check ((Hash-Bytes ([IO.File]::ReadAllBytes($OverlayFile))) -eq (Hash-Bytes $raw) -and @($script:Calls|Where-Object{$_.StartsWith('docker ')}).Count -eq 0) 'staging failure leaves live configuration byte-identical and does not swap web'
+ $script:FailStage=$false;$script:Calls.Clear()
+ function Invoke-DockerBounded([string[]]$Arguments,[int]$TimeoutSeconds=120){
+  $script:Calls.Add('docker '+($Arguments -join ' '));$script:dockerOutcomeUnknown=$true
+  throw [TimeoutException]::new('simulated unknown mutation outcome')
+ }
+ Check (Rejected {Publish-Preview 'stable'}) 'uncertain web swap stops publication'
+ Check ((Hash-Bytes ([IO.File]::ReadAllBytes($OverlayFile))) -eq (Hash-Bytes $raw)) 'uncertain mutation restores the previous overlay bytes'
+ Check (Rejected {Publish-Preview 'stable'}) 'subsequent publication stays fenced'
+ Check (@($script:Calls|Where-Object{$_.StartsWith('docker ')}).Count -eq 1 -and @($script:Calls|Where-Object{$_.StartsWith('cleanup-owned ')}).Count -eq 0) 'uncertain daemon outcome does not cause a second swap or cleanup'
  Write-Host ('FIXTURE_GROUPS='+$script:pass)
 }finally{
  $resolved=[IO.Path]::GetFullPath($fixture);if(!$resolved.StartsWith([IO.Path]::GetFullPath($folder)+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){throw 'Unsafe fixture cleanup'}
