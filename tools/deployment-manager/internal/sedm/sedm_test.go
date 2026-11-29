@@ -259,8 +259,8 @@ func TestInterruptedMutationRequiresIntervention(t *testing.T) {
 	}
 	runner := &testRunner{}
 	op, err = store.Execute(context.Background(), op.ID, "operator", root, true, runner)
-	if err != nil {
-		t.Fatal(err)
+	if err == nil || op.State != "REQUIRES_INTERVENTION" {
+		t.Fatalf("interrupted mutation must block execution: state=%s err=%v", op.State, err)
 	}
 	loaded, err := store.Load(op.ID)
 	if err != nil {

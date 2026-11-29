@@ -296,8 +296,10 @@ func (s *Store) Execute(ctx context.Context, id, actor, root string, authorize b
 		if step.State == "RUNNING" && step.Mutating {
 			op.State = "REQUIRES_INTERVENTION"
 			op.Error = "interrupted mutation has an unknown outcome, inspect Helm release and migration ledger before recovery"
-			err = s.save(&op, actor, "UNCERTAIN_MUTATION")
-			return op, err
+			if err := s.save(&op, actor, "UNCERTAIN_MUTATION"); err != nil {
+				return op, err
+			}
+			return op, errors.New(op.Error)
 		}
 	}
 	op.State = "VALIDATING"
