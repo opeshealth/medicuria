@@ -683,6 +683,14 @@
       "allFormsAndScreens": "Route preservation, source inventory and controlled fixtures do not prove all 261 positive journeys or every form database save.",
       "acceptance": "Issue71, independent whole-spec review, clinical/operational approvals and reviewed exact-head CI remain required.",
       "performance": "No measured 90 percent time-reduction claim."
-    }
+    },
+    "artifactCommit": "ff17e788cd9bd3f32ab1df7f1131bf3c829d1400",
+    "artifactUrls": {
+      "execution-summary.json": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/execution-summary.json",
+      "final-tests.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/final-tests.log",
+      "responsive-results.json": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/responsive-results.json",
+      "verified-publication.log": "https://github.com/exerateanalytical/synqoria/blob/ff17e788cd9bd3f32ab1df7f1131bf3c829d1400/docs/program/handoffs/evidence/ui-2026-11-29/verified-publication.log"
+    },
+    "scope": "Completed shared-navigation and presentation-demo engineering pass; remaining clinical/context/integration work explicitly listed in execution summary."
   }
 }
