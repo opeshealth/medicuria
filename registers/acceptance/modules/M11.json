@@ -23,7 +23,7 @@
     {
       "id": "M11-LIFECYCLE",
       "type": "invariant",
-      "description": "requested → accepted → collected → received → processed → verified; reject/recollect/amend branches",
+      "description": "requested â†’ accepted â†’ collected â†’ received â†’ processed â†’ verified; reject/recollect/amend branches",
       "status": "unverified",
       "evidence": [],
       "source": "registers/canonical-modules.json"
@@ -175,7 +175,7 @@
     {
       "id": "M11-GATE-INTEGRATION",
       "type": "gate",
-      "description": "End-to-end API ↔ DB ↔ UI and owned cross-module interface tests",
+      "description": "End-to-end API â†” DB â†” UI and owned cross-module interface tests",
       "status": "unverified",
       "evidence": [],
       "source": "registers/production-completion-ownership-40-v1.json",
@@ -211,12 +211,12 @@
     {
       "id": "M11-SPEC-LIFECYCLE",
       "type": "domain_lifecycle",
-      "description": "requested → accepted → collected → received → processed → verified; reject/recollect/amend branches",
+      "description": "requested â†’ accepted â†’ collected â†’ received â†’ processed â†’ verified; reject/recollect/amend branches",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_Platform_Architecture_v2.1.md",
       "sourceLine": 328,
-      "sourceVerbatim": "| M11 | Laboratory, specimens and result verification | Laboratory / service | A | requested → accepted → collected → received → processed → verified; reject/recollect/amend branches |",
+      "sourceVerbatim": "| M11 | Laboratory, specimens and result verification | Laboratory / service | A | requested â†’ accepted â†’ collected â†’ received â†’ processed â†’ verified; reject/recollect/amend branches |",
       "specificationId": "M11-SPEC-LIFECYCLE",
       "sourceDerived": true
     },
@@ -481,12 +481,12 @@
     {
       "id": "M11-FLOW-W03",
       "type": "cross_module_journey",
-      "description": "Laboratory | normal: M11-S02 → M11-S01 → M11-S03 → M11-S04 → M11-S05/S06 → M11-S07 → M11-S09 | exceptions: Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients",
+      "description": "Laboratory | normal: M11-S02 â†’ M11-S01 â†’ M11-S03 â†’ M11-S04 â†’ M11-S05/S06 â†’ M11-S07 â†’ M11-S09 | exceptions: Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients",
       "status": "unverified",
       "evidence": [],
       "source": "docs/authority/SYNQORIA_UIUX_Master_v1.1.md",
       "sourceLine": 1107,
-      "sourceVerbatim": "| W03 Laboratory | M11-S02 → M11-S01 → M11-S03 → M11-S04 → M11-S05/S06 → M11-S07 → M11-S09 | Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients |",
+      "sourceVerbatim": "| W03 Laboratory | M11-S02 â†’ M11-S01 â†’ M11-S03 â†’ M11-S04 â†’ M11-S05/S06 â†’ M11-S07 â†’ M11-S09 | Rejection at receipt returns recollection task; critical finding creates M11-S08; amendment preserves original report and re-notifies affected recipients |",
       "specificationId": "M11-FLOW-W03",
       "sourceDerived": true
     },
@@ -679,6 +679,7 @@
     "2026-11-28 additive UI engineering checkpoint: Existing order/specimen/result navigation with in-memory context and returns, responsive 20px EN/FR, stale/denied context handling. Targeted Node tests: 9 passed, zero failed/skipped; real React/Chrome controlled synthetic API fixture also exercised (browser groups are not a module-acceptance score). Partial mapping: M11-GATE-WEB, M11-UX-WORKFLOW, M11-S01, M11-S02, M11-S03, M11-S04, M11-S05, M11-S06, M11-S07, M11-S08, M11-S09. Exact commands, environment, source hashes, artifacts and boundaries: docs/program/handoffs/UNIFIED_WORKFLOW_UI_2026-11-28.json. Existing requirement statuses/evidence and all coverage, engineering, production and independent clinical authorization gates remain unchanged. No live PostgreSQL/issuer/clinical acceptance or complete screen-field verification is claimed; the coordinator subsequently reported the host build passed (1324 pages); latest live-role browser/exact-head CI remain pending.",
     "2026-11-29 desktop build -MZN8abCWHHhINyF94d8t at 8897fed43c1110bccedd638e5f71bb1220711bbe. Chrome retrieved the initial HTML for each of the 9 registered M11 pages in both English and French. Every document returned HTTP 200 with its selected language and matching explicitly marked content regions where present. This signed-out check verifies shared presentation only. See docs/program/handoffs/evidence/ui-2026-11-29/workspace-first-language.json.",
     "2026-11-29 dashboard application 8a6551bc96ae940d8770412f5e8205719f7e6e22, installed build Ucq4XDcE82M-EARZI6CqT. The laboratory technician's ordinary Home link placed laboratory orders first in all four language and viewport combinations. Source tests and installed journeys are distinguished in docs/program/handoffs/evidence/ui-2026-11-29/desktop-verification.json and workspace-home-layout-review.json.",
-    "2026-11-29 M11-S01, M11-S05 and M11-UX08. LabOrderService now applies existing patient restrictions within the laboratory order list and bench query before sorting and limiting. LabPgIntegrationTest.patientRestrictedQueuesFilterBeforeBothPageLimits exercises restricted, unmatched, facility-wide and unauthorized readers on real PostgreSQL. It includes 200 other-patient rows ahead of the permitted record in both orderings. The clinical gate, grants, facility RLS and clinical content remain subject to their existing authorities. Coverage and acceptance stay unverified pending independent review."
+    "2026-11-29 M11-S01, M11-S05 and M11-UX08. LabOrderService now applies existing patient restrictions within the laboratory order list and bench query before sorting and limiting. LabPgIntegrationTest.patientRestrictedQueuesFilterBeforeBothPageLimits exercises restricted, unmatched, facility-wide and unauthorized readers on real PostgreSQL. It includes 200 other-patient rows ahead of the permitted record in both orderings. The clinical gate, grants, facility RLS and clinical content remain subject to their existing authorities. Coverage and acceptance stay unverified pending independent review.",
+    "2026-11-29 critical notifications at 72e65e6348cb435d562e44b2223e8b48a026dbe1. The open and all-notifications views apply the existing patient restriction before ordering and limiting rows. LabPgIntegrationTest exercised three patients, two acknowledged notifications, one open notification and an unrelated assigned patient. With Java 25.0.5 and restricted PostgreSQL 18.6, mvn -o -B -ntp test -Dtest=Lab* ran 23 tests, 0 failed, 0 skipped. Both required PostgreSQL classes executed. The 14 laboratory OpenAPI/contract checks passed. Catalogue membership, escalation routing and independent clinical authorization remain separate."
   ]
 }
