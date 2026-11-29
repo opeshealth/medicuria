@@ -126,8 +126,14 @@ async function M02(page, lang) {
   const proof = execFileSync("docker", [...COMPOSE, "exec", "-T", "postgres", "cat", "/proc/sys/kernel/random/uuid"], { encoding: "utf8" }).trim();
   sql("scheduling_synthetic_test", `INSERT INTO synqoria_schedule.patient_proofs(proof_id,cell_id,facility_id,patient_ref,issuer,approved_by,valid_from,valid_until) SELECT '${proof}',cell_id,facility_id,'${state[lang].patient}','SYNTHETIC-E2E',gen_random_uuid(),now()-interval '1 minute',now()+interval '1 hour' FROM synqoria_schedule.resources WHERE id='${resourceId}'`);
   await open(page, "M02-S02", lang);
-  await page.getByLabel(t.subject).first().fill(state[lang].patient);
+  const directoryStatus = await page.evaluate(async () => (await fetch("/api/registry/proxy/page?limit=1", {cache: "no-store"})).status);
+  if (directoryStatus !== 403) throw new Error("scheduler registry refusal was not demonstrated: " + directoryStatus);
   await page.getByLabel(t.proof).first().fill(proof);
+  const selection = awaitResponse(page, r => new URL(r.url()).pathname.endsWith("/patient-selection") && r.request().method() === "POST");
+  await page.getByRole("button", {name: lang === "fr" ? "Vérifier le patient" : "Verify patient", exact: true}).click();
+  const verified = await selection;
+  if (verified.status() !== 200 || (await verified.json()).patientRef !== state[lang].patient) throw new Error("booking patient proof was not verified");
+  await page.waitForFunction(patient => document.querySelector("#bk-patient")?.textContent.includes(patient), state[lang].patient);
   await page.getByLabel(t.slot).first().fill(slotId);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.book }).click();

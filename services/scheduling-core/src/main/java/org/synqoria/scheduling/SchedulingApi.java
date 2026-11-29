@@ -22,6 +22,10 @@ public class SchedulingApi {
  private static ResponseEntity<Object> reply(Reply r){
   return ResponseEntity.status(r.status()).header("Cache-Control","no-store").body(r.body());
  }
+ @PostMapping("/patient-selection")
+ public ResponseEntity<Map<String,UUID>> selectPatient(@AuthenticationPrincipal Jwt jwt,@RequestBody PatientSelection request){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(store.selectPatient(a(jwt),request));
+ }
  @GetMapping("/resources/{id}/availability")
  public ResponseEntity<Map<String,Object>> availability(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,
    @RequestParam java.time.Instant from,@RequestParam java.time.Instant to,@RequestParam(defaultValue="50") int limit){

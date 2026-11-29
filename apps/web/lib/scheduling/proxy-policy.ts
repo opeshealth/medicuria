@@ -20,7 +20,7 @@ export function allowed(method:"GET"|"POST",route:string){
   return tables.includes(route)||pageRoute.test(route)||links.test(route)||availability.test(route)||history.test(route)||
    route==="facility/settings"||route==="roster/shifts";
  }
- return tables.includes(route)||appointment.test(route)||waitlist.test(route)||slotBlock.test(route)||links.test(route)||
+ return route==="patient-selection"||tables.includes(route)||appointment.test(route)||waitlist.test(route)||slotBlock.test(route)||links.test(route)||
   route==="facility/settings"||route==="recurrence-rules";
 }
 const limitOk=(v:string)=>/^\d{1,3}$/.test(v)&&Number(v)>=1&&Number(v)<=100;

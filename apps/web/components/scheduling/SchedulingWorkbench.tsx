@@ -1,5 +1,4 @@
 "use client";
-import {PatientPicker} from "../shared-pickers/pickers";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -122,6 +121,35 @@ function Field({label,value,onChange,type="text"}:{label:string;value:string;
  <input type={type} value={value} onChange={e=>onChange(e.target.value)}
   autoComplete="off" spellCheck={false}/></label>;
 }
+function PatientProofPicker({id,lang,purpose,proofId,patientRef,onChange}:{id:string;lang:Locale;purpose:"BOOK"|"WAITLIST";
+ proofId:string;patientRef:string;onChange:(proof:string,patient:string)=>void}){
+ const generation=useRef(0);
+ const [status,setStatus]=useState<"idle"|"checking"|"denied"|"unavailable">("idle");
+ useEffect(()=>()=>{generation.current++;},[]);
+ const t=dict[lang];
+ const verify=async()=>{
+  const request=++generation.current;
+  setStatus("checking");
+  const result=await api<{patientRef:string}>("POST","patient-selection",{body:{proofId,purpose}});
+  if(request!==generation.current)return;
+  if(result.ok&&uuid.test(result.data?.patientRef)){
+   onChange(proofId,result.data.patientRef);setStatus("idle");
+  }else{
+   onChange(proofId,"");
+   setStatus(!result.ok&&(result.status===0||result.status>=500)?"unavailable":"denied");
+  }
+ };
+ return <div className={styles.field}>
+  <Field label={t.proof} value={proofId} onChange={value=>{generation.current++;onChange(value,"");setStatus("idle");}}/>
+  <button type="button" disabled={!uuid.test(proofId)||status==="checking"} onClick={()=>void verify()}>
+   {lang==="fr"?"Vérifier le patient":"Verify patient"}
+  </button>
+  <output id={id} aria-live="polite">{patientRef?t.subject+" · "+patientRef:
+   status==="checking"?(lang==="fr"?"Vérification en cours…":"Verifying…"):
+   status==="denied"?(lang==="fr"?"Cette preuve ne permet pas de sélectionner le patient pour cette action.":"This proof could not be used to select a patient for this action."):
+   status==="unavailable"?(lang==="fr"?"Le service de vérification est indisponible.":"Verification is unavailable."):""}</output>
+ </div>;
+}
 const ids=(text:string)=>text.split(",").map(x=>x.trim()).filter(Boolean);
 // Cross-screen context travels in this tab's sessionStorage, never in the URL, and holds record UUIDs only (no patient reference).
 const HANDOFF="synq.m02.handoff";
@@ -160,6 +188,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const table=screen==="M02-S01"?"slots":screen==="M02-S02"?"slots":
   screen==="M02-S03"?"appointments":screen==="M02-S04"?"waitlist":"resources";
  const change=(key:keyof Form)=>(v:string)=>{setDirty(true);setForm(f=>({...f,[key]:v}));};
+ const selectPatient=(proofId:string,patientRef:string)=>{setDirty(true);setForm(f=>({...f,proofId,patientRef}));};
  const pick=(key:keyof Form,v:string)=>setForm(f=>({...f,[key]:v}));
  useEffect(()=>{
   const h=readHandoff();
@@ -243,7 +272,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     if(result.error==="offline"){setOnline(false);setMessage(t.offline);return;}
     if(result.status===401){setState("signin");setMessage(t.expired);return;}
     if(result.error==="booking_conflict"&&route==="appointments"){setMessage(t.error+result.error.replaceAll("_"," "));await loadAlternatives();return;}
-    if(result.status===409){await refresh();setMessage(t.conflict);return;}
+    if(result.status===409){
+     if(result.error==="evidence_unavailable")setForm(f=>({...f,patientRef:""}));
+     await refresh();setMessage(t.conflict);return;
+    }
     if(result.status===0||result.status===503){await refresh();setMessage(t.unknown);return;}
     setMessage(t.error+result.error.replaceAll("_"," "));return;
    }
@@ -412,8 +444,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M02-S02"&&<form onSubmit={e=>{e.preventDefault();booking();}}>
     <h2>{t.book}</h2><div className={styles.grid}>
-     <PatientPicker id="bk-patient" lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
-     <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
+     <PatientProofPicker id="bk-patient" lang={lang} purpose="BOOK" proofId={form.proofId} patientRef={form.patientRef} onChange={selectPatient}/>
      <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
      <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
     </div>{carried&&form.slotId&&<p className={styles.muted}>{t.carried}: {t.slot} {form.slotId.slice(0,8)}</p>}
@@ -465,8 +496,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <h2>{t.createWait}</h2>
     <form onSubmit={e=>{e.preventDefault();waitlist();}}>
      <div className={styles.grid}>
-      <PatientPicker id="wl-patient" lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
-      <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
+      <PatientProofPicker id="wl-patient" lang={lang} purpose="WAITLIST" proofId={form.proofId} patientRef={form.patientRef} onChange={selectPatient}/>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <label className={styles.field}>{t.priority}<select value={form.priority}
        onChange={e=>change("priority")(e.target.value)}>
@@ -493,6 +523,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
       <button type="button" disabled={locked} onClick={()=>action("expire")}>{t.expire}</button>}
     </div>
     <h2>{t.move}</h2><p className={styles.muted}>{t.work}</p>
+    <p>{lang==="fr"?"Les ressources associées restent réservées ensemble si elles sont toutes disponibles au nouvel horaire.":"All companion resources must be available at the new time to move the appointment."}</p>
     <div className={styles.tableWrap}><table className={styles.table}>
      <thead><tr><th>{t.select}</th><th>{t.status}</th><th>{t.date}</th></tr></thead>
      <tbody>{appointments.filter(x=>["REQUESTED","CONFIRMED"].includes(x.status)).map(x=>
