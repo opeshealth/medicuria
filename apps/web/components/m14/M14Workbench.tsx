@@ -269,14 +269,17 @@ export function M14Workbench({screen,locale:initial}:{screen:ScreenId;locale?:Lo
       <Field label={t.result}><select name="met"><option value="true">{t.met}</option><option value="false">{t.notMet}</option></select></Field>
       <Field label={t.observation}><input name="obs" type="text" maxLength={500} autoComplete="off"/></Field>
       <button type="submit" disabled={disabled}>{t.assess}</button></form>
-     <form onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
-       {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid")||undefined,expectedVersion:V},reset)))}>
+     {details.canRequestHandover&&<form onSubmit={form((f,reset)=>ask(t.handoverTitle,t.handoverBody,()=>act("cases/"+selected+"/handover",
+       {destinationCode:f.get("dest"),receiverName:f.get("receiver"),receiverId:f.get("rid"),previousRequestId:details.handoverRequest?.requestId,expectedVersion:V},reset)))}>
       <h5>{t.handover}</h5>
       <Field label={t.destination}><select name="dest" required><option value="">{t.select}</option>{activeOf(config,"DESTINATION").map(c=><option key={c.code} value={c.code}>{configLabel(c,locale)}</option>)}</select></Field>
       <Field label={t.receiver}><input name="receiver" type="text" required maxLength={200} autoComplete="off"/></Field>
-      <Field label={t.receiverId}><input name="rid" type="text" pattern="[0-9a-fA-F\-]{36}" autoComplete="off"/></Field>
-      <button type="submit" disabled={disabled}>{t.completeHandover}</button></form></>}
-    {details.handover&&<p>{t.handover}: {s(details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)}</p>}</>}</>}
+      <Field label={t.receiverId}><input name="rid" required type="text" pattern="[0-9a-fA-F\-]{36}" autoComplete="off"/></Field>
+      <button type="submit" disabled={disabled}>{t.requestHandover}</button></form>}
+     {details.handoverRequest&&<section><h5>{t.awaitingReceipt}</h5><p>{s(details.handoverRequest.destinationCode)} · {s(details.handoverRequest.receiverName)}</p>
+      {details.canRequestHandover&&details.handoverRequest.isReceiver===true&&<button type="button" disabled={disabled} onClick={()=>ask(t.acceptTitle,t.acceptBody,()=>act("cases/"+selected+"/handover/acknowledge",
+       {requestId:details.handoverRequest?.requestId,expectedVersion:V}))}>{t.completeHandover}</button>}</section>}</>}
+    {details.handover&&<p>{t.handover}: {s(details.handover.destinationCode)} · {s(details.handover.receiverName)} · {when(details.handover.completedAt)} · {details.handover.acknowledgedBy?s(details.handover.acknowledgedBy):t.legacyReceipt}</p>}</>}</>}
 
   {confirm&&<div role="alertdialog" aria-modal="true" aria-labelledby="m14-ct" aria-describedby="m14-cb" className={styles.opsAlert}>
    <strong id="m14-ct">{confirm.title}</strong><p id="m14-cb">{confirm.body}</p>

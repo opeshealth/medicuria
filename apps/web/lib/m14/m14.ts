@@ -12,7 +12,7 @@ export type CaseRow={caseId:string;patientRef:string;procedureCode:string;latera
 export type ConfigRow={kind:string;code:string;phase:string|null;labelEn:string;labelFr:string;requiresLaterality:boolean;status:string};
 export type Row=Record<string,unknown>;
 export type Details={case:Row;checklist:Row[];phaseStatus:Record<string,string>;consentProofs:Row[];exceptions:Row[];readiness:Row[];
- anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];handover:Row|null;audit:Row[]};
+ anaesthesia:Row[];intraop:Row[];outcome:Row|null;recovery:Row[];canRequestHandover:boolean;handoverRequest:Row|null;handover:Row|null;audit:Row[]};
 
 export const LATERALITY=["LEFT","RIGHT","BILATERAL","MIDLINE","NOT_APPLICABLE"] as const;
 export const PRIORITY=["ELECTIVE","URGENT","EMERGENCY"] as const;
@@ -52,8 +52,8 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   outcome:"Operative outcome",completedAt:"Completion time",summary:"Summary",recordOutcome:"Record operative outcome",
   outcomeTitle:"Record the operative outcome?",outcomeBody:"Counts and the sign-out phase must be complete. The case moves to recovery.",
   recovery:"Recovery",criterion:"Criterion",met:"Met",notMet:"Not met",observation:"Observation",assess:"Record assessment",
-  handover:"Handover",destination:"Destination",receiver:"Receiver name",receiverId:"Receiver staff identifier (optional)",completeHandover:"Complete recovery handover",
-  handoverTitle:"Complete the handover?",handoverBody:"Every configured recovery criterion must be met. The case is completed and its record becomes immutable.",
+  handover:"Handover",destination:"Destination",receiver:"Receiver name",receiverId:"Receiver staff identifier",completeHandover:"Complete recovery handover",
+  handoverTitle:"Send the handover request?",handoverBody:"The case stays in recovery until the designated staff member accepts it.",requestHandover:"Send handover request",awaitingReceipt:"Awaiting receipt",acceptTitle:"Accept this handover?",acceptBody:"Confirm you received this patient at the stated destination. This completes the case.",legacyReceipt:"Historical handover without a receiver acknowledgement",
   audit:"Audit trail",done:"Recorded.",failed:"Not recorded: ",stale:"The case changed since you opened it. Refresh and review.",
   e_invalid_booking:"Check the booking fields (all required; surgeon id must be a UUID).",e_invalid_time:"Enter a valid start and end time (end after start).",e_not_found:"Not found.",e_stale_version:"The case changed since you opened it. Refresh and review.",e_invalid_case_state:"The case is not in a state that allows this.",
   e_maker_checker_denied:"A different person must do this.",e_capability_denied:"You do not have permission for this.",
@@ -69,6 +69,8 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_checklist_item_not_configured:"This checklist item is not configured for this phase.",e_m14_checklist_wrong_case_state:"This phase cannot be recorded in the current case state.",
   e_m14_exception_requires_open_emergency_case:"Only an open emergency-priority case can have an exception.",e_m14_emergency_reason_not_configured:"This emergency reason is not configured or not approved.",
   e_m14_laterality_required:"This procedure requires a laterality.",e_idempotency_collision:"This request id was already used for different content.",
+  e_invalid_receiver:"Enter the receiving staff member’s identifier.",e_independent_receiver_required:"Select a different receiving staff member.",
+  e_assigned_receiver_required:"Only the designated receiving staff member can acknowledge this handover.",e_stale_handover_request:"The handover request has changed. Refresh and review the current request.",
   e_decision_already_made:"A decision was already made."},
  fr:{
   lang:"Language / Langue",loading:"Chargement…",retry:"Réessayer",refresh:"Actualiser",cancel:"Annuler",confirm:"Confirmer",busy:"En cours…",none:"Rien d'enregistré.",
@@ -98,8 +100,8 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   outcome:"Résultat opératoire",completedAt:"Heure de fin",summary:"Résumé",recordOutcome:"Enregistrer le résultat opératoire",
   outcomeTitle:"Enregistrer le résultat opératoire ?",outcomeBody:"Les comptages et la phase de sortie doivent être complets. Le dossier passe en réveil.",
   recovery:"Réveil",criterion:"Critère",met:"Atteint",notMet:"Non atteint",observation:"Observation",assess:"Enregistrer l'évaluation",
-  handover:"Transmission",destination:"Destination",receiver:"Nom du receveur",receiverId:"Identifiant du receveur (facultatif)",completeHandover:"Terminer la transmission du réveil",
-  handoverTitle:"Terminer la transmission ?",handoverBody:"Chaque critère de réveil configuré doit être atteint. Le dossier est terminé et devient immuable.",
+  handover:"Transmission",destination:"Destination",receiver:"Nom du receveur",receiverId:"Identifiant du receveur",completeHandover:"Terminer la transmission du réveil",
+  handoverTitle:"Envoyer la demande de transmission ?",handoverBody:"Le dossier reste en réveil jusqu’à l’acceptation par le soignant désigné.",requestHandover:"Envoyer la demande de transmission",awaitingReceipt:"En attente de réception",acceptTitle:"Accepter cette transmission ?",acceptBody:"Confirmez avoir reçu ce patient à la destination indiquée. Le dossier sera clôturé.",legacyReceipt:"Transmission historique sans accusé de réception du soignant",
   audit:"Journal d'audit",done:"Enregistré.",failed:"Non enregistré : ",stale:"Le dossier a changé depuis son ouverture. Actualisez et vérifiez.",
   e_invalid_booking:"Vérifiez les champs (tous requis ; l'identifiant du chirurgien doit être un UUID).",e_invalid_time:"Saisissez des heures valides (fin après début).",e_not_found:"Introuvable.",e_stale_version:"Le dossier a changé depuis son ouverture. Actualisez et vérifiez.",e_invalid_case_state:"Le dossier n'est pas dans un état qui le permet.",
   e_maker_checker_denied:"Une autre personne doit effectuer cette action.",e_capability_denied:"Vous n'avez pas l'autorisation requise.",
@@ -115,6 +117,8 @@ export const STRINGS:Record<Locale,Record<string,string>>={
   e_m14_checklist_item_not_configured:"Cet élément n'est pas configuré pour cette phase.",e_m14_checklist_wrong_case_state:"Cette phase ne peut pas être enregistrée dans l'état actuel du dossier.",
   e_m14_exception_requires_open_emergency_case:"Seul un dossier ouvert de priorité urgence peut avoir une exception.",e_m14_emergency_reason_not_configured:"Ce motif d'urgence n'est pas configuré ou approuvé.",
   e_m14_laterality_required:"Cette intervention exige une latéralité.",e_idempotency_collision:"Cet identifiant de requête a déjà servi pour un autre contenu.",
+  e_invalid_receiver:"Saisissez l’identifiant du soignant destinataire.",e_independent_receiver_required:"Sélectionnez un autre soignant destinataire.",
+  e_assigned_receiver_required:"Seul le soignant destinataire peut accuser réception de cette transmission.",e_stale_handover_request:"La demande de transmission a changé. Actualisez et vérifiez la demande en cours.",
   e_decision_already_made:"Une décision a déjà été prise."}
 };
 

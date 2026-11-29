@@ -1,0 +1,245 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SYNQORIA M14 recovery handover",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/operations/M14/cases/{id}/handover": {
+      "post": {
+        "operationId": "requestM14Handover",
+        "summary": "Request a recovery handover",
+        "description": "The sender must hold m14:handover. An optional previousRequestId must match the last outstanding request to replace it. The case stays in recovery.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "receiverId",
+                  "receiverName",
+                  "destinationCode"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "receiverId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "receiverName": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 1
+                  },
+                  "destinationCode": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "previousRequestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request a recovery handover",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requestId",
+                    "state",
+                    "version"
+                  ],
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "RECOVERY"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Grant or receiving identity refused"
+          },
+          "404": {
+            "description": "Case outside current scope or unknown"
+          },
+          "409": {
+            "description": "Stale version, superseded request or conflicting idempotency key"
+          },
+          "422": {
+            "description": "An active destination and all current recovery criteria are required"
+          },
+          "503": {
+            "description": "Module or authority unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cases/{id}/handover/acknowledge": {
+      "post": {
+        "operationId": "acknowledgeM14Handover",
+        "summary": "Acknowledge receipt and complete the case",
+        "description": "Only the current designated recipient with a fresh m14:handover grant may accept. The case, audit event, and receipt commit together after recovery and destination revalidation.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "commandId",
+                  "expectedVersion",
+                  "requestId"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acknowledge receipt and complete the case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "caseId",
+                    "state",
+                    "version"
+                  ],
+                  "properties": {
+                    "caseId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "COMPLETED"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid command or identifier"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Grant or receiving identity refused"
+          },
+          "404": {
+            "description": "Case outside current scope or unknown"
+          },
+          "409": {
+            "description": "Stale version, superseded request or conflicting idempotency key"
+          },
+          "422": {
+            "description": "An active destination and all current recovery criteria are required"
+          },
+          "503": {
+            "description": "Module or authority unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

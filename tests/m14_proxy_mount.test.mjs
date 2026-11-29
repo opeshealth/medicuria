@@ -14,10 +14,21 @@ const pattern=name=>{
 test("M14 mounts its workbench on the canonical routes",()=>{
  assert.ok(page.includes('if(screen.module==="M14")return <M14Workbench screen={screenId as M14ScreenId}/>;'));
 });
+test("the recovery handover contract covers both authenticated Spring and browser commands",()=>{
+ const contract=JSON.parse(readFileSync("contracts/openapi/synqoria-m14-recovery-handover-v1.json","utf8"));
+ const api=readFileSync("services/operations-core/src/main/java/org/synqoria/operations/M14Api.java","utf8");
+ const writes=pattern("m14Writes");
+ for(const [path,{post}] of Object.entries(contract.paths)){
+  assert.ok(api.includes('@PostMapping("'+path.replace("/api/v1/operations/M14","")+'")'));
+  assert.ok(writes.test(path.replace("/api/v1/operations/","").replace("{id}",U)));
+  assert.deepEqual(post.security,[{staffBearer:[]}]);
+ }
+ assert.equal(Object.keys(contract.paths).length,2);
+});
 test("M14 proxy exposes the documented routes only",()=>{
  const reads=pattern("m14Reads"),writes=pattern("m14Writes");
  for(const p of ["M14/config","M14/config/status","M14/cases","M14/cases/"+U])assert.ok(reads.test(p),p);
- for(const p of ["M14/config","M14/config/decision","M14/cases",...["schedule","cancel","checklist","exceptions","exception-approvals","readiness","start","anaesthesia","intraop","outcome","recovery","handover"].map(x=>"M14/cases/"+U+"/"+x)])assert.ok(writes.test(p),p);
+ for(const p of ["M14/config","M14/config/decision","M14/cases",...["schedule","cancel","checklist","exceptions","exception-approvals","readiness","start","anaesthesia","intraop","outcome","recovery","handover","handover/acknowledge"].map(x=>"M14/cases/"+U+"/"+x)])assert.ok(writes.test(p),p);
  for(const p of ["M14/items","M14/cases/x","M14/cases/"+U+"/consent-proofs","M14/admin"]){assert.ok(!reads.test(p),p);assert.ok(!writes.test(p),p);}
  assert.ok(!writes.test("M14/config/status"));assert.ok(!reads.test("M14/cases/"+U+"/start"));
 });
