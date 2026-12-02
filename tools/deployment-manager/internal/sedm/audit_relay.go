@@ -172,7 +172,7 @@ func sourceSet(sources []relaySource) (map[string]bool, error) {
 }
 
 // VerifyRelayCoverage uses the site's approved scopes and source keys as the independent expectation.
-// The existing relay applies every configured source to every configured scope. Its status has no successful-poll timestamp.
+// A saved status report can establish scope and source coverage. Use the live relay status exit code to evaluate poll freshness.
 func VerifyRelayCoverage(approved, active, registry, status io.Reader) (RelayCoverage, error) {
 	result := RelayCoverage{State: "BLOCKED", PollFreshness: "UNVERIFIED", Gaps: []RelayCoverageGap{}}
 	var expected, running, known relayConfig
