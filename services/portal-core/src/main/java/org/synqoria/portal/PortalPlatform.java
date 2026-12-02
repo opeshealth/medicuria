@@ -74,7 +74,7 @@ public class PortalPlatform {
     case "permission_denied","grant_denied","independent_checker_required","consent_unverified","account_not_found",
      "no_live_proxy_grant","scope_not_granted","scope_not_configured","result_not_released"->HttpStatus.FORBIDDEN;
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","checkin_not_eligible","duplicate_open_account",
+    case "stale_version","idempotency_collision","invalid_transition","account_not_active","thread_closed","thread_team_mismatch","checkin_not_eligible","duplicate_open_account",
       "duplicate_release"->HttpStatus.CONFLICT;
     case "db_role_denied","consent_unverified_unavailable","billing_unavailable","slots_unavailable"->HttpStatus.SERVICE_UNAVAILABLE;
     default->HttpStatus.UNPROCESSABLE_ENTITY;

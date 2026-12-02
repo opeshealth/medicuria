@@ -196,7 +196,7 @@ function S04({c}:{c:Ctx}){
 
 /* ---------- S05 / S06 ---------- */
 type Thread={id:string;teamCode:string;subjectLine:string;status:string;version:number;unread:number;lastMessageAt:string};
-type ThreadDetail={id:string;subjectLine:string;status:string;messages:{id:string;senderKind:string;body:string;createdAt:string;attachmentRefs:string[]}[]};
+type ThreadDetail={id:string;teamCode:string;subjectLine:string;status:string;messages:{id:string;senderKind:string;body:string;createdAt:string;attachmentRefs:string[]}[]};
 function S05({c}:{c:Ctx}){
  const {t,lang}=c;const list=useLoad<Thread[]>("threads",c.subject);
  const [sel,setSel]=useState("");const [text,setText]=useState("");usePortalDraft(c,!!text);
@@ -218,7 +218,7 @@ function S05({c}:{c:Ctx}){
      if(await c.act("threads/"+sel+"/read",{},{subject:c.subject||undefined})){void list.reload();void detail.reload();}}}>{t.markRead}</button>
     {detail.data.status==="OPEN"&&<form onSubmit={async e=>{e.preventDefault();
      if(!text.trim())return;
-     if(await c.act("threads/"+sel+"/messages",{body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");void list.reload();void detail.reload();}}}>
+     if(await c.act("threads/"+detail.data!.id+"/messages",{teamCode:detail.data!.teamCode,body:text,attachmentRefs:[]},{subject:c.subject||undefined})){setText("");void list.reload();void detail.reload();}}}>
      <p role="note" className={styles.safety}>{t.emergency}</p>
      <Field label={t.reply} value={text} onChange={setText}/>
      <button type="submit" disabled={c.busy||c.offline}>{t.send}</button></form>}
@@ -356,7 +356,7 @@ export function PatientPortal({initial="S01",initialLocale="en"}:{initial?:Scree
   try{
    const r=await pcall<{status?:string}>("POST",route,{body,query});
    if(!alive.current||ticket!==commandEpoch.current)return false;
-   if(!r.ok){if([401,403,404].includes(r.status)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(t.failure+f.code.replaceAll("_"," "));return false;}
+   if(!r.ok){if([401,403,404].includes(r.status)){scopeLost(r.status);return false;}const f:Failure=r;setMessage(f.code==="thread_team_mismatch"?t.teamMismatch:t.failure+f.code.replaceAll("_"," "));return false;}
    setMessage(t.ok);return true;
   }finally{pending.current=false;if(alive.current)setBusy(false);}
  },[t,scopeLost]);

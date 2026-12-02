@@ -53,6 +53,10 @@ public class PatientStore {
  public record Post(String body,List<String> attachmentRefs){
   public Post{body=text(body,4000);attachmentRefs=refs(attachmentRefs);}
  }
+ /** A patient reply names the care team shown with the thread, so a reply written for another thread is refused. */
+ public record PatientPost(String teamCode,String body,List<String> attachmentRefs){
+  public PatientPost{teamCode=code(teamCode);body=text(body,4000);attachmentRefs=refs(attachmentRefs);}
+ }
  public record Preferences(UUID subject,long expectedVersion,String languageCode,List<String> channels,
    List<String> privacyFlags){
   public Preferences{
@@ -327,12 +331,13 @@ public class PatientStore {
    "VALUES(?,?,?,?,?,?,?,?::text[])",UUID.randomUUID(),a.cell(),a.facility(),thread,kind,sender,body,
    "{"+String.join(",",refs.stream().map(x->"\""+x.replace("\\","\\\\").replace("\"","\\\"")+"\"").toList())+"}");
  }
- public Reply post(PatientSession s,UUID key,UUID requested,UUID thread,Post p){
+ public Reply post(PatientSession s,UUID key,UUID requested,UUID thread,PatientPost p){
   Actor a=actor(s);
   if(p==null)throw new Problem("invalid_message");
   return store.command(a,key,"PATIENT_POST",List.of(thread,p),()->{
    UUID sub=authorize(s,a,requested,SCOPE_MESSAGES,null,false);
    var t=owned("message_threads",a,thread,sub);
+   if(!p.teamCode().equals(t.get("team_code")))throw new Problem("thread_team_mismatch");
    if(!"OPEN".equals(t.get("status")))throw new Problem("thread_closed");
    insertMessage(a,thread,"PATIENT",s.accountId(),p.body(),p.attachmentRefs());
    long v=((Number)t.get("version")).longValue();
