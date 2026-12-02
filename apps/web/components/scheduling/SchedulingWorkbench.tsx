@@ -412,7 +412,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   {state==="ready"&&<div className={styles.panel}>
    {screen==="M02-S02"&&<form onSubmit={e=>{e.preventDefault();booking();}}>
     <h2>{t.book}</h2><div className={styles.grid}>
-     <PatientPicker id="bk-patient" lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
+     <PatientPicker id="bk-patient" referenceEntry lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
      <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
      <Field label={t.slot} value={form.slotId} onChange={change("slotId")}/>
      <Field label={t.extraSlots} value={form.extraSlots} onChange={change("extraSlots")}/>
@@ -465,7 +465,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     <h2>{t.createWait}</h2>
     <form onSubmit={e=>{e.preventDefault();waitlist();}}>
      <div className={styles.grid}>
-      <PatientPicker id="wl-patient" lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
+      <PatientPicker id="wl-patient" referenceEntry lang={lang} label={t.subject} value={form.patientRef} onChange={change("patientRef")}/>
       <Field label={t.proof} value={form.proofId} onChange={change("proofId")}/>
       <Field label={t.resource} value={form.resourceId} onChange={change("resourceId")}/>
       <label className={styles.field}>{t.priority}<select value={form.priority}

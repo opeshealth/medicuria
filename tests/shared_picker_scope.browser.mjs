@@ -24,6 +24,7 @@ let browser;
 let closing = false;
 let responseMode = "normal";
 let denialStatus = 403;
+let listStatus = 200;
 
 function deferred() {
  let resolve;
@@ -117,7 +118,16 @@ function Fixture() {
  const loaded = useCallback(rows => {
   window.callbackReports.push(window.record(rows));
  }, []);
+ const [reference, setReference] = useState({mode: "", value: ""});
+ window.showReference = mode => act(() => {
+  flushSync(() => setReference({mode, value: ""}));
+ });
  if (!selection.show) return null;
+ if (reference.mode) return <>
+  <PatientPicker key={reference.mode} id="booking" label="Verified patient UUID" referenceEntry={reference.mode !== "off"}
+   value={reference.value} onChange={value => setReference(current => ({...current, value}))}/>
+  <output id="reference-value">{reference.value}</output>
+ </>;
  return <>
   <PatientPicker id="patient" value={selection.patient}
    onChange={patient => window.choosePatient(patient)} lang={selection.language}/>
@@ -157,6 +167,10 @@ act(() => createRoot(document.getElementById("root")).render(<React.StrictMode><
    const url = new URL(route.request().url());
    if (url.pathname === "/") {
     await route.fulfill({contentType: "text/html", body: '<!doctype html><html><meta charset="utf-8"><div id="root"></div></html>'});
+    return;
+   }
+   if (url.pathname.endsWith("/page") && listStatus !== 200) {
+    await route.fulfill({status: listStatus, json: {error: "denied"}});
     return;
    }
    if (url.pathname.endsWith("/page")) {
@@ -297,9 +311,31 @@ act(() => createRoot(document.getElementById("root")).render(<React.StrictMode><
  await page.getByRole("button", {name: "Rechercher par nom", exact: true}).waitFor();
  passedCases.push("French labels survive remount and refreshed requests");
 
+ // M02 booking: a role the registry refuses (403) may type the reference its independent proof names; nothing else opens the field.
+ const referenceInput = page.getByLabel("Verified patient UUID", {exact: true});
+ const listNotes = {200: null, 401: "Hospital sign-in required.", 503: "Patient list unavailable.", 403: "Your role cannot list patients."};
+ for (const [mode, status, shown] of [["off", 403, 0], ["listed", 200, 0], ["signed-out", 401, 0], ["outage", 503, 0], ["refused", 403, 1]]) {
+  listStatus = status;
+  const list = page.waitForRequest(request => new URL(request.url()).pathname.endsWith("/page"));
+  await page.evaluate(mode => window.showReference(mode), mode);
+  await completeRequests([await list]);
+  if (listNotes[status]) await page.getByText(listNotes[status], {exact: true}).waitFor();
+  else await page.locator(`#booking option[value="${patientAlpha}"]`).waitFor({state: "attached"});
+  assert.equal(await referenceInput.count(), shown, `reference entry after ${mode}`);
+ }
+ responseMode = "denied";
+ denialStatus = 403;
+ await referenceInput.fill("not-a-reference");
+ assert.equal(await page.locator("#reference-value").textContent(), "");
+ await referenceInput.fill(patientBeta);
+ await page.waitForFunction(expected => document.getElementById("reference-value").textContent === expected, patientBeta);
+ await referenceInput.fill(patientBeta.slice(0, -1));
+ await page.waitForFunction(() => document.getElementById("reference-value").textContent === "");
+ passedCases.push("verified reference entry opens only on a registry 403 and rejects malformed input");
+
  assert.deepEqual(errors, []);
  passedCases.push("no browser runtime errors");
- assert.equal(passedCases.length, 11);
+ assert.equal(passedCases.length, 12);
  console.log(JSON.stringify({assertionGroups: passedCases.length, cases: passedCases, react: "real-development-StrictMode", browser: browser.version(), clinicalWrites: 0, liveHospitalIntegration: false}));
 } finally {
  closing = true;

@@ -128,15 +128,25 @@ async function M02(page, lang) {
   const listed = await list;
   const picker = page.locator('[data-patient-picker="bk-patient"]');
   const patient = state[lang].patient;
-  const inList = listed.ok() && (await listed.json()).items.some(row => row.patientId === patient);
-  if (!inList) {
+  if (listed.status() === 403) {
+    // The scheduler holds scheduling permissions only. The registry must refuse both reads, and the booking uses the reference that the independent proof names.
     await picker.locator("#bk-patient-name").fill(state[lang].patientName);
     const search = awaitResponse(page, r => new URL(r.url()).pathname === "/api/registry/proxy/search" && r.request().method() === "POST");
     await picker.getByRole("button").click();
-    const found = await search;
-    if (!found.ok()) throw new Error(`booking patient picker: registry/page GET ${listed.status()}, registry/search POST ${found.status()}`);
+    const refused = await search;
+    if (refused.status() !== 403) throw new Error(`registry list refused the scheduler but search answered ${refused.status()}`);
+    await picker.locator("#bk-patient-reference").fill(patient);
+  } else {
+    const inList = listed.ok() && (await listed.json()).items.some(row => row.patientId === patient);
+    if (!inList) {
+      await picker.locator("#bk-patient-name").fill(state[lang].patientName);
+      const search = awaitResponse(page, r => new URL(r.url()).pathname === "/api/registry/proxy/search" && r.request().method() === "POST");
+      await picker.getByRole("button").click();
+      const found = await search;
+      if (!found.ok()) throw new Error(`booking patient picker: registry/page GET ${listed.status()}, registry/search POST ${found.status()}`);
+    }
+    await picker.locator("#bk-patient").selectOption(patient);
   }
-  await picker.locator("#bk-patient").selectOption(patient);
   await page.getByLabel(t.proof).first().fill(proof);
   await page.getByLabel(t.slot).first().fill(slotId);
   const booked = awaitResponse(page, r => /proxy\/appointments$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");

@@ -29,16 +29,19 @@ const text={
 const box={display:"grid",gap:"0.3rem"} as const;
 const when=(v:string|null|undefined,lang:PickerLocale)=>{if(!v)return "—";const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString(lang==="fr"?"fr-FR":"en-GB"):"—";};
 
-/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id. */
-export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;"aria-describedby"?:string}){
+/** Picks one patient by keyed name search or from the facility list. onChange receives the canonical patient id.
+ * referenceEntry is for callers whose service verifies the patient itself (M02 booking needs an independently issued proof): a role the registry refuses may then type
+ * the verified reference it was given. The registry keeps refusing that role, and a malformed reference never reaches onChange. */
+export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=false,referenceEntry=false,"aria-describedby":describedBy}:{id:string;value:string;onChange:(patientId:string)=>void;lang?:PickerLocale;label?:string;includeMerged?:boolean;referenceEntry?:boolean;"aria-describedby"?:string}){
  const t=text[lang];
  const [rows,setRows]=useState<PatientRow[]>([]),[note,setNote]=useState("");
- const [listNote,setListNote]=useState("");
+ const [listNote,setListNote]=useState(""),[refused,setRefused]=useState(false),[typed,setTyped]=useState("");
  const [name,setName]=useState(""),[dob,setDob]=useState(""),[busy,setBusy]=useState(false);
  const [detail,setDetail]=useState<{patient:string;data:Detail}|null>(null);
  useEffect(()=>{let live=true;void (async()=>{
   const r=await bff<Page>("registry","GET","page",{query:{limit:25}});
   if(!live)return;
+  setRefused(!r.ok&&r.status===403);
   if(r.ok){setRows(r.data.items);setListNote(r.data.items.length?"":t.listEmpty);}
   else setListNote(r.status===401?t.listSignin:r.status===403||r.status===404?t.listDenied:t.listFail);
  })();return()=>{live=false;};},[t]);
@@ -69,6 +72,8 @@ export function PatientPicker({id,value,onChange,lang="en",label,includeMerged=f
     {options.map(r=><option key={r.patientId} value={r.patientId}>{r.patientId.slice(0,8)} · {r.identityStatus}</option>)}
    </select></label>
   {listNote&&<p role="status">{listNote}</p>}
+  {referenceEntry&&refused&&<label htmlFor={id+"-reference"} style={box}>{label??t.patient}
+   <input id={id+"-reference"} value={typed} maxLength={36} autoComplete="off" spellCheck={false} onChange={e=>{const v=e.target.value.trim();setTyped(v);onChange(uuid.test(v)?v.toLowerCase():"");}}/></label>}
   {value&&detail?.patient===value&&<p>{t.selected}: <strong>{detail.data.legalName??"—"}</strong>{detail.data.dateOfBirth?" · "+detail.data.dateOfBirth:""}</p>}
  </div>;
 }
